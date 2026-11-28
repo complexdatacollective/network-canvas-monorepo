@@ -62,9 +62,9 @@ export const Editing: Story = {
 };
 
 /**
- * Adding a second node type: it gets a group of its own for its quick-add
- * attribute and form, and groups stop being offered, because a grouping
- * attribute belongs to one node type.
+ * Adding a second node type: its row shows the words on its add button, it
+ * gets a group of its own for its quick-add attribute and form, and groups
+ * stop being offered, because a grouping attribute belongs to one node type.
  */
 export const AddingANodeType: Story = {
   play: async ({ canvasElement }) => {
@@ -79,7 +79,17 @@ export const AddingANodeType: Story = {
     await userEvent.click(
       await dialog.findByRole('radio', { name: 'family member' }),
     );
+    await userEvent.type(
+      dialog.getByRole('textbox', { name: 'Button label' }),
+      'Add a relative',
+    );
     await userEvent.click(dialog.getByRole('button', { name: 'Add' }));
+
+    // Each row shows the words on its add button beside its node type.
+    const rows = within(
+      await canvas.findByRole('region', { name: 'Node configuration' }),
+    );
+    await expect(await rows.findByText('Add a relative')).toBeInTheDocument();
 
     await expect(
       await canvas.findByRole('region', {

@@ -41,6 +41,11 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * other one, and Architect names it so. See `CategoricalBinPromptsSection`.
    */
   description?: MessageDescriptor;
+  /**
+   * Said in place of the default title, where a stage shows several of these
+   * sections and each needs a name of its own.
+   */
+  title?: string;
   /** Whether the field above this section is itself unavailable. */
   disabled?: boolean;
   /**
@@ -86,6 +91,7 @@ export default function CodebookVariableValidationSection({
   subject,
   variableId,
   description,
+  title,
   disabled = false,
   stageRendering,
   unavailableRules,
@@ -115,7 +121,9 @@ export default function CodebookVariableValidationSection({
       variableId={variableId}
       variables={variables}
       layouts={protocolContext.codebook.layouts}
-      title={intl.formatMessage(validationSectionMessages.sectionTitle)}
+      title={
+        title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
+      }
       description={intl.formatMessage(
         description ?? validationSectionMessages.sectionDescription,
       )}
