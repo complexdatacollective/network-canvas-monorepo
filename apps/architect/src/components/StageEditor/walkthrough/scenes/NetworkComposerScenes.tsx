@@ -35,7 +35,8 @@ const TEXT = {
   placeholder: 'Type a name, then press Enter',
   quickAdd: 'Quick add attribute: name',
   layout: 'Layout: position',
-  edgeTypes: ['Friends', 'Family'],
+  edgeTypes: ['Friends', 'Advice'],
+  addButton: 'Add a friend',
   groups: ['Family', 'Work'],
   tools: [
     'Select and move',
@@ -600,8 +601,9 @@ export const NetworkComposerToolsScene = defineScene(9.6, ({ t }) => {
 });
 
 /**
- * Shows a network composer where the interviewer opens the name box with the
- * add node tool and types three names, and each name is saved to the quick add
+ * Shows a network composer where the add node tool shows the button label of
+ * its node type, the interviewer opens the name box with it and types three
+ * names, and each name is saved to the quick add
  * attribute and becomes a node on the next free spot of the grid while the name
  * box stays open.
  */
@@ -644,6 +646,13 @@ export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
         <NameField
           k={t >= 0.5 ? 1 : 0}
           text={typing ? typed(t, typing.label, typing.typing) : ''}
+        />
+        <Chip
+          x={PALETTE_RIGHT + 80}
+          y={toolAt('add')[1]}
+          text={TEXT.addButton}
+          size={13}
+          k={backOut(segment(t, 0.2, 0.35)) * (t < 0.5 ? 1 : 0)}
         />
         <Chip
           x={PALETTE_RIGHT + 137}
@@ -983,7 +992,8 @@ export const NetworkComposerEdgeInspectorScene = defineScene(4.6, ({ t }) => {
 /**
  * Shows a network composer where the interviewer picks Friends from the draw
  * edge menu, taps pairs of nodes to connect them, taps one pair again to remove
- * its edge, and then picks Family to draw an edge of another type.
+ * its edge, and then picks Advice, a directed type, to draw an edge from the
+ * first node tapped to the second, with an arrowhead at the second.
  */
 export const NetworkComposerEdgesScene = defineScene(7.2, ({ t }) => {
   const menu = (t >= 0.5 && t < 1.0) || (t >= 4.8 && t < 5.3) ? 1 : 0;
@@ -1009,6 +1019,7 @@ export const NetworkComposerEdgesScene = defineScene(7.2, ({ t }) => {
           to={at(NAMES.kai)}
           type={2}
           k={smooth(segment(t, 6.3, 0.3))}
+          arrowAtTo={smooth(segment(t, 6.5, 0.3))}
         />
         {PEOPLE.map((p) => (
           <CanvasNode

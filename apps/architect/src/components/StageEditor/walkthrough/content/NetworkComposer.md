@@ -106,9 +106,11 @@ Drag the fields to set their order. If there are no fields, the panel says there
 <!-- section: composer-connections -->
 <!-- scene: network-composer-edges -->
 
-Add a **connection type** for each kind of relationship the interviewer can draw, such as _Friends_ or _Family_.
+Add a **connection type** for each kind of relationship the interviewer can draw, such as _Friends_ or _Asks for advice_.
 
 The **Draw edge** tool opens a menu of these connection types. After the interviewer picks one, the Draw edge button takes on that type's color, and tapping one alter and then another connects them. Tapping the same pair again removes the edge. Tapping the first alter twice cancels an edge that is only half drawn.
+
+For a directed connection type, the edge goes from the first alter tapped to the second, and it is drawn with an arrowhead at the second. Tapping the same two alters in the other order adds the edge in the opposite direction. If the connection type has rules about which node types it can connect, the alters that cannot be connected are dimmed while the interviewer draws an edge.
 
 > Do: Prompt explicitly for alters who have no edges. A clustering, on-screen picture can shape what people report and tends to draw attention away from unconnected alters, so isolated members of the network are easily overlooked.
 
@@ -117,7 +119,9 @@ The **Draw edge** tool opens a menu of these connection types. After the intervi
 <!-- section: composer-connections -->
 <!-- scene: network-composer-edge-inspector -->
 
-In the same way as arbitrary node attributes can be collected, this interface supports assigning edge attributes. Each connection type gets its own list of **editable attributes**, below the list of connection types. When the interviewer selects an edge on the canvas, the same panel opens as for a node, titled with the connection type's label and holding its fields. You set up these fields in the same window as node fields.
+In the same way as arbitrary node attributes can be collected, this interface supports assigning edge attributes. Each connection type gets its own list of **editable attributes**, below the list of connection types. When the interviewer selects an edge on the canvas, the same panel opens as for a node, titled with the connection type's label and containing its fields. You set up these fields in the same window as node fields.
+
+When two alters are connected in both directions by a directed connection type, the line between them stands for two edges. Selecting it shows one part of the panel for each edge, with its own fields and its own delete button. A selected directed edge also has a **Reverse direction** button, which keeps its answers. The button is not available when the edge in the opposite direction already exists.
 
 <!-- include: built-in-wording -->
 
