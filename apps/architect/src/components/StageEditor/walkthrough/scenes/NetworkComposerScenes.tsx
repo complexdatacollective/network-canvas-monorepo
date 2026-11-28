@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { backOut, segment } from '@codaco/art/illustration/motion';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { Hull } from './NarrativeScenes';
 import {
@@ -100,12 +101,22 @@ const TOOLS = [
 
 /**
  * The palette of a stage with two node types: an add button for each, and no
- * groups, which need a stage with one node type.
+ * groups, which need a stage with one node type. As in the interview, each add
+ * button is drawn as a node of its type, in that type's color and shape, with
+ * a + over it, so the two buttons can be told apart.
  */
 const TWO_TYPE_TOOLS = [
   { key: 'select', icon: MousePointer2 },
-  { key: 'add', icon: Plus },
-  { key: 'addPlace', icon: Plus },
+  {
+    key: 'add',
+    icon: Plus,
+    node: { shape: 'circle', fill: 'fill-neon-coral' },
+  },
+  {
+    key: 'addPlace',
+    icon: Plus,
+    node: { shape: 'square', fill: 'fill-slate-blue' },
+  },
   { key: 'edge', icon: Link },
   { key: 'layout', icon: Sparkles },
   { key: 'undo', icon: Undo2 },
@@ -192,7 +203,9 @@ function Palette({
         className="stroke-white/20"
         strokeWidth={2}
       />
-      {tools.map(({ key, icon: Glyph }) => {
+      {tools.map((tool) => {
+        const { key, icon: Glyph } = tool;
+        const node = 'node' in tool ? tool.node : undefined;
         const [x, y] = toolAt(key, tools);
         const grow = pressed?.tool === key ? backOut(pressed.k) : 1;
         const on = active.includes(key) && grow > 0;
@@ -208,15 +221,47 @@ function Palette({
                 className={colored ? tint : 'fill-white'}
               />
             ) : null}
-            <Glyph
-              x={x - 11}
-              y={y - 11}
-              width={22}
-              height={22}
-              strokeWidth={2.4}
-              className={on && !colored ? 'text-navy-taupe' : 'text-white'}
-              opacity={dimmed.includes(key) ? 0.35 : 1}
-            />
+            {node === undefined ? (
+              <Glyph
+                x={x - 11}
+                y={y - 11}
+                width={22}
+                height={22}
+                strokeWidth={2.4}
+                className={on && !colored ? 'text-navy-taupe' : 'text-white'}
+                opacity={dimmed.includes(key) ? 0.35 : 1}
+              />
+            ) : (
+              <>
+                {node.shape === 'circle' ? (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={13}
+                    className={cx(node.fill, 'stroke-white/90')}
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <rect
+                    x={x - 12}
+                    y={y - 12}
+                    width={24}
+                    height={24}
+                    rx={4}
+                    className={cx(node.fill, 'stroke-white/90')}
+                    strokeWidth={2}
+                  />
+                )}
+                <Glyph
+                  x={x - 8}
+                  y={y - 8}
+                  width={16}
+                  height={16}
+                  strokeWidth={3}
+                  className="text-white"
+                />
+              </>
+            )}
           </g>
         );
       })}
