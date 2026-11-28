@@ -39,6 +39,7 @@ import {
 } from '../useStandingStageNameProposal.ts';
 
 const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
 const FRIENDSHIP = testTypeId('friendship');
 const DIABETES = testVariableId('diabetes');
 const ASTHMA = testVariableId('asthma');
@@ -76,6 +77,7 @@ const protocolSections = (extra: SectionMap = {}): SectionMap => ({
   [sectionId({ kind: 'stage', stageId: testId('stage-other') })]:
     informationStage(testId('stage-other'), 'An existing stage'),
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: personNode('Person'),
+  [sectionId({ kind: 'codebookNode', typeId: PLACE })]: personNode('Place'),
   [sectionId({ kind: 'codebookEdge', typeId: FRIENDSHIP })]: {
     name: 'Friendship',
     variables: {},
@@ -326,6 +328,24 @@ describe('useStageName', () => {
     });
 
     await waitFor(() => expect(input).toHaveValue('Friendship Sociogram'));
+  });
+
+  it('names a Network Composer for the node type of its one node entry', async () => {
+    const entry = (id: string, type: string) => ({
+      id: testId(id),
+      subject: { entity: 'node', type },
+      label: { en: id },
+    });
+    const { input, setValue } = renderEditor({
+      type: 'NetworkComposer',
+      fields: { nodes: [entry('people', PERSON)] },
+    });
+
+    await waitFor(() => expect(input).toHaveValue('Person Network Composer'));
+
+    // A stage that adds several node types is named for none of them.
+    setValue('nodes', [entry('people', PERSON), entry('places', PLACE)]);
+    await waitFor(() => expect(input).toHaveValue('Network Composer'));
   });
 
   it('qualifies an Information stage from the asset manifest', async () => {

@@ -26,7 +26,10 @@ import {
   withTranslation,
 } from '../localization/localizedText.ts';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
-import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
+import {
+  draftComposerNodeTypes,
+  draftSubjectNodeTypes,
+} from '../sections/useStageSubject.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
   proposeStageLabel,
@@ -306,6 +309,7 @@ type StageNameSources = Readonly<{
  */
 function useStageNameSources(): StageNameSources {
   const rawSubject = useStageValue('subject');
+  const rawNodes = useStageValue('nodes');
   const rawContent = useStageValue('content');
   const rawPanels = useStageValue('panels');
   const rawMode = useStageValue('mode');
@@ -313,14 +317,25 @@ function useStageNameSources(): StageNameSources {
 
   return useMemo(
     () => ({
-      subject: readSubject(rawSubject),
+      subject: readSubject(rawSubject) ?? readComposerSubject(rawNodes),
       shownAssets: readShownAssets(rawContent),
       panels: readPanels(rawPanels),
       mode: FinishModeSchema.safeParse(rawMode).data,
       outcome: FinishOutcomeSchema.safeParse(rawOutcome).data,
     }),
-    [rawContent, rawMode, rawOutcome, rawPanels, rawSubject],
+    [rawContent, rawMode, rawNodes, rawOutcome, rawPanels, rawSubject],
   );
+}
+
+/**
+ * A Network Composer has no subject: the node types its node entries name
+ * stand in for one, so a stage that adds one node type is named for it.
+ */
+function readComposerSubject(nodes: unknown): StageSubject | undefined {
+  const types = draftComposerNodeTypes(nodes);
+  return types === undefined
+    ? undefined
+    : { entity: 'node', types: [...types] };
 }
 
 function readSubject(value: unknown): StageSubject | undefined {
