@@ -10,7 +10,7 @@ type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
  * One question a census asks: whether the first node connects to the second.
  * For a directed edge type the first is the source and the second the target.
  */
-export type CensusStep = [string, string];
+type CensusStep = [string, string];
 
 /**
  * The steps a census prompt asks about `nodes`: each pair the prompt's edge

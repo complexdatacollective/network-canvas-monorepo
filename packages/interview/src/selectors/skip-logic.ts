@@ -140,14 +140,6 @@ const narrativeSubjectsShown = (
   return most;
 };
 
-/**
- * Whether a stage that works with its subjects has none to work with,
- * counting the subjects its interface shows: those of the stage's subject
- * type in the network its filter leaves. A Narrative has a filter for each
- * preset instead, and draws only the people placed in a preset's layout; one
- * that lets the participant draw still has something to do on an empty
- * canvas.
- */
 // Whether any prompt of a census can ask about a pair of `nodes`: its edge
 // type's endpoint rules may allow no pair of the types the network holds.
 const censusHasAStep = (
@@ -163,6 +155,15 @@ const censusHasAStep = (
         .length > 0,
   );
 
+/**
+ * Whether a stage that works with its subjects has none to work with,
+ * counting the subjects its interface shows: those of the stage's subject
+ * types in the network its filter leaves. A census has nothing to ask when no
+ * prompt's edge type allows a pair of those subjects. A Narrative has a filter
+ * for each preset instead, and draws only the people placed in a preset's
+ * layout; one that lets the participant draw still has something to do on an
+ * empty canvas.
+ */
 const hasNothingToAsk = (
   stage: RoutableStage,
   codebook: CensusCodebook,
