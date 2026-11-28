@@ -187,6 +187,7 @@ export default function ToolPalette({
           <NodeEntryAddTool
             key={entry.id}
             entry={entry}
+            showsNodeType={nodeEntries.length > 1}
             placeholder={words.addNamePlaceholder}
             open={addingEntryId === entry.id}
             onOpenChange={(open) => {

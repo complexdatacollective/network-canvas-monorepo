@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
 import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
+import UINode from '@codaco/fresco-ui/Node';
 import {
   defineToolbarChild,
   ToolbarIconButton,
@@ -14,12 +15,14 @@ import type { ComposerForm } from '@codaco/protocol-validation';
 
 import { useVariableLabels } from '../../forms/buildVariableLabels';
 import { useValidationNetwork } from '../../forms/useValidationNetwork';
+import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getValidationContext,
   selectValidationMetadataForVariable,
   validationPropsFor,
 } from '../../selectors/forms';
+import { resolveNodeShape } from '../../selectors/session';
 import { getCodebook } from '../../store/modules/protocol';
 import PassphraseNotice from '../Anonymisation/PassphraseNotice';
 import AddNodeInput from './AddNodeInput';
@@ -42,6 +45,11 @@ export type NodeEntryTool = Readonly<{
 type NodeEntryAddToolProps = {
   ref?: React.Ref<HTMLButtonElement>;
   entry: NodeEntryTool;
+  /**
+   * Whether the toolbar offers other node entries, so the button shows a
+   * node of its entry's type in place of a plain plus.
+   */
+  showsNodeType: boolean;
   placeholder: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,6 +66,7 @@ type NodeEntryAddToolProps = {
 function NodeEntryAddTool({
   ref,
   entry,
+  showsNodeType,
   placeholder,
   open,
   onOpenChange,
@@ -65,7 +74,9 @@ function NodeEntryAddTool({
   onAddingChange,
 }: NodeEntryAddToolProps) {
   const codebook = useSelector(getCodebook);
-  const variables = codebook.node?.[entry.type]?.variables ?? {};
+  const nodeType = codebook.node?.[entry.type];
+  const variables = nodeType?.variables ?? {};
+  const shapeSvgs = useCustomShapeSvgs();
   // AddNodeInput renders its own input and only needs the validation props,
   // so they come straight from the variable's codebook definition. A variable
   // with no validation rules gives an optional field.
@@ -110,7 +121,22 @@ function NodeEntryAddTool({
         <ToolbarIconButton
           aria-label={entry.label}
           aria-pressed={open}
-          icon={<AddNodeIcon />}
+          icon={
+            showsNodeType && nodeType !== undefined ? (
+              <span aria-hidden className="relative inline-flex">
+                <UINode
+                  presentational
+                  size="xxs"
+                  label=""
+                  color={nodeType.color ?? 'node-color-seq-1'}
+                  shape={resolveNodeShape(nodeType, {}, shapeSvgs)}
+                />
+                <AddNodeIcon className="absolute inset-0 m-auto size-5" />
+              </span>
+            ) : (
+              <AddNodeIcon />
+            )
+          }
         />
       }
     >

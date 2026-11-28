@@ -670,12 +670,20 @@ const buildSeveralNodeTypes = () => {
 
 /**
  * Two node entries, a person and a place. Each has its own add button,
- * labelled by the entry, and adds a node of its own type.
+ * labelled by the entry and showing a node of its type, and adds a node of
+ * its own type.
  */
 export const SeveralNodeTypes: Story = {
   render: () => <NetworkComposerStoryWrapper buildFn={buildSeveralNodeTypes} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The two buttons can be told apart without their tooltips: each draws
+    // a node of its own type's colour and shape.
+    const personButton = await canvas.findByRole('button', {
+      name: 'Add a person',
+    });
+    const placeButton = canvas.getByRole('button', { name: 'Add a place' });
+    await expect(personButton.innerHTML).not.toBe(placeButton.innerHTML);
     const addName = async (entryLabel: string, name: string) => {
       await userEvent.click(
         await canvas.findByRole('button', { name: entryLabel }),
