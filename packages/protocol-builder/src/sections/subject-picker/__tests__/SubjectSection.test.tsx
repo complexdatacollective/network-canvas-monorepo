@@ -1777,3 +1777,115 @@ describe('the node types a Narrative shows', () => {
     ]);
   });
 });
+
+describe('the node types a One-to-Many census shows', () => {
+  const PERSON_NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'name',
+  );
+  const FAMILY_NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'family member' },
+    'fm_name',
+  );
+  const personRule = {
+    id: testId('sort-person'),
+    type: PERSON,
+    property: PERSON_NAME,
+    direction: 'asc',
+  };
+  const familyRule = {
+    id: testId('sort-family'),
+    type: FAMILY_MEMBER,
+    property: FAMILY_NAME,
+    direction: 'desc',
+  };
+
+  const census = (prompts: readonly Record<string, unknown>[]) => ({
+    stage: {
+      id: testId('several-types-census'),
+      type: 'OneToManyDyadCensus' as const,
+      fields: {
+        label: en('Census'),
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        behaviours: { removeAfterConsideration: true },
+        prompts,
+      },
+    },
+    sections: nodeSubjectAndPrompts,
+  });
+
+  const removeFamilyMember = async (harness: Harness) => {
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+  };
+
+  it('removing a type prunes only its sort rules and order entry', async () => {
+    const harness = renderStageEditor(
+      census([
+        {
+          id: testId('census-prompt'),
+          text: en('Who knows this person?'),
+          createEdge: KNOWS,
+          bucketSortOrder: [personRule, familyRule],
+          bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
+          binSortOrder: [familyRule],
+          binNodeTypeOrder: [PERSON, FAMILY_MEMBER],
+        },
+      ]),
+    );
+
+    await removeFamilyMember(harness);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Remove the node type' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+
+    const saved = (await harness.submit())?.stageDocument ?? {};
+    expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+    expect(saved.prompts).toEqual([
+      {
+        id: testId('census-prompt'),
+        text: en('Who knows this person?'),
+        createEdge: KNOWS,
+        bucketSortOrder: [personRule],
+      },
+    ]);
+  });
+
+  it('refuses to remove a type the edge type of a prompt needs', async () => {
+    const prompts = [
+      {
+        id: testId('census-prompt'),
+        text: en('Who knows this person?'),
+        createEdge: KNOWS,
+      },
+    ];
+    const harness = renderStageEditor(census(prompts));
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          directed: true,
+          endpointRules: [{ sourceType: PERSON, targetType: FAMILY_MEMBER }],
+        },
+      },
+    });
+
+    await removeFamilyMember(harness);
+    expect(
+      await screen.findByText(
+        'Prompt 1 creates edges that cannot join the node types this stage would still show. Choose another edge type in that prompt, or delete it, first.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+  });
+});

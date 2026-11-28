@@ -20,7 +20,7 @@ import { testId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
-import { changeSubjectTo } from './changeSubject.ts';
+import { replaceOnlyNodeTypeWith } from './changeSubject.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
@@ -157,7 +157,7 @@ describe('resetting a stage whose interface has nested defaults', () => {
     });
     expect(toggle).not.toBeChecked();
 
-    await changeSubjectTo(harness.user, 'family member');
+    await replaceOnlyNodeTypeWith(harness.user, 'person', 'family member');
 
     await waitFor(() => expect(toggle).toBeChecked());
   });
@@ -215,7 +215,7 @@ describe('resetting a key the researcher has never looked at', () => {
     // and nowhere else.
     expect(harness.ownedKeys()).not.toContain('filter');
 
-    await changeSubjectTo(harness.user, 'family member');
+    await replaceOnlyNodeTypeWith(harness.user, 'person', 'family member');
 
     // The reset took the prompts with it, so the stage needs one again before
     // the schema will let it be saved at all.
@@ -321,7 +321,7 @@ describe('resetting a key the form is holding parked', () => {
     );
 
     // 3. The researcher changes what the stage collects.
-    await changeSubjectTo(harness.user, 'family member');
+    await replaceOnlyNodeTypeWith(harness.user, 'person', 'family member');
 
     await writeAPrompt(harness.user, 'Are these two people related?');
     const written = await harness.submit();

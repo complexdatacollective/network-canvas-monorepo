@@ -165,7 +165,12 @@ export function fitPromptsToNodeTypes(
   let changed = false;
   const fitted = records.map((prompt) => {
     const next: Record<string, FieldValue> = { ...prompt };
-    for (const key of ['highlight', 'sortOrder']) {
+    for (const key of [
+      'highlight',
+      'sortOrder',
+      'bucketSortOrder',
+      'binSortOrder',
+    ]) {
       const rows = prompt[key];
       if (!Array.isArray(rows)) continue;
       const kept = rows.filter((row) => !isAboutOneOf(row, removed));
@@ -174,8 +179,13 @@ export function fitPromptsToNodeTypes(
       if (kept.length === 0) delete next[key];
       else next[key] = kept;
     }
-    const order = prompt.nodeTypeOrder;
-    if (Array.isArray(order)) {
+    for (const key of [
+      'nodeTypeOrder',
+      'bucketNodeTypeOrder',
+      'binNodeTypeOrder',
+    ]) {
+      const order = prompt[key];
+      if (!Array.isArray(order)) continue;
       const kept = order.filter(
         (type) => typeof type !== 'string' || !removed.includes(type),
       );
@@ -183,11 +193,10 @@ export function fitPromptsToNodeTypes(
         ...kept,
         ...added.filter((type) => !kept.includes(type)),
       ];
-      if (!isEqual(fitOrder, order)) {
-        changed = true;
-        if (fitOrder.length <= 1) delete next.nodeTypeOrder;
-        else next.nodeTypeOrder = fitOrder;
-      }
+      if (isEqual(fitOrder, order)) continue;
+      changed = true;
+      if (fitOrder.length <= 1) delete next[key];
+      else next[key] = fitOrder;
     }
     return next;
   });
@@ -265,7 +274,8 @@ export const promptsDescribeNodeType = (
 /**
  * The prompts, by position from 1, that removing `type` would leave unable to
  * do their task: a highlight task that highlights only that type, and a
- * connect task whose edge type cannot join any pair of the `remaining` types.
+ * connect task or census prompt whose edge type cannot join any pair of the
+ * `remaining` types.
  * Pruning cannot repair either, so the removal is refused until the
  * researcher changes those prompts.
  */
@@ -293,9 +303,13 @@ export function promptsNeedingNodeType(
       highlight.push(index + 1);
     }
     const edges = prompt.edges;
-    const create = isRecord(edges) ? edges.create : undefined;
+    // A Sociogram's connect task names its edge type under `edges`; a census
+    // prompt names it as `createEdge`.
+    const create =
+      prompt.task === 'connect' && isRecord(edges)
+        ? edges.create
+        : prompt.createEdge;
     if (
-      prompt.task === 'connect' &&
       typeof create === 'string' &&
       remaining.length > 0 &&
       !edgeTypeAllowsAnyPair(create, remaining)
