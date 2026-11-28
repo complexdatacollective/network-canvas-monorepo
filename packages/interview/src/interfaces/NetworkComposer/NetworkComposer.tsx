@@ -14,7 +14,6 @@ import type { ActivationSource } from '@codaco/fresco-ui/Node';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
   edgeTypeAllowsEndpoints,
   isDirectedEdgeType,
@@ -996,9 +995,10 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
               aria-label={section.heading}
               className="flex min-h-0 flex-1 flex-col border-b border-current/10 last:border-b-0"
             >
-              <Heading level="h3" margin="none" className="px-4 pt-4">
+              {/* Beneath the drawer title (an h2), at the size of a label. */}
+              <h3 className="font-heading px-4 pt-4 text-base leading-snug font-bold">
                 {section.heading}
-              </Heading>
+              </h3>
               {inspector}
             </section>
           );

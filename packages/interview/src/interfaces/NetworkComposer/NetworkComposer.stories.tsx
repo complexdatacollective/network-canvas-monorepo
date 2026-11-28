@@ -696,3 +696,166 @@ export const SeveralNodeTypes: Story = {
     ).toBeInTheDocument();
   },
 };
+
+const buildDirectedEdges = () => {
+  const si = new SyntheticInterview(12);
+  const person = si.addNodeType({ name: 'Person' });
+  const personName = person.addVariable({ type: 'text', name: 'name' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const placeName = place.addVariable({ type: 'text', name: 'name' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  const asksForAdvice = si.addEdgeType({
+    name: 'Asks for advice',
+    directed: true,
+    endpointRules: [{ sourceType: person.id, targetType: person.id }],
+  });
+  const visits = si.addEdgeType({
+    name: 'Visits',
+    directed: true,
+    endpointRules: [{ sourceType: person.id, targetType: place.id }],
+  });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('NetworkComposer', {
+    nodes: [
+      { type: person.id, label: 'Add a person', quickAdd: personName.id },
+      { type: place.id, label: 'Add a place', quickAdd: placeName.id },
+    ],
+    layout: layoutVar.id,
+    initialNodes: { count: { [person.id]: 3, [place.id]: 1 } },
+  });
+  stage.addEdgeType({ type: asksForAdvice.id });
+  stage.addEdgeType({ type: visits.id });
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+};
+
+const composerNodes = async (canvasElement: HTMLElement) => {
+  const canvas = await within(canvasElement).findByRole('application');
+  return within(canvas).findAllByRole('button');
+};
+
+const chooseEdgeType = async (canvasElement: HTMLElement, label: string) => {
+  await userEvent.click(
+    await within(canvasElement).findByRole('button', { name: /draw edge/i }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitemradio', { name: label }),
+  );
+};
+
+/**
+ * Directed edge types with endpoint rules. Under "Visits", which only goes
+ * from a person to a place, the place cannot start an edge and, once a
+ * person is chosen, nor can another person end it. Under "Asks for advice",
+ * tapping two people in one order and then the other draws both edges as one
+ * line with an arrowhead at each end.
+ */
+export const DirectedEdges: Story = {
+  render: () => <NetworkComposerStoryWrapper buildFn={buildDirectedEdges} />,
+  play: async ({ canvasElement }) => {
+    await chooseEdgeType(canvasElement, 'Visits');
+    const nodes = await composerNodes(canvasElement);
+    const [first, second, , placeNode] = nodes;
+    if (!first || !second || !placeNode) throw new Error('Nodes missing');
+    await waitFor(() => expect(placeNode).toBeDisabled());
+    await expect(first).toBeEnabled();
+    await userEvent.click(first);
+    await waitFor(() => expect(second).toBeDisabled());
+    await expect(placeNode).toBeEnabled();
+    await userEvent.click(placeNode);
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('line[data-edge-id]')).toHaveLength(
+        1,
+      ),
+    );
+
+    await chooseEdgeType(canvasElement, 'Asks for advice');
+    await waitFor(() => expect(placeNode).toBeDisabled());
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await userEvent.click(second);
+    await userEvent.click(first);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('line[data-edge-ids]'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const buildReciprocalInspector = () => {
+  const si = new SyntheticInterview(13);
+  const person = si.addNodeType({ name: 'Person' });
+  const personName = person.addVariable({ type: 'text', name: 'name' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  const asksForAdvice = si.addEdgeType({
+    name: 'Asks for advice',
+    directed: true,
+  });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('NetworkComposer', {
+    nodes: [
+      { type: person.id, label: 'Add a person', quickAdd: personName.id },
+    ],
+    layout: layoutVar.id,
+    initialNodes: { count: 3 },
+  });
+  stage.addEdgeType({
+    type: asksForAdvice.id,
+    form: { fields: [{ component: 'Number', label: 'Times a month' }] },
+  });
+  si.addEdges(
+    [
+      [0, 1],
+      [1, 0],
+      [1, 2],
+    ],
+    asksForAdvice.id,
+  );
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+};
+
+/**
+ * Selecting a line that shows two edges, one in each direction, opens both in
+ * the drawer, each in its own section with its own form and Delete. A line
+ * with one directed edge offers to turn it round.
+ */
+export const ReciprocalInspector: Story = {
+  render: () => (
+    <NetworkComposerStoryWrapper buildFn={buildReciprocalInspector} />
+  ),
+  play: async ({ canvasElement }) => {
+    const line = (selector: string) =>
+      waitFor(() => {
+        const found = canvasElement.querySelector<SVGLineElement>(selector);
+        if (found === null) throw new Error(`No ${selector}`);
+        return found;
+      });
+
+    fireEvent.click(await line('line[data-edge-ids]'));
+    const sections = await screen.findAllByRole('region', { name: / to / });
+    await expect(sections).toHaveLength(2);
+    for (const section of sections) {
+      await expect(
+        within(section).getByLabelText(/times a month/i),
+      ).toBeInTheDocument();
+      await expect(
+        within(section).getByRole('button', { name: /delete/i }),
+      ).toBeInTheDocument();
+    }
+    await expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(await line('line[data-edge-id]:not([data-edge-ids])'));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Reverse direction' }),
+    );
+    // Turning the only edge of the second line round makes it the opposite
+    // of nothing yet, so it can be turned back.
+    await expect(
+      await screen.findByRole('button', { name: 'Reverse direction' }),
+    ).toBeInTheDocument();
+  },
+};
