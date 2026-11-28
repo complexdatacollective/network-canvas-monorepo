@@ -1397,9 +1397,11 @@ picks its node type (a type another entry uses is not offered), and has a
 label, a quick add and a form. Adding an entry labels it with the type's name
 and leaves the quick add empty for the researcher to choose (the save is
 refused until it is set); removing an entry removes only it; reordering
-changes only the entry order. Removing a node entry, or changing its node
-type, is refused with the list of connections when an edge entry's type would
-be left with no eligible pair, as slice 8 refuses a census subject change. `convexHullVariable` is removed when a second
+changes only the entry order. Changing a node entry's node type is refused
+with the list of connections when an edge entry's type would be left with no
+eligible pair, as slice 8 refuses a census subject change. Removing a node
+entry is not refused, because the list field has no removal hook: the section
+then warns with the same list, and the schema refuses the save. `convexHullVariable` is removed when a second
 entry is added, and the group field shows that groups need one node type. The
 connections picker offers only edge types for which `edgeTypeAllowsAnyPair`
 holds over the entries' types. The section key `composer-node-form` is retired
@@ -1454,8 +1456,7 @@ satisfy endpoint rules` (with `validateNetworkAgainstEndpointRules`); `a
 reciprocal Composer pair counts as two edges`. Builder
 `composerSections.test.tsx`: `adding a node entry keeps the others`; `does not
 offer a node type another entry uses`; `removing a node entry removes only
-it`; `refuses removing a node entry that leaves a connection without an
-eligible pair`; `reordering node entries keeps each entry`; `hides edge types
+it`; `warns when a removal leaves a connection type that can join no pair`; `reordering node entries keeps each entry`; `hides edge types
 with no eligible pair`. `ComposerLayoutSection` story and test: `keeps the
 layout, group and automatic layout fields at stage level`. Dynamic values:
 `dynamic-values.test.ts:558` and `:673` move from `nodeForm` to
