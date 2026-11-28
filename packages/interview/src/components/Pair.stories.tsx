@@ -120,6 +120,8 @@ export const Directed: Story = {
     // The arrowhead is the only sign of the direction asked, so it is never
     // faded.
     await expect(getComputedStyle(arrowhead).opacity).toBe('1');
+    // Left to right, it points right as drawn.
+    await expect(getComputedStyle(arrowhead).scale).toBe('none');
   },
 };
 
@@ -133,6 +135,23 @@ const revealedLine = (canvasElement: HTMLElement) =>
     return line;
   });
 
+/**
+ * The element on top at the middle of where `node` and the line overlap, at
+ * the line's vertical centre.
+ */
+const topmostInOverlap = (node: Element, line: Element) => {
+  const nodeBox = node.getBoundingClientRect();
+  const lineBox = line.getBoundingClientRect();
+  const left = Math.max(nodeBox.left, lineBox.left);
+  const right = Math.min(nodeBox.right, lineBox.right);
+  if (right <= left) throw new Error('The line does not reach under the node.');
+  return document.elementFromPoint(
+    (left + right) / 2,
+    lineBox.top + lineBox.height / 2,
+  );
+};
+
+/** The line runs under the nodes at each end, so both nodes show whole. */
 export const DirectedWithEdge: Story = {
   args: { direction: 'forward', hasEdge: true },
   play: async ({ canvasElement }) => {
@@ -140,6 +159,12 @@ export const DirectedWithEdge: Story = {
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
     );
+    for (const node of [line.previousElementSibling, line.nextElementSibling]) {
+      if (!node) throw new Error('The line has no node at one end.');
+      const topmost = topmostInOverlap(node, line);
+      await expect(topmost !== null && node.contains(topmost)).toBe(true);
+      await expect(topmost !== null && line.contains(topmost)).toBe(false);
+    }
   },
 };
 
@@ -156,6 +181,10 @@ export const DirectedRightToLeft: Story = {
     await expect(getComputedStyle(line).direction).toBe('rtl');
     await expect(getComputedStyle(line).backgroundImage).toContain('to left');
     await expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%');
+    const arrowhead = line.querySelector('[data-pair-arrowhead]');
+    if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
+    // Mirrored, so it still points from the first node to the second.
+    await expect(getComputedStyle(arrowhead).scale).toBe('-1 1');
   },
 };
 
