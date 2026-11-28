@@ -848,10 +848,17 @@ export const ReciprocalInspector: Story = {
       screen.queryByRole('button', { name: 'Reverse direction' }),
     ).not.toBeInTheDocument();
 
-    fireEvent.click(await line('line[data-edge-id]:not([data-edge-ids])'));
+    const single = await line('line[data-edge-id]:not([data-edge-ids])');
+    const before = single.getAttribute('data-edge-id');
+    fireEvent.click(single);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Reverse direction' }),
     );
+    // Turning an edge round replaces it with the edge in the other direction.
+    await waitFor(async () => {
+      const after = await line('line[data-edge-id]:not([data-edge-ids])');
+      await expect(after.getAttribute('data-edge-id')).not.toBe(before);
+    });
     // Turning the only edge of the second line round makes it the opposite
     // of nothing yet, so it can be turned back.
     await expect(
