@@ -429,7 +429,13 @@ describe('Protocol Summary node types a Network Composer adds', () => {
   const withNodeType = {
     ...protocol,
     codebook: {
-      node: { [PERSON]: { name: 'person', color: 'node-color-seq-1' } },
+      node: {
+        [PERSON]: {
+          name: 'person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+        },
+      },
       edge: {},
       ego: {},
     },

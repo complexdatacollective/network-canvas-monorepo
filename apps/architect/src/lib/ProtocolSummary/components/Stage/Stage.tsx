@@ -209,10 +209,11 @@ export type StageConfiguration = {
   };
   edges?: { subject: { type: string }; label: LocalizedString }[];
   nodes?: {
-    subject: { type: string };
+    id: string;
+    subject: { entity: 'node'; type: string };
     label: LocalizedString;
     quickAdd: string;
-    form?: { fields: { variable: string }[] };
+    form?: { fields?: { variable: string }[] };
   }[];
 } & Readonly<Record<string, unknown>>;
 

@@ -6,10 +6,11 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
-import type {
-  Codebook,
-  CurrentProtocol,
-  Variable,
+import {
+  asEntityAttributeReference,
+  type Codebook,
+  type CurrentProtocol,
+  type Variable,
 } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -178,7 +179,7 @@ describe('deleteTypeAsync', () => {
               id: testId('spare-entry'),
               subject: { entity: 'node', type: SPARE },
               label: { 'en-US': 'Add a spare' },
-              quickAdd: SPARE_NAME,
+              quickAdd: asEntityAttributeReference(SPARE_NAME),
             },
           ],
         },

@@ -28,10 +28,11 @@ const messages = defineMessages({
 type ComposerNodesProps = {
   nodes:
     | {
-        subject: { type: string };
+        id: string;
+        subject: { entity: 'node'; type: string };
         label: LocalizedString;
         quickAdd: string;
-        form?: { fields: { variable: string }[] };
+        form?: { fields?: { variable: string }[] };
       }[]
     | null;
 };
