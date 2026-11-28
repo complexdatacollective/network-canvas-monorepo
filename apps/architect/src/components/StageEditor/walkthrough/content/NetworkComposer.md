@@ -32,7 +32,7 @@ A palette of tools runs down the left of the canvas. A tool stays active until t
 **Draw edge** and **Groups** appear only once you have set them up later in this editor, and the other tools are always there. The numbers below match the illustration:
 
 1. **Select and move**: drag an alter to move it. Tap an alter or an edge to open its form in a panel on the right. Tap an empty part of the canvas to clear the selection.
-2. **Add node**: one button for each node type on this stage, labelled with the words you choose for it. Each button opens the name box. Type a name and press Enter to add an alter of that type.
+2. **Add node**: one button for each node type on this stage, labelled with the words you choose for it. The stage in the illustration has one node type, so it has one of these buttons. Each button opens the name box. Type a name and press Enter to add an alter of that type.
 3. **Draw edge**: pick an edge type, then tap two alters to connect them.
 4. **Groups**: pick a group, then tap an alter to add it to the group or take it out.
 5. **Automatic layout**: switches the automatic layout on or off.
@@ -79,9 +79,9 @@ Groups are available only when the interviewer can add one node type on this sta
 <!-- field: nodes -->
 <!-- scene: network-composer-add -->
 
-Add each **node type** that the interviewer can add on this stage. Each node type gets its own **Add node** button on the canvas, and the **button label** is the words on that button, such as _Add a friend_.
+Add each **node type** that the interviewer can add on this stage. Each node type gets its own **Add node** button on the canvas, and the **button label** is the words on that button, such as _Add a friend_ or _Add a place_.
 
-Each node type can be added only once. You cannot change a node type while a connection type on this stage could then join no pair of its node types. Remove that connection type first.
+Each node type can be added only once. You cannot change or remove a node type while a connection type on this stage could then join no pair of the stage's node types. Remove that connection type first.
 
 ## Choose the quick add attribute
 

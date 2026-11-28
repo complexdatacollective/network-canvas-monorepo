@@ -36,7 +36,7 @@ const TEXT = {
   quickAdd: 'Quick add attribute: name',
   layout: 'Layout: position',
   edgeTypes: ['Friends', 'Advice'],
-  addButton: 'Add a friend',
+  addButtons: ['Add a friend', 'Add a place'],
   groups: ['Family', 'Work'],
   tools: [
     'Select and move',
@@ -87,6 +87,7 @@ const at = (label: string, dx = 0): Point => {
 /** Network positions shifted left, clear of the inspector. */
 const SHIFT = -80;
 
+/** The palette of a stage with one node type. */
 const TOOLS = [
   { key: 'select', icon: MousePointer2 },
   { key: 'add', icon: Plus },
@@ -96,10 +97,28 @@ const TOOLS = [
   { key: 'undo', icon: Undo2 },
   { key: 'redo', icon: Redo2 },
 ] as const;
-type Tool = (typeof TOOLS)[number]['key'];
+
+/**
+ * The palette of a stage with two node types: an add button for each, and no
+ * groups, which need a stage with one node type.
+ */
+const TWO_TYPE_TOOLS = [
+  { key: 'select', icon: MousePointer2 },
+  { key: 'add', icon: Plus },
+  { key: 'addPlace', icon: Plus },
+  { key: 'edge', icon: Link },
+  { key: 'layout', icon: Sparkles },
+  { key: 'undo', icon: Undo2 },
+  { key: 'redo', icon: Redo2 },
+] as const;
+
+type Tools = typeof TOOLS | typeof TWO_TYPE_TOOLS;
+type Tool = Tools[number]['key'];
 
 const TOOL_GAP = 42;
 const GROUP_GAP = 16;
+/** How many tools sit above the separator, which is the same in both palettes. */
+const FIRST_GROUP = 4;
 const PALETTE = {
   x: STAGE.x + 14,
   width: 50,
@@ -118,25 +137,33 @@ const gridCell = (i: number): Point => [
 ];
 
 /** The middle of a tool's button on the palette. */
-const toolAt = (tool: Tool): Point => {
-  const i = TOOLS.findIndex((entry) => entry.key === tool);
+const toolAt = (tool: Tool, tools: Tools = TOOLS): Point => {
+  const i = tools.findIndex((entry) => entry.key === tool);
   return [
     PALETTE.x + PALETTE.width / 2,
-    PALETTE.top + 6 + TOOL_GAP / 2 + i * TOOL_GAP + (i >= 4 ? GROUP_GAP : 0),
+    PALETTE.top +
+      6 +
+      TOOL_GAP / 2 +
+      i * TOOL_GAP +
+      (i >= FIRST_GROUP ? GROUP_GAP : 0),
   ];
 };
 
 /**
- * The floating tool palette down the left of the canvas: select, add, draw
- * edge and groups, then automatic layout and undo and redo. The tool in use
+ * The floating tool palette down the left of the canvas: select, an add
+ * button for each node type, draw edge and groups, then automatic layout and
+ * undo and redo. The tool in use
  * is filled, in its edge type's or group's color while it has one.
  */
 function Palette({
+  tools = TOOLS,
   active = [],
   tint,
   dimmed = [],
   pressed,
 }: {
+  /** The tools of a stage with one node type, or of one with two. */
+  tools?: Tools;
   active?: readonly Tool[];
   /** The fill of an active edge or groups tool. */
   tint?: string;
@@ -145,7 +172,7 @@ function Palette({
   /** A tool being pressed: its fill grows in as `k` runs from 0 to 1. */
   pressed?: Readonly<{ tool: Tool; k: number }>;
 }) {
-  const separator = PALETTE.top + 6 + TOOL_GAP * 4 + GROUP_GAP / 2;
+  const separator = PALETTE.top + 6 + TOOL_GAP * FIRST_GROUP + GROUP_GAP / 2;
   return (
     <g>
       <rect
@@ -165,8 +192,8 @@ function Palette({
         className="stroke-white/20"
         strokeWidth={2}
       />
-      {TOOLS.map(({ key, icon: Glyph }) => {
-        const [x, y] = toolAt(key);
+      {tools.map(({ key, icon: Glyph }) => {
+        const [x, y] = toolAt(key, tools);
         const grow = pressed?.tool === key ? backOut(pressed.k) : 1;
         const on = active.includes(key) && grow > 0;
         const colored =
@@ -601,11 +628,11 @@ export const NetworkComposerToolsScene = defineScene(9.6, ({ t }) => {
 });
 
 /**
- * Shows a network composer where the add node tool shows the button label of
- * its node type, the interviewer opens the name box with it and types three
- * names, and each name is saved to the quick add
- * attribute and becomes a node on the next free spot of the grid while the name
- * box stays open.
+ * Shows a network composer with two node types, where each add node button
+ * shows the button label of its node type. The interviewer opens the name box
+ * with the first button and types three names. Each name is saved to the quick
+ * add attribute and becomes a node on the next free spot of the grid while the
+ * name box stays open.
  */
 export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
   const names = [
@@ -642,18 +669,24 @@ export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
             k={backOut(segment(t, n.added, 0.35))}
           />
         ))}
-        <Palette active={[t >= 0.5 ? 'add' : 'select']} />
+        <Palette
+          tools={TWO_TYPE_TOOLS}
+          active={[t >= 0.5 ? 'add' : 'select']}
+        />
         <NameField
           k={t >= 0.5 ? 1 : 0}
           text={typing ? typed(t, typing.label, typing.typing) : ''}
         />
-        <Chip
-          x={PALETTE_RIGHT + 80}
-          y={toolAt('add')[1]}
-          text={TEXT.addButton}
-          size={13}
-          k={backOut(segment(t, 0.2, 0.35)) * (t < 0.5 ? 1 : 0)}
-        />
+        {(['add', 'addPlace'] as const).map((tool, i) => (
+          <Chip
+            key={tool}
+            x={PALETTE_RIGHT + 80}
+            y={toolAt(tool, TWO_TYPE_TOOLS)[1]}
+            text={TEXT.addButtons[i] ?? ''}
+            size={13}
+            k={backOut(segment(t, 0.2, 0.35)) * (t < 0.5 ? 1 : 0)}
+          />
+        ))}
         <Chip
           x={PALETTE_RIGHT + 137}
           y={toolAt('add')[1] + 46}
