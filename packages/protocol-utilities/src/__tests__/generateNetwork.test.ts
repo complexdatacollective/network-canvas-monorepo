@@ -2355,6 +2355,13 @@ describe('a census showing several node types', () => {
     for (const [, from, to] of tuples) {
       expect(asked.has(pairKey(to, from))).toBe(true);
     }
+    // Some pair is answered differently in its two directions, so a swap
+    // of source and target would show below.
+    expect(
+      tuples.some(([, from, to, answer]) =>
+        tuples.some(([, f, t, a]) => f === to && t === from && a !== answer),
+      ),
+    ).toBe(true);
     // A yes names its edge's source first.
     const edges = new Set(network.edges.map(({ from, to }) => `${from}>${to}`));
     for (const [, from, to, answer] of tuples) {
