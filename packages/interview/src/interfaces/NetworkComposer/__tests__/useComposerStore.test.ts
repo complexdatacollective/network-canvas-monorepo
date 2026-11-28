@@ -100,7 +100,8 @@ describe('createComposerStore holding the selection on a draft', () => {
     ['selecting an edge', (store) => store.getState().selectEdge('e1')],
     [
       'choosing another tool',
-      (store) => store.getState().setActiveTool({ kind: 'addNode' }),
+      (store) =>
+        store.getState().setActiveTool({ kind: 'addNode', entryId: 'entry-1' }),
     ],
   ];
 

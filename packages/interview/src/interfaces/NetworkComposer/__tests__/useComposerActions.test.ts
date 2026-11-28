@@ -23,6 +23,12 @@ const QUICK_ADD_VAR = testVariableId('var-quick-add');
 const LAYOUT_VAR = testVariableId('var-layout');
 const GROUP_VAR = testVariableId('var-group');
 const NODE_TYPE = testTypeId('person');
+// What a person of the stage's only node entry is made from.
+const PERSON = {
+  type: NODE_TYPE,
+  quickAdd: QUICK_ADD_VAR,
+  useEncryption: false,
+};
 const EDGE_TYPE = testTypeId('knows');
 
 const codebook = {
@@ -111,10 +117,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -127,7 +131,10 @@ describe('useComposerActions', () => {
 
     let nodeId: string;
     await act(async () => {
-      nodeId = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      nodeId = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
 
     const nodes = store.getState().session.network.nodes;
@@ -151,10 +158,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -166,7 +171,7 @@ describe('useComposerActions', () => {
     );
 
     await act(async () => {
-      await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      await result.current.createNodeAt(PERSON, 'Alex', { x: 0.5, y: 0.5 });
     });
 
     expect(store.getState().session.network.nodes).toHaveLength(1);
@@ -202,10 +207,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -257,10 +260,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -312,10 +313,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -362,10 +361,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -436,10 +433,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -485,10 +480,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -552,10 +545,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -618,10 +609,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -698,10 +687,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -798,10 +785,8 @@ describe('useComposerActions toggling an edge asked for the other way round', ()
     renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore: createUndoStore(),
@@ -895,10 +880,8 @@ describe('useComposerActions deleting while another change is being made', () =>
       const { result } = renderHook(
         () =>
           useComposerActions({
-            subjectType: NODE_TYPE,
-            quickAdd: QUICK_ADD_VAR,
+            nodeTypes: [NODE_TYPE],
             layoutId: LAYOUT_VAR,
-            useEncryption: false,
             automaticLayoutDefault: false,
             currentStep: 0,
             undoStore,
@@ -947,10 +930,8 @@ describe('useComposerActions reading the network when a change is made', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
+          nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
-          useEncryption: false,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -1021,8 +1002,8 @@ describe('useComposerActions reading the network when a change is made', () => {
     let first: Promise<string> = Promise.resolve('');
     let second: Promise<string> = Promise.resolve('');
     act(() => {
-      first = actions().createNodeAt('Alex', nextFree);
-      second = actions().createNodeAt('Sam', nextFree);
+      first = actions().createNodeAt(PERSON, 'Alex', nextFree);
+      second = actions().createNodeAt(PERSON, 'Sam', nextFree);
     });
     await settle(first, second);
 

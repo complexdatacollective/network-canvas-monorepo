@@ -33,12 +33,18 @@ import type { UndoCommand, UndoStoreApi } from './useUndoStore';
 
 type Position = { x: number; y: number };
 
-type UseComposerActionsArgs = {
-  subjectType: string;
+/** What a new person of one node entry is made from. */
+export type ComposerNodeKind = Readonly<{
+  type: string;
   quickAdd: string;
-  layoutId: string;
   /** Whether the quick-add variable is marked encrypted in the codebook. */
   useEncryption: boolean;
+}>;
+
+type UseComposerActionsArgs = {
+  /** The node types of the stage's node entries. */
+  nodeTypes: readonly string[];
+  layoutId: string;
   /** Whether the layout is automatic before the participant switches it. */
   automaticLayoutDefault: boolean;
   currentStep: number;
@@ -66,7 +72,11 @@ const buildPatch = (patchToSave: PatchToSave) =>
   typeof patchToSave === 'function' ? patchToSave() : patchToSave;
 
 type ComposerActions = {
-  createNodeAt: (name: string, placement: Placement) => Promise<string>;
+  createNodeAt: (
+    kind: ComposerNodeKind,
+    name: string,
+    placement: Placement,
+  ) => Promise<string>;
   /**
    * Connects two people with a relationship of `edgeType`, or removes the one
    * they already have.
@@ -157,10 +167,8 @@ function normalizeGroupValues(raw: unknown): string[] {
 }
 
 export function useComposerActions({
-  subjectType,
-  quickAdd,
+  nodeTypes,
   layoutId,
-  useEncryption,
   automaticLayoutDefault,
   currentStep,
   undoStore,
@@ -176,7 +184,9 @@ export function useComposerActions({
 
   function readStageNodes(): NcNode[] {
     return dispatch((_, getState) =>
-      getState().session.network.nodes.filter((n) => n.type === subjectType),
+      getState().session.network.nodes.filter((n) =>
+        nodeTypes.includes(n.type),
+      ),
     );
   }
 
@@ -231,6 +241,7 @@ export function useComposerActions({
   }
 
   async function createNodeAt(
+    { type, quickAdd, useEncryption }: ComposerNodeKind,
     name: string,
     placement: Placement,
   ): Promise<string> {
@@ -243,7 +254,7 @@ export function useComposerActions({
           : placement;
       await dispatch(
         addNode({
-          type: subjectType,
+          type,
           attributeData: {
             [quickAdd]: name,
             [layoutId]: position,

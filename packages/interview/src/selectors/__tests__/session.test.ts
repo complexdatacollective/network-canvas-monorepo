@@ -162,7 +162,35 @@ describe('getNetworkNodesForPrompt', () => {
 describe('getNetworkNodesForType', () => {
   const PET = testTypeId('pet');
   const PLACE = testTypeId('place');
-  const storeWithStageTypes = (types: string[]) => {
+  const quickAddStage = (
+    types: string[],
+  ): CurrentProtocol['stages'][number] => ({
+    id: testId('people'),
+    type: 'NameGeneratorQuickAdd',
+    label: { en: 'People' },
+    subject: { entity: 'node', types },
+    quickAdd: asEntityAttributeReference(NAME),
+    prompts: [{ id: testId('people-prompt'), text: { en: 'People' } }],
+  });
+  const composerStage = (
+    types: string[],
+  ): CurrentProtocol['stages'][number] => ({
+    id: testId('composer'),
+    type: 'NetworkComposer',
+    label: { en: 'Compose' },
+    layout: testVariableId('layout'),
+    background: { concentricCircles: 1 },
+    nodes: types.map((type) => ({
+      id: testId(`entry-${type}`),
+      subject: { entity: 'node', type },
+      label: { en: type },
+      quickAdd: asEntityAttributeReference(NAME),
+    })),
+  });
+  const storeWithStageTypes = (
+    types: string[],
+    stageOf: typeof quickAddStage = quickAddStage,
+  ) => {
     const protocolState: ProtocolPayload = {
       id: 'protocol',
       hash: 'hash',
@@ -195,16 +223,7 @@ describe('getNetworkNodesForType', () => {
         edge: {},
         ego: { variables: {} },
       },
-      stages: [
-        {
-          id: testId('people'),
-          type: 'NameGeneratorQuickAdd',
-          label: { en: 'People' },
-          subject: { entity: 'node', types },
-          quickAdd: asEntityAttributeReference(NAME),
-          prompts: [{ id: testId('people-prompt'), text: { en: 'People' } }],
-        },
-      ] satisfies CurrentProtocol['stages'],
+      stages: [stageOf(types)],
     };
     const nodeOf = (id: string, type: string): NcNode => ({
       [entityPrimaryKeyProperty]: id,
@@ -257,6 +276,29 @@ describe('getNetworkNodesForType', () => {
   it('resolves no subject for a stage that lists several node types', () => {
     expect(
       getStageSubject(storeWithStageTypes([PERSON, PET]).getState(), 0),
+    ).toBeNull();
+  });
+
+  it('getNetworkNodesForType on a Composer returns nodes of every entry type', () => {
+    const ids = getNetworkNodesForType(
+      storeWithStageTypes([PERSON, PLACE], composerStage).getState(),
+      0,
+    ).map((node) => node[entityPrimaryKeyProperty]);
+    expect(ids).toEqual(['alex', 'sam', 'paris']);
+  });
+
+  it("resolves a Composer's subject from its only node entry", () => {
+    expect(
+      getStageSubject(
+        storeWithStageTypes([PERSON], composerStage).getState(),
+        0,
+      ),
+    ).toEqual({ entity: 'node', type: PERSON });
+    expect(
+      getStageSubject(
+        storeWithStageTypes([PERSON, PLACE], composerStage).getState(),
+        0,
+      ),
     ).toBeNull();
   });
 });

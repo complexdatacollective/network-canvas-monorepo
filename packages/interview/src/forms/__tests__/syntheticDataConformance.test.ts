@@ -162,16 +162,16 @@ function collectFormScope(stageList: Stage[]): FormScope {
   const scope: FormScope = { ego: new Set(), node: new Map(), edge: new Map() };
 
   for (const stage of stageList) {
-    // NetworkComposer keeps its field lists on the stage rather than under a
-    // `form` key: one for the node inspector, one per drawable edge type.
+    // NetworkComposer keeps its field lists in its entries rather than under
+    // a `form` key: one per node entry, one per drawable edge type.
     if (stage.type === 'NetworkComposer') {
-      const [nodeType] = stage.subject.types;
-      if (nodeType === undefined) continue;
-      addScopedVariables(
-        scope.node,
-        nodeType,
-        (stage.nodeForm?.fields ?? []).map((field) => field.variable),
-      );
+      for (const entry of stage.nodes) {
+        addScopedVariables(
+          scope.node,
+          entry.subject.type,
+          (entry.form?.fields ?? []).map((field) => field.variable),
+        );
+      }
       for (const edge of stage.edges ?? []) {
         addScopedVariables(
           scope.edge,

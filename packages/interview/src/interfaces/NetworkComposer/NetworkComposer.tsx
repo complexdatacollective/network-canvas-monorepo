@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import Node from '@codaco/fresco-ui/Node';
 import type { ActivationSource } from '@codaco/fresco-ui/Node';
@@ -16,6 +15,7 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import type {
   ComposerForm,
   ResolvedSubject,
+  Variable,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -29,19 +29,11 @@ import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { useVariableLabels } from '../../forms/buildVariableLabels';
-import { useValidationNetwork } from '../../forms/useValidationNetwork';
 import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import {
-  getValidationContext,
-  selectValidationMetadataForVariable,
-  validationPropsFor,
-} from '../../selectors/forms';
-import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkEdges,
   getNetworkNodesForType,
@@ -51,7 +43,6 @@ import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
-import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import type { PassphraseNoticeStatus } from '../Anonymisation/PassphraseNotice';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
@@ -61,6 +52,7 @@ import ComposerDrawer from './ComposerDrawer';
 import { nextGridPosition } from './gridPlacement';
 import type { ActiveGroup, GroupVariable } from './GroupPicker';
 import Inspector from './Inspector';
+import type { NodeEntryTool } from './NodeEntryAddTool';
 import ToolPalette, { type ComposerToolWords } from './ToolPalette';
 import { useComposerActions } from './useComposerActions';
 import { useComposerStore, createComposerStore } from './useComposerStore';
@@ -90,6 +82,7 @@ type DrawerEditor = {
 };
 
 const NO_ATTRIBUTES: DrawerEditor['attributes'] = {};
+const NO_VARIABLES: Record<string, Variable> = {};
 
 const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
   a.kind === b.kind &&
@@ -105,7 +98,6 @@ const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
 const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const intl = useAppIntl();
   const { stage } = stageProps;
-  const nodeType = requireSingleStageNodeType(stage);
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
   const shouldReduceMotion = usePrefersReducedMotion();
@@ -116,7 +108,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     addNamePlaceholder: intl.formatMessage(
       interfaceMessages.addNamePlaceholder,
     ),
-    addPerson: intl.formatMessage(interfaceMessages.composerAddNode),
     automaticLayout: intl.formatMessage(
       interfaceMessages.composerAutomaticLayout,
     ),
@@ -188,67 +179,37 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
 
   const codebook = useSelector(getCodebook);
 
-  // Derive the quick-add target variable's validation props directly from its
-  // codebook definition — AddNodeInput renders its own input and only ever
-  // needs `.validation`, so this skips component resolution entirely (see
-  // selectValidationMetadataForVariable). A variable with no validation rules
-  // renders a genuinely optional field, and an empty submission is a no-op
-  // (the pre-existing behaviour, unrelated to codebook validation — no
-  // runtime fallback to required). Mirrors QuickNodeForm's rewired quick-add.
-  const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
-  const quickAddValidationMetadata = selectValidationMetadataForVariable(
-    stageVariables,
-    stage.quickAdd,
+  const nodeVariablesOf = useCallback(
+    (type: string) => codebook?.node?.[type]?.variables ?? {},
+    [codebook],
   );
-  const quickAddValidationProps = quickAddValidationMetadata
-    ? validationPropsFor(quickAddValidationMetadata)
-    : {};
-
-  // Context-dependent rules (unique, sameAs, differentFrom,
-  // greaterThanVariable, etc.) resolve against the live network and this
-  // stage's subject — mirror useProtocolForm's ValidationContext. Quick-add
-  // only ever creates a new node, so currentEntityId is omitted: there is no
-  // entity yet to scope `unique` exclusions or sibling comparisons to.
-  // ...and a comparison rule on the quick-add variable names its TARGET, which
-  // is one of the node attributes the drawer collects. Those carry the
-  // researcher's authored captions, and the participant has read them there, so
-  // the popover words its errors exactly as the drawer does rather than falling
-  // back to a label-free sentence for the same rule on the same variable. The
-  // quick-add variable itself has nothing authored on this stage — no prompts
-  // array exists — and the codebook entity-type name is a researcher
-  // identifier, so it is deliberately absent.
-  const nodeFormVariableLabels = useVariableLabels(
-    stage.nodeForm?.fields ?? [],
+  const nodeTypes = useMemo(
+    () => stage.nodes.map((entry) => entry.subject.type),
+    [stage.nodes],
   );
-  const baseValidationContext = useStageSelector(getValidationContext);
-  // A new person, so the rules read only the others' stored answers.
-  const { context: quickAddValidationNetwork } = useValidationNetwork(
-    baseValidationContext,
-    baseValidationContext.stageSubject,
-    [stage.quickAdd],
-    undefined,
-  );
-  const quickAddValidationContext: ValidationContext | undefined =
-    baseValidationContext.stageSubject
-      ? {
-          codebook: baseValidationContext.codebook,
-          ...quickAddValidationNetwork,
-          stageSubject: baseValidationContext.stageSubject,
-          variableLabels: nodeFormVariableLabels,
-        }
-      : undefined;
 
   // Names added here, and values edited in the drawer, are stored encrypted
   // when their variables are marked encrypted, which needs the interview's
   // key to be in force.
-  const quickAddEncrypted = !!stageVariables[stage.quickAdd]?.encrypted;
-  const writesEncrypted =
-    quickAddEncrypted ||
-    (stage.nodeForm?.fields ?? []).some(
-      (field) => !!stageVariables[field.variable]?.encrypted,
-    );
+  const quickAddEncrypted = (entry: (typeof stage.nodes)[number]) =>
+    !!nodeVariablesOf(entry.subject.type)[entry.quickAdd]?.encrypted;
+  const writesEncrypted = stage.nodes.some(
+    (entry) =>
+      quickAddEncrypted(entry) ||
+      (entry.form?.fields ?? []).some(
+        (field) =>
+          !!nodeVariablesOf(entry.subject.type)[field.variable]?.encrypted,
+      ),
+  );
   const { unlocked, requirePassphrase } = usePassphrase();
-  const addNodeLocked = quickAddEncrypted && !unlocked;
+  const nodeEntryTools: NodeEntryTool[] = stage.nodes.map((entry) => ({
+    id: entry.id,
+    type: entry.subject.type,
+    label: resolve(entry.label).text,
+    quickAdd: entry.quickAdd,
+    form: entry.form,
+    locked: quickAddEncrypted(entry) && !unlocked,
+  }));
   const { showToast } = useInterviewToast();
 
   useEffect(() => {
@@ -260,10 +221,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const [undoStore] = useState(() => createUndoStore());
 
   const actions = useComposerActions({
-    subjectType: nodeType,
-    quickAdd: stage.quickAdd,
+    nodeTypes,
     layoutId: stage.layout,
-    useEncryption: quickAddEncrypted,
     automaticLayoutDefault,
     currentStep,
     undoStore,
@@ -300,7 +259,12 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
 
   // The categorical variable configured for convex-hull groups, with its
   // options; null when unset, missing from the codebook, or not categorical.
-  const nodeVariables = codebook?.node?.[nodeType]?.variables ?? {};
+  // Groups are offered only on a stage with one node entry.
+  const [soleEntry, ...otherEntries] = stage.nodes;
+  const nodeVariables =
+    soleEntry !== undefined && otherEntries.length === 0
+      ? nodeVariablesOf(soleEntry.subject.type)
+      : {};
   const hullVariableId = stage.convexHullVariable;
   const hullVariable =
     hullVariableId !== undefined ? nodeVariables[hullVariableId] : undefined;
@@ -354,9 +318,20 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   // Nodes are added by name from the tool palette (not by tapping the canvas),
   // each landing on the next free grid cell from the top-left.
   const handleAddNode = useCallback(
-    async (name: string) => {
+    async (entryId: string, name: string) => {
+      const entry = stage.nodes.find((candidate) => candidate.id === entryId);
+      if (entry === undefined) return false;
       try {
-        await actions.createNodeAt(name, nextGridPosition);
+        await actions.createNodeAt(
+          {
+            type: entry.subject.type,
+            quickAdd: entry.quickAdd,
+            useEncryption: !!nodeVariablesOf(entry.subject.type)[entry.quickAdd]
+              ?.encrypted,
+          },
+          name,
+          nextGridPosition,
+        );
         return true;
       } catch (error) {
         showToast({
@@ -367,7 +342,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         return false;
       }
     },
-    [actions, showToast, intl],
+    [actions, showToast, intl, stage.nodes, nodeVariablesOf],
   );
 
   const handleBackgroundTap = useCallback(() => {
@@ -624,16 +599,28 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         ) ?? null)
       : null;
 
+  // The selected person's node entry: the one naming its type.
+  const selectedNodeEntry =
+    selectedNode !== null
+      ? stage.nodes.find((entry) => entry.subject.type === selectedNode.type)
+      : undefined;
+
   // The drawer shows and edits plaintext, and its title is the quick-add
   // name, so both are read through the passphrase.
   const drawerFields = useMemo(
-    () => [...(stage.nodeForm?.fields ?? []), { variable: stage.quickAdd }],
-    [stage.nodeForm, stage.quickAdd],
+    () =>
+      selectedNodeEntry === undefined
+        ? []
+        : [
+            ...(selectedNodeEntry.form?.fields ?? []),
+            { variable: selectedNodeEntry.quickAdd },
+          ],
+    [selectedNodeEntry],
   );
   const selectedNodeValues = useProtectedFormValues(
     selectedNode,
     drawerFields,
-    stageVariables,
+    selectedNode !== null ? nodeVariablesOf(selectedNode.type) : NO_VARIABLES,
   );
   const selectedNodePassphraseStatus: PassphraseNoticeStatus | undefined =
     selectedNodeValues.status === 'ready'
@@ -660,18 +647,20 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       const ready =
         selectedNodeValues.status === 'ready' ? selectedNodeValues : undefined;
       const attributes = ready?.values ?? NO_ATTRIBUTES;
-      const rawName = attributes[stage.quickAdd];
-      const title = ready?.unavailable.includes(stage.quickAdd)
-        ? intl.formatMessage(runtimeMessages.answerUnavailable)
-        : typeof rawName === 'string' && rawName.trim() !== ''
-          ? rawName
-          : intl.formatMessage(runtimeMessages.unnamed);
+      const quickAdd = selectedNodeEntry?.quickAdd;
+      const rawName = quickAdd !== undefined ? attributes[quickAdd] : undefined;
+      const title =
+        quickAdd !== undefined && ready?.unavailable.includes(quickAdd)
+          ? intl.formatMessage(runtimeMessages.answerUnavailable)
+          : typeof rawName === 'string' && rawName.trim() !== ''
+            ? rawName
+            : intl.formatMessage(runtimeMessages.unnamed);
       return {
         kind: 'node',
         entityId: selectedNode[entityPrimaryKeyProperty],
         title,
-        form: stage.nodeForm,
-        subject: { entity: 'node' as const, type: nodeType },
+        form: selectedNodeEntry?.form,
+        subject: { entity: 'node' as const, type: selectedNode.type },
         attributes,
         unavailable: ready?.unavailable,
         passphraseStatus: selectedNodePassphraseStatus,
@@ -724,11 +713,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         undoStore={undoStore}
         edges={edgeEntries}
         words={toolWords}
-        quickAddTargetVariable={stage.quickAdd}
+        nodeEntries={nodeEntryTools}
         onAddNode={handleAddNode}
-        addNodeLocked={addNodeLocked}
-        quickAddValidationProps={quickAddValidationProps}
-        quickAddValidationContext={quickAddValidationContext}
         groupVariable={groupVariable}
         activeGroup={activeGroup}
         onSelectGroup={handleSelectGroup}

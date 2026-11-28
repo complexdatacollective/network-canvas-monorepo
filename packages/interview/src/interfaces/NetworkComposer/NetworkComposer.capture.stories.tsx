@@ -20,10 +20,14 @@ const build = () => {
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: { fields: [{ component: 'Number', label: 'Age' }] },
+      },
+    ],
     layout: layoutVar.id,
     initialNodes: { count: 6 },
-    nodeForm: { fields: [{ component: 'Number', label: 'Age' }] },
     // Capture the interface with the force-directed layout running.
     behaviours: { automaticLayout: true },
   });

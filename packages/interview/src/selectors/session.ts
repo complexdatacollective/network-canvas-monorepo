@@ -120,6 +120,13 @@ export const getStageSubject = createSelector(
       };
     }
 
+    // A Network Composer is about one node type only when it has one node
+    // entry; each entry otherwise names its own.
+    if (stage.type === 'NetworkComposer') {
+      const [only, ...others] = stage.nodes;
+      return only !== undefined && others.length === 0 ? only.subject : null;
+    }
+
     // A node stage resolves to one subject only when it runs one node type.
     return resolveSubjectValue(stage.subject) ?? null;
   },

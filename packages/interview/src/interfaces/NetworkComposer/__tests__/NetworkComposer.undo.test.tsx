@@ -54,9 +54,15 @@ const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, types: [NODE_TYPE] },
   layout: LAYOUT_VAR,
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   edges: [
     {
       id: testId('edge-config'),
@@ -157,7 +163,7 @@ function renderInterface(preloadedNodes: unknown[] = []) {
 
 async function createNodeNamed(name: string) {
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   });
   const input = await screen.findByRole('textbox', { name: /name/i });
   await act(async () => {

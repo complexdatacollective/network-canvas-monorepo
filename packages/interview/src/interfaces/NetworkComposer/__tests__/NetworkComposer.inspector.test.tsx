@@ -133,14 +133,21 @@ const edgeForm = {
   ],
 };
 
+// The stage's only node entry, asking the questions of `form`.
+const personEntry = (form: { fields: readonly object[] } | undefined) => ({
+  id: testId('node-entry'),
+  subject: { entity: 'node' as const, type: NODE_TYPE },
+  label: { en: 'Person' },
+  quickAdd: QUICK_ADD_VAR,
+  form,
+});
+
 const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, types: [NODE_TYPE] },
   layout: LAYOUT_VAR,
-  quickAdd: QUICK_ADD_VAR,
-  nodeForm,
+  nodes: [personEntry(nodeForm)],
   edges: [
     {
       subject: { entity: 'edge' as const, type: EDGE_TYPE },
@@ -522,28 +529,32 @@ describe('NetworkComposer inspector — undo and redo changing what the drawer s
   const NICKNAME_VAR = testVariableId('var-nickname');
   const GROUP_VAR = testVariableId('var-group');
 
-  const twoQuestionStage = {
-    ...stage,
-    nodeForm: {
-      fields: [
-        ...nodeForm.fields,
-        {
-          id: testId('field-2'),
-          variable: NICKNAME_VAR,
-          prompt: { en: 'Nickname' },
-        },
-      ],
-    },
+  const twoQuestionForm = {
+    fields: [
+      ...nodeForm.fields,
+      {
+        id: testId('field-2'),
+        variable: NICKNAME_VAR,
+        prompt: { en: 'Nickname' },
+      },
+    ],
   };
+  const twoQuestionStage = { ...stage, nodes: [personEntry(twoQuestionForm)] };
   const groupStage = {
     ...twoQuestionStage,
     convexHullVariable: GROUP_VAR,
-    nodeForm: {
-      fields: [
-        ...twoQuestionStage.nodeForm.fields,
-        { id: testId('field-2'), variable: GROUP_VAR, prompt: { en: 'Team' } },
-      ],
-    },
+    nodes: [
+      personEntry({
+        fields: [
+          ...twoQuestionForm.fields,
+          {
+            id: testId('field-2'),
+            variable: GROUP_VAR,
+            prompt: { en: 'Team' },
+          },
+        ],
+      }),
+    ],
   };
   const twoQuestionCodebook = {
     ...codebook,
@@ -802,7 +813,7 @@ describe('NetworkComposer inspector — undo and redo changing what the drawer s
                       overtakenEditNotice={OVERTAKEN_EDIT_NOTICE}
                       // The fixture's loose stage shape, as the interface is given.
                       form={
-                        twoQuestionStage.nodeForm as unknown as InspectorProps['form']
+                        twoQuestionForm as unknown as InspectorProps['form']
                       }
                       subject={{ entity: 'node', type: NODE_TYPE }}
                       attributes={attributes}
@@ -1045,7 +1056,7 @@ describe('NetworkComposer inspector — leaving an edit', () => {
     ],
     [
       'choosing another tool',
-      () => fireEvent.click(screen.getByRole('button', { name: /add node/i })),
+      () => fireEvent.click(screen.getByRole('button', { name: 'Person' })),
     ],
   ];
 
@@ -1216,7 +1227,7 @@ describe('NetworkComposer inspector — leaving an edit', () => {
 
 describe('NetworkComposer inspector — no attributes', () => {
   it('opens the drawer with only its Delete action when the node has no form', async () => {
-    const stageNoForm = { ...stage, nodeForm: undefined };
+    const stageNoForm = { ...stage, nodes: [personEntry(undefined)] };
     const store = makeStore(false, stageNoForm);
     renderInterface(store, stageNoForm);
 

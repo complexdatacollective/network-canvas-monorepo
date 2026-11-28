@@ -79,6 +79,8 @@ const matrixRefs = {
   occupation: '',
 };
 
+const severalEntryRefs = { person: '', place: '' };
+
 export const networkComposerScenarios: InterfaceScenarios = {
   interfaceType: 'NetworkComposer',
   scenarios: [
@@ -86,8 +88,8 @@ export const networkComposerScenarios: InterfaceScenarios = {
       id: 'subject-quickadd-grid-defaults',
       covers: [
         'type',
-        'subject',
-        'quickAdd',
+        'nodes[]',
+        'nodes[].quickAdd',
         'layout',
         'behaviours.automaticLayout.absent',
         'label',
@@ -106,8 +108,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         synth.addStage('NetworkComposer', {
           label: 'SECRET-LABEL',
           interviewScript: 'SECRET-SCRIPT',
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         synth.addInformationStage({ title: 'Complete' });
@@ -178,8 +179,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const quickAdd = person.addVariable({ type: 'text', name: 'name' });
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         synth.addInformationStage({ title: 'Complete' });
@@ -219,7 +219,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
 
     {
       id: 'nodeform-present-autosave-undo-deselect',
-      covers: ['nodeForm.present', 'implicit.drawerDeselect'],
+      covers: ['nodes[].form', 'implicit.drawerDeselect'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview(182);
@@ -228,12 +228,18 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         const age = person.addVariable({ type: 'number', name: 'Age' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [
+            {
+              type: person.id,
+              quickAdd: quickAdd.id,
+              form: {
+                fields: [
+                  { variable: age.id, component: 'Number', label: 'Age' },
+                ],
+              },
+            },
+          ],
           layout: layoutVar.id,
-          nodeForm: {
-            fields: [{ variable: age.id, component: 'Number', label: 'Age' }],
-          },
         });
         // Seed a known prior value so undo has a deterministic target: the
         // update-node-attributes undo restores the pre-edit value (25), not
@@ -300,13 +306,20 @@ export const networkComposerScenarios: InterfaceScenarios = {
         });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [
+            {
+              type: person.id,
+              label: ADD_PERSON_TOOLTIP,
+              quickAdd: quickAdd.id,
+              form: {
+                fields: [
+                  { variable: age.id, component: 'Number', label: 'Age' },
+                ],
+              },
+            },
+          ],
           layout: layoutVar.id,
           convexHullVariable: community.id,
-          nodeForm: {
-            fields: [{ variable: age.id, component: 'Number', label: 'Age' }],
-          },
         });
         // The researcher's own words, each distinct from the text Network
         // Canvas supplies, so an assertion on one proves the protocol's
@@ -315,7 +328,6 @@ export const networkComposerScenarios: InterfaceScenarios = {
           ['addNamePlaceholder', NAME_PLACEHOLDER],
           ['overtakenEditNotice', OVERTAKEN_EDIT_NOTICE],
           ['groupsHeading', GROUPS_HEADING],
-          ['addNodeTooltip', ADD_PERSON_TOOLTIP],
           ['automaticLayoutTooltip', AUTOMATIC_LAYOUT_TOOLTIP],
           ['drawEdgeTooltip', DRAW_CONNECTION_TOOLTIP],
         ] as const) {
@@ -342,7 +354,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         // Each tool carries the protocol's own name, and none of the names
         // Network Canvas supplies.
         for (const [own, supplied] of [
-          [ADD_PERSON_TOOLTIP, 'Add node'],
+          [ADD_PERSON_TOOLTIP, 'Person'],
           [DRAW_CONNECTION_TOOLTIP, 'Draw edge'],
           [GROUPS_HEADING, 'Groups'],
           [AUTOMATIC_LAYOUT_TOOLTIP, 'Automatic layout'],
@@ -395,16 +407,60 @@ export const networkComposerScenarios: InterfaceScenarios = {
     },
 
     {
+      id: 'several-node-entries',
+      covers: ['nodes[].multipleTypes'],
+      build: () => {
+        const synth = new SyntheticInterview(190);
+        const person = synth.addNodeType({ name: 'Person' });
+        const personName = person.addVariable({ type: 'text', name: 'name' });
+        const place = synth.addNodeType({ name: 'Place' });
+        const placeName = place.addVariable({ type: 'text', name: 'name' });
+        const layoutVar = synth.addLayout({ name: 'composerLayout' });
+        synth.addStage('NetworkComposer', {
+          nodes: [
+            { type: person.id, label: 'Add a person', quickAdd: personName.id },
+            { type: place.id, label: 'Add a place', quickAdd: placeName.id },
+          ],
+          layout: layoutVar.id,
+        });
+        synth.addInformationStage({ title: 'Complete' });
+        severalEntryRefs.person = person.id;
+        severalEntryRefs.place = place.id;
+        return synth;
+      },
+      run: async ({ page, protocol, interview }) => {
+        const composer = new NetworkComposerFixture(page);
+
+        // One add button per node entry, each labelled by its entry.
+        await composer.addNode('Alice', 'Add a person');
+        await page.keyboard.press('Escape');
+        await composer.addNode('Harbour', 'Add a place');
+
+        await expect
+          .poll(async () => {
+            const state = await protocol.getNetworkState(interview.interviewId);
+            return (state?.nodes ?? []).map((node) => node.type);
+          })
+          .toEqual([severalEntryRefs.person, severalEntryRefs.place]);
+        await expect(composer.getNode('Alice')).toBeVisible();
+        await expect(composer.getNode('Harbour')).toBeVisible();
+      },
+    },
+
+    {
       id: 'nodeform-absent-edges-absent-convexhull-unset',
-      covers: ['nodeForm.absent', 'edges[].absent', 'convexHullVariable.unset'],
+      covers: [
+        'nodes[].form.absent',
+        'edges[].absent',
+        'convexHullVariable.unset',
+      ],
       build: () => {
         const synth = new SyntheticInterview(183);
         const person = synth.addNodeType({ name: 'Person' });
         const quickAdd = person.addVariable({ type: 'text', name: 'name' });
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         synth.addInformationStage({ title: 'Complete' });
@@ -480,8 +536,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
           ],
         });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           convexHullVariable: community.id,
         });
@@ -547,8 +602,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
           ],
         });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           convexHullVariable: community.id,
         });
@@ -707,8 +761,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const quickAdd = person.addVariable({ type: 'text', name: 'name' });
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           background: {
             concentricCircles: 6,
@@ -735,7 +788,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
 
         // The decorative background does not intercept pointer events: the
         // add-node popover still opens on top of it.
-        await composer.addNodeToolButton.click();
+        await composer.addNodeToolButton().click();
         await expect(composer.addNodeInput).toBeVisible();
       },
     },
@@ -757,8 +810,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
           source: backgroundImageAsset.source,
         });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           background: {
             image: backgroundImageAsset.assetId,
@@ -792,7 +844,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
 
         // The image does not intercept pointer events: the add-node popover
         // still opens on top of it.
-        await composer.addNodeToolButton.click();
+        await composer.addNodeToolButton().click();
         await expect(composer.addNodeInput).toBeVisible();
       },
     },
@@ -806,8 +858,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const quickAdd = person.addVariable({ type: 'text', name: 'name' });
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           background: { concentricCircles: 0 },
         });
@@ -832,8 +883,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           initialNodes: { count: 4 },
           initialEdges: [
@@ -898,8 +948,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         stage.addEdgeType({ type: friendship.id });
@@ -962,8 +1011,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
           name: 'Reciprocated',
         });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         stage.addEdgeType({ type: friendship.id });
@@ -1135,71 +1183,82 @@ export const networkComposerScenarios: InterfaceScenarios = {
         });
 
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [
+            {
+              type: person.id,
+              quickAdd: quickAdd.id,
+              form: {
+                fields: [
+                  // Custom label overrides the codebook variable name.
+                  {
+                    variable: fullName.id,
+                    component: 'Text',
+                    label: 'How old?',
+                  },
+                  { variable: bio.id, component: 'TextArea', label: 'Bio' },
+                  {
+                    variable: age.id,
+                    component: 'Number',
+                    label: 'Age',
+                    hint: 'In whole years',
+                  },
+                  {
+                    variable: closeness.id,
+                    component: 'RadioGroup',
+                    label: 'Closeness',
+                  },
+                  {
+                    variable: keepInTouch.id,
+                    component: 'CheckboxGroup',
+                    label: 'Keep in touch',
+                  },
+                  {
+                    variable: livesTogether.id,
+                    component: 'Boolean',
+                    label: 'Lives together?',
+                  },
+                  {
+                    variable: seenRecently.id,
+                    component: 'Toggle',
+                    label: 'Seen recently?',
+                  },
+                  {
+                    variable: community.id,
+                    component: 'ToggleButtonGroup',
+                    label: 'Community',
+                  },
+                  {
+                    variable: closenessScore.id,
+                    component: 'VisualAnalogScale',
+                    label: 'Closeness score',
+                    parameters: {
+                      minLabel: 'Not at all',
+                      maxLabel: 'Completely',
+                    },
+                  },
+                  {
+                    variable: talkFrequency.id,
+                    component: 'LikertScale',
+                    label: 'Talk frequency',
+                  },
+                  {
+                    variable: metDate.id,
+                    component: 'DatePicker',
+                    label: 'Date met',
+                  },
+                  {
+                    variable: lastContact.id,
+                    component: 'RelativeDatePicker',
+                    label: 'Last contact',
+                    parameters: { before: 30, after: 0 },
+                  },
+                  // No label → the builder captions it with the variable's name.
+                  { variable: occupation.id, component: 'TextArea' },
+                ],
+              },
+            },
+          ],
           layout: layoutVar.id,
-          nodeForm: {
-            fields: [
-              // Custom label overrides the codebook variable name.
-              { variable: fullName.id, component: 'Text', label: 'How old?' },
-              { variable: bio.id, component: 'TextArea', label: 'Bio' },
-              {
-                variable: age.id,
-                component: 'Number',
-                label: 'Age',
-                hint: 'In whole years',
-              },
-              {
-                variable: closeness.id,
-                component: 'RadioGroup',
-                label: 'Closeness',
-              },
-              {
-                variable: keepInTouch.id,
-                component: 'CheckboxGroup',
-                label: 'Keep in touch',
-              },
-              {
-                variable: livesTogether.id,
-                component: 'Boolean',
-                label: 'Lives together?',
-              },
-              {
-                variable: seenRecently.id,
-                component: 'Toggle',
-                label: 'Seen recently?',
-              },
-              {
-                variable: community.id,
-                component: 'ToggleButtonGroup',
-                label: 'Community',
-              },
-              {
-                variable: closenessScore.id,
-                component: 'VisualAnalogScale',
-                label: 'Closeness score',
-                parameters: { minLabel: 'Not at all', maxLabel: 'Completely' },
-              },
-              {
-                variable: talkFrequency.id,
-                component: 'LikertScale',
-                label: 'Talk frequency',
-              },
-              {
-                variable: metDate.id,
-                component: 'DatePicker',
-                label: 'Date met',
-              },
-              {
-                variable: lastContact.id,
-                component: 'RelativeDatePicker',
-                label: 'Last contact',
-                parameters: { before: 30, after: 0 },
-              },
-              // No label → the builder captions it with the variable's name.
-              { variable: occupation.id, component: 'TextArea' },
-            ],
-          },
         });
         synth.addManualNode(stage.id, person.id, 'nc-pat', {
           [quickAdd.id]: 'Pat',
@@ -1374,21 +1433,25 @@ export const networkComposerScenarios: InterfaceScenarios = {
           validation: { minValue: 10 },
         });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
-          layout: layoutVar.id,
-          nodeForm: {
-            fields: [
-              {
-                variable: textA.id,
-                component: 'Text',
-                label: 'Bio A',
-                showValidationHints: true,
+          nodes: [
+            {
+              type: person.id,
+              quickAdd: quickAdd.id,
+              form: {
+                fields: [
+                  {
+                    variable: textA.id,
+                    component: 'Text',
+                    label: 'Bio A',
+                    showValidationHints: true,
+                  },
+                  { variable: textB.id, component: 'Text', label: 'Bio B' },
+                  { variable: numberC.id, component: 'Number', label: 'Count' },
+                ],
               },
-              { variable: textB.id, component: 'Text', label: 'Bio B' },
-              { variable: numberC.id, component: 'Number', label: 'Count' },
-            ],
-          },
+            },
+          ],
+          layout: layoutVar.id,
         });
         // Seed the text fields valid so only the number field can gate saves.
         synth.addManualNode(stage.id, person.id, 'nc-priya', {
@@ -1465,8 +1528,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
           convexHullVariable: community.id,
         });
@@ -1561,8 +1623,7 @@ export const networkComposerScenarios: InterfaceScenarios = {
         const layoutVar = synth.addLayout({ name: 'composerLayout' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('NetworkComposer', {
-          subject: { entity: 'node', types: [person.id] },
-          quickAdd: quickAdd.id,
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
           layout: layoutVar.id,
         });
         stage.addEdgeType({ type: friendship.id });

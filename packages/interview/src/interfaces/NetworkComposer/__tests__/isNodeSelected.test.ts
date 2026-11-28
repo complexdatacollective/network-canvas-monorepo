@@ -74,6 +74,8 @@ describe('isNodeSelected', () => {
   it('reports nothing on under a tool that makes nodes no kind of toggle', () => {
     // The canvas also unwires activation under the add-node tool, so nodes are
     // announced as no kind of toggle rather than as unpressed ones.
-    expect(isNodeSelected(node(), { kind: 'addNode' }, noState)).toBe(false);
+    expect(
+      isNodeSelected(node(), { kind: 'addNode', entryId: 'entry-1' }, noState),
+    ).toBe(false);
   });
 });

@@ -277,8 +277,7 @@ function arabicInterview() {
   stages.push({ name: 'Narrative', shows: 'عرض الصداقات' });
 
   synth.addStage('NetworkComposer', {
-    subject,
-    quickAdd: name.id,
+    nodes: [{ type: subject.types[0], quickAdd: name.id }],
     layout: layout.id,
   });
   stages.push({ name: 'NetworkComposer', shows: 'team-b!' });

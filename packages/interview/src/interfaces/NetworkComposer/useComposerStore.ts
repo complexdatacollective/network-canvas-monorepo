@@ -5,7 +5,8 @@ import { subscribeWithSelector } from 'zustand/middleware';
 
 export type ComposerTool =
   | { kind: 'select' }
-  | { kind: 'addNode' }
+  // Adding a person of the node entry `entryId`.
+  | { kind: 'addNode'; entryId: string }
   | { kind: 'edge'; edgeType: string }
   // Convex-hull group membership: one categorical `variable` is active, and
   // tapping a node toggles its membership in `value` (a value of that variable).

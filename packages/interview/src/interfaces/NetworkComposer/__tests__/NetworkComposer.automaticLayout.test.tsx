@@ -73,9 +73,15 @@ const makeStage = (defaultEnabled: boolean) => ({
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, types: [NODE_TYPE] },
   layout: LAYOUT_VAR,
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   edges: [
     {
       id: testId('edge-config'),
