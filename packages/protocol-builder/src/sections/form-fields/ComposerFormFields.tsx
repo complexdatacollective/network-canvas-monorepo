@@ -82,7 +82,6 @@ import {
   RowList,
   RowListItem,
   rowId,
-  rowsOf,
   rowTemplate,
   type RowAsideProps,
   type RowEditorProps,
@@ -93,7 +92,6 @@ import {
   type RowValues,
 } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import { useStageValue } from '../../form/stageFormHooks.ts';
 import {
   asLocalizedString,
   localizedFromText,
@@ -291,41 +289,6 @@ export type ComposerFormFieldsProps = Readonly<{
    */
   formId: string;
 }>;
-
-/**
- * The fields of one form a network composer shows, bound to a path of the
- * stage document.
- *
- * A composer's node form has a place of its own there — `nodeForm.fields` —
- * so it is an ordinary field of the stage form, validated and saved with it.
- */
-export function ComposerFormFieldsField({
-  name,
-  ...props
-}: ComposerFormFieldsProps & Readonly<{ name: string }>) {
-  const held = useStageValue(name);
-  const rows = useMemo(() => rowsOf(held), [held]);
-
-  return (
-    <ComposerFormRows {...props} name={name} rows={rows}>
-      <Field<typeof ArrayField<RowValues>>
-        name={name}
-        component={ArrayField}
-        label={props.label}
-        labelHidden={props.labelHidden}
-        hint={props.hint}
-        getId={rowId}
-        addButtonLabel={props.addButtonLabel}
-        itemLabel={messages.fieldNoun}
-        emptyStateMessage={props.emptyStateMessage}
-        itemComponent={RowListItem}
-        editorComponent={RowDialog}
-        itemTemplate={rowTemplate()}
-        sortable
-      />
-    </ComposerFormRows>
-  );
-}
 
 /**
  * The same list, driven by a value the caller holds.

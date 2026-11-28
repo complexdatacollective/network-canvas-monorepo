@@ -1205,6 +1205,8 @@ export type EntitySubjectPickerFieldProps = CreateFormFieldProps<
     confirmChange?: () => EntityTypeChangeConfirmation | undefined;
     /** See `EntityTypePickerFieldProps`. */
     blockChangeReason?: string;
+    /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
+    offerType?: (typeId: string) => boolean;
     /**
      * Several node types may be ticked, for a stage that can show more than
      * one. Only a node subject lists several.

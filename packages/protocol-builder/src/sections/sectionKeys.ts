@@ -23,7 +23,7 @@ export const SECTION_KEYS = [
   'completeness',
   'composer-connection-forms',
   'composer-connections',
-  'composer-node-form',
+  'composer-layout',
   'composer-nodes',
   'built-in-wording',
   'disease-mappings',

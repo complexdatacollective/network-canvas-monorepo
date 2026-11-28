@@ -153,7 +153,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   NameGeneratorRoster: ['dataSource', 'prompts', 'subject'],
   Narrative: ['presets', 'subject'],
   NarrativePedigree: ['diseases'],
-  NetworkComposer: ['layout', 'quickAdd', 'subject'],
+  NetworkComposer: ['layout', 'nodes'],
   OneToManyDyadCensus: ['prompts', 'subject'],
   OrdinalBin: ['prompts', 'subject'],
   Sociogram: ['layout', 'prompts', 'subject'],

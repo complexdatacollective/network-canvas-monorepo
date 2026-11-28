@@ -73,8 +73,8 @@ describe('the network composer stage editor', () => {
   });
 
   /**
-   * Automatic layout is a switch inside the node configuration, as released
-   * Architect had it — not the shared two-card layout-mode picker.
+   * Automatic layout is a switch inside the canvas layout section, as released
+   * Architect had it inside its node configuration — not the shared two-card layout-mode picker.
    *
    * The shared cards are written for a stage that is GIVEN its nodes: manual
    * mode leaves every one of them in a bucket at the foot of the canvas, and
@@ -83,7 +83,7 @@ describe('the network composer stage editor', () => {
    * layout switch of their own — so the setting decides only how the stage
    * opens, which is what the switch's own words say.
    */
-  it('offers automatic layout as a switch inside the node configuration', async () => {
+  it('offers automatic layout as a switch inside the canvas layout', async () => {
     openFixture();
 
     const group = within(
@@ -117,7 +117,7 @@ describe('the network composer stage editor', () => {
   });
 
   /**
-   * A composer's own minimum: a name, the type the participant builds with,
+   * A composer's own minimum: a name, a node type the participant adds,
    * somewhere to put what they type when they add one, somewhere to remember
    * where they put it, and something behind the canvas.
    */
@@ -127,19 +127,14 @@ describe('the network composer stage editor', () => {
     const name = await screen.findByRole('textbox', { name: 'Stage name' });
     await harness.user.clear(name);
     await harness.user.type(name, 'Build');
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-    await screen.findByText(
-      'Create or select an attribute for the quick-add form',
-      { selector: 'label' },
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Add a node type' }),
     );
-    // The field offers nothing until the subject has been chosen and its
-    // attributes have arrived, so the choice waits for that rather than for the label.
+    const dialog = within(await screen.findByRole('dialog'));
+    await harness.user.click(dialog.getByRole('radio', { name: 'person' }));
+    await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
-      expect(
-        screen.queryByText(
-          'This type has no free-text attributes available, so there is nothing for the quick-add box to fill in.',
-        ),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await chooseAttributeById(
       harness.user,
@@ -158,8 +153,15 @@ describe('the network composer stage editor', () => {
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
       label: { 'en-US': 'Build' },
-      subject: { entity: 'node', types: [PERSON] },
-      quickAdd: personVariable('composerName'),
+      nodes: [
+        {
+          id: expect.any(String) as unknown as string,
+          subject: { entity: 'node', type: PERSON },
+          // Labelled with the type's name until the researcher words it.
+          label: { 'en-US': 'person' },
+          quickAdd: personVariable('composerName'),
+        },
+      ],
       layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
       behaviours: { automaticLayout: true },
@@ -194,6 +196,6 @@ describe('the network composer stage editor', () => {
         .outline()
         .filter((section) => section.state === 'Has a problem')
         .map((section) => section.title),
-    ).toEqual(['Node configuration']);
+    ).toEqual(['Canvas layout']);
   });
 });

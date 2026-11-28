@@ -96,9 +96,8 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     stageId: 'network-composer-1',
     editor: networkComposerStageEditor,
     sections: [
-      'Node setup',
+      'Canvas layout',
       'Node configuration',
-      'Editable attributes',
       'Edge configuration',
       'Customize built-in wording',
       'Background',
@@ -113,8 +112,7 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
       'edges',
       'label',
       'layout',
-      'quickAdd',
-      'subject',
+      'nodes',
     ],
   },
   {

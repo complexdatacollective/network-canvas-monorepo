@@ -330,7 +330,7 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     ),
   ],
   [
-    [...fixtureStage('NetworkComposer'), 'nodeForm'],
+    [...fixtureStage('NetworkComposer'), 'nodes', 0, 'form'],
     { fields: [composerScaleField(WARMTH, 'How warm are they?')] },
   ],
   [
@@ -348,6 +348,14 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   [
     ['interfaceText', 'networkComposer', 'drawEdgeTooltip'],
     { 'en-US': 'Draw edge' },
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'reverseDirection'],
+    en('Reverse direction'),
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'edgeDirection'],
+    en('{source} to {target}'),
   ],
   // Each setting a configuration switches on is held once that configuration is
   // on, so the fixture exercises it: grouping, automatic layout

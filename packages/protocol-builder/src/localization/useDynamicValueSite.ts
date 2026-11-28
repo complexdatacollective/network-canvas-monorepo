@@ -253,6 +253,8 @@ export function useStageDynamicValues(): Readonly<{
   const { identity } = useStageEditorForm();
   const { codebook } = useProtocolContext();
   const subject = useStageValue('subject');
+  // A Network Composer's node entries: their forms add the node they ask about.
+  const nodes = useStageValue('nodes');
   const behaviours = useStageValue('behaviours');
   const rawConditions = useStageValue(CONDITIONS_PATH);
   return useMemo(
@@ -262,6 +264,7 @@ export function useStageDynamicValues(): Readonly<{
         stage: {
           type: identity.type,
           subject,
+          nodes,
           behaviours,
           conditions: rawConditions,
         },
@@ -273,7 +276,7 @@ export function useStageDynamicValues(): Readonly<{
         allowEgoRules: true,
       },
     }),
-    [identity.type, subject, behaviours, codebook, rawConditions],
+    [identity.type, subject, nodes, behaviours, codebook, rawConditions],
   );
 }
 

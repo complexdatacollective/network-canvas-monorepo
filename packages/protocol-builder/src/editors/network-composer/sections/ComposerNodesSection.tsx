@@ -1,8 +1,11 @@
 import { useCallback, useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 
@@ -14,24 +17,41 @@ import CodebookVariableValidationSection from '../../../codebook/validation/Code
 import {
   buildVariableRoleMap,
   hasConflictingUse,
-  type WriterClass,
 } from '../../../codebook/variableRoles.ts';
 import {
   crossClassConflictMessage,
   variableDisplayName,
 } from '../../../codebook/variableValidation.ts';
-import LayoutPickerField from '../../../fields/LayoutPickerField.tsx';
-import VariablePickerField, {
-  type VariablePickerOption,
-} from '../../../fields/VariablePickerField.tsx';
-import { REQUIRED } from '../../../form/requiredField.ts';
+import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
+import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
+import VariablePickerField from '../../../fields/VariablePickerField.tsx';
+import {
+  RowDialog,
+  RowList,
+  RowListItem,
+  rowId,
+  rowsOf,
+  rowTemplate,
+  type RowEditorProps,
+  type RowListConfig,
+  type RowPreviewProps,
+  type RowSaveContext,
+  type RowSaveOutcome,
+  type RowValues,
+} from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import { variablesForSubject } from '../../../protocol-context.ts';
+import {
+  asLocalizedString,
+  localizedFromText,
+} from '../../../localization/localizedText.ts';
+import { useProtocolLocalization } from '../../../localization/ProtocolLocalization.tsx';
+import {
+  type CodebookSubject,
+  variablesForSubject,
+} from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import {
-  CATEGORICAL_TYPE,
-  CATEGORICAL_TYPES,
   TEXT_TYPE,
   TEXT_TYPES,
   useVariableChoices,
@@ -39,23 +59,26 @@ import {
 import { asText } from '../../../sections/canvas/rowValues.ts';
 import { useCreateAttributeForSlot } from '../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import { composerFormFieldMessages } from '../../../sections/form-fields/composerFormFieldMessages.ts';
-import { ComposerFormFieldsField } from '../../../sections/form-fields/ComposerFormFields.tsx';
-import { useStageSubject } from '../../../sections/useStageSubject.ts';
+import { ComposerFormFieldsControl } from '../../../sections/form-fields/ComposerFormFields.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
 import { composerMessages as messages } from './composerMessages.ts';
+import {
+  connectionsWithoutPair,
+  nodeEntryFields,
+  nodeEntryForDialog,
+  nodeEntryForStage,
+  nodeEntryType,
+  withNodeEntry,
+  withNodeEntryFields,
+} from './composerNodeEntries.ts';
 import { useSetStageValue } from './useSetStageValue.ts';
 
-const QUICK_ADD_FIELD = 'quickAdd';
-const LAYOUT_FIELD = 'layout';
+const NODES_FIELD = 'nodes';
+const EDGES_FIELD = 'edges';
+const SUBJECT_FIELD = 'subject';
+const LABEL_FIELD = 'label';
 const CONVEX_HULL_FIELD = 'convexHullVariable';
-const NODE_FORM_FIELD = 'nodeForm.fields';
-/**
- * Where the canvas STARTS, not how it behaves: the participant has a switch
- * of their own, and the interview remembers which way they left it
- * (`NetworkComposerStageMetadataSchema`).
- */
-const AUTOMATIC_LAYOUT_FIELD = 'behaviours.automaticLayout';
 
 /**
  * A quick-add attribute must hold a value from the moment the node exists:
@@ -65,124 +88,374 @@ const AUTOMATIC_LAYOUT_FIELD = 'behaviours.automaticLayout';
  */
 const QUICK_ADD_VALIDATION = Object.freeze({ required: true });
 
+type VariableRoleMap = ReturnType<typeof buildVariableRoleMap>;
+
 /**
- * What switching the node form off means, in the composer's own words.
+ * Why an entry's quick add may not be saved, or `undefined` while it may: it
+ * is missing, or the rest of the protocol writes it around the codebook's
+ * rules, which a quick add collects through.
+ */
+const quickAddProblem = (
+  roleMap: VariableRoleMap,
+  type: string,
+  quickAdd: string | undefined,
+  variables: Parameters<typeof variableDisplayName>[0],
+  requiredMessage: string,
+): string | undefined => {
+  if (quickAdd === undefined) return requiredMessage;
+  return hasConflictingUse(
+    roleMap,
+    { entity: 'node', type },
+    quickAdd,
+    'validated',
+  )
+    ? crossClassConflictMessage.validated(
+        variableDisplayName(variables, quickAdd),
+      )
+    : undefined;
+};
+
+const typesOf = (entries: readonly RowValues[]): string[] =>
+  entries.flatMap((entry) => {
+    const type = nodeEntryType(entry);
+    return type === undefined ? [] : [type];
+  });
+
+/**
+ * The kinds of node the participant may add on this canvas, and what each one
+ * asks.
  *
- * The shared list owns the fields; what a researcher loses by turning it off
- * is a fact about THIS interface — the panel that opens when a participant
- * selects a node stops asking anything — so the composer says it.
+ * The stage's `nodes`: each entry names a node type, the words on its add
+ * button, the attribute its quick-add box fills in, and the questions asked
+ * about a selected node of that type. The stage's node types are its entries'
+ * types, so this section is also where they are chosen; the stage has no
+ * subject of its own.
+ *
+ * A node type is offered to one entry only. Pointing an entry at another type
+ * drops its quick add and its questions, which record attributes of the old
+ * type, and is refused when a connection type could then join no pair of the
+ * stage's node types. Adding a second entry removes the grouping attribute,
+ * which only a stage with one node type has.
  */
-const NODE_FORM_CAPABILITY = Object.freeze({
-  fields: [NODE_FORM_FIELD],
-  confirmClear: {
-    title: messages.nodeFormClearTitle,
-    description: messages.nodeFormClearDescription,
-    confirmLabel: messages.nodeFormClearConfirm,
-  },
-});
+export default function ComposerNodesSection() {
+  const intl = useAppIntl();
+  const held = useStageValue(NODES_FIELD);
+  const entries = useMemo(() => rowsOf(held), [held]);
+  const edges = useStageValue(EDGES_FIELD);
+  const protocolContext = useProtocolContext();
+  const localization = useProtocolLocalization();
+  const setStageValue = useSetStageValue();
+  const nodeTypes = useMemo(() => typesOf(entries), [entries]);
 
-/** The attributes a list of form-field rows records into. */
-const variablesIn = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? value.flatMap((row) => {
-        if (typeof row !== 'object' || row === null) return [];
-        const variable = asText(Reflect.get(row, 'variable'));
-        return variable === undefined ? [] : [variable];
-      })
-    : [];
+  const edgeTypeNames = useCallback(
+    (types: readonly string[]) =>
+      intl.formatList(
+        types.map(
+          (type) => protocolContext.codebook.edge?.[type]?.name ?? type,
+        ),
+        { type: 'conjunction' },
+      ),
+    [intl, protocolContext],
+  );
 
-/**
- * The offered options, with the ones this stage's own draft has already
- * claimed the other way marked with `reason` — never the field's own pick,
- * which the researcher has to be able to keep while they resolve it.
- */
-function useKeptOptions(
-  offered: readonly VariablePickerOption[],
-  held: string | undefined,
-  claimedElsewhere: readonly string[],
-  reason: string,
-): readonly VariablePickerOption[] {
-  return useMemo(
-    () => markListed(offered, claimedElsewhere, reason, held),
-    [claimedElsewhere, held, offered, reason],
+  const rowList = useMemo<RowListConfig>(
+    () => ({
+      ...NODE_ENTRY_ROWS,
+      beforeSave: (
+        submitted: RowValues,
+        context: RowSaveContext,
+      ): RowSaveOutcome => {
+        const type = nodeEntryType(submitted);
+        if (type === undefined) return { row: submitted };
+        const taken = entries.some(
+          (sibling, index) =>
+            index !== context.editIndex && nodeEntryType(sibling) === type,
+        );
+        if (taken) {
+          return {
+            refused: {
+              fieldErrors: {
+                [SUBJECT_FIELD]: intl.formatMessage(
+                  messages.duplicateNodeEntryRefusal,
+                ),
+              },
+            },
+          };
+        }
+        const openedOn = nodeEntryType(context.openedOn);
+        const retyped = openedOn !== type;
+        if (retyped && context.editIndex !== undefined) {
+          const remaining = typesOf(
+            entries.map((entry, index) =>
+              index === context.editIndex ? submitted : entry,
+            ),
+          );
+          const stranded = connectionsWithoutPair(
+            protocolContext.codebook,
+            edges,
+            remaining,
+          );
+          if (stranded.length > 0) {
+            return {
+              refused: {
+                fieldErrors: {
+                  [SUBJECT_FIELD]: intl.formatMessage(
+                    messages.nodeEntryRetypeRefusal,
+                    { connections: edgeTypeNames(stranded) },
+                  ),
+                },
+              },
+            };
+          }
+        }
+        // A label left empty is written from the type's name, and so is one
+        // left as it was while the entry was pointed at another type, because
+        // those words named the old type.
+        const typeName = protocolContext.codebook.node?.[type]?.name;
+        const keepsLabel =
+          !(
+            retyped &&
+            JSON.stringify(submitted[LABEL_FIELD]) ===
+              JSON.stringify(context.openedOn[LABEL_FIELD])
+          ) && asLocalizedString(submitted[LABEL_FIELD]) !== undefined;
+        const { [LABEL_FIELD]: _label, ...unlabelled } = submitted;
+        const labelled = keepsLabel
+          ? submitted
+          : localization === undefined || typeName === undefined
+            ? unlabelled
+            : {
+                ...unlabelled,
+                [LABEL_FIELD]: localizedFromText(localization, typeName),
+              };
+        if (context.editIndex === undefined && entries.length > 0) {
+          setStageValue(CONVEX_HULL_FIELD, undefined);
+        }
+        if (!retyped) return { row: labelled };
+        // The quick add and the questions record attributes of the old type.
+        const { quickAdd: _quickAdd, form: _form, ...repointed } = labelled;
+        return { row: repointed };
+      },
+    }),
+    [
+      edgeTypeNames,
+      edges,
+      entries,
+      intl,
+      localization,
+      protocolContext,
+      setStageValue,
+    ],
+  );
+
+  // The quick adds are chosen below the list, outside any field of their own,
+  // so the list is what refuses the save; each picker says why.
+  const { identity } = useStageEditorForm();
+  const roleMap = useMemo(
+    () => buildVariableRoleMap(protocolContext, identity.id),
+    [identity.id, protocolContext],
+  );
+  const judgeEntries = useLatest((value: unknown): string | undefined => {
+    const failing = rowsOf(value).some((entry) => {
+      const type = nodeEntryType(entry);
+      if (type === undefined) return false;
+      return (
+        quickAddProblem(
+          roleMap,
+          type,
+          asText(entry.quickAdd),
+          variablesForSubject(protocolContext, { entity: 'node', type }),
+          '',
+        ) !== undefined
+      );
+    });
+    return failing
+      ? intl.formatMessage(messages.nodeEntriesQuickAddProblem)
+      : undefined;
+  });
+  const entriesValidation = useMemo(
+    () => ({
+      custom: messageRuleValidation([
+        (value: unknown) => judgeEntries()(value),
+      ]),
+    }),
+    [judgeEntries],
+  );
+
+  const stranded = useMemo(
+    () => connectionsWithoutPair(protocolContext.codebook, edges, nodeTypes),
+    [edges, nodeTypes, protocolContext],
+  );
+
+  return (
+    <BuilderSection
+      sectionKey="composer-nodes"
+      title={intl.formatMessage(messages.nodesTitle)}
+      description={intl.formatMessage(messages.nodesDescription)}
+    >
+      <Section
+        title={intl.formatMessage(messages.nodeEntriesSectionTitle)}
+        description={intl.formatMessage(messages.nodeEntriesSectionDescription)}
+      >
+        <RowList config={rowList}>
+          <Field<typeof ArrayField<RowValues>>
+            name={NODES_FIELD}
+            component={ArrayField}
+            label={intl.formatMessage(messages.nodeEntriesLabel)}
+            getId={rowId}
+            addButtonLabel={intl.formatMessage(messages.nodeEntriesAddLabel)}
+            itemLabel={messages.nodeEntryNoun}
+            emptyStateMessage={intl.formatMessage(
+              messages.nodeEntriesEmptyState,
+            )}
+            itemComponent={RowListItem}
+            editorComponent={RowDialog}
+            itemTemplate={rowTemplate()}
+            sortable
+            {...entriesValidation}
+          />
+        </RowList>
+        {stranded.length > 0 && (
+          <Alert variant="warning" className="mb-8">
+            <AlertDescription>
+              {intl.formatMessage(messages.connectionsWithoutPairWarning, {
+                connections: edgeTypeNames(stranded),
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+      </Section>
+      {entries.map((entry) => {
+        const type = nodeEntryType(entry);
+        if (type === undefined) return null;
+        return (
+          <NodeEntryDetails
+            // The type rather than the entry's id: the schema keeps the types
+            // unique, and says nothing about entry ids.
+            key={type}
+            type={type}
+            entry={entry}
+            entries={entries}
+          />
+        );
+      })}
+    </BuilderSection>
   );
 }
 
 /**
- * What the participant may put on this canvas, and what the stage remembers
- * about it.
+ * The type one entry adds and the words on its add button.
  *
- * Four decisions the stage holds directly — the attribute the quick-add box
- * fills in, the one that stores each node's position, the one nodes are
- * grouped by, and the questions asked about a selected node — and every one of
- * them names a codebook attribute, so each can create one where the protocol
- * has nothing suitable yet.
- *
- * The pickers deliberately rule out opposite things. Adding a node and
- * answering its form both collect through the codebook's own rules, so neither
- * may take an attribute something writes around them; the position and the
- * grouping are written straight onto the node as the participant drags and
- * lassoes, so neither may take one a form collects. The saved protocol answers
- * half of that through the role map, and the other half is this stage's own
- * unsaved draft: the role map is built with the edited stage taken out, so a
- * pick made a moment ago is a write nothing else accounts for.
- *
- * Marked as unavailable, and ALSO refused at the save — but only for a conflict with the
- * rest of the protocol. A picker keeps the value it arrived holding, whatever
- * the filters say, because one that dropped its own pick would write the blank
- * over the reference the researcher has to resolve; so a protocol authored
- * elsewhere, where a form in another stage already collects what this stage
- * writes around the codebook, opens here with the conflict intact and the pick
- * still choosable. That is the state Architect's own composer refused to save, and
- * the one place it can be resolved — with no unchanged-pick escape, for the
- * same reason: re-saving the stage as it stands leaves the export mixing a
- * checked answer with one this stage stamped.
- *
- * Only against the rest of the protocol. What the two halves of THIS stage
- * claim is a draft the researcher is in the middle of making, and both are on
- * screen: the pickers above keep them apart, and a save gate there would
- * refuse a stage across sections a draft is allowed to be transiently
- * inconsistent in.
+ * A type another entry adds is not offered; the type this entry holds always
+ * is, so a protocol authored elsewhere still shows what it says.
  */
-export default function ComposerNodesSection() {
+function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
   const intl = useAppIntl();
-  const subject = useStageSubject('node');
-  const waiting = subject === undefined;
-  const setStageValue = useSetStageValue();
+  const entries = rowsOf(useStageValue(NODES_FIELD));
+  const usedElsewhere = new Set(
+    typesOf(entries.filter((_entry, index) => index !== editIndex)),
+  );
+  const offerType = useLatest(
+    (typeId: string): boolean => !usedElsewhere.has(typeId),
+  );
 
-  const { identity } = useStageEditorForm();
+  return (
+    <>
+      <Field<typeof EntitySubjectPickerField>
+        name={SUBJECT_FIELD}
+        component={EntitySubjectPickerField}
+        entityType="node"
+        label={intl.formatMessage(messages.nodeEntryTypeLabel)}
+        hint={intl.formatMessage(messages.nodeEntryTypeHint)}
+        required={intl.formatMessage(messages.nodeEntryTypeRequired)}
+        offerType={(typeId: string) => offerType()(typeId)}
+      />
+      <Field<typeof LocalizedInputField>
+        name={LABEL_FIELD}
+        component={LocalizedInputField}
+        label={intl.formatMessage(messages.nodeEntryLabelLabel)}
+        hint={intl.formatMessage(messages.nodeEntryLabelHint)}
+      />
+    </>
+  );
+}
+
+/** How one node entry reads in the list when its dialog is closed. */
+function ComposerNodeEntryPreview({ item }: RowPreviewProps) {
+  const intl = useAppIntl();
   const protocolContext = useProtocolContext();
-  // Built with the edited stage taken out: what THIS stage claims is the draft
-  // in front of the researcher, and the saved copy of it is stale the moment
-  // editing begins.
+  const type = nodeEntryType(item);
+  const definition =
+    type === undefined ? undefined : protocolContext.codebook.node?.[type];
+
+  if (type === undefined) {
+    return <span>{intl.formatMessage(messages.nodeEntryUnnamedPreview)}</span>;
+  }
+
+  return (
+    <Badge tone={definition ? 'neutral' : 'warning'}>
+      {definition?.name ??
+        intl.formatMessage(messages.nodeEntryMissingType, { nodeTypeId: type })}
+    </Badge>
+  );
+}
+
+const NODE_ENTRY_ROWS: RowListConfig = {
+  expand: nodeEntryForDialog,
+  normalize: nodeEntryForStage,
+  Preview: ComposerNodeEntryPreview,
+  Editor: ComposerNodeEntryFields,
+  addTitle: messages.nodeEntryAddTitle,
+  editTitle: messages.nodeEntryEditTitle,
+  formId: 'composer-node-entry',
+  name: NODES_FIELD,
+};
+
+/**
+ * The quick-add attribute and the questions of one node entry.
+ *
+ * Below the list rather than inside its dialog, because the form is a list of
+ * its own and a list inside a row dialog would be a dialog inside a dialog.
+ * Written back through the one `nodes` value, as the connection forms write
+ * back through `edges`.
+ *
+ * The quick add and the form collect through the codebook's rules, so
+ * neither may take an attribute something writes around them: the grouping
+ * attribute of the stage (when this is its only entry), or an attribute the
+ * rest of the protocol writes that way.
+ */
+function NodeEntryDetails({
+  type,
+  entry,
+  entries,
+}: Readonly<{
+  type: string;
+  entry: RowValues;
+  entries: readonly RowValues[];
+}>) {
+  const intl = useAppIntl();
+  const protocolContext = useProtocolContext();
+  const { identity, readOnly } = useStageEditorForm();
+  const setStageValue = useSetStageValue();
+  const subject = useMemo<CodebookSubject>(
+    () => ({ entity: 'node', type }),
+    [type],
+  );
+  const typeName = protocolContext.codebook.node?.[type]?.name ?? type;
+
   const roleMap = useMemo(
     () => buildVariableRoleMap(protocolContext, identity.id),
     [identity.id, protocolContext],
   );
   const allVariables = useMemo(
-    () =>
-      subject === undefined
-        ? {}
-        : variablesForSubject(protocolContext, subject),
+    () => variablesForSubject(protocolContext, subject),
     [protocolContext, subject],
   );
 
-  const quickAdd = asText(useStageValue(QUICK_ADD_FIELD));
+  const quickAdd = asText(entry.quickAdd);
   const hull = asText(useStageValue(CONVEX_HULL_FIELD));
-  const nodeFormRows = useStageValue(NODE_FORM_FIELD);
-
-  /** Written straight onto the node, around the codebook's rules. */
   const draftUnvalidated = useMemo(
-    () => (hull === undefined ? [] : [hull]),
-    [hull],
-  );
-  /** Collected through them. */
-  const draftValidated = useMemo(
-    () => [
-      ...(quickAdd === undefined ? [] : [quickAdd]),
-      ...variablesIn(nodeFormRows),
-    ],
-    [nodeFormRows, quickAdd],
+    () => (entries.length === 1 && hull !== undefined ? [hull] : []),
+    [entries.length, hull],
   );
 
   const quickAddOffered = useVariableChoices({
@@ -191,74 +464,48 @@ export default function ComposerNodesSection() {
     writerClass: 'validated',
     ...(quickAdd === undefined ? {} : { currentValue: quickAdd }),
   });
-  const hullOffered = useVariableChoices({
-    subject,
-    types: CATEGORICAL_TYPES,
-    writerClass: 'unvalidated',
-    ...(hull === undefined ? {} : { currentValue: hull }),
-  });
-
-  // The quick-add and grouping attributes can meet each other, and do: a
-  // categorical attribute is both something a form asks for and something the
-  // grouping tool writes.
-  const quickAddOptions = useKeptOptions(
-    quickAddOffered,
-    quickAdd,
-    draftUnvalidated,
-    intl.formatMessage(attributeAvailabilityMessages.draftUnvalidatedHere),
+  const draftUnvalidatedReason = intl.formatMessage(
+    attributeAvailabilityMessages.draftUnvalidatedHere,
   );
-  const hullOptions = useKeptOptions(
-    hullOffered,
-    hull,
-    draftValidated,
-    intl.formatMessage(attributeAvailabilityMessages.draftValidatedHere),
+  const quickAddOptions = useMemo(
+    () =>
+      markListed(
+        quickAddOffered,
+        draftUnvalidated,
+        draftUnvalidatedReason,
+        quickAdd,
+      ),
+    [draftUnvalidated, draftUnvalidatedReason, quickAdd, quickAddOffered],
   );
 
-  /**
-   * What the rest of the protocol already claims, and what to say about it.
-   *
-   * Read through a getter of the latest value because `useField` memoises a field's validation on a
-   * JSON of its props, which drops functions: a rule rebuilt each render would
-   * serialise identically and pin the first closure — and its first protocol —
-   * for the life of the field.
-   */
-  const judge = useLatest(
-    (value: unknown, writerClass: WriterClass): string | undefined => {
-      const variableId = asText(value);
-      if (subject === undefined || variableId === undefined) return undefined;
-      return hasConflictingUse(roleMap, subject, variableId, writerClass)
-        ? crossClassConflictMessage[writerClass](
-            variableDisplayName(allVariables, variableId),
-          )
-        : undefined;
+  const quickAddErrors = useMemo(() => {
+    const problem = quickAddProblem(
+      roleMap,
+      type,
+      quickAdd,
+      allVariables,
+      intl.formatMessage(messages.quickAddRequired),
+    );
+    return problem === undefined ? [] : [problem];
+  }, [allVariables, intl, quickAdd, roleMap, type]);
+
+  const writeEntry = useCallback(
+    (change: (current: RowValues) => RowValues) => {
+      setStageValue(NODES_FIELD, withNodeEntry(entries, type, change));
     },
+    [entries, setStageValue, type],
   );
-  const quickAddValidation = useMemo(
-    () => ({
-      custom: messageRuleValidation([
-        (value: unknown) => judge()(value, 'validated'),
-      ]),
-    }),
-    [judge],
-  );
-  const hullValidation = useMemo(
-    () => ({
-      custom: messageRuleValidation([
-        (value: unknown) => judge()(value, 'unvalidated'),
-      ]),
-    }),
-    [judge],
-  );
-
   const bindQuickAdd = useCallback(
-    (variableId: string) => setStageValue(QUICK_ADD_FIELD, variableId),
-    [setStageValue],
+    (variableId: string | undefined) =>
+      writeEntry((current) => {
+        if (variableId === undefined) {
+          const { quickAdd: _quickAdd, ...rest } = current;
+          return rest;
+        }
+        return { ...current, quickAdd: variableId };
+      }),
+    [writeEntry],
   );
-  const bindHull = useCallback(
-    (variableId: string) => setStageValue(CONVEX_HULL_FIELD, variableId),
-    [setStageValue],
-  );
-
   const quickAddCreate = useCreateAttributeForSlot({
     subject,
     variableType: TEXT_TYPE,
@@ -266,112 +513,47 @@ export default function ComposerNodesSection() {
     seedValidation: QUICK_ADD_VALIDATION,
     onCreated: bindQuickAdd,
   });
-  const hullCreate = useCreateAttributeForSlot({
-    subject,
-    variableType: CATEGORICAL_TYPE,
-    title: intl.formatMessage(messages.hullCreateLabel),
-    onCreated: bindHull,
-  });
 
   return (
-    <BuilderSection
-      sectionKey="composer-nodes"
-      title={intl.formatMessage(messages.nodesTitle)}
-      description={intl.formatMessage(
-        waiting ? messages.nodesWaitingDescription : messages.nodesDescription,
-      )}
-      disabled={waiting}
+    <Section
+      title={intl.formatMessage(messages.nodeEntryDetailsTitle, { typeName })}
+      description={intl.formatMessage(messages.quickAddSectionDescription)}
     >
-      <Section
-        title={intl.formatMessage(messages.quickAddSectionTitle)}
-        description={intl.formatMessage(messages.quickAddSectionDescription)}
-      >
-        <Field<typeof VariablePickerField>
-          name={QUICK_ADD_FIELD}
-          component={VariablePickerField}
-          label={intl.formatMessage(messages.quickAddLabel)}
-          options={quickAddOptions}
-          emptyMessage={intl.formatMessage(messages.quickAddEmpty)}
-          required={REQUIRED}
-          {...quickAddValidation}
-          {...quickAddCreate.createProps}
-        />
-        {quickAddCreate.editor}
-        <CodebookVariableValidationSection
-          subject={subject}
-          variableId={quickAdd}
-        />
-      </Section>
-
-      <Section
-        title={intl.formatMessage(messages.nodePositionsSectionTitle)}
-        description={intl.formatMessage(
-          messages.nodePositionsSectionDescription,
-        )}
-      >
-        <Field<typeof LayoutPickerField>
-          name={LAYOUT_FIELD}
-          component={LayoutPickerField}
-          label={intl.formatMessage(messages.layoutLabel)}
-          required={REQUIRED}
-        />
-      </Section>
-
-      <Section
-        title={intl.formatMessage(messages.automaticLayoutSectionTitle)}
-        description={intl.formatMessage(
-          messages.automaticLayoutSectionDescription,
-        )}
-      >
-        <Field<typeof ToggleField>
-          name={AUTOMATIC_LAYOUT_FIELD}
-          component={ToggleField}
-          label={intl.formatMessage(messages.automaticLayoutToggleLabel)}
-          inline
-        />
-      </Section>
-
-      <Section
-        title={intl.formatMessage(messages.groupHullsSectionTitle)}
-        description={intl.formatMessage(messages.groupHullsSectionDescription)}
-      >
-        <Field<typeof VariablePickerField>
-          name={CONVEX_HULL_FIELD}
-          component={VariablePickerField}
-          label={intl.formatMessage(messages.hullLabel)}
-          options={hullOptions}
-          emptyMessage={intl.formatMessage(messages.hullEmpty)}
-          {...hullValidation}
-          {...hullCreate.createProps}
-        />
-        {hullCreate.editor}
-      </Section>
-
-      <BuilderSection
-        sectionKey="composer-node-form"
-        title={intl.formatMessage(messages.nodeFormTitle)}
-        description={intl.formatMessage(messages.nodeFormDescription)}
-        disabled={waiting}
-        capability={NODE_FORM_CAPABILITY}
-      >
-        <ComposerFormFieldsField
-          name={NODE_FORM_FIELD}
-          subject={subject}
-          draftUnvalidatedVariables={draftUnvalidated}
-          // The section around this list is titled with the same words, so
-          // showing the label too would announce them twice. It still has to
-          // exist: it is what the outline and a host's problem panel call
-          // this field.
-          label={intl.formatMessage(messages.nodeFormTitle)}
-          labelHidden
-          hint={intl.formatMessage(messages.nodeFormHint)}
-          addButtonLabel={intl.formatMessage(messages.nodeFormAddLabel)}
-          emptyStateMessage={intl.formatMessage(messages.nodeFormEmptyState)}
-          addTitle={composerFormFieldMessages.addSubmitTitle}
-          editTitle={composerFormFieldMessages.editTitle}
-          formId="composer-node-form-field"
-        />
-      </BuilderSection>
-    </BuilderSection>
+      <UnconnectedField<typeof VariablePickerField>
+        name={`composer-node-quick-add-${type}`}
+        component={VariablePickerField}
+        label={intl.formatMessage(messages.quickAddLabel)}
+        value={quickAdd}
+        onChange={bindQuickAdd}
+        options={quickAddOptions}
+        emptyMessage={intl.formatMessage(messages.quickAddEmpty)}
+        errors={quickAddErrors}
+        showErrors={quickAddErrors.length > 0}
+        disabled={readOnly}
+        required
+        {...quickAddCreate.createProps}
+      />
+      {quickAddCreate.editor}
+      <CodebookVariableValidationSection
+        subject={subject}
+        variableId={quickAdd}
+      />
+      <ComposerFormFieldsControl
+        name={`composer-node-form-${type}`}
+        subject={subject}
+        value={nodeEntryFields(entry)}
+        onChange={(fields) =>
+          writeEntry((current) => withNodeEntryFields(current, fields))
+        }
+        draftUnvalidatedVariables={draftUnvalidated}
+        label={intl.formatMessage(messages.nodeFormLabel, { typeName })}
+        hint={intl.formatMessage(messages.nodeFormHint)}
+        addButtonLabel={intl.formatMessage(messages.nodeFormAddLabel)}
+        emptyStateMessage={intl.formatMessage(messages.nodeFormEmptyState)}
+        addTitle={composerFormFieldMessages.addSubmitTitle}
+        editTitle={composerFormFieldMessages.editTitle}
+        formId={`composer-node-form-field-${type}`}
+      />
+    </Section>
   );
 }

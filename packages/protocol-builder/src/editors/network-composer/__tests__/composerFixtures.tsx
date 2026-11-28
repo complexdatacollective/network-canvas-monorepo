@@ -16,6 +16,7 @@ import { testId, testTypeId } from '../../../testing/testId.ts';
 import { mountedAs } from '../../__tests__/formEditorHarness.tsx';
 import { networkComposerStageEditor } from '../NetworkComposerStageEditor.ts';
 import { composerConnections } from '../sections/composerConnections.tsx';
+import { composerLayout } from '../sections/composerLayout.tsx';
 import { composerNodes } from '../sections/composerNodes.tsx';
 
 /**
@@ -29,6 +30,7 @@ export const composerEditor = mountedAs(
   networkComposerStageEditor.NetworkComposer,
 );
 
+const Layout = composerLayout();
 const Nodes = composerNodes();
 const Connections = composerConnections();
 const Wording = sharedWording('NetworkComposer');
@@ -36,6 +38,7 @@ const Wording = sharedWording('NetworkComposer');
 /** Every section a network composer composes that is not one of the shared six. */
 const composerSections = (
   <>
+    <Layout />
     <Nodes />
     <Connections />
     <Wording />
@@ -81,11 +84,29 @@ export const edgesOf = (
   stage: Record<string, unknown>,
 ): Record<string, unknown>[] => rowsOf(stage.edges);
 
-/** The node form's fields of a saved stage, read the same way. */
+/** The node entries of a saved stage, read the same way. */
+export const nodeEntriesOf = (
+  stage: Record<string, unknown>,
+): Record<string, unknown>[] => rowsOf(stage.nodes);
+
+/** The first node entry's form fields of a saved stage, read the same way. */
 export const nodeFormFieldsOf = (
   stage: Record<string, unknown>,
-): Record<string, unknown>[] =>
-  isRecord(stage.nodeForm) ? rowsOf(stage.nodeForm.fields) : [];
+): Record<string, unknown>[] => {
+  const entry = nodeEntriesOf(stage)[0];
+  return entry !== undefined && isRecord(entry.form)
+    ? rowsOf(entry.form.fields)
+    : [];
+};
+
+/** The fixture's person node entry, with whatever a case needs. */
+export const personEntry = (fields: SectionDoc = {}) => ({
+  id: testId('person-entry'),
+  subject: { entity: 'node', type: PERSON },
+  label: { 'en-US': 'Person' },
+  quickAdd: personVariable('composerName'),
+  ...fields,
+});
 
 /** One connection entry's own fields. */
 export const edgeFormFieldsOf = (
@@ -100,8 +121,7 @@ export const composerHolding = (fields: SectionDoc) => ({
     type: 'NetworkComposer' as const,
     fields: {
       label: { 'en-US': 'Network Composer' },
-      subject: { entity: 'node', types: [PERSON] },
-      quickAdd: personVariable('composerName'),
+      nodes: [personEntry()],
       layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
       ...fields,
@@ -356,7 +376,7 @@ export const addEdgeType = (
 export const composerInAnotherStage = (
   harness: StageEditorHarness,
   fields: readonly Record<string, unknown>[],
-  nodeTypes?: readonly string[],
+  nodeTypes?: readonly [string],
 ): void => {
   const composer = harness.protocolSections()[COMPOSER_SECTION];
   const order = harness.protocolSections()[STAGE_ORDER_SECTION];
@@ -370,10 +390,16 @@ export const composerInAnotherStage = (
     id,
     label: { 'en-US': 'Second composer' },
     edges: [],
-    nodeForm: { fields: [...fields] },
-    ...(nodeTypes
-      ? { subject: { entity: 'node', types: [...nodeTypes] } }
-      : {}),
+    // One node entry, of the given type or of the person type, asking `fields`.
+    nodes: [
+      personEntry({
+        id: testId('network-composer-2-entry'),
+        ...(nodeTypes?.[0] === undefined
+          ? {}
+          : { subject: { entity: 'node', type: nodeTypes[0] } }),
+        form: { fields: [...fields] },
+      }),
+    ],
   };
   act(() => {
     harness.host.store.applyAsCollaborator(

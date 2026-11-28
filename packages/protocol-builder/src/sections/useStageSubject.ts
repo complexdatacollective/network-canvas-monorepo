@@ -27,15 +27,37 @@ export function draftSubjectNodeTypes(
   return ids.length === types.length ? ids : undefined;
 }
 
+/**
+ * The node types a draft Network Composer's node entries name, in entry
+ * order, or `undefined` while it lists none. An entry with no type yet is
+ * skipped.
+ */
+function draftComposerNodeTypes(nodes: unknown): readonly string[] | undefined {
+  if (!Array.isArray(nodes)) return undefined;
+  const types = nodes.flatMap((entry: unknown) => {
+    const type = fieldOf(fieldOf(entry, 'subject'), 'type');
+    return typeof type === 'string' && type !== '' ? [type] : [];
+  });
+  return types.length === 0 ? undefined : types;
+}
+
 const NO_NODE_TYPES: readonly string[] = [];
 
 /**
  * The node types this stage is currently configured against, read from the
- * live draft. Empty while none is chosen.
+ * live draft: its subject's, or a Network Composer's node entries'. Empty
+ * while none is chosen.
  */
 export function useStageNodeTypes(): readonly string[] {
-  const value = useStageValue('subject');
-  return useMemo(() => draftSubjectNodeTypes(value) ?? NO_NODE_TYPES, [value]);
+  const subject = useStageValue('subject');
+  const nodes = useStageValue('nodes');
+  return useMemo(
+    () =>
+      draftSubjectNodeTypes(subject) ??
+      draftComposerNodeTypes(nodes) ??
+      NO_NODE_TYPES,
+    [nodes, subject],
+  );
 }
 
 /**

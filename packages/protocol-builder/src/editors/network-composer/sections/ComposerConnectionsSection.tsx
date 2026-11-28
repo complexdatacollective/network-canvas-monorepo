@@ -6,6 +6,7 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import Section from '@codaco/fresco-ui/Section';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
 import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
@@ -33,7 +34,9 @@ import { canvasMessages } from '../../../sections/canvas/canvasMessages.ts';
 import { asNestedText } from '../../../sections/canvas/rowValues.ts';
 import { composerFormFieldMessages } from '../../../sections/form-fields/composerFormFieldMessages.ts';
 import { ComposerFormFieldsControl } from '../../../sections/form-fields/ComposerFormFields.tsx';
+import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import { useLatest } from '../../../state/useLatest.ts';
 import { composerMessages as messages } from './composerMessages.ts';
 import { useSetStageValue } from './useSetStageValue.ts';
 
@@ -271,6 +274,16 @@ export default function ComposerConnectionsSection() {
  */
 function ComposerConnectionFields() {
   const intl = useAppIntl();
+  const { codebook } = useProtocolContext();
+  const nodeTypes = useStageNodeTypes();
+  // Only connection types that some pair of the stage's node types may be
+  // joined by. Asked through the latest value, because a field memoises its
+  // props on a JSON of them, which drops functions.
+  const offerType = useLatest(
+    (edgeType: string): boolean =>
+      nodeTypes.length === 0 ||
+      edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
+  );
 
   return (
     <>
@@ -281,6 +294,7 @@ function ComposerConnectionFields() {
         label={intl.formatMessage(messages.connectionTypeLabel)}
         hint={intl.formatMessage(messages.connectionTypeHint)}
         required={intl.formatMessage(messages.connectionTypeRequired)}
+        offerType={(edgeType: string) => offerType()(edgeType)}
       />
       <Field<typeof LocalizedInputField>
         name={LABEL_FIELD}

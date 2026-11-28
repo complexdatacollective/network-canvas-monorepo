@@ -404,7 +404,8 @@ const PEDIGREE_WORDING_RULES: readonly Rule[] =
     ),
   );
 
-const composerEdgeSubject: SubjectOf = ({ place, at }) =>
+/** The subject of a Composer node or edge entry, read from the entry. */
+const composerEntrySubject: SubjectOf = ({ place, at }) =>
   subjectFrom(valueAt(place, [...at.slice(0, 2), 'subject']));
 
 const composerEdgeName: Label = (context) => {
@@ -419,6 +420,21 @@ const composerEdgeForm: Label = (context) => {
   if (type === undefined) return numbered(messages.itemPosition)(context);
   return context.intl.formatMessage(composerMessages.connectionFormLabel, {
     typeName: context.codebook.edge?.[type]?.name ?? type,
+  });
+};
+
+const composerNodeName: Label = (context) => {
+  const type = textAt(context.place, [...context.at, 'subject', 'type']);
+  return type === undefined
+    ? numbered(messages.itemPosition)(context)
+    : (context.codebook.node?.[type]?.name ?? type);
+};
+
+const composerNodeForm: Label = (context) => {
+  const type = textAt(context.place, [...context.at, 'subject', 'type']);
+  if (type === undefined) return numbered(messages.itemPosition)(context);
+  return context.intl.formatMessage(composerMessages.nodeFormLabel, {
+    typeName: context.codebook.node?.[type]?.name ?? type,
   });
 };
 
@@ -631,13 +647,19 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
       [2, composerEdgeName],
       [3, words(composerMessages.connectionLabelLabel)],
     ),
+    rule(
+      'nodes.#.label',
+      [1, words(composerMessages.nodesTitle)],
+      [2, composerNodeName],
+      [3, words(composerMessages.nodeEntryLabelLabel)],
+    ),
     ...composerFieldRules(
-      'nodeForm.fields',
+      'nodes.#.form.fields',
       [
         [1, words(composerMessages.nodesTitle)],
-        [2, words(composerMessages.nodeFormTitle)],
+        [2, composerNodeForm],
       ],
-      stageSubject,
+      composerEntrySubject,
     ),
     ...composerFieldRules(
       'edges.#.form.fields',
@@ -645,7 +667,7 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
         [1, words(composerMessages.connectionsTitle)],
         [2, composerEdgeForm],
       ],
-      composerEdgeSubject,
+      composerEntrySubject,
     ),
   ],
   OneToManyDyadCensus: [CENSUS_PROMPT],

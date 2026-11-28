@@ -21,7 +21,6 @@ import {
   TestPromptEditor,
   TestPromptPreview,
 } from '../../__tests__/rowFixtures.tsx';
-import NodeLayoutSection from '../../canvas-behaviours/NodeLayoutSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
 import { changeSubjectTo } from './changeSubject.ts';
@@ -982,70 +981,6 @@ describe('choosing a type for a stage that has never had one', () => {
       expect(screen.getByRole('radio', { name: 'person' })).toBeChecked(),
     );
     expect(screen.queryByText(FIRST_CHOICE_TITLE)).not.toBeInTheDocument();
-  });
-
-  it('does not ask for the first type on an interface that has defaults', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: true },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
-        },
-      },
-      sections: nodeSubjectAndFilter,
-    });
-
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'person' })).toBeChecked(),
-    );
-    expect(screen.queryByText(FIRST_CHOICE_TITLE)).not.toBeInTheDocument();
-  });
-
-  it('still asks when a default has been changed', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: false },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
-        },
-      },
-      sections: nodeSubjectAndFilter,
-    });
-
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-
-    expect(await screen.findByText(FIRST_CHOICE_TITLE)).toBeInTheDocument();
-    expect(pickedTypeBehindTheQuestion()).toBeUndefined();
-  });
-
-  it('asks when an unmounted sibling of a default holds an answer', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: true, freeDraw: true },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
-        },
-      },
-      sections: (
-        <>
-          <SubjectSection entity="node" filter />
-          <NodeLayoutSection />
-        </>
-      ),
-    });
-
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-
-    expect(await screen.findByText(FIRST_CHOICE_TITLE)).toBeInTheDocument();
-    expect(pickedTypeBehindTheQuestion()).toBeUndefined();
   });
 
   /**
