@@ -572,17 +572,18 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         stage.addPrompt({
           createEdge: linked.id,
           bucketNodeTypeOrder: [place.id, person.id],
-          binNodeTypeOrder: [person.id, place.id],
+          binNodeTypeOrder: [place.id, person.id],
         });
         return synth;
       },
       run: async ({ page }) => {
         const census = new OneToManyDyadCensusFixture(page);
-        // Places come first as focal nodes, people first in the list.
+        // Places come first as focal nodes and first in the list, which the
+        // subject order and the order the nodes were named would not give.
         await expect.poll(() => census.getSourceLabel()).toBe('Park');
         await expect
           .poll(() => census.getTargetLabels())
-          .toEqual(['Carol', 'Alice', 'Library']);
+          .toEqual(['Library', 'Carol', 'Alice']);
       },
     },
   ],

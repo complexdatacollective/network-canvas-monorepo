@@ -432,6 +432,26 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
     expect(await shell('backwards')).toBe('left the stage');
   });
 
+  it("lists each type's nodes in the prompt's bin node type order", async () => {
+    const { focal, listed } = renderInterface({
+      stage: {
+        ...censusStage([KNOWS]),
+        prompts: [
+          {
+            id: testId('p1'),
+            text: { en: 'Question 1' },
+            createEdge: KNOWS,
+            binNodeTypeOrder: [VENUE, PERSON],
+          },
+        ],
+      },
+      codebook: knowsAndVisits,
+      nodes: [alice, bob, cafe],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe', 'Bob']);
+  });
+
   it('leaves the stage when no later prompt has anything to ask', async () => {
     const { focal, shell } = renderInterface({
       stage: censusStage([KNOWS, EDGE_TYPE, EDGE_TYPE]),

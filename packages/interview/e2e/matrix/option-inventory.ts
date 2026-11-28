@@ -429,6 +429,8 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'pre-selection',
     'sibling-prompt-scoping',
     'stage-completion',
+    'directed-two-step',
+    'endpoint-rule-pairs',
   ],
   NameGeneratorRoster: [
     'conditions',
