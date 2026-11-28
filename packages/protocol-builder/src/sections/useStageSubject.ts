@@ -32,7 +32,9 @@ export function draftSubjectNodeTypes(
  * order, or `undefined` while it lists none. An entry with no type yet is
  * skipped.
  */
-function draftComposerNodeTypes(nodes: unknown): readonly string[] | undefined {
+export function draftComposerNodeTypes(
+  nodes: unknown,
+): readonly string[] | undefined {
   if (!Array.isArray(nodes)) return undefined;
   const types = nodes.flatMap((entry: unknown) => {
     const type = fieldOf(fieldOf(entry, 'subject'), 'type');

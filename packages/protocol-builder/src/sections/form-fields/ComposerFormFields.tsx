@@ -302,12 +302,15 @@ export type ComposerFormFieldsProps = Readonly<{
  */
 export function ComposerFormFieldsControl({
   name,
+  entity,
   value,
   onChange,
   ...props
 }: ComposerFormFieldsProps &
   Readonly<{
     name: string;
+    /** Whether the form is a node entry's or a connection type's. */
+    entity: 'node' | 'edge';
     value: readonly RowValues[];
     onChange: (next: RowValues[]) => void;
   }>) {
@@ -317,7 +320,12 @@ export function ComposerFormFieldsControl({
   const { readOnly } = useStageEditorForm();
 
   return (
-    <FormOfItsOwnContext value="edge">
+    <FormOfItsOwnContext
+      value={{
+        entity,
+        type: props.subject?.entity === entity ? props.subject.type : undefined,
+      }}
+    >
       <ComposerFormRows {...props} name={name} rows={value}>
         <UnconnectedField<typeof ArrayField<RowValues>>
           name={name}

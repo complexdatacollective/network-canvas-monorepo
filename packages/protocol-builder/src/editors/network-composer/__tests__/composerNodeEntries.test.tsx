@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+
 import {
   attributeField,
   chooseAttributeById,
@@ -27,6 +29,10 @@ const FM_NAME = fixtureVariableId(
 const CONTACT_TYPE = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'contactType',
+);
+const HAS_CONDITION = fixtureVariableId(
+  { entity: 'node', typeName: 'family member' },
+  'hasConditionX',
 );
 /** A connection type that may join only two people. */
 const COLLEAGUE = testTypeId('colleague');
@@ -257,6 +263,117 @@ describe('the node types a network composer lets the participant add', () => {
     ).toBeInTheDocument();
     const saved = await harness.submit();
     expect(saved?.stageDocument).not.toHaveProperty('convexHullVariable');
+  });
+});
+
+describe('the wording of a node entry’s form', () => {
+  // A node entry's form describes a node of the entry's own type, which is
+  // not the type of every node on the stage, so its fields' captions can
+  // show that node's attributes, as the stage's check allows.
+  it('can show an attribute of the entry’s own node type', async () => {
+    const name = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: FM_NAME,
+    });
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [
+          personEntry(),
+          {
+            ...familyEntry,
+            form: {
+              fields: [
+                {
+                  id: testId('family-field'),
+                  variable: HAS_CONDITION,
+                  component: 'Boolean',
+                  label: {
+                    'en-US': `{${name}, select, missing {Do they have condition X?} other {Does {${name}} have condition X?}}`,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+
+    const dialog = await openRow(harness, 'Edit form field');
+    await dialog.findByText('If not known');
+    await harness.opened();
+
+    expect(
+      dialog.queryByText(/cannot use an attribute of the node/),
+    ).toBeNull();
+    expect(
+      dialog
+        .getAllByRole('textbox')
+        .filter(
+          (box: HTMLElement) => box.getAttribute('aria-invalid') === 'true',
+        ),
+    ).toEqual([]);
+  });
+});
+
+describe('the rules of an “If” in a node entry’s form', () => {
+  // The stage's conditions are asked of the node types its node entries
+  // add, as the stage's check asks them, so an "If" in a node entry's form
+  // can test that node and its edges as well as the participant.
+  const dialogAround = (element: HTMLElement) => {
+    const dialog = element.closest('[role="dialog"]');
+    if (!(dialog instanceof HTMLElement)) throw new Error('Not in a dialog');
+    return within(dialog);
+  };
+
+  it('can be about the node the form describes', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('person-field'),
+                  variable: CONTACT_TYPE,
+                  component: 'RadioGroup',
+                  label: { 'en-US': 'How do you keep in touch?' },
+                },
+              ],
+            },
+          }),
+        ],
+      }),
+    );
+
+    const dialog = await openRow(harness, 'Edit form field');
+    const caption = await dialog.findByRole('textbox', { name: /question/i });
+    await harness.opened();
+    await harness.user.click(caption);
+    const [insertLogic] = dialog.getAllByRole('button', {
+      name: 'Insert logic',
+    });
+    if (insertLogic === undefined) throw new Error('No Insert logic button');
+    await harness.user.click(insertLogic);
+    await harness.user.click(
+      await screen.findByRole('option', { name: /^If … else/ }),
+    );
+    const rules = dialogAround(
+      await screen.findByRole('button', { name: 'Save rules' }),
+    );
+    await harness.user.click(
+      rules.getByRole('button', { name: 'Add new rule' }),
+    );
+
+    const ruleEditor = dialogAround(
+      await screen.findByRole('button', { name: 'Finish and Close' }),
+    );
+    expect(
+      ruleEditor.getByRole('radio', { name: /^Node - / }),
+    ).toBeInTheDocument();
+    expect(
+      ruleEditor.getByRole('radio', { name: /^Edges - / }),
+    ).toBeInTheDocument();
   });
 });
 

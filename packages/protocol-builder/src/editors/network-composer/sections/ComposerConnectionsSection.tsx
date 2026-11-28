@@ -388,6 +388,7 @@ function ConnectionForms({
             // same id, and a duplicate key would make their identity unstable.
             key={type}
             name={`connection-form-${type}`}
+            entity="edge"
             subject={{ entity: 'edge', type }}
             value={fieldsOf(entry)}
             onChange={(fields) => writeFields(type, fields)}

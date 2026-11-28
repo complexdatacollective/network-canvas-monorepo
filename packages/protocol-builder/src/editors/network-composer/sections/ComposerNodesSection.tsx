@@ -540,6 +540,7 @@ function NodeEntryDetails({
       />
       <ComposerFormFieldsControl
         name={`composer-node-form-${type}`}
+        entity="node"
         subject={subject}
         value={nodeEntryFields(entry)}
         onChange={(fields) =>
