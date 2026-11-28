@@ -417,6 +417,96 @@ describe('worstCaseEntityCounts', () => {
     });
   });
 
+  describe('a census over several node types', () => {
+    type CensusType =
+      | 'DyadCensus'
+      | 'TieStrengthCensus'
+      | 'OneToManyDyadCensus';
+    const CENSUS_TYPES: CensusType[] = [
+      'DyadCensus',
+      'TieStrengthCensus',
+      'OneToManyDyadCensus',
+    ];
+    const prompt = {
+      id: testId('prompt-census'),
+      text: en('Do they know each other?'),
+      createEdge: 'knows',
+    };
+    const subject: { entity: 'node'; types: string[] } = {
+      entity: 'node',
+      types: ['person', 'place'],
+    };
+    const censuses: Record<CensusType, Stage> = {
+      DyadCensus: {
+        id: testId('stage-census'),
+        type: 'DyadCensus',
+        label: en('Census'),
+        subject,
+        prompts: [prompt],
+      },
+      TieStrengthCensus: {
+        id: testId('stage-census'),
+        type: 'TieStrengthCensus',
+        label: en('Census'),
+        subject,
+        prompts: [
+          {
+            ...prompt,
+            edgeVariable: asEntityAttributeReference('strength'),
+            negativeLabel: en('Not at all'),
+          },
+        ],
+      },
+      OneToManyDyadCensus: {
+        id: testId('stage-census'),
+        type: 'OneToManyDyadCensus',
+        label: en('Census'),
+        subject,
+        behaviours: { removeAfterConsideration: false },
+        prompts: [prompt],
+      },
+    };
+    const countFor = (
+      type: CensusType,
+      knows: {
+        directed?: true;
+        endpointRules?: { sourceType: string; targetType: string }[];
+      },
+    ) =>
+      worstCaseEntityCounts(
+        [
+          nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }),
+          nameGenerator({
+            id: 'stage-2',
+            subject: { entity: 'node', types: ['place'] },
+            behaviours: { minNodes: 2, maxNodes: 2 },
+          }),
+          censuses[type],
+        ],
+        config,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        { node: { person: {}, place: {} }, edge: { knows } },
+      ).edge.get('knows') ?? 0;
+
+    it.each(CENSUS_TYPES)(
+      'a %s pairs nodes across the types the stage shows, as the rules allow',
+      (type) => {
+        // Three people and two places: C(5, 2) = 10 pairs with no rules.
+        expect(countFor(type, {})).toBe(10);
+        // Only person to place: 3 × 2.
+        expect(
+          countFor(type, {
+            directed: true,
+            endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+          }),
+        ).toBe(6);
+      },
+    );
+  });
+
   it('sums the pair sets of two node types creating one edge type', () => {
     // A pair is two nodes of one type, so a census over `person` and a census
     // over `place` reach disjoint pairs even though both create `knows`.

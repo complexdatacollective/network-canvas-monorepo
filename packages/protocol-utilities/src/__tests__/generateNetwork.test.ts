@@ -2413,8 +2413,15 @@ describe('a census showing several node types', () => {
     },
   );
 
-  it('One-to-Many with focalRole target creates edges from the listed node to the focal node', () => {
-    const census: Extract<Stage, { type: 'OneToManyDyadCensus' }> = {
+  /**
+   * The focal role changes which node of each pair the participant sees as
+   * focal, not which ordered pairs exist, so generation ignores it and the
+   * endpoint rules alone set the direction of every edge.
+   */
+  it('One-to-Many on two node types follows the endpoint rules whatever its focal role', () => {
+    const census = (
+      focalRole: 'target' | undefined,
+    ): Extract<Stage, { type: 'OneToManyDyadCensus' }> => ({
       id: testId('stage-otm'),
       label: en('One to many'),
       type: 'OneToManyDyadCensus',
@@ -2425,27 +2432,43 @@ describe('a census showing several node types', () => {
           id: testId('prompt-otm'),
           text: en('Who goes here?'),
           createEdge: 'edge-type-1',
-          focalRole: 'target',
+          ...(focalRole === undefined ? {} : { focalRole }),
         },
       ],
-    };
-    const { network } = generateNetwork({
-      codebook,
-      stages: [...generators, census],
-      seed: 3,
-      config: { censusEdgeProbability: { min: 1, max: 1 } },
     });
+    const generate = (focalRole: 'target' | undefined) =>
+      generateNetwork({
+        codebook,
+        stages: [...generators, census(focalRole)],
+        seed: 3,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+    // Node and edge ids are random, so each edge is named by the positions of
+    // its nodes in the generated node list.
+    const pairs = ({ network }: ReturnType<typeof generate>) => {
+      const position = new Map(
+        network.nodes.map((node, index) => [node._uid, index]),
+      );
+      return network.edges.map((edge) => [
+        position.get(edge.from),
+        position.get(edge.to),
+      ]);
+    };
+    const asTarget = generate('target');
 
-    // Each place is focal in turn and every person is listed for it, so
-    // every edge runs from a person (listed) to a place (focal).
-    expect(network.edges).toHaveLength(9);
-    const types = typeOf(network);
-    for (const edge of network.edges) {
+    // Every allowed ordered pair is joined: three people to three places,
+    // and nothing between two people, two places, or from a place.
+    expect(asTarget.network.edges).toHaveLength(9);
+    const types = typeOf(asTarget.network);
+    for (const edge of asTarget.network.edges) {
       expect([types.get(edge.from), types.get(edge.to)]).toEqual([
         'node-type-1',
         'node-type-2',
       ]);
     }
-    expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual([]);
+    expect(
+      validateNetworkAgainstEndpointRules(asTarget.network, codebook),
+    ).toEqual([]);
+    expect(pairs(generate(undefined))).toEqual(pairs(asTarget));
   });
 });
