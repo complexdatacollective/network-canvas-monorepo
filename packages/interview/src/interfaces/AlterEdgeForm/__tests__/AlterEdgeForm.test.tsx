@@ -104,22 +104,10 @@ describe('AlterEdgeForm', () => {
     await renderStage(interview([['Sam', 'Alex']], { directed: true }));
 
     expect(shownPeople()).toEqual(['Sam', 'Alex']);
-    const arrowhead = header().querySelector('[data-edge-arrowhead]');
+    const arrowhead = header().querySelector('[data-pair-arrowhead]');
     expect(arrowhead).toBeInTheDocument();
-    // The arrowhead sits after the source and before the target, pointing
-    // along the reading order at the target.
-    const [source, target] = [
-      within(header()).getByText('Sam'),
-      within(header()).getByText('Alex'),
-    ];
-    expect(
-      source.compareDocumentPosition(arrowhead!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      target.compareDocumentPosition(arrowhead!) &
-        Node.DOCUMENT_POSITION_PRECEDING,
-    ).toBeTruthy();
+    // Where it is drawn and which way it points is checked in a real browser
+    // by the Directed and DirectedRightToLeft stories.
     expect(within(header()).getByText('From Sam to Alex')).toHaveAttribute(
       'lang',
       'en',
@@ -130,7 +118,7 @@ describe('AlterEdgeForm', () => {
     await renderStage(interview([['Sam', 'Alex']]));
 
     expect(shownPeople()).toEqual(['Sam', 'Alex']);
-    expect(header().querySelector('[data-edge-arrowhead]')).toBeNull();
+    expect(header().querySelector('[data-pair-arrowhead]')).toBeNull();
     expect(within(header()).queryByText(/^From /)).toBeNull();
   });
 

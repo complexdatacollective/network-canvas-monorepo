@@ -71,6 +71,7 @@ export const SCENES: Readonly<
   'ego-form-introduction': scene(interpreterScenes, 'EgoFormIntroductionScene'),
   'edge-form-intro': scene(interpreterScenes, 'EdgeFormIntroScene'),
   'edge-form-source': scene(interpreterScenes, 'EdgeFormSourceScene'),
+  'edge-form-directed': scene(interpreterScenes, 'EdgeFormDirectedScene'),
   'dyad-census-intro': scene(interpreterScenes, 'DyadCensusIntroScene'),
   'dyad-census-prompts': scene(interpreterScenes, 'DyadCensusPromptsScene'),
   'dyad-census-pairs': scene(interpreterScenes, 'DyadCensusPairsScene'),

@@ -1,8 +1,41 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { MotionGlobalConfig } from 'motion/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 
 import JoinedPair from '../JoinedPair';
 import JoinedSlides from '../JoinedSlides';
+
+// jsdom lays nothing out, so a layout animation cannot be seen moving. Each
+// motion.div instead shows on its element the `layout` it was given and the
+// place in the order of arrival in its `custom` style.
+vi.mock('motion/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('motion/react')>();
+  const MotionDiv = actual.motion.div;
+  const stepOf = (custom: unknown) =>
+    typeof custom === 'object' &&
+    custom !== null &&
+    'step' in custom &&
+    typeof custom.step === 'number'
+      ? String(custom.step)
+      : undefined;
+  const Div = (props: ComponentProps<typeof MotionDiv>) => (
+    <MotionDiv
+      {...props}
+      data-motion-layout={String(props.layout ?? false)}
+      data-motion-step={stepOf(props.custom)}
+    />
+  );
+  return {
+    ...actual,
+    motion: new Proxy(actual.motion, {
+      get: (target, key, receiver) =>
+        key === 'div' ? Div : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 class StubResizeObserver {
   observe() {}
@@ -114,4 +147,74 @@ describe('JoinedPair', () => {
     const header = document.querySelector('[data-slide-header]');
     expect(header?.textContent).toBe('JordanSam');
   });
+
+  describe('when a reciprocal pair swaps their places', () => {
+    const skipped = MotionGlobalConfig.skipAnimations;
+    afterEach(() => {
+      MotionGlobalConfig.skipAnimations = skipped;
+    });
+    const personElement = (name: string) =>
+      screen.getByText(name).parentElement;
+    const swap = async (wrapper?: typeof ReducedMotion) => {
+      const { rerender } = render(<Pairs index={2} />, { wrapper });
+      rerender(<Pairs index={3} />);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-connection="rosalind-sam"]'),
+        ).not.toBeInTheDocument(),
+      );
+    };
+
+    it('moves each person across into the other place', async () => {
+      await swap();
+      expect(personElement('Sam')).toHaveAttribute(
+        'data-motion-layout',
+        'position',
+      );
+      expect(personElement('Rosalind')).toHaveAttribute(
+        'data-motion-layout',
+        'position',
+      );
+    });
+
+    it('does not number either of them as arriving', async () => {
+      await swap();
+      expect(personElement('Sam')).toHaveAttribute('data-motion-step', '0');
+      expect(personElement('Rosalind')).toHaveAttribute(
+        'data-motion-step',
+        '0',
+      );
+    });
+
+    it('moves nobody across with reduced motion', async () => {
+      // The unit setup skips every animation, which JoinedSlides treats as
+      // an automated host rather than as reduced motion.
+      MotionGlobalConfig.skipAnimations = false;
+      await swap(ReducedMotion);
+      expect(personElement('Sam')).toHaveAttribute(
+        'data-motion-layout',
+        'false',
+      );
+      expect(personElement('Rosalind')).toHaveAttribute(
+        'data-motion-layout',
+        'false',
+      );
+    });
+  });
+
+  it('moves nobody across when the pair changes without a swap', async () => {
+    const { rerender } = render(<Pairs index={0} />);
+    rerender(<Pairs index={1} />);
+    await waitFor(() => expect(screen.queryByText('Sam')).toBeNull());
+    expect(screen.getByText('Alex').parentElement).toHaveAttribute(
+      'data-motion-layout',
+      'false',
+    );
+  });
 });
+
+function ReducedMotion({ children }: { children: ReactNode }) {
+  return (
+    <AnimationProvider reducedMotion="always">{children}</AnimationProvider>
+  );
+}

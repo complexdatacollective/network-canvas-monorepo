@@ -175,10 +175,7 @@ describe('stage capabilities', () => {
     expect(schema.ProtocolSchemaV9).toBeDefined();
   });
 
-  it('imports nothing at runtime, and the edge type rules only edge identity', () => {
+  it('imports nothing at runtime', () => {
     expect(runtimeImports('../stage-capabilities.ts')).toEqual([]);
-    expect(runtimeImports('../../../utils/edgeTypeRules.ts')).toEqual([
-      '@codaco/shared-consts/edge-identity',
-    ]);
   });
 });

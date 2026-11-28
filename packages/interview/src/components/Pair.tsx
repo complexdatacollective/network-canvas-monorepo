@@ -10,6 +10,7 @@ import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { edgeColorMap } from '../utils/edgeColorMap';
 import Node from './ConnectedNode';
+import PairArrowhead, { pairDirectionLabel } from './PairArrowhead';
 
 const pairVariants = {
   initial: (isForwards: boolean) => ({
@@ -78,11 +79,9 @@ export default function Pair({
     return null;
   }
 
-  // Screen-reader-only English for a directed pair: the arrowhead it
-  // describes has no wording of its own in the protocol.
   const pairLabel =
     direction === 'forward'
-      ? `From ${fromLabel ?? 'the first item'} to ${toLabel ?? 'the second item'}`
+      ? pairDirectionLabel(fromLabel, toLabel)
       : intl.formatList([fromLabel ?? 'First item', toLabel ?? 'second item']);
 
   return (
@@ -115,16 +114,7 @@ export default function Pair({
         initial="hideEdge"
         animate={!hasEdge ? 'hideEdge' : 'showEdge'}
       >
-        {direction === 'forward' && (
-          <svg
-            aria-hidden
-            data-pair-arrowhead
-            viewBox="0 0 16 16"
-            className="me-8 size-8 shrink-0 fill-(--edge-color) rtl:-scale-x-100"
-          >
-            <polygon points="0,0 16,8 0,16" />
-          </svg>
-        )}
+        {direction === 'forward' && <PairArrowhead />}
       </motion.div>
       <Node nodeId={toNode[entityPrimaryKeyProperty]} type={toNode.type} />
     </motion.div>

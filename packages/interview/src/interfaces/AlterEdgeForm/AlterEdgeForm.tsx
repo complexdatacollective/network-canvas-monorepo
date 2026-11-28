@@ -14,6 +14,9 @@ import {
 } from '@codaco/shared-consts';
 
 import Node from '../../components/ConnectedNode';
+import PairArrowhead, {
+  pairDirectionLabel,
+} from '../../components/PairArrowhead';
 import { writeSubmissionResult } from '../../forms/writeSubmissionResult';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useStageSelector } from '../../hooks/useStageSelector';
@@ -59,9 +62,6 @@ function EdgeHeader({ item }: { item: NcEdge }) {
   const toNode = find(nodes, [entityPrimaryKeyProperty, item.to]);
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
-  // Screen-reader-only English: the arrowhead it describes has no wording of
-  // its own in the protocol.
-  const directionLabel = `From ${fromLabel ?? 'the first person'} to ${toLabel ?? 'the second person'}`;
 
   return (
     <JoinedPair
@@ -79,16 +79,9 @@ function EdgeHeader({ item }: { item: NcEdge }) {
             {directed && (
               <>
                 <span className="sr-only" lang="en">
-                  {directionLabel}
+                  {pairDirectionLabel(fromLabel, toLabel)}
                 </span>
-                <svg
-                  aria-hidden
-                  data-edge-arrowhead
-                  viewBox="0 0 16 16"
-                  className="me-8 size-8 shrink-0 fill-(--edge-color) rtl:-scale-x-100"
-                >
-                  <polygon points="0,0 16,8 0,16" />
-                </svg>
+                <PairArrowhead />
               </>
             )}
           </div>

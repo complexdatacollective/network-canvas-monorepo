@@ -24,6 +24,15 @@ describe('AlterEdgeForm item order', () => {
     ]);
   });
 
+  it('orders the pairs by where each first appears in the network, not by node id', () => {
+    const ordered = withReciprocalPairsTogether([
+      edge('cd', 'c', 'd'),
+      edge('ab', 'a', 'b'),
+      edge('dc', 'd', 'c'),
+    ]);
+    expect(ordered.map(({ id }) => id)).toEqual(['cd', 'dc', 'ab']);
+  });
+
   it('keeps network order when no edge has a reciprocal', () => {
     const edges = [edge('ba', 'b', 'a'), edge('ac', 'a', 'c')];
     expect(withReciprocalPairsTogether(edges)).toEqual(edges);

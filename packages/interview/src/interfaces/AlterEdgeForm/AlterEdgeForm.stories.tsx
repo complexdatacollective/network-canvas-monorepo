@@ -318,6 +318,62 @@ const nextConnection = async (canvasElement: HTMLElement) => {
 };
 
 /**
+ * Where the tip of the header's arrowhead is drawn, and the edges of the two
+ * people facing it. The tip is the polygon's vertex whose x differs from the
+ * other two, and it is placed on screen with the mirroring that a
+ * right-to-left interview applies.
+ */
+const arrowGeometry = (canvasElement: HTMLElement) => {
+  const arrowhead = canvasElement.querySelector(
+    '[data-slide-header] [data-pair-arrowhead]',
+  );
+  const polygon = arrowhead?.querySelector('polygon');
+  const connection = arrowhead?.parentElement?.parentElement;
+  const source = connection?.previousElementSibling;
+  const target = connection?.nextElementSibling;
+  if (!arrowhead || !polygon || !source || !target) {
+    throw new Error('The header has no arrowhead between two people.');
+  }
+  const xs = (polygon.getAttribute('points') ?? '')
+    .trim()
+    .split(/\s+/)
+    .map((point) => Number(point.split(',')[0]));
+  const tipX = xs.find((x) => xs.filter((other) => other === x).length === 1);
+  if (tipX === undefined) throw new Error('The arrowhead has no single tip.');
+  const box = arrowhead.getBoundingClientRect();
+  const mirrored = getComputedStyle(arrowhead).scale === '-1 1';
+  const fraction = mirrored ? 1 - tipX / 16 : tipX / 16;
+  const baseFraction = 1 - fraction;
+  const rtl = getComputedStyle(arrowhead).direction === 'rtl';
+  const sourceBox = source.getBoundingClientRect();
+  const targetBox = target.getBoundingClientRect();
+  return {
+    tip: box.left + fraction * box.width,
+    base: box.left + baseFraction * box.width,
+    // The edges of the two people that face the connection between them.
+    sourceEdge: rtl ? sourceBox.left : sourceBox.right,
+    targetEdge: rtl ? targetBox.right : targetBox.left,
+  };
+};
+
+/**
+ * The arrowhead's tip touches the edge of the person it points at, and its
+ * base faces the person the connection comes from.
+ */
+const expectArrowPointsAtTarget = (canvasElement: HTMLElement) =>
+  waitFor(
+    () => {
+      const { tip, base, sourceEdge, targetEdge } =
+        arrowGeometry(canvasElement);
+      expect(Math.abs(tip - targetEdge)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(tip - sourceEdge)).toBeGreaterThan(
+        Math.abs(base - sourceEdge),
+      );
+    },
+    { timeout: 5_000 },
+  );
+
+/**
  * A directed edge type: the person who gives the advice is shown first and
  * the one who receives it second, with an arrowhead pointing at them.
  */
@@ -343,11 +399,12 @@ export const Directed: Story = {
       'Alex',
     ]);
     await expect(
-      canvasElement.querySelector('[data-slide-header] [data-edge-arrowhead]'),
+      canvasElement.querySelector('[data-slide-header] [data-pair-arrowhead]'),
     ).toBeInTheDocument();
     await expect(
       slideHeader(canvasElement).getByText('From Sam to Alex'),
     ).toHaveAttribute('lang', 'en');
+    await expectArrowPointsAtTarget(canvasElement);
 
     await nextConnection(canvasElement);
     await waitFor(() =>
@@ -359,6 +416,25 @@ export const Directed: Story = {
     await expect(
       slideHeader(canvasElement).getByText('From Alex to Mateo'),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * In a right-to-left interview the person who gives the advice is on the
+ * right, and the arrowhead points left, at the one who receives it.
+ */
+export const DirectedRightToLeft: Story = {
+  globals: { appDirection: 'rtl' },
+  render: () => <AdviceWrapper oneWay edges={[['Sam', 'Alex']]} />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole(
+      'textbox',
+      { name: /What is the advice about/ },
+      { timeout: 10_000 },
+    );
+    await expectArrowPointsAtTarget(canvasElement);
+    const { tip, base } = arrowGeometry(canvasElement);
+    await expect(tip).toBeLessThan(base);
   },
 };
 
@@ -440,7 +516,7 @@ export const MixedNodeTypes: Story = {
       { timeout: 10_000 },
     );
     const header = canvasElement.querySelector('[data-slide-header]')!;
-    await expect(header.querySelector('[data-edge-arrowhead]')).toBeNull();
+    await expect(header.querySelector('[data-pair-arrowhead]')).toBeNull();
     await expect(shownNames(canvasElement, ['Alex', 'Mateo'])).toEqual([
       'Alex',
       'Mateo',

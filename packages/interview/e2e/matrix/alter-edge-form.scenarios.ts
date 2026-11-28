@@ -1523,7 +1523,7 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
 
         // The source comes first and the arrowhead points at the target.
         await expectEdgeSlide(page, 'Sam', 'Alex');
-        await expect(header.locator('[data-edge-arrowhead]')).toHaveCount(1);
+        await expect(header.locator('[data-pair-arrowhead]')).toHaveCount(1);
         await expect(header.getByText('From Sam to Alex')).toHaveAttribute(
           'lang',
           'en',
@@ -1532,7 +1532,7 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         await advanceEdgeSlide(page, slides);
         await expectEdgeSlide(page, 'Alex', 'Jo');
         await expect(header.getByText('From Alex to Jo')).toHaveCount(1);
-        await expect(header.locator('[data-edge-arrowhead]')).toHaveCount(1);
+        await expect(header.locator('[data-pair-arrowhead]')).toHaveCount(1);
       },
     },
 
@@ -1562,10 +1562,12 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, nt.id, 'n0', { [personName.id]: 'Alex' });
         synth.addManualNode(stage.id, nt.id, 'n1', { [personName.id]: 'Sam' });
         synth.addManualNode(stage.id, nt.id, 'n2', { [personName.id]: 'Jo' });
-        // Sam's advice to Alex comes last in the network, after Alex's to Jo.
-        synth.addManualEdge(et.id, 'e0', 'n0', 'n1', {});
-        synth.addManualEdge(et.id, 'e1', 'n0', 'n2', {});
-        synth.addManualEdge(et.id, 'e2', 'n1', 'n0', {});
+        // Jo's advice to Alex comes last in the network, after Alex's to Sam.
+        // The first pair (n0, n2) also sorts after the second (n0, n1), so
+        // only network order, and not a sort by pair, asks about it first.
+        synth.addManualEdge(et.id, 'e0', 'n0', 'n2', {});
+        synth.addManualEdge(et.id, 'e1', 'n0', 'n1', {});
+        synth.addManualEdge(et.id, 'e2', 'n2', 'n0', {});
         synth.addInformationStage({
           title: 'Complete',
           text: 'End of section.',
@@ -1576,17 +1578,17 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         const slides = new SlidesFormFixture(page);
         await interview.waitForForm();
 
-        await expectEdgeSlide(page, 'Alex', 'Sam');
-        await stage.form.fillText(STORY, 'Alex to Sam');
+        await expectEdgeSlide(page, 'Alex', 'Jo');
+        await stage.form.fillText(STORY, 'Alex to Jo');
         await advanceEdgeSlide(page, slides);
 
         // The reverse edge follows straight away.
-        await expectEdgeSlide(page, 'Sam', 'Alex');
-        await stage.form.fillText(STORY, 'Sam to Alex');
+        await expectEdgeSlide(page, 'Jo', 'Alex');
+        await stage.form.fillText(STORY, 'Jo to Alex');
         await advanceEdgeSlide(page, slides);
 
-        await expectEdgeSlide(page, 'Alex', 'Jo');
-        await stage.form.fillText(STORY, 'Alex to Jo');
+        await expectEdgeSlide(page, 'Alex', 'Sam');
+        await stage.form.fillText(STORY, 'Alex to Sam');
         await advanceEdgeSlide(page, slides);
         await expect(
           page.getByRole('heading', { name: 'Complete' }),
@@ -1598,9 +1600,9 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
           (network?.edges ?? []).find((e) => e[entityPrimaryKeyProperty] === id)
             ?.attributes[STORY];
         expect([storyOf('e0'), storyOf('e2'), storyOf('e1')]).toEqual([
-          'Alex to Sam',
-          'Sam to Alex',
           'Alex to Jo',
+          'Jo to Alex',
+          'Alex to Sam',
         ]);
       },
     },
