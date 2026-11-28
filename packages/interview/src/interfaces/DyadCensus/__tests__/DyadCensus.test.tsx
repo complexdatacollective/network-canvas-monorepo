@@ -189,13 +189,14 @@ function renderInterface(
   skipAnimations = false,
   nodes = makeNodes(),
   stageCodebook: object = codebook,
+  promptIndex = 0,
 ) {
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
       session: {
         id: 's',
-        promptIndex: 0,
+        promptIndex,
         network: {
           nodes,
           edges,
@@ -666,6 +667,20 @@ describe('DyadCensus with a prompt that has nothing to ask', () => {
 
     // Nothing before it has anything to ask either.
     expect(await shell('backwards')).toBe('left the stage');
+  });
+
+  it('opening on a last prompt with nothing to ask moves back to the nearest one that has', async () => {
+    const { store, waitForFirstPair } = renderInterface(
+      censusStage([EDGE_TYPE, VISITS_TYPE]),
+      [],
+      true,
+      makeNodes(),
+      knowsAndVisitsCodebook,
+      1,
+    );
+    await waitForFirstPair();
+    expect(store.getState().session.promptIndex).toBe(0);
+    expect(screen.getByText('Question 1')).toBeTruthy();
   });
 
   it('leaves the stage when no later prompt has anything to ask', async () => {

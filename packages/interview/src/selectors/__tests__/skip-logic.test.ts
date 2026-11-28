@@ -427,6 +427,41 @@ describe('buildStageAvailabilityMap', () => {
           ),
         ).toEqual(['available', 'available', 'available', 'available']);
       });
+
+      it.each(['first', 'second'] as const)(
+        'keeps a census whose %s prompt has no pair while its other prompt has one',
+        (emptyPosition) => {
+          const OWNS = testTypeId('owns');
+          const rules = {
+            edge: {
+              [OWNS]: {
+                directed: true as const,
+                endpointRules: [{ sourceType: PERSON, targetType: PET }],
+              },
+              [FRIEND]: {},
+            },
+          };
+          const empty = { id: 'owns-prompt', createEdge: OWNS };
+          const withPairs = { id: 'friend-prompt', createEdge: FRIEND };
+          const prompts =
+            emptyPosition === 'first' ? [empty, withPairs] : [withPairs, empty];
+          const twoPromptStage = (id: string, type: string) => ({
+            ...severalTypeStage(id, type),
+            prompts,
+          });
+          const stages = [
+            twoPromptStage('dyads', 'DyadCensus'),
+            twoPromptStage('strength', 'TieStrengthCensus'),
+            twoPromptStage('focal', 'OneToManyDyadCensus'),
+            finishStage(),
+          ];
+
+          // Only people: no one owns a pet, but two people can be friends.
+          expect(
+            kinds(stages, withEntities([node('alex'), node('sam')]), rules),
+          ).toEqual(['available', 'available', 'available', 'available']);
+        },
+      );
     });
 
     it('takes a census off the route until there is a pair to ask about', () => {
