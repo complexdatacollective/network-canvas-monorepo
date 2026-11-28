@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Provider } from 'react-redux';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import {
   entityAttributesProperty,
@@ -107,25 +107,65 @@ export const Undirected: Story = {
 
 /**
  * A directed pair asks about a connection from the first node to the second,
- * shown by an arrowhead at the second, faded until the connection exists.
+ * shown by an arrowhead at the second. Its screen-reader name is English.
  */
 export const Directed: Story = {
   args: { direction: 'forward' },
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByText('From Ada to Grace'),
-    ).toBeInTheDocument();
-    await expect(
-      canvasElement.querySelector('[data-pair-arrowhead]'),
-    ).toHaveClass('opacity-50');
+    ).toHaveAttribute('lang', 'en');
+    const arrowhead = canvasElement.querySelector('[data-pair-arrowhead]');
+    if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
+    // The arrowhead is the only sign of the direction asked, so it is never
+    // faded.
+    await expect(getComputedStyle(arrowhead).opacity).toBe('1');
   },
 };
+
+/** The line between the nodes of an answered pair, which grows from the first. */
+const revealedLine = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const line = canvasElement.querySelector(
+      '[data-pair-arrowhead]',
+    )?.parentElement;
+    if (!line) throw new Error('The directed pair has no line.');
+    return line;
+  });
 
 export const DirectedWithEdge: Story = {
   args: { direction: 'forward', hasEdge: true },
   play: async ({ canvasElement }) => {
-    await expect(
-      canvasElement.querySelector('[data-pair-arrowhead]'),
-    ).toHaveClass('opacity-100');
+    const line = await revealedLine(canvasElement);
+    await waitFor(() =>
+      expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
+    );
+  },
+};
+
+/**
+ * In a right-to-left interview the first node is on the right, so the line
+ * grows from the right and the arrowhead points left. Unanswered, the line is
+ * hidden at its left end.
+ */
+export const DirectedRightToLeft: Story = {
+  args: { direction: 'forward' },
+  globals: { appDirection: 'rtl' },
+  play: async ({ canvasElement }) => {
+    const line = await revealedLine(canvasElement);
+    await expect(getComputedStyle(line).direction).toBe('rtl');
+    await expect(getComputedStyle(line).backgroundImage).toContain('to left');
+    await expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%');
+  },
+};
+
+export const DirectedWithEdgeRightToLeft: Story = {
+  args: { direction: 'forward', hasEdge: true },
+  globals: { appDirection: 'rtl' },
+  play: async ({ canvasElement }) => {
+    const line = await revealedLine(canvasElement);
+    await waitFor(() =>
+      expect(getComputedStyle(line).backgroundPosition).toBe('100% 100%'),
+    );
   },
 };

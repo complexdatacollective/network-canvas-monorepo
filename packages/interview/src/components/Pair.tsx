@@ -38,9 +38,12 @@ const pairVariants = {
   }),
 };
 
+// The line grows from the first node, which is on the right in a
+// right-to-left interview, so the positions are custom properties the `rtl:`
+// variant flips. Motion reads them from the element's computed style.
 const edgeVariants = {
-  hideEdge: { backgroundPosition: 'right bottom' },
-  showEdge: { backgroundPosition: 'left bottom' },
+  hideEdge: { backgroundPosition: 'var(--pair-edge-hidden)' },
+  showEdge: { backgroundPosition: 'var(--pair-edge-shown)' },
 };
 
 type PairProps = {
@@ -92,7 +95,11 @@ export default function Pair({
       className="flex w-md items-center"
     >
       {labelId && (
-        <span id={labelId} className="sr-only">
+        <span
+          id={labelId}
+          className="sr-only"
+          lang={direction === 'forward' ? 'en' : undefined}
+        >
           {pairLabel}
         </span>
       )}
@@ -100,8 +107,9 @@ export default function Pair({
       <motion.div
         className={cx(
           edgeColorMap[edgeColor],
-          'relative mx-[-1.5rem] h-2 w-full transition-[background] duration-300 ease-out',
-          'bg-[linear-gradient(to_right,var(--edge-color)_50%,transparent_50%)] bg-size-[200%_100%]',
+          'mx-[-1.5rem] flex h-2 w-full items-center justify-end transition-[background] duration-300 ease-out',
+          '[--pair-edge-hidden:right_bottom] [--pair-edge-shown:left_bottom] rtl:[--pair-edge-hidden:left_bottom] rtl:[--pair-edge-shown:right_bottom]',
+          'bg-[linear-gradient(to_right,var(--edge-color)_50%,transparent_50%)] bg-size-[200%_100%] rtl:bg-[linear-gradient(to_left,var(--edge-color)_50%,transparent_50%)]',
         )}
         variants={edgeVariants}
         initial="hideEdge"
@@ -112,10 +120,7 @@ export default function Pair({
             aria-hidden
             data-pair-arrowhead
             viewBox="0 0 16 16"
-            className={cx(
-              'absolute inset-e-8 top-1/2 size-8 -translate-y-1/2 fill-(--edge-color) transition-opacity duration-300 rtl:-scale-x-100',
-              hasEdge ? 'opacity-100' : 'opacity-50',
-            )}
+            className="me-8 size-8 shrink-0 fill-(--edge-color) rtl:-scale-x-100"
           >
             <polygon points="0,0 16,8 0,16" />
           </svg>
