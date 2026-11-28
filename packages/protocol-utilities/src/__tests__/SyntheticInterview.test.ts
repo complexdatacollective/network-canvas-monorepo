@@ -1727,13 +1727,17 @@ describe('SyntheticInterview', () => {
       expect(result.success).toBe(false);
     });
 
-    it('omits nodeForm when no node form fields are added', () => {
+    it('omits a node entry’s form when no node form fields are added', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('NetworkComposer');
       stage.addEdgeType();
 
-      const stageConfig = si.getProtocol().stages[0] as Record<string, unknown>;
-      expect(stageConfig.nodeForm).toBeUndefined();
+      const builtStage = si.getProtocol().stages[0];
+      if (builtStage?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(builtStage.nodes).toHaveLength(1);
+      expect(builtStage.nodes[0]).not.toHaveProperty('form');
     });
 
     it('emits the component on a NetworkComposer node attribute field', () => {
