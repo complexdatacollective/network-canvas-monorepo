@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
+import type { SessionSnapshot, SyncHandler } from '../..';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
 type StoryArgs = {
@@ -125,9 +126,14 @@ export const MinimalNetwork: Story = {
   },
 };
 
-function PayloadShell({ build }: { build: () => SyntheticInterview }) {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const interview = useMemo(build, []);
+function PayloadShell({
+  build,
+  onSync,
+}: {
+  build: () => SyntheticInterview;
+  onSync?: SyncHandler;
+}) {
+  const [interview] = useState(build);
   const rawPayload = useMemo(
     () =>
       SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),
@@ -135,10 +141,16 @@ function PayloadShell({ build }: { build: () => SyntheticInterview }) {
   );
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell rawPayload={rawPayload} />
+      <StoryInterviewShell rawPayload={rawPayload} onSync={onSync} />
     </div>
   );
 }
+
+let lastSynced: SessionSnapshot | undefined;
+const recordSession: SyncHandler = (_interviewId, session) => {
+  lastSynced = session;
+  return Promise.resolve();
+};
 
 function buildDirected({ severalTypes }: { severalTypes: boolean }) {
   const si = new SyntheticInterview(7);
@@ -197,21 +209,34 @@ const listed = (canvasElement: HTMLElement) =>
  */
 export const Directed: Story = {
   render: () => (
-    <PayloadShell build={() => buildDirected({ severalTypes: false })} />
+    <PayloadShell
+      build={() => buildDirected({ severalTypes: false })}
+      onSync={recordSession}
+    />
   ),
   play: async ({ canvasElement }) => {
+    lastSynced = undefined;
     const canvas = within(canvasElement);
     const grace = await canvas.findByRole(
       'option',
       { name: 'Grace' },
       { timeout: 10_000 },
     );
+    // Ada is the focal person.
+    await expect(listed(canvasElement)).toEqual(['Grace', 'Carol']);
     await userEvent.click(grace);
     await waitFor(() =>
       expect(canvas.getByRole('option', { name: 'Grace' })).toHaveAttribute(
         'data-node-selected',
         'true',
       ),
+    );
+    await waitFor(
+      () =>
+        expect(
+          lastSynced?.network.edges.map(({ from, to }) => [from, to]),
+        ).toEqual([['grace', 'ada']]),
+      { timeout: 10_000 },
     );
   },
 };

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
@@ -160,8 +160,7 @@ export const Default: Story = {
 };
 
 function PayloadShell({ build }: { build: () => SyntheticInterview }) {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const interview = useMemo(build, []);
+  const [interview] = useState(build);
   const rawPayload = useMemo(
     () =>
       SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
@@ -92,13 +92,8 @@ export const Default: Story = {
   render: (args) => <DyadCensusStoryWrapper {...args} />,
 };
 
-/**
- * A stage of people and places, with each step asked from `from` to `to`
- * named by its screen-reader label.
- */
 function PayloadShell({ build }: { build: () => SyntheticInterview }) {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const interview = useMemo(build, []);
+  const [interview] = useState(build);
   const rawPayload = useMemo(
     () =>
       SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),
@@ -111,6 +106,10 @@ function PayloadShell({ build }: { build: () => SyntheticInterview }) {
   );
 }
 
+/**
+ * A stage of people and places, with each step asked from `from` to `to`
+ * named by its screen-reader label.
+ */
 function buildDirected({ severalTypes }: { severalTypes: boolean }) {
   const si = new SyntheticInterview(7);
   const person = si.addNodeType({ name: 'Person' });
@@ -188,5 +187,76 @@ export const SeveralNodeTypes: Story = {
     await pairShown(canvasElement, 'From Ada to Cafe');
     await userEvent.click(canvas.getByRole('radio', { name: 'No' }));
     await pairShown(canvasElement, 'From Grace to Cafe');
+  },
+};
+
+// A stage of people and places with no places named, so its middle prompt,
+// about visiting places, has no pair to ask about.
+function buildPromptWithNothingToAsk() {
+  const si = new SyntheticInterview(7);
+  const person = si.addNodeType({ name: 'Person' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const personName = person.addVariable({ name: 'name', type: 'text' }).id;
+  const knows = si.addEdgeType({ name: 'Knows' });
+  const visits = si.addEdgeType({
+    name: 'Visits',
+    directed: true,
+    endpointRules: [{ sourceType: person.id, targetType: place.id }],
+  });
+  const worksWith = si.addEdgeType({ name: 'Works with' });
+
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('DyadCensus', {
+    label: 'Dyad Census',
+    subject: { entity: 'node', types: [person.id, place.id] },
+  });
+  si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
+  si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
+  stage.addPrompt({
+    text: 'Do these two people know each other?',
+    createEdge: knows.id,
+  });
+  stage.addPrompt({
+    text: 'Does this person visit this place?',
+    createEdge: visits.id,
+  });
+  stage.addPrompt({
+    text: 'Do these two people work together?',
+    createEdge: worksWith.id,
+  });
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+}
+
+const promptShown = (canvasElement: HTMLElement, text: string) =>
+  waitFor(
+    () => expect(within(canvasElement).getByText(text)).toBeInTheDocument(),
+    { timeout: 10_000 },
+  );
+
+/**
+ * A prompt with no pair to ask about is passed in both directions: nobody has
+ * named a place, so the question about visiting places is never shown.
+ */
+export const PromptWithNothingToAsk: Story = {
+  render: () => <PayloadShell build={buildPromptWithNothingToAsk} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await promptShown(canvasElement, 'Do these two people know each other?');
+    await pairShown(canvasElement, 'Ada and Grace');
+    await userEvent.click(canvas.getByRole('radio', { name: 'No' }));
+
+    await promptShown(canvasElement, 'Do these two people work together?');
+    await expect(
+      canvas.queryByText('Does this person visit this place?'),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Previous Step' }),
+    );
+    await promptShown(canvasElement, 'Do these two people know each other?');
+    await expect(
+      canvas.queryByText('Does this person visit this place?'),
+    ).not.toBeInTheDocument();
   },
 };

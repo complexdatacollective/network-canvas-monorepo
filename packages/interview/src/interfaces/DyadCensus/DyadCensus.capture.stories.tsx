@@ -14,6 +14,7 @@ import CaptureStory, {
 const build = () => {
   const si = new SyntheticInterview(1);
   const nt = si.addNodeType({ name: 'Person' });
+  const et = si.addEdgeType({ name: 'Asks for advice', directed: true });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('DyadCensus', {
@@ -22,7 +23,8 @@ const build = () => {
     subject: { entity: 'node', types: [nt.id] },
   });
   stage.addPrompt({
-    text: 'Do these two people know each other?',
+    text: 'Does the first person go to the second for advice?',
+    createEdge: et.id,
   });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;

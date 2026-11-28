@@ -14,14 +14,14 @@ import CaptureStory, {
 const build = () => {
   const si = new SyntheticInterview(1);
   const nt = si.addNodeType({ name: 'Person' });
-  const et = si.addEdgeType({ name: 'Friendship' });
+  const et = si.addEdgeType({ name: 'Asks for advice', directed: true });
   const strengthVar = et.addVariable({
-    name: 'Strength',
+    name: 'Frequency',
     type: 'ordinal',
     options: [
-      { label: 'Weak', value: 1 },
-      { label: 'Moderate', value: 2 },
-      { label: 'Strong', value: 3 },
+      { label: 'Rarely', value: 1 },
+      { label: 'Sometimes', value: 2 },
+      { label: 'Often', value: 3 },
     ],
   });
 
@@ -32,10 +32,10 @@ const build = () => {
     subject: { entity: 'node', types: [nt.id] },
   });
   stage.addPrompt({
-    text: 'How strong is the friendship between these two people?',
+    text: 'How often does the first person go to the second for advice?',
     createEdge: et.id,
     edgeVariable: strengthVar.id,
-    negativeLabel: 'They are not friends',
+    negativeLabel: 'Never',
   });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;
