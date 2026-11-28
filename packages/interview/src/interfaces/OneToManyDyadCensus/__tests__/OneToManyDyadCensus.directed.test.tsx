@@ -42,17 +42,17 @@ vi.mock('../../../components/NodeList', () => ({
   default: ({
     items,
     renderItem,
-    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
     announcedName,
   }: {
     'items': NcNode[];
     'renderItem': (node: NcNode, itemProps: ItemProps) => ReactNode;
-    'aria-label': string;
+    'aria-labelledby': string;
     'announcedName': string;
   }) => (
     <div
       data-testid="targets"
-      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       data-announced-name={announcedName}
     >
       {items.map((item) => (
@@ -281,10 +281,16 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
   });
 
   it('names the list after the end of the edge its people are', async () => {
+    // The list's name, and the language it is marked with, from the
+    // element that names it.
     const listName = () => {
       const list = screen.getByTestId('targets');
+      const naming = document.getElementById(
+        list.getAttribute('aria-labelledby') ?? '',
+      );
       return [
-        list.getAttribute('aria-label'),
+        naming?.textContent,
+        naming?.getAttribute('lang'),
         list.getAttribute('data-announced-name'),
       ];
     };
@@ -293,12 +299,12 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
       stage: stageWith({ prompt: { focalRole: 'target' } }),
     });
     await waitFor(() => expect(asSources.listed()).toEqual(['Bob']));
-    expect(listName()).toEqual(['Source nodes', 'Source nodes']);
+    expect(listName()).toEqual(['Source nodes', 'en', 'Source nodes']);
     asSources.unmount();
 
     const asTargets = renderInterface({ stage: stageWith({}) });
     await waitFor(() => expect(asTargets.listed()).toEqual(['Bob']));
-    expect(listName()).toEqual(['Target nodes', 'Target nodes']);
+    expect(listName()).toEqual(['Target nodes', 'en', 'Target nodes']);
   });
 
   it('deselecting removes only the asked direction of a reciprocal pair', async () => {

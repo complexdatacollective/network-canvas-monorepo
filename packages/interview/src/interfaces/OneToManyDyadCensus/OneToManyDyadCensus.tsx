@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
@@ -92,7 +92,10 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const codebook = useSelector(getCodebook);
-  const { leavePrompt } = useCensusPromptNavigation(prompts, nodes);
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    prompts,
+    nodes,
+  );
   const directed = isDirectedEdgeType(codebook, createEdge);
   // On a directed prompt the focal node is the source of the edges it asks
   // about, unless the prompt makes it the target.
@@ -100,6 +103,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // Screen-reader-only English, naming the end of each edge the listed people
   // would be.
   const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
+  const listNameId = useId();
   // A directed prompt asks each direction on its own turn, so a node that has
   // been focal is still listed for the others.
   const removeAfterConsideration = removeSetting && !directed;
@@ -317,7 +321,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           ask about, as the node itself does. */}
       {focalOnScreen.values.labels.focal !== undefined && (
         <DynamicValueEntity {...focalOnScreen.values}>
-          <Prompts />
+          <Prompts shownPromptIndices={shownPromptIndices} />
         </DynamicValueEntity>
       )}
       <AnimatePresence
@@ -339,6 +343,11 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
         ) : null}
       </AnimatePresence>
       <Panel panelNumber={0} noCollapse className="w-full max-w-7xl">
+        {/* Named from an element of its own, so that only the name, and not
+            the people listed, is marked English. */}
+        <span id={listNameId} className="sr-only" lang="en">
+          {listName}
+        </span>
         <NodeList
           id="dyad-census-targets"
           items={filteredTargets}
@@ -346,7 +355,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           selectionMode="none"
           layoutGroupId={null}
           animationKey={promptIndex}
-          aria-label={listName}
+          aria-labelledby={listNameId}
           announcedName={listName}
         />
       </Panel>
