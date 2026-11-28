@@ -17,7 +17,10 @@ import Stage from '../Stage';
 
 const KNOWS = testTypeId('knows');
 const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
 const NICK = testVariableId('nick');
+const PLACE_NAME = testVariableId('place-name');
+const OPENING = testVariableId('opening');
 const LAYOUT = testVariableId('layout');
 const HOURS = testVariableId('hours');
 const NODE_NICK = dynamicValueNameFor({
@@ -435,19 +438,28 @@ describe('Protocol Summary node types a Network Composer adds', () => {
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
         },
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-2',
+          shape: { default: 'square' },
+        },
       },
       edge: {},
       ego: {},
     },
   } satisfies CurrentProtocol;
 
-  it('prints each node type with the label of its add button and its quick-add attribute', () => {
+  it('prints each node type with the label of its add button, its quick-add attribute and its editable attributes', () => {
     render(
       <SummaryContext.Provider
         value={{
           protocol: withNodeType,
           protocolName: withNodeType.name,
-          index: [{ id: NICK, name: 'nickname', type: 'text', stages: [] }],
+          index: [
+            { id: NICK, name: 'nickname', type: 'text', stages: [] },
+            { id: PLACE_NAME, name: 'place name', type: 'text', stages: [] },
+            { id: OPENING, name: 'opening hours', type: 'text', stages: [] },
+          ],
         }}
       >
         <Stage
@@ -463,6 +475,13 @@ describe('Protocol Summary node types a Network Composer adds', () => {
                 label: { en: 'Add a friend' },
                 quickAdd: NICK,
               },
+              {
+                id: 'place-entry',
+                subject: { entity: 'node', type: PLACE },
+                label: { en: 'Add a place' },
+                quickAdd: PLACE_NAME,
+                form: { fields: [{ variable: OPENING }] },
+              },
             ],
           }}
         />
@@ -473,10 +492,24 @@ describe('Protocol Summary node types a Network Composer adds', () => {
       screen.getByRole('heading', { name: 'Node types' }).closest('section') ??
         document.body,
     );
-    const row = section.getByRole('row', { name: /Add a friend/ });
-    expect(within(row).getByText('person')).toBeInTheDocument();
+    const friend = section.getByRole('row', { name: /Add a friend/ });
+    expect(within(friend).getByText('person')).toBeInTheDocument();
     expect(
-      within(row).getByRole('link', { name: /nickname/ }),
+      within(friend).getByRole('link', { name: /nickname/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(friend).queryByRole('link', { name: /opening hours/ }),
+    ).toBeNull();
+
+    const place = section.getByRole('row', { name: /Add a place/ });
+    expect(within(place).getByText('place')).toBeInTheDocument();
+    expect(
+      within(place).getByRole('link', { name: /place name/ }),
+    ).toBeInTheDocument();
+    const editable = within(place).getAllByRole('cell').at(-1);
+    if (editable === undefined) throw new Error('The row has no cells');
+    expect(
+      within(editable).getByRole('link', { name: /opening hours/ }),
     ).toBeInTheDocument();
   });
 });
