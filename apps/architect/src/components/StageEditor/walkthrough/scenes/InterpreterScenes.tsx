@@ -167,7 +167,7 @@ export function JoinedNodes({
   gap = 220,
   r = 38,
   track = false,
-  directed = false,
+  arrowhead = false,
 }: {
   centre: Point;
   from: string | undefined;
@@ -178,7 +178,7 @@ export function JoinedNodes({
   gap?: number;
   r?: number;
   track?: boolean;
-  directed?: boolean;
+  arrowhead?: boolean;
 }) {
   const [cxp, cy] = centre;
   const left = cxp - gap / 2;
@@ -205,7 +205,7 @@ export function JoinedNodes({
           className={edge}
         />
       ) : null}
-      {directed ? (
+      {arrowhead ? (
         <polygon
           points={[
             [right - r, cy],
@@ -634,7 +634,7 @@ export type DyadPair = Readonly<{
   existing?: boolean;
   edge?: string;
   /** The pair asks about an edge from `from` to `to`, drawn with an arrowhead. */
-  directed?: boolean;
+  arrowhead?: boolean;
 }>;
 
 /** A run of pairs, each answered and replaced by the next. */
@@ -676,7 +676,7 @@ export function DyadPairs({
               to={pair.to}
               fill={fill}
               edge={pair.edge}
-              directed={pair.directed}
+              arrowhead={pair.arrowhead}
             />
           </g>
         );
@@ -812,7 +812,7 @@ export const DyadCensusDirectedScene = defineScene(6.0, ({ t }) => {
       leave: 2.1,
       answer: 'yes',
       answerAt: 1.3,
-      directed: true,
+      arrowhead: true,
     },
     {
       from: NAMES.ana,
@@ -821,7 +821,7 @@ export const DyadCensusDirectedScene = defineScene(6.0, ({ t }) => {
       leave: 99,
       answer: 'no',
       answerAt: 4.2,
-      directed: true,
+      arrowhead: true,
     },
   ];
   return {
