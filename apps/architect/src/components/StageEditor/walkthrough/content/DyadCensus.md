@@ -54,6 +54,14 @@ Use this stage to systematically survey edges between alters, specifically in si
 
 > Do: Consider using alternative methods of capturing alter-alter edges instead, such as the one-to-many dyad census, or the sociogram.
 
+## Directed edge types
+
+<!-- scene: dyad-census-directed -->
+
+When a prompt's edge type is directed, the participant is asked about each pair twice, once in each direction. An arrow points from the first alter to the second, and answering yes creates an edge in that direction only.
+
+If the edge type only allows some node types at each end, the census asks only about the pairs, and the directions, that the edge type allows. Architect only offers edge types that can connect at least one pair of the node types that the stage shows.
+
 <!-- include: node-type -->
 
 <!-- include: filter-network -->
@@ -68,6 +76,8 @@ Each prompt asks about one kind of relationship. The participant goes through ev
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
 > Do: Use [piped text](https://documentation.networkcanvas.com/en/design-protocols/key-concepts/piped-text) in your prompt to reference the alters the participant is comparing.
+
+When the stage shows more than one node type, piped text can show only each alter's label, and the conditions in a prompt's text can test only edges and the ego, because the two alters can be of different types.
 
 <!-- include: skip-logic -->
 

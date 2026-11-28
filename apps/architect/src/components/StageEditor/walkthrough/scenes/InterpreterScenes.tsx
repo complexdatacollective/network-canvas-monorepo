@@ -39,6 +39,8 @@ const TEXT = {
   fourAlters: '4 alters: 6 pairs',
   sixAlters: '6 alters: 15 pairs',
   secondPrompt: 'Prompt 2 starts from the first pair',
+  censusAsks: 'Does the first person ask the second for advice?',
+  eachDirection: 'Each direction is a separate question',
 } as const;
 
 /* ------------------------------------------------------------- pieces */
@@ -148,9 +150,13 @@ function YesNo({
   );
 }
 
+const ARROW = { length: 18, halfWidth: 12 } as const;
+
 /**
  * Two nodes with the track between them that fills with the edge colour,
- * left to right, as the interview's dyad pair and joined pair draw it.
+ * left to right, as the interview's dyad pair and joined pair draw it. A
+ * directed pair also has an arrowhead at the second node, faded until the
+ * edge exists.
  */
 export function JoinedNodes({
   centre,
@@ -161,6 +167,7 @@ export function JoinedNodes({
   gap = 220,
   r = 38,
   track = false,
+  directed = false,
 }: {
   centre: Point;
   from: string | undefined;
@@ -171,6 +178,7 @@ export function JoinedNodes({
   gap?: number;
   r?: number;
   track?: boolean;
+  directed?: boolean;
 }) {
   const [cxp, cy] = centre;
   const left = cxp - gap / 2;
@@ -194,6 +202,19 @@ export function JoinedNodes({
           y={cy - 5}
           width={barWidth * Math.min(1, fill)}
           height={10}
+          className={edge}
+        />
+      ) : null}
+      {directed ? (
+        <polygon
+          points={[
+            [right - r, cy],
+            [right - r - ARROW.length, cy - ARROW.halfWidth],
+            [right - r - ARROW.length, cy + ARROW.halfWidth],
+          ]
+            .map(([x, y]) => `${x},${y}`)
+            .join(' ')}
+          opacity={0.5 + 0.5 * Math.min(1, fill)}
           className={edge}
         />
       ) : null}
@@ -612,6 +633,8 @@ export type DyadPair = Readonly<{
   /** The pair already has the edge when it arrives. */
   existing?: boolean;
   edge?: string;
+  /** The pair asks about an edge from `from` to `to`, drawn with an arrowhead. */
+  directed?: boolean;
 }>;
 
 /** A run of pairs, each answered and replaced by the next. */
@@ -653,6 +676,7 @@ export function DyadPairs({
               to={pair.to}
               fill={fill}
               edge={pair.edge}
+              directed={pair.directed}
             />
           </g>
         );
@@ -769,6 +793,60 @@ export const DyadCensusPromptsScene = defineScene(5.6, ({ t }) => {
           { to: YES_AT, at: 3.6 },
         ]}
         leave={4.1}
+      />
+    ),
+  };
+});
+
+/**
+ * Shows a dyad census whose edge type is directed: the pair is asked about
+ * from Sam to Ana, where the participant answers Yes and the arrowhead
+ * fills in, and then from Ana to Sam, where the participant answers No.
+ */
+export const DyadCensusDirectedScene = defineScene(6.0, ({ t }) => {
+  const pairs: readonly DyadPair[] = [
+    {
+      from: NAMES.sam,
+      to: NAMES.ana,
+      enter: 0,
+      leave: 2.1,
+      answer: 'yes',
+      answerAt: 1.3,
+      directed: true,
+    },
+    {
+      from: NAMES.ana,
+      to: NAMES.sam,
+      enter: 2.2,
+      leave: 99,
+      answer: 'no',
+      answerAt: 4.2,
+      directed: true,
+    },
+  ];
+  return {
+    rail: { progress: t < 2.2 ? 0.7 : 0.72 },
+    body: (
+      <>
+        <DyadPairs t={t} pairs={pairs} />
+        <DyadCard question={TEXT.censusAsks} chosen={chosenAt(t, pairs)} />
+        <Chip
+          x={STAGE_CENTER_X}
+          y={DYAD_CARD.y - 24}
+          text={TEXT.eachDirection}
+          size={13}
+          k={backOut(segment(t, 2.6, 0.4))}
+        />
+      </>
+    ),
+    overlay: (
+      <Click
+        t={t}
+        stops={[
+          { to: YES_AT, at: 1.3 },
+          { to: NO_AT, at: 4.2 },
+        ]}
+        leave={4.8}
       />
     ),
   };

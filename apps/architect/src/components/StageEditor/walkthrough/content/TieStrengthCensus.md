@@ -62,6 +62,8 @@ Each prompt asks the participant about one kind of relationship, and requires co
 
 Choosing the **Decline option** creates no edge and removes any edge of this type the pair already had.
 
+When a prompt's edge type is directed, the participant is asked about each pair in both directions, so each direction has its own strength. If the edge type only allows some node types at each end, only the pairs and directions that it allows are asked about.
+
 > Avoid: Ordinal variables with more than 5 options, since this will create a very crowded interface.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).

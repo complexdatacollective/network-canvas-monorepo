@@ -74,6 +74,7 @@ export const SCENES: Readonly<
   'dyad-census-intro': scene(interpreterScenes, 'DyadCensusIntroScene'),
   'dyad-census-prompts': scene(interpreterScenes, 'DyadCensusPromptsScene'),
   'dyad-census-pairs': scene(interpreterScenes, 'DyadCensusPairsScene'),
+  'dyad-census-directed': scene(interpreterScenes, 'DyadCensusDirectedScene'),
   'tie-strength-intro': scene(censusScenes, 'TieStrengthIntroScene'),
   'one-to-many-intro': scene(censusScenes, 'OneToManyIntroScene'),
   'one-to-many-remove': scene(censusScenes, 'OneToManyRemoveScene'),

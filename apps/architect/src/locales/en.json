@@ -3867,9 +3867,17 @@
     "defaultMessage": "Attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the codebook variable that the prompt records."
   },
+  "architect.summary.prompt.binNodeTypeOrder": {
+    "defaultMessage": "Order of node types in the bin",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes are listed below the focal node."
+  },
   "architect.summary.prompt.binsortorder": {
     "defaultMessage": "Bin sort order",
     "description": "Row label in a prompt's table in the printable protocol summary; its value lists how nodes are sorted within each bin of an ordinal bin stage."
+  },
+  "architect.summary.prompt.bucketNodeTypeOrder": {
+    "defaultMessage": "Order of node types for focal nodes",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes become the focal node."
   },
   "architect.summary.prompt.bucketsortorder": {
     "defaultMessage": "Bucket sort order",
@@ -3886,6 +3894,18 @@
   "architect.summary.prompt.edgeStrengthAttribute": {
     "defaultMessage": "Edge Strength Attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge variable that records the strength of a connection."
+  },
+  "architect.summary.prompt.focalRole": {
+    "defaultMessage": "Direction of each edge",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed; its value says whether each created edge points from the focal node to the selected node or the other way."
+  },
+  "architect.summary.prompt.focalRoleSource": {
+    "defaultMessage": "From the focal node to each selected node",
+    "description": "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select."
+  },
+  "architect.summary.prompt.focalRoleTarget": {
+    "defaultMessage": "From each selected node to the focal node",
+    "description": "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list)."
   },
   "architect.summary.prompt.highlightattribute": {
     "defaultMessage": "Highlight attribute",

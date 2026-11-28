@@ -159,3 +159,79 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     ]);
   });
 });
+
+const ADVICE = testTypeId('advice');
+const KNOWS = testTypeId('knows');
+
+const censusProtocol: CurrentProtocol = {
+  ...protocol,
+  codebook: {
+    ...protocol.codebook,
+    edge: {
+      [ADVICE]: { name: 'advice', color: 'edge-color-seq-1', directed: true },
+      [KNOWS]: { name: 'knows', color: 'edge-color-seq-2' },
+    },
+  },
+};
+
+const renderCensusPrompt = (prompt: Record<string, unknown>) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SummaryContext.Provider
+        value={{
+          protocol: censusProtocol,
+          protocolName: censusProtocol.name,
+          index,
+        }}
+      >
+        <Prompt
+          text={{ en: 'Who does this person ask for advice?' }}
+          stageType="OneToManyDyadCensus"
+          {...prompt}
+        />
+      </SummaryContext.Provider>
+    </QueryClientProvider>,
+  );
+
+describe('Protocol Summary One to Many Dyad Census prompt', () => {
+  it.each([
+    [undefined, 'From the focal node to each selected node'],
+    ['target', 'From each selected node to the focal node'],
+  ])(
+    'prints the direction of a directed prompt with focal role %s',
+    (focalRole, label) => {
+      renderCensusPrompt({ createEdge: ADVICE, focalRole });
+
+      expect(rowLabelled('Direction of each edge')).toHaveTextContent(label);
+    },
+  );
+
+  it('prints no direction for an undirected prompt', () => {
+    renderCensusPrompt({ createEdge: KNOWS });
+
+    expect(
+      screen.queryByText('Direction of each edge'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('prints each order of node types', () => {
+    renderCensusPrompt({
+      createEdge: KNOWS,
+      bucketNodeTypeOrder: [PLACE, PERSON],
+      binNodeTypeOrder: [PERSON, PLACE],
+    });
+
+    const names = (label: string) =>
+      within(rowLabelled(label))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(names('Order of node types for focal nodes')).toEqual([
+      expect.stringContaining('Place'),
+      expect.stringContaining('Person'),
+    ]);
+    expect(names('Order of node types in the bin')).toEqual([
+      expect.stringContaining('Person'),
+      expect.stringContaining('Place'),
+    ]);
+  });
+});

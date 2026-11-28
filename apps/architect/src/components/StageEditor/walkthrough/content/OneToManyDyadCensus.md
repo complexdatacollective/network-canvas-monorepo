@@ -58,7 +58,11 @@ This interface is the lowest-burden method of collecting alter-alter edges, and 
 
 Each prompt asks about one kind of relationship. Each prompt cycles through every focal node, before advancing to the next prompt.
 
-The **Created edge type** controls what is created by nominating an alter.
+The **Created edge type** controls what is created by nominating an alter. If the edge type only allows some node types at each end, the list shows only the alters that the edge type can connect to the focal node.
+
+When the edge type is directed, **Direction of each edge** sets which way the edges point: from the focal node to each selected alter, or from each selected alter to the focal node.
+
+When the stage shows more than one node type, each node type has its own sort rules for the focal nodes and for the list. You can also set the order of the node types: all the alters of the first type come before the alters of the next.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
@@ -74,6 +78,8 @@ Read more about [prompts](https://documentation.networkcanvas.com/design-protoco
 - **Keep them in the list** shows every other alter on every turn. Each pair comes up twice, once from each side, and edges already made show as selected.
 
 New stages start with **Remove them from the list**.
+
+This setting applies only to prompts whose edge type is undirected. When the edge type is directed, an edge from one alter to another is different from an edge in the other direction, so the list shows every alter that the edge type allows on every turn.
 
 <!-- include: skip-logic -->
 

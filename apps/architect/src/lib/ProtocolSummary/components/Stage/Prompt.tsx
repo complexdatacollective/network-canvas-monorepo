@@ -1,5 +1,5 @@
 import { get, isNull } from 'es-toolkit/compat';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 
 import {
   defineMessages,
@@ -9,11 +9,13 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import type { LocalizedString } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import EntityBadge from '../EntityBadge';
 import { SummaryValue } from '../helpers';
 import MiniTable from '../MiniTable';
+import SummaryContext from '../SummaryContext';
 import { SummaryMarkdown } from '../SummaryText';
 import Variable from '../Variable';
 const extraMessages = defineMessages({
@@ -113,6 +115,36 @@ const extraMessages = defineMessages({
     defaultMessage: 'Order of node types',
     description:
       "Row label in a Sociogram prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order their unplaced nodes are handed to participants.",
+  },
+  bucketNodeTypeOrder: {
+    id: 'architect.summary.prompt.bucketNodeTypeOrder',
+    defaultMessage: 'Order of node types for focal nodes',
+    description:
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes become the focal node.",
+  },
+  binNodeTypeOrder: {
+    id: 'architect.summary.prompt.binNodeTypeOrder',
+    defaultMessage: 'Order of node types in the bin',
+    description:
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes are listed below the focal node.",
+  },
+  focalRole: {
+    id: 'architect.summary.prompt.focalRole',
+    defaultMessage: 'Direction of each edge',
+    description:
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed; its value says whether each created edge points from the focal node to the selected node or the other way.",
+  },
+  focalRoleSource: {
+    id: 'architect.summary.prompt.focalRoleSource',
+    defaultMessage: 'From the focal node to each selected node',
+    description:
+      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select.",
+  },
+  focalRoleTarget: {
+    id: 'architect.summary.prompt.focalRoleTarget',
+    defaultMessage: 'From each selected node to the focal node',
+    description:
+      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list).",
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
@@ -249,6 +281,12 @@ const attributes: Array<
   ['binSortOrder', extraMessages.binsortorder, renderSortOrder],
   ['bucketSortOrder', extraMessages.bucketsortorder, renderSortOrder],
   [
+    'bucketNodeTypeOrder',
+    extraMessages.bucketNodeTypeOrder,
+    renderNodeTypeOrder,
+  ],
+  ['binNodeTypeOrder', extraMessages.binNodeTypeOrder, renderNodeTypeOrder],
+  [
     'otherVariable',
     extraMessages.otherattribute,
     (id: unknown) => <Variable id={String(id)} />,
@@ -292,6 +330,30 @@ const highlightRows = (highlight: unknown, intl: IntlShape): ReactNode[][] =>
       )
     : [];
 
+type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
+
+/** The direction of a One to Many Dyad Census prompt's directed edges. */
+const focalRoleRows = (
+  stageType: string | undefined,
+  prompt: Record<string, unknown>,
+  codebook: EdgeRulesCodebook,
+  intl: IntlShape,
+): ReactNode[][] =>
+  stageType === 'OneToManyDyadCensus' &&
+  typeof prompt.createEdge === 'string' &&
+  isDirectedEdgeType(codebook, prompt.createEdge)
+    ? [
+        [
+          intl.formatMessage(extraMessages.focalRole),
+          intl.formatMessage(
+            prompt.focalRole === 'target'
+              ? extraMessages.focalRoleTarget
+              : extraMessages.focalRoleSource,
+          ),
+        ],
+      ]
+    : [];
+
 const taskRows = (task: unknown, intl: IntlShape): ReactNode[][] => {
   const message = typeof task === 'string' ? taskMessages[task] : undefined;
   return message === undefined
@@ -318,6 +380,8 @@ const reduceAttribute =
 
 type PromptProps = {
   text: LocalizedString;
+  /** The type of the stage the prompt belongs to. */
+  stageType?: string;
   additionalAttributes?: Array<{
     variable: string;
     value: unknown;
@@ -333,13 +397,18 @@ type PromptProps = {
 
 const Prompt = ({
   text,
+  stageType,
   additionalAttributes = [],
   ...prompt
 }: PromptProps) => {
   const intl = useAppIntl();
+  const {
+    protocol: { codebook },
+  } = useContext(SummaryContext);
   const attributeRows = [
     ...taskRows(prompt.task, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
+    ...focalRoleRows(stageType, prompt, codebook, intl),
     ...highlightRows(prompt.highlight, intl),
   ];
 

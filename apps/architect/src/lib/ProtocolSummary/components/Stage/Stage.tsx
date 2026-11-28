@@ -432,7 +432,7 @@ const StageContent = ({
       <RosterPanel panelTitle={panelTitle ?? null} />
       <QuickAdd quickAdd={quickAdd ?? null} />
       <Panels panels={panels ?? null} />
-      <Prompts prompts={prompts ?? null} />
+      <Prompts prompts={prompts ?? null} stageType={type} />
       <Form form={form ?? null} />
       <Behaviours behaviours={behaviours ?? null} />
       {!WORDING_AFTER_CANVAS.has(type) &&

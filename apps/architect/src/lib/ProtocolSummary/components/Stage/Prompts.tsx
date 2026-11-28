@@ -24,9 +24,10 @@ export type PromptType = {
 
 type PromptsProps = {
   prompts?: PromptType[] | null;
+  stageType: string;
 };
 
-const Prompts = ({ prompts = null }: PromptsProps) => {
+const Prompts = ({ prompts = null, stageType }: PromptsProps) => {
   const intl = useAppIntl();
   if (!prompts) {
     return null;
@@ -37,7 +38,7 @@ const Prompts = ({ prompts = null }: PromptsProps) => {
       <UnorderedList>
         {prompts.map((prompt) => (
           <li className="my-5" key={prompt.id}>
-            <Prompt {...prompt} />
+            <Prompt {...prompt} stageType={stageType} />
           </li>
         ))}
       </UnorderedList>
