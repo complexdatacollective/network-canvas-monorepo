@@ -479,10 +479,11 @@ describe('the interface text a protocol shows', () => {
       entries('networkComposer', drawing(['knows', 'likes']), codebook),
     ).not.toContain('connection');
 
-    // Only a directed edge can be reversed, and only two directed edges share
-    // a line whose inspector has a section for each and deletes both.
-    const directedWords = [
-      'reverseDirection',
+    // Only a directed edge the stage draws can be reversed. Two directed
+    // edges share a line, whose inspector has a section for each and deletes
+    // both, whenever the network can hold a directed edge: another stage can
+    // create edges of a directed type this stage does not draw.
+    const lineWords = [
       'edgeDirection',
       'deleteBothTitle',
       'deleteBothDescription',
@@ -492,21 +493,35 @@ describe('the interface text a protocol shows', () => {
       edge: { knows: {}, advice: { directed: true } },
       ego: {},
     };
-    const undirected = entries(
+    const undirectedCodebook = {
+      node: {},
+      edge: { knows: {}, likes: {} },
+      ego: {},
+    };
+    const noDirectedType = entries(
+      'networkComposer',
+      drawing(['knows']),
+      undirectedCodebook,
+    );
+    expect(noDirectedType).toContain('drawEdgeTooltip');
+    for (const key of ['reverseDirection', ...lineWords]) {
+      expect(noDirectedType).not.toContain(key);
+    }
+    const undrawnDirected = entries(
       'networkComposer',
       drawing(['knows']),
       directedCodebook,
     );
-    expect(undirected).toContain('drawEdgeTooltip');
-    for (const key of directedWords) {
-      expect(undirected).not.toContain(key);
+    expect(undrawnDirected).not.toContain('reverseDirection');
+    for (const key of lineWords) {
+      expect(undrawnDirected).toContain(key);
     }
     const directed = entries(
       'networkComposer',
       drawing(['knows', 'advice']),
       directedCodebook,
     );
-    for (const key of directedWords) {
+    for (const key of ['reverseDirection', ...lineWords]) {
       expect(directed).toContain(key);
     }
   });
