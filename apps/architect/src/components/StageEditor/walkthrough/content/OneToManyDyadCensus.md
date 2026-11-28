@@ -64,6 +64,8 @@ When the edge type is directed, **Direction of each edge** sets which way the ed
 
 When the stage shows more than one node type, each node type has its own sort rules for the focal nodes and for the list. You can also set the order of the node types: all the alters of the first type come before the alters of the next.
 
+When the stage shows more than one node type, piped text can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types.
+
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
 ## Behavior

@@ -64,6 +64,8 @@ Choosing the **Decline option** creates no edge and removes any edge of this typ
 
 When a prompt's edge type is directed, the participant is asked about each pair in both directions, so each direction has its own strength. If the edge type only allows some node types at each end, only the pairs and directions that it allows are asked about.
 
+When the stage shows more than one node type, piped text can show only each alter's label, and the conditions in a prompt's text can test only edges and the ego, because the two alters can be of different types.
+
 > Avoid: Ordinal variables with more than 5 options, since this will create a very crowded interface.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
