@@ -1398,9 +1398,10 @@
         "en": "Mentor canvas"
       },
       "interviewScript": "Ask the participant to add the mentors they have had and talk about each one.",
+      "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
       "nodes": [
         {
-          "id": "102ecfd6-e45b-49cf-b635-5ad8a573618f",
+          "id": "57f312dc-cf0b-5a89-bedc-f49b800d8d1d",
           "subject": {
             "entity": "node",
             "type": "16f7d809-2892-561f-b66c-e7d2de3c3775"
@@ -1412,7 +1413,7 @@
           "form": {
             "fields": [
               {
-                "id": "e86a948e-2860-5f9f-adc0-8ae0657c9abc",
+                "id": "6917b7d7-7d5c-5e4a-99f3-d810083a44dd",
                 "variable": "76142aa3-ea78-5163-a3f9-8afe583980c4",
                 "component": "Text",
                 "label": {
@@ -1423,7 +1424,6 @@
           }
         }
       ],
-      "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
       "convexHullVariable": "8964ff3e-c5ec-5ca8-8169-db4aa422b873",
       "background": {
         "concentricCircles": 4,

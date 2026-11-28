@@ -1266,14 +1266,19 @@ describe('instrument attributes', () => {
     const canvas = stageById(r.stages, 'canvas');
     expect(canvas).toMatchObject({
       type: 'NetworkComposer',
-      quickAdd: sketchVariableId('person_name'),
       layout: sketchLayoutId('layout_person'),
       convexHullVariable: sketchVariableId('person_circles'),
-      nodeForm: {
-        fields: [
-          { variable: sketchVariableId('person_role'), component: 'Text' },
-        ],
-      },
+      nodes: [
+        {
+          subject: { entity: 'node', type: sketchTypeId('person') },
+          quickAdd: sketchVariableId('person_name'),
+          form: {
+            fields: [
+              { variable: sketchVariableId('person_role'), component: 'Text' },
+            ],
+          },
+        },
+      ],
       edges: [{ subject: { entity: 'edge', type: sketchTypeId('knows') } }],
     });
     // it creates the people, so it is never skipped for want of them

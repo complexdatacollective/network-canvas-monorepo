@@ -1184,16 +1184,27 @@ export const compile = (
         push(
           {
             ...base(s.id, 'NetworkComposer', label(s.id, humanise(s.id))),
-            subject: nodeSubject(s.nodeTypeId),
-            quickAdd: key(scope, 'name'),
             layout: layoutKey.get(s.nodeTypeId)!,
-            ...(s.attributeIds.length
-              ? {
-                  nodeForm: {
-                    fields: s.attributeIds.map((a) => composerField(scope, a)),
-                  },
-                }
-              : {}),
+            nodes: [
+              {
+                id: 'node1',
+                subject: { entity: 'node', type: nodeKey.get(s.nodeTypeId) },
+                // the toolbar's add button names the type
+                label: localized(
+                  d.nodeTypes.find((n) => n.id === s.nodeTypeId)!.singular,
+                ),
+                quickAdd: key(scope, 'name'),
+                ...(s.attributeIds.length
+                  ? {
+                      form: {
+                        fields: s.attributeIds.map((a) =>
+                          composerField(scope, a),
+                        ),
+                      },
+                    }
+                  : {}),
+              },
+            ],
             ...(s.groupAttributeId
               ? { convexHullVariable: key(scope, s.groupAttributeId) }
               : {}),
