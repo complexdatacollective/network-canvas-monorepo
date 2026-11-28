@@ -2983,6 +2983,14 @@
     "defaultMessage": "Behaviours",
     "description": "Section heading in the printable protocol summary, above the table of a sociogram or similar stage's behaviour settings."
   },
+  "architect.protocolSummary.stage.composerNodes.editableAttributes": {
+    "defaultMessage": "Editable attributes",
+    "description": "Column heading in the table of node types of a Network Composer stage, in the printable protocol summary. Each value lists the attributes that the interviewer can set on a selected node of that type."
+  },
+  "architect.protocolSummary.stage.composerNodes.quickAdd": {
+    "defaultMessage": "Quick-add attribute",
+    "description": "Column heading in the table of node types of a Network Composer stage, in the printable protocol summary. Each value is the attribute that the name typed into the quick-add field is saved to."
+  },
   "architect.protocolSummary.stage.dataSource.dataSource": {
     "defaultMessage": "DataSource",
     "description": "Section heading in the printable protocol summary, above the uploaded network data file that supplies a stage's nodes."

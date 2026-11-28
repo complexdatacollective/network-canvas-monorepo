@@ -40,7 +40,7 @@ const stageTypes = Object.keys(import.meta.glob('../content/*.md')).map(
  * can find, so the step highlights its whole section. Each is a known gap to
  * close, listed so that any other step naming a missing field fails.
  */
-const KNOWN_UNMARKED_FIELDS = new Set(['NetworkComposer:nodeForm.fields']);
+const KNOWN_UNMARKED_FIELDS = new Set<string>();
 
 /** Checked in StageLanguagesSection.test.tsx, with Architect's store. */
 const CHECKED_ELSEWHERE = new Set(['LanguageChooser']);

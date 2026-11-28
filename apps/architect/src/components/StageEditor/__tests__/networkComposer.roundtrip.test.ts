@@ -15,20 +15,26 @@ const stage = {
   id: createProtocolObjectId(),
   label: { en: 'Compose' },
   type: 'NetworkComposer',
-  subject: { entity: 'node', types: [testTypeId('person')] },
-  quickAdd: testVariableId('name'),
   layout: testVariableId('layoutPosition'),
   background: { concentricCircles: 4 },
-  nodeForm: {
-    fields: [
-      {
-        id: createProtocolObjectId(),
-        variable: testVariableId('age'),
-        component: 'Number',
-        label: { en: 'Age?' },
+  nodes: [
+    {
+      id: createProtocolObjectId(),
+      subject: { entity: 'node', type: testTypeId('person') },
+      label: { en: 'Add a person' },
+      quickAdd: testVariableId('name'),
+      form: {
+        fields: [
+          {
+            id: createProtocolObjectId(),
+            variable: testVariableId('age'),
+            component: 'Number',
+            label: { en: 'Age?' },
+          },
+        ],
       },
-    ],
-  },
+    },
+  ],
   edges: [
     {
       id: createProtocolObjectId(),

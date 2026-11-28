@@ -35,6 +35,7 @@ import {
 import Anonymisation from './Anonymisation';
 import Behaviours from './Behaviours';
 import ComposerEdges from './ComposerEdges';
+import ComposerNodes from './ComposerNodes';
 import DataSource from './DataSource';
 import FamilyPedigree, {
   type FamilyPedigreeCompleteness,
@@ -207,6 +208,12 @@ export type StageConfiguration = {
     targetFeatureProperty?: string;
   };
   edges?: { subject: { type: string }; label: LocalizedString }[];
+  nodes?: {
+    subject: { type: string };
+    label: LocalizedString;
+    quickAdd: string;
+    form?: { fields: { variable: string }[] };
+  }[];
 } & Readonly<Record<string, unknown>>;
 
 type StageProps = {
@@ -442,7 +449,10 @@ const StageContent = ({
         nodeTypes={subject?.entity === 'node' ? subject.types : []}
       />
       {type === 'NetworkComposer' && (
-        <ComposerEdges edges={configuration.edges ?? null} />
+        <>
+          <ComposerNodes nodes={configuration.nodes ?? null} />
+          <ComposerEdges edges={configuration.edges ?? null} />
+        </>
       )}
       <PageHeading heading={title ?? null} />
       {type === 'Information' && <PageContent content={content ?? null} />}

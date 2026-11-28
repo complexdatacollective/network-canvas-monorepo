@@ -425,6 +425,56 @@ describe('Protocol Summary edge labels participants see', () => {
   });
 });
 
+describe('Protocol Summary node types a Network Composer adds', () => {
+  const withNodeType = {
+    ...protocol,
+    codebook: {
+      node: { [PERSON]: { name: 'person', color: 'node-color-seq-1' } },
+      edge: {},
+      ego: {},
+    },
+  } satisfies CurrentProtocol;
+
+  it('prints each node type with the label of its add button and its quick-add attribute', () => {
+    render(
+      <SummaryContext.Provider
+        value={{
+          protocol: withNodeType,
+          protocolName: withNodeType.name,
+          index: [{ id: NICK, name: 'nickname', type: 'text', stages: [] }],
+        }}
+      >
+        <Stage
+          id="stage"
+          label={{ en: 'A stage' }}
+          stageNumber={1}
+          type="NetworkComposer"
+          configuration={{
+            nodes: [
+              {
+                id: 'entry',
+                subject: { entity: 'node', type: PERSON },
+                label: { en: 'Add a friend' },
+                quickAdd: NICK,
+              },
+            ],
+          }}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    const section = within(
+      screen.getByRole('heading', { name: 'Node types' }).closest('section') ??
+        document.body,
+    );
+    const row = section.getByRole('row', { name: /Add a friend/ });
+    expect(within(row).getByText('person')).toBeInTheDocument();
+    expect(
+      within(row).getByRole('link', { name: /nickname/ }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('Protocol Summary stage wording that the interview fills in', () => {
   it('prints a notice’s versions as the pill of the argument its setting declares, not as a value the stage binds', () => {
     render(
