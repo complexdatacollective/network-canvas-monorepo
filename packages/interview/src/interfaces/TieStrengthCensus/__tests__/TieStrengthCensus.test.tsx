@@ -32,9 +32,15 @@ import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
-import type { RegisterBeforeNext, StageProps } from '../../../types';
+import type {
+  BeforeNextFunction,
+  RegisterBeforeNext,
+  StageProps,
+} from '../../../types';
+import { navigateAsShell } from '../../__tests__/navigateAsShell';
 import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
+import { isDyadCensusMetadata } from '../../DyadCensus/helpers';
 import TieStrengthCensus from '../TieStrengthCensus';
 
 const NODE_TYPE = testTypeId('person');
@@ -158,7 +164,16 @@ function renderInterface(
     middleware: (g) => g({ serializableCheck: false }),
   });
 
-  const registerBeforeNext: RegisterBeforeNext = () => undefined;
+  const handlers = new Map<string, BeforeNextFunction>();
+  const registerBeforeNext: RegisterBeforeNext = (
+    keyOrFn: string | BeforeNextFunction | null,
+    maybeFn?: BeforeNextFunction | null,
+  ) => {
+    const key = typeof keyOrFn === 'string' ? keyOrFn : '__default__';
+    const fn = typeof keyOrFn === 'string' ? (maybeFn ?? null) : keyOrFn;
+    if (fn === null) handlers.delete(key);
+    else handlers.set(key, fn);
+  };
 
   const moveForward = vi.fn();
   const props: StageProps<'TieStrengthCensus'> = {
@@ -197,7 +212,15 @@ function renderInterface(
     );
   };
 
-  return { store, waitForFirstPair, moveForward };
+  const shell = (direction: 'forwards' | 'backwards') =>
+    navigateAsShell(
+      handlers.values(),
+      store,
+      stageUnderTest.prompts.length,
+      direction,
+    );
+
+  return { store, waitForFirstPair, moveForward, shell };
 }
 
 describe('TieStrengthCensus interface', () => {
@@ -594,5 +617,161 @@ describe('TieStrengthCensus with a directed edge type', () => {
     expect(store.getState().session.stageMetadata?.[0]).toEqual([
       [0, 'n1', 'n2', false],
     ]);
+  });
+});
+
+// People may know each other, and may visit venues; nobody has named a venue,
+// so a prompt about visits has nothing to ask.
+describe('TieStrengthCensus with a prompt that has nothing to ask', () => {
+  const VENUE_TYPE = testTypeId('venue');
+  const VISITS_TYPE = testTypeId('visits');
+  const VISITS_VAR = testVariableId('visit frequency');
+  const base = makeCodebook();
+  const knowsAndVisits = {
+    ...base,
+    node: {
+      ...base.node,
+      [VENUE_TYPE]: {
+        name: 'Venue',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' },
+        variables: {},
+      },
+    },
+    edge: {
+      ...base.edge,
+      [VISITS_TYPE]: {
+        name: 'Visits',
+        color: 'edge-color-seq-2',
+        directed: true,
+        endpointRules: [{ sourceType: NODE_TYPE, targetType: VENUE_TYPE }],
+        variables: {
+          [VISITS_VAR]: {
+            name: 'frequency',
+            type: 'ordinal',
+            component: 'RadioGroup',
+            options: [
+              { id: testId('option often'), label: { en: 'Often' }, value: 1 },
+            ],
+          },
+        },
+      },
+    },
+  };
+  const censusStage = (
+    edgeTypes: string[],
+  ): StageProps<'TieStrengthCensus'>['stage'] => ({
+    ...stage,
+    subject: { entity: 'node', types: [NODE_TYPE, VENUE_TYPE] },
+    prompts: edgeTypes.map((createEdge, index) => ({
+      id: testId(`p${index + 1}`),
+      text: { en: `Question ${index + 1}` },
+      createEdge,
+      edgeVariable: asEntityAttributeReference(
+        createEdge === VISITS_TYPE ? VISITS_VAR : EDGE_VAR,
+      ),
+      negativeLabel: { en: 'No tie' },
+    })),
+  });
+  const people = [
+    ...makeNodes(),
+    {
+      [entityPrimaryKeyProperty]: 'n3',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+  ];
+  const declined = () =>
+    screen
+      .getByRole('option', { name: 'No tie' })
+      .getAttribute('aria-selected') === 'true';
+
+  it('passes a prompt with nothing to ask in both directions', async () => {
+    const { store, waitForFirstPair, shell } = renderInterface(
+      [],
+      knowsAndVisits,
+      true,
+      {
+        stage: censusStage([EDGE_TYPE, VISITS_TYPE, EDGE_TYPE]),
+        nodes: people,
+      },
+    );
+    // Answers the pair on screen, then waits for the next pair to show
+    // when the stage stays on the same prompt.
+    const answerAndGoOn = async (name: string) => {
+      const before = store.getState().session.promptIndex;
+      fireEvent.click(screen.getByRole('option', { name }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('option', { name }).getAttribute('aria-selected'),
+        ).toBe('true'),
+      );
+      const where = await shell('forwards');
+      if (typeof where === 'object' && where.promptIndex === before) {
+        await waitFor(() => expect(declined()).toBe(false));
+      }
+      return where;
+    };
+    await waitForFirstPair();
+    expect(screen.getByText('Question 1')).toBeTruthy();
+
+    // Question 1 asks about three pairs.
+    expect(await answerAndGoOn('No tie')).toEqual({ promptIndex: 0 });
+    expect(await answerAndGoOn('No tie')).toEqual({ promptIndex: 0 });
+    expect(await answerAndGoOn('Strong')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(screen.getByText('Question 3')).toBeTruthy());
+
+    // Back from the first pair of Question 3 is the last pair of Question 1,
+    // the one answered Strong.
+    expect(await shell('backwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(screen.getByText('Question 1')).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('option', { name: 'Strong' })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(screen.getByText('Question 3')).toBeTruthy());
+    expect(await answerAndGoOn('No tie')).toEqual({ promptIndex: 2 });
+    expect(await answerAndGoOn('No tie')).toEqual({ promptIndex: 2 });
+    expect(await answerAndGoOn('No tie')).toBe('left the stage');
+
+    const metadata = store.getState().session.stageMetadata?.[0];
+    expect(
+      isDyadCensusMetadata(metadata)
+        ? new Set(metadata.map(([promptIndex]) => promptIndex))
+        : undefined,
+    ).toEqual(new Set([0, 2]));
+  });
+
+  it('opens on the first prompt that has something to ask', async () => {
+    const { store, waitForFirstPair, shell } = renderInterface(
+      [],
+      knowsAndVisits,
+      true,
+      { stage: censusStage([VISITS_TYPE, EDGE_TYPE]) },
+    );
+    await waitForFirstPair();
+    expect(store.getState().session.promptIndex).toBe(1);
+    expect(screen.getByText('Question 2')).toBeTruthy();
+
+    // Nothing before it has anything to ask either.
+    expect(await shell('backwards')).toBe('left the stage');
+  });
+
+  it('leaves the stage when no later prompt has anything to ask', async () => {
+    const { waitForFirstPair, shell } = renderInterface(
+      [],
+      knowsAndVisits,
+      true,
+      { stage: censusStage([EDGE_TYPE, VISITS_TYPE, VISITS_TYPE]) },
+    );
+    await waitForFirstPair();
+
+    fireEvent.click(screen.getByRole('option', { name: 'No tie' }));
+    expect(await shell('forwards')).toBe('left the stage');
   });
 });

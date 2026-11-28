@@ -25,6 +25,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
 import { getCensusSteps } from '../../selectors/dyad-census';
@@ -92,10 +93,7 @@ export default function DyadCensus(props: DyadCensusProps) {
     [codebook, createEdge, nodes],
   );
   const hasPairs = pairs.length > 0;
-  // Whether any prompt from this one on has a step to ask.
-  const laterPromptsHavePairs = stage.prompts
-    .slice(promptIndex)
-    .some((prompt) => getCensusSteps(codebook, prompt, nodes).length > 0);
+  const { leavePrompt } = useCensusPromptNavigation(stage.prompts, nodes);
 
   const pair =
     pairIndex >= 0 && pairIndex < pairs.length
@@ -150,12 +148,15 @@ export default function DyadCensus(props: DyadCensusProps) {
     setIsChanged(false);
   }
 
+  // Keyed on the ids, as a filtered network gives the same pair a new array
+  // whenever an answer changes it.
   const track = useTrack();
+  const [pairFrom, pairTo] = pair ?? [];
   useEffect(() => {
-    if (pair) {
-      track('pair_shown', { node_a_id: pair[0], node_b_id: pair[1] });
+    if (pairFrom !== undefined && pairTo !== undefined) {
+      track('pair_shown', { node_a_id: pairFrom, node_b_id: pairTo });
     }
-  }, [pair, track]);
+  }, [pairFrom, pairTo, track]);
 
   // Validation
   useStageValidation({
@@ -183,24 +184,13 @@ export default function DyadCensus(props: DyadCensusProps) {
     if (direction === 'forwards') {
       setIsForwards(true);
 
-      // Nothing left to ask about: leave the stage, skipping any further
-      // prompts. A prompt with nothing to ask moves on to the next.
-      if (!laterPromptsHavePairs) {
-        return 'FORCE';
-      }
-      if (!hasPairs) {
-        setPairIndex(0);
-        return true;
+      if (pairIndex < pairs.length - 1) {
+        setPairIndex((i) => i + 1);
+        return 'MOVED_WITHIN_STAGE';
       }
 
-      const isLastPair = pairIndex === pairs.length - 1;
-      if (isLastPair) {
-        setPairIndex(0);
-        return true;
-      }
-
-      setPairIndex((i) => i + 1);
-      return 'MOVED_WITHIN_STAGE';
+      setPairIndex(0);
+      return leavePrompt('forwards');
     }
 
     if (direction === 'backwards') {
@@ -211,18 +201,10 @@ export default function DyadCensus(props: DyadCensusProps) {
         return 'MOVED_WITHIN_STAGE';
       }
 
-      // pairIndex === 0: step back to the previous prompt's last pair, or
-      // leave the stage from the first prompt.
-      if (promptIndex === 0) {
-        return true;
-      }
-
-      const previousPrompt = stage.prompts[promptIndex - 1];
-      const previousSteps = previousPrompt
-        ? getCensusSteps(codebook, previousPrompt, nodes).length
-        : 0;
-      setPairIndex(Math.max(0, previousSteps - 1));
-      return true;
+      // Back to the previous prompt's last pair.
+      return leavePrompt('backwards', (steps) =>
+        setPairIndex(Math.max(0, steps - 1)),
+      );
     }
 
     return false;

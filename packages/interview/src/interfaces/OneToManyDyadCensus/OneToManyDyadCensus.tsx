@@ -27,6 +27,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import useNodeTypeSortedList, {
   useNodeTypeStepOrder,
 } from '../../hooks/useNodeTypeSortedList';
@@ -48,6 +49,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     stage: {
       subject: { types: subjectTypes },
       behaviours: { removeAfterConsideration: removeSetting },
+      prompts,
     },
   } = props;
 
@@ -90,10 +92,14 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const codebook = useSelector(getCodebook);
+  const { leavePrompt } = useCensusPromptNavigation(prompts, nodes);
   const directed = isDirectedEdgeType(codebook, createEdge);
   // On a directed prompt the focal node is the source of the edges it asks
   // about, unless the prompt makes it the target.
   const focalIsTarget = directed && focalRole === 'target';
+  // Screen-reader-only English, naming the end of each edge the listed people
+  // would be.
+  const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
   // A directed prompt asks each direction on its own turn, so a node that has
   // been focal is still listed for the others.
   const removeAfterConsideration = removeSetting && !directed;
@@ -213,7 +219,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
       }
 
       setCrossingDirection('forwards');
-      return true;
+      return leavePrompt('forwards');
     }
 
     if (direction === 'backwards') {
@@ -224,7 +230,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
       }
 
       setCrossingDirection('backwards');
-      return true;
+      return leavePrompt('backwards');
     }
 
     return true;
@@ -340,8 +346,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           selectionMode="none"
           layoutGroupId={null}
           animationKey={promptIndex}
-          aria-label="Target nodes"
-          announcedName="Target nodes"
+          aria-label={listName}
+          announcedName={listName}
         />
       </Panel>
     </div>

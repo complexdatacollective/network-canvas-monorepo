@@ -1,5 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,6 +31,7 @@ import type {
   RegisterBeforeNext,
   StageProps,
 } from '../../../types';
+import { navigateAsShell } from '../../__tests__/navigateAsShell';
 import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import OneToManyDyadCensus from '../OneToManyDyadCensus';
@@ -35,11 +42,19 @@ vi.mock('../../../components/NodeList', () => ({
   default: ({
     items,
     renderItem,
+    'aria-label': ariaLabel,
+    announcedName,
   }: {
-    items: NcNode[];
-    renderItem: (node: NcNode, itemProps: ItemProps) => ReactNode;
+    'items': NcNode[];
+    'renderItem': (node: NcNode, itemProps: ItemProps) => ReactNode;
+    'aria-label': string;
+    'announcedName': string;
   }) => (
-    <div data-testid="targets">
+    <div
+      data-testid="targets"
+      aria-label={ariaLabel}
+      data-announced-name={announcedName}
+    >
       {items.map((item) => (
         <div key={item._uid}>{renderItem(item, { ref: () => undefined })}</div>
       ))}
@@ -190,7 +205,7 @@ function renderInterface({
     else handlers.set(key, fn);
   };
 
-  const { container } = render(
+  const { container, unmount } = render(
     <TestProtocolLocalization>
       <Provider store={store}>
         <TestInterviewAssets>
@@ -232,8 +247,19 @@ function renderInterface({
   };
   const edgePairs = () =>
     store.getState().session.network.edges.map(({ from, to }) => [from, to]);
+  const shell = (direction: 'forwards' | 'backwards') =>
+    navigateAsShell(handlers.values(), store, stage.prompts.length, direction);
 
-  return { listItem, listed, focal, forwards, edgePairs };
+  return {
+    store,
+    listItem,
+    listed,
+    focal,
+    forwards,
+    edgePairs,
+    shell,
+    unmount,
+  };
 }
 
 describe('OneToManyDyadCensus with a directed edge type', () => {
@@ -252,6 +278,27 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
 
     fireEvent.click(listItem('Bob')!);
     await waitFor(() => expect(edgePairs()).toEqual([['n2', 'n1']]));
+  });
+
+  it('names the list after the end of the edge its people are', async () => {
+    const listName = () => {
+      const list = screen.getByTestId('targets');
+      return [
+        list.getAttribute('aria-label'),
+        list.getAttribute('data-announced-name'),
+      ];
+    };
+
+    const asSources = renderInterface({
+      stage: stageWith({ prompt: { focalRole: 'target' } }),
+    });
+    await waitFor(() => expect(asSources.listed()).toEqual(['Bob']));
+    expect(listName()).toEqual(['Source nodes', 'Source nodes']);
+    asSources.unmount();
+
+    const asTargets = renderInterface({ stage: stageWith({}) });
+    await waitFor(() => expect(asTargets.listed()).toEqual(['Bob']));
+    expect(listName()).toEqual(['Target nodes', 'Target nodes']);
   });
 
   it('deselecting removes only the asked direction of a reciprocal pair', async () => {
@@ -315,5 +362,84 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
     await waitFor(() => expect(focal()).toBe('Carol'));
     expect(listed()).toEqual(['Alice', 'Bob']);
     expect(await forwards()).toEqual([true]);
+  });
+});
+
+// People may know each other, and may visit venues; nobody has named a venue,
+// so a prompt about visits has nothing to ask.
+describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
+  const KNOWS = testTypeId('knows');
+  const visitsOnly = codebookWith(PERSON_TO_VENUE);
+  const knowsAndVisits: ProtocolPayload['codebook'] = {
+    ...visitsOnly,
+    edge: {
+      ...visitsOnly.edge,
+      [KNOWS]: { name: 'Knows', color: 'edge-color-seq-2', variables: {} },
+    },
+  };
+  const censusStage = (
+    edgeTypes: string[],
+  ): StageProps<'OneToManyDyadCensus'>['stage'] => ({
+    ...stageWith({ types: [PERSON, VENUE] }),
+    prompts: edgeTypes.map((createEdge, index) => ({
+      id: testId(`p${index + 1}`),
+      text: { en: `Question ${index + 1}` },
+      createEdge,
+    })),
+  });
+
+  it('passes a prompt with nothing to ask in both directions', async () => {
+    const { focal, shell } = renderInterface({
+      stage: censusStage([KNOWS, EDGE_TYPE, KNOWS]),
+      codebook: knowsAndVisits,
+      nodes: [alice, bob, carol],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(screen.getByText('Question 1')).toBeTruthy();
+
+    expect(await shell('forwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(await shell('forwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(focal()).toBe('Carol'));
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(screen.getByText('Question 3')).toBeTruthy());
+    await waitFor(() => expect(focal()).toBe('Alice'));
+
+    // Back from the first focal node of Question 3 is the last of Question 1.
+    expect(await shell('backwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(screen.getByText('Question 1')).toBeTruthy());
+    await waitFor(() => expect(focal()).toBe('Carol'));
+
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(focal()).toBe('Carol'));
+    expect(await shell('forwards')).toBe('left the stage');
+  });
+
+  it('opens on the first prompt that has something to ask', async () => {
+    const { store, focal, shell } = renderInterface({
+      stage: censusStage([EDGE_TYPE, KNOWS]),
+      codebook: knowsAndVisits,
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(store.getState().session.promptIndex).toBe(1);
+    expect(screen.getByText('Question 2')).toBeTruthy();
+
+    // Nothing before it has anything to ask either.
+    expect(await shell('backwards')).toBe('left the stage');
+  });
+
+  it('leaves the stage when no later prompt has anything to ask', async () => {
+    const { focal, shell } = renderInterface({
+      stage: censusStage([KNOWS, EDGE_TYPE, EDGE_TYPE]),
+      codebook: knowsAndVisits,
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(await shell('forwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(await shell('forwards')).toBe('left the stage');
   });
 });
