@@ -61,6 +61,39 @@ export const Editing: Story = {
   },
 };
 
+/**
+ * Adding a second node type: it gets a group of its own for its quick-add
+ * attribute and form, and groups stop being offered, because a grouping
+ * attribute belongs to one node type.
+ */
+export const AddingANodeType: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await awaitPassiveEffects();
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add a node type' }),
+    );
+    const dialog = within(await page.findByRole('dialog'));
+    await userEvent.click(
+      await dialog.findByRole('radio', { name: 'family member' }),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }));
+
+    await expect(
+      await canvas.findByRole('region', {
+        name: 'Adding nodes of type family member',
+      }),
+    ).toBeInTheDocument();
+    await expect(
+      within(canvas.getByRole('region', { name: 'Group hulls' })).getByText(
+        'Groups are available only when participants add one type of node on this stage.',
+      ),
+    ).toBeInTheDocument();
+  },
+};
+
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },
