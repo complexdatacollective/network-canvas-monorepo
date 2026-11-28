@@ -1986,6 +1986,50 @@ describe('e2e-matrix builder extensions', () => {
     ]);
   });
 
+  it('builds a One-to-Many prompt with a focal role and typed sort rules for several node types', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const place = synth.addNodeType({ name: 'Place' });
+    const visits = synth.addEdgeType({ name: 'Visits', directed: true });
+    const census = synth.addStage('OneToManyDyadCensus', {
+      subject: { entity: 'node', types: [place.id, person.id] },
+      initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
+    });
+    census.addPrompt({
+      createEdge: visits.id,
+      focalRole: 'target',
+      bucketSortOrder: [{ property: 'name', direction: 'asc' }],
+      binSortOrder: [{ type: person.id, property: 'name', direction: 'desc' }],
+      binNodeTypeOrder: [person.id, place.id],
+    });
+    expect(synth.getProtocol().stages[0]).toMatchObject({
+      prompts: [
+        {
+          createEdge: visits.id,
+          focalRole: 'target',
+          bucketSortOrder: [
+            {
+              id: anObjectId,
+              type: place.id,
+              property: 'name',
+              direction: 'asc',
+            },
+          ],
+          binSortOrder: [
+            {
+              id: anObjectId,
+              type: person.id,
+              property: 'name',
+              direction: 'desc',
+            },
+          ],
+          binNodeTypeOrder: [person.id, place.id],
+        },
+      ],
+    });
+    expectValid(synth);
+  });
+
   it('emits Anonymisation validation', () => {
     const synth = new SyntheticInterview();
     synth.addStage('Anonymisation', {

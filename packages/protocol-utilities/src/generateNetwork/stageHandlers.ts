@@ -221,16 +221,36 @@ function highlightNodes(
   }
 }
 
+/**
+ * The nodes a census pairs: those of every type the stage shows, in subject
+ * order. The edge type's rules decide which of them may be joined, and in
+ * which direction; `createEdgesForPairs` walks each pair they allow, both
+ * directions of a directed type, so each metadata tuple keeps the source
+ * before the target.
+ *
+ * A One-to-Many prompt's `focalRole` changes which node is focal, not which
+ * ordered pairs exist: every node is focal in turn, so the walk covers the
+ * same pairs either way.
+ */
+function censusNodes(
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: StageOfType<
+    'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
+  >,
+): NcNode[] {
+  return (getStageNodeTypes(stage) ?? []).flatMap((type) =>
+    getStageFilteredNodes(ctx, draft, stage, type),
+  );
+}
+
 export function handleDyadCensus(
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: StageOfType<'DyadCensus' | 'OneToManyDyadCensus'>,
   stageIndex: number,
 ): void {
-  const subjectType = getSingleStageNodeType(stage);
-  if (subjectType === undefined) return;
-
-  const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
+  const subjectNodes = censusNodes(ctx, draft, stage);
 
   // Both answers, as DyadCensus records them: a "yes" writes
   // `[promptIndex, a, b, true]` alongside the edge it may or may not have had
@@ -292,10 +312,7 @@ export function handleTieStrengthCensus(
   stage: StageOfType<'TieStrengthCensus'>,
   stageIndex: number,
 ): void {
-  const subjectType = getSingleStageNodeType(stage);
-  if (subjectType === undefined) return;
-
-  const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
+  const subjectNodes = censusNodes(ctx, draft, stage);
 
   // Negatives only, unlike DyadCensus: TieStrengthCensus records an ordinal
   // answer as the value on the edge and *removes* any metadata entry for the

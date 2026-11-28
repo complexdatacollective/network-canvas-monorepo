@@ -206,8 +206,11 @@ export type OneToManyDyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  focalRole?: 'target';
+  bucketSortOrder?: NodeTypeSortRule[];
+  bucketNodeTypeOrder?: string[];
+  binSortOrder?: NodeTypeSortRule[];
+  binNodeTypeOrder?: string[];
 };
 
 export type OrdinalBinPromptEntry = {
@@ -738,8 +741,15 @@ export type AddDyadCensusPromptInput = {
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  // With a directed edge type, 'target' makes the focal node the target of
+  // the edges the prompt creates.
+  focalRole?: 'target';
+  // A rule may name the node type it sorts; it sorts the stage's first node
+  // type when it does not.
+  bucketSortOrder?: (SortRule & { type?: string })[];
+  bucketNodeTypeOrder?: string[];
+  binSortOrder?: (SortRule & { type?: string })[];
+  binNodeTypeOrder?: string[];
 };
 
 export type AddOrdinalBinPromptInput = {

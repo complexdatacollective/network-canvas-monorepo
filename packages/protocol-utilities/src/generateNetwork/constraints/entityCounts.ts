@@ -802,8 +802,8 @@ export function worstCaseEntityCounts(
     }
 
     if (isPairEdgeStage(stage)) {
-      const nodeType = getSingleStageNodeType(stage);
-      if (nodeType === undefined) continue;
+      const nodeTypes = getStageNodeTypes(stage);
+      if (nodeTypes === undefined) continue;
       // A census whose configured probability cannot rise above zero creates
       // nothing at all, so it puts no pair of its own into the count. It may
       // still WRITE onto a pair it meets — `handleTieStrengthCensus` fills its
@@ -812,7 +812,7 @@ export function worstCaseEntityCounts(
       if (!createsEdges(config.censusEdgeProbability)) continue;
       for (const prompt of stage.prompts) {
         const edgeType = prompt.createEdge;
-        if (edgeType) pairsWith(edgeType, [nodeType], stageIndex);
+        if (edgeType) pairsWith(edgeType, nodeTypes, stageIndex);
       }
       continue;
     }

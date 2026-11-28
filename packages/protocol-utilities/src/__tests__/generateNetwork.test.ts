@@ -2280,3 +2280,172 @@ describe('a Sociogram showing several node types', () => {
     }
   });
 });
+
+describe('a census showing several node types', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: { 'var-name': { name: 'Name', type: 'text' } },
+      },
+      'node-type-2': {
+        color: 'node-color-seq-2',
+        variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+      },
+    },
+    edge: {
+      'edge-type-1': {
+        color: 'edge-color-seq-1',
+        variables: {},
+        directed: true,
+        endpointRules: [
+          { sourceType: 'node-type-1', targetType: 'node-type-2' },
+        ],
+      },
+      'edge-type-2': {
+        color: 'edge-color-seq-2',
+        variables: {},
+        directed: true,
+      },
+    },
+  });
+  const generator = (id: string, type: string) =>
+    makeNameGeneratorStage({
+      id,
+      subject: { entity: 'node', types: [type] },
+      prompts: [{ id: `${id}-prompt`, text: en('Add people') }],
+      behaviours: { minNodes: 3, maxNodes: 3 },
+    });
+  const generators = [
+    generator('people', 'node-type-1'),
+    generator('places', 'node-type-2'),
+  ];
+  const typeOf = (network: { nodes: NcNode[] }) =>
+    new Map(
+      network.nodes.map((node) => [node[entityPrimaryKeyProperty], node.type]),
+    );
+  const tuplesOf = (metadata: unknown): unknown[][] =>
+    Array.isArray(metadata) ? metadata.filter(Array.isArray) : [];
+  const pairKey = (from: unknown, to: unknown) =>
+    `${String(from)}>${String(to)}`;
+
+  it('directed census metadata keeps source and target order', () => {
+    const census = makeDyadCensusStage({
+      id: testId('stage-dc'),
+      subject: { entity: 'node', types: ['node-type-1'] },
+      prompts: [
+        {
+          id: testId('prompt-dc'),
+          text: en('Pair'),
+          createEdge: 'edge-type-2',
+        },
+      ],
+    });
+    const { stageMetadata, network } = generateNetwork({
+      codebook,
+      stages: [generators[0]!, census],
+      seed: 11,
+      config: { censusEdgeProbability: { min: 0.5, max: 0.5 } },
+    });
+
+    // Three people give three pairs, each asked in both directions.
+    const tuples = tuplesOf(stageMetadata?.[1]);
+    expect(tuples).toHaveLength(6);
+    const asked = new Set(tuples.map(([, from, to]) => pairKey(from, to)));
+    for (const [, from, to] of tuples) {
+      expect(asked.has(pairKey(to, from))).toBe(true);
+    }
+    // A yes names its edge's source first.
+    const edges = new Set(network.edges.map(({ from, to }) => `${from}>${to}`));
+    for (const [, from, to, answer] of tuples) {
+      expect(edges.has(pairKey(from, to))).toBe(answer);
+    }
+    expect(StageMetadataSchema.safeParse(stageMetadata).success).toBe(true);
+  });
+
+  it.each(['DyadCensus', 'TieStrengthCensus'] as const)(
+    'generated census edges satisfy endpoint rules (%s)',
+    (type) => {
+      const make =
+        type === 'DyadCensus'
+          ? makeDyadCensusStage
+          : makeTieStrengthCensusStage;
+      const census = make({
+        id: testId(`stage-${type}`),
+        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+        prompts: [
+          {
+            id: testId(`prompt-${type}`),
+            text: en('Pair'),
+            createEdge: 'edge-type-1',
+            ...(type === 'TieStrengthCensus' && {
+              negativeLabel: en('Not at all'),
+            }),
+          },
+        ],
+      });
+      const { stageMetadata, network } = generateNetwork({
+        codebook,
+        stages: [...generators, census],
+        seed: 7,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+
+      // Every allowed ordered pair is joined: three people to three places,
+      // and nothing between two people, two places, or from a place.
+      expect(network.edges).toHaveLength(9);
+      expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual(
+        [],
+      );
+      const types = typeOf(network);
+      for (const edge of network.edges) {
+        expect([types.get(edge.from), types.get(edge.to)]).toEqual([
+          'node-type-1',
+          'node-type-2',
+        ]);
+      }
+      for (const [, from, to] of tuplesOf(stageMetadata?.[2])) {
+        expect([types.get(String(from)), types.get(String(to))]).toEqual([
+          'node-type-1',
+          'node-type-2',
+        ]);
+      }
+    },
+  );
+
+  it('One-to-Many with focalRole target creates edges from the listed node to the focal node', () => {
+    const census: Extract<Stage, { type: 'OneToManyDyadCensus' }> = {
+      id: testId('stage-otm'),
+      label: en('One to many'),
+      type: 'OneToManyDyadCensus',
+      subject: { entity: 'node', types: ['node-type-2', 'node-type-1'] },
+      behaviours: { removeAfterConsideration: false },
+      prompts: [
+        {
+          id: testId('prompt-otm'),
+          text: en('Who goes here?'),
+          createEdge: 'edge-type-1',
+          focalRole: 'target',
+        },
+      ],
+    };
+    const { network } = generateNetwork({
+      codebook,
+      stages: [...generators, census],
+      seed: 3,
+      config: { censusEdgeProbability: { min: 1, max: 1 } },
+    });
+
+    // Each place is focal in turn and every person is listed for it, so
+    // every edge runs from a person (listed) to a place (focal).
+    expect(network.edges).toHaveLength(9);
+    const types = typeOf(network);
+    for (const edge of network.edges) {
+      expect([types.get(edge.from), types.get(edge.to)]).toEqual([
+        'node-type-1',
+        'node-type-2',
+      ]);
+    }
+    expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual([]);
+  });
+});

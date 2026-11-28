@@ -560,6 +560,12 @@ const withRowIds = <Row extends object>(
     ),
   }));
 
+// A sort rule that names no node type sorts the stage's first node type.
+const typedSortRules = <Rule extends { type?: string }>(
+  rules: readonly Rule[],
+  nodeType: string,
+) => rules.map((rule) => ({ ...rule, type: rule.type ?? nodeType }));
+
 const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   filter: F,
   scope: string,
@@ -1817,10 +1823,7 @@ export class SyntheticInterview {
       task,
       ...(opts?.sortOrder
         ? {
-            sortOrder: opts.sortOrder.map((rule) => ({
-              ...rule,
-              type: rule.type ?? nodeTypeId,
-            })),
+            sortOrder: typedSortRules(opts.sortOrder, nodeTypeId),
           }
         : {}),
       ...(opts?.nodeTypeOrder ? { nodeTypeOrder: opts.nodeTypeOrder } : {}),
@@ -1936,9 +1939,13 @@ export class SyntheticInterview {
 
   private resolveOneToManyDyadCensusPrompt(
     opts: AddOneToManyDyadCensusPromptInput | undefined,
-    _entry: StageEntry,
+    entry: StageEntry,
   ): OneToManyDyadCensusPromptEntry {
     const promptId = this.nextObjectId('prompt');
+    const [nodeTypeId] = nodeTypesOf(entry.subject);
+    if (nodeTypeId === undefined) {
+      throw new Error('A One-to-Many Dyad Census needs at least one node type');
+    }
 
     // Resolve edge type
     let createEdge: string;
@@ -1963,8 +1970,19 @@ export class SyntheticInterview {
       text:
         opts?.text ?? this.valueGen.generatePromptText('OneToManyDyadCensus'),
       createEdge,
-      bucketSortOrder: opts?.bucketSortOrder,
-      binSortOrder: opts?.binSortOrder,
+      ...(opts?.focalRole ? { focalRole: opts.focalRole } : {}),
+      ...(opts?.bucketSortOrder
+        ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, nodeTypeId) }
+        : {}),
+      ...(opts?.bucketNodeTypeOrder
+        ? { bucketNodeTypeOrder: opts.bucketNodeTypeOrder }
+        : {}),
+      ...(opts?.binSortOrder
+        ? { binSortOrder: typedSortRules(opts.binSortOrder, nodeTypeId) }
+        : {}),
+      ...(opts?.binNodeTypeOrder
+        ? { binNodeTypeOrder: opts.binNodeTypeOrder }
+        : {}),
     };
   }
 
