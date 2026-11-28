@@ -4,6 +4,8 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 
 vi.mock('../../../hooks/useAssetUrl', () => ({
@@ -183,7 +185,11 @@ function renderInterface(stageOverride: typeof stage = stage) {
           >
             <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
               <StageMetadataContext.Provider value={registerBeforeNext}>
-                <TestProtocolLocalization>{children}</TestProtocolLocalization>
+                <DialogProvider>
+                  <TestProtocolLocalization>
+                    {children}
+                  </TestProtocolLocalization>
+                </DialogProvider>
               </StageMetadataContext.Provider>
             </CurrentStepProvider>
           </ContractProvider>

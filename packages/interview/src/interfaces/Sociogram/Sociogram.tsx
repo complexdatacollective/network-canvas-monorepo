@@ -5,7 +5,6 @@ import { useSelector } from 'react-redux';
 import type { DragMetadata } from '@codaco/fresco-ui/dnd/types';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import Node from '@codaco/fresco-ui/Node';
-import { edgeTypeAllowsEndpoints } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -15,6 +14,7 @@ import {
 import { elapsedMs } from '../../analytics/elapsed';
 import { useTrack } from '../../analytics/useTrack';
 import Canvas from '../../canvas/Canvas';
+import { isRuledOutForConnection } from '../../canvas/connectEndpoints';
 import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore, useCanvasStore } from '../../canvas/useCanvasStore';
@@ -197,34 +197,18 @@ const Sociogram = (stageProps: SociogramProps) => {
         return !Object.hasOwn(highlightAttributes, node.type);
       }
       if (createEdge === null) return false;
-      const sourceId = selectedNodeId;
-      const source =
-        sourceId === null
-          ? undefined
-          : allNodes.find((n) => n[entityPrimaryKeyProperty] === sourceId);
-      if (source === undefined) {
-        // A source needs a target it can tap: another node on the canvas.
-        return !canvasNodes.some(
-          (target) =>
-            target[entityPrimaryKeyProperty] !==
-              node[entityPrimaryKeyProperty] &&
-            edgeTypeAllowsEndpoints(
-              codebook,
-              createEdge,
-              node.type,
-              target.type,
-            ),
-        );
-      }
-      if (source[entityPrimaryKeyProperty] === node[entityPrimaryKeyProperty]) {
-        return false;
-      }
-      return !edgeTypeAllowsEndpoints(
+      return isRuledOutForConnection({
         codebook,
-        createEdge,
-        source.type,
-        node.type,
-      );
+        edgeType: createEdge,
+        node,
+        source:
+          selectedNodeId === null
+            ? undefined
+            : allNodes.find(
+                (n) => n[entityPrimaryKeyProperty] === selectedNodeId,
+              ),
+        candidates: canvasNodes,
+      });
     },
     [
       isLayoutTask,

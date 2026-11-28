@@ -949,6 +949,181 @@ describe('NetworkComposer inspector — edge', () => {
   });
 });
 
+describe('NetworkComposer inspector — directed edges', () => {
+  const directedCodebook = {
+    ...codebook,
+    edge: {
+      [EDGE_TYPE]: { ...codebook.edge[EDGE_TYPE], directed: true as const },
+    },
+  };
+  const OPPOSITE_ID = 'edge-ba';
+  // A store whose network holds Alice → Bob, and optionally Bob → Alice.
+  const makeDirectedStore = (reciprocal: boolean) =>
+    configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 's',
+          promptIndex: 0,
+          network: {
+            nodes: makePreloadedNodes(),
+            edges: [
+              ...makePreloadedEdges(),
+              ...(reciprocal
+                ? [
+                    {
+                      [entityPrimaryKeyProperty]: OPPOSITE_ID,
+                      type: EDGE_TYPE,
+                      from: NODE_B_ID,
+                      to: NODE_A_ID,
+                      [entityAttributesProperty]: {
+                        [EDGE_STRENGTH_VAR]: 'weak',
+                      },
+                    },
+                  ]
+                : []),
+            ],
+            ego: { [entityAttributesProperty]: {} },
+          },
+        } as never,
+        protocol: {
+          id: 'p',
+          hash: 'h',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: directedCodebook,
+          stages: [stage],
+        } as never,
+      },
+      middleware: (g) => g({ serializableCheck: false }),
+    });
+
+  const edgesOf = (store: ReturnType<typeof makeDirectedStore>) =>
+    store
+      .getState()
+      .session.network.edges.map(
+        ({ from, to, [entityAttributesProperty]: attributes }) => ({
+          from,
+          to,
+          strength: attributes[EDGE_STRENGTH_VAR],
+        }),
+      );
+
+  it('a reciprocal line shows two sections with their own delete', async () => {
+    const store = makeDirectedStore(true);
+    renderInterface(store);
+
+    await clickEdge(EDGE_ID);
+
+    const forwards = await screen.findByRole('region', {
+      name: 'Alice to Bob',
+    });
+    const backwards = screen.getByRole('region', { name: 'Bob to Alice' });
+    expect(within(forwards).getByLabelText(/strength/i)).toHaveValue('strong');
+    expect(within(backwards).getByLabelText(/strength/i)).toHaveValue('weak');
+    // Both edges exist, so neither can be turned round.
+    expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).toBeNull();
+
+    act(() => {
+      fireEvent.click(
+        within(backwards).getByRole('button', { name: /delete/i }),
+      );
+    });
+    await waitFor(() =>
+      expect(edgesOf(store)).toEqual([
+        { from: NODE_A_ID, to: NODE_B_ID, strength: 'strong' },
+      ]),
+    );
+  });
+
+  it('Delete on a reciprocal selection removes both edges after confirmation', async () => {
+    const store = makeDirectedStore(true);
+    renderInterface(store);
+
+    await clickEdge(EDGE_ID);
+    await screen.findByRole('region', { name: 'Alice to Bob' });
+
+    const pressDelete = () =>
+      act(() => {
+        fireEvent.keyDown(screen.getByTestId('network-composer'), {
+          key: 'Delete',
+        });
+      });
+    const confirmation = () =>
+      screen.findByRole('dialog', { name: 'Delete both connections?' });
+
+    pressDelete();
+    const declined = await confirmation();
+    expect(declined).toHaveTextContent(
+      'The connection from Alice to Bob and the connection from Bob to Alice will both be deleted.',
+    );
+    act(() => {
+      fireEvent.click(
+        within(declined).getByRole('button', { name: /cancel/i }),
+      );
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Delete both connections?' }),
+      ).toBeNull(),
+    );
+    // Cancelling keeps both.
+    expect(edgesOf(store)).toHaveLength(2);
+
+    pressDelete();
+    const accepted = await confirmation();
+    act(() => {
+      fireEvent.click(
+        within(accepted).getByRole('button', { name: /delete/i }),
+      );
+    });
+    await waitFor(() => expect(edgesOf(store)).toEqual([]));
+  });
+
+  it('reverse direction keeps form values', async () => {
+    const store = makeDirectedStore(false);
+    renderInterface(store);
+
+    await clickEdge(EDGE_ID);
+    const strength = await screen.findByLabelText(/strength/i);
+    // An edit not saved yet goes with the edge when it is turned round.
+    fireEvent.change(strength, { target: { value: 'medium' } });
+
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reverse direction' }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(edgesOf(store)).toEqual([
+        { from: NODE_B_ID, to: NODE_A_ID, strength: 'medium' },
+      ]),
+    );
+    // The drawer stays on the reversed edge.
+    expect(await screen.findByLabelText(/strength/i)).toHaveValue('medium');
+  });
+
+  it('reverse direction is unavailable when the opposite edge exists', async () => {
+    const store = makeDirectedStore(true);
+    renderInterface(store);
+
+    // The two edges are one line, which selects both.
+    await clickEdge(EDGE_ID);
+    expect(
+      within(
+        await screen.findByRole('region', { name: 'Bob to Alice' }),
+      ).queryByRole('button', { name: 'Reverse direction' }),
+    ).toBeNull();
+
+    expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).toBeNull();
+  });
+});
+
 describe('NetworkComposer inspector — leaving an edit', () => {
   const storedName = (store: ReturnType<typeof makeStore>, nodeId: string) =>
     store

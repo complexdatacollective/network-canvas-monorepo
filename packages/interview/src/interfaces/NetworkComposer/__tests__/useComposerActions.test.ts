@@ -61,9 +61,16 @@ const codebook = {
   ego: { variables: {} },
 };
 
+const STRENGTH_VAR = testVariableId('var-strength');
 const directedCodebook = {
   ...codebook,
-  edge: { [EDGE_TYPE]: { ...codebook.edge[EDGE_TYPE], directed: true } },
+  edge: {
+    [EDGE_TYPE]: {
+      ...codebook.edge[EDGE_TYPE],
+      directed: true,
+      variables: { [STRENGTH_VAR]: { name: 'strength', type: 'number' } },
+    },
+  },
 };
 
 const stages = [{ id: 'nc1', type: 'NetworkComposer' }];
@@ -828,6 +835,115 @@ describe('useComposerActions toggling an edge asked for the other way round', ()
       { from: 'a', to: 'b' },
       { from: 'b', to: 'a' },
     ]);
+  });
+});
+
+describe('useComposerActions reversing a directed edge', () => {
+  const people = () => [
+    {
+      [entityPrimaryKeyProperty]: 'a',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+    {
+      [entityPrimaryKeyProperty]: 'b',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+  ];
+  const edgeFromAToB = (): NcEdge => ({
+    [entityPrimaryKeyProperty]: 'e1',
+    type: EDGE_TYPE,
+    from: 'a',
+    to: 'b',
+    [entityAttributesProperty]: { [STRENGTH_VAR]: 3 },
+  });
+  const ends = (store: ReturnType<typeof makeStore>) =>
+    store
+      .getState()
+      .session.network.edges.map(
+        ({ from, to, [entityAttributesProperty]: attributes }) => ({
+          from,
+          to,
+          attributes,
+        }),
+      );
+
+  it('reverseEdge undoes as one step', async () => {
+    const store = makeStore(people(), [edgeFromAToB()], directedCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(ends(store)).toEqual([
+      { from: 'b', to: 'a', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(
+      store.getState().session.network.edges[0]?.[entityPrimaryKeyProperty],
+    ).toBe(reversedId);
+
+    await act(async () => {
+      await undoStore.getState().undo();
+    });
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+
+    await act(async () => {
+      await undoStore.getState().redo();
+    });
+    expect(ends(store)).toEqual([
+      { from: 'b', to: 'a', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(undoStore.getState().past).toHaveLength(1);
+  });
+
+  it('reverseEdge changes nothing when the opposite edge exists', async () => {
+    const opposite: NcEdge = {
+      [entityPrimaryKeyProperty]: 'e2',
+      type: EDGE_TYPE,
+      from: 'b',
+      to: 'a',
+      [entityAttributesProperty]: {},
+    };
+    const store = makeStore(
+      people(),
+      [edgeFromAToB(), opposite],
+      directedCodebook,
+    );
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore: createUndoStore(),
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(reversedId).toBeUndefined();
+    expect(store.getState().session.network.edges).toHaveLength(2);
   });
 });
 

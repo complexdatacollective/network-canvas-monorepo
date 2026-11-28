@@ -76,6 +76,14 @@ export type InspectorProps = {
   ) => Promise<void>;
   onDelete: (id: string) => void;
   /**
+   * Turns the edge round. Offered only for a directed edge whose opposite
+   * does not exist; an edit not saved yet is saved, or discarded with the
+   * participant's agreement, first.
+   */
+  onReverse?: (id: string) => void;
+  /** Words of the button that turns a directed edge round. */
+  reverseLabel?: string;
+  /**
    * Holds the selection on this entity while its form is open, so whatever
    * would close the Inspector first saves an edit not saved yet, or asks
    * before discarding one that cannot be saved. Returns the function that
@@ -180,8 +188,15 @@ function AttributeFormInner({
   onSave,
   guardDraft,
   overtakenEditNotice,
-}: Omit<InspectorProps, 'form' | 'onDelete' | 'passphraseStatus'> & {
+  leaveRef,
+}: Omit<
+  InspectorProps,
+  'form' | 'onDelete' | 'onReverse' | 'reverseLabel' | 'passphraseStatus'
+> & {
   form: ComposerForm;
+  // Set to the form's own leave check, for an action that replaces the
+  // entity the form edits.
+  leaveRef: { current: LeaveGuard | null };
 }) {
   const initialValues = useMemo(
     () =>
@@ -481,6 +496,12 @@ function AttributeFormInner({
   ]);
 
   useBeforeNext(confirmLeave);
+  useEffect(() => {
+    leaveRef.current = confirmLeave;
+    return () => {
+      leaveRef.current = null;
+    };
+  }, [leaveRef, confirmLeave]);
   useEffect(
     () => guardDraft(entityId, confirmLeave),
     [guardDraft, entityId, confirmLeave],
@@ -507,10 +528,18 @@ export default function Inspector({
   passphraseStatus,
   onSave,
   onDelete,
+  onReverse,
+  reverseLabel,
   guardDraft,
   overtakenEditNotice,
 }: InspectorProps) {
   const hasFields = form !== undefined && (form.fields?.length ?? 0) > 0;
+  const leaveRef = useRef<LeaveGuard | null>(null);
+  const reverse = async () => {
+    if (onReverse === undefined) return;
+    const allowed = leaveRef.current?.() ?? true;
+    if (allowed === true || (await allowed)) onReverse(entityId);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -530,10 +559,22 @@ export default function Inspector({
             onSave={onSave}
             guardDraft={guardDraft}
             overtakenEditNotice={overtakenEditNotice}
+            leaveRef={leaveRef}
           />
         </FormStoreProvider>
       ) : null}
-      <div className="flex shrink-0 items-center border-t border-current/10 p-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-current/10 p-4">
+        {onReverse !== undefined && (
+          <Button
+            type="button"
+            variant="text"
+            onClick={() => {
+              void reverse();
+            }}
+          >
+            {reverseLabel}
+          </Button>
+        )}
         <Button
           type="button"
           variant="text"

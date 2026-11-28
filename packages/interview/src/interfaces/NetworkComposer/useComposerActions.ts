@@ -85,6 +85,19 @@ type ComposerActions = {
   deleteNodeById: (id: string) => Promise<void>;
   deleteNodesById: (ids: string[]) => Promise<void>;
   deleteEdgeById: (id: string) => Promise<void>;
+  /**
+   * Turns a directed edge round, keeping its attributes, as one step. Resolves
+   * to the id of the reversed edge, or to undefined when nothing changed:
+   * the edge is gone, or the edge the other way round already exists.
+   * `onReversed` is told the reversed edge's id before the original goes, so
+   * a selection can move to it without a moment where neither is selected.
+   */
+  reverseEdge: (
+    id: string,
+    onReversed?: (reversedId: string) => void,
+  ) => Promise<string | undefined>;
+  /** Deletes several edges as one step (both edges of a reciprocal line). */
+  deleteEdgesById: (ids: readonly string[]) => Promise<void>;
   updateNodeAttributes: (
     id: string,
     attributePatch: PatchToSave,
@@ -408,6 +421,75 @@ export function useComposerActions({
     await undoStore.getState().record(async () => {
       const edge = readEdges().find((e) => e[entityPrimaryKeyProperty] === id);
       return edge ? removeEdge(edge) : null;
+    });
+  }
+
+  async function reverseEdge(
+    id: string,
+    onReversed?: (reversedId: string) => void,
+  ): Promise<string | undefined> {
+    let reversedId: string | undefined;
+    await undoStore.getState().record(async () => {
+      const edges = readEdges();
+      const original = edges.find((e) => e[entityPrimaryKeyProperty] === id);
+      if (!original) return null;
+      const reversed = {
+        from: original.to,
+        to: original.from,
+        type: original.type,
+      };
+      if (findEdge(edges, reversed, true)) return null;
+
+      const attributeData = original[entityAttributesProperty];
+      const add = async (ends: typeof reversed) =>
+        (
+          await dispatch(
+            addEdge({ ...ends, attributeData, currentStep }),
+          ).unwrap()
+        ).edgeId;
+
+      // The reversed edge is added before the original goes, so there is
+      // never a moment with neither.
+      let liveReversed = await add(reversed);
+      reversedId = liveReversed;
+      onReversed?.(liveReversed);
+      dispatch(deleteEdge(id));
+      let liveOriginal = id;
+
+      return {
+        label: `Reverse edge`,
+        undo: async () => {
+          liveOriginal = await add({
+            from: original.from,
+            to: original.to,
+            type: original.type,
+          });
+          dispatch(deleteEdge(liveReversed));
+        },
+        redo: async () => {
+          liveReversed = await add(reversed);
+          dispatch(deleteEdge(liveOriginal));
+        },
+      };
+    });
+    return reversedId;
+  }
+
+  async function deleteEdgesById(ids: readonly string[]): Promise<void> {
+    await undoStore.getState().record(async () => {
+      const commands = readEdges()
+        .filter((e) => ids.includes(e[entityPrimaryKeyProperty]))
+        .map(removeEdge);
+      if (commands.length === 0) return null;
+      return {
+        label: `Delete ${commands.length} edges`,
+        undo: async () => {
+          for (const command of commands) await command.undo();
+        },
+        redo: async () => {
+          for (const command of commands) await command.redo();
+        },
+      };
     });
   }
 
@@ -775,6 +857,8 @@ export function useComposerActions({
     deleteNodeById,
     deleteNodesById,
     deleteEdgeById,
+    reverseEdge,
+    deleteEdgesById,
     updateNodeAttributes,
     updateEdgeAttributes,
     repositionNode,

@@ -10,16 +10,16 @@ describe('createComposerStore', () => {
     const s = createComposerStore().getState();
     expect(s.activeTool).toEqual({ kind: 'select' });
     expect(s.selectedNodeIds.size).toBe(0);
-    expect(s.selectedEdgeId).toBeNull();
+    expect(s.selectedEdgeIds).toEqual([]);
     expect(s.pendingEdgeSource).toBeNull();
   });
 
   it('selectOnlyNode replaces the selection and clears edge selection', () => {
     const store = createComposerStore();
-    store.getState().selectEdge('e1');
+    store.getState().selectEdge(['e1']);
     store.getState().selectOnlyNode('n1');
     expect([...store.getState().selectedNodeIds]).toEqual(['n1']);
-    expect(store.getState().selectedEdgeId).toBeNull();
+    expect(store.getState().selectedEdgeIds).toEqual([]);
   });
 
   it('toggleNodeInSelection adds then removes a node', () => {
@@ -76,7 +76,7 @@ describe('createComposerStore holding the selection on a draft', () => {
 
   const selection = (store: Store) => ({
     nodes: [...store.getState().selectedNodeIds],
-    edge: store.getState().selectedEdgeId,
+    edge: store.getState().selectedEdgeIds,
   });
 
   const leavingChanges: [string, (store: Store) => void][] = [
@@ -97,7 +97,7 @@ describe('createComposerStore holding the selection on a draft', () => {
       (store) => store.getState().selectNodes(['n1', 'n2']),
     ],
     ['clearing the selection', (store) => store.getState().clearSelection()],
-    ['selecting an edge', (store) => store.getState().selectEdge('e1')],
+    ['selecting an edge', (store) => store.getState().selectEdge(['e1'])],
     [
       'choosing another tool',
       (store) =>
@@ -113,12 +113,12 @@ describe('createComposerStore holding the selection on a draft', () => {
 
       change(store);
       expect(confirmLeave).toHaveBeenCalledTimes(1);
-      expect(selection(store)).toEqual({ nodes: ['n1'], edge: null });
+      expect(selection(store)).toEqual({ nodes: ['n1'], edge: [] });
       expect(store.getState().activeTool).toEqual({ kind: 'select' });
 
       answer.resolve(true);
       await vi.waitFor(() =>
-        expect(selection(store)).not.toEqual({ nodes: ['n1'], edge: null }),
+        expect(selection(store)).not.toEqual({ nodes: ['n1'], edge: [] }),
       );
     },
   );
@@ -134,11 +134,11 @@ describe('createComposerStore holding the selection on a draft', () => {
       await answer.promise;
       await Promise.resolve();
 
-      expect(selection(store)).toEqual({ nodes: ['n1'], edge: null });
+      expect(selection(store)).toEqual({ nodes: ['n1'], edge: [] });
       expect(store.getState().activeTool).toEqual({ kind: 'select' });
       // A later change is asked about again rather than taken as waiting.
       store.getState().clearSelection();
-      expect(selection(store)).toEqual({ nodes: ['n1'], edge: null });
+      expect(selection(store)).toEqual({ nodes: ['n1'], edge: [] });
     },
   );
 
@@ -148,7 +148,7 @@ describe('createComposerStore holding the selection on a draft', () => {
     store.getState().guardDraft('n1', () => true);
 
     store.getState().selectOnlyNode('n2');
-    expect(selection(store)).toEqual({ nodes: ['n2'], edge: null });
+    expect(selection(store)).toEqual({ nodes: ['n2'], edge: [] });
   });
 
   it('does not ask when the change keeps the node selected alone', () => {
@@ -162,15 +162,42 @@ describe('createComposerStore holding the selection on a draft', () => {
 
   it('holds an edge as it holds a node', () => {
     const store = createComposerStore();
-    store.getState().selectEdge('e1');
+    store.getState().selectEdge(['e1']);
     const confirmLeave = vi.fn(() => deferred().promise);
     store.getState().guardDraft('e1', confirmLeave);
 
-    store.getState().selectEdge('e1');
+    store.getState().selectEdge(['e1']);
     expect(confirmLeave).not.toHaveBeenCalled();
     store.getState().selectOnlyNode('n1');
     expect(confirmLeave).toHaveBeenCalledTimes(1);
-    expect(selection(store)).toEqual({ nodes: [], edge: 'e1' });
+    expect(selection(store)).toEqual({ nodes: [], edge: ['e1'] });
+  });
+
+  it('holds both edges of a reciprocal line and asks about each in turn', async () => {
+    const store = createComposerStore();
+    store.getState().selectEdge(['e1', 'e2']);
+    const first = deferred();
+    const second = deferred();
+    const leaveFirst = vi.fn(() => first.promise);
+    const leaveSecond = vi.fn(() => second.promise);
+    store.getState().guardDraft('e1', leaveFirst);
+    store.getState().guardDraft('e2', leaveSecond);
+
+    store.getState().selectEdge(['e1', 'e2']);
+    expect(leaveFirst).not.toHaveBeenCalled();
+
+    store.getState().clearSelection();
+    expect(leaveFirst).toHaveBeenCalledTimes(1);
+    expect(leaveSecond).not.toHaveBeenCalled();
+
+    first.resolve(true);
+    await vi.waitFor(() => expect(leaveSecond).toHaveBeenCalledTimes(1));
+    expect(selection(store)).toEqual({ nodes: [], edge: ['e1', 'e2'] });
+
+    second.resolve(true);
+    await vi.waitFor(() =>
+      expect(selection(store)).toEqual({ nodes: [], edge: [] }),
+    );
   });
 
   it('clears the selection of a deleted entity without asking about its draft', () => {
@@ -179,11 +206,11 @@ describe('createComposerStore holding the selection on a draft', () => {
 
     store.getState().deselectDeleted();
     expect(confirmLeave).not.toHaveBeenCalled();
-    expect(selection(store)).toEqual({ nodes: [], edge: null });
+    expect(selection(store)).toEqual({ nodes: [], edge: [] });
     // Its Inspector stays on screen while the drawer closes.
     store.getState().selectOnlyNode('n2');
     expect(confirmLeave).not.toHaveBeenCalled();
-    expect(selection(store)).toEqual({ nodes: ['n2'], edge: null });
+    expect(selection(store)).toEqual({ nodes: ['n2'], edge: [] });
   });
 
   it('stops asking once the hold is released', () => {
@@ -193,7 +220,7 @@ describe('createComposerStore holding the selection on a draft', () => {
     release();
     store.getState().clearSelection();
     expect(confirmLeave).not.toHaveBeenCalled();
-    expect(selection(store)).toEqual({ nodes: [], edge: null });
+    expect(selection(store)).toEqual({ nodes: [], edge: [] });
   });
 
   it('keeps a newer hold when an older one is released', () => {
@@ -217,7 +244,7 @@ describe('createComposerStore holding the selection on a draft', () => {
 
     answer.resolve(true);
     await vi.waitFor(() =>
-      expect(selection(store)).toEqual({ nodes: ['n3'], edge: null }),
+      expect(selection(store)).toEqual({ nodes: ['n3'], edge: [] }),
     );
   });
 
@@ -235,11 +262,11 @@ describe('createComposerStore holding the selection on a draft', () => {
     first.answer.resolve(true);
     await first.answer.promise;
     await Promise.resolve();
-    expect(selection(store)).toEqual({ nodes: ['n2'], edge: null });
+    expect(selection(store)).toEqual({ nodes: ['n2'], edge: [] });
 
     second.resolve(true);
     await vi.waitFor(() =>
-      expect(selection(store)).toEqual({ nodes: ['n3'], edge: null }),
+      expect(selection(store)).toEqual({ nodes: ['n3'], edge: [] }),
     );
   });
 });

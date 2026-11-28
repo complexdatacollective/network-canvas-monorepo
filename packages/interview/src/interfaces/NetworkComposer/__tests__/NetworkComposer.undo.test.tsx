@@ -10,6 +10,7 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -147,7 +148,11 @@ function renderInterface(preloadedNodes: unknown[] = []) {
           >
             <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
               <StageMetadataContext.Provider value={registerBeforeNext}>
-                <TestProtocolLocalization>{children}</TestProtocolLocalization>
+                <DialogProvider>
+                  <TestProtocolLocalization>
+                    {children}
+                  </TestProtocolLocalization>
+                </DialogProvider>
               </StageMetadataContext.Provider>
             </CurrentStepProvider>
           </ContractProvider>
@@ -388,9 +393,11 @@ describe('NetworkComposer keyboard delete (single-select edge)', () => {
                 onStepChange={() => undefined}
               >
                 <StageMetadataContext.Provider value={registerBeforeNext}>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
                 </StageMetadataContext.Provider>
               </CurrentStepProvider>
             </ContractProvider>

@@ -72,7 +72,10 @@ type ComposerCanvasProps = {
     modifiers: NodeTapModifiers,
     source: ActivationSource,
   ) => void;
-  onEdgeTap: (edgeId: string) => void;
+  /** The edges of the tapped line: one, or both of a reciprocal pair. */
+  onEdgeTap: (edgeIds: readonly string[]) => void;
+  /** A disabled node is dimmed and can be neither moved nor activated. */
+  isNodeDisabled?: (node: NcNode) => boolean;
   onNodeDragEnd: (nodeId: string, position: Position) => void;
 };
 
@@ -108,6 +111,7 @@ export default function ComposerCanvas({
   onBackgroundTap,
   onNodeTap,
   onEdgeTap,
+  isNodeDisabled,
   onNodeDragEnd,
 }: ComposerCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -141,15 +145,6 @@ export default function ComposerCanvas({
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [canvasStore]);
-
-  // A line drawing both edges of a reciprocal pair hands over both ids. Edge
-  // types the Composer draws are undirected, so each line is one edge.
-  const handleEdgeSelect = useCallback(
-    ([edgeId]: readonly string[]) => {
-      if (edgeId !== undefined) onEdgeTap(edgeId);
-    },
-    [onEdgeTap],
-  );
 
   const handleContainerPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -279,7 +274,7 @@ export default function ComposerCanvas({
         edges={edges}
         nodes={nodes}
         store={canvasStore}
-        onEdgeSelect={handleEdgeSelect}
+        onEdgeSelect={onEdgeTap}
       />
       {nodes.map((node) => {
         const nodeId = node[entityPrimaryKeyProperty];
@@ -311,6 +306,8 @@ export default function ComposerCanvas({
             })}
             linking={pendingEdgeSource === nodeId}
             allowRepositioning={allowRepositioning}
+            disabled={isNodeDisabled?.(node) ?? false}
+
             simulation={simulation}
           />
         );

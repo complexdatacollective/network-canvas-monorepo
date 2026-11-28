@@ -99,6 +99,19 @@ export const interfaceMessages = defineMessages({
     description:
       'Heading of one section of the Network Composer inspector, read by the participant, when the selected line shows two edges that point in opposite directions. {source} is the label of the node the edge starts at and {target} the label of the node it points to.',
   },
+  composerDeleteBothTitle: {
+    id: 'interview.interfaces.composerDeleteBothTitle',
+    defaultMessage: 'Delete both connections?',
+    description:
+      'Title of the confirmation the participant sees in the Network Composer after pressing Delete with a line selected that shows two connections, one in each direction between the same two people.',
+  },
+  composerDeleteBothDescription: {
+    id: 'interview.interfaces.composerDeleteBothDescription',
+    defaultMessage:
+      'The connection from {first} to {second} and the connection from {second} to {first} will both be deleted.',
+    description:
+      'Body of the confirmation the participant sees in the Network Composer before both connections of a selected line are deleted. {first} and {second} are the labels of the two people the line joins.',
+  },
   toggleDrawing: {
     id: 'interview.interfaces.toggleDrawing',
     defaultMessage: 'Toggle drawing',
