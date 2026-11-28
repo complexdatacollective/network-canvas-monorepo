@@ -162,6 +162,23 @@ describe('the node types a network composer lets the participant add', () => {
     expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([personEntry()]);
   });
 
+  it('reordering node entries keeps each entry', async () => {
+    const harness = renderStageEditor(
+      composerHolding({ nodes: [personEntry(), familyEntry] }),
+    );
+
+    (
+      await screen.findByRole('button', { name: /^Reorder .* 1 of 2$/ })
+    ).focus();
+    await harness.user.keyboard('{ArrowDown}');
+
+    const saved = await harness.submit();
+    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([
+      familyEntry,
+      personEntry(),
+    ]);
+  });
+
   it('refuses changing a node entry’s type when a connection type could then join no pair', async () => {
     const harness = renderStageEditor(
       composerHolding({ edges: [colleagueEntry] }),

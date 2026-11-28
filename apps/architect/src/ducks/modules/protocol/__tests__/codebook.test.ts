@@ -1,9 +1,22 @@
+import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
-import type { Codebook, Variable } from '@codaco/protocol-validation';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import type {
+  Codebook,
+  CurrentProtocol,
+  Variable,
+} from '@codaco/protocol-validation';
+import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
+import { rootReducer } from '~/ducks/modules/root';
+import { getProtocol } from '~/selectors/protocol';
+import { developmentProtocol } from '~/templates/development-protocol';
 
-import reducer, { test } from '../codebook';
+import reducer, { deleteTypeAsync, test } from '../codebook';
 
 const PERSON = testTypeId('person');
 const AGE = 'c5fee926-855d-4419-b5bb-54e89010cea6';
@@ -130,5 +143,57 @@ describe('codebook.updateVariable', () => {
     );
 
     expect(next).toEqual(state);
+  });
+});
+
+describe('deleteTypeAsync', () => {
+  it('deleteTypeAsync refuses a node type that a Composer node entry names', async () => {
+    const SPARE = testTypeId('spare');
+    const SPARE_NAME = testVariableId('spare_name');
+    const base = structuredClone(developmentProtocol);
+    const [layoutId] = Object.keys(base.codebook.layouts ?? {});
+    const protocol: CurrentProtocol = {
+      ...base,
+      codebook: {
+        ...base.codebook,
+        node: {
+          ...base.codebook.node,
+          [SPARE]: {
+            name: 'Spare',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('composer'),
+          type: 'NetworkComposer',
+          label: { 'en-US': 'Network' },
+          layout: layoutId ?? '',
+          background: { concentricCircles: 4 },
+          nodes: [
+            {
+              id: testId('spare-entry'),
+              subject: { entity: 'node', type: SPARE },
+              label: { 'en-US': 'Add a spare' },
+              quickAdd: SPARE_NAME,
+            },
+          ],
+        },
+      ],
+    };
+    const store = configureStore({
+      reducer: rootReducer,
+      middleware: (getDefault) =>
+        getDefault({ serializableCheck: false, immutableCheck: false }),
+    });
+    store.dispatch(protocolActions.setActiveProtocol(protocol));
+
+    await expect(
+      store.dispatch(deleteTypeAsync({ entity: 'node', type: SPARE })).unwrap(),
+    ).rejects.toThrow(/in use/i);
+    expect(getProtocol(store.getState())?.codebook.node?.[SPARE]).toBeDefined();
   });
 });

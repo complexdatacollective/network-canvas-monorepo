@@ -792,6 +792,84 @@ describe('the in-memory host', () => {
     );
   });
 
+  const COMPOSER_WITH_ENTRIES = sectionId({
+    kind: 'stage',
+    stageId: fixtureStageId('network-composer-1'),
+  });
+  const SPARE_NAME = testVariableId('spare_name');
+  const spareEntry = {
+    id: testId('spare-entry'),
+    subject: { entity: 'node', type: SPARE },
+    label: { 'en-US': 'Add a spare' },
+    quickAdd: SPARE_NAME,
+  };
+
+  /** The fixture with a spare node type, and the Composer's node entries replaced by `entries`. */
+  function hostWithComposerEntries(
+    entries: (current: unknown[]) => unknown[],
+  ): InMemoryHost {
+    const sections = sectionsFromProtocol(FIXTURE);
+    const composer = sections[COMPOSER_WITH_ENTRIES];
+    const current = Array.isArray(composer?.nodes) ? composer.nodes : [];
+    return createInMemoryHost({
+      sections: {
+        ...sections,
+        [sectionId({ kind: 'codebookNode', typeId: SPARE })]: {
+          name: 'Spare',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
+        },
+        [COMPOSER_WITH_ENTRIES]: { ...composer, nodes: entries(current) },
+      },
+    });
+  }
+
+  it('deleting a node type that one of two Composer node entries names removes that entry', async () => {
+    const subject = hostWithComposerEntries((current) => [
+      ...current,
+      spareEntry,
+    ]);
+    const before = subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes;
+
+    const applied = await subject.adapter.rpcCall('RefactorDeleteEntityType', {
+      protocolId: subject.protocolId,
+      entity: 'node',
+      typeId: SPARE,
+    });
+
+    expect(applied.changedSections).toEqual(
+      expect.arrayContaining([COMPOSER_WITH_ENTRIES]),
+    );
+    expect(subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes).toEqual(
+      Array.isArray(before) ? before.slice(0, -1) : [],
+    );
+  });
+
+  it("refuses deleting the node type of a Composer's only node entry", async () => {
+    const subject = hostWithComposerEntries(() => [spareEntry]);
+
+    const { refusal, isSuccess } = await attempt(
+      subject.adapter,
+      'RefactorDeleteEntityType',
+      { protocolId: subject.protocolId, entity: 'node', typeId: SPARE },
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: expect.arrayContaining([
+        {
+          sectionId: COMPOSER_WITH_ENTRIES,
+          path: ['nodes', 0, 'subject', 'type'],
+        },
+      ]),
+    });
+    expect(subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes).toEqual([
+      spareEntry,
+    ]);
+  });
+
   it('hands out a copy of a section document, not the one it stores', async () => {
     const subject = host();
     const read = await subject.adapter.rpcCall('GetSection', {

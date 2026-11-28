@@ -187,6 +187,48 @@ describe('deleting a node type that a stage is about', () => {
       types: [PLACE],
     });
   });
+  const composerEntry = (type: string, name: string) => ({
+    id: crypto.randomUUID(),
+    subject: { entity: 'node', type },
+    label: { en: name },
+    quickAdd: VARIABLE,
+  });
+  const composer = (entries: SectionDoc[]): SectionDoc => ({
+    id: STAGE,
+    type: 'NetworkComposer',
+    label: { en: 'Network' },
+    nodes: entries,
+    layout: crypto.randomUUID(),
+    background: { concentricCircles: 4 },
+  });
+
+  it('deleting a node type that one of two Composer node entries names removes that entry', () => {
+    const place = composerEntry(PLACE, 'Add a place');
+    const documents = documentsWith(
+      composer([composerEntry(ORG, 'Add an organisation'), place]),
+    );
+
+    const { rewritten, remaining } = deleteOrg(documents);
+
+    expect(remaining).toEqual([]);
+    expect(rewritten.get(STAGE_SECTION)?.nodes).toEqual([place]);
+  });
+
+  it("refuses deleting the node type of a Composer's only node entry", () => {
+    const stage = composer([composerEntry(ORG, 'Add an organisation')]);
+    const documents = documentsWith(stage);
+    const before = structuredClone(stage);
+
+    const { rewritten, remaining } = deleteOrg(documents);
+
+    expect(rewritten.size).toBe(0);
+    expect(remaining).toEqual(
+      expect.arrayContaining([
+        { sectionId: STAGE_SECTION, path: ['nodes', 0, 'subject', 'type'] },
+      ]),
+    );
+    expect(documents[STAGE_SECTION]).toEqual(before);
+  });
 });
 
 describe('deleting a layout', () => {
