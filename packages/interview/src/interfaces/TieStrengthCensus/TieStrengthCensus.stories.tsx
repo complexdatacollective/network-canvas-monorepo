@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -156,4 +157,104 @@ type Story = StoryObj<StoryArgs>;
 
 export const Default: Story = {
   render: (args) => <TieStrengthCensusStoryWrapper {...args} />,
+};
+
+function PayloadShell({ build }: { build: () => SyntheticInterview }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const interview = useMemo(build, []);
+  const rawPayload = useMemo(
+    () =>
+      SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),
+    [interview],
+  );
+  return (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell rawPayload={rawPayload} />
+    </div>
+  );
+}
+
+function buildDirected({ severalTypes }: { severalTypes: boolean }) {
+  const si = new SyntheticInterview(7);
+  const person = si.addNodeType({ name: 'Person' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const personName = person.addVariable({ name: 'name', type: 'text' }).id;
+  const placeName = place.addVariable({ name: 'name', type: 'text' }).id;
+  const edge = severalTypes
+    ? si.addEdgeType({
+        name: 'Visits',
+        directed: true,
+        endpointRules: [{ sourceType: person.id, targetType: place.id }],
+      })
+    : si.addEdgeType({ name: 'Admires', directed: true });
+  const strength = edge.addVariable({
+    name: 'Strength',
+    type: 'ordinal',
+    options: [
+      { label: 'A little', value: 1 },
+      { label: 'A lot', value: 2 },
+    ],
+  });
+
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('TieStrengthCensus', {
+    label: 'Rate Relationships',
+    subject: {
+      entity: 'node',
+      types: severalTypes ? [person.id, place.id] : [person.id],
+    },
+  });
+  si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
+  si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
+  if (severalTypes) {
+    si.addManualNode(stage.id, place.id, 'cafe', { [placeName]: 'Cafe' });
+  }
+  stage.addPrompt({
+    text: severalTypes
+      ? 'How often does this person visit this place?'
+      : 'How much does the first person admire the second?',
+    createEdge: edge.id,
+    edgeVariable: strength.id,
+    negativeLabel: 'Not at all',
+  });
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+}
+
+const pairShown = (canvasElement: HTMLElement, label: string) =>
+  waitFor(
+    () =>
+      expect(
+        within(canvasElement).getByText(label, { selector: '.sr-only' }),
+      ).toBeInTheDocument(),
+    { timeout: 10_000 },
+  );
+
+/** A directed edge type asks each pair in both directions, each with its own strength. */
+export const Directed: Story = {
+  render: () => (
+    <PayloadShell build={() => buildDirected({ severalTypes: false })} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pairShown(canvasElement, 'From Ada to Grace');
+    await userEvent.click(canvas.getByRole('option', { name: 'A lot' }));
+    await pairShown(canvasElement, 'From Grace to Ada');
+    await expect(
+      canvas.getByRole('option', { name: 'A lot' }),
+    ).not.toHaveAttribute('aria-selected', 'true');
+  },
+};
+
+/** People and places, where only a person may visit a place. */
+export const SeveralNodeTypes: Story = {
+  render: () => (
+    <PayloadShell build={() => buildDirected({ severalTypes: true })} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pairShown(canvasElement, 'From Ada to Cafe');
+    await userEvent.click(canvas.getByRole('option', { name: 'Not at all' }));
+    await pairShown(canvasElement, 'From Grace to Cafe');
+  },
 };

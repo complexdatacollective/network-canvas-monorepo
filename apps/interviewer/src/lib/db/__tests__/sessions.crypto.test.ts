@@ -537,7 +537,10 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionFinished(created.id, finish);
     await markSessionsExported([created.id]);
 
-    await markSessionUnfinished(created.id, authoredStages);
+    await markSessionUnfinished(created.id, {
+      stages: authoredStages,
+      codebook: {},
+    });
 
     const session = await getSession(created.id);
     expect(session?.finishedAt).toBeNull();
@@ -561,7 +564,10 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await updateSession(created.id, { currentStep: 4, progress: 100 });
     await markSessionFinished(created.id, finish);
 
-    await markSessionUnfinished(created.id, stagesWithFinishRoute);
+    await markSessionUnfinished(created.id, {
+      stages: stagesWithFinishRoute,
+      codebook: {},
+    });
 
     const session = await getSession(created.id);
     expect(session?.finishedAt).toBeNull();
@@ -580,7 +586,10 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await updateSession(created.id, { currentStep: 4, progress: 100 });
     await markSessionFinished(created.id, finish);
 
-    await markSessionUnfinished(created.id, stagesWithNoActiveAuthoredStage);
+    await markSessionUnfinished(created.id, {
+      stages: stagesWithNoActiveAuthoredStage,
+      codebook: {},
+    });
 
     const session = await getSession(created.id);
     expect(session?.finishedAt).toBeNull();
@@ -598,7 +607,10 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     });
     await updateSession(created.id, { currentStep: 2, progress: 60 });
 
-    await markSessionUnfinished(created.id, authoredStages);
+    await markSessionUnfinished(created.id, {
+      stages: authoredStages,
+      codebook: {},
+    });
 
     const session = await getSession(created.id);
     expect(session?.currentStep).toBe(2);
@@ -671,7 +683,10 @@ describe('sessions repo — finish stage and outcome', () => {
     const created = await createStudySession();
     await markSessionFinished(created.id, finish);
 
-    await markSessionUnfinished(created.id, authoredStages);
+    await markSessionUnfinished(created.id, {
+      stages: authoredStages,
+      codebook: {},
+    });
 
     const raw = await db.sessions.get(created.id);
     expect(raw?._enc?.finish).toBeUndefined();
@@ -714,7 +729,10 @@ describe('sessions repo — finish stage and outcome', () => {
     expect(raw?.finishOutcome).toBe('completed');
     expect((await getSession(created.id))?.finishOutcome).toBe('completed');
 
-    await markSessionUnfinished(created.id, authoredStages);
+    await markSessionUnfinished(created.id, {
+      stages: authoredStages,
+      codebook: {},
+    });
     const reopened = await db.sessions.get(created.id);
     expect(reopened?.finishedAt).toBeNull();
     expect(reopened).not.toHaveProperty('finishStageId');

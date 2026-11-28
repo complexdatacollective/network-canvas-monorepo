@@ -5,7 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
-import { isDirectedEdgeType, type SortRule } from '@codaco/protocol-validation';
+import type { NodeTypeSortRule } from '@codaco/protocol-validation';
+import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -23,7 +27,9 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
-import useSortedNodeList, { useStepOrder } from '../../hooks/useSortedNodeList';
+import useNodeTypeSortedList, {
+  useNodeTypeStepOrder,
+} from '../../hooks/useNodeTypeSortedList';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getNetworkEdges,
@@ -40,7 +46,8 @@ type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
     stage: {
-      behaviours: { removeAfterConsideration },
+      subject: { types: subjectTypes },
+      behaviours: { removeAfterConsideration: removeSetting },
     },
   } = props;
 
@@ -62,28 +69,91 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const dispatch = useAppDispatch();
 
   const {
-    prompt: { createEdge, bucketSortOrder, binSortOrder },
+    prompt: {
+      createEdge,
+      focalRole,
+      bucketSortOrder,
+      bucketNodeTypeOrder,
+      binSortOrder,
+      binNodeTypeOrder,
+    },
     promptIndex,
   } = usePrompts<{
     createEdge: string;
-    bucketSortOrder?: SortRule[];
-    binSortOrder?: SortRule[];
+    focalRole?: 'target';
+    bucketSortOrder?: NodeTypeSortRule[];
+    bucketNodeTypeOrder?: string[];
+    binSortOrder?: NodeTypeSortRule[];
+    binNodeTypeOrder?: string[];
   }>();
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const codebook = useSelector(getCodebook);
   const directed = isDirectedEdgeType(codebook, createEdge);
+  // On a directed prompt the focal node is the source of the edges it asks
+  // about, unless the prompt makes it the target.
+  const focalIsTarget = directed && focalRole === 'target';
+  // A directed prompt asks each direction on its own turn, so a node that has
+  // been focal is still listed for the others.
+  const removeAfterConsideration = removeSetting && !directed;
+
+  // The nodes the rules allow the focal node to connect to, in the prompt's
+  // direction.
+  const partnersOf = useCallback(
+    (focal: NcNode, candidates: readonly NcNode[]) =>
+      candidates.filter(
+        (node) =>
+          node[entityPrimaryKeyProperty] !== focal[entityPrimaryKeyProperty] &&
+          (focalIsTarget
+            ? edgeTypeAllowsEndpoints(
+                codebook,
+                createEdge,
+                node.type,
+                focal.type,
+              )
+            : edgeTypeAllowsEndpoints(
+                codebook,
+                createEdge,
+                focal.type,
+                node.type,
+              )),
+      ),
+    [codebook, createEdge, focalIsTarget],
+  );
 
   // The focal people are stepped through by position, so each prompt keeps the
   // order it began with even when the list re-sorts, such as once the
   // passphrase is entered. Undefined while that order is still settling.
-  const focalPeople = useStepOrder(nodes, bucketSortOrder, promptIndex);
+  const bucketOrder = useNodeTypeStepOrder(
+    nodes,
+    bucketSortOrder,
+    bucketNodeTypeOrder,
+    subjectTypes,
+    promptIndex,
+  );
 
-  // The index of the last step. With removeAfterConsideration the last person
-  // is never focal: by then they have been considered with everyone else.
-  const lastStep =
-    (focalPeople ?? nodes).length - (removeAfterConsideration ? 2 : 1);
+  // Each node takes a turn as focal unless it has nobody to be asked about:
+  // none the rules allow, or, with removeAfterConsideration, only people who
+  // were focal before it and so have been considered with it already.
+  const focalPeople = useMemo(
+    () =>
+      bucketOrder?.filter(
+        (focal, index) =>
+          partnersOf(
+            focal,
+            removeAfterConsideration
+              ? nodes.filter(
+                  (node) => !bucketOrder.slice(0, index).includes(node),
+                )
+              : nodes,
+          ).length > 0,
+      ),
+    [bucketOrder, nodes, partnersOf, removeAfterConsideration],
+  );
+
+  // The index of the last step.
+  const lastStep = (focalPeople ?? []).length - 1;
 
   const [step, setStep] = useState({ prompt: promptIndex, index: 0 });
   // Seeded in the render that changes the prompt, so that no render shows the
@@ -109,17 +179,15 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   }, [source, track]);
 
   const targets = useMemo(
-    () =>
-      source
-        ? nodes.filter(
-            (node) =>
-              node[entityPrimaryKeyProperty] !==
-              source[entityPrimaryKeyProperty],
-          )
-        : [],
-    [nodes, source],
+    () => (source ? partnersOf(source, nodes) : []),
+    [nodes, source, partnersOf],
   );
-  const sortedTargets = useSortedNodeList(targets, binSortOrder);
+  const sortedTargets = useNodeTypeSortedList(
+    targets,
+    binSortOrder,
+    binNodeTypeOrder,
+    subjectTypes,
+  );
 
   /**
    * Hijack stage navigation:
@@ -170,46 +238,49 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     return () => clearTimeout(timer);
   }, [isTransitioning]);
 
-  const handleNodeClick = useCallback(
-    (sourceNode: NcNode, target: NcNode) => () => {
-      const edgeAction = toggleEdge({
-        from: sourceNode[entityPrimaryKeyProperty],
-        to: target[entityPrimaryKeyProperty],
+  // The edge between the focal node and a listed one, in the prompt's
+  // direction.
+  const edgeBetween = useCallback(
+    (focal: NcNode, listed: NcNode) => {
+      const [from, to] = focalIsTarget ? [listed, focal] : [focal, listed];
+      return {
+        from: from[entityPrimaryKeyProperty],
+        to: to[entityPrimaryKeyProperty],
         type: createEdge,
-        currentStep: stageStep,
-      });
-
-      void dispatch(edgeAction);
+      };
     },
-    [createEdge, dispatch, stageStep],
+    [createEdge, focalIsTarget],
+  );
+
+  const handleNodeClick = useCallback(
+    (focal: NcNode, listed: NcNode) => () => {
+      void dispatch(
+        toggleEdge({ ...edgeBetween(focal, listed), currentStep: stageStep }),
+      );
+    },
+    [dispatch, edgeBetween, stageStep],
   );
 
   const filteredTargets = useMemo(() => {
-    if (!removeAfterConsideration || !focalPeople) return sortedTargets;
+    if (!removeAfterConsideration || !bucketOrder || !source) {
+      return sortedTargets;
+    }
     const considered = new Set(
-      focalPeople
-        .slice(0, currentStep)
+      bucketOrder
+        .slice(0, bucketOrder.indexOf(source))
         .map((node) => node[entityPrimaryKeyProperty]),
     );
     return sortedTargets.filter(
       (node) => !considered.has(node[entityPrimaryKeyProperty]),
     );
-  }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
+  }, [sortedTargets, bucketOrder, removeAfterConsideration, source]);
 
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => {
       if (!source) return null;
-      // The edge a click toggles: from the focal node to the listed one.
+      // The edge a click toggles, in the prompt's direction.
       const selected =
-        findEdge(
-          edges,
-          {
-            from: source[entityPrimaryKeyProperty],
-            to: node[entityPrimaryKeyProperty],
-            type: createEdge,
-          },
-          directed,
-        ) !== undefined;
+        findEdge(edges, edgeBetween(source, node), directed) !== undefined;
       return (
         <ConnectedMotionNode
           {...itemProps}
@@ -222,7 +293,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
         />
       );
     },
-    [edges, source, createEdge, directed, handleNodeClick],
+    [edges, source, edgeBetween, directed, handleNodeClick],
   );
 
   // The prompt asks about the focal node, so it can name it. It keeps naming

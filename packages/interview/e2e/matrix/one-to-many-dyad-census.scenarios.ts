@@ -453,5 +453,137 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         await expect.poll(() => census.getSourceLabel()).toBe('Bob');
       },
     },
+
+    {
+      id: 'focal-as-target',
+      covers: ['prompts[].focalRole'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth);
+        const looksUpTo = synth.addEdgeType({
+          name: 'Looks up to',
+          directed: true,
+        });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [person.id] },
+          behaviours: { removeAfterConsideration: false },
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-bob', {
+          [nameVarId]: 'Bob',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-carol', {
+          [nameVarId]: 'Carol',
+        });
+        stage.addPrompt({
+          text: 'Who looks up to this person?',
+          createEdge: looksUpTo.id,
+          focalRole: 'target',
+        });
+        return synth;
+      },
+      run: async ({ page, interview, protocol }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+
+        // Choosing Bob records that Bob looks up to Alice: Alice is the target.
+        await census.toggleTarget('Bob');
+        await expect.poll(() => census.isTargetSelected('Bob')).toBe(true);
+        const network = await protocol.getNetworkState(interview.interviewId);
+        expect(network?.edges.map(({ from, to }) => [from, to])).toEqual([
+          ['p-bob', 'p-alice'],
+        ]);
+
+        await census.toggleTarget('Bob');
+        await expect.poll(() => census.isTargetSelected('Bob')).toBe(false);
+        const after = await protocol.getNetworkState(interview.interviewId);
+        expect(after?.edges).toHaveLength(0);
+      },
+    },
+
+    {
+      id: 'remove-after-consideration-directed',
+      covers: ['remove-after-consideration-directed'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth);
+        const admires = synth.addEdgeType({ name: 'Admires', directed: true });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [person.id] },
+          behaviours: { removeAfterConsideration: true },
+        });
+        synth.addManualNode(stage.id, person.id, 'p-carol', {
+          [nameVarId]: 'Carol',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-bob', {
+          [nameVarId]: 'Bob',
+        });
+        stage.addPrompt({ createEdge: admires.id });
+        return synth;
+      },
+      run: async ({ page, interview }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        await expect.poll(() => census.getSourceLabel()).toBe('Carol');
+
+        // A directed type asks each direction from its own focal node, so the
+        // setting is ignored: Carol stays in Alice's list.
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+        await expect(census.getTargetNode('Carol')).toBeVisible();
+        await expect(census.getTargetNode('Bob')).toBeVisible();
+      },
+    },
+
+    {
+      id: 'node-type-order-two-types',
+      covers: ['prompts[].bucketNodeTypeOrder', 'prompts[].binNodeTypeOrder'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth, 'Person');
+        const { nt: place, nameVarId: placeNameVarId } = addPersonType(
+          synth,
+          'Place',
+        );
+        const linked = synth.addEdgeType({ name: 'Linked' });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [person.id, place.id] },
+          behaviours: { removeAfterConsideration: false },
+        });
+        synth.addManualNode(stage.id, person.id, 'p-carol', {
+          [nameVarId]: 'Carol',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-park', {
+          [placeNameVarId]: 'Park',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-library', {
+          [placeNameVarId]: 'Library',
+        });
+        stage.addPrompt({
+          createEdge: linked.id,
+          bucketNodeTypeOrder: [place.id, person.id],
+          binNodeTypeOrder: [person.id, place.id],
+        });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        // Places come first as focal nodes, people first in the list.
+        await expect.poll(() => census.getSourceLabel()).toBe('Park');
+        await expect
+          .poll(() => census.getTargetLabels())
+          .toEqual(['Carol', 'Alice', 'Library']);
+      },
+    },
   ],
 };

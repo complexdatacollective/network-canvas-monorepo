@@ -10,14 +10,21 @@ import {
   type EncryptedValue,
   readCachedOutcome,
 } from '../interfaces/Anonymisation/decryptionScope';
-import { useDecryptedScope } from '../interfaces/Anonymisation/useDecryptionScope';
+import {
+  useDecryptedScope,
+  useDecryptionScope,
+} from '../interfaces/Anonymisation/useDecryptionScope';
 import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
 import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
 import {
   type ProcessedSortRule,
   processProtocolSortRule,
 } from '../utils/createSorter';
-import { comparedEncryptedValues, sortNodes } from './useSortedNodeList';
+import {
+  comparedEncryptedValues,
+  sortNodes,
+  useKeptOrder,
+} from './useSortedNodeList';
 
 /**
  * The nodes of a stage showing several node types, grouped by type and each
@@ -38,6 +45,40 @@ export default function useNodeTypeSortedList<T extends NcNode>(
   nodeTypeOrder: readonly string[] | undefined,
   subjectTypes: readonly string[],
 ): T[] {
+  return useNodeTypeSorting(nodes, rules, nodeTypeOrder, subjectTypes).sorted;
+}
+
+/**
+ * The nodes a stage steps through one at a time on its `pass`, sorted as
+ * `useNodeTypeSortedList` sorts them and kept in that order for the pass, as
+ * `useStepOrder` keeps it. `undefined` while the order is still settling.
+ */
+export function useNodeTypeStepOrder<T extends NcNode>(
+  nodes: T[],
+  rules: readonly NodeTypeSortRule[] | undefined,
+  nodeTypeOrder: readonly string[] | undefined,
+  subjectTypes: readonly string[],
+  pass: number,
+): T[] | undefined {
+  const { sorted, settling } = useNodeTypeSorting(
+    nodes,
+    rules,
+    nodeTypeOrder,
+    subjectTypes,
+  );
+  return useKeptOrder(nodes, sorted, settling, pass);
+}
+
+/**
+ * The sorted nodes, and whether the order is about to change on its own
+ * because the encrypted values a rule compares are still decrypting.
+ */
+function useNodeTypeSorting<T extends NcNode>(
+  nodes: T[],
+  rules: readonly NodeTypeSortRule[] | undefined,
+  nodeTypeOrder: readonly string[] | undefined,
+  subjectTypes: readonly string[],
+): { sorted: T[]; settling: boolean } {
   const variablesForType = useSelector(makeGetCodebookVariablesForNodeType);
   const locale = useContentLocale();
 
@@ -64,6 +105,7 @@ export default function useNodeTypeSortedList<T extends NcNode>(
       ),
     [nodes, rulesByType, variablesForType],
   );
+  const keyInForce = useDecryptionScope() !== undefined;
   const scope = useDecryptedScope(values);
   const outcomeOf = useCallback(
     (value: EncryptedValue) =>
@@ -71,7 +113,7 @@ export default function useNodeTypeSortedList<T extends NcNode>(
     [scope],
   );
 
-  return useMemo(() => {
+  const sorted = useMemo(() => {
     const typeOrder = [
       ...new Set([
         ...(nodeTypeOrder ?? subjectTypes),
@@ -96,4 +138,5 @@ export default function useNodeTypeSortedList<T extends NcNode>(
     outcomeOf,
     locale,
   ]);
+  return { sorted, settling: keyInForce && scope === undefined };
 }

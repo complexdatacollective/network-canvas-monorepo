@@ -629,5 +629,110 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         ).toBeVisible();
       },
     },
+
+    {
+      id: 'directed-two-step',
+      covers: ['directed-two-step'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const name = person.addVariable({ type: 'text', name: 'name' });
+        const admires = synth.addEdgeType({ name: 'Admires', directed: true });
+        const stage = synth.addStage('DyadCensus', {
+          subject: { entity: 'node', types: [person.id] },
+        });
+        stage.addPrompt({
+          text: 'Does the first person admire the second?',
+          createEdge: admires.id,
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [name.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [name.id]: 'Grace',
+        });
+        synth.addInformationStage({ title: 'After the stage' });
+        return synth;
+      },
+      run: async ({ page, interview, protocol }) => {
+        const dc = new DyadCensusFixture(page);
+        await dc.waitForFirstPair();
+
+        // One pair, asked once in each direction, back to back.
+        await dc.waitForStep(['Ada', 'Grace']);
+        await expect(dc.arrowhead).toHaveCount(1);
+        await dc.selectYes();
+        await dc.waitForStep(['Grace', 'Ada']);
+        await dc.selectNo();
+
+        await expect(
+          page.getByRole('heading', { name: 'After the stage' }),
+        ).toBeVisible();
+        expect(await dc.getStageMetadata(0)).toEqual([
+          [0, 'p-ada', 'p-grace', true],
+          [0, 'p-grace', 'p-ada', false],
+        ]);
+        const network = await protocol.getNetworkState(interview.interviewId);
+        expect(network?.edges.map(({ from, to }) => [from, to])).toEqual([
+          ['p-ada', 'p-grace'],
+        ]);
+      },
+    },
+
+    {
+      id: 'endpoint-rule-pairs',
+      covers: ['endpoint-rule-pairs'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const personName = person.addVariable({ type: 'text', name: 'name' });
+        const place = synth.addNodeType({ name: 'Place' });
+        const placeName = place.addVariable({ type: 'text', name: 'name' });
+        const visits = synth.addEdgeType({
+          name: 'Visits',
+          directed: true,
+          endpointRules: [{ sourceType: person.id, targetType: place.id }],
+        });
+        const stage = synth.addStage('DyadCensus', {
+          subject: { entity: 'node', types: [person.id, place.id] },
+        });
+        stage.addPrompt({
+          text: 'Does this person visit this place?',
+          createEdge: visits.id,
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [personName.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [personName.id]: 'Grace',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-cafe', {
+          [placeName.id]: 'Cafe',
+        });
+        synth.addInformationStage({ title: 'After the stage' });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const dc = new DyadCensusFixture(page);
+        await dc.waitForFirstPair();
+
+        // Only a person may visit a place: two people are never asked about,
+        // and the place is never the first of a pair.
+        await dc.waitForStep(['Ada', 'Cafe']);
+        await dc.selectNo();
+        await dc.waitForStep(['Grace', 'Cafe']);
+        await dc.selectNo();
+
+        await expect(
+          page.getByRole('heading', { name: 'After the stage' }),
+        ).toBeVisible();
+        expect(await dc.getStageMetadata(0)).toEqual([
+          [0, 'p-ada', 'pl-cafe', false],
+          [0, 'p-grace', 'pl-cafe', false],
+        ]);
+      },
+    },
   ],
 };

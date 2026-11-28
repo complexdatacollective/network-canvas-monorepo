@@ -428,7 +428,7 @@ export const dynamicValueLabelOnlyRolesAt = (
   site: DynamicValueSite,
   nodeTypeCount: number,
 ): ReadonlySet<DynamicValueRole> => {
-  if (nodeTypeCount < 2) return new Set();
+  if (nodeTypeCount < 2) return new Set<DynamicValueRole>();
   const roles = dynamicValueRolesAt(stage, site, undefined);
   return new Set(CENSUS_NODE_ROLES.filter((role) => roles.has(role)));
 };

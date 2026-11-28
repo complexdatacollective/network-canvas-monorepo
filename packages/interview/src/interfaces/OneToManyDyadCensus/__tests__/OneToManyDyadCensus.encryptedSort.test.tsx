@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   asEntityAttributeReference,
   type Codebook,
-  type SortRule,
+  type NodeTypeSortRule,
 } from '@codaco/protocol-validation';
 import type { NcNode } from '@codaco/shared-consts';
 
@@ -76,9 +76,10 @@ const edgeTypes: Codebook['edge'] = {
   },
 };
 
-const byName: SortRule[] = [
+const byName: NodeTypeSortRule[] = [
   {
     id: testId('sort-name'),
+    type: NODE_TYPE,
     property: asEntityAttributeReference(NAME_VARIABLE),
     direction: 'asc',
   },

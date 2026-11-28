@@ -245,6 +245,7 @@ export {
   type DynamicValueVariable,
   dynamicValueArgumentsAt,
   dynamicValueCaseOf,
+  dynamicValueLabelOnlyRolesAt,
   dynamicValueNameFor,
   dynamicValueParticipantRolesAt,
   dynamicValueReferencesIn,

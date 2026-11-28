@@ -623,7 +623,7 @@ describe('PreviewHost', () => {
       expect(call.payload.protocol.stages[4]?.id).toBe(FOLLOWING_STAGE_ID);
       expect(
         getLastAvailableAuthoredStageIndex(
-          call.payload.protocol.stages,
+          call.payload.protocol,
           call.payload.session.network,
         ),
       ).toBe(4);
@@ -661,7 +661,7 @@ describe('PreviewHost', () => {
       expect(call.payload.protocol.stages[1]).toHaveProperty('skipLogic');
       expect(
         getLastAvailableAuthoredStageIndex(
-          call.payload.protocol.stages,
+          call.payload.protocol,
           call.payload.session.network,
         ),
       ).toBe(0);

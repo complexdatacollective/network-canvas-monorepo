@@ -1558,9 +1558,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           });
         }
         if (stage.type !== 'OneToManyDyadCensus') return;
+        const oneToManyPrompt = stage.prompts[promptIndex];
+        if (oneToManyPrompt === undefined) return;
         if (
-          'focalRole' in prompt &&
-          prompt.focalRole !== undefined &&
+          oneToManyPrompt.focalRole !== undefined &&
           !isDirectedEdgeType(protocol.codebook, edgeType)
         ) {
           ctx.addIssue({
@@ -1576,9 +1577,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           for (const issue of findNodeTypeSortingProblems({
             nodeTypeNames: protocol.codebook.node ?? {},
             nodeTypes,
-            rules: prompt[rulesKey],
+            rules: oneToManyPrompt[rulesKey],
             rulesPath: [...promptPath, rulesKey],
-            order: prompt[orderKey],
+            order: oneToManyPrompt[orderKey],
             orderPath: [...promptPath, orderKey],
           })) {
             ctx.addIssue({ code: 'custom' as const, ...issue });

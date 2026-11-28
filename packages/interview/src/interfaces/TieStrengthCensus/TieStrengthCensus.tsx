@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useState,
 } from 'react';
 import { useSelector } from 'react-redux';
@@ -42,7 +43,7 @@ import useBeforeNext from '../../hooks/useBeforeNext';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import { getNodePairs } from '../../selectors/dyad-census';
+import { getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
@@ -152,7 +153,7 @@ function TieStrengthChoices({
 }
 
 export default function TieStrengthCensus(props: TieStrengthCensusProps) {
-  const { getNavigationHelpers } = props;
+  const { stage, getNavigationHelpers } = props;
   const { moveForward } = getNavigationHelpers();
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
@@ -179,8 +180,16 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const edgeColor = useSelector(getEdgeColorForType(createEdge));
   const stageMetadata = useStageSelector(getStageMetadata);
   const codebook = useSelector(getCodebook);
-  const pairs = useStageSelector(getNodePairs);
+  const directed = isDirectedEdgeType(codebook, createEdge);
+  const pairs = useMemo(
+    () => getCensusSteps(codebook, { createEdge }, nodes),
+    [codebook, createEdge, nodes],
+  );
   const hasPairs = pairs.length > 0;
+  // Whether any prompt from this one on has a step to ask.
+  const laterPromptsHavePairs = stage.prompts
+    .slice(promptIndex)
+    .some((prompt) => getCensusSteps(codebook, prompt, nodes).length > 0);
 
   const edgeVariableDefinition = edgeVariable
     ? codebook.edge?.[createEdge]?.variables?.[edgeVariable]
@@ -221,7 +230,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       findEdge(
         edges,
         { from: pair[0], to: pair[1], type: createEdge },
-        isDirectedEdgeType(codebook, createEdge),
+        directed,
       )?.[entityPrimaryKeyProperty]) ??
     false;
 
@@ -238,7 +247,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   })();
 
   const metadataResponse = pair
-    ? getStageMetadataResponse(stageMetadata, promptIndex, pair)
+    ? getStageMetadataResponse(stageMetadata, promptIndex, pair, directed)
     : { exists: false, value: undefined };
 
   // Scope the answered-state to THIS prompt's edgeVariable. A shared-type edge
@@ -293,9 +302,14 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     if (direction === 'forwards') {
       setIsForwards(true);
 
-      // Nothing to ask about: leave the stage, skipping any further prompts.
-      if (!hasPairs) {
+      // Nothing left to ask about: leave the stage, skipping any further
+      // prompts. A prompt with nothing to ask moves on to the next.
+      if (!laterPromptsHavePairs) {
         return 'FORCE';
+      }
+      if (!hasPairs) {
+        setPairIndex(0);
+        return true;
       }
 
       const isLastPair = pairIndex === pairs.length - 1;
@@ -322,7 +336,11 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         return true;
       }
 
-      setPairIndex(pairs.length - 1);
+      const previousPrompt = stage.prompts[promptIndex - 1];
+      const previousSteps = previousPrompt
+        ? getCensusSteps(codebook, previousPrompt, nodes).length
+        : 0;
+      setPairIndex(Math.max(0, previousSteps - 1));
       return true;
     }
 
@@ -368,7 +386,9 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       }
 
       const existingMetadata = isDyadCensusMetadata(stageMetadata)
-        ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+        ? stageMetadata.filter(
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
+          )
         : [];
 
       dispatch(
@@ -389,7 +409,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         updateStageMetadata({
           currentStep,
           metadata: stageMetadata.filter(
-            (item) => !matchEntry(promptIndex, pair)(item),
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
           ),
         }),
       );
@@ -465,6 +485,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
                   fromNode={fromNode}
                   toNode={toNode}
                   labelId={pairLabelId}
+                  direction={directed ? 'forward' : undefined}
                 />
               </AnimatePresence>
             </motion.div>

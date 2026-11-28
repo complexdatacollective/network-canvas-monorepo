@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -121,5 +122,111 @@ export const MinimalNetwork: Story = {
   render: (args) => <OneToManyDyadCensusWrapper {...args} />,
   args: {
     initialNodeCount: 2,
+  },
+};
+
+function PayloadShell({ build }: { build: () => SyntheticInterview }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const interview = useMemo(build, []);
+  const rawPayload = useMemo(
+    () =>
+      SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),
+    [interview],
+  );
+  return (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell rawPayload={rawPayload} />
+    </div>
+  );
+}
+
+function buildDirected({ severalTypes }: { severalTypes: boolean }) {
+  const si = new SyntheticInterview(7);
+  const person = si.addNodeType({ name: 'Person' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const personName = person.addVariable({ name: 'name', type: 'text' }).id;
+  const placeName = place.addVariable({ name: 'name', type: 'text' }).id;
+  const edge = severalTypes
+    ? si.addEdgeType({
+        name: 'Visits',
+        directed: true,
+        endpointRules: [{ sourceType: person.id, targetType: place.id }],
+      })
+    : si.addEdgeType({ name: 'Looks up to', directed: true });
+
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('OneToManyDyadCensus', {
+    label: 'One-to-Many Dyad Census',
+    subject: {
+      entity: 'node',
+      types: severalTypes ? [person.id, place.id] : [person.id],
+    },
+    behaviours: { removeAfterConsideration: false },
+  });
+  si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
+  si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
+  si.addManualNode(stage.id, person.id, 'carol', { [personName]: 'Carol' });
+  if (severalTypes) {
+    si.addManualNode(stage.id, place.id, 'cafe', { [placeName]: 'Cafe' });
+    si.addManualNode(stage.id, place.id, 'park', { [placeName]: 'Park' });
+  }
+  stage.addPrompt(
+    severalTypes
+      ? {
+          text: 'Which of these places does this person visit?',
+          createEdge: edge.id,
+        }
+      : {
+          text: 'Who looks up to this person?',
+          createEdge: edge.id,
+          focalRole: 'target',
+        },
+  );
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+}
+
+const listed = (canvasElement: HTMLElement) =>
+  within(canvasElement.querySelector<HTMLElement>('#dyad-census-targets')!)
+    .getAllByRole('option')
+    .map((option) => option.getAttribute('aria-label'));
+
+/**
+ * A directed edge type with the focal person as the target: choosing someone
+ * in the list records that they look up to the focal person.
+ */
+export const Directed: Story = {
+  render: () => (
+    <PayloadShell build={() => buildDirected({ severalTypes: false })} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const grace = await canvas.findByRole(
+      'option',
+      { name: 'Grace' },
+      { timeout: 10_000 },
+    );
+    await userEvent.click(grace);
+    await waitFor(() =>
+      expect(canvas.getByRole('option', { name: 'Grace' })).toHaveAttribute(
+        'data-node-selected',
+        'true',
+      ),
+    );
+  },
+};
+
+/**
+ * People and places, where only a person may visit a place: each person is
+ * asked about the places only, and a place is never the focal node.
+ */
+export const SeveralNodeTypes: Story = {
+  render: () => (
+    <PayloadShell build={() => buildDirected({ severalTypes: true })} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('option', { name: 'Cafe' }, { timeout: 10_000 });
+    await expect(listed(canvasElement)).toEqual(['Cafe', 'Park']);
   },
 };

@@ -566,7 +566,7 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
       const writable = !reviewRequested && session.finishedAt === null;
       const readOnly = !writable;
       const lastAvailableStage = getLastAvailableAuthoredStageIndex(
-        protocol.protocol.stages,
+        protocol.protocol,
         session.network,
       );
       const hasNoAvailableAuthoredStage =

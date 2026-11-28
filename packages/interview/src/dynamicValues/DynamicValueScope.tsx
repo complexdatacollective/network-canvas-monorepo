@@ -12,6 +12,8 @@ import { useSelector } from 'react-redux';
 import {
   type Codebook,
   type DynamicValueRole,
+  dynamicValueLabelOnlyRolesAt,
+  getStageNodeTypes,
   type IntrinsicDynamicValue,
   resolveSubjectValue,
   type Stage,
@@ -123,6 +125,11 @@ export function StageDynamicValues({
       conditions: stage.conditions,
       nodeType: subject?.entity === 'node' ? subject.type : undefined,
       connectivity,
+      labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
+        stage,
+        'prompt',
+        getStageNodeTypes(stage).length,
+      ),
       variablesFor: (role) => {
         if (role === 'ego') return codebook?.ego?.variables ?? {};
         if (role === 'edge') return variables.edge;

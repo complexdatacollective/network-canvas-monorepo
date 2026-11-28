@@ -104,6 +104,42 @@ const reverseEdge: NcEdge = {
   [entityAttributesProperty]: {},
 };
 
+const VENUE_TYPE = testTypeId('venue');
+
+// People may visit venues, and nothing else.
+const visitsCodebook = {
+  ...codebook,
+  node: {
+    ...codebook.node,
+    [VENUE_TYPE]: {
+      name: 'Venue',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' },
+      variables: {},
+    },
+  },
+  edge: {
+    [EDGE_TYPE]: {
+      ...codebook.edge[EDGE_TYPE],
+      directed: true,
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: VENUE_TYPE }],
+    },
+  },
+};
+
+const twoTypeStage = {
+  ...onePromptStage,
+  subject: { entity: 'node', types: [NODE_TYPE, VENUE_TYPE] },
+};
+
+const forwardEdge: NcEdge = {
+  [entityPrimaryKeyProperty]: 'e-n1-n2',
+  type: EDGE_TYPE,
+  from: 'n1',
+  to: 'n2',
+  [entityAttributesProperty]: {},
+};
+
 const makeNodes = () => [
   {
     [entityPrimaryKeyProperty]: 'n1',
@@ -122,7 +158,7 @@ function renderInterface(
   edges: NcEdge[] = [],
   skipAnimations = false,
   nodes = makeNodes(),
-  stageCodebook: typeof codebook | typeof directedCodebook = codebook,
+  stageCodebook: object = codebook,
 ) {
   const store = configureStore({
     reducer: { session, protocol, ui },
@@ -390,5 +426,130 @@ describe('DyadCensus interface', () => {
     expect(await runValidation('forwards')).toBe(true);
     // Skips the remaining prompts as well as this one.
     expect(await runNavigation('forwards')).toEqual(['FORCE']);
+  });
+});
+
+describe('DyadCensus with a directed edge type', () => {
+  const directed = (edges: NcEdge[] = []) =>
+    renderInterface(onePromptStage, edges, true, makeNodes(), directedCodebook);
+
+  it('asks each pair in both directions, back to back', async () => {
+    const { waitForFirstPair, runNavigation, yesButton } = directed();
+    await waitForFirstPair();
+    expect(screen.getByText(/^From .+ to .+$/)).toBeTruthy();
+
+    fireEvent.click(yesButton());
+    expect(await runNavigation('forwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(yesButton());
+    // The second direction was the last step.
+    expect(await runNavigation('forwards')).toEqual([true]);
+  });
+
+  it("answering No to the second direction leaves the first direction's edge", async () => {
+    const { store, waitForFirstPair, runNavigation, yesButton, noButton } =
+      directed();
+    await waitForFirstPair();
+
+    fireEvent.click(yesButton());
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(noButton());
+
+    await waitFor(() =>
+      expect(store.getState().session.stageMetadata?.[0]).toContainEqual([
+        0,
+        'n2',
+        'n1',
+        false,
+      ]),
+    );
+    const edges = store.getState().session.network.edges;
+    expect(edges.map(({ from, to }) => [from, to])).toEqual([['n1', 'n2']]);
+    expect(store.getState().session.stageMetadata?.[0]).toContainEqual([
+      0,
+      'n1',
+      'n2',
+      true,
+    ]);
+  });
+
+  it("going back from the second direction shows the first direction's own answer", async () => {
+    const { store, waitForFirstPair, runNavigation, yesButton, noButton } =
+      directed();
+    await waitForFirstPair();
+
+    fireEvent.click(noButton());
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(yesButton());
+
+    expect(await runNavigation('backwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(yesButton().getAttribute('aria-checked')).toBe('false');
+    // Each direction keeps its own record.
+    expect(store.getState().session.stageMetadata?.[0]).toEqual([
+      [0, 'n1', 'n2', false],
+      [0, 'n2', 'n1', true],
+    ]);
+  });
+
+  it('an existing direction shows as answered yes', async () => {
+    const { waitForFirstPair, runNavigation, yesButton, noButton } = directed([
+      forwardEdge,
+    ]);
+    await waitForFirstPair();
+    expect(yesButton().getAttribute('aria-checked')).toBe('true');
+
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    expect(noButton().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('a direction the rules forbid is skipped', async () => {
+    const nodes = [
+      {
+        [entityPrimaryKeyProperty]: 'v1',
+        type: VENUE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'n1',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'n2',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+    ];
+    const { store, waitForFirstPair, runNavigation, noButton } =
+      renderInterface(twoTypeStage, [], true, nodes, visitsCodebook);
+    await waitForFirstPair();
+
+    // Only person to venue is asked: n1 to v1, then n2 to v1, and never a
+    // venue to a person or a person to a person.
+    fireEvent.click(noButton());
+    expect(await runNavigation('forwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(noButton());
+    expect(await runNavigation('forwards')).toEqual([true]);
+    expect(store.getState().session.stageMetadata?.[0]).toEqual([
+      [0, 'n1', 'v1', false],
+      [0, 'n2', 'v1', false],
+    ]);
   });
 });

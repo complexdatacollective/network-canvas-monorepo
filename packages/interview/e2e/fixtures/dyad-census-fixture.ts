@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { DyadCensusMetadataItem } from '@codaco/shared-consts';
 
+import { parsePairLabel } from './pair-label.js';
+
 // `window.__interviewStore` typing comes from Shell.tsx's global augmentation,
 // which is in this program because the e2e tsconfig resolves @codaco/interview
 // to the package source.
@@ -62,6 +64,32 @@ export class DyadCensusFixture {
   async getPairLabels(): Promise<[string, string]> {
     const texts = await this.pairNodes().allTextContents();
     return [texts[0] ?? '', texts[1] ?? ''];
+  }
+
+  /**
+   * The step on screen as its screen-reader label names it, in the order it
+   * asks: for a directed edge type each pair is asked once per direction, so
+   * the two steps of a pair show the same nodes and differ only here.
+   */
+  async getStep(): Promise<[string, string]> {
+    const text = await this.page
+      .locator('span.sr-only')
+      .filter({ hasText: / and |^From .+ to / })
+      .first()
+      .textContent();
+    return parsePairLabel(text?.trim() ?? '');
+  }
+
+  /** Settle-wait for the step on screen to be `expected`, in order. */
+  async waitForStep(expected: [string, string]): Promise<void> {
+    await expect
+      .poll(() => this.getStep(), { timeout: 2000 })
+      .toEqual(expected);
+  }
+
+  /** Whether the pair on screen is drawn with an arrowhead (a directed step). */
+  get arrowhead(): Locator {
+    return this.page.locator('[data-pair-arrowhead]');
   }
 
   getNode(label: string): Locator {

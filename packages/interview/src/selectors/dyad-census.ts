@@ -1,37 +1,40 @@
-import { entityPrimaryKeyProperty } from '@codaco/shared-consts';
+import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
+import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
-import type { RootState } from '../store/store';
-import { getNetworkNodesForType } from './session';
-import { createDeepEqualSelector } from './utils';
+type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
 
-type Pair = [string, string];
+/**
+ * One question a census asks: whether the first node connects to the second.
+ * For a directed edge type the first is the source and the second the target.
+ */
+export type CensusStep = [string, string];
 
-type PairAccumulator = {
-  result: Pair[];
-  pool: string[];
-};
-
-export const getNodePairs: (state: RootState, currentStep: number) => Pair[] =
-  createDeepEqualSelector(getNetworkNodesForType, (nodes) => {
-    const nodeIds = nodes.map((node) => node[entityPrimaryKeyProperty]);
-
-    const pairs = nodeIds.reduce<PairAccumulator>(
-      ({ result, pool }, id) => {
-        const nextPool = pool.filter((alterId) => alterId !== id);
-
-        if (nextPool.length === 0) {
-          return { result, pool: nextPool };
-        }
-
-        const newPairs: Pair[] = nextPool.map((alterId) => [id, alterId]);
-
-        return {
-          result: [...result, ...newPairs],
-          pool: nextPool,
-        };
-      },
-      { pool: nodeIds, result: [] },
-    );
-
-    return pairs.result;
+/**
+ * The steps a census prompt asks about `nodes`: each pair the prompt's edge
+ * type allows, in node order. A directed type asks each pair in both
+ * directions, back to back, and skips a direction its endpoint rules forbid.
+ */
+export const getCensusSteps = (
+  codebook: EdgeRulesCodebook,
+  prompt: { createEdge: string },
+  nodes: readonly NcNode[],
+): CensusStep[] => {
+  const edgeType = prompt.createEdge;
+  const directed = isDirectedEdgeType(codebook, edgeType);
+  const allows = (source: NcNode, target: NcNode) =>
+    edgeTypeAllowsEndpoints(codebook, edgeType, source.type, target.type);
+  const steps: CensusStep[] = [];
+  nodes.forEach((first, firstIndex) => {
+    for (const second of nodes.slice(firstIndex + 1)) {
+      const a = first[entityPrimaryKeyProperty];
+      const b = second[entityPrimaryKeyProperty];
+      if (a === b) continue;
+      if (allows(first, second)) steps.push([a, b]);
+      if (directed && allows(second, first)) steps.push([b, a]);
+    }
   });
+  return steps;
+};

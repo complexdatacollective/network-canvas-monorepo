@@ -864,14 +864,14 @@ const Shell = ({
     }
     return (
       getLastAvailableAuthoredStageIndex(
-        payload.protocol.stages,
+        payload.protocol,
         payload.session.network,
       ) ?? null
     );
   }, [
     currentStep,
     openFinishedAsActive,
-    payload.protocol.stages,
+    payload.protocol,
     payload.session.network,
   ]);
   const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
@@ -931,7 +931,7 @@ const Shell = ({
     }
 
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
-      payload.protocol.stages,
+      payload.protocol,
       payload.session.network,
     );
     const hasAuthoredStage = reviewEnd > 0;
@@ -947,7 +947,7 @@ const Shell = ({
     automaticReentryStep,
     currentStep,
     initialStageOverrideIndex,
-    payload.protocol.stages,
+    payload.protocol,
     payload.session.network,
     reviewMode,
   ]);

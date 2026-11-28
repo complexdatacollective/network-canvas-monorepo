@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useEffectEvent, useId, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { AppMessage } from '@codaco/app-i18n/react';
@@ -27,7 +27,7 @@ import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
-import { getNodePairs } from '../../selectors/dyad-census';
+import { getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
@@ -86,8 +86,16 @@ export default function DyadCensus(props: DyadCensusProps) {
   const edgeColor = useSelector(getEdgeColorForType(createEdge));
   const codebook = useSelector(getCodebook);
   const stageMetadata = useStageSelector(getStageMetadata);
-  const pairs = useStageSelector(getNodePairs);
+  const directed = isDirectedEdgeType(codebook, createEdge);
+  const pairs = useMemo(
+    () => getCensusSteps(codebook, { createEdge }, nodes),
+    [codebook, createEdge, nodes],
+  );
   const hasPairs = pairs.length > 0;
+  // Whether any prompt from this one on has a step to ask.
+  const laterPromptsHavePairs = stage.prompts
+    .slice(promptIndex)
+    .some((prompt) => getCensusSteps(codebook, prompt, nodes).length > 0);
 
   const pair =
     pairIndex >= 0 && pairIndex < pairs.length
@@ -103,11 +111,11 @@ export default function DyadCensus(props: DyadCensusProps) {
       findEdge(
         edges,
         { from: pair[0], to: pair[1], type: createEdge },
-        isDirectedEdgeType(codebook, createEdge),
+        directed,
       )?.[entityPrimaryKeyProperty]) ??
     false;
   const metadataResponse = pair
-    ? getStageMetadataResponse(stageMetadata, promptIndex, pair)
+    ? getStageMetadataResponse(stageMetadata, promptIndex, pair, directed)
     : { exists: false, value: undefined };
 
   // What to DISPLAY reflects the shared graph (the single source of truth): if
@@ -175,9 +183,14 @@ export default function DyadCensus(props: DyadCensusProps) {
     if (direction === 'forwards') {
       setIsForwards(true);
 
-      // Nothing to ask about: leave the stage, skipping any further prompts.
-      if (!hasPairs) {
+      // Nothing left to ask about: leave the stage, skipping any further
+      // prompts. A prompt with nothing to ask moves on to the next.
+      if (!laterPromptsHavePairs) {
         return 'FORCE';
+      }
+      if (!hasPairs) {
+        setPairIndex(0);
+        return true;
       }
 
       const isLastPair = pairIndex === pairs.length - 1;
@@ -204,7 +217,11 @@ export default function DyadCensus(props: DyadCensusProps) {
         return true;
       }
 
-      setPairIndex(pairs.length - 1);
+      const previousPrompt = stage.prompts[promptIndex - 1];
+      const previousSteps = previousPrompt
+        ? getCensusSteps(codebook, previousPrompt, nodes).length
+        : 0;
+      setPairIndex(Math.max(0, previousSteps - 1));
       return true;
     }
 
@@ -261,7 +278,9 @@ export default function DyadCensus(props: DyadCensusProps) {
       // Record a per-prompt positive answer so this prompt is independently
       // answered, symmetric with the 'No' path below.
       const existingMetadata = isDyadCensusMetadata(stageMetadata)
-        ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+        ? stageMetadata.filter(
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
+          )
         : [];
 
       const entry: DyadCensusMetadataItem = [
@@ -285,7 +304,9 @@ export default function DyadCensus(props: DyadCensusProps) {
     }
 
     const existingMetadata = isDyadCensusMetadata(stageMetadata)
-      ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+      ? stageMetadata.filter(
+          (item) => !matchEntry(promptIndex, pair, directed)(item),
+        )
       : [];
 
     const entry: DyadCensusMetadataItem = [
@@ -349,6 +370,7 @@ export default function DyadCensus(props: DyadCensusProps) {
                   hasEdge={displayedEdge}
                   animateForwards={isForwards}
                   labelId={pairLabelId}
+                  direction={directed ? 'forward' : undefined}
                 />
               </AnimatePresence>
             </motion.div>

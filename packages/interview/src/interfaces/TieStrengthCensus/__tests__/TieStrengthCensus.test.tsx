@@ -473,3 +473,126 @@ describe('TieStrengthCensus dynamic values', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('DynamicValueScope', () => {
+  it('census roles give labels only on a two-type stage', async () => {
+    const PET = testTypeId('pet');
+    const PET_NAME = testVariableId('pet name');
+    const [first, second] = makeNodes();
+    const attribute = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'dyadSource',
+      variableId: NAME_VAR,
+    });
+    const firstLabel = dynamicValueNameFor({
+      kind: 'label',
+      role: 'dyadSource',
+    });
+    const secondLabel = dynamicValueNameFor({
+      kind: 'label',
+      role: 'dyadTarget',
+    });
+    renderInterface(
+      [],
+      {
+        ...codebook,
+        node: {
+          ...codebook.node,
+          [PET]: {
+            name: 'Pet',
+            color: 'node-color-seq-2',
+            shape: { default: 'square' },
+            variables: { [PET_NAME]: { name: 'name', type: 'text' } },
+          },
+        },
+      },
+      false,
+      {
+        stage: {
+          ...stage,
+          subject: { entity: 'node', types: [NODE_TYPE, PET] },
+          prompts: stage.prompts.map((prompt) => ({
+            ...prompt,
+            negativeLabel: {
+              en: `{${attribute}, select, missing {Only {${firstLabel}} and {${secondLabel}}} other {{${attribute}}}}`,
+            },
+          })),
+        },
+        nodes: [
+          { ...first!, [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
+          {
+            ...second!,
+            type: PET,
+            [entityAttributesProperty]: { [PET_NAME]: 'Rex' },
+          },
+        ],
+      },
+    );
+
+    expect(
+      await screen.findByRole('option', { name: 'Only Ada and Rex' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('TieStrengthCensus with a directed edge type', () => {
+  const directedCodebook = makeCodebook(undefined, true);
+  const edge = (from: string, to: string, strength: number): NcEdge => ({
+    [entityPrimaryKeyProperty]: `e-${from}-${to}`,
+    type: EDGE_TYPE,
+    from,
+    to,
+    [entityAttributesProperty]: { [EDGE_VAR]: strength },
+  });
+  const strengths = (edges: NcEdge[]) =>
+    edges.map((each) => [
+      each.from,
+      each.to,
+      each[entityAttributesProperty][EDGE_VAR],
+    ]);
+
+  it('each direction keeps its own strength', async () => {
+    const { store, waitForFirstPair } = renderInterface(
+      [edge('n2', 'n1', 1)],
+      directedCodebook,
+    );
+    await waitForFirstPair();
+    // The first step asks from n1 to n2, which has no strength yet.
+    for (const option of screen.getAllByRole('option')) {
+      expect(option.getAttribute('aria-selected')).not.toBe('true');
+    }
+
+    fireEvent.click(screen.getByRole('option', { name: 'Strong' }));
+    await waitFor(() =>
+      expect(store.getState().session.network.edges).toHaveLength(2),
+    );
+    expect(strengths(store.getState().session.network.edges)).toEqual([
+      ['n2', 'n1', 1],
+      ['n1', 'n2', 2],
+    ]);
+  });
+
+  it('No tie removes only the asked direction', async () => {
+    const { store, waitForFirstPair } = renderInterface(
+      [edge('n1', 'n2', 2), edge('n2', 'n1', 1)],
+      directedCodebook,
+    );
+    await waitForFirstPair();
+    expect(
+      screen
+        .getByRole('option', { name: 'Strong' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+
+    fireEvent.click(screen.getByRole('option', { name: 'No tie' }));
+    await waitFor(() =>
+      expect(store.getState().session.network.edges).toHaveLength(1),
+    );
+    expect(strengths(store.getState().session.network.edges)).toEqual([
+      ['n2', 'n1', 1],
+    ]);
+    expect(store.getState().session.stageMetadata?.[0]).toEqual([
+      [0, 'n1', 'n2', false],
+    ]);
+  });
+});

@@ -240,7 +240,20 @@ export function useStepOrder<T extends NcNode>(
 ): T[] | undefined {
   const { sort, settling } = useSorter(nodes, sortRules);
   const sorted = useMemo(() => sort(nodes), [sort, nodes]);
+  return useKeptOrder(nodes, sorted, settling, pass);
+}
 
+/**
+ * `sorted` as it stood when `pass` began, as `useStepOrder` keeps it, with
+ * nodes that arrive later added at the end. `undefined` while `settling`
+ * before the pass has an order.
+ */
+export function useKeptOrder<T extends NcNode>(
+  nodes: T[],
+  sorted: readonly T[],
+  settling: boolean,
+  pass: number,
+): T[] | undefined {
   const [orders, setOrders] = useState<ReadonlyMap<number, readonly string[]>>(
     () => new Map(),
   );

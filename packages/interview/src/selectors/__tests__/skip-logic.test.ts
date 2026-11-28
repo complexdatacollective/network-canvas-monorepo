@@ -16,6 +16,7 @@ import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import {
   buildStageAvailabilityMap,
   getLastAvailableAuthoredStageIndex,
+  type RoutableProtocol,
   resolveRecoveryStep,
 } from '../skip-logic';
 
@@ -47,10 +48,22 @@ const stage = (id: string, skipLogic?: SkipLogic) => ({
 
 const finishStage = () => ({ id: 'finish', type: 'FinishSession' });
 
+const availabilityOf = (
+  stages: RoutableProtocol['stages'],
+  on: NcNetwork,
+  codebook: RoutableProtocol['codebook'] = {},
+) => buildStageAvailabilityMap({ stages, codebook }, on);
+
+const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
+  getLastAvailableAuthoredStageIndex({ stages, codebook: {} }, on);
+
+// A census asks its prompts about this edge type.
+const censusPrompts = [{ id: 'census-prompt', createEdge: FRIEND }];
+
 describe('buildStageAvailabilityMap', () => {
   it('does not activate a destination while its owning stage remains visible', () => {
     const destination = { type: 'stage' as const, stageId: 's3' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', {
@@ -75,7 +88,7 @@ describe('buildStageAvailabilityMap', () => {
   });
 
   it('preserves legacy one-screen skip behavior without a destination', () => {
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [stage('s0'), stage('s1', alwaysSkipped()), stage('s2'), finishStage()],
       network,
     );
@@ -90,7 +103,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('marks the screens before a stage destination as bypassed', () => {
     const destination = { type: 'stage' as const, stageId: 's4' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', alwaysSkipped(destination)),
@@ -116,7 +129,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('maps a finish destination to the finish stage', () => {
     const destination = { type: 'finish' as const };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(destination)),
         stage('s1'),
@@ -137,7 +150,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('does not activate skip rules on screens bypassed by an earlier jump', () => {
     const firstDestination = { type: 'stage' as const, stageId: 's3' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(firstDestination)),
         stage('s1', alwaysSkipped({ type: 'finish' })),
@@ -162,7 +175,7 @@ describe('buildStageAvailabilityMap', () => {
   it('evaluates a hidden destination and continues along its route', () => {
     const firstDestination = { type: 'stage' as const, stageId: 's2' };
     const chainedDestination = { type: 'stage' as const, stageId: 's4' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(firstDestination)),
         stage('s1'),
@@ -191,7 +204,7 @@ describe('buildStageAvailabilityMap', () => {
   });
 
   it('ignores invalid non-forward destinations defensively', () => {
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', alwaysSkipped({ type: 'stage', stageId: 'missing-stage' })),
@@ -232,13 +245,13 @@ describe('buildStageAvailabilityMap', () => {
     });
 
     expect(
-      buildStageAvailabilityMap(stages, {
+      availabilityOf(stages, {
         ...network,
         nodes: [person({ [CLOSE]: { x: 0.25, y: 0.75 } })],
       })[1],
     ).toEqual({ kind: 'available' });
     expect(
-      buildStageAvailabilityMap(stages, {
+      availabilityOf(stages, {
         ...network,
         nodes: [person({})],
       })[1]?.kind,
@@ -267,6 +280,7 @@ describe('buildStageAvailabilityMap', () => {
       id,
       type,
       subject: personSubject,
+      prompts: censusPrompts,
     });
     const friendSubject: StageSubject = { entity: 'edge', type: FRIEND };
     const edgeForm = (id: string) => ({
@@ -275,10 +289,11 @@ describe('buildStageAvailabilityMap', () => {
       subject: friendSubject,
     });
     const kinds = (
-      stages: Parameters<typeof buildStageAvailabilityMap>[0],
+      stages: RoutableProtocol['stages'],
       on: NcNetwork,
+      codebook: RoutableProtocol['codebook'] = {},
     ) =>
-      Object.values(buildStageAvailabilityMap(stages, on)).map(
+      Object.values(availabilityOf(stages, on, codebook)).map(
         (availability) => availability.kind,
       );
 
@@ -326,6 +341,7 @@ describe('buildStageAvailabilityMap', () => {
         id,
         type,
         subject: peopleAndPets,
+        prompts: censusPrompts,
       });
 
       it('keeps a form whose only nodes are of its second type', () => {
@@ -382,6 +398,34 @@ describe('buildStageAvailabilityMap', () => {
             ]),
           ),
         ).toEqual(['available', 'available']);
+      });
+
+      it('a census whose rules allow no pair is skipped', () => {
+        const ownsPet = {
+          edge: {
+            [FRIEND]: {
+              directed: true as const,
+              endpointRules: [{ sourceType: PERSON, targetType: PET }],
+            },
+          },
+        };
+        const stages = [
+          severalTypeStage('dyads', 'DyadCensus'),
+          severalTypeStage('strength', 'TieStrengthCensus'),
+          severalTypeStage('focal', 'OneToManyDyadCensus'),
+          finishStage(),
+        ];
+
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')]), ownsPet),
+        ).toEqual(['empty', 'empty', 'empty', 'available']);
+        expect(
+          kinds(
+            stages,
+            withEntities([node('rex', PET), node('alex')]),
+            ownsPet,
+          ),
+        ).toEqual(['available', 'available', 'available', 'available']);
       });
     });
 
@@ -597,7 +641,7 @@ describe('buildStageAvailabilityMap', () => {
 describe('getLastAvailableAuthoredStageIndex', () => {
   it('returns the final authored stage on a route without skips', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [stage('s0'), stage('s1'), stage('s2'), finishStage()],
         network,
       ),
@@ -606,7 +650,7 @@ describe('getLastAvailableAuthoredStageIndex', () => {
 
   it('returns the last active stage before a targeted jump to finish', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [
           stage('s0'),
           stage('s1', alwaysSkipped({ type: 'finish' })),
@@ -621,7 +665,7 @@ describe('getLastAvailableAuthoredStageIndex', () => {
 
   it('returns undefined when the active route has no authored stage', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [
           stage('s0', alwaysSkipped({ type: 'finish' })),
           stage('s1'),

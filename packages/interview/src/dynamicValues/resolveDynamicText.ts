@@ -64,6 +64,11 @@ export type DynamicValueSources = Readonly<{
   variablesFor: (
     role: DynamicValueRole,
   ) => Readonly<Record<string, Variable>> | undefined;
+  /**
+   * The roles whose node text shows only by its label, so their attributes
+   * read as missing: a census pair's nodes on a stage of several node types.
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
 }>;
 
 /**
@@ -136,6 +141,7 @@ const resolveDynamicValue = (
   }
   // An entity's attributes can be keyed by a roster column's heading as well
   // as by variable ids, so only an own value counts.
+  if (sources.labelOnlyRoles?.has(parsed.role) === true) return MISSING;
   const attributes = sources.attributes[parsed.role];
   const value =
     attributes === undefined

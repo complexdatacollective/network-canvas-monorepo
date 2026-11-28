@@ -18,8 +18,9 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { getStages } from '../store/modules/protocol';
+import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getCensusSteps } from './dyad-census';
 import { getNetwork, getStageIndex } from './session';
 
 type RoutableStage = {
@@ -30,7 +31,22 @@ type RoutableStage = {
   filter?: Filter;
   behaviours?: object;
   presets?: readonly { layout?: string; filter?: Filter }[];
+  prompts?: readonly object[];
 };
+
+type CensusCodebook = Parameters<typeof getCensusSteps>[0];
+
+/** The parts of a protocol that decide which stages are on the route. */
+export type RoutableProtocol = {
+  stages: readonly RoutableStage[];
+  codebook: CensusCodebook;
+};
+
+const CENSUS_STAGE_TYPES = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
 
 export type AvailableStage = {
   kind: 'available';
@@ -132,7 +148,26 @@ const narrativeSubjectsShown = (
  * that lets the participant draw still has something to do on an empty
  * canvas.
  */
-const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
+// Whether any prompt of a census can ask about a pair of `nodes`: its edge
+// type's endpoint rules may allow no pair of the types the network holds.
+const censusHasAStep = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  nodes: readonly NcNode[],
+): boolean =>
+  (stage.prompts ?? []).some(
+    (prompt) =>
+      'createEdge' in prompt &&
+      typeof prompt.createEdge === 'string' &&
+      getCensusSteps(codebook, { createEdge: prompt.createEdge }, nodes)
+        .length > 0,
+  );
+
+const hasNothingToAsk = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  network: NcNetwork,
+): boolean => {
   const needed = stage.type ? SUBJECTS_NEEDED[stage.type] : undefined;
   const subject = stage.subject;
   if (needed === undefined || !subject || subject.entity === 'ego') {
@@ -154,6 +189,12 @@ const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
   }
 
   const visible = stage.filter ? networkFilter(stage.filter)(network) : network;
+  if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
+    const shown = visible.nodes.filter((node) =>
+      subjectTypes.includes(node.type),
+    );
+    return !censusHasAStep(stage, codebook, shown);
+  }
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;
   let count = 0;
@@ -177,7 +218,7 @@ const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
  * from the stage after it is not sent forward again.
  */
 export const buildStageAvailabilityMap = (
-  stages: readonly RoutableStage[],
+  { stages, codebook }: RoutableProtocol,
   network: NcNetwork,
 ): Record<number, StageAvailability> => {
   const availability = Object.fromEntries(
@@ -191,7 +232,8 @@ export const buildStageAvailabilityMap = (
     const stage = stages[stageIndex];
     if (!stage) continue;
     if (!stage.skipLogic || !isStageSkipped(stage.skipLogic, network)) {
-      if (hasNothingToAsk(stage, network)) availability[stageIndex] = EMPTY;
+      if (hasNothingToAsk(stage, codebook, network))
+        availability[stageIndex] = EMPTY;
       continue;
     }
 
@@ -243,10 +285,11 @@ export const buildStageAvailabilityMap = (
  * do. Returns undefined when the active route reaches no other stage.
  */
 export const getLastAvailableAuthoredStageIndex = (
-  stages: readonly RoutableStage[],
+  protocol: RoutableProtocol,
   network: NcNetwork,
 ): number | undefined => {
-  const availability = buildStageAvailabilityMap(stages, network);
+  const { stages } = protocol;
+  const availability = buildStageAvailabilityMap(protocol, network);
 
   for (let index = stages.length - 1; index >= 0; index -= 1) {
     if (stages[index]?.type === 'FinishSession') continue;
@@ -258,8 +301,10 @@ export const getLastAvailableAuthoredStageIndex = (
 
 export const getStageAvailabilityMap = createSelector(
   getStages,
+  getCodebook,
   getNetwork,
-  buildStageAvailabilityMap,
+  (stages, codebook, network) =>
+    buildStageAvailabilityMap({ stages, codebook }, network),
 );
 
 /**
