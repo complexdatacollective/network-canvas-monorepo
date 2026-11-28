@@ -131,7 +131,7 @@ type LocaleSetup = {
 
 function renderInterface(
   edges: NcEdge[] = [],
-  codebookOverride: ReturnType<typeof makeCodebook> = codebook,
+  codebookOverride: Record<string, unknown> = codebook,
   skipAnimations = false,
   {
     localization = ENGLISH_ONLY,
