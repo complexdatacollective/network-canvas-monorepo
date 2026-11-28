@@ -25,12 +25,13 @@ import {
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
+import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { stageFieldsOf } from '../stageDocument.ts';
 import {
   useProtocolContext,
   useProtocolReading,
 } from '../state/protocolContext.ts';
-import { conditionIdsNamedBy } from './conditionText.ts';
+import { type ConditionSubject, conditionIdsNamedBy } from './conditionText.ts';
 import { dynamicValueNamesUsedIn } from './dynamicValueCatalog.ts';
 
 /** Where a stage's conditions live in the stage document. */
@@ -47,23 +48,25 @@ export type DynamicValueConditions = Readonly<{
   set: (conditions: Readonly<Record<string, unknown>>) => void;
   codebook: Readonly<Codebook> | undefined;
   /**
-   * The node or edge type every entity the text is shown with is of, or
-   * undefined where it is shown with none (rules are then about the
-   * participant alone).
+   * The node or edge type every entity the text is shown with is of, the
+   * node types it can be of on a stage that shows several, or undefined
+   * where it is shown with none (rules are then about the participant alone).
    */
-  subject: Readonly<{ entity: 'node' | 'edge'; type: string }> | undefined;
+  subject: ConditionSubject;
   /** Whether a rule may compare one of the participant's attributes. */
   allowEgoRules: boolean;
 }>;
 
-const subjectOf = (
-  value: unknown,
-): DynamicValueConditions['subject'] | undefined => {
+const subjectOf = (value: unknown): ConditionSubject => {
   const subject = resolveSubjectValue(value);
-  return subject !== undefined &&
-    subject.entity !== 'ego' &&
-    subject.type !== ''
-    ? subject
+  if (subject !== undefined) {
+    return subject.entity !== 'ego' && subject.type !== ''
+      ? subject
+      : undefined;
+  }
+  const types = draftSubjectNodeTypes(value);
+  return types !== undefined && types.length > 1
+    ? { entity: 'node', types }
     : undefined;
 };
 

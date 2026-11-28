@@ -14,6 +14,7 @@ import DyadCensusPromptsSection from '../DyadCensusPromptsSection.tsx';
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 
 /** The id the fixture gives its one prompt, read from the fixture itself. */
 const fixturePromptId = (): unknown => {
@@ -298,5 +299,32 @@ describe('a prompt whose connection type is no longer in the codebook', () => {
     // Still open on the choice that has to be repaired, rather than closed over
     // a stage the save will refuse later.
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('EdgeTypeSection', () => {
+  it('hides edge types with no eligible pair', async () => {
+    const harness = renderStageEditor(openSection());
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          directed: true,
+          endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: PERSON }],
+        },
+      },
+    });
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+
+    expect(
+      await screen.findByRole('radio', { name: 'family_edge' }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('radio', { name: 'knows' })).toBeNull(),
+    );
   });
 });

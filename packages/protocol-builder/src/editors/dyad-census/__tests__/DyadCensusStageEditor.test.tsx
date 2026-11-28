@@ -184,7 +184,7 @@ describe('creating a dyad census stage', () => {
     const harness = renderStageEditor(createFixture());
 
     await waitFor(() => expect(stageNameInput()).toHaveValue('Dyad Census #2'));
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );

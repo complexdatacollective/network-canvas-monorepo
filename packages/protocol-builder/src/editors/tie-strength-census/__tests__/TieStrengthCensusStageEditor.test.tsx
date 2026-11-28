@@ -65,7 +65,7 @@ describe('creating a tie-strength census stage', () => {
     await waitFor(() =>
       expect(stageNameInput()).toHaveValue('Tie-Strength Census #2'),
     );
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
 
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),

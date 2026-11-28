@@ -33,6 +33,7 @@ export default function RemoveAfterConsiderationSection() {
         name={FIELD}
         component={BooleanField}
         label={intl.formatMessage(messages.fieldLabel)}
+        hint={intl.formatMessage(messages.directedHint)}
         required={REQUIRED}
         options={[
           { value: true, label: intl.formatMessage(messages.removeLabel) },

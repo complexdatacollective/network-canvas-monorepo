@@ -603,9 +603,49 @@
     "defaultMessage": "Order focal nodes before they are presented for evaluation.",
     "description": "Description of the group holding the rules that order the people the participant is asked about, one at a time."
   },
+  "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderHint": {
+    "defaultMessage": "The nodes that the participant selects from are listed by type in this order, and the nodes of each type are sorted by the rules for that type.",
+    "description": "Guidance under the reorderable list of node types that sets the order of the nodes in the bin, in the One-to-Many Dyad Census prompt dialog."
+  },
+  "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderLabel": {
+    "defaultMessage": "Order of node types in the bin",
+    "description": "Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The nodes that the participant selects from are listed by type in this order."
+  },
+  "protocolBuilder.censusPrompts.oneToManyBinOrderTitleForType": {
+    "defaultMessage": "Bin order for {nodeType}",
+    "description": "Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the nodes of one type that the participant selects from. {nodeType} is the name that the researcher gave that type, such as \"Person\" or \"Place\"."
+  },
+  "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderHint": {
+    "defaultMessage": "Focal nodes are presented by type in this order, and the nodes of each type are sorted by the rules for that type.",
+    "description": "Guidance under the reorderable list of node types that sets the order in which focal nodes are presented, in the One-to-Many Dyad Census prompt dialog."
+  },
+  "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderLabel": {
+    "defaultMessage": "Order of node types for focal nodes",
+    "description": "Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. Focal nodes of the first type in the list are presented first, then those of the next type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyBucketOrderTitleForType": {
+    "defaultMessage": "Bucket order for {nodeType}",
+    "description": "Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the focal nodes of one type before they are presented. {nodeType} is the name that the researcher gave that type, such as \"Person\" or \"Place\"."
+  },
   "protocolBuilder.censusPrompts.oneToManyChoiceOrderDescription": {
     "defaultMessage": "Order target nodes after they are placed in the bin.",
     "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalRoleHint": {
+    "defaultMessage": "This edge type is directed. Choose whether the focal node is the source or the target of each edge that the participant creates.",
+    "description": "Guidance under the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt. The focal node is the node that the participant is asked about at that moment."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalRoleLabel": {
+    "defaultMessage": "Direction of each edge",
+    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. It decides whether each edge that the participant creates points from the focal node or to it."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalRoleSource": {
+    "defaultMessage": "From the focal node to each selected node",
+    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from the focal node to a node that the participant selects."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalRoleTarget": {
+    "defaultMessage": "From each selected node to the focal node",
+    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from a node that the participant selects to the focal node."
   },
   "protocolBuilder.censusPrompts.oneToManyGuidance": {
     "defaultMessage": "The participant sees one node alongside the other nodes and selects each of the others that the question applies to, so write the question about that one node and the other nodes as a group rather than about a single pair. To show that node’s label in the question, insert “Node label” with the syringe button in the toolbar.",
@@ -6446,6 +6486,10 @@
   "protocolBuilder.removeAfterConsideration.description": {
     "defaultMessage": "Choose whether a focal node remains available after it has been considered.",
     "description": "Description of the section named above."
+  },
+  "protocolBuilder.removeAfterConsideration.directedHint": {
+    "defaultMessage": "This choice applies only to prompts whose edge type is undirected. A prompt whose edge type is directed lists every node that the edge type allows on every turn.",
+    "description": "Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction."
   },
   "protocolBuilder.removeAfterConsideration.fieldLabel": {
     "defaultMessage": "Removal behavior",

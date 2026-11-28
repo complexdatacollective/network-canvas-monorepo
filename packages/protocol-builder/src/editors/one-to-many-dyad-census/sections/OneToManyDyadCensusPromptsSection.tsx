@@ -3,8 +3,12 @@ import { useCallback, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import Field from '@codaco/fresco-ui/form/Field/Field';
+import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 
+import NodeTypeOrderField from '../../../fields/NodeTypeOrderField.tsx';
 import {
   PromptTextField,
   PromptTextPreview,
@@ -16,9 +20,19 @@ import type {
   RowValues,
 } from '../../../form/rowDialog.tsx';
 import { variablesForSubject } from '../../../protocol-context.ts';
+import {
+  asIdList,
+  useStableIdList,
+} from '../../../sections/canvas/rowValues.ts';
 import SortOrderRows from '../../../sections/prompts/SortOrderRows.tsx';
+import {
+  collapseTypedSortRules,
+  expandTypedSortRules,
+  nodeTypeOrderToSave,
+  typedSortFieldName,
+} from '../../../sections/prompts/typedSortRules.ts';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
-import { useStageSubject } from '../../../sections/useStageSubject.ts';
+import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import EdgeTypeSection, {
@@ -66,7 +80,79 @@ const messages = defineMessages({
     description:
       'Description of the group holding the rules that order the people the participant picks from for whoever they were asked about.',
   },
+  bucketOrderTitleForType: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBucketOrderTitleForType',
+    defaultMessage: 'Bucket order for {nodeType}',
+    description:
+      'Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the focal nodes of one type before they are presented. {nodeType} is the name that the researcher gave that type, such as "Person" or "Place".',
+  },
+  binOrderTitleForType: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBinOrderTitleForType',
+    defaultMessage: 'Bin order for {nodeType}',
+    description:
+      'Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the nodes of one type that the participant selects from. {nodeType} is the name that the researcher gave that type, such as "Person" or "Place".',
+  },
+  bucketNodeTypeOrderLabel: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderLabel',
+    defaultMessage: 'Order of node types for focal nodes',
+    description:
+      'Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. Focal nodes of the first type in the list are presented first, then those of the next type.',
+  },
+  bucketNodeTypeOrderHint: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderHint',
+    defaultMessage:
+      'Focal nodes are presented by type in this order, and the nodes of each type are sorted by the rules for that type.',
+    description:
+      'Guidance under the reorderable list of node types that sets the order in which focal nodes are presented, in the One-to-Many Dyad Census prompt dialog.',
+  },
+  binNodeTypeOrderLabel: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderLabel',
+    defaultMessage: 'Order of node types in the bin',
+    description:
+      'Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The nodes that the participant selects from are listed by type in this order.',
+  },
+  binNodeTypeOrderHint: {
+    id: 'protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderHint',
+    defaultMessage:
+      'The nodes that the participant selects from are listed by type in this order, and the nodes of each type are sorted by the rules for that type.',
+    description:
+      'Guidance under the reorderable list of node types that sets the order of the nodes in the bin, in the One-to-Many Dyad Census prompt dialog.',
+  },
+  focalRoleLabel: {
+    id: 'protocolBuilder.censusPrompts.oneToManyFocalRoleLabel',
+    defaultMessage: 'Direction of each edge',
+    description:
+      'Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. It decides whether each edge that the participant creates points from the focal node or to it.',
+  },
+  focalRoleHint: {
+    id: 'protocolBuilder.censusPrompts.oneToManyFocalRoleHint',
+    defaultMessage:
+      'This edge type is directed. Choose whether the focal node is the source or the target of each edge that the participant creates.',
+    description:
+      'Guidance under the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt. The focal node is the node that the participant is asked about at that moment.',
+  },
+  focalRoleSource: {
+    id: 'protocolBuilder.censusPrompts.oneToManyFocalRoleSource',
+    defaultMessage: 'From the focal node to each selected node',
+    description:
+      'One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from the focal node to a node that the participant selects.',
+  },
+  focalRoleTarget: {
+    id: 'protocolBuilder.censusPrompts.oneToManyFocalRoleTarget',
+    defaultMessage: 'From each selected node to the focal node',
+    description:
+      'One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from a node that the participant selects to the focal node.',
+  },
 });
+
+const FOCAL_ROLE_FIELD = 'focalRole';
+const BUCKET_NODE_TYPE_ORDER_FIELD = 'bucketNodeTypeOrder';
+const BIN_NODE_TYPE_ORDER_FIELD = 'binNodeTypeOrder';
+
+type NodeTypeChoice = { id: string; label: string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function OneToManyGuidance() {
   const intl = useAppIntl();
@@ -79,57 +165,144 @@ function OneToManyGuidance() {
   );
 }
 
+type OrderKey = 'bucketSortOrder' | 'binSortOrder';
+
+type TypeSortRowsProps = Readonly<{
+  item: RowEditorProps['item'];
+  orderKey: OrderKey;
+  index: number;
+  nodeType: NodeTypeChoice | undefined;
+  several: boolean;
+  disabled: boolean;
+}>;
+
+/**
+ * The rules of one of the two orders for the nodes of one of the stage's node
+ * types. A sort rule READS an attribute rather than writing it, so it sits
+ * outside the writer-exclusivity rule entirely: every attribute of the type is
+ * offered, including ones that a form elsewhere collects.
+ *
+ * `properties` is `undefined` until the stage has a node type, which
+ * `SortOrderRows` reads as "this family does not know its properties yet".
+ */
+function TypeSortRows({
+  item,
+  orderKey,
+  index,
+  nodeType,
+  several,
+  disabled,
+}: TypeSortRowsProps) {
+  const intl = useAppIntl();
+  const protocolContext = useProtocolContext();
+  const name = typedSortFieldName(orderKey, index);
+  const properties = useMemo<readonly SortableProperty[] | undefined>(
+    () =>
+      nodeType === undefined
+        ? undefined
+        : Object.entries(
+            variablesForSubject(protocolContext, {
+              entity: 'node',
+              type: nodeType.id,
+            }),
+          ).map(([value, variable]) => ({ value, label: variable.name })),
+    [nodeType, protocolContext],
+  );
+  const bucket = orderKey === 'bucketSortOrder';
+  const title =
+    several && nodeType !== undefined
+      ? intl.formatMessage(
+          bucket
+            ? messages.bucketOrderTitleForType
+            : messages.binOrderTitleForType,
+          { nodeType: nodeType.label },
+        )
+      : intl.formatMessage(
+          bucket ? binMessages.bucketOrderTitle : binMessages.binOrderTitle,
+        );
+
+  return (
+    <SortOrderRows
+      name={name}
+      title={title}
+      description={intl.formatMessage(
+        bucket
+          ? messages.askedOrderDescription
+          : messages.choiceOrderDescription,
+      )}
+      label={intl.formatMessage(
+        bucket ? binMessages.bucketOrderLabel : binMessages.binOrderLabel,
+      )}
+      hint={intl.formatMessage(
+        bucket
+          ? censusMessages.sortRulesAddedHint
+          : binMessages.sortRulesDroppedHint,
+      )}
+      addButtonLabel={intl.formatMessage(
+        bucket ? binMessages.bucketOrderAddLabel : binMessages.binOrderAddLabel,
+      )}
+      emptyStateMessage={intl.formatMessage(
+        bucket
+          ? binMessages.bucketOrderEmptyState
+          : binMessages.binOrderEmptyState,
+      )}
+      properties={properties}
+      disabled={disabled}
+      committedRules={item[name]}
+    />
+  );
+}
+
 /**
  * One One-to-Many Dyad Census question: what to ask, what an affirmative
- * answer creates, and the two orders the people are met in.
+ * answer creates, which way that edge points when its type is directed, and
+ * the two orders the nodes are met in.
  *
- * Both orders are the STAGE subject's, not the connection's: they order the
- * people, and it is people the participant is handed one at a time and chooses
- * between. A sort rule READS an attribute rather than writing it, so it sits
- * outside the writer-exclusivity rule entirely — every attribute of the type
- * is offered, including ones a form elsewhere collects.
+ * Both orders are about the stage's node types, not the edge type: they order
+ * the nodes that the participant is asked about one at a time and the nodes
+ * that they choose between. On a stage that shows several node types each
+ * type has its own rules, and the order the types are listed in is set too.
  */
 function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
-  /*
-    The entity comes from the schema rather than from the draft: this
-    interface's subject is a node subject, so only the TYPE is read from what
-    the stage holds. A draft whose stored subject says `edge` — which a tolerant
-    import or a half-written stage can hold — would otherwise send this
-    family's sort rules at the edge codebook, about an interface the schema and
-    the subject section both treat as node-based.
-  */
-  const subject = useStageSubject('node');
+  const nodeTypeIds = useStageNodeTypes();
   const { createEdge } = useFormValue([CREATE_EDGE_FIELD] as const);
   const chosenEdge = typeof createEdge === 'string' && createEdge !== '';
+  const directed =
+    chosenEdge && isDirectedEdgeType(protocolContext.codebook, createEdge);
 
-  /**
-   * Everything the rules may sort by.
-   *
-   * `undefined` says the family does not know yet — a stage that has not been
-   * told which people it works with — and nothing is judged against it. An
-   * EMPTY list is the other answer: a type whose attributes have all been
-   * deleted, where every rule the prompt holds is certainly dangling and has
-   * to be shown and refused as such. See `SortOrderRows.properties`.
-   */
-  const sortableProperties = useMemo<readonly SortableProperty[] | undefined>(
+  const nodeTypes = useMemo<NodeTypeChoice[]>(
     () =>
-      subject === undefined
-        ? undefined
-        : Object.entries(variablesForSubject(protocolContext, subject)).map(
-            ([value, variable]) => ({
-              value,
-              label: variable.name,
-            }),
-          ),
-    [protocolContext, subject],
+      nodeTypeIds.map((id) => ({
+        id,
+        label: protocolContext.codebook.node?.[id]?.name ?? id,
+      })),
+    [nodeTypeIds, protocolContext],
+  );
+  const several = nodeTypes.length > 1;
+  // A stage with no node type yet still shows one sort group for each order,
+  // which waits for it.
+  const perType: (NodeTypeChoice | undefined)[] =
+    nodeTypes.length === 0 ? [undefined] : nodeTypes;
+  const committedBucketTypeOrder = useStableIdList(
+    asIdList(item[BUCKET_NODE_TYPE_ORDER_FIELD]),
+  );
+  const committedBinTypeOrder = useStableIdList(
+    asIdList(item[BIN_NODE_TYPE_ORDER_FIELD]),
+  );
+  const focalRoleOptions = useMemo(
+    () => [
+      { value: 'source', label: intl.formatMessage(messages.focalRoleSource) },
+      { value: 'target', label: intl.formatMessage(messages.focalRoleTarget) },
+    ],
+    [intl],
   );
 
   return (
     <>
       {/*
-        The connection type sits INSIDE the prompt group, as Architect's does:
+        The edge type sits INSIDE the prompt group, as Architect's does:
         the group's own description is what says a selection creates one.
       */}
       <PromptTextField
@@ -145,42 +318,67 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
             censusMessages.affirmativeRequired,
           )}
         />
+        {directed && (
+          <Field<typeof RadioGroupField>
+            name={FOCAL_ROLE_FIELD}
+            label={intl.formatMessage(messages.focalRoleLabel)}
+            hint={intl.formatMessage(messages.focalRoleHint)}
+            component={RadioGroupField}
+            options={focalRoleOptions}
+            initialValue={
+              item[FOCAL_ROLE_FIELD] === 'target' ? 'target' : 'source'
+            }
+          />
+        )}
       </PromptTextField>
       {/*
-        The same two sections the bins render, because Architect mounts the very
-        same `BucketSortOrderSection` and `BinSortOrderSection` here and
-        overrides only their descriptions — so only the descriptions are this
-        editor's own words.
-
-        Both orders wait on the connection type, as Architect's do: until one is
+        Both orders wait on the edge type, as Architect's do: until one is
         chosen the prompt does not yet describe a task to order anything within.
       */}
-      <SortOrderRows
-        name="bucketSortOrder"
-        title={intl.formatMessage(binMessages.bucketOrderTitle)}
-        description={intl.formatMessage(messages.askedOrderDescription)}
-        label={intl.formatMessage(binMessages.bucketOrderLabel)}
-        hint={intl.formatMessage(censusMessages.sortRulesAddedHint)}
-        addButtonLabel={intl.formatMessage(binMessages.bucketOrderAddLabel)}
-        emptyStateMessage={intl.formatMessage(
-          binMessages.bucketOrderEmptyState,
-        )}
-        properties={sortableProperties}
-        disabled={!chosenEdge}
-        committedRules={item.bucketSortOrder}
-      />
-      <SortOrderRows
-        name="binSortOrder"
-        title={intl.formatMessage(binMessages.binOrderTitle)}
-        description={intl.formatMessage(messages.choiceOrderDescription)}
-        label={intl.formatMessage(binMessages.binOrderLabel)}
-        hint={intl.formatMessage(binMessages.sortRulesDroppedHint)}
-        addButtonLabel={intl.formatMessage(binMessages.binOrderAddLabel)}
-        emptyStateMessage={intl.formatMessage(binMessages.binOrderEmptyState)}
-        properties={sortableProperties}
-        disabled={!chosenEdge}
-        committedRules={item.binSortOrder}
-      />
+      {several && (
+        <Field<typeof NodeTypeOrderField>
+          name={BUCKET_NODE_TYPE_ORDER_FIELD}
+          label={intl.formatMessage(messages.bucketNodeTypeOrderLabel)}
+          hint={intl.formatMessage(messages.bucketNodeTypeOrderHint)}
+          component={NodeTypeOrderField}
+          types={nodeTypes}
+          initialValue={committedBucketTypeOrder}
+          disabled={!chosenEdge}
+        />
+      )}
+      {perType.map((nodeType, index) => (
+        <TypeSortRows
+          key={nodeType?.id ?? index}
+          item={item}
+          orderKey="bucketSortOrder"
+          index={index}
+          nodeType={nodeType}
+          several={several}
+          disabled={!chosenEdge}
+        />
+      ))}
+      {several && (
+        <Field<typeof NodeTypeOrderField>
+          name={BIN_NODE_TYPE_ORDER_FIELD}
+          label={intl.formatMessage(messages.binNodeTypeOrderLabel)}
+          hint={intl.formatMessage(messages.binNodeTypeOrderHint)}
+          component={NodeTypeOrderField}
+          types={nodeTypes}
+          initialValue={committedBinTypeOrder}
+          disabled={!chosenEdge}
+        />
+      )}
+      {perType.map((nodeType, index) => (
+        <TypeSortRows
+          key={nodeType?.id ?? index}
+          item={item}
+          orderKey="binSortOrder"
+          index={index}
+          nodeType={nodeType}
+          several={several}
+          disabled={!chosenEdge}
+        />
+      ))}
     </>
   );
 }
@@ -196,6 +394,57 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
  */
 export default function OneToManyDyadCensusPromptsSection() {
   const codebook = useProtocolContext().codebook;
+  const types = useStageNodeTypes();
+
+  const expand = useCallback(
+    (row: RowValues): RowValues =>
+      expandTypedSortRules(
+        expandTypedSortRules(row, 'bucketSortOrder', types),
+        'binSortOrder',
+        types,
+      ),
+    [types],
+  );
+
+  /**
+   * The saved shape of a prompt: each order's rules joined into one list with
+   * each rule naming its type, a node type order only on a stage that shows
+   * several types, and a focal role only when it is the target of a directed
+   * edge type.
+   */
+  const collapseRow = useCallback(
+    (row: unknown): unknown => {
+      if (!isRecord(row)) return row;
+      const {
+        [FOCAL_ROLE_FIELD]: focalRole,
+        [BUCKET_NODE_TYPE_ORDER_FIELD]: bucketNodeTypeOrder,
+        [BIN_NODE_TYPE_ORDER_FIELD]: binNodeTypeOrder,
+        ...rest
+      } = collapseTypedSortRules(
+        collapseTypedSortRules(row, 'bucketSortOrder', types),
+        'binSortOrder',
+        types,
+      );
+      const createEdge = rest[CREATE_EDGE_FIELD];
+      const keepFocalRole =
+        focalRole === 'target' &&
+        typeof createEdge === 'string' &&
+        isDirectedEdgeType(codebook, createEdge);
+      const bucketOrder = nodeTypeOrderToSave(bucketNodeTypeOrder, types);
+      const binOrder = nodeTypeOrderToSave(binNodeTypeOrder, types);
+      return {
+        ...rest,
+        ...(keepFocalRole ? { [FOCAL_ROLE_FIELD]: 'target' } : {}),
+        ...(bucketOrder === undefined
+          ? {}
+          : { [BUCKET_NODE_TYPE_ORDER_FIELD]: bucketOrder }),
+        ...(binOrder === undefined
+          ? {}
+          : { [BIN_NODE_TYPE_ORDER_FIELD]: binOrder }),
+      };
+    },
+    [codebook, types],
+  );
 
   const beforeSave = useCallback(
     (row: RowValues): RowSaveOutcome => {
@@ -215,6 +464,8 @@ export default function OneToManyDyadCensusPromptsSection() {
       PromptEditor={OneToManyDyadCensusPromptEditor}
       PromptPreview={PromptTextPreview}
       beforeSave={beforeSave}
+      expand={expand}
+      collapseRow={collapseRow}
     />
   );
 }

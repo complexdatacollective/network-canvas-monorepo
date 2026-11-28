@@ -55,6 +55,8 @@ export type StageEditorStoryHostProps = Readonly<{
   localization?: ProtocolLocalization;
   /** Layouts to add to the codebook, keyed by layout id. */
   layouts?: Readonly<Record<string, SectionDoc>>;
+  /** Edge types to add to the codebook or replace in it, keyed by type id. */
+  edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**
    * The editor under test, given the host's own chrome.
    *
@@ -131,6 +133,7 @@ export function StageEditorStoryHost({
   stage: addedStage,
   localization,
   layouts,
+  edgeTypes,
   renderEditor,
   readOnly = false,
   assets,
@@ -148,7 +151,7 @@ export function StageEditorStoryHost({
     const assetManifest = { ...fixtureAssetManifest(), ...assets };
     const built = createInMemoryHost({
       sections: {
-        ...storySections(stageId, addedStage, localization, layouts),
+        ...storySections(stageId, addedStage, localization, layouts, edgeTypes),
         [sectionId({ kind: 'assets' })]: assetManifest,
       },
       // Both places a resource has to exist to be referenced, as
@@ -263,10 +266,14 @@ function storySections(
   stage: StageEditorStoryHostProps['stage'],
   localization: ProtocolLocalization | undefined,
   layouts: StageEditorStoryHostProps['layouts'],
+  edgeTypes: StageEditorStoryHostProps['edgeTypes'],
 ): Record<string, SectionDoc> {
   const sections: Record<string, SectionDoc> = { ...fixtureProtocolSections() };
   for (const [layoutId, definition] of Object.entries(layouts ?? {})) {
     sections[sectionId({ kind: 'codebookLayout', layoutId })] = definition;
+  }
+  for (const [typeId, definition] of Object.entries(edgeTypes ?? {})) {
+    sections[sectionId({ kind: 'codebookEdge', typeId })] = definition;
   }
   if (localization !== undefined) {
     const settings = sectionId({ kind: 'settings' });

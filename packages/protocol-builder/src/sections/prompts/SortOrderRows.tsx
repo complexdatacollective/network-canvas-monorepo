@@ -43,12 +43,18 @@ const columnMessages = defineMessages({
 
 export type SortOrderRowsProps = Readonly<{
   /**
-   * The prompt key these rules are held at. A bin or census prompt holds two
-   * orders and names each one; a sociogram prompt holds a `sortOrder` for
-   * each node type its stage shows (`sortOrder`, `sortOrder2`, …), the order
-   * the nodes of that type still to be placed are handed over in.
+   * The prompt key these rules are kept at. A bin or census prompt has two
+   * orders and names each one; a sociogram prompt has a `sortOrder`. Where a
+   * stage shows several node types, each type has its own field (`sortOrder`,
+   * `sortOrder2`, …), joined into one saved list by `typedSortRules.ts`.
    */
-  name: 'binSortOrder' | 'bucketSortOrder' | 'sortOrder' | `sortOrder${number}`;
+  name:
+    | 'binSortOrder'
+    | 'bucketSortOrder'
+    | 'sortOrder'
+    | `binSortOrder${number}`
+    | `bucketSortOrder${number}`
+    | `sortOrder${number}`;
   title: string;
   description: string;
   label: string;

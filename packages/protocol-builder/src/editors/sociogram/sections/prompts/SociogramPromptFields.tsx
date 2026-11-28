@@ -50,6 +50,7 @@ import {
 import { useLostReferences } from '../../../../sections/canvas/useLostReferences.ts';
 import { useCreateAttributeForSlot } from '../../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import SortOrderRows from '../../../../sections/prompts/SortOrderRows.tsx';
+import { typedSortFieldName } from '../../../../sections/prompts/typedSortRules.ts';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../../state/protocolContext.ts';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
@@ -88,10 +89,7 @@ export const highlightFieldName = (index: number): string =>
  * `index`. The saved prompt keeps every type's rules in one `sortOrder` list,
  * each rule naming its type; `SociogramPromptsSection` splits and joins them.
  */
-export const sortFieldName = (
-  index: number,
-): 'sortOrder' | `sortOrder${number}` =>
-  index === 0 ? 'sortOrder' : `sortOrder${index + 1}`;
+const sortFieldName = (index: number) => typedSortFieldName('sortOrder', index);
 
 /** Both pickers take an open prop bag from the field wrapper. */
 const VariablePicker = VariablePickerField as ComponentType<

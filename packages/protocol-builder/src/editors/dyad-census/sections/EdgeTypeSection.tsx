@@ -1,9 +1,14 @@
+import { useMemo } from 'react';
+
 import { createMessageError } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
+import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from './censusMessages.ts';
 
 export const CREATE_EDGE_FIELD = 'createEdge';
@@ -68,6 +73,9 @@ export type EdgeTypeSectionProps = Readonly<{
  * adds or deletes while the dialog is open appears or disappears here — and a
  * researcher whose protocol has no connection type yet makes one from inside
  * the picker, which is where they went looking for it.
+ *
+ * A type whose endpoint rules allow no pair of the stage's node types could
+ * never be asked about here, so it is not offered.
  */
 export default function EdgeTypeSection({
   title,
@@ -76,6 +84,17 @@ export default function EdgeTypeSection({
   hint,
   requiredMessage,
 }: EdgeTypeSectionProps) {
+  const { codebook } = useProtocolContext();
+  const nodeTypes = useStageNodeTypes();
+  const offerType = useMemo(
+    () =>
+      nodeTypes.length === 0
+        ? undefined
+        : (edgeType: string) =>
+            edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
+    [codebook, nodeTypes],
+  );
+
   const control = (
     <Field<typeof EntityTypePickerField>
       name={CREATE_EDGE_FIELD}
@@ -83,6 +102,7 @@ export default function EdgeTypeSection({
       entityType="edge"
       label={label}
       {...(hint === undefined ? {} : { hint })}
+      {...(offerType === undefined ? {} : { offerType })}
       required={requiredMessage}
     />
   );

@@ -1,12 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import StageEditor from '../../StageEditor.tsx';
-import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
+import { testId } from '../../testing/testId.ts';
 import { oneToManyDyadCensusStageEditor } from './OneToManyDyadCensusStageEditor.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
 
 const meta = {
   title: 'Protocol Builder/Stage editors/One-to-Many Dyad Census',
@@ -56,4 +64,72 @@ export const Editing: Story = {
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },
+};
+
+/**
+ * A stage that shows two node types, with a prompt about a directed edge type.
+ * The prompt sets the direction of each edge, sort rules for each node type,
+ * and the order of the node types for both lists.
+ */
+export const SeveralNodeTypesDirected: Story = {
+  args: {
+    stageId: testId('several-types-one-to-many'),
+    edgeTypes: {
+      [KNOWS]: {
+        name: 'knows',
+        color: 'edge-color-seq-1',
+        directed: true,
+        endpointRules: [{ sourceType: PERSON, targetType: FAMILY_MEMBER }],
+      },
+    },
+    stage: {
+      type: 'OneToManyDyadCensus',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        behaviours: { removeAfterConsideration: true },
+        prompts: [
+          {
+            id: testId('several-types-one-to-many-prompt'),
+            text: { 'en-US': 'Which of these people does this person know?' },
+            createEdge: KNOWS,
+            focalRole: 'target',
+            bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      canvas.getByText(
+        'This choice applies only to prompts whose edge type is undirected. A prompt whose edge type is directed lists every node that the edge type allows on every turn.',
+      ),
+    ).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit prompt' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(async () => {
+      await expect(
+        dialog.getByRole('radio', {
+          name: 'From each selected node to the focal node',
+        }),
+      ).toBeChecked();
+    });
+    await expect(
+      dialog.getByRole('switch', { name: 'Bucket order for person' }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('switch', { name: 'Bin order for family member' }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Order of node types for focal nodes'),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Order of node types in the bin'),
+    ).toBeVisible();
+  },
 };

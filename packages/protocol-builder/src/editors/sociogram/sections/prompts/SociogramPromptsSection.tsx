@@ -28,6 +28,11 @@ import {
   variablesForSubject,
 } from '../../../../protocol-context.ts';
 import { asText } from '../../../../sections/canvas/rowValues.ts';
+import {
+  collapseTypedSortRules,
+  expandTypedSortRules,
+  nodeTypeOrderToSave,
+} from '../../../../sections/prompts/typedSortRules.ts';
 import PromptsSection from '../../../../sections/PromptsSection.tsx';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../../state/protocolContext.ts';
@@ -37,7 +42,6 @@ import {
   NODE_TYPE_ORDER_FIELD,
   SociogramPromptFields,
   SociogramPromptPreview,
-  sortFieldName,
   TASK_FIELD,
 } from './SociogramPromptFields.tsx';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
@@ -70,15 +74,12 @@ const expandPromptFor =
     // Until the stage has a node type, its rules stay as they are for the
     // one sort group that waits for it.
     if (types.length === 0) return row;
-    const { sortOrder, ...rest } = row;
-    const expanded: RowValues = { ...rest };
+    const expanded = expandTypedSortRules(row, 'sortOrder', types);
     types.forEach((type, index) => {
       const variable = asText(entryForType(row.highlight, type)?.variable);
       if (variable !== undefined) {
         expanded[highlightFieldName(index)] = variable;
       }
-      const rules = recordsOf(sortOrder).filter((rule) => rule.type === type);
-      if (rules.length > 0) expanded[sortFieldName(index)] = rules;
     });
     return expanded;
   };
@@ -197,17 +198,14 @@ export default function SociogramPromptsSection() {
       // yet: it is the dialog's, never the saved prompt's.
       const perTypeFields = new Set([
         highlightFieldName(0),
-        ...types.flatMap((_type, index) => [
-          highlightFieldName(index),
-          sortFieldName(index),
-        ]),
+        ...types.map((_type, index) => highlightFieldName(index)),
       ]);
       const {
         highlight,
         edges,
         [NODE_TYPE_ORDER_FIELD]: nodeTypeOrder,
         ...others
-      } = row;
+      } = collapseTypedSortRules(row, 'sortOrder', types);
       const rest = Object.fromEntries(
         Object.entries(others).filter(([key]) => !perTypeFields.has(key)),
       );
@@ -231,35 +229,14 @@ export default function SociogramPromptsSection() {
           },
         ];
       });
-      const sortOrder = types.flatMap((type, index) =>
-        recordsOf(row[sortFieldName(index)]).map((rule) => ({
-          id: asText(rule.id) ?? createProtocolObjectId(),
-          type,
-          property: rule.property,
-          direction: rule.direction,
-        })),
-      );
-      // A kept order names every type the stage shows, as the order list
-      // displays it: the saved order's shown types, then the rest in subject
-      // order.
-      const saved = Array.isArray(nodeTypeOrder)
-        ? nodeTypeOrder.filter(
-            (type): type is string =>
-              typeof type === 'string' && types.includes(type),
-          )
-        : [];
-      const order =
-        saved.length === 0
-          ? []
-          : [...saved, ...types.filter((type) => !saved.includes(type))];
+      const order = nodeTypeOrderToSave(nodeTypeOrder, types);
       return {
         ...rest,
         ...(Object.keys(keptEdges).length === 0 ? {} : { edges: keptEdges }),
         ...(task === 'highlight' && highlightEntries.length > 0
           ? { highlight: highlightEntries }
           : {}),
-        ...(sortOrder.length === 0 ? {} : { sortOrder }),
-        ...(order.length > 1 ? { [NODE_TYPE_ORDER_FIELD]: order } : {}),
+        ...(order === undefined ? {} : { [NODE_TYPE_ORDER_FIELD]: order }),
       };
     },
     [types],

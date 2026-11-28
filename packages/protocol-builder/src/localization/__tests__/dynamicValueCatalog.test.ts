@@ -140,6 +140,34 @@ describe('dynamicValueChoices', () => {
     expect(label).toMatchObject({ kind: 'label', optional: false });
   });
 
+  it('offers only the label for census roles on a two-type stage', () => {
+    const VENUE = testTypeId('venue');
+    const codebook = {
+      node: {
+        [PERSON]: { name: 'Person', variables: NODE },
+        [VENUE]: { name: 'Venue', variables: NODE },
+      },
+    };
+    const censusNames = (types: string[]) =>
+      namesAt(
+        dynamicValueContextFor({
+          codebook,
+          stage: {
+            type: 'DyadCensus',
+            subject: { entity: 'node', types },
+          },
+          sitePath: ['prompts', 0, 'text'],
+          site: 'prompt',
+        }),
+      ).filter((name) => name.startsWith('dyad'));
+
+    expect(censusNames([PERSON, VENUE])).toEqual([
+      labelOf('dyadSource'),
+      labelOf('dyadTarget'),
+    ]);
+    expect(censusNames([PERSON])).toContain(attribute('dyadSource', NODE_NAME));
+  });
+
   it('offers whether the node is the participant on a Family Pedigree person form, after its label', () => {
     const form = { entity: 'node', isStageSubject: true } as const;
     const pedigree: DynamicValueSiteContext = {

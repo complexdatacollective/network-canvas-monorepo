@@ -12,6 +12,7 @@ import OneToManyDyadCensusPromptsSection from '../OneToManyDyadCensusPromptsSect
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 
 const openSection = () => ({
@@ -134,7 +135,12 @@ describe('the questions a one-to-many dyad census asks', () => {
     const request = await harness.submit();
     const saved = prompts(request?.stageDocument ?? {})[0];
     expect(saved?.bucketSortOrder).toEqual([
-      { id: expect.any(String), property: NAME, direction: 'asc' },
+      {
+        id: expect.any(String),
+        type: PERSON,
+        property: NAME,
+        direction: 'asc',
+      },
     ]);
     // The order the researcher never opened carries no key at all, rather than
     // an empty list saying what its absence already says.
@@ -243,5 +249,126 @@ describe('a one-to-many prompt whose connection type is no longer in the codeboo
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('OneToManyDyadCensusPromptsSection', () => {
+  const DIRECTION = 'Direction of each edge';
+
+  it('offers the focal setting only for a directed type', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+    expect(screen.queryByRole('radiogroup', { name: DIRECTION })).toBeNull();
+
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
+      },
+    });
+    const direction = within(
+      await screen.findByRole('radiogroup', { name: DIRECTION }),
+    );
+    expect(
+      direction.getByRole('radio', {
+        name: 'From the focal node to each selected node',
+      }),
+    ).toBeChecked();
+    await harness.user.click(
+      direction.getByRole('radio', {
+        name: 'From each selected node to the focal node',
+      }),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(prompts(request?.stageDocument ?? {})[0]).toMatchObject({
+      createEdge: KNOWS,
+      focalRole: 'target',
+    });
+  });
+
+  it('saves each node type’s sort rules under that type on a two-type stage', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        id: testId('OneToManyDyadCensus-two-types'),
+        type: 'OneToManyDyadCensus',
+        fields: {
+          label: { 'en-US': 'One to Many Dyad Census' },
+          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+          behaviours: { removeAfterConsideration: true },
+          prompts: [
+            {
+              id: testId('prompt-two-types'),
+              text: { 'en-US': 'Who does this person know?' },
+              createEdge: KNOWS,
+              bucketSortOrder: [
+                {
+                  id: testId('family-rule'),
+                  type: FAMILY_MEMBER,
+                  property: '*',
+                  direction: 'desc',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      sections: <OneToManyDyadCensusPromptsSection />,
+    });
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit prompt' }),
+    );
+
+    const familyOrder = await screen.findByRole('region', {
+      name: 'Bucket order for family member',
+    });
+    expect(
+      within(familyOrder).getByRole('combobox', { name: 'Direction' }),
+    ).toHaveValue('desc');
+    await harness.user.click(
+      screen.getByRole('switch', { name: 'Bucket order for person' }),
+    );
+    const personOrder = await screen.findByRole('region', {
+      name: 'Bucket order for person',
+    });
+    await harness.user.click(
+      within(personOrder).getByRole('button', {
+        name: 'Add new bucket sort rule',
+      }),
+    );
+    await harness.user.selectOptions(
+      within(personOrder).getByRole('combobox', { name: 'Property' }),
+      NAME,
+    );
+    await harness.user.selectOptions(
+      within(personOrder).getByRole('combobox', { name: 'Direction' }),
+      'asc',
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(prompts(request?.stageDocument ?? {})[0]?.bucketSortOrder).toEqual([
+      {
+        id: expect.any(String),
+        type: PERSON,
+        property: NAME,
+        direction: 'asc',
+      },
+      {
+        id: testId('family-rule'),
+        type: FAMILY_MEMBER,
+        property: '*',
+        direction: 'desc',
+      },
+    ]);
   });
 });
