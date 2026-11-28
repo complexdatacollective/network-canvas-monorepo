@@ -35,13 +35,6 @@ const stageTypes = Object.keys(import.meta.glob('../content/*.md')).map(
   (path) => contentFile.exec(path)?.[1] ?? path,
 );
 
-/**
- * Steps whose field is rendered without a `data-field-name` the walkthrough
- * can find, so the step highlights its whole section. Each is a known gap to
- * close, listed so that any other step naming a missing field fails.
- */
-const KNOWN_UNMARKED_FIELDS = new Set<string>();
-
 /** Checked in StageLanguagesSection.test.tsx, with Architect's store. */
 const CHECKED_ELSEWHERE = new Set(['LanguageChooser']);
 
@@ -137,7 +130,6 @@ describe('walkthrough sections', () => {
       // highlighting the whole section, which hides a renamed field.
       const missingFields = walkthrough.steps.flatMap((step) => {
         if (step.section === undefined || step.field === undefined) return [];
-        if (KNOWN_UNMARKED_FIELDS.has(`${type}:${step.field}`)) return [];
         const box = document.querySelector(
           `[data-section-key="${CSS.escape(step.section)}"]`,
         );
