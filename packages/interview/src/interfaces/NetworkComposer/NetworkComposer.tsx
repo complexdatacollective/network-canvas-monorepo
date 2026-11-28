@@ -833,6 +833,53 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   }
   const editor = currentEditor ?? lastEditor;
 
+  const renderInspector = (
+    shown: DrawerEditor,
+    section: EditorSection,
+    stacked: boolean,
+  ) => (
+    <Inspector
+      key={section.entityId}
+      stacked={stacked}
+      entityId={section.entityId}
+      form={shown.form}
+      subject={shown.subject}
+      attributes={section.attributes}
+      unavailable={section.unavailable}
+      passphraseStatus={section.passphraseStatus}
+      onSave={(id, data) =>
+        shown.kind === 'node'
+          ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)
+          : actions.updateEdgeAttributes(id, data, `edge-attr:${id}`)
+      }
+      onDelete={(id) => {
+        composerStore.getState().deleteFromSelection([id], () => {
+          if (shown.kind === 'node') {
+            deleteEntities([id], () => actions.deleteNodeById(id));
+          } else {
+            deleteEntities([id], () => actions.deleteEdgeById(id));
+          }
+        });
+      }}
+      onReverse={
+        section.reversible
+          ? (id) => {
+              void actions.reverseEdge(id, (reversedId) =>
+                composerStore.getState().selectEdge([reversedId]),
+              );
+            }
+          : undefined
+      }
+      reverseLabel={intl.formatMessage(
+        interfaceMessages.composerReverseDirection,
+      )}
+      guardDraft={composerStore.getState().guardDraft}
+      overtakenEditNotice={intl.formatMessage(
+        interfaceMessages.overtakenEditNotice,
+      )}
+    />
+  );
+
   return (
     // tabIndex makes the div focusable so keydown events reach it.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- shortcut catcher: undo/redo and the editor keys bubble here from the controls inside (which keep their own semantics) or arrive while the root holds programmatic focus.
@@ -946,63 +993,29 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         onClose={() => composerStore.getState().clearSelection()}
         title={editor?.title ?? ''}
       >
-        {editor?.sections.map((section) => {
-          const inspector = (
-            <Inspector
-              key={section.entityId}
-              entityId={section.entityId}
-              form={editor.form}
-              subject={editor.subject}
-              attributes={section.attributes}
-              unavailable={section.unavailable}
-              passphraseStatus={section.passphraseStatus}
-              onSave={(id, data) =>
-                editor.kind === 'node'
-                  ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)
-                  : actions.updateEdgeAttributes(id, data, `edge-attr:${id}`)
-              }
-              onDelete={(id) => {
-                if (editor.kind === 'node') {
-                  deleteEntities([id], () => actions.deleteNodeById(id));
-                } else {
-                  deleteEntities([id], () => actions.deleteEdgeById(id));
-                }
-                composerStore.getState().deselectDeleted();
-              }}
-              onReverse={
-                section.reversible
-                  ? (id) => {
-                      void actions.reverseEdge(id, (reversedId) =>
-                        composerStore.getState().selectEdge([reversedId]),
-                      );
-                    }
-                  : undefined
-              }
-              reverseLabel={intl.formatMessage(
-                interfaceMessages.composerReverseDirection,
-              )}
-              guardDraft={composerStore.getState().guardDraft}
-              overtakenEditNotice={intl.formatMessage(
-                interfaceMessages.overtakenEditNotice,
-              )}
-            />
-          );
-          return section.heading === undefined ? (
-            inspector
-          ) : (
-            <section
-              key={section.entityId}
-              aria-label={section.heading}
-              className="flex min-h-0 flex-1 flex-col border-b border-current/10 last:border-b-0"
-            >
-              {/* Beneath the drawer title (an h2), at the size of a label. */}
-              <h3 className="font-heading px-4 pt-4 text-base leading-snug font-bold">
-                {section.heading}
-              </h3>
-              {inspector}
-            </section>
-          );
-        })}
+        {editor !== null && editor.sections.length > 1 ? (
+          // Both edges of a reciprocal line, one after the other in one
+          // scrolling list, each with its own fields and its own buttons.
+          <ScrollArea className="min-h-0 flex-1">
+            {editor.sections.map((section) => (
+              <section
+                key={section.entityId}
+                aria-label={section.heading}
+                className="border-b border-current/10 last:border-b-0"
+              >
+                {/* Beneath the drawer title (an h2), at the size of a label. */}
+                <h3 className="font-heading px-4 pt-4 text-base leading-snug font-bold">
+                  {section.heading}
+                </h3>
+                {renderInspector(editor, section, true)}
+              </section>
+            ))}
+          </ScrollArea>
+        ) : (
+          editor?.sections.map((section) =>
+            renderInspector(editor, section, false),
+          )
+        )}
       </ComposerDrawer>
     </div>
   );

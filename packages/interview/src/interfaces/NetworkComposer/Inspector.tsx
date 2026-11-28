@@ -92,6 +92,11 @@ export type InspectorProps = {
   guardDraft: (entityId: string, confirmLeave: LeaveGuard) => () => void;
   /** The stage's words for leaving an edit an undo or redo overtook. */
   overtakenEditNotice: string;
+  /**
+   * Takes the height of its fields and buttons, in a list of Inspectors that
+   * scrolls as one, rather than filling the drawer and scrolling its fields.
+   */
+  stacked?: boolean;
 };
 
 // How long to wait after the last edit before validating and persisting.
@@ -189,6 +194,7 @@ function AttributeFormInner({
   guardDraft,
   overtakenEditNotice,
   leaveRef,
+  stacked,
 }: Omit<
   InspectorProps,
   'form' | 'onDelete' | 'onReverse' | 'reverseLabel' | 'passphraseStatus'
@@ -508,12 +514,23 @@ function AttributeFormInner({
   );
 
   return (
-    <div data-testid="inspector-panel" className="flex min-h-0 flex-1 flex-col">
-      <ScrollArea className="min-h-0 flex-1" viewportClassName="p-4">
-        <FormWithoutProvider onSubmit={noopSubmit}>
-          <div>{fieldComponents}</div>
-        </FormWithoutProvider>
-      </ScrollArea>
+    <div
+      data-testid="inspector-panel"
+      className={stacked ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}
+    >
+      {stacked ? (
+        <div className="p-4">
+          <FormWithoutProvider onSubmit={noopSubmit}>
+            <div>{fieldComponents}</div>
+          </FormWithoutProvider>
+        </div>
+      ) : (
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="p-4">
+          <FormWithoutProvider onSubmit={noopSubmit}>
+            <div>{fieldComponents}</div>
+          </FormWithoutProvider>
+        </ScrollArea>
+      )}
       <AutoPersist onSettled={saveIfValid} pendingSaveRef={pendingSaveRef} />
     </div>
   );
@@ -532,6 +549,7 @@ export default function Inspector({
   reverseLabel,
   guardDraft,
   overtakenEditNotice,
+  stacked = false,
 }: InspectorProps) {
   const hasFields = form !== undefined && (form.fields?.length ?? 0) > 0;
   const leaveRef = useRef<LeaveGuard | null>(null);
@@ -542,11 +560,11 @@ export default function Inspector({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={stacked ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
       {hasFields && passphraseStatus ? (
         <PassphraseNotice
           status={passphraseStatus}
-          className="text-text/60 min-h-0 flex-1"
+          className={stacked ? 'text-text/60' : 'text-text/60 min-h-0 flex-1'}
         />
       ) : hasFields ? (
         <FormStoreProvider>
@@ -560,6 +578,7 @@ export default function Inspector({
             guardDraft={guardDraft}
             overtakenEditNotice={overtakenEditNotice}
             leaveRef={leaveRef}
+            stacked={stacked}
           />
         </FormStoreProvider>
       ) : null}

@@ -44,6 +44,13 @@ type ComposerActions = {
    * entity goes with it, so the participant is not asked about it.
    */
   deselectDeleted: () => void;
+  /**
+   * Deletes some of the selected entities with `remove` and keeps the rest
+   * selected (one edge of a reciprocal line). The rest are drawn again on
+   * their own, so each one's draft is saved, or the participant asked about
+   * it, first; nothing is deleted if they keep a draft.
+   */
+  deleteFromSelection: (ids: readonly string[], remove: () => void) => void;
   /** Selects the edges of one line: one, or both of a reciprocal pair. */
   selectEdge: (ids: readonly string[]) => void;
   /**
@@ -172,6 +179,43 @@ export const createComposerStore = () => {
           drafts.clear();
           waiting = null;
           set({ selectedNodeIds: new Set<string>(), selectedEdgeIds: [] });
+        },
+
+        deleteFromSelection: (ids, remove) => {
+          const gone = new Set(ids);
+          const { selectedNodeIds, selectedEdgeIds } = get();
+          const kept = {
+            selectedNodeIds: new Set(
+              [...selectedNodeIds].filter((id) => !gone.has(id)),
+            ),
+            selectedEdgeIds: selectedEdgeIds.filter((id) => !gone.has(id)),
+          };
+          if (
+            kept.selectedNodeIds.size === 0 &&
+            kept.selectedEdgeIds.length === 0
+          ) {
+            remove();
+            get().deselectDeleted();
+            return;
+          }
+          const finish = () => {
+            remove();
+            for (const held of drafts) {
+              if (gone.has(held.entityId)) drafts.delete(held);
+            }
+            waiting = null;
+            set(kept);
+          };
+          const allowed = confirmEach(
+            [...drafts].filter((held) => !gone.has(held.entityId)),
+          );
+          if (allowed === true) {
+            finish();
+            return;
+          }
+          void (async () => {
+            if (await allowed) finish();
+          })();
         },
 
         selectEdge: (ids) =>

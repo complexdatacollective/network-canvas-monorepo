@@ -925,6 +925,18 @@ describe('NetworkComposer inspector — edge', () => {
     );
   });
 
+  it('offers no Reverse direction for an edge of an undirected type', async () => {
+    const store = makeStore(true);
+    renderInterface(store);
+
+    await clickEdge(EDGE_ID);
+    await screen.findByTestId('inspector-panel');
+    expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: /delete/i })).toBeTruthy();
+  });
+
   it('clicking Delete in the inspector removes the edge', async () => {
     const store = makeStore(true);
     renderInterface(store);
@@ -1038,6 +1050,34 @@ describe('NetworkComposer inspector — directed edges', () => {
     );
   });
 
+  it('keeps an unsaved edit of one section when the other section is deleted', async () => {
+    const store = makeDirectedStore(true);
+    renderInterface(store);
+
+    await clickEdge(EDGE_ID);
+    const forwards = await screen.findByRole('region', {
+      name: 'Alice to Bob',
+    });
+    const backwards = screen.getByRole('region', { name: 'Bob to Alice' });
+    // Changed, and deleted from before the autosave reaches it.
+    fireEvent.change(within(backwards).getByLabelText(/strength/i), {
+      target: { value: 'medium' },
+    });
+    act(() => {
+      fireEvent.click(
+        within(forwards).getByRole('button', { name: /delete/i }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(edgesOf(store)).toEqual([
+        { from: NODE_B_ID, to: NODE_A_ID, strength: 'medium' },
+      ]),
+    );
+    // The drawer stays open on the edge that is left.
+    expect(await screen.findByLabelText(/strength/i)).toHaveValue('medium');
+  });
+
   it('Delete on a reciprocal selection removes both edges after confirmation', async () => {
     const store = makeDirectedStore(true);
     renderInterface(store);
@@ -1121,6 +1161,126 @@ describe('NetworkComposer inspector — directed edges', () => {
     expect(
       screen.queryByRole('button', { name: 'Reverse direction' }),
     ).toBeNull();
+  });
+});
+
+describe('NetworkComposer inspector — several node entries', () => {
+  const PLACE_TYPE = testTypeId('place');
+  const PLACE_NAME_VAR = testVariableId('var-place-name');
+  const PLACE_KIND_VAR = testVariableId('var-place-kind');
+  const PLACE_ID = 'node-place';
+  const WORKS_AT_ID = 'edge-works-at';
+  const placeEntry = {
+    id: testId('place-entry'),
+    subject: { entity: 'node' as const, type: PLACE_TYPE },
+    label: { en: 'Place' },
+    quickAdd: PLACE_NAME_VAR,
+    form: {
+      fields: [
+        {
+          id: testId('place-field'),
+          variable: PLACE_KIND_VAR,
+          component: 'Text',
+          label: { en: 'Kind of place' },
+        },
+      ],
+    },
+  };
+  const twoEntryStage = {
+    ...stage,
+    nodes: [personEntry(nodeForm), placeEntry],
+  };
+  // Knows may point only from a person to a place.
+  const twoTypeCodebook = {
+    ...codebook,
+    node: {
+      ...codebook.node,
+      [PLACE_TYPE]: {
+        name: 'Place',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' as const },
+        variables: {
+          [PLACE_NAME_VAR]: { name: 'Place name', type: 'text' as const },
+          [PLACE_KIND_VAR]: { name: 'Kind', type: 'text' as const },
+        },
+      },
+    },
+    edge: {
+      [EDGE_TYPE]: {
+        ...codebook.edge[EDGE_TYPE],
+        directed: true as const,
+        endpointRules: [{ sourceType: NODE_TYPE, targetType: PLACE_TYPE }],
+      },
+    },
+  };
+  const makeTwoEntryStore = () =>
+    configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 's',
+          promptIndex: 0,
+          network: {
+            nodes: [
+              ...makePreloadedNodes(),
+              {
+                [entityPrimaryKeyProperty]: PLACE_ID,
+                type: PLACE_TYPE,
+                [entityAttributesProperty]: {
+                  [PLACE_NAME_VAR]: 'Corner cafe',
+                  [LAYOUT_VAR]: { x: 0.5, y: 0.2 },
+                  [PLACE_KIND_VAR]: 'Cafe',
+                },
+              },
+            ],
+            edges: [
+              {
+                [entityPrimaryKeyProperty]: WORKS_AT_ID,
+                type: EDGE_TYPE,
+                from: NODE_A_ID,
+                to: PLACE_ID,
+                [entityAttributesProperty]: {},
+              },
+            ],
+            ego: { [entityAttributesProperty]: {} },
+          },
+        } as never,
+        protocol: {
+          id: 'p',
+          hash: 'h',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: twoTypeCodebook,
+          stages: [twoEntryStage],
+        } as never,
+      },
+      middleware: (g) => g({ serializableCheck: false }),
+    });
+
+  it("opens a node with its own entry's form and quick-add name", async () => {
+    renderInterface(makeTwoEntryStore(), twoEntryStage);
+
+    act(() => {
+      tapNode(screen.getByRole('button', { name: /corner cafe/i }));
+    });
+
+    const panel = await screen.findByTestId('inspector-panel');
+    expect(await within(panel).findByLabelText('Kind of place')).toHaveValue(
+      'Cafe',
+    );
+    expect(within(panel).queryByLabelText(/full name/i)).toBeNull();
+    expect(drawerRenders.at(-1)?.title).toBe('Corner cafe');
+  });
+
+  it('offers no Reverse direction where the endpoint rules forbid the reversed pair', async () => {
+    renderInterface(makeTwoEntryStore(), twoEntryStage);
+
+    await clickEdge(WORKS_AT_ID);
+    await screen.findByTestId('inspector-panel');
+    expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: /delete/i })).toBeTruthy();
   });
 });
 

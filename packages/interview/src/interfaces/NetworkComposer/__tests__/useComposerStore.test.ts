@@ -269,4 +269,40 @@ describe('createComposerStore holding the selection on a draft', () => {
       expect(selection(store)).toEqual({ nodes: ['n3'], edge: [] }),
     );
   });
+
+  it('deletes one edge of a selected line once the other edge’s draft may be left, keeping it selected', async () => {
+    const store = createComposerStore();
+    store.getState().selectEdge(['e1', 'e2']);
+    const first = vi.fn(() => true as const);
+    const answer = deferred();
+    const second = vi.fn(() => answer.promise);
+    store.getState().guardDraft('e1', first);
+    store.getState().guardDraft('e2', second);
+    const remove = vi.fn();
+
+    store.getState().deleteFromSelection(['e1'], remove);
+    // The deleted edge's own draft is not asked about.
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+
+    answer.resolve(true);
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+    expect(selection(store)).toEqual({ nodes: [], edge: ['e2'] });
+  });
+
+  it('deletes nothing when the participant keeps the other edge’s draft', async () => {
+    const store = createComposerStore();
+    store.getState().selectEdge(['e1', 'e2']);
+    const answer = deferred();
+    store.getState().guardDraft('e2', () => answer.promise);
+    const remove = vi.fn();
+
+    store.getState().deleteFromSelection(['e1'], remove);
+    answer.resolve(false);
+    await answer.promise;
+    await Promise.resolve();
+    expect(remove).not.toHaveBeenCalled();
+    expect(selection(store)).toEqual({ nodes: [], edge: ['e1', 'e2'] });
+  });
 });
