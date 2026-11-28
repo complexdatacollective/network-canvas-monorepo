@@ -1331,9 +1331,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // alone does not have (seventh-wave Finding 2, widened by tenth-wave
     // Finding 1) — the editor's sibling-overlay guard only runs in
     // Architect, so an imported protocol can otherwise ship a stage that
-    // breaks at interview time. nodeForm and each edge type's form are
-    // checked independently: validation references are scoped to a single
-    // subject (R2/owningVariable), so they can never share a group.
+    // breaks at interview time. Each node entry's form and each edge type's
+    // form are checked independently: validation references are scoped to a
+    // single subject (R2/owningVariable), so they can never share a group.
     if (stage.type === 'NetworkComposer') {
       stage.nodes.forEach((node, nodeIndex) => {
         if (!entityExists(protocol.codebook, node.subject)) return;
