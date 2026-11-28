@@ -162,6 +162,25 @@ export default function ComposerNodesSection() {
     [intl, protocolContext],
   );
 
+  // A connection type that already joins no pair is not a change's doing;
+  // the warning below says so. A change is refused only for the connection
+  // types it would leave without a pair.
+  const newlyStranded = useCallback(
+    (remaining: readonly string[]) => {
+      const alreadyStranded = connectionsWithoutPair(
+        protocolContext.codebook,
+        edges,
+        nodeTypes,
+      );
+      return connectionsWithoutPair(
+        protocolContext.codebook,
+        edges,
+        remaining,
+      ).filter((edgeType) => !alreadyStranded.includes(edgeType));
+    },
+    [edges, nodeTypes, protocolContext],
+  );
+
   const rowList = useMemo<RowListConfig>(
     () => ({
       ...NODE_ENTRY_ROWS,
@@ -194,11 +213,7 @@ export default function ComposerNodesSection() {
               index === context.editIndex ? submitted : entry,
             ),
           );
-          const stranded = connectionsWithoutPair(
-            protocolContext.codebook,
-            edges,
-            remaining,
-          );
+          const stranded = newlyStranded(remaining);
           if (stranded.length > 0) {
             return {
               refused: {
@@ -245,19 +260,8 @@ export default function ComposerNodesSection() {
       },
       refuseRemoval: (removed: RowValues) => {
         const removedType = nodeEntryType(removed);
-        const stranded = connectionsWithoutPair(
-          protocolContext.codebook,
-          edges,
+        const stranded = newlyStranded(
           nodeTypes.filter((type) => type !== removedType),
-        ).filter(
-          (edgeType) =>
-            // A connection type already without a pair is not this removal's
-            // doing; the warning below says so.
-            !connectionsWithoutPair(
-              protocolContext.codebook,
-              edges,
-              nodeTypes,
-            ).includes(edgeType),
         );
         if (stranded.length === 0) return undefined;
         return {
@@ -271,10 +275,10 @@ export default function ComposerNodesSection() {
     }),
     [
       edgeTypeNames,
-      edges,
       entries,
       intl,
       localization,
+      newlyStranded,
       nodeTypes,
       protocolContext,
       setStageValue,

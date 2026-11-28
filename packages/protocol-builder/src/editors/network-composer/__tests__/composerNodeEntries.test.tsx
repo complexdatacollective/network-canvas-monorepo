@@ -37,6 +37,43 @@ const HAS_CONDITION = fixtureVariableId(
 /** A connection type that may join only two people. */
 const COLLEAGUE = testTypeId('colleague');
 
+/** A node type the fixture does not define, which a test adds. */
+const PET = testTypeId('pet');
+/** A connection type that may join only a node type no stage uses. */
+const STRANDED = testTypeId('stranded');
+
+const strandedEntry = {
+  id: testId('stranded-entry'),
+  subject: { entity: 'edge', type: STRANDED },
+  label: { 'en-US': 'Stranded' },
+};
+
+/**
+ * Give the codebook a pet node type and a connection type whose endpoint
+ * rules join only two nodes of a type that no stage adds, as happens when
+ * the codebook's rules change after the connection type was chosen.
+ */
+const withStrandedType = (harness: ReturnType<typeof renderStageEditor>) =>
+  harness.receiveCodebookUpdate({
+    node: {
+      [PET]: {
+        name: 'pet',
+        color: 'node-color-seq-3',
+        shape: { default: 'circle' },
+        variables: {},
+      },
+    },
+    edge: {
+      [STRANDED]: {
+        name: 'stranded',
+        color: 'edge-color-seq-4',
+        endpointRules: [
+          { sourceType: testTypeId('ghost'), targetType: testTypeId('ghost') },
+        ],
+      },
+    },
+  });
+
 const familyEntry = {
   id: testId('family-entry'),
   subject: { entity: 'node', type: FAMILY_MEMBER },
@@ -242,6 +279,62 @@ describe('the node types a network composer lets the participant add', () => {
       familyEntry,
       personEntry(),
     ]);
+  });
+
+  it('lets a node entry be removed while a connection type it does not affect already joins no pair', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [personEntry(), familyEntry],
+        edges: [strandedEntry],
+      }),
+    );
+    withStrandedType(harness);
+
+    const deletes = await screen.findAllByRole('button', {
+      name: 'Delete node type',
+    });
+    await harness.user.click(deletes[1] as HTMLElement);
+
+    const confirmation = within(await screen.findByRole('dialog'));
+    expect(
+      confirmation.queryByText('This node type cannot be removed'),
+    ).toBeNull();
+    await harness.user.click(
+      confirmation.getByRole('button', { name: 'Delete node type' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Delete node type' }),
+      ).toHaveLength(1),
+    );
+
+    const saved = await harness.submit();
+    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([personEntry()]);
+  });
+
+  it('lets a node entry’s type be changed while a connection type it does not affect already joins no pair', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [personEntry(), familyEntry],
+        edges: [strandedEntry],
+      }),
+    );
+    withStrandedType(harness);
+
+    const edits = await screen.findAllByRole('button', {
+      name: 'Edit node type',
+    });
+    await harness.user.click(edits[1] as HTMLElement);
+    const dialog = within(await screen.findByRole('dialog'));
+    await harness.user.click(await dialog.findByRole('radio', { name: 'pet' }));
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('region', { name: 'Adding nodes of type pet' }),
+    ).toBeInTheDocument();
   });
 
   // Reached when the codebook's endpoint rules change after the connection
