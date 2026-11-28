@@ -97,6 +97,29 @@ describe('stage node type accessors', () => {
     expect(getSingleStageNodeType(stage)).toBeUndefined();
   });
 
+  it("getStageNodeTypes returns a Composer's entry types in entry order", () => {
+    const protocol = ProtocolSchemaV9.parse(readFixture());
+    const composer = protocol.stages.find(
+      (stage) => stage.type === 'NetworkComposer',
+    );
+    if (composer?.type !== 'NetworkComposer') {
+      throw new Error('No Network Composer stage');
+    }
+    const [entry] = composer.nodes;
+    if (!entry) throw new Error('No Network Composer node entry');
+    const stage = {
+      ...composer,
+      nodes: [
+        { ...entry, subject: { entity: 'node' as const, type: PLACE } },
+        entry,
+      ],
+    };
+    expect(getStageNodeTypes(stage)).toEqual([PLACE, PERSON]);
+    expect(getSingleStageNodeType(stage)).toBeUndefined();
+    expect(getStageNodeTypes(composer)).toEqual([PERSON]);
+    expect(getSingleStageNodeType(composer)).toBe(PERSON);
+  });
+
   it('give no node types for a stage with no node subject', () => {
     const protocol = ProtocolSchemaV9.parse(readFixture());
     const information = protocol.stages.find(

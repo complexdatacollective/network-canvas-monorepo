@@ -597,6 +597,40 @@ const removeEdgeDirection = (codebook: unknown) => {
 };
 
 /**
+ * A schema 9 Network Composer keeps its node types only in its node entries.
+ * The schema 8 stage's node type, quick-add attribute and node form become
+ * its one entry, labelled with the node type's name as the schema 8 toolbar
+ * had no label to give, and the stage subject is removed. The label is
+ * written as plain text, so the localization pass escapes it. Runs after
+ * every step that reads a Composer's schema 8 `subject.type`.
+ */
+const composerNodeEntries = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  const nodeTypes = isRecord(protocol.codebook) ? protocol.codebook.node : {};
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage) || stage.type !== 'NetworkComposer') continue;
+    const type = isRecord(stage.subject) ? stage.subject.type : undefined;
+    if (typeof type !== 'string') continue;
+    const { quickAdd, nodeForm } = stage;
+    stage.nodes = [
+      {
+        id: createProtocolObjectId(),
+        subject: { entity: 'node', type },
+        label: nameOrKey(
+          isRecord(nodeTypes) ? nodeTypes[type] : undefined,
+          type,
+        ),
+        quickAdd,
+        ...(nodeForm !== undefined && { form: nodeForm }),
+      },
+    ];
+    Reflect.deleteProperty(stage, 'subject');
+    Reflect.deleteProperty(stage, 'quickAdd');
+    Reflect.deleteProperty(stage, 'nodeForm');
+  }
+};
+
+/**
  * A schema 9 node stage subject lists its node types. Only a stage's own
  * subject changes; a subject nested inside a stage keeps its single type.
  */
@@ -1340,6 +1374,8 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   oneToManySortRulesGainNodeType(migrated);
   // After the legend labels are added and repaired.
   narrativeHighlightEntries(migrated);
+  // After every other step that reads a Composer's `subject.type`.
+  composerNodeEntries(migrated);
   // After every step that reads a stage's schema 8 `subject.type`.
   nodeSubjectsToTypeLists(migrated);
   joinSingleLineText(migrated);

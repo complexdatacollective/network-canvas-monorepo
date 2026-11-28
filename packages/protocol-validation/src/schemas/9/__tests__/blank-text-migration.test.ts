@@ -255,6 +255,7 @@ const migratedPathOf = (document: unknown, migrated: unknown, at: Path) => {
     .join('.')
     .replace(/^censusPrompt$/, 'prompt')
     .replace(/^nodeConfig\.form\./, 'form.fields.')
+    .replace(/^nodeForm\./, 'nodes.0.form.')
     .split('.')
     .map((key) => (/^\d+$/.test(key) ? Number(key) : key));
   return ['stages', index, ...below];

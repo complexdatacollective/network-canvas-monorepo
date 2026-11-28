@@ -372,32 +372,38 @@ const protocolDocument = () => ({
       id: 'composer',
       type: 'NetworkComposer',
       label: localized('Composer'),
-      subject: { entity: 'node', types: ['person'] },
-      quickAdd: 'name',
       layout: 'layoutPosition',
       background: { concentricCircles: 3 },
       convexHullVariable: 'category',
-      nodeForm: {
-        fields: [
-          {
-            id: 'field-1',
-            variable: 'closeness',
-            component: 'VisualAnalogScale',
-            label: localized('How close?'),
-            hint: localized('Drag the slider'),
-            parameters: {
-              minLabel: localized('Not at all'),
-              maxLabel: localized('Very'),
-            },
+      nodes: [
+        {
+          id: 'personEntry',
+          subject: { entity: 'node', type: 'person' },
+          label: localized('Person'),
+          quickAdd: 'name',
+          form: {
+            fields: [
+              {
+                id: 'field-1',
+                variable: 'closeness',
+                component: 'VisualAnalogScale',
+                label: localized('How close?'),
+                hint: localized('Drag the slider'),
+                parameters: {
+                  minLabel: localized('Not at all'),
+                  maxLabel: localized('Very'),
+                },
+              },
+              {
+                id: 'field-2',
+                variable: 'nickname',
+                component: 'Text',
+                label: localized('Nickname?'),
+              },
+            ],
           },
-          {
-            id: 'field-2',
-            variable: 'nickname',
-            component: 'Text',
-            label: localized('Nickname?'),
-          },
-        ],
-      },
+        },
+      ],
       edges: [
         {
           id: 'knowsEdge',

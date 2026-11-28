@@ -46,8 +46,14 @@ const protocolWithNarrative = () => {
           id: 'composer',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', types: ['colleague'] },
-          quickAdd: 'colleagueName',
+          nodes: [
+            {
+              id: testId('colleagueEntry'),
+              subject: { entity: 'node' as const, type: 'colleague' },
+              label: localized('Colleague'),
+              quickAdd: 'colleagueName',
+            },
+          ],
           layout: 'composerMap',
           background: { concentricCircles: 3 },
         },

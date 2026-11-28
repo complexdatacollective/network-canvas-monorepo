@@ -1398,24 +1398,32 @@
         "en": "Mentor canvas"
       },
       "interviewScript": "Ask the participant to add the mentors they have had and talk about each one.",
-      "subject": {
-        "entity": "node",
-        "types": ["16f7d809-2892-561f-b66c-e7d2de3c3775"]
-      },
-      "quickAdd": "f8b60e21-e002-5daf-84a0-4d4f4b82f9fc",
-      "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
-      "nodeForm": {
-        "fields": [
-          {
-            "id": "e86a948e-2860-5f9f-adc0-8ae0657c9abc",
-            "variable": "76142aa3-ea78-5163-a3f9-8afe583980c4",
-            "component": "Text",
-            "label": {
-              "en": "What is their role?"
-            }
+      "nodes": [
+        {
+          "id": "102ecfd6-e45b-49cf-b635-5ad8a573618f",
+          "subject": {
+            "entity": "node",
+            "type": "16f7d809-2892-561f-b66c-e7d2de3c3775"
+          },
+          "label": {
+            "en": "Mentor"
+          },
+          "quickAdd": "f8b60e21-e002-5daf-84a0-4d4f4b82f9fc",
+          "form": {
+            "fields": [
+              {
+                "id": "e86a948e-2860-5f9f-adc0-8ae0657c9abc",
+                "variable": "76142aa3-ea78-5163-a3f9-8afe583980c4",
+                "component": "Text",
+                "label": {
+                  "en": "What is their role?"
+                }
+              }
+            ]
           }
-        ]
-      },
+        }
+      ],
+      "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
       "convexHullVariable": "8964ff3e-c5ec-5ca8-8169-db4aa422b873",
       "background": {
         "concentricCircles": 4,

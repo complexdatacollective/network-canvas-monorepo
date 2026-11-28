@@ -4,9 +4,14 @@
 
 type Stage = Readonly<Record<string, unknown>>;
 
-/** The Groups tool appears only once the stage has groups. */
+/**
+ * The Groups tool appears only once the stage has groups, which only a stage
+ * with one node entry can have.
+ */
 export const hasGroups = (stage: Stage) =>
-  stage.convexHullVariable !== undefined;
+  stage.convexHullVariable !== undefined &&
+  Array.isArray(stage.nodes) &&
+  stage.nodes.length === 1;
 
 /** The edge tool appears only once the stage has edge types. */
 export const hasEdgeTypes = (stage: Stage) => {
@@ -20,6 +25,9 @@ const isRecord = (value: unknown): value is Stage =>
 const edgeTypesOf = (stage: Stage): readonly Stage[] =>
   Array.isArray(stage.edges) ? stage.edges.filter(isRecord) : [];
 
+const nodeEntriesOf = (stage: Stage): readonly Stage[] =>
+  Array.isArray(stage.nodes) ? stage.nodes.filter(isRecord) : [];
+
 /** A form the inspector shows: one with fields to answer. */
 const hasFields = (form: unknown) =>
   isRecord(form) && Array.isArray(form.fields) && form.fields.length > 0;
@@ -27,10 +35,10 @@ const hasFields = (form: unknown) =>
 /**
  * The inspector shows a form, and so can say that an undo or redo overtook an
  * edit in it, only for a selected node while the stage gives nodes fields to
- * answer, or for a selected edge of a type the stage gives fields.
+ * answer (a node entry's form has fields), or for a selected edge of a type the stage gives fields.
  */
 export const hasInspectorForm = (stage: Stage) =>
-  hasFields(stage.nodeForm) ||
+  nodeEntriesOf(stage).some((entry) => hasFields(entry.form)) ||
   edgeTypesOf(stage).some((edgeType) => hasFields(edgeType.form));
 
 /**

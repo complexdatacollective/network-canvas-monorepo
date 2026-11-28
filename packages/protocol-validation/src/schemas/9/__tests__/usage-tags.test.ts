@@ -81,8 +81,14 @@ describe('attribute-writer usage tags', () => {
           id: 'nc1',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', types: ['person'] },
-          quickAdd: 'name',
+          nodes: [
+            {
+              id: 'personEntry',
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+            },
+          ],
           layout: 'layoutPosition',
           convexHullVariable: 'category',
         },

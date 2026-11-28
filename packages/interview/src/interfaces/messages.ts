@@ -75,12 +75,6 @@ export const interfaceMessages = defineMessages({
     description:
       'Name of the network-composer tool that puts nodes in groups, shown in its tooltip and read as its accessible name.',
   },
-  composerAddNode: {
-    id: 'interview.interfaces.composerAddNode',
-    defaultMessage: 'Add node',
-    description:
-      'Accessible name and tooltip of the network-composer tool that adds a node.',
-  },
   composerAutomaticLayout: {
     id: 'interview.interfaces.composerAutomaticLayout',
     defaultMessage: 'Automatic layout',
@@ -92,6 +86,18 @@ export const interfaceMessages = defineMessages({
     defaultMessage: 'Draw edge',
     description:
       'Accessible name and tooltip of the network-composer tool that draws an edge between two nodes.',
+  },
+  composerReverseDirection: {
+    id: 'interview.interfaces.composerReverseDirection',
+    defaultMessage: 'Reverse direction',
+    description:
+      'Button in the Network Composer inspector, read by the participant, that turns the selected directed edge round so that it points from its target to its source.',
+  },
+  composerEdgeDirection: {
+    id: 'interview.interfaces.composerEdgeDirection',
+    defaultMessage: '{source} to {target}',
+    description:
+      'Heading of one section of the Network Composer inspector, read by the participant, when the selected line shows two edges that point in opposite directions. {source} is the label of the node the edge starts at and {target} the label of the node it points to.',
   },
   toggleDrawing: {
     id: 'interview.interfaces.toggleDrawing',

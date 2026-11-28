@@ -85,22 +85,28 @@ const variablesOf = (
 /**
  * The subject a form field's form describes: the subject of the nearest
  * object between the stage and the site that names its own (a Network
- * Composer edge type's form), else the stage's.
+ * Composer node entry or edge type), else the stage's.
  */
 const formOf = (
   stage: unknown,
   sitePath: readonly (string | number)[],
   stageSubject: ResolvedSubject | undefined,
-): DynamicValueForm | undefined => {
+): (DynamicValueForm & { subject: ResolvedSubject }) | undefined => {
   for (let length = sitePath.length - 1; length > 0; length -= 1) {
     const own = resolveSubjectValue(
       valueAt(stage, [...sitePath.slice(0, length), 'subject']),
     );
-    if (own !== undefined) return { entity: own.entity, isStageSubject: false };
+    if (own !== undefined) {
+      return { entity: own.entity, isStageSubject: false, subject: own };
+    }
   }
   return stageSubject === undefined
     ? undefined
-    : { entity: stageSubject.entity, isStageSubject: true };
+    : {
+        entity: stageSubject.entity,
+        isStageSubject: true,
+        subject: stageSubject,
+      };
 };
 
 /**
@@ -145,8 +151,14 @@ export const dynamicValueContextFor = ({
       if (role === 'ego') return variablesOf(codebook, { entity: 'ego' });
       // An edge's ends are nodes of any type.
       if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
-      return stageSubject?.entity === (role === 'edge' ? 'edge' : 'node')
-        ? variablesOf(codebook, stageSubject)
+      // A node form's node is of the form's own type (a Network Composer
+      // node entry's), else of the stage's.
+      const subject =
+        role === 'node' && form?.subject.entity === 'node'
+          ? form.subject
+          : stageSubject;
+      return subject?.entity === (role === 'edge' ? 'edge' : 'node')
+        ? variablesOf(codebook, subject)
         : undefined;
     },
   };
@@ -156,7 +168,8 @@ export const dynamicValueContextFor = ({
  * What any text on `stage` can show, for a place that shows the stage's text
  * rather than editing one site of it (a collapsed preview, the protocol
  * summary): every value its prompts or its forms' fields could show, the
- * ends of a Network Composer edge type's form included.
+ * node of a Network Composer node entry's form and the ends of its edge
+ * type's form included.
  */
 export const stageDynamicValueContext = ({
   codebook,
@@ -177,9 +190,21 @@ export const stageDynamicValueContext = ({
       isStageSubject: false,
     },
   );
+  const nodeForm =
+    isRecord(stage) && Array.isArray(stage.nodes)
+      ? dynamicValueRolesAt(dynamicValueStageOf(stage), 'formField', {
+          entity: 'node',
+          isStageSubject: false,
+        })
+      : [];
   return {
     ...prompt,
-    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForm]),
+    roles: new Set([
+      ...prompt.roles,
+      ...formField.roles,
+      ...nodeForm,
+      ...edgeForm,
+    ]),
     participantRoles: formField.participantRoles,
   };
 };

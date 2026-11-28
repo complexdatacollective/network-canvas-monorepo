@@ -280,14 +280,23 @@ describe('the interface text a protocol shows', () => {
     // answer, for a node or for an edge of a type it draws.
     expect(asksToDiscard({ type: 'NetworkComposer' })).toBe(false);
     expect(
-      asksToDiscard({ type: 'NetworkComposer', nodeForm: { fields: [] } }),
+      asksToDiscard({
+        type: 'NetworkComposer',
+        nodes: [{ form: { fields: [] } }],
+      }),
     ).toBe(false);
     expect(
       asksToDiscard({
         type: 'NetworkComposer',
-        nodeForm: {
-          fields: [{ id: 'field-1', variable: 'age', prompt: { en: 'Age' } }],
-        },
+        nodes: [
+          {
+            form: {
+              fields: [
+                { id: 'field-1', variable: 'age', prompt: { en: 'Age' } },
+              ],
+            },
+          },
+        ],
       }),
     ).toBe(true);
     expect(
@@ -440,7 +449,7 @@ describe('the interface text a protocol shows', () => {
     expect(
       entries('networkComposer', {
         type: 'NetworkComposer',
-        nodeForm: { fields: [formField] },
+        nodes: [{ form: { fields: [formField] } }],
       }),
     ).toContain('overtakenEditNotice');
     expect(

@@ -310,20 +310,26 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'composer',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', types: ['person'] },
-          quickAdd: 'name',
+          nodes: [
+            {
+              id: 'personEntry',
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolB',
+                    component: 'Toggle',
+                    label: localized('Second?'),
+                  },
+                ],
+              },
+            },
+          ],
           layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolB',
-                component: 'Toggle',
-                label: localized('Second?'),
-              },
-            ],
-          },
         },
       ],
     };
@@ -349,20 +355,26 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'composer',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', types: ['person'] },
-          quickAdd: 'name',
+          nodes: [
+            {
+              id: 'personEntry',
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolB',
+                    component: 'Toggle',
+                    label: localized('Second?'),
+                  },
+                ],
+              },
+            },
+          ],
           layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolB',
-                component: 'Toggle',
-                label: localized('Second?'),
-              },
-            ],
-          },
         },
       ],
     };

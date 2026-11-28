@@ -47,7 +47,7 @@ describe('the exclusive-variant containers of a stage document', () => {
    *   a filter appears: on the stage's skip logic, on a network filter, on
    *   each of a name generator's panels, and on each of a narrative's presets.
    * - a content item — an Information stage's `items` — is text XOR an asset.
-   * - a Network Composer form field — `nodeForm.fields.*` and
+   * - a Network Composer form field — `nodes.*.form.fields.*` and
    *   `edges.*.form.fields.*` — is discriminated on `component`: a visual
    *   analog scale's `parameters` carry its localized end labels, and every
    *   other control's are an open record.
@@ -60,7 +60,7 @@ describe('the exclusive-variant containers of a stage document', () => {
       ['background'],
       ['edges', '*', 'form', 'fields', '*'],
       ['filter', 'rules', '*'],
-      ['nodeForm', 'fields', '*'],
+      ['nodes', '*', 'form', 'fields', '*'],
       ['panels', '*', 'filter', 'rules', '*'],
       ['presets', '*', 'filter', 'rules', '*'],
       ['skipLogic', 'destination'],

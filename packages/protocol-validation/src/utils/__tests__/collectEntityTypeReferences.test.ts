@@ -15,7 +15,13 @@ const protocol = {
     {
       id: 'nc',
       type: 'NetworkComposer',
-      subject: { entity: 'node', types: ['person'] },
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+        },
+      ],
       edges: [
         {
           id: 'nc-e1',

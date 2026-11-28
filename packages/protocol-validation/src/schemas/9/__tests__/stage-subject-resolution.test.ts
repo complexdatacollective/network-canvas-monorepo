@@ -292,6 +292,37 @@ describe('stage subjects resolve during collection', () => {
   });
 });
 
+describe('a subject resolved from the only entry of a list', () => {
+  const composer = (types: string[]): Stage => ({
+    id: 'nc1',
+    type: 'NetworkComposer',
+    label: localized('Compose'),
+    convexHullVariable: 'group',
+    nodes: types.map((type) => ({
+      id: `${type}Entry`,
+      subject: { entity: 'node', type },
+      label: localized(type),
+      quickAdd: 'name',
+    })),
+  });
+  const hullSubject = (stage: Stage) =>
+    collectEntityAttributeReferences(protocolWith([stage])).find(
+      (hit) => hit.path.join('.') === 'stages.0.convexHullVariable',
+    )?.subject;
+
+  it("resolves a Network Composer's convexHullVariable against its only node entry's type", () => {
+    expect(hullSubject(composer(['person']))).toEqual({
+      entity: 'node',
+      type: 'person',
+    });
+  });
+
+  it('resolves no subject when the list has two entries, or none', () => {
+    expect(hullSubject(composer(['person', 'place']))).toBeUndefined();
+    expect(hullSubject(composer([]))).toBeUndefined();
+  });
+});
+
 /**
  * Every `stageSubject` reference has to be resolvable, and a stage type is the
  * only thing that can say how. A new stage type that holds such a reference but

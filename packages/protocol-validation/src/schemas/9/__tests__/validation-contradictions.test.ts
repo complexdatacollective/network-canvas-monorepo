@@ -4781,16 +4781,32 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     id: 'nc1',
     label: localized('Build the network'),
     type: 'NetworkComposer',
-    subject: { entity: 'node', types: ['person'] },
-    quickAdd: 'name',
+    nodes: [
+      {
+        id: testId('personEntry'),
+        subject: { entity: 'node' as const, type: 'person' },
+        label: localized('Person'),
+        quickAdd: 'name',
+        form: {
+          fields: [
+            {
+              id: 'field-1',
+              variable: 'boolA',
+              component,
+              label: localized('A?'),
+            },
+            {
+              id: 'field-2',
+              variable: 'boolB',
+              component,
+              label: localized('B?'),
+            },
+          ],
+        },
+      },
+    ],
     layout: 'layoutPosition',
     background: { concentricCircles: 4 },
-    nodeForm: {
-      fields: [
-        { id: 'field-1', variable: 'boolA', component, label: localized('A?') },
-        { id: 'field-2', variable: 'boolB', component, label: localized('B?') },
-      ],
-    },
   });
 
   // The reviewer's exact report: componentless codebook variables, rendered
@@ -4946,32 +4962,38 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
           id: 'nc1',
           label: localized('Build the network'),
           type: 'NetworkComposer',
-          subject: { entity: 'node', types: ['person'] },
-          quickAdd: 'name',
+          nodes: [
+            {
+              id: testId('personEntry'),
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolA',
+                    component: 'Boolean',
+                    label: localized('A?'),
+                  },
+                  {
+                    id: 'field-2',
+                    variable: 'boolB',
+                    component: 'Boolean',
+                    label: localized('B?'),
+                  },
+                  {
+                    id: 'field-3',
+                    variable: 'boolC',
+                    component: 'Boolean',
+                    label: localized('C?'),
+                  },
+                ],
+              },
+            },
+          ],
           layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolA',
-                component: 'Boolean',
-                label: localized('A?'),
-              },
-              {
-                id: 'field-2',
-                variable: 'boolB',
-                component: 'Boolean',
-                label: localized('B?'),
-              },
-              {
-                id: 'field-3',
-                variable: 'boolC',
-                component: 'Boolean',
-                label: localized('C?'),
-              },
-            ],
-          },
         },
       ],
     };

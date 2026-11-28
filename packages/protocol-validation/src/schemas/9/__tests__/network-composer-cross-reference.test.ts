@@ -11,20 +11,26 @@ const baseStage = {
   id: 'nc1',
   label: localized('Build the network'),
   type: 'NetworkComposer',
-  subject: { entity: 'node', types: ['person'] },
-  quickAdd: 'name',
+  nodes: [
+    {
+      id: 'personEntry',
+      subject: { entity: 'node' as const, type: 'person' },
+      label: localized('Person'),
+      quickAdd: 'name',
+      form: {
+        fields: [
+          {
+            id: 'field-1',
+            variable: 'age',
+            component: ComponentTypes.Number,
+            label: localized('Age?'),
+          },
+        ],
+      },
+    },
+  ],
   layout: 'layoutPosition',
   background: { concentricCircles: 4 },
-  nodeForm: {
-    fields: [
-      {
-        id: 'field-1',
-        variable: 'age',
-        component: ComponentTypes.Number,
-        label: localized('Age?'),
-      },
-    ],
-  },
   edges: [
     {
       id: 'edge-1',
@@ -62,11 +68,16 @@ describe('NetworkComposer cross-reference validation', () => {
 
   it('rejects a quickAdd referencing a missing node variable', () => {
     const result = ProtocolSchemaV9.safeParse(
-      withFinishStage(composerProtocol({ ...baseStage, quickAdd: 'missing' })),
+      withFinishStage(
+        composerProtocol({
+          ...baseStage,
+          nodes: [{ ...baseStage.nodes[0], quickAdd: 'missing' }],
+        }),
+      ),
     );
     expect(parseIssues(result)).toEqual([
       {
-        path: 'stages.0.quickAdd',
+        path: 'stages.0.nodes.0.quickAdd',
         code: 'custom',
         message: 'The attribute "missing" does not exist in the codebook',
       },
@@ -158,22 +169,27 @@ describe('NetworkComposer cross-reference validation', () => {
       withFinishStage(
         composerProtocol({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'missing',
-                component: ComponentTypes.Number,
-                label: localized('x'),
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'missing',
+                    component: ComponentTypes.Number,
+                    label: localized('x'),
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
     expect(parseIssues(result)).toEqual([
       {
-        path: 'stages.0.nodeForm.fields.0.variable',
+        path: 'stages.0.nodes.0.form.fields.0.variable',
         code: 'custom',
         message: 'The attribute "missing" does not exist in the codebook',
       },
@@ -274,17 +290,22 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { type: 'year' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { type: 'year' },
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -296,7 +317,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -351,24 +374,29 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { type: 'year' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { type: 'year' },
+                  },
+                  {
+                    id: 'field-2',
+                    variable: 'event_b',
+                    label: localized('event_b'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { type: 'year' },
+                  },
+                ],
               },
-              {
-                id: 'field-2',
-                variable: 'event_b',
-                label: localized('event_b'),
-                component: ComponentTypes.DatePicker,
-                parameters: { type: 'year' },
-              },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -386,16 +414,21 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -455,16 +488,21 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithCoarseDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -479,17 +517,22 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithCoarseDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { type: 'month' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { type: 'month' },
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -501,7 +544,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -517,17 +562,22 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithCoarseDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { min: '2020-01-01' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { min: '2020-01-01' },
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -539,7 +589,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -551,17 +603,22 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithCoarseDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.RelativeDatePicker,
-                parameters: { anchor: '2020-01-01' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.RelativeDatePicker,
+                    parameters: { anchor: '2020-01-01' },
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -573,7 +630,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -585,17 +644,22 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
       withFinishStage(
         composerProtocolWithCoarseDatetimes({
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { type: 'year' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { type: 'year' },
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -653,24 +717,29 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
       withFinishStage(
         composerProtocolWith(sameAsDatetimePair, {
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { min: '2020-01-01', max: '2020-01-01' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { min: '2020-01-01', max: '2020-01-01' },
+                  },
+                  {
+                    id: 'field-2',
+                    variable: 'event_b',
+                    label: localized('event_b'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { min: '2020-06-01', max: '2020-06-01' },
+                  },
+                ],
               },
-              {
-                id: 'field-2',
-                variable: 'event_b',
-                label: localized('event_b'),
-                component: ComponentTypes.DatePicker,
-                parameters: { min: '2020-06-01', max: '2020-06-01' },
-              },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -683,7 +752,9 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -714,24 +785,29 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
       withFinishStage(
         composerProtocolWith(contradictoryCodebookPair, {
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
-                parameters: { min: '2020-01-01', max: '2020-01-01' },
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { min: '2020-01-01', max: '2020-01-01' },
+                  },
+                  {
+                    id: 'field-2',
+                    variable: 'event_b',
+                    label: localized('event_b'),
+                    component: ComponentTypes.DatePicker,
+                    parameters: { min: '2020-06-01', max: '2020-06-01' },
+                  },
+                ],
               },
-              {
-                id: 'field-2',
-                variable: 'event_b',
-                label: localized('event_b'),
-                component: ComponentTypes.DatePicker,
-                parameters: { min: '2020-06-01', max: '2020-06-01' },
-              },
-            ],
-          },
+            },
+          ],
         }),
       ),
     );
@@ -786,7 +862,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
 
   const nodeFormOnly = (fields: Record<string, unknown>[]) => ({
     ...baseStage,
-    nodeForm: { fields },
+    nodes: [{ ...baseStage.nodes[0], form: { fields } }],
     edges: [],
   });
 
@@ -815,7 +891,9 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'component',
@@ -854,7 +932,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
           {},
           {
             ...baseStage,
-            nodeForm: { fields: [] },
+            nodes: [{ ...baseStage.nodes[0], form: { fields: [] } }],
             edges: [
               {
                 id: 'edge-1',
@@ -1023,7 +1101,9 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'component',
@@ -1160,7 +1240,7 @@ describe('NetworkComposer cross-stage overlay resolution (twentieth-wave Finding
   ): Record<string, unknown> => ({
     ...baseStage,
     id,
-    nodeForm: { fields },
+    nodes: [{ ...baseStage.nodes[0], form: { fields } }],
     edges: [],
   });
 
@@ -1311,30 +1391,40 @@ describe('NetworkComposer overlay baseline tracks the visible subset', () => {
         {
           ...baseStage,
           id: 'nc1',
-          nodeForm: {
-            fields: [
-              {
-                variable: 'event_a',
-                label: localized('event_a'),
-                ...pinned('2020-01-01'),
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    ...pinned('2020-01-01'),
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
           edges: [],
         },
         {
           ...baseStage,
           id: 'nc2',
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_c',
-                label: localized('event_c'),
-                component: ComponentTypes.DatePicker,
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_c',
+                    label: localized('event_c'),
+                    component: ComponentTypes.DatePicker,
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
           edges: [],
         },
       ],
@@ -1425,7 +1515,7 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
       withFinishStage(
         composerProtocolWith(propagationTrio, {
           ...baseStage,
-          nodeForm: { fields: [floorField] },
+          nodes: [{ ...baseStage.nodes[0], form: { fields: [floorField] } }],
           edges: [],
         }),
       ),
@@ -1445,7 +1535,9 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'parameters',
@@ -1457,17 +1549,22 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
       withFinishStage(
         composerProtocolWith(propagationTrio, {
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'age',
-                label: localized('age'),
-                component: ComponentTypes.Number,
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'age',
+                    label: localized('age'),
+                    component: ComponentTypes.Number,
+                  },
+                  floorField,
+                ],
               },
-              floorField,
-            ],
-          },
+            },
+          ],
           edges: [],
         }),
       ),
@@ -1480,7 +1577,9 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
     expect(issue?.path).toEqual([
       'stages',
       0,
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       1,
       'parameters',
@@ -1492,16 +1591,21 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
       withFinishStage(
         composerProtocolWith(propagationTrio, {
           ...baseStage,
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'event_a',
-                label: localized('event_a'),
-                component: ComponentTypes.DatePicker,
+          nodes: [
+            {
+              ...baseStage.nodes[0],
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'event_a',
+                    label: localized('event_a'),
+                    component: ComponentTypes.DatePicker,
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
           edges: [],
         }),
       ),
@@ -1530,7 +1634,7 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
           },
           {
             ...baseStage,
-            nodeForm: { fields: [floorField] },
+            nodes: [{ ...baseStage.nodes[0], form: { fields: [floorField] } }],
             edges: [],
           },
         ),
@@ -1580,16 +1684,21 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
           },
           {
             ...baseStage,
-            nodeForm: {
-              fields: [
-                {
-                  id: 'field-1',
-                  variable: 'age',
-                  label: localized('age'),
-                  component: ComponentTypes.Number,
+            nodes: [
+              {
+                ...baseStage.nodes[0],
+                form: {
+                  fields: [
+                    {
+                      id: 'field-1',
+                      variable: 'age',
+                      label: localized('age'),
+                      component: ComponentTypes.Number,
+                    },
+                  ],
                 },
-              ],
-            },
+              },
+            ],
             edges: [],
           },
         ),
@@ -1599,5 +1708,160 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
       result.success,
       JSON.stringify(!result.success && result.error.issues),
     ).toBe(true);
+  });
+});
+
+describe('Network Composer node entries', () => {
+  const colleagueEntry = {
+    id: 'colleagueEntry',
+    subject: { entity: 'node' as const, type: 'colleague' },
+    label: localized('Colleague'),
+    quickAdd: 'colleagueName',
+  };
+  const twoEntries = {
+    ...baseStage,
+    nodes: [baseStage.nodes[0], colleagueEntry],
+  };
+  const issuesOf = (
+    stage: Record<string, unknown>,
+    protocol = composerProtocol(stage),
+  ) => parseIssues(ProtocolSchemaV9.safeParse(withFinishStage(protocol)));
+
+  it('accepts a stage with two node entries (control)', () => {
+    expect(issuesOf(twoEntries)).toEqual([]);
+  });
+
+  it("a Composer node entry's quickAdd resolves against the entry's type on a stage with two entries", () => {
+    expect(
+      issuesOf({
+        ...twoEntries,
+        nodes: [
+          { ...baseStage.nodes[0], quickAdd: 'colleagueName' },
+          { ...colleagueEntry, quickAdd: 'name' },
+        ],
+      }).map(({ path }) => path),
+    ).toEqual(['stages.0.nodes.0.quickAdd', 'stages.0.nodes.1.quickAdd']);
+  });
+
+  it('rejects an unknown variable on every per-type row of a two-type Network Composer', () => {
+    const missingField = (id: string) => ({
+      fields: [
+        {
+          id,
+          variable: 'missing',
+          component: ComponentTypes.Text,
+          label: localized('Missing?'),
+        },
+      ],
+    });
+    expect(
+      issuesOf({
+        ...twoEntries,
+        nodes: [
+          { ...baseStage.nodes[0], form: missingField('missing-person') },
+          { ...colleagueEntry, form: missingField('missing-colleague') },
+        ],
+      }).map(({ path }) => path),
+    ).toEqual([
+      'stages.0.nodes.0.form.fields.0.variable',
+      'stages.0.nodes.1.form.fields.0.variable',
+    ]);
+  });
+
+  it("convexHullVariable resolves against the only node entry's type", () => {
+    expect(issuesOf({ ...baseStage, convexHullVariable: 'category' })).toEqual(
+      [],
+    );
+    expect(
+      issuesOf({
+        ...baseStage,
+        nodes: [{ ...colleagueEntry, form: undefined }],
+        convexHullVariable: 'category',
+      }).map(({ path }) => path),
+    ).toContain('stages.0.convexHullVariable');
+  });
+
+  it('rejects convexHullVariable with two node entries', () => {
+    expect(
+      issuesOf({ ...twoEntries, convexHullVariable: 'category' }),
+    ).toContainEqual({
+      path: 'stages.0.convexHullVariable',
+      code: 'custom',
+      message:
+        'A Network Composer can draw groups only when it has one node entry.',
+    });
+  });
+
+  it('rejects a Composer edge entry whose type allows no pair', () => {
+    const protocol = composerProtocol(baseStage);
+    const edgeTypes: Record<string, unknown> = protocol.codebook.edge;
+    edgeTypes.knows = {
+      ...protocol.codebook.edge.knows,
+      endpointRules: [{ sourceType: 'colleague', targetType: 'colleague' }],
+    };
+    expect(issuesOf(baseStage, protocol)).toContainEqual({
+      path: 'stages.0.edges.0.subject.type',
+      code: 'custom',
+      message:
+        'Edge type "Knows" allows no connection between the node types this stage adds.',
+    });
+    expect(issuesOf(twoEntries, { ...protocol, stages: [twoEntries] })).toEqual(
+      [],
+    );
+  });
+
+  describe('a condition about the node', () => {
+    const conditionId = '7c1f0d52-3b8e-4d7a-9f1c-2a6b5e4d3c21';
+    const conditionName = `condition_${conditionId.replaceAll('-', '_')}`;
+    const withCondition = (rest: readonly unknown[]) => {
+      const [entry] = baseStage.nodes;
+      return {
+        ...baseStage,
+        conditions: {
+          [conditionId]: {
+            about: 'node',
+            rules: [
+              {
+                id: 'composer-rule',
+                type: 'node',
+                options: {
+                  type: 'person',
+                  attribute: 'age',
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        },
+        nodes: [
+          {
+            ...entry,
+            form: {
+              fields: [
+                {
+                  id: 'conditional-field',
+                  variable: 'age',
+                  component: ComponentTypes.Number,
+                  label: localized(
+                    `{${conditionName}, select, true {Age again?} other {Age?}}`,
+                  ),
+                },
+              ],
+            },
+          },
+          ...rest,
+        ],
+      };
+    };
+
+    it('rejects a node rule in a Composer condition about the node with two entries', () => {
+      expect(
+        issuesOf(withCondition([colleagueEntry])).map(({ path }) => path),
+      ).toContain(`stages.0.conditions.${conditionId}.rules.0.type`);
+    });
+
+    it('accepts a node rule in a Composer condition about the node with one entry', () => {
+      expect(issuesOf(withCondition([]))).toEqual([]);
+    });
   });
 });

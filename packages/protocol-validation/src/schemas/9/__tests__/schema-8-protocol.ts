@@ -109,6 +109,22 @@ const oneToManySortRules = (stage: unknown) => {
   }
 };
 
+// A schema 8 Network Composer had one node type, named as its stage subject,
+// with the quick-add attribute and node form at stage level, and a toolbar
+// that named nothing.
+const composerNodeEntry = (stage: unknown) => {
+  if (!isRecord(stage) || stage.type !== 'NetworkComposer') return;
+  if (!Array.isArray(stage.nodes) || stage.nodes.length !== 1) {
+    throw new Error('A schema 8 Network Composer has exactly one node type');
+  }
+  const [entry] = stage.nodes;
+  if (!isRecord(entry) || !isRecord(entry.subject)) return;
+  stage.subject = { entity: 'node', type: entry.subject.type };
+  stage.quickAdd = entry.quickAdd;
+  if (entry.form !== undefined) stage.nodeForm = entry.form;
+  delete stage.nodes;
+};
+
 // A schema 8 node stage named its one node type as `subject.type`.
 const singularNodeSubject = (stage: unknown) => {
   if (!isRecord(stage) || !isRecord(stage.subject)) return;
@@ -126,10 +142,14 @@ const singularNodeSubject = (stage: unknown) => {
 const layoutVariables = (stage: unknown, codebook: unknown) => {
   if (!isRecord(stage) || !isRecord(codebook)) return;
   const layouts = isRecord(codebook.layouts) ? codebook.layouts : {};
-  const nodeTypes =
-    isRecord(stage.subject) && Array.isArray(stage.subject.types)
+  // A Network Composer is back to its schema 8 subject by now.
+  const nodeTypes = !isRecord(stage.subject)
+    ? []
+    : Array.isArray(stage.subject.types)
       ? stage.subject.types.filter((type) => typeof type === 'string')
-      : [];
+      : typeof stage.subject.type === 'string'
+        ? [stage.subject.type]
+        : [];
   const declare = (layoutId: unknown) => {
     if (typeof layoutId !== 'string') return;
     const layout = layouts[layoutId];
@@ -219,7 +239,9 @@ const informationItems = (
  * A schema 9 protocol written in English, as schema 8 held it: each localized
  * string is its English text, put through `rewrite` (text with placeholders,
  * which schema 8 never held, stays localized), Narrative highlights (each
- * the attribute of its entry's one row) and legend edges are ids, Network Composer edges have no label, a node stage
+ * the attribute of its entry's one row) and legend edges are ids, Network
+ * Composer edges have no label and its one node entry is its stage subject,
+ * quick-add attribute and node form, a node stage
  * names its one node type as `subject.type`, each layout is a node attribute
 of type `layout` named by the stages that use it (a Sociogram that used
 several layouts stays split), an Anonymisation
@@ -279,6 +301,7 @@ export const asSchema8Protocol = (
     Reflect.set(parent, key, rewrite(text));
   }
   for (const stage of document.stages) {
+    composerNodeEntry(stage);
     sociogramPromptTasks(stage);
     oneToManySortRules(stage);
     layoutVariables(stage, document.codebook);

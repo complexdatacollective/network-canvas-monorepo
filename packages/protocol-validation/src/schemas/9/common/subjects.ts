@@ -46,6 +46,15 @@ export const nodeStageSubjectFor = (stageType: NodeSubjectStageType) =>
     ),
   });
 
+/**
+ * One node type, as a Network Composer node entry names it: the entry's
+ * quick-add attribute and form resolve against it.
+ */
+export const NodeEntitySubjectSchema = z.strictObject({
+  entity: z.literal('node'),
+  type: entityTypeReference({ entity: 'node' }),
+});
+
 export const EdgeStageSubjectSchema = z.strictObject({
   entity: z.literal('edge'),
   type: entityTypeReference({ entity: 'edge' }),

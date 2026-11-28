@@ -23,6 +23,7 @@ export const PROTOCOL_OBJECT_KINDS = [
   'narrativePresetHighlight',
   'disease',
   'composerEdge',
+  'composerNode',
   'option',
 ] as const;
 

@@ -96,6 +96,28 @@ const censusShowingTwoTypes =
     return protocol;
   };
 
+// The all-interfaces Network Composer, drawing groups by an attribute of its
+// one node entry's type, given a second node entry.
+const ALL_INTERFACES_COMPOSER = 17;
+const composerShowingTwoTypes = () => {
+  const protocol = loadAllInterfacesFixture();
+  const stage = stageAt(protocol, ALL_INTERFACES_COMPOSER);
+  if (stage?.type !== 'NetworkComposer' || !Array.isArray(stage.nodes)) {
+    throw new Error('No Network Composer stage');
+  }
+  stage.convexHullVariable = 'c85d3510-7891-5c8d-a5c3-78129528cd29';
+  stage.nodes = [
+    ...stage.nodes,
+    {
+      id: '5d0f6d3e-2f43-4a5e-9c55-0a8f7b1e2c34',
+      subject: { entity: 'node', type: 'd2904722-c463-5fe3-8f6d-032114d8ed55' },
+      label: { 'en-US': 'Family member' },
+      quickAdd: '9816c996-4c24-5e45-8e14-464b5a103d5f',
+    },
+  ];
+  return protocol;
+};
+
 const ALL_INTERFACES_DYAD_CENSUS = 7;
 const ALL_INTERFACES_ONE_TO_MANY = 8;
 const ALL_INTERFACES_TIE_STRENGTH = 9;
@@ -126,6 +148,13 @@ const SINGLE_TYPE_ONLY_FIELDS: Partial<
       'negativeLabel',
       'dyadSource',
     ),
+  ],
+  NetworkComposer: [
+    {
+      field: 'convexHullVariable',
+      rejects: composerShowingTwoTypes,
+      issuePath: ['stages', ALL_INTERFACES_COMPOSER, 'convexHullVariable'],
+    },
   ],
   Narrative: [
     {
@@ -308,18 +337,27 @@ const stageAt = (protocol: unknown, index: number): Fields | undefined => {
   return isRecord(stage) ? stage : undefined;
 };
 
+// A Network Composer's node types are its node entries' types.
 const nodeTypesOf = (stage: Fields): unknown[] =>
-  isRecord(stage.subject) &&
-  stage.subject.entity === 'node' &&
-  Array.isArray(stage.subject.types)
-    ? stage.subject.types
-    : [];
+  Array.isArray(stage.nodes)
+    ? stage.nodes.map((entry: unknown) =>
+        isRecord(entry) && isRecord(entry.subject)
+          ? entry.subject.type
+          : undefined,
+      )
+    : isRecord(stage.subject) &&
+        stage.subject.entity === 'node' &&
+        Array.isArray(stage.subject.types)
+      ? stage.subject.types
+      : [];
 
 // The same protocol with the stage's types cut to the first one.
 const withFirstTypeOnly = (protocol: unknown, index: number): unknown => {
   const copy = structuredClone(protocol);
   const stage = stageAt(copy, index);
-  if (stage && isRecord(stage.subject)) {
+  if (stage && Array.isArray(stage.nodes)) {
+    stage.nodes = stage.nodes.slice(0, 1);
+  } else if (stage && isRecord(stage.subject)) {
     stage.subject.types = nodeTypesOf(stage).slice(0, 1);
   }
   return copy;

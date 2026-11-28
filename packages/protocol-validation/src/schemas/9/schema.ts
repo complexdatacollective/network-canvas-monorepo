@@ -809,10 +809,9 @@ const collectComposerFieldOverrides = (
   };
   for (const stage of stages) {
     if (stage.type !== 'NetworkComposer') continue;
-    const nodeSubject = resolvedSubjectOf(stage);
-    if (nodeSubject) {
-      for (const field of stage.nodeForm?.fields ?? []) {
-        record(nodeSubject, field.variable);
+    for (const node of stage.nodes) {
+      for (const field of node.form?.fields ?? []) {
+        record(node.subject, field.variable);
       }
     }
     for (const edge of stage.edges ?? []) {
@@ -1258,6 +1257,16 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         });
       }
     }
+    if (stage.type === 'NetworkComposer') {
+      stage.nodes.forEach((node, nodeIndex) => {
+        if (entityExists(protocol.codebook, node.subject)) return;
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Node type "${node.subject.type}" of a Network Composer node entry is not defined in the codebook.`,
+          path: ['stages', stageIndex, 'nodes', nodeIndex, 'subject', 'type'],
+        });
+      });
+    }
 
     // Canvas image backgrounds must resolve to image assets. The stage-level
     // schema enforces the background shape; this protocol-level check binds
@@ -1325,29 +1334,60 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // breaks at interview time. nodeForm and each edge type's form are
     // checked independently: validation references are scoped to a single
     // subject (R2/owningVariable), so they can never share a group.
-    if (stage.type === 'NetworkComposer' && stageSubject) {
-      const nodeVariables = getVariablesForSubject(
-        protocol.codebook,
-        stageSubject,
-      );
-      const nodeFormPath = ['stages', stageIndex, 'nodeForm', 'fields'];
-      validateComposerFieldComponents(
-        nodeVariables,
-        stage.nodeForm?.fields,
-        nodeFormPath,
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-      );
-      validateComposerFieldContradictions(
-        nodeVariables,
-        stage.nodeForm?.fields,
-        nodeFormPath,
-        unknownRenderingFor(
-          composerFieldOverrides,
-          stageSubject,
-          stage.nodeForm?.fields,
-        ),
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-      );
+    if (stage.type === 'NetworkComposer') {
+      stage.nodes.forEach((node, nodeIndex) => {
+        if (!entityExists(protocol.codebook, node.subject)) return;
+        const nodeVariables = getVariablesForSubject(
+          protocol.codebook,
+          node.subject,
+        );
+        const nodeFormPath = [
+          'stages',
+          stageIndex,
+          'nodes',
+          nodeIndex,
+          'form',
+          'fields',
+        ];
+        validateComposerFieldComponents(
+          nodeVariables,
+          node.form?.fields,
+          nodeFormPath,
+          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+        );
+        validateComposerFieldContradictions(
+          nodeVariables,
+          node.form?.fields,
+          nodeFormPath,
+          unknownRenderingFor(
+            composerFieldOverrides,
+            node.subject,
+            node.form?.fields,
+          ),
+          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+        );
+      });
+      if (stage.convexHullVariable !== undefined && stage.nodes.length > 1) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message:
+            'A Network Composer can draw groups only when it has one node entry.',
+          path: ['stages', stageIndex, 'convexHullVariable'],
+        });
+      }
+      const nodeTypes = getStageNodeTypes(stage);
+      stage.edges?.forEach((edge, edgeIndex) => {
+        const edgeType = edge.subject.type;
+        if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
+        if (edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)) {
+          return;
+        }
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Edge type "${protocol.codebook.edge?.[edgeType]?.name ?? edgeType}" allows no connection between the node types this stage adds.`,
+          path: ['stages', stageIndex, 'edges', edgeIndex, 'subject', 'type'],
+        });
+      });
       stage.edges?.forEach((edge, edgeIndex) => {
         const edgeVariables = getVariablesForSubject(
           protocol.codebook,

@@ -300,11 +300,17 @@ describe('form field id uniqueness', () => {
           id: testId('nc1'),
           label: localized('Build the network'),
           type: 'NetworkComposer',
-          subject: { entity: 'node', types: ['person'] },
-          quickAdd: 'name',
+          nodes: [
+            {
+              id: testId('personEntry'),
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: { fields: [composerField('same', 'age', 'Number')] },
+            },
+          ],
           layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: { fields: [composerField('same', 'age', 'Number')] },
           edges: [
             {
               id: testId('nc1-knows'),
@@ -319,7 +325,7 @@ describe('form field id uniqueness', () => {
       ],
     });
     expect(paths).toEqual([
-      'stages.2.nodeForm.fields.0.id',
+      'stages.2.nodes.0.form.fields.0.id',
       'stages.2.edges.0.form.fields.0.id',
     ]);
   });

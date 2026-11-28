@@ -535,6 +535,8 @@ const INTERFACE_TEXT_GROUPS = {
       overtakenEditNotice: hasInspectorForm,
       groupsHeading: hasGroups,
       drawEdgeTooltip: hasEdgeTypes,
+      reverseDirection: hasEdgeTypes,
+      edgeDirection: hasEdgeTypes,
       connection: (stage, protocol) =>
         leavesEdgeTypesUndrawn(stage, codebookEdgeTypes(protocol.codebook)),
     },

@@ -196,7 +196,6 @@ describe('stage edge type support', () => {
     const message =
       'Edge type "Knows" is directed, which this stage cannot use.';
     expect(describeIssues(protocol, await issuesOf(protocol))).toEqual([
-      `NetworkComposer edges.0.subject.type: ${message}`,
       `AlterEdgeForm subject.type: ${message}`,
     ]);
   });

@@ -8,6 +8,7 @@ import {
   withOriginalCodebookKeys,
   withTestCodebookIds,
 } from '../../../__tests__/testIds.ts';
+import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import {
   MigrationContentRefusedError,
   MigrationResultInvalidError,
@@ -2168,12 +2169,12 @@ describe('Migrating protocol object ids from schema 8 to 9', () => {
         ],
       }),
     );
-    const composer = protocol.stages[2] as {
-      nodeForm: { fields: { id: string }[] };
-      edges: { id: string; form: { fields: { id: string }[] } }[];
-    };
-    const nodeFieldId = composer.nodeForm.fields[0]?.id;
-    const edgeFieldId = composer.edges[0]?.form.fields[0]?.id;
+    const composer = protocol.stages[2];
+    if (composer?.type !== 'NetworkComposer') {
+      throw new Error('Expected the third stage to be the Network Composer');
+    }
+    const nodeFieldId = composer.nodes[0]?.form?.fields?.[0]?.id;
+    const edgeFieldId = composer.edges?.[0]?.form?.fields?.[0]?.id;
 
     expect(isProtocolObjectId(nodeFieldId)).toBe(true);
     expect(isProtocolObjectId(edgeFieldId)).toBe(true);
@@ -3162,6 +3163,93 @@ describe('Migrating layouts from schema 8 to 9', () => {
           options: { type: 'likes', attribute: 'edgeSpot', operator: 'EXISTS' },
         },
       ],
+    });
+  });
+});
+
+describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
+  const composer = {
+    id: 'composer',
+    type: 'NetworkComposer',
+    label: localized('Compose'),
+    nodes: [
+      {
+        id: 'person-entry',
+        subject: { entity: 'node', type: 'person' },
+        label: localized('Person'),
+        quickAdd: 'name',
+        form: {
+          fields: [
+            {
+              id: 'field-age',
+              variable: 'age',
+              component: 'Number',
+              label: localized('Age?'),
+            },
+          ],
+        },
+      },
+    ],
+    layout: 'layoutPosition',
+    background: { concentricCircles: 4 },
+  };
+  const schema8Document = (personName?: string) => {
+    const base = createBaseProtocol();
+    if (personName !== undefined) base.codebook.node.person.name = personName;
+    return asSchema8Protocol({ ...base, stages: [composer] });
+  };
+  const migratedComposer = (document: unknown) => {
+    const stage = migrateReadable(document, 9).stages.find(
+      (candidate) => candidate.type === 'NetworkComposer',
+    );
+    if (stage?.type !== 'NetworkComposer') {
+      throw new Error('Expected a Network Composer');
+    }
+    return stage;
+  };
+
+  it('builds one node entry labelled with the type name and removes the stage subject', () => {
+    const document = schema8Document();
+    const [stage] = document.stages;
+    expect(stage).toMatchObject({
+      subject: { entity: 'node', type: 'person' },
+      quickAdd: 'name',
+    });
+
+    const migrated = migratedComposer(document);
+    expect(migrated).not.toHaveProperty('subject');
+    expect(migrated).not.toHaveProperty('quickAdd');
+    expect(migrated).not.toHaveProperty('nodeForm');
+    expect(migrated.nodes).toEqual([
+      {
+        id: expect.any(String),
+        subject: { entity: 'node', type: 'person' },
+        label: { en: 'Person' },
+        quickAdd: 'name',
+        form: {
+          fields: [
+            expect.objectContaining({
+              variable: 'age',
+              label: { en: 'Age?' },
+            }),
+          ],
+        },
+      },
+    ]);
+    expect(isProtocolObjectId(migrated.nodes[0]?.id)).toBe(true);
+  });
+
+  it("leaves a Composer node entry's subject singular", () => {
+    const [entry] = migratedComposer(schema8Document()).nodes;
+    expect(entry?.subject).toEqual({ entity: 'node', type: 'person' });
+  });
+
+  it('escapes message syntax in a Composer node label taken from the type name', () => {
+    const [entry] = migratedComposer(
+      schema8Document("Person {they'd} #1"),
+    ).nodes;
+    expect(entry?.label).toEqual({
+      en: escapeMessageText("Person {they'd} #1"),
     });
   });
 });

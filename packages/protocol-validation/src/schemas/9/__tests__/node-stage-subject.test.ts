@@ -44,6 +44,25 @@ const nodeSubjectStageIndexes = (protocol: Fields) =>
       : [],
   );
 
+const composerIndex = (protocol: Fields) =>
+  stagesOf(protocol).findIndex((stage) => stage.type === 'NetworkComposer');
+
+const composerEntries = (protocol: Fields): Fields[] => {
+  const stage = stagesOf(protocol)[composerIndex(protocol)];
+  if (!stage || !Array.isArray(stage.nodes)) {
+    throw new Error('The fixture has no Network Composer node entries');
+  }
+  return stage.nodes.filter(isRecord);
+};
+
+const withComposerNodes = (nodes: (entries: Fields[]) => unknown[]) => {
+  const protocol = loadFixture();
+  const stage = stagesOf(protocol)[composerIndex(protocol)];
+  if (!stage) throw new Error('The fixture has no Network Composer');
+  stage.nodes = nodes(composerEntries(protocol));
+  return { protocol, index: composerIndex(protocol) };
+};
+
 const issuesFor = (protocol: Fields) => {
   const result = ProtocolSchemaV9.safeParse(protocol);
   if (result.success) return [];
@@ -91,12 +110,18 @@ const protocolSchemaRaising = async (stageType: string) => {
 };
 
 describe('node stage subjects', () => {
+  // A Network Composer names its node types in its entries, so it is
+  // checked through them (below) rather than through a stage subject.
   it('the fixture covers every stage type that takes a node subject', () => {
     const fixture = loadFixture();
     expect(issuesFor(fixture)).toEqual([]);
     expect(
-      new Set(nodeSubjectStageIndexes(fixture).map(({ type }) => type)),
+      new Set([
+        ...nodeSubjectStageIndexes(fixture).map(({ type }) => type),
+        'NetworkComposer',
+      ]),
     ).toEqual(new Set(Object.keys(STAGE_NODE_TYPE_CAPABILITY)));
+    expect(composerIndex(fixture)).toBeGreaterThanOrEqual(0);
   });
 
   it('rejects an empty types list', () => {
@@ -223,6 +248,48 @@ describe('node stage subjects', () => {
         path: `stages.${index}.subject`,
         message: 'Stage subject is not defined in the codebook',
       });
+    });
+  });
+
+  describe('a Network Composer', () => {
+    it('rejects an empty node entry list', () => {
+      const { protocol, index } = withComposerNodes(() => []);
+      expect(issuesFor(protocol)).toContainEqual(
+        expect.objectContaining({ path: `stages.${index}.nodes` }),
+      );
+    });
+
+    it('rejects two node entries naming one node type', () => {
+      const { protocol, index } = withComposerNodes(([entry]) => [
+        entry,
+        { ...entry, id: '0b6f1a4e-6c1b-4c39-9f0e-3d3c1f3b9a71' },
+      ]);
+      const [first] = composerEntries(loadFixture());
+      const type = isRecord(first?.subject) ? String(first.subject.type) : '';
+      expect(issuesFor(protocol)).toContainEqual({
+        path: `stages.${index}.nodes`,
+        message: `Network Composer node entries contain duplicate type "${type}"`,
+      });
+    });
+
+    it('rejects an unknown node type in a node entry', () => {
+      const { protocol, index } = withComposerNodes(([entry]) => [
+        { ...entry, subject: { entity: 'node', type: 'unknown-type' } },
+      ]);
+      expect(issuesFor(protocol)).toContainEqual({
+        path: `stages.${index}.nodes.0.subject.type`,
+        message:
+          'Node type "unknown-type" of a Network Composer node entry is not defined in the codebook.',
+      });
+    });
+
+    it('rejects a stage-level subject on a Network Composer', () => {
+      const fixture = loadFixture();
+      const index = composerIndex(fixture);
+      const [type] = nodeTypeIds(fixture);
+      expect(
+        issuesFor(withSubjectTypes(index, [type])).map((issue) => issue.path),
+      ).toContain(`stages.${index}`);
     });
   });
 });

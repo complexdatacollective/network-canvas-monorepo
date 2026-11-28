@@ -11,6 +11,8 @@ import type { Stage, StageType } from './stages/index.ts';
 
 // Spelled out rather than extracted from `StageType`: the stage schemas build
 // their subjects from this table, so deriving it from them would be circular.
+// NetworkComposer has no node subject (its node entries name its types); it is
+// listed only so that the table says it runs several.
 export type NodeSubjectStageType =
   | 'Sociogram'
   | 'Narrative'
@@ -40,7 +42,7 @@ export const STAGE_NODE_TYPE_CAPABILITY: Record<
   DyadCensus: 'several',
   OneToManyDyadCensus: 'several',
   TieStrengthCensus: 'several',
-  NetworkComposer: 'single',
+  NetworkComposer: 'several',
   NameGenerator: 'single',
   NameGeneratorQuickAdd: 'single',
   NameGeneratorRoster: 'single',
@@ -61,11 +63,18 @@ export const nodeTypeCapabilityOf = (
     ? STAGE_NODE_TYPE_CAPABILITY[stageType]
     : undefined;
 
-/** The node types a stage is about, in the researcher's order. */
-export const getStageNodeTypes = (stage: Stage): readonly string[] =>
-  'subject' in stage && stage.subject.entity === 'node'
+/**
+ * The node types a stage is about, in the researcher's order: its subject's
+ * list, or a Network Composer's node entry types in entry order.
+ */
+export const getStageNodeTypes = (stage: Stage): readonly string[] => {
+  if (stage.type === 'NetworkComposer') {
+    return stage.nodes.map((entry) => entry.subject.type);
+  }
+  return 'subject' in stage && stage.subject.entity === 'node'
     ? stage.subject.types
     : [];
+};
 
 /** The stage's node type when it is about exactly one. */
 export const getSingleStageNodeType = (stage: Stage): string | undefined => {
@@ -97,7 +106,7 @@ export const STAGE_EDGE_TYPE_SUPPORT: Record<
   DyadCensus: { directed: true, endpointRules: true },
   OneToManyDyadCensus: { directed: true, endpointRules: true },
   TieStrengthCensus: { directed: true, endpointRules: true },
-  NetworkComposer: { directed: false, endpointRules: false },
+  NetworkComposer: { directed: true, endpointRules: true },
   AlterEdgeForm: { directed: false, endpointRules: false },
   FamilyPedigree: { directed: false, endpointRules: false },
 };

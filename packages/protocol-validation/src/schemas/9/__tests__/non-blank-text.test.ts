@@ -122,24 +122,32 @@ describe('a Network Composer field caption', () => {
       id: testId('composer'),
       type: 'NetworkComposer',
       label: localized('Compose'),
-      subject: { entity: 'node', types: ['person'] },
-      quickAdd: 'name',
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+          quickAdd: 'name',
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: { en: '   ' },
+                component: ComponentTypes.Number,
+              },
+            ],
+          },
+        },
+      ],
       layout: 'layout',
       background: { concentricCircles: 4 },
       edges: [],
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: { en: '   ' },
-            component: ComponentTypes.Number,
-          },
-        ],
-      },
     });
     expect(result.error?.issues.map((issue) => issue.path)).toContainEqual([
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'label',
@@ -266,21 +274,27 @@ const composerField = (field: Record<string, unknown>) => ({
   id: testId('composer'),
   type: 'NetworkComposer',
   label: localized('Compose'),
-  subject: { entity: 'node', types: ['person'] },
-  quickAdd: 'name',
+  nodes: [
+    {
+      id: testId('personEntry'),
+      subject: { entity: 'node' as const, type: 'person' },
+      label: localized('Person'),
+      quickAdd: 'name',
+      form: {
+        fields: [
+          {
+            id: testId('field-age'),
+            variable: 'age',
+            label: localized('Age'),
+            ...field,
+          },
+        ],
+      },
+    },
+  ],
   layout: 'layout',
   background: { concentricCircles: 4 },
   edges: [],
-  nodeForm: {
-    fields: [
-      {
-        id: testId('field-age'),
-        variable: 'age',
-        label: localized('Age'),
-        ...field,
-      },
-    ],
-  },
 });
 
 // Stages too large to build valid by hand here: each is checked only for the
@@ -385,7 +399,7 @@ const BLANK_REFUSED_SITES: readonly {
     schema: networkComposerStage,
     holding: (hint) =>
       composerField({ component: ComponentTypes.Number, hint }),
-    path: ['nodeForm', 'fields', 0, 'hint'],
+    path: ['nodes', 0, 'form', 'fields', 0, 'hint'],
   },
   {
     name: 'a Network Composer scale end label',
@@ -395,7 +409,7 @@ const BLANK_REFUSED_SITES: readonly {
         component: ComponentTypes.VisualAnalogScale,
         parameters: { minLabel },
       }),
-    path: ['nodeForm', 'fields', 0, 'parameters', 'minLabel'],
+    path: ['nodes', 0, 'form', 'fields', 0, 'parameters', 'minLabel'],
   },
 ];
 

@@ -192,18 +192,21 @@ const describePlace = (protocol: unknown, path: Path): string | undefined => {
     ) {
       return `${stage}, the question of form field ${numberAt(protocol, [...stageAt, 'form', 'fields', b])}`;
     }
-    // A Network Composer field's caption, present but blank: one left out is
-    // given its attribute's name and never reaches here.
-    if (
-      field === 'nodeForm' &&
-      a === 'fields' &&
-      isIndex(b) &&
-      c === 'label' &&
-      atEnd(5)
-    ) {
-      return `${stage}, node form, the label of field ${numberAt(protocol, [...stageAt, 'nodeForm', 'fields', b])}`;
-    }
     const [, , , , , d, e] = rest;
+    // A Network Composer field's caption, present but blank: one left out is
+    // given its attribute's name and never reaches here. The migration moves
+    // a schema 8 stage's node form into its one node entry.
+    if (
+      field === 'nodes' &&
+      isIndex(a) &&
+      b === 'form' &&
+      c === 'fields' &&
+      isIndex(d) &&
+      e === 'label' &&
+      atEnd(7)
+    ) {
+      return `${stage}, node form, the label of field ${numberAt(protocol, [...stageAt, 'nodes', a, 'form', 'fields', d])}`;
+    }
     if (
       field === 'edges' &&
       isIndex(a) &&

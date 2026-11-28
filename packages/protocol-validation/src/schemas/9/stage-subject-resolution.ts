@@ -24,6 +24,10 @@ const STAGE_SUBJECT_RESOLUTION = 'stageSubjectResolution' as const;
  *   stage holds at `stageRef` (NarrativePedigree points at the FamilyPedigree
  *   whose people its diseases describe). An unresolvable reference yields no
  *   subject; the protocol-level check reports the dangling id itself.
+ * - `soleListEntry` — a node/edge type named at `path` inside the only entry
+ *   of the stage's list `list` (a Network Composer's `convexHullVariable`
+ *   resolves against its one node entry). With no entry, or several, the
+ *   stage has no subject.
  */
 export type StageSubjectResolution =
   | { from: 'ego' }
@@ -35,6 +39,12 @@ export type StageSubjectResolution =
   | {
       from: 'stageRef';
       stageRef: string;
+      path: readonly (string | number)[];
+      entity: 'node' | 'edge';
+    }
+  | {
+      from: 'soleListEntry';
+      list: string;
       path: readonly (string | number)[];
       entity: 'node' | 'edge';
     };
@@ -100,6 +110,11 @@ export const resolveDeclaredStageSubject = (
   if (resolution.from === 'ego') return { entity: 'ego' };
   if (resolution.from === 'stagePath') {
     return subjectFor(resolution.entity, stringAt(stage, resolution.path));
+  }
+  if (resolution.from === 'soleListEntry') {
+    const entries = stage[resolution.list];
+    if (!Array.isArray(entries) || entries.length !== 1) return undefined;
+    return subjectFor(resolution.entity, stringAt(entries[0], resolution.path));
   }
   const referencedId = stage[resolution.stageRef];
   if (typeof referencedId !== 'string') return undefined;

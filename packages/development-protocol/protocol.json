@@ -1617,11 +1617,20 @@
         "en": "Network Composer",
         "es": "Compositor de redes"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
-      },
-      "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
+      "nodes": [
+        {
+          "id": "28b15261-3c80-4d21-ad25-016070dea4d0",
+          "subject": {
+            "entity": "node",
+            "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+          },
+          "label": {
+            "en": "person",
+            "es": "person"
+          },
+          "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99"
+        }
+      ],
       "background": {
         "concentricCircles": 4
       },
