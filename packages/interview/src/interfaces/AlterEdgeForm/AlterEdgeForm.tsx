@@ -3,8 +3,10 @@
 import { find } from 'es-toolkit/compat';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { isDirectedEdgeType } from '@codaco/protocol-validation';
 import {
   entityPrimaryKeyProperty,
   type NcEdge,
@@ -21,12 +23,15 @@ import {
   makeGetEdgeColor,
 } from '../../selectors/session';
 import type { AttributePatch } from '../../store/entityAttributePatch';
+import { getCodebook } from '../../store/modules/protocol';
 import { updateEdge } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { edgeColorMap } from '../../utils/edgeColorMap';
+import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import JoinedPair from '../SlidesForm/JoinedPair';
 import SlidesForm from '../SlidesForm/SlidesForm';
+import { withReciprocalPairsTogether } from './reciprocalOrder';
 
 const person = (node: NcNode | undefined) =>
   node
@@ -38,13 +43,25 @@ const person = (node: NcNode | undefined) =>
       }
     : null;
 
+/**
+ * The two people an edge joins, source first and target second, each in
+ * their own type's style. An edge of a directed type ends in an arrowhead at
+ * the target.
+ */
 function EdgeHeader({ item }: { item: NcEdge }) {
   const getEdgeColor = useMemo(() => makeGetEdgeColor(), []);
   const edgeColor = useStageSelector(getEdgeColor);
   const nodes = useStageSelector(getNetworkNodes);
+  const codebook = useSelector(getCodebook);
+  const directed = isDirectedEdgeType(codebook, item.type);
 
   const fromNode = find(nodes, [entityPrimaryKeyProperty, item.from]);
   const toNode = find(nodes, [entityPrimaryKeyProperty, item.to]);
+  const fromLabel = useNodeLabel(fromNode);
+  const toLabel = useNodeLabel(toNode);
+  // Screen-reader-only English: the arrowhead it describes has no wording of
+  // its own in the protocol.
+  const directionLabel = `From ${fromLabel ?? 'the first person'} to ${toLabel ?? 'the second person'}`;
 
   return (
     <JoinedPair
@@ -56,9 +73,25 @@ function EdgeHeader({ item }: { item: NcEdge }) {
           <div
             className={cx(
               edgeColorMap[edgeColor],
-              'mx-[-1.5rem] h-2 w-32 bg-(--edge-color)',
+              'mx-[-1.5rem] flex h-2 w-32 items-center justify-end bg-(--edge-color)',
             )}
-          />
+          >
+            {directed && (
+              <>
+                <span className="sr-only" lang="en">
+                  {directionLabel}
+                </span>
+                <svg
+                  aria-hidden
+                  data-edge-arrowhead
+                  viewBox="0 0 16 16"
+                  className="me-8 size-8 shrink-0 fill-(--edge-color) rtl:-scale-x-100"
+                >
+                  <polygon points="0,0 16,8 0,16" />
+                </svg>
+              </>
+            )}
+          </div>
         ),
       }}
     />
@@ -67,7 +100,8 @@ function EdgeHeader({ item }: { item: NcEdge }) {
 
 const AlterEdgeForm = (props: StageProps<'AlterEdgeForm'>) => {
   const { stage } = props;
-  const items = useStageSelector(getNetworkEdgesForType);
+  const edges = useStageSelector(getNetworkEdgesForType);
+  const items = useMemo(() => withReciprocalPairsTogether(edges), [edges]);
   const dispatch = useAppDispatch();
   const [isFormReady, setIsFormReady] = useState(false);
 
