@@ -138,13 +138,13 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.focalRoleSource',
     defaultMessage: 'From the focal node to each selected node',
     description:
-      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select.",
+      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select.",
   },
   focalRoleTarget: {
     id: 'architect.summary.prompt.focalRoleTarget',
     defaultMessage: 'From each selected node to the focal node',
     description:
-      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list).",
+      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list).",
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
