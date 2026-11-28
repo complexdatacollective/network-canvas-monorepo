@@ -605,7 +605,7 @@
   },
   "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderHint": {
     "defaultMessage": "The nodes that the participant selects from are listed by type in this order, and the nodes of each type are sorted by the rules for that type.",
-    "description": "Guidance under the reorderable list of node types that sets the order of the nodes in the bin, in the One-to-Many Dyad Census prompt dialog."
+    "description": "Guidance under the reorderable list of node types that sets the order of the nodes in the bin, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing a stage that shows several node types."
   },
   "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderLabel": {
     "defaultMessage": "Order of node types in the bin",
@@ -617,7 +617,7 @@
   },
   "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderHint": {
     "defaultMessage": "Focal nodes are presented by type in this order, and the nodes of each type are sorted by the rules for that type.",
-    "description": "Guidance under the reorderable list of node types that sets the order in which focal nodes are presented, in the One-to-Many Dyad Census prompt dialog."
+    "description": "Guidance under the reorderable list of node types that sets the order in which focal nodes are presented, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing a stage that shows several node types."
   },
   "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderLabel": {
     "defaultMessage": "Order of node types for focal nodes",
@@ -633,19 +633,19 @@
   },
   "protocolBuilder.censusPrompts.oneToManyFocalRoleHint": {
     "defaultMessage": "This edge type is directed. Choose whether the focal node is the source or the target of each edge that the participant creates.",
-    "description": "Guidance under the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt. The focal node is the node that the participant is asked about at that moment."
+    "description": "Guidance under the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt, in the prompt dialog. Read by the researcher designing the stage. The focal node is the node that the participant is asked about at that moment."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalRoleLabel": {
     "defaultMessage": "Direction of each edge",
-    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. It decides whether each edge that the participant creates points from the focal node or to it."
+    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed, and it decides whether each edge that the participant creates points from the focal node or to it."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalRoleSource": {
     "defaultMessage": "From the focal node to each selected node",
-    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from the focal node to a node that the participant selects."
+    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt, in the prompt dialog. Read by the researcher designing the stage. With this choice, each edge points from the focal node to a node that the participant selects."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalRoleTarget": {
     "defaultMessage": "From each selected node to the focal node",
-    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt: each edge points from a node that the participant selects to the focal node."
+    "description": "One choice of the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt, in the prompt dialog. Read by the researcher designing the stage. With this choice, each edge points from a node that the participant selects to the focal node."
   },
   "protocolBuilder.censusPrompts.oneToManyGuidance": {
     "defaultMessage": "The participant sees one node alongside the other nodes and selects each of the others that the question applies to, so write the question about that one node and the other nodes as a group rather than about a single pair. To show that node’s label in the question, insert “Node label” with the syringe button in the toolbar.",
@@ -6489,7 +6489,7 @@
   },
   "protocolBuilder.removeAfterConsideration.directedHint": {
     "defaultMessage": "This choice applies only to prompts whose edge type is undirected. A prompt whose edge type is directed lists every node that the edge type allows on every turn.",
-    "description": "Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction."
+    "description": "Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. Read by the researcher designing the stage. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction."
   },
   "protocolBuilder.removeAfterConsideration.fieldLabel": {
     "defaultMessage": "Removal behavior",
@@ -8337,7 +8337,7 @@
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedConnect": {
     "defaultMessage": "{count, plural, one {Prompt {prompts} creates} other {Prompts {prompts} create}} edges that cannot join the node types this stage would still show. Choose another edge type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
-    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts ask the participant to draw a kind of relationship (an edge) that is only allowed to or from that kind of member. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
+    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram, or by answering the question of a Dyad Census, Tie Strength Census or One-to-Many Dyad Census. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedHighlight": {
     "defaultMessage": "{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",

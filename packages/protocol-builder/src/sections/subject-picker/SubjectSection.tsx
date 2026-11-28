@@ -186,7 +186,7 @@ const messages = defineMessages({
     defaultMessage:
       '{count, plural, one {Prompt {prompts} creates} other {Prompts {prompts} create}} edges that cannot join the node types this stage would still show. Choose another edge type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
     description:
-      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts ask the participant to draw a kind of relationship (an edge) that is only allowed to or from that kind of member. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
+      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram, or by answering the question of a Dyad Census, Tie Strength Census or One-to-Many Dyad Census. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
   },
   edgeTitle: {
     id: 'protocolBuilder.subjectSection.edgeTitle',

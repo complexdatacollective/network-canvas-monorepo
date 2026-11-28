@@ -29,7 +29,7 @@ export const removeAfterConsiderationMessages = defineMessages({
     defaultMessage:
       'This choice applies only to prompts whose edge type is undirected. A prompt whose edge type is directed lists every node that the edge type allows on every turn.',
     description:
-      'Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction.',
+      'Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. Read by the researcher designing the stage. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction.',
   },
   removeLabel: {
     id: 'protocolBuilder.removeAfterConsideration.removeLabel',
