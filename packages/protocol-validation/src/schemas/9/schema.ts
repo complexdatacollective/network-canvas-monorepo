@@ -7,7 +7,6 @@ import {
 } from '../../localization/localeTag.ts';
 import {
   collectEntityAttributeReferencesFromSchema,
-  collectEntityTypeReferencesFromSchema,
   collectLayoutReferences,
 } from '../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStringsFromSchema } from '../../utils/collectLocalizedStrings.ts';
@@ -54,6 +53,7 @@ export * from './variables/index.ts';
 
 import {
   edgeTypeAllowsAnyPair,
+  edgeTypeAllowsEndpoints,
   isDirectedEdgeType,
 } from '../../utils/edgeTypeRules.ts';
 import { findEmptyTextPaths } from './built-in-wording.ts';
@@ -82,7 +82,6 @@ import { ProtocolStructureSchema } from './protocol-structure.ts';
 import {
   getSingleStageNodeType,
   getStageNodeTypes,
-  stageEdgeTypeSupportIssues,
 } from './stage-capabilities.ts';
 import { CATEGORICAL_BIN_MAX_BINS } from './stages/categorical-bin.ts';
 import type { Prompt, Stage } from './stages/index.ts';
@@ -862,13 +861,40 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     });
   }
 
-  // Each stage refuses the edge type settings it cannot yet run.
-  for (const issue of stageEdgeTypeSupportIssues(
-    protocol,
-    collectEntityTypeReferencesFromSchema(ProtocolStructureSchema, protocol),
-  )) {
-    ctx.addIssue({ code: 'custom' as const, ...issue });
-  }
+  // A Family Pedigree reads parent and child from each edge's kind, not its
+  // direction, and connects its node type to itself.
+  protocol.stages.forEach((stage, stageIndex) => {
+    if (stage.type !== 'FamilyPedigree') return;
+    const edgeType = stage.edgeConfiguration.type;
+    if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
+    const path = ['stages', stageIndex, 'edgeConfiguration', 'type'];
+    const edgeTypeName = protocol.codebook.edge?.[edgeType]?.name ?? edgeType;
+    if (isDirectedEdgeType(protocol.codebook, edgeType)) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message: `Edge type "${edgeTypeName}" is directed. A Family Pedigree needs an undirected edge type.`,
+        path,
+      });
+    }
+    const personType = getSingleStageNodeType(stage);
+    if (
+      personType !== undefined &&
+      !edgeTypeAllowsEndpoints(
+        protocol.codebook,
+        edgeType,
+        personType,
+        personType,
+      )
+    ) {
+      const personTypeName =
+        protocol.codebook.node?.[personType]?.name ?? personType;
+      ctx.addIssue({
+        code: 'custom' as const,
+        message: `Edge type "${edgeTypeName}" does not allow connections between two "${personTypeName}" nodes, which a Family Pedigree draws.`,
+        path,
+      });
+    }
+  });
 
   // Translations are checked against the declared languages only once that
   // declaration is itself valid; otherwise every key would be reported as

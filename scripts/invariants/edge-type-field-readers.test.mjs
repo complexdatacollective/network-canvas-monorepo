@@ -22,9 +22,8 @@ import { parse } from 'yaml';
  * literal or class, and a sentence that mentions them are not reads.
  *
  * The allow-list names the helpers, the codebook check that validates the
- * fields, the stage support table (which reads its own entries, named after
- * the fields), the schema 8 to 9 migration and Interviewer's schema 8 export
- * input (which both remove them) and the SyntheticInterview writer. Later
+ * fields, the schema 8 to 9 migration and Interviewer's schema 8 export input
+ * (which both remove them) and the SyntheticInterview writer. Later
  * work adds only files that read or write the codebook fields themselves. A file that uses either word for something
  * else, such as a GraphML attribute name, is not allow-listed: the exact
  * string and the call it is the first argument of (`setAttribute`) are
@@ -43,7 +42,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ALLOWED_FILES = new Set([
   'packages/protocol-validation/src/utils/edgeTypeRules.ts',
   'packages/protocol-validation/src/schemas/9/codebook/codebook.ts',
-  'packages/protocol-validation/src/schemas/9/stage-capabilities.ts',
   // Removes both fields from every edge type a schema 8 file carries.
   'packages/protocol-validation/src/schemas/9/migration.ts',
   'packages/protocol-utilities/src/SyntheticInterview.ts',
