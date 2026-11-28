@@ -305,6 +305,16 @@ export type NetworkComposerFormFieldEntry = {
   showValidationHints?: boolean;
 };
 
+// A node type a NetworkComposer stage adds. Mirrors the schema's `nodes[]`
+// entries.
+export type NetworkComposerNodeEntry = {
+  id: string;
+  type: string;
+  label: TextInput;
+  quickAdd: string;
+  form?: { fields: NetworkComposerFormFieldEntry[] };
+};
+
 // A drawable edge type within a NetworkComposer stage. Mirrors the schema's
 // `edges[]` entries: an id, an edge subject, its label, and an optional
 // attribute form.
@@ -419,7 +429,7 @@ export type StageEntry = {
   // Sociogram and NetworkComposer: the layout the stage sets.
   layout?: string;
   // NetworkComposer
-  nodeForm?: { fields: NetworkComposerFormFieldEntry[] };
+  networkComposerNodes?: NetworkComposerNodeEntry[];
   networkComposerEdges?: NetworkComposerEdgeEntry[];
   convexHullVariable?: string;
   // FinishSession
@@ -700,9 +710,20 @@ export type AddStageInput = {
   showAtRiskStatuses?: boolean;
   // Sociogram and NetworkComposer: an existing layout id, or omit to add one.
   layout?: string;
-  // NetworkComposer (quickAdd above is shared with NameGeneratorQuickAdd)
-  nodeForm?: { fields: NetworkComposerFormFieldInput[] };
+  // NetworkComposer: the node types participants add, each from its own
+  // toolbar button. Omitted, the stage adds nodes of the first node type.
+  nodes?: AddNetworkComposerNodeEntryInput[];
   convexHullVariable?: string;
+};
+
+export type AddNetworkComposerNodeEntryInput = {
+  // An existing node type id; the first node type when omitted.
+  type?: string;
+  // The words on the entry's toolbar button; its type's name when omitted.
+  label?: TextInput;
+  // A text attribute of the type; its "name" attribute when omitted.
+  quickAdd?: string;
+  form?: { fields: NetworkComposerFormFieldInput[] };
 };
 
 export type AddNetworkComposerEdgeInput = {

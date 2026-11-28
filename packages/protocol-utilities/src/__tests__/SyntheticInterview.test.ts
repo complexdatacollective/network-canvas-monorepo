@@ -1625,11 +1625,18 @@ describe('SyntheticInterview', () => {
 
       expect(stageConfig.type).toBe('NetworkComposer');
 
-      const subject = stageConfig.subject as { entity: string };
-      expect(subject.entity).toBe('node');
-      const nodeVariableType = (variable: unknown) =>
-        subjectVariableType(protocol.codebook.node, stageConfig, variable);
-      expect(nodeVariableType(stageConfig.quickAdd)).toBe('text');
+      const [entry] = stageConfig.nodes as {
+        subject: { entity: string; type: string };
+        quickAdd: string;
+      }[];
+      expect(entry?.subject.entity).toBe('node');
+      expect(
+        variableType(
+          protocol.codebook.node,
+          entry?.subject.type ?? '',
+          entry?.quickAdd ?? '',
+        ),
+      ).toBe('text');
       expect(protocol.codebook.layouts?.[String(stageConfig.layout)]).toEqual({
         name: 'composerLayout',
       });
@@ -1654,8 +1661,7 @@ describe('SyntheticInterview', () => {
       const friendship = si.addEdgeType({ name: 'Friendship' });
 
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [nt.id] },
-        quickAdd: quickAddVar.id,
+        nodes: [{ type: nt.id, quickAdd: quickAddVar.id }],
         layout: layout.id,
         initialNodes: { count: 6 },
       });
@@ -1688,7 +1694,7 @@ describe('SyntheticInterview', () => {
         component: 'Text',
       });
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [person.id] },
+        nodes: [{ type: person.id }],
       });
       stage.addNodeFormField({ variable: nickname.id, component: 'Text' });
       stage.addEdgeType({
@@ -1696,14 +1702,14 @@ describe('SyntheticInterview', () => {
         form: { fields: [{ variable: note.id, component: 'Text' }] },
       });
 
-      const builtStage = si.getProtocol().stages[0] as {
-        nodeForm: { fields: { label: unknown }[] };
-        edges: { form: { fields: { label: unknown }[] } }[];
-      };
-      expect(builtStage.nodeForm.fields[0]?.label).toEqual({
+      const builtStage = si.getProtocol().stages[0];
+      if (builtStage?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(builtStage.nodes[0]?.form?.fields?.[0]?.label).toEqual({
         'en-US': 'nick\\_name',
       });
-      expect(builtStage.edges[0]?.form.fields[0]?.label).toEqual({
+      expect(builtStage.edges?.[0]?.form?.fields?.[0]?.label).toEqual({
         'en-US': 'Note',
       });
       expect(stageSchema.safeParse(builtStage).success).toBe(true);
@@ -1734,20 +1740,17 @@ describe('SyntheticInterview', () => {
       const si = new SyntheticInterview();
       const node = si.addNodeType({ name: 'person' });
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [node.id] },
+        nodes: [{ type: node.id }],
       });
       stage.addNodeFormField({ component: 'Number', label: 'Age' });
       const payload = si.getInterviewPayload();
       const composer = payload.protocol.stages.find(
         (s) => s.type === 'NetworkComposer',
       );
-      expect(
-        (
-          (composer as Record<string, unknown>).nodeForm as {
-            fields: { component: string }[];
-          }
-        ).fields[0]?.component,
-      ).toBe('Number');
+      if (composer?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(composer.nodes[0]?.form?.fields?.[0]?.component).toBe('Number');
     });
 
     it('draws builder nodes inside a NetworkComposer field date window', () => {
@@ -1759,7 +1762,7 @@ describe('SyntheticInterview', () => {
         component: 'DatePicker',
       });
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [node.id] },
+        nodes: [{ type: node.id }],
         initialNodes: { count: 3 },
       });
       stage.addNodeFormField({
@@ -1801,7 +1804,7 @@ describe('SyntheticInterview', () => {
         },
       });
       const composer = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [node.id] },
+        nodes: [{ type: node.id }],
         initialNodes: { count: 1 },
       });
       composer.addNodeFormField({
@@ -1819,14 +1822,14 @@ describe('SyntheticInterview', () => {
       );
     });
 
-    it('rejects a non-node (edge) subject', () => {
+    it('rejects a stage subject, since node entries name the node types', () => {
       const si = new SyntheticInterview();
-      const friendship = si.addEdgeType({ name: 'Friendship' });
+      const person = si.addNodeType({ name: 'Person' });
       expect(() =>
         si.addStage('NetworkComposer', {
-          subject: { entity: 'edge', type: friendship.id },
+          subject: { entity: 'node', types: [person.id] },
         }),
-      ).toThrow(/node subject/);
+      ).toThrow(/names its node types in `nodes`/);
     });
   });
 });
@@ -2126,7 +2129,7 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const nc = synth.addStage('NetworkComposer', {
-      subject: { entity: 'node', types: [person.id] },
+      nodes: [{ type: person.id }],
     });
     nc.addNodeFormField({
       component: 'Text',
@@ -2134,13 +2137,13 @@ describe('e2e-matrix builder extensions', () => {
       hint: 'Enter age in years',
       showValidationHints: true,
     });
-    const stage = synth.getProtocol().stages[0] as {
-      nodeForm: { fields: Record<string, unknown>[] };
-    };
-    expect(stage.nodeForm.fields[0]?.hint).toEqual({
-      'en-US': 'Enter age in years',
-    });
-    expect(stage.nodeForm.fields[0]?.showValidationHints).toBe(true);
+    const stage = synth.getProtocol().stages[0];
+    if (stage?.type !== 'NetworkComposer') {
+      throw new Error('Expected a NetworkComposer stage');
+    }
+    const [field] = stage.nodes[0]?.form?.fields ?? [];
+    expect(field?.hint).toEqual({ 'en-US': 'Enter age in years' });
+    expect(field?.showValidationHints).toBe(true);
   });
 });
 
@@ -4220,6 +4223,7 @@ describe('protocol object ids', () => {
         'highlightAttribute',
         'disease',
         'composerEdge',
+        'composerNode',
         'option',
       ]),
     );

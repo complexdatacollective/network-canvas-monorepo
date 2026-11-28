@@ -1880,8 +1880,14 @@ describe('generateNetwork layouts', () => {
       id: testId('stage-composer'),
       label: en('Compose'),
       type: 'NetworkComposer',
-      subject: { entity: 'node', types: ['node-type-1'] },
-      quickAdd: asEntityAttributeReference('var-name'),
+      nodes: [
+        {
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: 'node-type-1' },
+          label: en('Person'),
+          quickAdd: asEntityAttributeReference('var-name'),
+        },
+      ],
       layout: 'layout-composer',
       background: { concentricCircles: 1 },
       edges: [],
@@ -2278,6 +2284,120 @@ describe('a Sociogram showing several node types', () => {
         'node-type-2',
       ]);
     }
+  });
+});
+
+describe('a Network Composer with several node entries', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: { 'var-name': { name: 'Name', type: 'text' } },
+      },
+      'node-type-2': {
+        color: 'node-color-seq-2',
+        variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+      },
+    },
+    edge: {
+      'edge-type-1': {
+        color: 'edge-color-seq-1',
+        variables: {},
+        directed: true,
+        endpointRules: [
+          { sourceType: 'node-type-1', targetType: 'node-type-2' },
+        ],
+      },
+      'edge-type-2': {
+        color: 'edge-color-seq-2',
+        variables: {},
+        directed: true,
+      },
+    },
+  });
+  const composer = (
+    edgeType: string,
+  ): Extract<Stage, { type: 'NetworkComposer' }> => ({
+    id: testId('stage-composer'),
+    label: en('Compose'),
+    type: 'NetworkComposer',
+    nodes: [
+      {
+        id: testId('composer-node-1'),
+        subject: { entity: 'node', type: 'node-type-1' },
+        label: en('Person'),
+        quickAdd: asEntityAttributeReference('var-name'),
+      },
+      {
+        id: testId('composer-node-2'),
+        subject: { entity: 'node', type: 'node-type-2' },
+        label: en('Place'),
+        quickAdd: asEntityAttributeReference('var-name-2'),
+      },
+    ],
+    layout: 'layout-composer',
+    background: { concentricCircles: 1 },
+    edges: [
+      {
+        id: testId('composer-edge-1'),
+        subject: { entity: 'edge', type: edgeType },
+        label: en('Connection'),
+      },
+    ],
+  });
+  const generate = (edgeType: string) =>
+    generateNetwork({
+      codebook,
+      stages: [composer(edgeType)],
+      seed: 7,
+      config: { networkComposerEdgeProbability: { min: 1, max: 1 } },
+    }).network;
+  const countOf = (network: ReturnType<typeof generate>, type: string) =>
+    network.nodes.filter((node) => node.type === type).length;
+
+  it("getStageNodeTypes reads a draft Composer's entries and skips a malformed one", () => {
+    const draft = {
+      type: 'NetworkComposer',
+      nodes: [
+        { subject: { entity: 'node', type: 'person' } },
+        { subject: { entity: 'node' } },
+        { label: 'no subject' },
+        { subject: { entity: 'node', type: 'place' } },
+      ],
+    };
+    expect(getStageNodeTypes(draft)).toEqual(['person', 'place']);
+    expect(getStageNodeTypes({ type: 'NetworkComposer', nodes: [] })).toBe(
+      undefined,
+    );
+  });
+
+  it('creates nodes of every entry type', () => {
+    const network = generate('edge-type-1');
+    expect(countOf(network, 'node-type-1')).toBeGreaterThan(0);
+    expect(countOf(network, 'node-type-2')).toBeGreaterThan(0);
+  });
+
+  it('generated Composer edges satisfy endpoint rules', () => {
+    const network = generate('edge-type-1');
+    expect(network.edges).toHaveLength(
+      countOf(network, 'node-type-1') * countOf(network, 'node-type-2'),
+    );
+    expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual([]);
+  });
+
+  it('counts a reciprocal Composer pair as two edges', () => {
+    const network = generate('edge-type-2');
+    const nodeCount = network.nodes.length;
+    expect(nodeCount).toBeGreaterThan(1);
+    // Every ordered pair of a directed type is joined, so each pair of nodes
+    // is joined in both directions.
+    expect(network.edges).toHaveLength(nodeCount * (nodeCount - 1));
+    const [edge] = network.edges;
+    expect(
+      network.edges.some(
+        (other) => other.from === edge?.to && other.to === edge?.from,
+      ),
+    ).toBe(true);
   });
 });
 

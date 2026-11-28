@@ -741,7 +741,7 @@ export function worstCaseEntityCounts(
                   count: maxNodes,
                   variables: withRuleTiedVariables(
                     variables,
-                    nodeVariablesWrittenOnCreation(stage),
+                    nodeVariablesWrittenOnCreation(stage, undefined, nodeType),
                   ),
                 },
               ]

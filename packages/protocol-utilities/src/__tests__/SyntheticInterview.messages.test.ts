@@ -137,7 +137,7 @@ const refusals: RefusalCase[] = [
         },
       });
       const composer = interview.addStage('NetworkComposer', {
-        subject: { entity: 'node', types: [person.id] },
+        nodes: [{ type: person.id }],
         initialNodes: { count: 1 },
       });
       composer.addNodeFormField({

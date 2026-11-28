@@ -1000,8 +1000,9 @@ export function createNodesForStage(
   existingNodeCount: number,
   stageNodeCount: number,
   roster: RosterDraw,
+  // A Network Composer creates nodes of each of its node entries' types.
+  nodeType: string | undefined = getSingleStageNodeType(stage),
 ): NcNode[] {
-  const nodeType = getSingleStageNodeType(stage);
   if (nodeType === undefined) return [];
 
   const nodeTypeDef = ctx.codebook.node?.[nodeType];
@@ -1050,7 +1051,7 @@ export function createNodesForStage(
   const stageWrites = declaresNodeCollection(stage, prompt)
     ? withRuleTiedVariables(
         nodeTypeDef.variables,
-        nodeVariablesWrittenOnCreation(stage, prompt),
+        nodeVariablesWrittenOnCreation(stage, prompt, nodeType),
       )
     : new Set(variableIds);
   const constraints: EntityConstraints =

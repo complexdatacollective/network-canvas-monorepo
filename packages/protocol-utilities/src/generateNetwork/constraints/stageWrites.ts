@@ -9,7 +9,11 @@
 
 import type { Stage } from '@codaco/protocol-validation';
 
-import { getSingleStageNodeType, getStageNodeTypes } from '../subject.ts';
+import {
+  getComposerNodeEntries,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
 
 const CROSS_VARIABLE_RULES = [
   'sameAs',
@@ -106,10 +110,15 @@ export function withRuleTiedVariables(
   return tied;
 }
 
-/** The node variables a creating stage fills on the nodes it creates. */
+/**
+ * The node variables a creating stage fills on the nodes it creates, of
+ * `nodeType` when given (a Network Composer's node entries each fill their
+ * own).
+ */
 export function nodeVariablesWrittenOnCreation(
   stage: Stage,
   prompt?: CreationPrompt,
+  nodeType?: string,
 ): Set<string> {
   switch (stage.type) {
     case 'NameGenerator':
@@ -123,9 +132,15 @@ export function nodeVariablesWrittenOnCreation(
       return new Set();
     case 'NetworkComposer':
       return setOf([
-        stage.quickAdd,
         stage.convexHullVariable,
-        ...(stage.nodeForm?.fields ?? []).map((field) => field.variable),
+        ...getComposerNodeEntries(stage)
+          .filter(
+            (node) => nodeType === undefined || node.subject.type === nodeType,
+          )
+          .flatMap((node) => [
+            node.quickAdd,
+            ...(node.form?.fields ?? []).map((field) => field.variable),
+          ]),
       ]);
     case 'AlterEdgeForm':
     case 'AlterForm':

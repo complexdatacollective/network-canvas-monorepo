@@ -1,3 +1,5 @@
+import type { Stage } from '@codaco/protocol-validation';
+
 /**
  * `generateNetwork` runs on unvalidated, possibly in-progress protocol state —
  * Architect's live preview feeds it a draft protocol as it is being edited, and
@@ -14,10 +16,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The node types a stage's subject lists, or `undefined` when the stage has
- * no node subject or its `types` is missing, empty or not a list of strings.
+ * The node types a stage's subject lists (a Network Composer's node entries'
+ * types, in entry order), or `undefined` when the stage has no node subject
+ * or its `types` is missing, empty or not a list of strings.
  */
 export function getStageNodeTypes(stage: object): string[] | undefined {
+  // A Network Composer lists its node types in its node entries; a draft's
+  // malformed entry is skipped.
+  if ('nodes' in stage && Array.isArray(stage.nodes)) {
+    const types = stage.nodes.flatMap((entry: unknown) =>
+      isRecord(entry) &&
+      isRecord(entry.subject) &&
+      entry.subject.entity === 'node' &&
+      typeof entry.subject.type === 'string'
+        ? [entry.subject.type]
+        : [],
+    );
+    return types.length > 0 ? types : undefined;
+  }
   const subject = subjectOf(stage);
   if (!isRecord(subject) || subject.entity !== 'node') return undefined;
   const { types } = subject;
@@ -45,4 +61,21 @@ export function getEdgeSubjectType(stage: object): string | undefined {
     return undefined;
   }
   return subject.type;
+}
+
+type ComposerStage = Extract<Stage, { type: 'NetworkComposer' }>;
+
+/**
+ * A Network Composer's node entries, leaving out a draft's missing list and
+ * any entry that has no subject yet.
+ */
+export function getComposerNodeEntries(
+  stage: ComposerStage,
+): ComposerStage['nodes'] {
+  const entries: unknown = stage.nodes;
+  if (!Array.isArray(entries)) return [];
+  return stage.nodes.filter((entry) => {
+    const subject: unknown = entry.subject;
+    return isRecord(subject) && typeof subject.type === 'string';
+  });
 }

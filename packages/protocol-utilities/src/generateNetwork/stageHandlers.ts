@@ -688,21 +688,26 @@ export function handleNetworkComposer(
   draft: NetworkDraft,
   stage: StageOfType<'NetworkComposer'>,
 ): void {
-  const subjectType = getSingleStageNodeType(stage);
-  if (subjectType === undefined) return;
-
-  // Network Composer builds the network from scratch: create nodes of the
-  // subject type (populating their codebook attributes) and draw edges of each
-  // configured edge type among them. It is promptless, so a synthetic prompt id
-  // seeds creation, and it never draws from a roster.
-  const newNodes = createNodesForStage(
-    ctx,
-    stage,
-    { id: stage.id },
-    draft.nodes.length,
-    0,
-    { used: ctx.usedRosterUids, allowFabrication: true },
-  );
+  // Network Composer builds the network from scratch: create nodes of each
+  // node entry's type (populating their codebook attributes) and draw edges
+  // of each configured edge type among them, across entries wherever the
+  // edge type allows the pair. It is promptless, so a synthetic prompt id
+  // seeds creation, and it never draws from a roster. Each entry's type is
+  // counted against the stage's node bounds on its own.
+  const newNodes: NcNode[] = [];
+  for (const nodeType of getStageNodeTypes(stage) ?? []) {
+    newNodes.push(
+      ...createNodesForStage(
+        ctx,
+        stage,
+        { id: stage.id },
+        draft.nodes.length + newNodes.length,
+        0,
+        { used: ctx.usedRosterUids, allowFabrication: true },
+        nodeType,
+      ),
+    );
+  }
   writeLayoutPositions(ctx, newNodes, stage.layout);
   draft.nodes.push(...newNodes);
 

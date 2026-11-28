@@ -860,6 +860,22 @@ export class SyntheticInterview {
 
     // Resolve subject based on stage type
     let subject = opts?.subject;
+    if (type === 'NetworkComposer') {
+      if (subject !== undefined) {
+        throw new Error(
+          'A NetworkComposer names its node types in `nodes`, not `subject`',
+        );
+      }
+      const defaultType = () =>
+        this.nodeTypes.size > 0
+          ? this.nodeTypes.keys().next().value!
+          : this.addNodeType().id;
+      const entries = opts?.nodes ?? [{}];
+      subject = {
+        entity: 'node',
+        types: entries.map((node) => node.type ?? defaultType()),
+      };
+    }
     if (!subject && !SUBJECTLESS_STAGES.has(type)) {
       if (EDGE_SUBJECT_STAGES.has(type)) {
         // Edge-based stages need an edge type subject
@@ -1164,31 +1180,36 @@ export class SyntheticInterview {
         throw new Error('NetworkComposer stages require a node subject');
       }
 
-      const nodeTypeId = subjectTypeOf(subject);
-
-      // quickAdd is a text variable populated by the inline add field. Mirror
-      // NameGeneratorQuickAdd's default of 'name' (the variable addNodeType
-      // seeds), but accept an explicit ref.
-      if (opts?.quickAdd) {
-        entry.quickAdd = opts.quickAdd;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'text',
-          name: 'name',
-        });
-        entry.quickAdd = ref.id;
-      }
+      const inputs = opts?.nodes ?? [{}];
+      entry.networkComposerNodes = subject.types.map((nodeTypeId, index) => {
+        const input = inputs[index] ?? {};
+        // quickAdd is a text variable populated by the inline add field.
+        // Mirror NameGeneratorQuickAdd's default of 'name' (the variable
+        // addNodeType seeds), but accept an explicit ref.
+        const quickAdd =
+          input.quickAdd ??
+          this.addVariableToNodeType(nodeTypeId, {
+            type: 'text',
+            name: 'name',
+          }).id;
+        return {
+          id: this.nextObjectId('composer-node'),
+          type: nodeTypeId,
+          label:
+            input.label ?? this.nodeTypes.get(nodeTypeId)?.name ?? nodeTypeId,
+          quickAdd,
+          ...(input.form && {
+            form: {
+              fields: input.form.fields.map((f) =>
+                this.resolveNetworkComposerFormField(f, nodeTypeId),
+              ),
+            },
+          }),
+        };
+      });
 
       entry.layout =
         opts?.layout ?? this.addLayout({ name: 'composerLayout' }).id;
-
-      if (opts?.nodeForm) {
-        entry.nodeForm = {
-          fields: opts.nodeForm.fields.map((f) =>
-            this.resolveNetworkComposerFormField(f, nodeTypeId),
-          ),
-        };
-      }
 
       if (opts?.convexHullVariable) {
         entry.convexHullVariable = opts.convexHullVariable;
@@ -1562,12 +1583,16 @@ export class SyntheticInterview {
           return { id: edgeTypeId };
         },
         addNodeFormField: (opts: NetworkComposerFormFieldInput) => {
-          const field = this.resolveNetworkComposerFormField(
-            opts,
-            subjectTypeOf(entry.subject),
+          const [node, ...others] = entry.networkComposerNodes ?? [];
+          if (node === undefined || others.length > 0) {
+            throw new Error(
+              'addNodeFormField needs a NetworkComposer with one node entry; give each entry its form in `nodes`',
+            );
+          }
+          node.form ??= { fields: [] };
+          node.form.fields.push(
+            this.resolveNetworkComposerFormField(opts, node.type),
           );
-          entry.nodeForm ??= { fields: [] };
-          entry.nodeForm.fields.push(field);
         },
       }),
     };
@@ -2574,10 +2599,9 @@ export class SyntheticInterview {
 
     for (const stage of this.stages) {
       if (stage.type === 'NetworkComposer') {
-        const nodeType = stage.subject && subjectTypeOf(stage.subject);
-        if (nodeType !== undefined) {
-          for (const field of stage.nodeForm?.fields ?? []) {
-            fields.push({ entity: 'node', type: nodeType, ...field });
+        for (const node of stage.networkComposerNodes ?? []) {
+          for (const field of node.form?.fields ?? []) {
+            fields.push({ entity: 'node', type: node.type, ...field });
           }
         }
 
@@ -3199,7 +3223,8 @@ export class SyntheticInterview {
       );
     }
 
-    if (stage.subject) {
+    // A Network Composer names its node types in its node entries.
+    if (stage.subject && stage.type !== 'NetworkComposer') {
       config.subject = stage.subject;
     }
 
@@ -3315,7 +3340,7 @@ export class SyntheticInterview {
     }
 
     // NameGeneratorQuickAdd
-    if (stage.quickAdd) {
+    if (stage.quickAdd && stage.type !== 'NetworkComposer') {
       config.quickAdd = stage.quickAdd;
     }
 
@@ -3444,17 +3469,22 @@ export class SyntheticInterview {
         stage.narrativePedigreeShowAtRiskStatuses ?? false;
     }
 
-    // NetworkComposer (quickAdd is serialized by the shared block above)
+    // NetworkComposer
     if (stage.type === 'NetworkComposer') {
       if (stage.layout) config.layout = stage.layout;
-      if (stage.nodeForm) {
-        config.nodeForm = {
-          fields: withRowIds(
-            stage.nodeForm.fields,
-            `${stage.id}/nodeForm/fields`,
-          ).map((field) => this.buildComposerField(field)),
-        };
-      }
+      config.nodes = (stage.networkComposerNodes ?? []).map((node) => ({
+        id: node.id,
+        subject: { entity: 'node', type: node.type },
+        label: this.localized(node.label),
+        quickAdd: node.quickAdd,
+        ...(node.form && {
+          form: {
+            fields: withRowIds(node.form.fields, `${node.id}/form/fields`).map(
+              (field) => this.buildComposerField(field),
+            ),
+          },
+        }),
+      }));
       if (stage.convexHullVariable)
         config.convexHullVariable = stage.convexHullVariable;
       if (stage.networkComposerEdges) {

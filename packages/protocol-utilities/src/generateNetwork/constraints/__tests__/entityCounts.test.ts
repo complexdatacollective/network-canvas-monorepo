@@ -83,8 +83,14 @@ function networkComposer(overrides: Record<string, unknown> = {}): Stage {
     id: 'stage-composer',
     type: 'NetworkComposer',
     label: 'Compose',
-    subject: { entity: 'node', types: ['person'] },
-    quickAdd: 'name',
+    nodes: [
+      {
+        id: 'n1',
+        subject: { entity: 'node', type: 'person' },
+        label: { en: 'Person' },
+        quickAdd: 'name',
+      },
+    ],
     layout: 'layout',
     background: { circles: true },
     edges: [
@@ -579,11 +585,14 @@ describe('worstCaseEntityCounts', () => {
     expect(counts.edge.get('knows') ?? 0).toBe(3);
   });
 
-  it('counts nothing for a composer whose subject names no node type', () => {
-    // `handleNetworkComposer` returns before building anything, so neither its
-    // people nor its edges exist.
+  it('counts nothing for a draft composer whose node entry names no node type', () => {
+    // `handleNetworkComposer` creates no nodes, so no edges can join them.
     const counts = worstCaseEntityCounts(
-      [networkComposer({ subject: { entity: 'edge', type: 'knows' } })],
+      [
+        networkComposer({
+          nodes: [{ id: 'n1', label: { en: 'Person' }, quickAdd: 'name' }],
+        }),
+      ],
       config,
     );
     expect(counts.edge.size).toBe(0);
