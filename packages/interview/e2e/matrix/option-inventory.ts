@@ -319,6 +319,8 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'edges[].absent',
     'edges[].multipleTypes',
     'edges[].form',
+    'codebook.edge=directed-type',
+    'codebook.edge=reciprocal-pair',
     'fields[].component',
     'fields[].component.overridesCodebook',
     'fields[].parameters',

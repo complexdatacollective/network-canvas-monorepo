@@ -1,7 +1,13 @@
 import path from 'node:path';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  edgeSourceProperty,
+  edgeTargetProperty,
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNetwork,
+} from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
 import { NetworkComposerFixture } from '../fixtures/network-composer-fixture.js';
@@ -36,6 +42,24 @@ function isPosition(value: unknown): value is { x: number; y: number } {
   );
 }
 
+/** The network's edges as "from>to" by their endpoints' names, sorted. */
+function edgeDirections(
+  network: NcNetwork | undefined,
+  nameVar: string,
+): string[] {
+  const nameOf = (id: string): string => {
+    const node = network?.nodes.find((n) => n[entityPrimaryKeyProperty] === id);
+    const name = node?.[entityAttributesProperty][nameVar];
+    return typeof name === 'string' ? name : id;
+  };
+  return (network?.edges ?? [])
+    .map(
+      (edge) =>
+        `${nameOf(edge[edgeSourceProperty])}>${nameOf(edge[edgeTargetProperty])}`,
+    )
+    .toSorted();
+}
+
 function positionOf(value: unknown): { x: number; y: number } {
   if (!isPosition(value)) {
     throw new Error(`Expected a position, received ${JSON.stringify(value)}`);
@@ -62,6 +86,8 @@ const backgroundImageAsset: SyntheticAssetSpec = {
 };
 const drawRefs = { friendship: '' };
 const multiEdgeRefs = { friendship: '', advice: '', reciprocated: '' };
+const directedRefs = { name: '', reciprocated: '' };
+const reciprocalRefs = { name: '' };
 const validationRefs = { textA: '', textB: '', number: '' };
 const matrixRefs = {
   fullName: '',
@@ -1097,6 +1123,154 @@ export const networkComposerScenarios: InterfaceScenarios = {
         await expect.poll(edgeCount).toBe(1);
         const s = await protocol.getNetworkState(interview.interviewId);
         expect(s?.edges[0]?.type).toBe(multiEdgeRefs.friendship);
+      },
+    },
+
+    {
+      id: 'directed-reverse',
+      covers: ['codebook.edge=directed-type'],
+      build: () => {
+        const synth = new SyntheticInterview(196);
+        const person = synth.addNodeType({ name: 'Person' });
+        const quickAdd = person.addVariable({ type: 'text', name: 'name' });
+        const layoutVar = synth.addLayout({ name: 'composerLayout' });
+        const advice = synth.addEdgeType({
+          name: 'Asks for advice',
+          directed: true,
+        });
+        const reciprocated = advice.addVariable({
+          type: 'boolean',
+          name: 'Reciprocated',
+        });
+        const stage = synth.addStage('NetworkComposer', {
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
+          layout: layoutVar.id,
+        });
+        stage.addEdgeType({
+          type: advice.id,
+          form: {
+            fields: [
+              {
+                variable: reciprocated.id,
+                component: 'Toggle',
+                label: 'Reciprocated?',
+              },
+            ],
+          },
+        });
+        synth.addInformationStage({ title: 'Complete' });
+        directedRefs.name = quickAdd.id;
+        directedRefs.reciprocated = reciprocated.id;
+        return synth;
+      },
+      run: async ({ page, protocol, interview }) => {
+        const composer = new NetworkComposerFixture(page);
+        const state = () => protocol.getNetworkState(interview.interviewId);
+        const directions = async () =>
+          edgeDirections(await state(), directedRefs.name);
+
+        await composer.addNode('Ada');
+        await composer.addNode('Ben');
+        await composer.selectEdgeType('Asks for advice');
+        await composer.tapNode('Ada');
+        await composer.tapNode('Ben');
+        await expect.poll(directions).toEqual(['Ada>Ben']);
+
+        // Reverse direction keeps the edge's answers.
+        await composer.selectTool();
+        await composer.clickEdgeBetween('Ada', 'Ben');
+        await composer
+          .getField(directedRefs.reciprocated)
+          .getByRole('switch')
+          .click();
+        await expect
+          .poll(
+            async () =>
+              (await state())?.edges[0]?.[entityAttributesProperty][
+                directedRefs.reciprocated
+              ],
+          )
+          .toBe(true);
+        await page.getByRole('button', { name: 'Reverse direction' }).click();
+        await expect.poll(directions).toEqual(['Ben>Ada']);
+        const reversed = (await state())?.edges[0];
+        expect(
+          reversed?.[entityAttributesProperty][directedRefs.reciprocated],
+        ).toBe(true);
+      },
+    },
+
+    {
+      id: 'reciprocal-inspector',
+      covers: ['codebook.edge=reciprocal-pair'],
+      build: () => {
+        const synth = new SyntheticInterview(197);
+        const person = synth.addNodeType({ name: 'Person' });
+        const quickAdd = person.addVariable({ type: 'text', name: 'name' });
+        const layoutVar = synth.addLayout({ name: 'composerLayout' });
+        const advice = synth.addEdgeType({
+          name: 'Asks for advice',
+          directed: true,
+        });
+        const times = advice.addVariable({
+          type: 'number',
+          name: 'Times a month',
+        });
+        const stage = synth.addStage('NetworkComposer', {
+          nodes: [{ type: person.id, quickAdd: quickAdd.id }],
+          layout: layoutVar.id,
+        });
+        stage.addEdgeType({
+          type: advice.id,
+          form: {
+            fields: [
+              { variable: times.id, component: 'Number', label: 'How often?' },
+            ],
+          },
+        });
+        synth.addInformationStage({ title: 'Complete' });
+        reciprocalRefs.name = quickAdd.id;
+        return synth;
+      },
+      run: async ({ page, protocol, interview }) => {
+        const composer = new NetworkComposerFixture(page);
+        const directions = async () =>
+          edgeDirections(
+            await protocol.getNetworkState(interview.interviewId),
+            reciprocalRefs.name,
+          );
+
+        await composer.addNode('Cy');
+        await composer.addNode('Dee');
+        await composer.selectEdgeType('Asks for advice');
+        await composer.tapNode('Cy');
+        await composer.tapNode('Dee');
+        await composer.tapNode('Dee');
+        await composer.tapNode('Cy');
+        await expect.poll(directions).toEqual(['Cy>Dee', 'Dee>Cy']);
+        await expect(composer.edgeLines).toHaveCount(1);
+
+        // The one line shows a section for each of its two edges.
+        await composer.selectTool();
+        await composer.clickEdgeBetween('Cy', 'Dee');
+        await expect(
+          page.getByRole('region', { name: 'Cy to Dee' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('region', { name: 'Dee to Cy' }),
+        ).toBeVisible();
+
+        // Delete asks first, then removes both.
+        await composer.deleteSelection();
+        const dialog = page.getByRole('dialog', {
+          name: 'Delete both connections?',
+        });
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect.poll(directions).toEqual(['Cy>Dee', 'Dee>Cy']);
+        await composer.deleteSelection();
+        await dialog.getByRole('button', { name: 'Delete' }).click();
+        await expect.poll(directions).toEqual([]);
+        await expect(composer.edgeLines).toHaveCount(0);
       },
     },
 
