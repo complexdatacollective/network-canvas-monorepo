@@ -2377,6 +2377,20 @@ describe('a Network Composer with several node entries', () => {
     expect(countOf(network, 'node-type-2')).toBeGreaterThan(0);
   });
 
+  it('keeps the nodes of every entry together within the stage node bounds', () => {
+    for (const seed of [1, 7, 23]) {
+      const { network } = generateNetwork({
+        codebook,
+        stages: [composer('edge-type-1')],
+        seed,
+        config: { nodeCount: { min: 3, max: 3 } },
+      });
+      expect(network.nodes).toHaveLength(3);
+      expect(countOf(network, 'node-type-1')).toBeGreaterThan(0);
+      expect(countOf(network, 'node-type-2')).toBeGreaterThan(0);
+    }
+  });
+
   it('generated Composer edges satisfy endpoint rules', () => {
     const network = generate('edge-type-1');
     expect(network.edges).toHaveLength(

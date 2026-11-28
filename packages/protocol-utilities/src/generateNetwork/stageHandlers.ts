@@ -23,7 +23,11 @@ import type {
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
 import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
-import { createNodesForStage, type RosterDraw } from './nodes.ts';
+import {
+  createNodesForStage,
+  getNodeCountBounds,
+  type RosterDraw,
+} from './nodes.ts';
 import {
   getEdgeSubjectType,
   getSingleStageNodeType,
@@ -683,6 +687,35 @@ export function handleGeospatial(
   }
 }
 
+/**
+ * How many nodes each of a Network Composer's `entryCount` node entries
+ * creates: one total drawn from the stage's bounds, with one node for each
+ * entry while the total allows and the rest given to entries at random.
+ * Undefined for a stage with one entry, which draws its own count.
+ */
+function composerNodeShares(
+  ctx: GenerationContext,
+  stage: StageOfType<'NetworkComposer'>,
+  entryCount: number,
+): number[] | undefined {
+  if (entryCount < 2) return undefined;
+  const { minNodes, maxNodes } = getNodeCountBounds(stage, ctx.config);
+  // At least one node of each entry's type wherever the ceiling allows, so
+  // the network shows every entry.
+  const total = ctx.valueGen.randomInt(
+    Math.max(minNodes, Math.min(entryCount, maxNodes)),
+    maxNodes,
+  );
+  const shares = Array.from({ length: entryCount }, (_, index): number =>
+    index < total ? 1 : 0,
+  );
+  for (let left = total - entryCount; left > 0; left -= 1) {
+    const index = ctx.valueGen.randomInt(0, entryCount - 1);
+    shares[index] = (shares[index] ?? 0) + 1;
+  }
+  return shares;
+}
+
 export function handleNetworkComposer(
   ctx: GenerationContext,
   draft: NetworkDraft,
@@ -692,10 +725,12 @@ export function handleNetworkComposer(
   // node entry's type (populating their codebook attributes) and draw edges
   // of each configured edge type among them, across entries wherever the
   // edge type allows the pair. It is promptless, so a synthetic prompt id
-  // seeds creation, and it never draws from a roster. Each entry's type is
-  // counted against the stage's node bounds on its own.
+  // seeds creation, and it never draws from a roster. The entries share the
+  // stage's node bounds.
   const newNodes: NcNode[] = [];
-  for (const nodeType of getStageNodeTypes(stage) ?? []) {
+  const nodeTypes = getStageNodeTypes(stage) ?? [];
+  const shares = composerNodeShares(ctx, stage, nodeTypes.length);
+  nodeTypes.forEach((nodeType, index) => {
     newNodes.push(
       ...createNodesForStage(
         ctx,
@@ -705,9 +740,10 @@ export function handleNetworkComposer(
         0,
         { used: ctx.usedRosterUids, allowFabrication: true },
         nodeType,
+        shares?.[index],
       ),
     );
-  }
+  });
   writeLayoutPositions(ctx, newNodes, stage.layout);
   draft.nodes.push(...newNodes);
 

@@ -1002,6 +1002,9 @@ export function createNodesForStage(
   roster: RosterDraw,
   // A Network Composer creates nodes of each of its node entries' types.
   nodeType: string | undefined = getSingleStageNodeType(stage),
+  // How many to create, where the caller has drawn it from the stage's bounds
+  // itself: a Network Composer's entries share them.
+  drawnCount?: number,
 ): NcNode[] {
   if (nodeType === undefined) return [];
 
@@ -1025,7 +1028,7 @@ export function createNodesForStage(
     : [];
 
   const requested = Math.min(
-    ctx.valueGen.randomInt(minNodes, maxNodes),
+    drawnCount ?? ctx.valueGen.randomInt(minNodes, maxNodes),
     remaining,
   );
   const count =

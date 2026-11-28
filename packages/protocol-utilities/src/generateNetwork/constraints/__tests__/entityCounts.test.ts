@@ -585,6 +585,88 @@ describe('worstCaseEntityCounts', () => {
     expect(counts.edge.get('knows') ?? 0).toBe(3);
   });
 
+  it('counts the nodes and cross-entry edges of a two-entry composer', () => {
+    const fourNodes = resolveGenerationConfig({
+      today: '2026-07-27',
+      nodeCount: { min: 4, max: 4 },
+    });
+    const codebook = {
+      edge: {
+        knows: {
+          endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+        },
+      },
+    };
+    const counts = worstCaseEntityCounts(
+      [
+        networkComposer({
+          nodes: [
+            {
+              id: 'n1',
+              subject: { entity: 'node', type: 'person' },
+              label: { en: 'Person' },
+              quickAdd: 'name',
+            },
+            {
+              id: 'n2',
+              subject: { entity: 'node', type: 'place' },
+              label: { en: 'Place' },
+              quickAdd: 'placeName',
+            },
+          ],
+        }),
+      ],
+      fourNodes,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      codebook,
+    );
+    // Either entry may have every one of the stage's four nodes.
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(4);
+    expect(nodeCountFor(counts.node, 'place', ['placeName'])).toBe(4);
+    // The four nodes are of the two types together: C(4, 2) = 6.
+    expect(counts.edge.get('knows') ?? 0).toBe(6);
+  });
+
+  it('counts each ordered pair of a composer for a directed edge type', () => {
+    const threeNodes = resolveGenerationConfig({
+      today: '2026-07-27',
+      nodeCount: { min: 3, max: 3 },
+    });
+    const counts = worstCaseEntityCounts(
+      [networkComposer()],
+      threeNodes,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      { edge: { knows: { directed: true } } },
+    );
+    // 3 × 2 ordered pairs, each its own edge.
+    expect(counts.edge.get('knows') ?? 0).toBe(6);
+  });
+
+  it('counts no composer edge of a type whose endpoint rules allow no pair of its entries', () => {
+    const counts = worstCaseEntityCounts(
+      [networkComposer()],
+      config,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      {
+        edge: {
+          knows: {
+            endpointRules: [{ sourceType: 'place', targetType: 'place' }],
+          },
+        },
+      },
+    );
+    expect(counts.edge.get('knows') ?? 0).toBe(0);
+  });
+
   it('counts nothing for a draft composer whose node entry names no node type', () => {
     // `handleNetworkComposer` creates no nodes, so no edges can join them.
     const counts = worstCaseEntityCounts(
