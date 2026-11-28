@@ -15,6 +15,7 @@ import { testId } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  getStageNodeTypes,
 } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { deleteLayoutAsync } from '~/ducks/modules/protocol/codebook';
@@ -300,7 +301,7 @@ describe('the layouts on the Codebook page', () => {
     protocol.stages = protocol.stages.filter(
       (stage) =>
         !(stage.type === 'Sociogram' || stage.type === 'NetworkComposer') ||
-        !stage.subject.types.includes(VENUE),
+        !getStageNodeTypes(stage).includes(VENUE),
     );
     renderCodebook(protocol);
 

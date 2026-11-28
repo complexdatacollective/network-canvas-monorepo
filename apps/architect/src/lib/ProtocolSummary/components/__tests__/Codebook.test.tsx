@@ -6,6 +6,7 @@ import { testId } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  getStageNodeTypes,
 } from '@codaco/protocol-validation';
 import {
   protocolShowingUnplacedLayout,
@@ -110,7 +111,7 @@ describe('the layouts in the printable codebook', () => {
     protocol.stages = protocol.stages.filter(
       (stage) =>
         !(stage.type === 'Sociogram' || stage.type === 'NetworkComposer') ||
-        !stage.subject.types.includes(VENUE),
+        !getStageNodeTypes(stage).includes(VENUE),
     );
     const { container } = renderSummary(<Codebook />, protocol);
 
