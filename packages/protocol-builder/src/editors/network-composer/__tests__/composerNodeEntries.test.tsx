@@ -451,7 +451,9 @@ describe('the wording of a node entry’s form', () => {
     await harness.opened();
 
     expect(
-      dialog.queryByText(/cannot use an attribute of the node/),
+      dialog.queryByText(
+        'This text uses something it cannot show. Write it again here.',
+      ),
     ).toBeNull();
     expect(
       dialog
@@ -459,6 +461,25 @@ describe('the wording of a node entry’s form', () => {
         .filter(
           (box: HTMLElement) => box.getAttribute('aria-invalid') === 'true',
         ),
+    ).toEqual([]);
+
+    const [insert] = dialog.getAllByRole('button', {
+      name: 'Inject piped text from interview metadata or a network attribute',
+    });
+    if (insert === undefined) throw new Error('No insert button');
+    await harness.user.click(insert);
+    const offered = (await screen.findAllByRole('option')).map(
+      (option) => option.textContent ?? '',
+    );
+    // The caption can show the family member's own attributes and label,
+    // and nothing of the two nodes an edge joins.
+    expect(offered.some((label) => label.startsWith('Node label'))).toBe(true);
+    expect(offered.some((label) => label.startsWith('fm_name'))).toBe(true);
+    expect(
+      offered.filter(
+        (label) =>
+          label.startsWith('First node:') || label.startsWith('Second node:'),
+      ),
     ).toEqual([]);
   });
 });
