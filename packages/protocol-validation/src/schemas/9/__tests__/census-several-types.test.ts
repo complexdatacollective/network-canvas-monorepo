@@ -204,21 +204,27 @@ describe('a census showing several node types', () => {
       prompts: [
         {
           bucketSortOrder: [sortRule('colleague', 'department')],
+          bucketNodeTypeOrder: ['person', 'person'],
+          binSortOrder: [sortRule('colleague', 'colleagueName')],
           binNodeTypeOrder: ['person', 'person'],
         },
       ],
     });
-    expect(issues).toContainEqual({
-      path: 'stages.1.prompts.0.bucketSortOrder.0.type',
-      code: 'custom',
-      message:
-        'A sort rule is about node type "Colleague", which this stage does not show.',
-    });
-    expect(issues).toContainEqual({
-      path: 'stages.1.prompts.0.binNodeTypeOrder.1',
-      code: 'custom',
-      message: 'The node type order names node type "Person" more than once.',
-    });
+    for (const rulesKey of ['bucketSortOrder', 'binSortOrder']) {
+      expect(issues).toContainEqual({
+        path: `stages.1.prompts.0.${rulesKey}.0.type`,
+        code: 'custom',
+        message:
+          'A sort rule is about node type "Colleague", which this stage does not show.',
+      });
+    }
+    for (const orderKey of ['bucketNodeTypeOrder', 'binNodeTypeOrder']) {
+      expect(issues).toContainEqual({
+        path: `stages.1.prompts.0.${orderKey}.1`,
+        code: 'custom',
+        message: 'The node type order names node type "Person" more than once.',
+      });
+    }
     expect(
       issuesOf({
         stageType: 'OneToManyDyadCensus',
