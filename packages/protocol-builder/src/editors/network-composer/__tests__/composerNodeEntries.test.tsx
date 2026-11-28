@@ -154,7 +154,7 @@ describe('the node types a network composer lets the participant add', () => {
       name: 'Delete node type',
     });
     expect(deletes).toHaveLength(2);
-    await harness.user.click(deletes[1] as HTMLElement);
+    await harness.user.click(deletes[0] as HTMLElement);
     await harness.user.click(
       await screen.findByRole('button', { name: 'Delete node type' }),
     );
@@ -165,7 +165,7 @@ describe('the node types a network composer lets the participant add', () => {
     );
 
     const saved = await harness.submit();
-    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([personEntry()]);
+    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([familyEntry]);
   });
 
   it('reordering node entries keeps each entry', async () => {
@@ -206,7 +206,7 @@ describe('the node types a network composer lets the participant add', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('warns when a removal leaves a connection type that can join no pair', async () => {
+  it('refuses removing a node entry when a connection type could then join no pair', async () => {
     const harness = renderStageEditor(
       composerHolding({
         nodes: [familyEntry, personEntry()],
@@ -219,9 +219,41 @@ describe('the node types a network composer lets the participant add', () => {
       name: 'Delete node type',
     });
     await harness.user.click(deletes[1] as HTMLElement);
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete node type' }),
+
+    const refusal = within(await screen.findByRole('dialog'));
+    expect(
+      refusal.getByText('This node type cannot be removed'),
+    ).toBeInTheDocument();
+    expect(
+      refusal.getByText(
+        'No pair of the node types left on this stage could be joined by these connection types: colleague. Remove those connection types first.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(refusal.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+
+    expect(
+      screen.getAllByRole('button', { name: 'Delete node type' }),
+    ).toHaveLength(2);
+    const saved = await harness.submit();
+    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([
+      familyEntry,
+      personEntry(),
+    ]);
+  });
+
+  // Reached when the codebook's endpoint rules change after the connection
+  // type was chosen, which no control on this stage can refuse.
+  it('warns when a connection type can join no pair of the stage’s node types', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [familyEntry],
+        edges: [colleagueEntry],
+      }),
+    );
+    withColleagueType(harness);
 
     expect(
       await screen.findByText(
@@ -246,6 +278,28 @@ describe('the node types a network composer lets the participant add', () => {
     expect(
       dialog.queryByRole('radio', { name: 'colleague' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('removes the grouping attribute when the only node entry is pointed at another type', async () => {
+    const harness = renderStageEditor(
+      composerHolding({ convexHullVariable: CONTACT_TYPE }),
+    );
+
+    const dialog = await openRow(harness, 'Edit node type');
+    await harness.user.click(
+      await dialog.findByRole('radio', { name: 'family member' }),
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await chooseFamilyQuickAdd(harness);
+
+    const saved = await harness.submit();
+    expect(saved?.stageDocument).not.toHaveProperty('convexHullVariable');
+    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toMatchObject([
+      { subject: { entity: 'node', type: FAMILY_MEMBER } },
+    ]);
   });
 
   it('removes the grouping attribute when a second node entry is added', async () => {
@@ -383,14 +437,23 @@ describe('the canvas layout of a network composer', () => {
       composerHolding({ convexHullVariable: CONTACT_TYPE }),
     );
 
-    const layout = within(
-      await screen.findByRole('region', { name: 'Canvas layout' }),
-    );
+    const layoutRegion = await screen.findByRole('region', {
+      name: 'Canvas layout',
+    });
+    const layout = within(layoutRegion);
     expect(
       layout.getByRole('switch', {
         name: 'Start with automatic layout switched on',
       }),
     ).toBeInTheDocument();
+    const nodesRegion = screen.getByRole('region', {
+      name: 'Node configuration',
+    });
+    for (const name of ['layout', 'convexHullVariable']) {
+      const selector = `[data-field-name="${name}"]`;
+      expect(layoutRegion.querySelector(selector)).not.toBeNull();
+      expect(nodesRegion.querySelector(selector)).toBeNull();
+    }
     const saved = await harness.roundTrip({ unowned: ['background'] });
     expect(saved.stageDocument).toMatchObject({
       layout: expect.any(String) as unknown as string,

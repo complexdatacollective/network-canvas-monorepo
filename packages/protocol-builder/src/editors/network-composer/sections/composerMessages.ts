@@ -130,6 +130,25 @@ export const composerMessages = defineMessages({
     description:
       'How a row of the list of node types on a network composer reads when the node type it names has been deleted from the codebook. nodeTypeId is the stored identifier of that node type.',
   },
+  nodeEntryRemovalRefusedTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedTitle',
+    defaultMessage: 'This node type cannot be removed',
+    description:
+      'Title of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs.',
+  },
+  nodeEntryRemovalRefusedDescription: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedDescription',
+    defaultMessage:
+      'No pair of the node types left on this stage could be joined by these connection types: {connections}. Remove those connection types first.',
+    description:
+      'Body of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs. connections is a list of connection type names.',
+  },
+  quickAddValidationTitle: {
+    id: 'protocolBuilder.networkCanvas.composerQuickAddValidationTitle',
+    defaultMessage: 'Validation for {typeName}',
+    description:
+      'Title of the section, under the quick-add attribute of one node type on a network composer stage editor, that sets the rules its answers must follow. Shown to researchers when the stage has more than one node type. typeName is the name of the node type.',
+  },
   connectionsWithoutPairWarning: {
     id: 'protocolBuilder.networkCanvas.composerConnectionsWithoutPair',
     defaultMessage:

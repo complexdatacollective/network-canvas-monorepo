@@ -45,7 +45,10 @@ import {
   asLocalizedString,
   localizedFromText,
 } from '../../../localization/localizedText.ts';
-import { useProtocolLocalization } from '../../../localization/ProtocolLocalization.tsx';
+import {
+  useLocalizedText,
+  useProtocolLocalization,
+} from '../../../localization/ProtocolLocalization.tsx';
 import {
   type CodebookSubject,
   variablesForSubject,
@@ -132,8 +135,9 @@ const typesOf = (entries: readonly RowValues[]): string[] =>
  * subject of its own.
  *
  * A node type is offered to one entry only. Pointing an entry at another type
- * drops its quick add and its questions, which record attributes of the old
- * type, and is refused when a connection type could then join no pair of the
+ * drops its quick add, its questions and the grouping attribute, which record
+ * attributes of the old type. Pointing an entry at another type, or removing
+ * it, is refused when a connection type could then join no pair of the
  * stage's node types. Adding a second entry removes the grouping attribute,
  * which only a stage with one node type has.
  */
@@ -231,9 +235,38 @@ export default function ComposerNodesSection() {
           setStageValue(CONVEX_HULL_FIELD, undefined);
         }
         if (!retyped) return { row: labelled };
+        // The grouping attribute names an attribute of the old type.
+        if (context.editIndex !== undefined) {
+          setStageValue(CONVEX_HULL_FIELD, undefined);
+        }
         // The quick add and the questions record attributes of the old type.
         const { quickAdd: _quickAdd, form: _form, ...repointed } = labelled;
         return { row: repointed };
+      },
+      refuseRemoval: (removed: RowValues) => {
+        const removedType = nodeEntryType(removed);
+        const stranded = connectionsWithoutPair(
+          protocolContext.codebook,
+          edges,
+          nodeTypes.filter((type) => type !== removedType),
+        ).filter(
+          (edgeType) =>
+            // A connection type already without a pair is not this removal's
+            // doing; the warning below says so.
+            !connectionsWithoutPair(
+              protocolContext.codebook,
+              edges,
+              nodeTypes,
+            ).includes(edgeType),
+        );
+        if (stranded.length === 0) return undefined;
+        return {
+          title: intl.formatMessage(messages.nodeEntryRemovalRefusedTitle),
+          description: intl.formatMessage(
+            messages.nodeEntryRemovalRefusedDescription,
+            { connections: edgeTypeNames(stranded) },
+          ),
+        };
       },
     }),
     [
@@ -242,6 +275,7 @@ export default function ComposerNodesSection() {
       entries,
       intl,
       localization,
+      nodeTypes,
       protocolContext,
       setStageValue,
     ],
@@ -379,23 +413,37 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
   );
 }
 
-/** How one node entry reads in the list when its dialog is closed. */
+/**
+ * How one node entry reads in the list when its dialog is closed: the words
+ * on its add button, beside the node type it adds.
+ */
 function ComposerNodeEntryPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
+  const localize = useLocalizedText();
   const type = nodeEntryType(item);
   const definition =
     type === undefined ? undefined : protocolContext.codebook.node?.[type];
+  const label = localize(item[LABEL_FIELD]);
 
   if (type === undefined) {
     return <span>{intl.formatMessage(messages.nodeEntryUnnamedPreview)}</span>;
   }
 
   return (
-    <Badge tone={definition ? 'neutral' : 'warning'}>
-      {definition?.name ??
-        intl.formatMessage(messages.nodeEntryMissingType, { nodeTypeId: type })}
-    </Badge>
+    <div className="flex flex-wrap items-center gap-2.5">
+      {label.text !== '' && (
+        <span lang={label.lang} dir={label.dir}>
+          {label.text}
+        </span>
+      )}
+      <Badge tone={definition ? 'neutral' : 'warning'}>
+        {definition?.name ??
+          intl.formatMessage(messages.nodeEntryMissingType, {
+            nodeTypeId: type,
+          })}
+      </Badge>
+    </div>
   );
 }
 
@@ -537,6 +585,12 @@ function NodeEntryDetails({
       <CodebookVariableValidationSection
         subject={subject}
         variableId={quickAdd}
+        // Named for its type when the stage shows one for each node type.
+        {...(entries.length > 1 && {
+          title: intl.formatMessage(messages.quickAddValidationTitle, {
+            typeName,
+          }),
+        })}
       />
       <ComposerFormFieldsControl
         name={`composer-node-form-${type}`}
