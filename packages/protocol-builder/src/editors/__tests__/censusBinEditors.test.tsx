@@ -19,6 +19,7 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import {
+  type CodebookPatch,
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
@@ -50,6 +51,7 @@ import { tieStrengthCensusStageEditor } from '../tie-strength-census/TieStrength
  */
 
 const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const personVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
@@ -116,7 +118,7 @@ type Control = Readonly<{
    * way the researcher reads it, by the label of the FIELD, and found through
    * that.
    */
-  role: 'textbox' | 'combobox' | 'switch' | 'radio' | 'attribute';
+  role: 'textbox' | 'combobox' | 'switch' | 'radio' | 'attribute' | 'list';
   /** Its accessible name, as the researcher reads it. */
   name: string;
   /**
@@ -167,6 +169,11 @@ type EditorCase = Readonly<{
   ownedKeys: readonly string[];
   /** A stage of this type using every key its schema allows. */
   wholeStage: SectionDoc;
+  /**
+   * Codebook changes the whole stage needs before the dialog opens, for a key
+   * the fixture's codebook cannot support as it stands.
+   */
+  codebook?: CodebookPatch;
   /** The one prompt that stage holds, whose keys the dialog must author. */
   prompt: Record<string, unknown>;
   /** Which control authors each of that prompt's keys. */
@@ -198,12 +205,34 @@ const TIE_STRENGTH_PROMPT = {
   negativeLabel: { 'en-US': 'Not connected' },
 };
 
+/**
+ * Every key a One-to-Many Dyad Census prompt allows. Its sort rules each name
+ * the node type they order, and the two node type orders and the focal setting
+ * need a stage that shows two node types and a directed edge type.
+ */
 const ONE_TO_MANY_PROMPT = {
   id: testId('p1'),
   text: { 'en-US': 'Who does this person know?' },
   createEdge: KNOWS,
-  bucketSortOrder: BUCKET_SORT_ORDER,
-  binSortOrder: BIN_SORT_ORDER,
+  focalRole: 'target',
+  bucketSortOrder: [
+    {
+      id: testId('bucket-sort-rule-1'),
+      type: PERSON,
+      property: personVariable('name'),
+      direction: 'asc',
+    },
+  ],
+  bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
+  binSortOrder: [
+    {
+      id: testId('bin-sort-rule-1'),
+      type: FAMILY_MEMBER,
+      property: '*',
+      direction: 'desc',
+    },
+  ],
+  binNodeTypeOrder: [FAMILY_MEMBER, PERSON],
 };
 
 const ORDINAL_BIN_PROMPT = {
@@ -418,30 +447,52 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
+      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       label: { 'en-US': 'Full one-to-many dyad census' },
       behaviours: { removeAfterConsideration: false },
       prompts: [ONE_TO_MANY_PROMPT],
+    },
+    codebook: {
+      edge: {
+        [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
+      },
     },
     prompt: ONE_TO_MANY_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
-      // The bins' two sections verbatim: Architect mounts the same two here
-      // and overrides only their descriptions.
-      bucketSortOrder: sortRuleControls('Bucket order'),
-      binSortOrder: sortRuleControls('Bin order'),
+      focalRole: [
+        {
+          role: 'radio',
+          name: 'From each selected node to the focal node',
+          checked: true,
+        },
+      ],
+      // The bins' two sections verbatim, one for each node type: Architect
+      // mounts the same two here and overrides only their descriptions.
+      bucketSortOrder: sortRuleControls('Bucket order for person'),
+      bucketNodeTypeOrder: [
+        { role: 'list', name: 'Order of node types for focal nodes' },
+      ],
+      binSortOrder: sortRuleControls('Bin order for family member'),
+      binNodeTypeOrder: [
+        { role: 'list', name: 'Order of node types in the bin' },
+      ],
     },
     rewrite: {
       key: 'bucketSortOrder',
       value: [
         {
           id: testId('bucket-sort-rule-1'),
+          type: PERSON,
           property: personVariable('name'),
           direction: 'desc',
         },
       ],
       write: async (harness) => {
-        const group = screen.getByRole('region', { name: 'Bucket order' });
+        const group = screen.getByRole('region', {
+          name: 'Bucket order for person',
+        });
         await harness.user.selectOptions(
           within(group).getByRole('combobox', { name: 'Direction' }),
           'desc',
@@ -791,6 +842,7 @@ describe('a prompt that uses every optional key its interface allows', () => {
       interfaceName,
       editor,
       wholeStage,
+      codebook,
       prompt,
       authoredBy,
       rewrite,
@@ -803,6 +855,7 @@ describe('a prompt that uses every optional key its interface allows', () => {
         },
         registry: editor,
       });
+      if (codebook !== undefined) harness.receiveCodebookUpdate(codebook);
 
       await harness.user.click(
         screen.getByRole('button', { name: 'Edit prompt' }),

@@ -12,11 +12,37 @@ import OneToManyDyadCensusPromptsSection from '../OneToManyDyadCensusPromptsSect
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const FAMILY_MEMBER_NAME = fixtureVariableId(
+  { entity: 'node', typeName: 'family member' },
+  'fm_name',
+);
 
 const openSection = () => ({
   stageId: 'one-to-many-dyad-census-1' as const,
+  sections: <OneToManyDyadCensusPromptsSection />,
+});
+
+const twoTypeStage = (prompt: Record<string, unknown>) => ({
+  stage: {
+    id: testId('OneToManyDyadCensus-two-types'),
+    type: 'OneToManyDyadCensus' as const,
+    fields: {
+      label: { 'en-US': 'One to Many Dyad Census' },
+      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+      behaviours: { removeAfterConsideration: true },
+      prompts: [
+        {
+          id: testId('prompt-two-types'),
+          text: { 'en-US': 'Who does this person know?' },
+          createEdge: KNOWS,
+          ...prompt,
+        },
+      ],
+    },
+  },
   sections: <OneToManyDyadCensusPromptsSection />,
 });
 
@@ -293,34 +319,139 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     });
   });
 
-  it('saves each node type’s sort rules under that type on a two-type stage', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        id: testId('OneToManyDyadCensus-two-types'),
-        type: 'OneToManyDyadCensus',
-        fields: {
-          label: { 'en-US': 'One to Many Dyad Census' },
-          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
-          behaviours: { removeAfterConsideration: true },
-          prompts: [
-            {
-              id: testId('prompt-two-types'),
-              text: { 'en-US': 'Who does this person know?' },
-              createEdge: KNOWS,
-              bucketSortOrder: [
-                {
-                  id: testId('family-rule'),
-                  type: FAMILY_MEMBER,
-                  property: '*',
-                  direction: 'desc',
-                },
-              ],
-            },
-          ],
-        },
+  /**
+   * The focal setting only means something for a directed type, so a prompt
+   * that moves to an undirected one must not carry it into the saved stage,
+   * where the schema refuses it.
+   */
+  it('drops the focal setting when the prompt changes to an undirected type', async () => {
+    const harness = renderStageEditor(openSection());
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
       },
-      sections: <OneToManyDyadCensusPromptsSection />,
     });
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await harness.user.click(
+      within(
+        await screen.findByRole('radiogroup', { name: DIRECTION }),
+      ).getByRole('radio', {
+        name: 'From each selected node to the focal node',
+      }),
+    );
+
+    await harness.user.click(
+      screen.getByRole('radio', { name: 'family_edge' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('radiogroup', { name: DIRECTION })).toBeNull(),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    const saved = prompts(request?.stageDocument ?? {})[0];
+    expect(saved?.createEdge).toBe(FAMILY_EDGE);
+    expect(saved).not.toHaveProperty('focalRole');
+  });
+
+  it.each([
+    {
+      list: 'Order of node types for focal nodes',
+      key: 'bucketNodeTypeOrder',
+      other: 'binNodeTypeOrder',
+    },
+    {
+      list: 'Order of node types in the bin',
+      key: 'binNodeTypeOrder',
+      other: 'bucketNodeTypeOrder',
+    },
+  ])(
+    'saves the order of node types set in "$list"',
+    async ({ list, key, other }) => {
+      const harness = renderStageEditor(twoTypeStage({}));
+      await harness.user.click(
+        await screen.findByRole('button', { name: 'Edit prompt' }),
+      );
+
+      within(await screen.findByRole('list', { name: list }))
+        .getByRole('button', { name: 'Reorder item 1 of 2' })
+        .focus();
+      await harness.user.keyboard('{ArrowDown}');
+      await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+
+      const request = await harness.submit();
+      const saved = prompts(request?.stageDocument ?? {})[0];
+      expect(saved?.[key]).toEqual([FAMILY_MEMBER, PERSON]);
+      // The list the researcher left in subject order says nothing the
+      // interview would not do without it.
+      expect(saved).not.toHaveProperty(other);
+    },
+  );
+
+  it('saves a bin rule for the second node type under that type', async () => {
+    const harness = renderStageEditor(twoTypeStage({}));
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit prompt' }),
+    );
+
+    await harness.user.click(
+      screen.getByRole('switch', { name: 'Bin order for family member' }),
+    );
+    const familyOrder = await screen.findByRole('region', {
+      name: 'Bin order for family member',
+    });
+    await harness.user.click(
+      within(familyOrder).getByRole('button', {
+        name: 'Add new bin sort rule',
+      }),
+    );
+    await harness.user.selectOptions(
+      within(familyOrder).getByRole('combobox', { name: 'Property' }),
+      FAMILY_MEMBER_NAME,
+    );
+    await harness.user.selectOptions(
+      within(familyOrder).getByRole('combobox', { name: 'Direction' }),
+      'desc',
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    const saved = prompts(request?.stageDocument ?? {})[0];
+    expect(saved?.binSortOrder).toEqual([
+      {
+        id: expect.any(String),
+        type: FAMILY_MEMBER,
+        property: FAMILY_MEMBER_NAME,
+        direction: 'desc',
+      },
+    ]);
+    expect(saved).not.toHaveProperty('bucketSortOrder');
+  });
+
+  it('saves each node type’s sort rules under that type on a two-type stage', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({
+        bucketSortOrder: [
+          {
+            id: testId('family-rule'),
+            type: FAMILY_MEMBER,
+            property: '*',
+            direction: 'desc',
+          },
+        ],
+      }),
+    );
     await harness.user.click(
       await screen.findByRole('button', { name: 'Edit prompt' }),
     );
