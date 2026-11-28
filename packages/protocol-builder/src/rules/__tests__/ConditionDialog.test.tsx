@@ -19,9 +19,15 @@ const codebook: Codebook = {
     [PERSON]: {
       name: 'Person',
       color: 'node-color-seq-1',
+      shape: { default: 'circle' },
       variables: { [AGE]: { name: 'Age', type: 'number' } },
     },
-    [VENUE]: { name: 'Venue', color: 'node-color-seq-2', variables: {} },
+    [VENUE]: {
+      name: 'Venue',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' },
+      variables: {},
+    },
   },
   edge: { [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' } },
 };

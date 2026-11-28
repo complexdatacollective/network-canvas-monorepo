@@ -51,7 +51,7 @@ export const collapseTypedSortRules = (
   types: readonly string[],
 ): Record<string, unknown> => {
   if (types.length === 0) return row;
-  const fields = new Set(
+  const fields = new Set<string>(
     types.map((_type, index) => typedSortFieldName(key, index)),
   );
   const rest = Object.fromEntries(
