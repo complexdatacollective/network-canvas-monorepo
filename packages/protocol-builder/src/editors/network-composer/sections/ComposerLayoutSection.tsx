@@ -173,7 +173,11 @@ export default function ComposerLayoutSection() {
 
       <Section
         title={intl.formatMessage(messages.groupHullsSectionTitle)}
-        description={intl.formatMessage(messages.groupHullsSectionDescription)}
+        description={intl.formatMessage(
+          groupsAvailable
+            ? messages.groupHullsSectionDescription
+            : messages.groupHullsUnavailableDescription,
+        )}
       >
         {groupsAvailable ? (
           <>

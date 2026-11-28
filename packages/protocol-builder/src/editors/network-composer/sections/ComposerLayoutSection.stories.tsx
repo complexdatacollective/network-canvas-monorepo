@@ -129,10 +129,18 @@ export const TwoNodeTypes: Story = {
     await expect(
       region.querySelector('[data-field-name="convexHullVariable"]'),
     ).toBeNull();
+    const hulls = within(section.getByRole('region', { name: 'Group hulls' }));
     await expect(
-      within(section.getByRole('region', { name: 'Group hulls' })).getByText(
+      hulls.getByText(
         'Groups are available only when participants add one type of node on this stage.',
       ),
     ).toBeInTheDocument();
+    // With no attribute to choose, the section does not ask for one.
+    await expect(
+      hulls.getByText(
+        'Draw shaded outlines around groups of nodes that share a value of a categorical attribute.',
+      ),
+    ).toBeInTheDocument();
+    await expect(hulls.queryByText(/Choose \(or create\)/)).toBeNull();
   },
 };

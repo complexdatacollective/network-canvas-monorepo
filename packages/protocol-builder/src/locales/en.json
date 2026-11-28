@@ -4303,6 +4303,10 @@
     "defaultMessage": "Group hulls",
     "description": "Heading of the sub-section of a network composer holding the attribute the participant groups members of the network by. Also names the group to assistive technology."
   },
+  "protocolBuilder.networkCanvas.groupHullsUnavailableDescription": {
+    "defaultMessage": "Draw shaded outlines around groups of nodes that share a value of a categorical attribute.",
+    "description": "Researcher-facing description of the group-hulls sub-section of a network composer stage editor in Architect, shown in place of the full description when participants can add more than one type of node on the stage. Groups are then not available, so the sentence that asks the researcher to choose the grouping attribute is left out."
+  },
   "protocolBuilder.networkCanvas.hullEmpty": {
     "defaultMessage": "This type has no attributes with a fixed set of values, so there is nothing to group nodes by.",
     "description": "Shown under the grouping-attribute control when the node type that this stage builds has no attributes at all in the codebook."

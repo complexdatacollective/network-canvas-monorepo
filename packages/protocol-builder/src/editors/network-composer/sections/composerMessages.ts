@@ -278,6 +278,13 @@ export const composerMessages = defineMessages({
     description:
       'Description of the group-hulls sub-section of a network composer. The Groups tool and the lasso are the two ways the participant puts members of the network into a group on the canvas.',
   },
+  groupHullsUnavailableDescription: {
+    id: 'protocolBuilder.networkCanvas.groupHullsUnavailableDescription',
+    defaultMessage:
+      'Draw shaded outlines around groups of nodes that share a value of a categorical attribute.',
+    description:
+      'Researcher-facing description of the group-hulls sub-section of a network composer stage editor in Architect, shown in place of the full description when participants can add more than one type of node on the stage. Groups are then not available, so the sentence that asks the researcher to choose the grouping attribute is left out.',
+  },
   hullLabel: {
     id: 'protocolBuilder.networkCanvas.hullLabel',
     defaultMessage: 'Create or select a categorical attribute for grouping',
