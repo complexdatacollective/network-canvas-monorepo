@@ -821,12 +821,15 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
           candidate.message.includes('leave no value they can share'),
       ),
     ).toBe(true);
-    // ...and the composer check stays silent for it.
+    // ...and the node entry's form check stays silent for it.
     expect(
-      result.error.issues.some((candidate) =>
-        candidate.path.includes('nodeForm'),
+      result.error.issues.filter(
+        (candidate) =>
+          candidate.path[0] === 'stages' &&
+          candidate.path[2] === 'nodes' &&
+          candidate.path.includes('form'),
       ),
-    ).toBe(false);
+    ).toEqual([]);
   });
 });
 
