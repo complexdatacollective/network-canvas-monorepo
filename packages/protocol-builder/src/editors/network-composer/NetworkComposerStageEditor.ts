@@ -13,17 +13,17 @@ import { composerNodes } from './sections/composerNodes.tsx';
  * Every other canvas interface is given a network and asks the participant to
  * do something with it; here they add the people, group them, and draw the
  * connections between them, so there are no prompts at all. What the stage
- * says instead is what those actions are allowed to be — which is why the two
- * sections that describe them come first, and the decisions about the canvas
- * they are performed on come after.
+ * says instead is what those actions are allowed to be: the node and
+ * connection sections describe what can be added and drawn.
  *
  * No stage filter: the schema gives this interface none, because the network
  * is built here rather than drawn from one built earlier.
  *
  * No subject section either: the stage's node types are its node entries'
- * types, chosen in the node section. The canvas decisions that hold whatever
- * types the participant adds (positions, automatic layout, groups) come
- * first, in the layout section.
+ * types, chosen in the node section. The sections run in this order: the
+ * layout section first, with the canvas decisions that hold whatever types
+ * the participant adds (positions, automatic layout, groups); then the node
+ * and connection sections; then the background and the rest.
  */
 export const networkComposerStageEditor = defineStageEditor('NetworkComposer', [
   composerLayout(),
