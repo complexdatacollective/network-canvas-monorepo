@@ -444,7 +444,14 @@ describe('indexes selectors', () => {
             id: 's1',
             type: 'NetworkComposer',
             label: 'Composer',
-            subject: { entity: 'node', types: ['person-type-id'] },
+            nodes: [
+              {
+                id: 'composer-node-1',
+                subject: { entity: 'node', type: 'person-type-id' },
+                label: { en: 'Add a person' },
+                quickAdd: 'name-variable-id',
+              },
+            ],
             edges: [
               {
                 id: 'composer-edge-1',
@@ -657,7 +664,14 @@ describe('indexes selectors', () => {
             id: 's1',
             type: 'NetworkComposer',
             label: 'Composer',
-            subject: { entity: 'node', types: ['person-type-id'] },
+            nodes: [
+              {
+                id: 'composer-node-1',
+                subject: { entity: 'node', type: 'person-type-id' },
+                label: { en: 'Add a person' },
+                quickAdd: 'name-variable-id',
+              },
+            ],
             edges: [
               {
                 id: 'composer-edge-1',

@@ -85,16 +85,36 @@ const layoutStage = (
   const base = {
     id: crypto.randomUUID(),
     label: { en: kind },
+  };
+  if (kind === 'NetworkComposer') {
+    // A Network Composer names its node types in its node entries.
+    return {
+      ...base,
+      type: kind,
+      nodes: [
+        {
+          id: crypto.randomUUID(),
+          subject: { entity: 'node', type: PERSON },
+          label: { en: 'Add a person' },
+          quickAdd: crypto.randomUUID(),
+        },
+      ],
+      background: { concentricCircles: 4 },
+      layout,
+    };
+  }
+  const withSubject = {
+    ...base,
     subject: { entity: 'node', types: [PERSON] },
   };
   if (kind === 'Narrative') {
     return {
-      ...base,
+      ...withSubject,
       type: kind,
       presets: [{ id: crypto.randomUUID(), label: { en: 'Seats' }, layout }],
     };
   }
-  return { ...base, type: kind, layout };
+  return { ...withSubject, type: kind, layout };
 };
 
 describe('layout deletion properties (pure)', () => {

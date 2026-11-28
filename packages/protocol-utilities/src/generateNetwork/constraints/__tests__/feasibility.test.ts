@@ -2768,7 +2768,14 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-nc',
       type: 'NetworkComposer',
       label: 'Composer',
-      subject: { entity: 'node', types: ['person'] },
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Add a person' },
+          quickAdd: 'name',
+        },
+      ],
       edges: [{ subject: { entity: 'edge', type: 'kin' } }],
     } as unknown as Stage;
 

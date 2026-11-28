@@ -177,8 +177,14 @@ describe('edge reuse across stages', () => {
       id: 'stage-composer',
       type: 'NetworkComposer',
       label: 'Compose',
-      subject: { entity: 'node', types: ['person'] },
-      quickAdd: 'name',
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Add a person' },
+          quickAdd: 'name',
+        },
+      ],
       layout: 'layout',
       background: { circles: true },
       edges: [
