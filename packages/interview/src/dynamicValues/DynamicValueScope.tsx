@@ -170,6 +170,14 @@ export type DynamicValueEntities = Readonly<{
   ids?: RoleValues<string>;
   /** Whether each node that may be the participant is. */
   participants?: RoleValues<boolean>;
+  /**
+   * The type of the node on screen and its codebook variables, where it is
+   * not of the stage's subject (a Network Composer node entry's).
+   */
+  node?: Readonly<{
+    type: string;
+    variables: Readonly<Record<string, Variable>>;
+  }>;
 }>;
 
 /** `values` with each role in `given` replaced, and each given undefined removed. */
@@ -196,13 +204,18 @@ const withRoles = <T,>(
  */
 export const withDynamicValueEntities = (
   sources: DynamicValueSources,
-  { attributes, labels, ids, participants }: DynamicValueEntities,
+  { attributes, labels, ids, participants, node }: DynamicValueEntities,
 ): DynamicValueSources => ({
   ...sources,
   attributes: withRoles(sources.attributes, attributes),
   labels: withRoles(sources.labels, labels),
   entityIds: withRoles(sources.entityIds ?? {}, ids),
   participants: withRoles(sources.participants ?? {}, participants),
+  ...(node !== undefined && {
+    nodeType: node.type,
+    variablesFor: (role) =>
+      role === 'node' ? node.variables : sources.variablesFor(role),
+  }),
 });
 
 /**
@@ -218,6 +231,7 @@ export function DynamicValueEntity({
   labels,
   ids,
   participants,
+  node,
   children,
 }: DynamicValueEntities & { children: ReactNode }) {
   const parent = useContext(DynamicValueScopeContext);
@@ -230,8 +244,9 @@ export function DynamicValueEntity({
             labels,
             ids,
             participants,
+            node,
           }),
-    [parent, attributes, labels, ids, participants],
+    [parent, attributes, labels, ids, participants, node],
   );
 
   return (

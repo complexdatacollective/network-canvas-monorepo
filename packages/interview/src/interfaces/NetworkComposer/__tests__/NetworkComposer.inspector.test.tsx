@@ -12,6 +12,7 @@ import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -22,6 +23,7 @@ import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import type { AttributePatch } from '../../../store/entityAttributePatch';
 import protocol from '../../../store/modules/protocol';
 import session, { updateNode } from '../../../store/modules/session';
@@ -317,7 +319,9 @@ function renderInterface(
               >
                 <StageMetadataContext.Provider value={registerBeforeNext}>
                   <TestProtocolLocalization>
-                    {children}
+                    <StageDynamicValues stage={props.stage}>
+                      {children}
+                    </StageDynamicValues>
                   </TestProtocolLocalization>
                 </StageMetadataContext.Provider>
               </CurrentStepProvider>
@@ -1190,20 +1194,21 @@ describe('NetworkComposer inspector — several node entries', () => {
     ...stage,
     nodes: [personEntry(nodeForm), placeEntry],
   };
+  const placeType = {
+    name: 'Place',
+    color: 'node-color-seq-2',
+    shape: { default: 'square' as const },
+    variables: {
+      [PLACE_NAME_VAR]: { name: 'Place name', type: 'text' as const },
+      [PLACE_KIND_VAR]: { name: 'Kind', type: 'text' as const },
+    },
+  };
   // Knows may point only from a person to a place.
   const twoTypeCodebook = {
     ...codebook,
     node: {
       ...codebook.node,
-      [PLACE_TYPE]: {
-        name: 'Place',
-        color: 'node-color-seq-2',
-        shape: { default: 'square' as const },
-        variables: {
-          [PLACE_NAME_VAR]: { name: 'Place name', type: 'text' as const },
-          [PLACE_KIND_VAR]: { name: 'Kind', type: 'text' as const },
-        },
-      },
+      [PLACE_TYPE]: placeType,
     },
     edge: {
       [EDGE_TYPE]: {
@@ -1270,6 +1275,99 @@ describe('NetworkComposer inspector — several node entries', () => {
     );
     expect(within(panel).queryByLabelText(/full name/i)).toBeNull();
     expect(drawerRenders.at(-1)?.title).toBe('Corner cafe');
+  });
+
+  it("words a node entry's form by the node it describes, with its own type's attributes", async () => {
+    const SIZE_VAR = testVariableId('var-place-size');
+    const SMALL = testId('option small');
+    const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
+    const size = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: SIZE_VAR,
+    });
+    const wordedStage = {
+      ...twoEntryStage,
+      nodes: [
+        personEntry(nodeForm),
+        {
+          ...placeEntry,
+          form: {
+            fields: [
+              {
+                ...placeEntry.form.fields[0],
+                label: {
+                  en: `What kind of place is {${label}}, a {${size}} one?`,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const store = configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 's',
+          promptIndex: 0,
+          network: {
+            nodes: [
+              {
+                [entityPrimaryKeyProperty]: PLACE_ID,
+                type: PLACE_TYPE,
+                [entityAttributesProperty]: {
+                  [PLACE_NAME_VAR]: 'Corner cafe',
+                  [LAYOUT_VAR]: { x: 0.5, y: 0.2 },
+                  [PLACE_KIND_VAR]: 'Cafe',
+                  [SIZE_VAR]: [1],
+                },
+              },
+            ],
+            edges: [],
+            ego: { [entityAttributesProperty]: {} },
+          },
+        } as never,
+        protocol: {
+          id: 'p',
+          hash: 'h',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: {
+            ...twoTypeCodebook,
+            node: {
+              ...twoTypeCodebook.node,
+              [PLACE_TYPE]: {
+                ...placeType,
+                variables: {
+                  ...placeType.variables,
+                  [SIZE_VAR]: {
+                    name: 'Size',
+                    type: 'categorical' as const,
+                    options: [{ id: SMALL, label: { en: 'small' }, value: 1 }],
+                  },
+                },
+              },
+            },
+          },
+          stages: [wordedStage],
+        } as never,
+      },
+      middleware: (g) => g({ serializableCheck: false }),
+    });
+    renderInterface(store, wordedStage);
+
+    act(() => {
+      tapNode(screen.getByRole('button', { name: /corner cafe/i }));
+    });
+
+    const panel = await screen.findByTestId('inspector-panel');
+    // The label names the node and its option by their own text.
+    expect(
+      await within(panel).findByLabelText(
+        'What kind of place is Corner cafe, a small one?',
+      ),
+    ).toHaveValue('Cafe');
   });
 
   it('offers no Reverse direction where the endpoint rules forbid the reversed pair', async () => {

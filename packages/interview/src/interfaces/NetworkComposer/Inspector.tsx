@@ -224,6 +224,9 @@ function AttributeFormInner({
     subject,
     currentEntityId: entityId,
     unavailableVariables: unavailable,
+    // A node entry's form is about its own node, whose type is not the
+    // stage's subject (a Network Composer has none).
+    describesOwnNode: subject.entity === 'node',
   });
   const storeApi = useContext(FormStoreContext);
   const { confirm } = useDialog();

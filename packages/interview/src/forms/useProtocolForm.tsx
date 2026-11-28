@@ -149,6 +149,9 @@ function ProtocolFormFields({
  *                    participant, where the interface draws the participant
  *                    among its nodes (Family Pedigree's person form), so the
  *                    fields' text can choose its wording by it.
+ * @param describesOwnNode - Whether a node form's fields can show its own node
+ *                    although that node is not of the stage's subject (a
+ *                    Network Composer node entry's form).
  */
 export default function useProtocolForm({
   fields,
@@ -163,6 +166,7 @@ export default function useProtocolForm({
   newEntityAttributes,
   labelNode,
   isParticipant,
+  describesOwnNode,
 }: {
   fields: Array<FormField | ComposerFormField>;
   autoFocus?: boolean;
@@ -176,6 +180,7 @@ export default function useProtocolForm({
   newEntityAttributes?: Readonly<Record<string, unknown>>;
   labelNode?: LabelNode;
   isParticipant?: boolean;
+  describesOwnNode?: boolean;
 }) {
   const stageValidationContext = useStageSelector(getValidationContext);
 
@@ -334,6 +339,7 @@ export default function useProtocolForm({
         {...(newEntityAttributes !== undefined && { newEntityAttributes })}
         {...(labelNode !== undefined && { labelNode })}
         {...(isParticipant !== undefined && { isParticipant })}
+        {...(describesOwnNode !== undefined && { describesOwnNode })}
         coerce={coerceValues}
       >
         {children}
