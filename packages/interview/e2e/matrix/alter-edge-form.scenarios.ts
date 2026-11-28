@@ -1478,5 +1478,131 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         ).toBe('slide1 valid'); // discard did not overwrite the earlier persist
       },
     },
+
+    {
+      id: 'directed-edge-header',
+      covers: ['codebook.edge=directed-type'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const nt = synth.addNodeType({ name: 'Person' });
+        const personName = nt.addVariable({ name: 'name', type: 'text' });
+        const et = synth.addEdgeType({ name: 'Advice', directed: true });
+        et.addVariable({
+          id: STORY,
+          name: 'story',
+          type: 'text',
+          component: 'TextArea',
+        });
+        const stage = synth.addStage('AlterEdgeForm', {
+          subject: { entity: 'edge', type: et.id },
+        });
+        stage.addFormField({
+          component: 'TextArea',
+          variable: STORY,
+          prompt: 'What is the advice about?',
+        });
+        synth.addManualNode(stage.id, nt.id, 'n0', { [personName.id]: 'Alex' });
+        synth.addManualNode(stage.id, nt.id, 'n1', { [personName.id]: 'Sam' });
+        synth.addManualNode(stage.id, nt.id, 'n2', { [personName.id]: 'Jo' });
+        // Sam gives Alex advice: the edge runs from Sam to Alex.
+        synth.addManualEdge(et.id, 'e0', 'n1', 'n0', {});
+        synth.addManualEdge(et.id, 'e1', 'n0', 'n2', {});
+        synth.addInformationStage({
+          title: 'Complete',
+          text: 'End of section.',
+        });
+        return synth;
+      },
+      run: async ({ page, interview }) => {
+        const slides = new SlidesFormFixture(page);
+        const header = page.locator(
+          '[data-stage-section="form"] [data-slide-header]',
+        );
+        await interview.waitForForm();
+
+        // The source comes first and the arrowhead points at the target.
+        await expectEdgeSlide(page, 'Sam', 'Alex');
+        await expect(header.locator('[data-edge-arrowhead]')).toHaveCount(1);
+        await expect(header.getByText('From Sam to Alex')).toHaveAttribute(
+          'lang',
+          'en',
+        );
+
+        await advanceEdgeSlide(page, slides);
+        await expectEdgeSlide(page, 'Alex', 'Jo');
+        await expect(header.getByText('From Alex to Jo')).toHaveCount(1);
+        await expect(header.locator('[data-edge-arrowhead]')).toHaveCount(1);
+      },
+    },
+
+    {
+      id: 'reciprocal-back-to-back',
+      covers: ['codebook.edge=reciprocal-pair'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const nt = synth.addNodeType({ name: 'Person' });
+        const personName = nt.addVariable({ name: 'name', type: 'text' });
+        const et = synth.addEdgeType({ name: 'Advice', directed: true });
+        et.addVariable({
+          id: STORY,
+          name: 'story',
+          type: 'text',
+          component: 'TextArea',
+        });
+        const stage = synth.addStage('AlterEdgeForm', {
+          subject: { entity: 'edge', type: et.id },
+        });
+        stage.addFormField({
+          component: 'TextArea',
+          variable: STORY,
+          prompt: 'What is the advice about?',
+        });
+        synth.addManualNode(stage.id, nt.id, 'n0', { [personName.id]: 'Alex' });
+        synth.addManualNode(stage.id, nt.id, 'n1', { [personName.id]: 'Sam' });
+        synth.addManualNode(stage.id, nt.id, 'n2', { [personName.id]: 'Jo' });
+        // Sam's advice to Alex comes last in the network, after Alex's to Jo.
+        synth.addManualEdge(et.id, 'e0', 'n0', 'n1', {});
+        synth.addManualEdge(et.id, 'e1', 'n0', 'n2', {});
+        synth.addManualEdge(et.id, 'e2', 'n1', 'n0', {});
+        synth.addInformationStage({
+          title: 'Complete',
+          text: 'End of section.',
+        });
+        return synth;
+      },
+      run: async ({ page, interview, stage, protocol }) => {
+        const slides = new SlidesFormFixture(page);
+        await interview.waitForForm();
+
+        await expectEdgeSlide(page, 'Alex', 'Sam');
+        await stage.form.fillText(STORY, 'Alex to Sam');
+        await advanceEdgeSlide(page, slides);
+
+        // The reverse edge follows straight away.
+        await expectEdgeSlide(page, 'Sam', 'Alex');
+        await stage.form.fillText(STORY, 'Sam to Alex');
+        await advanceEdgeSlide(page, slides);
+
+        await expectEdgeSlide(page, 'Alex', 'Jo');
+        await stage.form.fillText(STORY, 'Alex to Jo');
+        await advanceEdgeSlide(page, slides);
+        await expect(
+          page.getByRole('heading', { name: 'Complete' }),
+        ).toBeVisible();
+
+        // Each answer was saved on its own edge.
+        const network = await protocol.getNetworkState(interview.interviewId);
+        const storyOf = (id: string) =>
+          (network?.edges ?? []).find((e) => e[entityPrimaryKeyProperty] === id)
+            ?.attributes[STORY];
+        expect([storyOf('e0'), storyOf('e2'), storyOf('e1')]).toEqual([
+          'Alex to Sam',
+          'Sam to Alex',
+          'Alex to Jo',
+        ]);
+      },
+    },
   ],
 };

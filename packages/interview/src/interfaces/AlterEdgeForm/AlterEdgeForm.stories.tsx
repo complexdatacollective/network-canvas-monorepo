@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
@@ -207,6 +207,248 @@ export const SharedPeople: Story = {
     await next();
     await waitFor(() => expect(shown('Jordan')).toBeInTheDocument());
     await expect(shown('Rosalind')).toBe(rosalind);
+  },
+};
+
+type DirectedStoryOptions = {
+  /** Whether the edge type is directed, so each connection runs one way. */
+  oneWay: boolean;
+  /** Whether Mateo and Keiko are organisations rather than people. */
+  organisations?: boolean;
+  /** Who each connection joins, by name, from the first to the second. */
+  edges: [string, string][];
+};
+
+/**
+ * An Alter Edge Form about advice between Alex, Sam, Mateo and Keiko, of a
+ * directed edge type or not, with Mateo and Keiko optionally of a second
+ * node type drawn in its own style.
+ */
+function buildAdviceInterview({
+  oneWay,
+  organisations = false,
+  edges,
+}: DirectedStoryOptions) {
+  const si = new SyntheticInterview();
+  const people = si.addNodeType({ name: 'Person' });
+  const organisationType = organisations
+    ? si.addNodeType({
+        name: 'Organisation',
+        shape: { default: 'diamond' },
+      })
+    : people;
+  const advice = si.addEdgeType({
+    name: 'Advice',
+    ...(oneWay ? { directed: true } : {}),
+  });
+
+  si.addInformationStage({
+    title: 'Welcome',
+    text: 'Before the main stage.',
+  });
+  const stage = si.addStage('AlterEdgeForm', {
+    label: 'Alter Edge Form (Advice)',
+    subject: { entity: 'edge', type: advice.id },
+  });
+  const nameOf = (typeId: string) =>
+    si.addVariableToNodeType(typeId, { name: 'name', type: 'text' });
+  const personName = nameOf(people.id);
+  const organisationName = organisations
+    ? nameOf(organisationType.id)
+    : personName;
+  for (const person of ['Alex', 'Sam']) {
+    si.addManualNode(stage.id, people.id, person, { [personName.id]: person });
+  }
+  for (const name of ['Mateo', 'Keiko']) {
+    si.addManualNode(stage.id, organisationType.id, name, {
+      [organisationName.id]: name,
+    });
+  }
+  edges.forEach(([from, to], index) => {
+    si.addManualEdge(advice.id, `advice-${index}`, from, to, {});
+  });
+  stage.addFormField({
+    component: 'TextArea',
+    prompt: 'What is the advice about?',
+  });
+  si.addInformationStage({
+    title: 'Complete',
+    text: 'After the main stage.',
+  });
+  return si;
+}
+
+// Each story renders one configuration, so the payload is built once.
+const AdviceWrapper = (options: DirectedStoryOptions) => {
+  const [rawPayload] = useState(() =>
+    SuperJSON.stringify(
+      buildAdviceInterview(options).getInterviewPayload({ currentStep: 1 }),
+    ),
+  );
+  return (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell rawPayload={rawPayload} />
+    </div>
+  );
+};
+
+const slideHeader = (canvasElement: HTMLElement) =>
+  within(canvasElement.querySelector<HTMLElement>('[data-slide-header]')!);
+
+/** The names the header shows, in reading order. */
+const shownNames = (canvasElement: HTMLElement, names: string[]) => {
+  const text =
+    canvasElement.querySelector('[data-slide-header]')?.textContent ?? '';
+  return names
+    .filter((name) => text.includes(name))
+    .toSorted((a, b) => text.indexOf(a) - text.indexOf(b));
+};
+
+/** Moves on once the answers to the current connection can be given. */
+const nextConnection = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await waitFor(() =>
+    expect(
+      canvas
+        .getByRole('textbox', { name: /What is the advice about/ })
+        .closest('[inert]'),
+    ).toBeNull(),
+  );
+  await userEvent.click(canvas.getByTestId('next-button'));
+};
+
+/**
+ * A directed edge type: the person who gives the advice is shown first and
+ * the one who receives it second, with an arrowhead pointing at them.
+ */
+export const Directed: Story = {
+  render: () => (
+    <AdviceWrapper
+      oneWay
+      edges={[
+        ['Sam', 'Alex'],
+        ['Alex', 'Mateo'],
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole(
+      'textbox',
+      { name: /What is the advice about/ },
+      { timeout: 10_000 },
+    );
+    await expect(shownNames(canvasElement, ['Alex', 'Sam'])).toEqual([
+      'Sam',
+      'Alex',
+    ]);
+    await expect(
+      canvasElement.querySelector('[data-slide-header] [data-edge-arrowhead]'),
+    ).toBeInTheDocument();
+    await expect(
+      slideHeader(canvasElement).getByText('From Sam to Alex'),
+    ).toHaveAttribute('lang', 'en');
+
+    await nextConnection(canvasElement);
+    await waitFor(() =>
+      expect(shownNames(canvasElement, ['Alex', 'Mateo'])).toEqual([
+        'Alex',
+        'Mateo',
+      ]),
+    );
+    await expect(
+      slideHeader(canvasElement).getByText('From Alex to Mateo'),
+    ).toBeInTheDocument();
+  },
+};
+
+/**
+ * Advice given both ways between Alex and Sam: the two connections are
+ * asked about back to back, though Sam's advice to Alex comes last in the
+ * network, and Alex and Sam move across into each other's place.
+ */
+export const ReciprocalPair: Story = {
+  render: () => (
+    <AdviceWrapper
+      oneWay
+      edges={[
+        ['Alex', 'Sam'],
+        ['Alex', 'Mateo'],
+        ['Sam', 'Alex'],
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole(
+      'textbox',
+      { name: /What is the advice about/ },
+      { timeout: 10_000 },
+    );
+    await expect(shownNames(canvasElement, ['Alex', 'Sam'])).toEqual([
+      'Alex',
+      'Sam',
+    ]);
+    const alex = slideHeader(canvasElement).getByText('Alex');
+    const sam = slideHeader(canvasElement).getByText('Sam');
+
+    await nextConnection(canvasElement);
+    await waitFor(() =>
+      expect(
+        slideHeader(canvasElement).getByText('From Sam to Alex'),
+      ).toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(shownNames(canvasElement, ['Alex', 'Sam'])).toEqual([
+        'Sam',
+        'Alex',
+      ]),
+    );
+    // The same two people, moved across rather than shown again.
+    await expect(slideHeader(canvasElement).getByText('Alex')).toBe(alex);
+    await expect(slideHeader(canvasElement).getByText('Sam')).toBe(sam);
+
+    await nextConnection(canvasElement);
+    await waitFor(() =>
+      expect(
+        slideHeader(canvasElement).getByText('From Alex to Mateo'),
+      ).toBeInTheDocument(),
+    );
+  },
+};
+
+/**
+ * Advice between people and organisations, of an undirected edge type: each
+ * end is drawn in its own node type's style, and no arrowhead is drawn.
+ */
+export const MixedNodeTypes: Story = {
+  render: () => (
+    <AdviceWrapper
+      oneWay={false}
+      organisations
+      edges={[
+        ['Alex', 'Mateo'],
+        ['Keiko', 'Sam'],
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole(
+      'textbox',
+      { name: /What is the advice about/ },
+      { timeout: 10_000 },
+    );
+    const header = canvasElement.querySelector('[data-slide-header]')!;
+    await expect(header.querySelector('[data-edge-arrowhead]')).toBeNull();
+    await expect(shownNames(canvasElement, ['Alex', 'Mateo'])).toEqual([
+      'Alex',
+      'Mateo',
+    ]);
+    // Organisations are drawn as diamonds, people as circles.
+    const diamonds = [...header.querySelectorAll('.rotate-45')];
+    await expect(diamonds).toHaveLength(1);
+    await expect(diamonds[0]?.parentElement).toHaveTextContent('Mateo');
   },
 };
 

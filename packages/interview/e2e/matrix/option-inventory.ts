@@ -132,6 +132,8 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'ready-for-next scroll-to-bottom gating',
     'initial values from existing edge attributes',
     'form title absence (TitlelessFormSchema)',
+    'codebook.edge=directed-type',
+    'codebook.edge=reciprocal-pair',
   ],
   Anonymisation: [
     'conditions',
