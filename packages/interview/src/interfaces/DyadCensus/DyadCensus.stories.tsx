@@ -235,8 +235,23 @@ const promptShown = (canvasElement: HTMLElement, text: string) =>
   );
 
 /**
+ * The stage's pips: each prompt the participant can reach has one, and the
+ * prompt on screen is the active one. Showing the prompt about visiting
+ * places would give it a pip too.
+ */
+const pipsShown = (canvasElement: HTMLElement, active: number) =>
+  waitFor(() => {
+    const pips = [...canvasElement.querySelectorAll('[data-active]')];
+    expect(pips).toHaveLength(2);
+    expect(pips.map((pip) => pip.getAttribute('data-active'))).toEqual(
+      [0, 1].map((index) => String(index === active)),
+    );
+  });
+
+/**
  * A prompt with no pair to ask about is passed in both directions: nobody has
- * named a place, so the question about visiting places is never shown.
+ * named a place, so the question about visiting places is never shown and
+ * has no pip.
  */
 export const PromptWithNothingToAsk: Story = {
   render: () => <PayloadShell build={buildPromptWithNothingToAsk} />,
@@ -244,19 +259,16 @@ export const PromptWithNothingToAsk: Story = {
     const canvas = within(canvasElement);
     await promptShown(canvasElement, 'Do these two people know each other?');
     await pairShown(canvasElement, 'Ada and Grace');
+    await pipsShown(canvasElement, 0);
     await userEvent.click(canvas.getByRole('radio', { name: 'No' }));
 
     await promptShown(canvasElement, 'Do these two people work together?');
-    await expect(
-      canvas.queryByText('Does this person visit this place?'),
-    ).not.toBeInTheDocument();
+    await pipsShown(canvasElement, 1);
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Previous Step' }),
     );
     await promptShown(canvasElement, 'Do these two people know each other?');
-    await expect(
-      canvas.queryByText('Does this person visit this place?'),
-    ).not.toBeInTheDocument();
+    await pipsShown(canvasElement, 0);
   },
 };

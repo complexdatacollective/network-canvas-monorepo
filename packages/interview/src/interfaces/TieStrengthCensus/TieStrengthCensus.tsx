@@ -187,7 +187,10 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     [codebook, createEdge, nodes],
   );
   const hasPairs = pairs.length > 0;
-  const { leavePrompt } = useCensusPromptNavigation(stage.prompts, nodes);
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    stage.prompts,
+    nodes,
+  );
 
   const edgeVariableDefinition = edgeVariable
     ? codebook.edge?.[createEdge]?.variables?.[edgeVariable]
@@ -478,7 +481,10 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
               initial="initial"
               animate="animate"
             >
-              <Prompts id={promptLabelId} />
+              <Prompts
+                id={promptLabelId}
+                shownPromptIndices={shownPromptIndices}
+              />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}

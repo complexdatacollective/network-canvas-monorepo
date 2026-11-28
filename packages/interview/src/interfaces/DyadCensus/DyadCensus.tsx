@@ -93,7 +93,10 @@ export default function DyadCensus(props: DyadCensusProps) {
     [codebook, createEdge, nodes],
   );
   const hasPairs = pairs.length > 0;
-  const { leavePrompt } = useCensusPromptNavigation(stage.prompts, nodes);
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    stage.prompts,
+    nodes,
+  );
 
   const pair =
     pairIndex >= 0 && pairIndex < pairs.length
@@ -363,7 +366,10 @@ export default function DyadCensus(props: DyadCensusProps) {
               initial="initial"
               animate="animate"
             >
-              <Prompts id={promptLabelId} />
+              <Prompts
+                id={promptLabelId}
+                shownPromptIndices={shownPromptIndices}
+              />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}

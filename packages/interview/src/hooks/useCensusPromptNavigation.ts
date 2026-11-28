@@ -76,5 +76,11 @@ export default function useCensusPromptNavigation(
     return 'MOVED_WITHIN_STAGE';
   };
 
-  return { leavePrompt };
+  /** The prompts that have a step: the only ones the participant sees. */
+  const shownPromptIndices = useMemo(
+    () => stepCounts.flatMap((count, index) => (count > 0 ? [index] : [])),
+    [stepCounts],
+  );
+
+  return { leavePrompt, shownPromptIndices };
 }
