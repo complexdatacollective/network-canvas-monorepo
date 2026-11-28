@@ -6,6 +6,7 @@ import type {
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
 import type { MessageArguments } from '../../localization/messageArguments.ts';
+import { isDirectedEdgeTypeInRawCodebook } from '../../utils/edgeTypeRules.ts';
 import {
   BUTTONS_INTERFACE_TEXT,
   CATEGORICAL_BIN_INTERFACE_TEXT,
@@ -41,6 +42,7 @@ import {
 } from './stage-wording/family-pedigree.ts';
 import { showsAtRiskStatuses } from './stage-wording/narrative-pedigree.ts';
 import {
+  drawsDirectedEdgeType,
   hasEdgeTypes,
   hasGroups,
   hasInspectorForm,
@@ -116,6 +118,14 @@ const codebookEdgeTypes = (codebook: unknown): readonly string[] =>
   isRecord(codebook) && isRecord(codebook.edge)
     ? Object.keys(codebook.edge)
     : [];
+
+const drawsDirectedEdge = (
+  stage: Readonly<Record<string, unknown>>,
+  protocol: ProtocolDocument,
+) =>
+  drawsDirectedEdgeType(stage, (edgeType) =>
+    isDirectedEdgeTypeInRawCodebook(protocol.codebook, edgeType),
+  );
 
 const stagesOf = (
   protocol: ProtocolDocument,
@@ -535,8 +545,10 @@ const INTERFACE_TEXT_GROUPS = {
       overtakenEditNotice: hasInspectorForm,
       groupsHeading: hasGroups,
       drawEdgeTooltip: hasEdgeTypes,
-      reverseDirection: hasEdgeTypes,
-      edgeDirection: hasEdgeTypes,
+      reverseDirection: drawsDirectedEdge,
+      edgeDirection: drawsDirectedEdge,
+      deleteBothTitle: drawsDirectedEdge,
+      deleteBothDescription: drawsDirectedEdge,
       connection: (stage, protocol) =>
         leavesEdgeTypesUndrawn(stage, codebookEdgeTypes(protocol.codebook)),
     },

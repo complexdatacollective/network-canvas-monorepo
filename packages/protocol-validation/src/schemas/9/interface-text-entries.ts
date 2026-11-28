@@ -498,6 +498,18 @@ export const NETWORK_COMPOSER_INTERFACE_TEXT = {
     },
     wording: 'interview.interfaces.composerEdgeDirection',
   },
+  deleteBothTitle: {
+    ids: ['interview.interfaces.composerDeleteBothTitle'],
+    wording: 'interview.interfaces.composerDeleteBothTitle',
+  },
+  deleteBothDescription: {
+    ids: ['interview.interfaces.composerDeleteBothDescription'],
+    arguments: {
+      first: { kind: 'text', required: EVERY_VERSION },
+      second: { kind: 'text', required: EVERY_VERSION },
+    },
+    wording: 'interview.interfaces.composerDeleteBothDescription',
+  },
   connection: {
     ids: ['interview.runtime.connection'],
     wording: 'interview.runtime.connection',

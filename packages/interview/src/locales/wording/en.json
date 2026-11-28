@@ -50,6 +50,8 @@
   "interview.interfaces.addNamePlaceholder": "Type a name, then press Enter",
   "interview.interfaces.binSelectPlaceHere": "Place here",
   "interview.interfaces.composerAutomaticLayout": "Automatic layout",
+  "interview.interfaces.composerDeleteBothDescription": "The connection from {first} to {second} and the connection from {second} to {first} will both be deleted.",
+  "interview.interfaces.composerDeleteBothTitle": "Delete both connections?",
   "interview.interfaces.composerDrawEdge": "Draw edge",
   "interview.interfaces.composerEdgeDirection": "{source} to {target}",
   "interview.interfaces.composerGroups": "Groups",

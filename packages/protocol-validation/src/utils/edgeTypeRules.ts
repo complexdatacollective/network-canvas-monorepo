@@ -49,6 +49,23 @@ export const isDirectedEdgeType = (
   edgeType: string,
 ): boolean => edgeDefinition(codebook, edgeType)?.directed === true;
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * `isDirectedEdgeType` for a codebook read before validation, where nothing
+ * about its shape is known yet.
+ */
+export const isDirectedEdgeTypeInRawCodebook = (
+  codebook: unknown,
+  edgeType: string,
+): boolean => {
+  if (!isRecord(codebook) || !isRecord(codebook.edge)) return false;
+  if (!Object.hasOwn(codebook.edge, edgeType)) return false;
+  const definition = codebook.edge[edgeType];
+  return isRecord(definition) && definition.directed === true;
+};
+
 export const getEndpointRules = (
   codebook: EdgeRulesCodebook,
   edgeType: string,

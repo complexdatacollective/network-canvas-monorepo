@@ -357,6 +357,16 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     ['interfaceText', 'networkComposer', 'edgeDirection'],
     en('{source} to {target}'),
   ],
+  [
+    ['interfaceText', 'networkComposer', 'deleteBothTitle'],
+    en('Delete both connections?'),
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'deleteBothDescription'],
+    en(
+      'The connection from {first} to {second} and the connection from {second} to {first} will both be deleted.',
+    ),
+  ],
   // Each setting a configuration switches on is held once that configuration is
   // on, so the fixture exercises it: grouping, automatic layout
   // and at-risk statuses.

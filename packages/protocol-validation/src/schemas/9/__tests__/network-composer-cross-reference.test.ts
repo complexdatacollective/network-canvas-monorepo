@@ -1768,6 +1768,32 @@ describe('Network Composer node entries', () => {
     ]);
   });
 
+  it("checks a later node entry's form controls against that entry's own type", () => {
+    const issues = issuesOf({
+      ...twoEntries,
+      nodes: [
+        baseStage.nodes[0],
+        {
+          ...colleagueEntry,
+          form: {
+            fields: [
+              {
+                id: 'colleague-department',
+                variable: 'department',
+                component: ComponentTypes.DatePicker,
+                label: localized('Department?'),
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const issue = issues.find(
+      ({ path }) => path === 'stages.0.nodes.1.form.fields.0.component',
+    );
+    expect(issue?.message).toContain('cannot render a text attribute');
+  });
+
   it("convexHullVariable resolves against the only node entry's type", () => {
     expect(issuesOf({ ...baseStage, convexHullVariable: 'category' })).toEqual(
       [],

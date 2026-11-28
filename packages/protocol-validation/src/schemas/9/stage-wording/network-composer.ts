@@ -41,6 +41,11 @@ export const hasInspectorForm = (stage: Stage) =>
   nodeEntriesOf(stage).some((entry) => hasFields(entry.form)) ||
   edgeTypesOf(stage).some((edgeType) => hasFields(edgeType.form));
 
+const drawnEdgeTypesOf = (stage: Stage): readonly string[] =>
+  edgeTypesOf(stage).flatMap(({ subject }) =>
+    isRecord(subject) && typeof subject.type === 'string' ? [subject.type] : [],
+  );
+
 /**
  * Whether the codebook has an edge type the stage does not draw. An edge of
  * such a type, made on another stage, is the only one the inspector names
@@ -50,12 +55,16 @@ export const leavesEdgeTypesUndrawn = (
   stage: Stage,
   codebookEdgeTypes: readonly string[],
 ) => {
-  const drawn = new Set(
-    edgeTypesOf(stage).flatMap(({ subject }) =>
-      isRecord(subject) && typeof subject.type === 'string'
-        ? [subject.type]
-        : [],
-    ),
-  );
+  const drawn = new Set(drawnEdgeTypesOf(stage));
   return codebookEdgeTypes.some((type) => !drawn.has(type));
 };
+
+/**
+ * Whether the stage draws a directed edge type: only an edge of one can be
+ * reversed, and only two of one can share a line, each in its own section of
+ * the inspector.
+ */
+export const drawsDirectedEdgeType = (
+  stage: Stage,
+  isDirected: (edgeType: string) => boolean,
+) => drawnEdgeTypesOf(stage).some(isDirected);

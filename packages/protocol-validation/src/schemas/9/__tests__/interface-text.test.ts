@@ -478,6 +478,37 @@ describe('the interface text a protocol shows', () => {
     expect(
       entries('networkComposer', drawing(['knows', 'likes']), codebook),
     ).not.toContain('connection');
+
+    // Only a directed edge can be reversed, and only two directed edges share
+    // a line whose inspector has a section for each and deletes both.
+    const directedWords = [
+      'reverseDirection',
+      'edgeDirection',
+      'deleteBothTitle',
+      'deleteBothDescription',
+    ];
+    const directedCodebook = {
+      node: {},
+      edge: { knows: {}, advice: { directed: true } },
+      ego: {},
+    };
+    const undirected = entries(
+      'networkComposer',
+      drawing(['knows']),
+      directedCodebook,
+    );
+    expect(undirected).toContain('drawEdgeTooltip');
+    for (const key of directedWords) {
+      expect(undirected).not.toContain(key);
+    }
+    const directed = entries(
+      'networkComposer',
+      drawing(['knows', 'advice']),
+      directedCodebook,
+    );
+    for (const key of directedWords) {
+      expect(directed).toContain(key);
+    }
   });
 
   it('holds Save and Don’t know while the protocol has a Family Pedigree, and Save for a Categorical Bin’s dialog', () => {
