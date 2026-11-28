@@ -155,8 +155,9 @@ const ARROW = { length: 18, halfWidth: 12 } as const;
 /**
  * Two nodes with the track between them that fills with the edge colour,
  * left to right, as the interview's dyad pair and joined pair draw it. A
- * directed pair also has an arrowhead at the second node, faded until the
- * edge exists.
+ * directed pair also has an arrowhead at the second node, drawn at full
+ * strength whether or not the edge exists, since it shows the direction
+ * asked.
  */
 export function JoinedNodes({
   centre,
@@ -214,7 +215,6 @@ export function JoinedNodes({
           ]
             .map(([x, y]) => `${x},${y}`)
             .join(' ')}
-          opacity={0.5 + 0.5 * Math.min(1, fill)}
           className={edge}
         />
       ) : null}
@@ -800,8 +800,9 @@ export const DyadCensusPromptsScene = defineScene(5.6, ({ t }) => {
 
 /**
  * Shows a dyad census whose edge type is directed: the pair is asked about
- * from Sam to Ana, where the participant answers Yes and the arrowhead
- * fills in, and then from Ana to Sam, where the participant answers No.
+ * from Sam to Ana, where the participant answers Yes and the line fills in
+ * up to the arrowhead, and then from Ana to Sam, where the participant
+ * answers No.
  */
 export const DyadCensusDirectedScene = defineScene(6.0, ({ t }) => {
   const pairs: readonly DyadPair[] = [
