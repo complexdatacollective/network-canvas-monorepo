@@ -192,6 +192,7 @@
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "*",
               "direction": "desc"
             }
@@ -199,6 +200,7 @@
           "binSortOrder": [
             {
               "id": "69be5a3b-8670-5738-9807-1b29c7b8f7b2",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
               "direction": "desc"
             }

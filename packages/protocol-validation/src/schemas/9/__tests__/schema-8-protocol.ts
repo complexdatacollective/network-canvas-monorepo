@@ -90,6 +90,25 @@ const sociogramPromptTasks = (stage: unknown) => {
   }
 };
 
+// A schema 8 One-to-Many Dyad Census sorted its one node type, so its rules
+// named none and it had no node type orders.
+const oneToManySortRules = (stage: unknown) => {
+  if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') return;
+  if (!Array.isArray(stage.prompts)) return;
+  for (const prompt of stage.prompts) {
+    if (!isRecord(prompt)) continue;
+    delete prompt.bucketNodeTypeOrder;
+    delete prompt.binNodeTypeOrder;
+    delete prompt.focalRole;
+    for (const rules of [prompt.bucketSortOrder, prompt.binSortOrder]) {
+      if (!Array.isArray(rules)) continue;
+      for (const rule of rules) {
+        if (isRecord(rule)) delete rule.type;
+      }
+    }
+  }
+};
+
 // A schema 8 node stage named its one node type as `subject.type`.
 const singularNodeSubject = (stage: unknown) => {
   if (!isRecord(stage) || !isRecord(stage.subject)) return;
@@ -261,6 +280,7 @@ export const asSchema8Protocol = (
   }
   for (const stage of document.stages) {
     sociogramPromptTasks(stage);
+    oneToManySortRules(stage);
     layoutVariables(stage, document.codebook);
     legendIds(stage);
     composerEdgeLabels(stage);

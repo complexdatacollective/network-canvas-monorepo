@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { EdgeStageSubjectSchema } from '../common/subjects.ts';
 import {
   type DynamicValueSite,
+  dynamicValueNameFor,
   dynamicValueRolesAt,
 } from '../dynamic-values.ts';
 import {
@@ -35,6 +36,8 @@ import { stageSchema } from '../stages/index.ts';
  * set, listed here with a protocol that sets it on a stage listing two node
  * types and the issue path validation must report for it.
  */
+const DYNAMIC_VALUES_SUFFIX = ' (dynamic values)';
+
 type SingleTypeOnlyField = {
   field: string;
   rejects: () => unknown;
@@ -66,9 +69,64 @@ const narrativeShowingTwoTypes = () => {
   return protocol;
 };
 
+// The all-interfaces census at `index`, given a second node type, with the
+// first prompt's `key` text choosing its wording by an attribute of `role`.
+const ALL_INTERFACES_PERSON_FLAGGED = 'f7720d52-a1c1-550f-a815-c0c842cdbbfa';
+const censusShowingTwoTypes =
+  (index: number, key: string, role: 'dyadSource' | 'focal') => () => {
+    const protocol = loadAllInterfacesFixture();
+    const stage = stageAt(protocol, index);
+    if (stage === undefined || !String(stage.type).endsWith('Census')) {
+      throw new Error('No census stage');
+    }
+    stage.subject = {
+      entity: 'node',
+      types: [...nodeTypesOf(stage), 'd2904722-c463-5fe3-8f6d-032114d8ed55'],
+    };
+    const [prompt] = Array.isArray(stage.prompts) ? stage.prompts : [];
+    if (!isRecord(prompt)) throw new Error('No census prompt');
+    const name = dynamicValueNameFor({
+      kind: 'attribute',
+      role,
+      variableId: ALL_INTERFACES_PERSON_FLAGGED,
+    });
+    prompt[key] = {
+      'en-US': `{${name}, select, true {Flagged} false {Not flagged} other {Unknown}}`,
+    };
+    return protocol;
+  };
+
+const ALL_INTERFACES_DYAD_CENSUS = 7;
+const ALL_INTERFACES_ONE_TO_MANY = 8;
+const ALL_INTERFACES_TIE_STRENGTH = 9;
+
+const censusPromptField = (
+  index: number,
+  key: string,
+  role: 'dyadSource' | 'focal',
+): SingleTypeOnlyField => ({
+  field: `prompts.[].${key}${DYNAMIC_VALUES_SUFFIX}`,
+  rejects: censusShowingTwoTypes(index, key, role),
+  issuePath: ['stages', index, 'prompts', 0, key, 'en-US'],
+});
+
 const SINGLE_TYPE_ONLY_FIELDS: Partial<
   Record<string, readonly SingleTypeOnlyField[]>
 > = {
+  DyadCensus: [
+    censusPromptField(ALL_INTERFACES_DYAD_CENSUS, 'text', 'dyadSource'),
+  ],
+  OneToManyDyadCensus: [
+    censusPromptField(ALL_INTERFACES_ONE_TO_MANY, 'text', 'focal'),
+  ],
+  TieStrengthCensus: [
+    censusPromptField(ALL_INTERFACES_TIE_STRENGTH, 'text', 'dyadSource'),
+    censusPromptField(
+      ALL_INTERFACES_TIE_STRENGTH,
+      'negativeLabel',
+      'dyadSource',
+    ),
+  ],
   Narrative: [
     {
       field: 'presets.[].groupVariable',
@@ -83,8 +141,6 @@ const SINGLE_TYPE_ONLY_FIELDS: Partial<
     },
   ],
 };
-
-const DYNAMIC_VALUES_SUFFIX = ' (dynamic values)';
 
 // Sites whose dynamic values cannot be about the entity the stage is on: text
 // about the stage as a whole shows only the participant, and a node label
@@ -594,15 +650,15 @@ describe('stage-subject references on stages that run several node types', () =>
     ).toEqual(['prompts.[].text (dynamic values)']);
   });
 
-  it('fails when a census whose prompts show dynamic values is raised to several types', () => {
-    const before = STAGE_NODE_TYPE_CAPABILITY.DyadCensus;
+  it('fails when a stage whose prompts show dynamic values about its node is raised to several types', () => {
+    const before = STAGE_NODE_TYPE_CAPABILITY.Geospatial;
     try {
-      STAGE_NODE_TYPE_CAPABILITY.DyadCensus = 'several';
-      expect(multiTypeProblems().DyadCensus).toEqual(
+      STAGE_NODE_TYPE_CAPABILITY.Geospatial = 'several';
+      expect(multiTypeProblems().Geospatial).toEqual(
         expect.arrayContaining([`prompts.[].text${DYNAMIC_VALUES_SUFFIX}`]),
       );
     } finally {
-      STAGE_NODE_TYPE_CAPABILITY.DyadCensus = before;
+      STAGE_NODE_TYPE_CAPABILITY.Geospatial = before;
     }
   });
 

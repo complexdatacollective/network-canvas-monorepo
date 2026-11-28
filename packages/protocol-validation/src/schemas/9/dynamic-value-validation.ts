@@ -17,6 +17,7 @@ import {
   type DynamicValueVariable,
   dynamicValueAbsentRolesAt,
   dynamicValueParticipantRolesAt,
+  dynamicValueLabelOnlyRolesAt,
   dynamicValueRolesAt,
   dynamicValueStatus,
   parseDynamicValueName,
@@ -50,6 +51,16 @@ const stageSubjectOf = (stage: unknown): ResolvedSubject | undefined =>
   isRecord(stage) && stage.type === 'EgoForm'
     ? { entity: 'ego' }
     : resolveSubjectValue(isRecord(stage) ? stage.subject : undefined);
+
+/** How many node types a stage lists in its subject (raw protocol data). */
+const stageNodeTypeCountOf = (stage: unknown): number => {
+  const subject = isRecord(stage) ? stage.subject : undefined;
+  return isRecord(subject) &&
+    subject.entity === 'node' &&
+    Array.isArray(subject.types)
+    ? new Set(subject.types).size
+    : 0;
+};
 
 const variablesOf = (
   codebook: unknown,
@@ -120,6 +131,11 @@ export const dynamicValueContextFor = ({
 
   return {
     roles: dynamicValueRolesAt(valueStage, site, form),
+    labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
+      valueStage,
+      site,
+      stageNodeTypeCountOf(stage),
+    ),
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
     participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),
     conditions: conditionsContextOf(

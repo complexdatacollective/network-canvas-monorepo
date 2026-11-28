@@ -686,6 +686,33 @@ const sociogramSortRulesGainNodeType = (protocol: unknown) => {
 };
 
 /**
+ * A schema 9 One-to-Many Dyad Census sorts each node type by rules of its own,
+ * so each bucket and bin sort rule names the stage's one node type. Reads the
+ * schema 8 `subject.type`.
+ */
+const oneToManySortRulesGainNodeType = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') continue;
+    const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    if (typeof nodeType !== 'string' || !Array.isArray(stage.prompts)) continue;
+    for (const prompt of stage.prompts) {
+      if (!isRecord(prompt)) continue;
+      for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
+        const rules = prompt[key];
+        if (!Array.isArray(rules)) continue;
+        prompt[key] = rules.map((rule: unknown) =>
+          isRecord(rule)
+            ? { ...rule, id: createProtocolObjectId(), type: nodeType }
+            : rule,
+        );
+      }
+    }
+  }
+};
+
+/**
  * A schema 9 Narrative highlight is a switch with a label that lights one
  * boolean attribute per node type, so each schema 8 highlight becomes an entry
  * naming the stage's one node type. The interview can light only a boolean
@@ -1310,6 +1337,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptsToTasks(migrated);
   sociogramSortRulesGainNodeType(migrated);
+  oneToManySortRulesGainNodeType(migrated);
   // After the legend labels are added and repaired.
   narrativeHighlightEntries(migrated);
   // After every step that reads a stage's schema 8 `subject.type`.

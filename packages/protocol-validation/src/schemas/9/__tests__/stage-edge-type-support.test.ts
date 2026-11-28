@@ -198,9 +198,6 @@ describe('stage edge type support', () => {
     expect(describeIssues(protocol, await issuesOf(protocol))).toEqual([
       `NetworkComposer edges.0.subject.type: ${message}`,
       `AlterEdgeForm subject.type: ${message}`,
-      `DyadCensus prompts.0.createEdge: ${message}`,
-      `TieStrengthCensus prompts.0.createEdge: ${message}`,
-      `OneToManyDyadCensus prompts.0.createEdge: ${message}`,
     ]);
   });
 
@@ -316,17 +313,17 @@ describe('stage edge type support', () => {
   };
 
   // A stage that still refuses directed edge types and endpoint rules.
-  const dyadCensusOf = (protocol: Protocol) => {
+  const stageOfType = (protocol: Protocol, stageType: EdgeStageType) => {
     const stage: unknown = protocol.stages.find(
-      ({ type }) => type === 'DyadCensus',
+      ({ type }) => type === stageType,
     );
-    if (!isRecord(stage)) throw new Error('No Dyad Census');
+    if (!isRecord(stage)) throw new Error(`No ${stageType}`);
     return stage;
   };
 
   it('accepts a directed edge type named only in a filter rule', async () => {
     const protocol = withAdviceEdgeType(baseProtocol());
-    dyadCensusOf(protocol).filter = {
+    stageOfType(protocol, 'AlterEdgeForm').filter = {
       join: 'AND',
       rules: [
         {
@@ -341,7 +338,7 @@ describe('stage edge type support', () => {
 
   it("accepts a directed edge type named only in a condition's edge-count rule", async () => {
     const protocol = withAdviceEdgeType(baseProtocol());
-    dyadCensusOf(protocol).conditions = {
+    stageOfType(protocol, 'NetworkComposer').conditions = {
       [testTypeId('adviceCondition')]: {
         about: 'node',
         rules: [
@@ -370,14 +367,14 @@ describe('stage edge type support', () => {
       entity: 'edge' as const,
     });
     const nameGenerator = stageIndex('NameGenerator');
-    const dyadCensus = stageIndex('DyadCensus');
+    const refusingStage = stageIndex('AlterEdgeForm');
     expect(nameGenerator).toBeGreaterThanOrEqual(0);
     expect(
       stageEdgeTypeSupportIssues(protocol, [
         hit(nameGenerator),
-        hit(dyadCensus),
+        hit(refusingStage),
       ]).map(({ path }) => path[1]),
-    ).toEqual([dyadCensus, dyadCensus]);
+    ).toEqual([refusingStage, refusingStage]);
   });
 
   it.each([
@@ -394,13 +391,13 @@ describe('stage edge type support', () => {
       );
       if (!result.success) throw result.error;
       const protocol = result.data;
-      const dyadCensus = protocol.stages.findIndex(
-        (stage) => stage.type === 'DyadCensus',
+      const refusingStage = protocol.stages.findIndex(
+        (stage) => stage.type === 'AlterEdgeForm',
       );
       expect(
         stageEdgeTypeSupportIssues(protocol, [
           {
-            path: ['stages', dyadCensus, ...rest],
+            path: ['stages', refusingStage, ...rest],
             typeId: testTypeId('advice'),
             entity: 'edge',
           },
@@ -415,13 +412,13 @@ describe('stage edge type support', () => {
     );
     if (!result.success) throw result.error;
     const protocol = result.data;
-    const dyadCensus = protocol.stages.findIndex(
-      (stage) => stage.type === 'DyadCensus',
+    const refusingStage = protocol.stages.findIndex(
+      (stage) => stage.type === 'AlterEdgeForm',
     );
     expect(
       stageEdgeTypeSupportIssues(protocol, [
         {
-          path: ['stages', dyadCensus, 'subject', 'types', 0],
+          path: ['stages', refusingStage, 'subject', 'types', 0],
           typeId: testTypeId('advice'),
           entity: 'node',
         },
@@ -451,15 +448,15 @@ describe('stage edge type support', () => {
       );
       if (!result.success) throw result.error;
       const protocol = result.data;
-      const dyadCensus = protocol.stages.findIndex(
-        (stage) => stage.type === 'DyadCensus',
+      const refusingStage = protocol.stages.findIndex(
+        (stage) => stage.type === 'AlterEdgeForm',
       );
-      const saved = STAGE_EDGE_TYPE_SUPPORT.DyadCensus;
-      STAGE_EDGE_TYPE_SUPPORT.DyadCensus = support;
+      const saved = STAGE_EDGE_TYPE_SUPPORT.AlterEdgeForm;
+      STAGE_EDGE_TYPE_SUPPORT.AlterEdgeForm = support;
       try {
         const messages = stageEdgeTypeSupportIssues(protocol, [
           {
-            path: ['stages', dyadCensus, 'someField'],
+            path: ['stages', refusingStage, 'someField'],
             typeId: testTypeId('advice'),
             entity: 'edge',
           },
@@ -469,7 +466,7 @@ describe('stage edge type support', () => {
           expect(messages[index]).toMatch(pattern),
         );
       } finally {
-        STAGE_EDGE_TYPE_SUPPORT.DyadCensus = saved;
+        STAGE_EDGE_TYPE_SUPPORT.AlterEdgeForm = saved;
       }
     },
   );

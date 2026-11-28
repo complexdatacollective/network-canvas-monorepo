@@ -28,7 +28,11 @@ import {
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
-import { type Conditions, isEdgeCountRule } from './conditions.ts';
+import {
+  type ConditionRole,
+  type Conditions,
+  isEdgeCountRule,
+} from './conditions.ts';
 import { findDynamicValueProblems } from './dynamic-value-validation.ts';
 import {
   LAYOUT_RULE_OPERATORS,
@@ -48,7 +52,10 @@ export * from './interface-owned-options.ts';
 export * from './stages/index.ts';
 export * from './variables/index.ts';
 
-import { edgeTypeAllowsAnyPair } from '../../utils/edgeTypeRules.ts';
+import {
+  edgeTypeAllowsAnyPair,
+  isDirectedEdgeType,
+} from '../../utils/edgeTypeRules.ts';
 import { findEmptyTextPaths } from './built-in-wording.ts';
 // Import what we need for the ProtocolSchema
 import {
@@ -248,6 +255,17 @@ const validateFilterRules = (
   });
 };
 
+const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<ConditionRole, string> = {
+  node: 'A condition about a node cannot test its attributes when the stage has several node types.',
+  edge: 'A condition about a node cannot test its attributes when the stage has several node types.',
+  dyadSource:
+    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
+  dyadTarget:
+    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
+  focal:
+    'A condition about the focal node cannot test its attributes when the stage has several node types.',
+};
+
 /**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
  * codebook and the entity (`subject`) their node and edge rules are asked
@@ -259,7 +277,10 @@ const validateConditions = (
   conditions: Conditions | undefined,
   basePath: (string | number)[],
   codebook: Codebook,
-  subject: { entity: 'node' | 'edge'; type: string } | undefined,
+  subject:
+    | { entity: 'node'; types: readonly string[] }
+    | { entity: 'edge'; type: string }
+    | undefined,
   {
     allowEgoRules,
     allowLayoutRules,
@@ -308,12 +329,27 @@ const validateConditions = (
         });
         return;
       }
+      // A node of a stage that shows several node types can be of any of
+      // them, so a node rule could name attributes it does not have.
+      if (
+        rule.type === 'node' &&
+        subject?.entity === 'node' &&
+        subject.types.length > 1
+      ) {
+        addIssue({
+          message: SEVERAL_TYPES_NODE_RULE_MESSAGES[condition.about ?? 'node'],
+          path: [...rulePath, 'type'],
+        });
+        return;
+      }
+      const subjectType =
+        subject?.entity === 'node' ? subject.types[0] : subject?.type;
       if (
         subject !== undefined &&
-        ((rule.type === 'node' && rule.options.type !== subject.type) ||
+        ((rule.type === 'node' && rule.options.type !== subjectType) ||
           (rule.type === 'edge' &&
             aboutEdge &&
-            rule.options.type !== subject.type))
+            rule.options.type !== subjectType))
       ) {
         addIssue({
           message:
@@ -914,18 +950,24 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       definition.dynamicLabel?.conditions,
       ['codebook', 'node', nodeType, 'dynamicLabel', 'conditions'],
       protocol.codebook,
-      { entity: 'node', type: nodeType },
+      { entity: 'node', types: [nodeType] },
       { allowEgoRules: false, allowLayoutRules: false },
       reportIssue,
     );
   }
   protocol.stages.forEach((stage, stageIndex) => {
-    const subject = 'subject' in stage ? resolvedSubjectOf(stage) : undefined;
+    const nodeTypes = getStageNodeTypes(stage);
+    const subject =
+      nodeTypes.length > 0
+        ? { entity: 'node' as const, types: nodeTypes }
+        : 'subject' in stage && stage.subject.entity === 'edge'
+          ? stage.subject
+          : undefined;
     validateConditions(
       stage.conditions,
       ['stages', stageIndex, 'conditions'],
       protocol.codebook,
-      subject === undefined || subject.entity === 'ego' ? undefined : subject,
+      subject,
       { allowEgoRules: true, allowLayoutRules: true },
       reportIssue,
     );
@@ -1489,6 +1531,59 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             seen.add(attribute.type);
           });
         });
+      });
+    }
+
+    // 3d.iii. Census stages: each prompt's edge type must allow some pair
+    // among the stage's node types, a focal role is a choice only for a
+    // directed edge type, and a One-to-Many prompt's typed sort rules and
+    // node type orders follow the stage's node types.
+    if (
+      stage.type === 'DyadCensus' ||
+      stage.type === 'TieStrengthCensus' ||
+      stage.type === 'OneToManyDyadCensus'
+    ) {
+      const nodeTypes = getStageNodeTypes(stage);
+      const edgeTypes = protocol.codebook.edge ?? {};
+      stage.prompts.forEach((prompt, promptIndex) => {
+        const promptPath = ['stages', stageIndex, 'prompts', promptIndex];
+        const edgeType = prompt.createEdge;
+        if (!Object.hasOwn(edgeTypes, edgeType)) return;
+        const edgeTypeName = edgeTypes[edgeType]?.name ?? edgeType;
+        if (!edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" allows no connection between the node types this stage shows.`,
+            path: [...promptPath, 'createEdge'],
+          });
+        }
+        if (stage.type !== 'OneToManyDyadCensus') return;
+        if (
+          'focalRole' in prompt &&
+          prompt.focalRole !== undefined &&
+          !isDirectedEdgeType(protocol.codebook, edgeType)
+        ) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" is not directed, so the focal node cannot be chosen as the source or the target.`,
+            path: [...promptPath, 'focalRole'],
+          });
+        }
+        for (const [rulesKey, orderKey] of [
+          ['bucketSortOrder', 'bucketNodeTypeOrder'],
+          ['binSortOrder', 'binNodeTypeOrder'],
+        ] as const) {
+          for (const issue of findNodeTypeSortingProblems({
+            nodeTypeNames: protocol.codebook.node ?? {},
+            nodeTypes,
+            rules: prompt[rulesKey],
+            rulesPath: [...promptPath, rulesKey],
+            order: prompt[orderKey],
+            orderPath: [...promptPath, orderKey],
+          })) {
+            ctx.addIssue({ code: 'custom' as const, ...issue });
+          }
+        }
       });
     }
 

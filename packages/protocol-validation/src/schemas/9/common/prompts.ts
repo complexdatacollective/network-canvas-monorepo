@@ -283,8 +283,13 @@ asExclusiveVariants(categoricalBinPromptSchema);
 
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
-  bucketSortOrder: SortOrderSchema.optional(),
-  binSortOrder: SortOrderSchema.optional(),
+  // On a directed edge type, whether the focal node is the target of the
+  // edges the prompt asks about. Absent, it is the source.
+  focalRole: z.literal('target').optional(),
+  bucketSortOrder: NodeTypeSortOrderSchema.optional(),
+  bucketNodeTypeOrder: NodeTypeOrderSchema.optional(),
+  binSortOrder: NodeTypeSortOrderSchema.optional(),
+  binNodeTypeOrder: NodeTypeOrderSchema.optional(),
 });
 
 export const geospatialPromptSchema = promptSchema.extend({

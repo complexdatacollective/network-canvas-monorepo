@@ -411,6 +411,28 @@ export const dynamicValueRolesAt = (
   return roles;
 };
 
+/** The roles of the nodes a census prompt is shown about. */
+const CENSUS_NODE_ROLES: readonly DynamicValueRole[] = [
+  'dyadSource',
+  'dyadTarget',
+  'focal',
+];
+
+/**
+ * The roles at a site whose node can be of any of the stage's node types, so
+ * text there names only its label: the nodes a census prompt is about, when
+ * the stage shows several node types (`nodeTypeCount`).
+ */
+export const dynamicValueLabelOnlyRolesAt = (
+  stage: DynamicValueStage,
+  site: DynamicValueSite,
+  nodeTypeCount: number,
+): ReadonlySet<DynamicValueRole> => {
+  if (nodeTypeCount < 2) return new Set();
+  const roles = dynamicValueRolesAt(stage, site, undefined);
+  return new Set(CENSUS_NODE_ROLES.filter((role) => roles.has(role)));
+};
+
 /**
  * The roles at a site whose node may be the participant, so text there can
  * choose its wording by whether it is: the node a Family Pedigree's person
@@ -604,6 +626,12 @@ export type DynamicValueSiteContext = Readonly<{
    * (`dynamicValueParticipantRolesAt`); absent, none is.
    */
   participantRoles?: ReadonlySet<DynamicValueRole>;
+  /**
+   * The roles among `roles` whose node can be of any of several node types
+   * (`dynamicValueLabelOnlyRolesAt`), so text shows only its label; absent,
+   * none is.
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
   /**
    * Set for a node type's own label, which shows no value the interview
    * knows (today's date): it is drawn on many nodes at once, on every stage.
@@ -842,6 +870,12 @@ export const dynamicValueStatus = (
         unshowable:
           'It chooses which version of the text is shown. Give the text a version for the participant and a version for everyone else.',
       },
+    };
+  }
+  if (context.labelOnlyRoles?.has(parsed.role) === true) {
+    return {
+      status: 'unavailable',
+      problem: `cannot use ${description}, because this stage shows several node types, so only the label of ${roleName(parsed.role, context)} can be shown`,
     };
   }
   const variable = variableOf(context, parsed.role, parsed.variableId);

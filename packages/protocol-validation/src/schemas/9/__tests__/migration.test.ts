@@ -2988,6 +2988,72 @@ describe('Migrating layouts from schema 8 to 9', () => {
     }
   });
 
+  it("One-to-Many bucket and bin sort rules gain the stage's node type", () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', {
+            close: { name: 'close', type: 'boolean' },
+          }),
+        },
+        edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
+        stages: [
+          nameGenerator('names'),
+          {
+            id: testId('one to many'),
+            type: 'OneToManyDyadCensus',
+            label: 'One to many',
+            subject: { entity: 'node', type: 'person' },
+            behaviours: { removeAfterConsideration: true },
+            prompts: [
+              {
+                id: testId('one to many prompt 0'),
+                text: 'Who knows whom?',
+                createEdge: 'knows',
+                bucketSortOrder: [{ property: 'close', direction: 'desc' }],
+                binSortOrder: [
+                  { property: '*', direction: 'asc' },
+                  { property: 'close', direction: 'asc' },
+                ],
+              },
+              {
+                id: testId('one to many prompt 1'),
+                text: 'Who else?',
+                createEdge: 'knows',
+              },
+            ],
+          },
+        ],
+      }),
+      9,
+    );
+
+    const census = migrated.stages.find(
+      (stage): stage is Extract<Stage, { type: 'OneToManyDyadCensus' }> =>
+        stage.type === 'OneToManyDyadCensus',
+    );
+    const [first, second] = census?.prompts ?? [];
+    const rule = (property: string, direction: string) => ({
+      id: expect.stringMatching(UUID),
+      type: 'person',
+      property,
+      direction,
+    });
+    expect(first?.bucketSortOrder).toEqual([rule('close', 'desc')]);
+    expect(first?.binSortOrder).toEqual([
+      rule('*', 'asc'),
+      rule('close', 'asc'),
+    ]);
+    expect(first?.binSortOrder?.[0]?.id).not.toBe(first?.binSortOrder?.[1]?.id);
+    expect(second).not.toHaveProperty('bucketSortOrder');
+    expect(second).not.toHaveProperty('binSortOrder');
+    for (const prompt of census?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('bucketNodeTypeOrder');
+      expect(prompt).not.toHaveProperty('binNodeTypeOrder');
+      expect(prompt).not.toHaveProperty('focalRole');
+    }
+  });
+
   it('a rule naming a layout variable stays valid when the migrated Sociogram has no layout task', () => {
     const migrated = migrateReadable(
       withSociogramPrompts([{ edges: { create: 'knows' } }], {}, [
