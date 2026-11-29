@@ -14,6 +14,7 @@ import {
   type VariableOptions,
   type Variables,
 } from '@codaco/protocol-validation';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -43,6 +44,21 @@ const PINNED_AGE = testVariableId('pinnedAge');
  * reads `todayYmd()`, which are two clock reads that could straddle midnight.
  */
 const today = todayYmd();
+
+/**
+ * Every network these tests generate must also keep its edges within the
+ * codebook's edge type rules: no self-loops, no duplicate edges, and only the
+ * endpoint types each edge type allows.
+ */
+function generateEndpointConformingNetwork(
+  params: Parameters<typeof generateNetwork>[0],
+) {
+  const result = generateNetwork(params);
+  expect(
+    validateNetworkAgainstEndpointRules(result.network, params.codebook),
+  ).toEqual([]);
+  return result;
+}
 
 /**
  * The schema's own constructor for the branded string a variable-reference rule
@@ -1093,7 +1109,7 @@ describe('synthetic data conformance', () => {
 
     // Seed chosen so the draw produces multiple edges (see the >= 2 guard
     // below); re-scan candidate seeds if generator draw order changes again.
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 13,
       codebook,
       stages,
@@ -1104,7 +1120,7 @@ describe('synthetic data conformance', () => {
   });
 
   it('generates values that pass the real form validators for every legal rule', async () => {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 13,
       codebook,
       stages,
@@ -1128,7 +1144,7 @@ describe('synthetic data conformance', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 10; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook,
         stages,
@@ -1258,7 +1274,7 @@ async function measureHazard(stageList: Stage[]): Promise<HazardMeasurement> {
   const measurement: HazardMeasurement = { nodes: 0, violatingNodes: 0 };
 
   for (let seed = 1; seed <= 10; seed++) {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed,
       codebook: hazardCodebook,
       stages: stageList,
@@ -1312,7 +1328,7 @@ describe('a variable used by both a form and a binning stage', () => {
   // bin stage that sorts no node into a bin is not the interaction it stands
   // for. Every subject node still holds a value of each prompt's variable.
   it('sorts every subject node into a bin', () => {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 1,
       codebook: hazardCodebook,
       stages: hazardFormAndBinStages,
@@ -1494,7 +1510,7 @@ function shown(value: VariableValue | undefined): string {
  * names the assignment rather than only the rule it broke.
  */
 async function crossResolutionFailures(seed: number): Promise<string[]> {
-  const { network } = generateNetwork({
+  const { network } = generateEndpointConformingNetwork({
     seed,
     codebook: crossResolutionCodebook,
     stages: crossResolutionStages,
@@ -1566,7 +1582,7 @@ describe('date comparators across picker resolutions', () => {
 
     const wrong: string[] = [];
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: crossResolutionCodebook,
         stages: crossResolutionStages,
@@ -1644,7 +1660,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1670,7 +1686,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1873,7 +1889,7 @@ describe('a roster pinning one end of a comparator', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -1901,7 +1917,7 @@ describe('a roster pinning one end of a comparator', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -2004,7 +2020,7 @@ describe('a number range too narrow to hold a whole value', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 50; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: narrowCodebook,
         stages: narrowStages,
@@ -2038,7 +2054,7 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
@@ -2067,7 +2083,7 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
