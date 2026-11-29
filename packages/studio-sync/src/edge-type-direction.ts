@@ -94,31 +94,75 @@ function edgeTypeWithProperties(
 }
 
 /**
+ * Whether `stage` is a Family Pedigree that draws `edgeTypeId`. A family
+ * tree's relationships have no direction, so such a type must stay
+ * undirected. Read from a stage of any shape.
+ */
+export function pedigreeDrawsEdgeType(
+  stage: unknown,
+  edgeTypeId: string,
+): boolean {
+  return (
+    isRecord(stage) &&
+    stage.type === 'FamilyPedigree' &&
+    isRecord(stage.edgeConfiguration) &&
+    stage.edgeConfiguration.type === edgeTypeId
+  );
+}
+
+/**
+ * Whether making `edgeTypeId` undirected removes the focal role of the
+ * One-to-Many census prompt `prompt`: only a directed edge type can carry one.
+ */
+export function promptLosesFocalRole(
+  prompt: unknown,
+  edgeTypeId: string,
+): boolean {
+  return (
+    isRecord(prompt) &&
+    prompt.createEdge === edgeTypeId &&
+    prompt.focalRole !== undefined
+  );
+}
+
+/**
+ * Whether making `edgeTypeId` undirected removes a focal role from a prompt
+ * of `stage`, a One-to-Many census. Read from a stage of any shape.
+ */
+export function stageLosesFocalRole(
+  stage: unknown,
+  edgeTypeId: string,
+): boolean {
+  return (
+    isRecord(stage) &&
+    stage.type === 'OneToManyDyadCensus' &&
+    Array.isArray(stage.prompts) &&
+    stage.prompts.some((prompt: unknown) =>
+      promptLosesFocalRole(prompt, edgeTypeId),
+    )
+  );
+}
+
+/**
  * A One-to-Many census stage without the focal role on each prompt creating
- * `edgeTypeId`, which only a directed edge type can carry. `undefined` when
- * no prompt carries one.
+ * `edgeTypeId`. `undefined` when no prompt carries one.
  */
 function stageWithoutFocalRole(
   document: SectionDoc,
   edgeTypeId: string,
 ): SectionDoc | undefined {
-  if (document.type !== 'OneToManyDyadCensus') return undefined;
   const { prompts } = document;
-  if (!Array.isArray(prompts)) return undefined;
-  let changed = false;
+  if (!stageLosesFocalRole(document, edgeTypeId) || !Array.isArray(prompts)) {
+    return undefined;
+  }
   const nextPrompts = prompts.map((prompt: unknown) => {
-    if (
-      !isRecord(prompt) ||
-      prompt.createEdge !== edgeTypeId ||
-      !('focalRole' in prompt)
-    ) {
+    if (!isRecord(prompt) || !promptLosesFocalRole(prompt, edgeTypeId)) {
       return prompt;
     }
-    changed = true;
     const { focalRole: _focalRole, ...rest } = prompt;
     return rest;
   });
-  return changed ? { ...document, prompts: nextPrompts } : undefined;
+  return { ...document, prompts: nextPrompts };
 }
 
 /**
@@ -144,9 +188,7 @@ export function planEdgeTypeDirection(
   const stages = stageSections(sections);
   if (directed) {
     const remaining = stages.flatMap(([id, document]) =>
-      document.type === 'FamilyPedigree' &&
-      isRecord(document.edgeConfiguration) &&
-      document.edgeConfiguration.type === edgeTypeId
+      pedigreeDrawsEdgeType(document, edgeTypeId)
         ? [{ sectionId: id, path: ['edgeConfiguration', 'type'] }]
         : [],
     );

@@ -6,6 +6,10 @@ import {
   stageSchema,
 } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import {
+  pedigreeDrawsEdgeType,
+  stageLosesFocalRole,
+} from '@codaco/studio-sync/edge-type-direction';
 
 import { rulesCodebookWith } from './edgeTypeDraft.ts';
 
@@ -27,20 +31,6 @@ const readsDirection = (path: readonly (string | number)[]): boolean =>
   !path.includes('skipLogic') &&
   !path.includes('filter') &&
   !path.includes('conditions');
-
-/**
- * Whether making `edgeTypeId` undirected would remove a focal role from the
- * One-to-Many census prompts of `stage`.
- */
-const stageLosesFocalRoles = (
-  stage: Readonly<Stage>,
-  edgeTypeId: string,
-): boolean =>
-  stage.type === 'OneToManyDyadCensus' &&
-  stage.prompts.some(
-    (prompt) =>
-      prompt.createEdge === edgeTypeId && prompt.focalRole !== undefined,
-  );
 
 /**
  * The stages that create, show or edit edges of `edgeTypeId`, in stage order:
@@ -69,7 +59,7 @@ export const stagesUsingEdgeType = (
           {
             id: stage.id,
             name: nameStage(stage),
-            losesFocalRoles: stageLosesFocalRoles(stage, edgeTypeId),
+            losesFocalRoles: stageLosesFocalRole(stage, edgeTypeId),
           },
         ]
       : [],
@@ -80,12 +70,7 @@ export const stagesUsingEdgeType = (
 export const pedigreeUsesEdgeType = (
   stages: readonly Readonly<Stage>[],
   edgeTypeId: string,
-): boolean =>
-  stages.some(
-    (stage) =>
-      stage.type === 'FamilyPedigree' &&
-      stage.edgeConfiguration.type === edgeTypeId,
-  );
+): boolean => stages.some((stage) => pedigreeDrawsEdgeType(stage, edgeTypeId));
 
 /**
  * The names of the stages that would have nothing to connect if the edge type
@@ -135,9 +120,6 @@ export const stagesWithDraft = (
   return parsed.success ? [...stages, parsed.data] : [...stages];
 };
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /**
  * What a stage draft binds `edgeTypeId` to, read from the draft whatever its
  * shape: whether it is a Family Pedigree drawing the type, and whether it is a
@@ -148,17 +130,6 @@ export const heldByDraft = (
   draft: Readonly<SectionDoc>,
   edgeTypeId: string,
 ): Readonly<{ pedigree: boolean; focalRoles: boolean }> => ({
-  pedigree:
-    draft.type === 'FamilyPedigree' &&
-    isRecord(draft.edgeConfiguration) &&
-    draft.edgeConfiguration.type === edgeTypeId,
-  focalRoles:
-    draft.type === 'OneToManyDyadCensus' &&
-    Array.isArray(draft.prompts) &&
-    draft.prompts.some(
-      (prompt: unknown) =>
-        isRecord(prompt) &&
-        prompt.createEdge === edgeTypeId &&
-        prompt.focalRole !== undefined,
-    ),
+  pedigree: pedigreeDrawsEdgeType(draft, edgeTypeId),
+  focalRoles: stageLosesFocalRole(draft, edgeTypeId),
 });

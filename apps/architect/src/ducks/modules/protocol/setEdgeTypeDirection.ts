@@ -5,6 +5,11 @@ import type {
   EdgeDefinition,
   Stage,
 } from '@codaco/protocol-validation';
+import {
+  pedigreeDrawsEdgeType,
+  promptLosesFocalRole,
+  stageLosesFocalRole,
+} from '@codaco/studio-sync/edge-type-direction';
 
 import { definitionAsStored } from './utils/helpers';
 
@@ -44,10 +49,7 @@ const promptsLosingFocalRole = (
   { edgeTypeId, directed }: DirectionChange,
 ) =>
   !directed && stage.type === 'OneToManyDyadCensus'
-    ? stage.prompts.filter(
-        (prompt) =>
-          prompt.createEdge === edgeTypeId && prompt.focalRole !== undefined,
-      )
+    ? stage.prompts.filter((prompt) => promptLosesFocalRole(prompt, edgeTypeId))
     : [];
 
 /** Only a directed edge type can have a focal role in a One-to-Many census. */
@@ -68,7 +70,10 @@ export const stagesRewrittenByDirection = (
   change: DirectionChange,
 ) =>
   stages
-    .filter((stage) => promptsLosingFocalRole(stage, change).length > 0)
+    .filter(
+      (stage) =>
+        !change.directed && stageLosesFocalRole(stage, change.edgeTypeId),
+    )
     .map((stage) => stage.id);
 
 /**
@@ -81,8 +86,7 @@ export const pedigreesRefusingDirection = (
 ) =>
   directed
     ? stages.flatMap((stage, index) =>
-        stage.type === 'FamilyPedigree' &&
-        stage.edgeConfiguration.type === edgeTypeId
+        pedigreeDrawsEdgeType(stage, edgeTypeId)
           ? [{ path: ['stages', index, 'edgeConfiguration', 'type'] }]
           : [],
       )

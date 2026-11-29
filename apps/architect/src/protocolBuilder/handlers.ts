@@ -577,6 +577,17 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
+            // A Family Pedigree's refusal comes before the shape checks, as in
+            // studio-sync's planEdgeTypeDirection, so that every host answers a
+            // request failing both with the same error.
+            const state = store.getState();
+            const stages = getProtocol(state)?.stages ?? [];
+            const pedigrees = pedigreesRefusingDirection(stages, input);
+            if (pedigrees.length > 0) {
+              return yield* new ReferencesRemain({
+                remaining: remainingReferences(state, pedigrees),
+              });
+            }
             const { protocolId: _protocolId, properties, ...change } = input;
             const document = edgeTypeAfterDirectionChange(stored.document, {
               ...change,
@@ -597,14 +608,6 @@ export const ArchitectHandlers = (
                   document,
                   definition.error.issues,
                 ),
-              });
-            }
-            const state = store.getState();
-            const stages = getProtocol(state)?.stages ?? [];
-            const pedigrees = pedigreesRefusingDirection(stages, input);
-            if (pedigrees.length > 0) {
-              return yield* new ReferencesRemain({
-                remaining: remainingReferences(state, pedigrees),
               });
             }
             const held = heldSections(

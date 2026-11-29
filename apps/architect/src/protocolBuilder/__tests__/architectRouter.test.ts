@@ -46,6 +46,8 @@ import {
   ASSETS_SECTION,
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder/host/protocolSections';
+import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
+import { sectionsFromProtocol } from '@codaco/protocol-builder/testing/host/sectionsFromProtocol';
 import {
   fixtureLayoutId,
   fixtureStageId,
@@ -67,6 +69,7 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -905,6 +908,57 @@ describe("Architect's in-process protocol-builder host", () => {
         'directed',
       ),
     ).toBe(false);
+  });
+
+  it('answers a direction change refused for a pedigree and for its shape as the other hosts do', async () => {
+    const { store, client } = openProtocol();
+    const family = fixtureTypeId('edge', 'family_edge');
+    const request = {
+      edgeTypeId: family,
+      directed: true,
+      properties: { name: 42 },
+    };
+    const pedigree = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'FamilyPedigree',
+    );
+    const expected = {
+      _tag: 'ReferencesRemain',
+      remaining: [
+        {
+          sectionId: sectionId({ kind: 'stage', stageId: pedigree?.id ?? '' }),
+          path: ['edgeConfiguration', 'type'],
+        },
+      ],
+    };
+
+    const architect = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        ...request,
+        properties: Redacted.make(request.properties),
+      }),
+    );
+    const inMemory = createInMemoryHost({
+      sections: sectionsFromProtocol(allInterfaces),
+    });
+    const inMemoryAnswer = await safe(
+      inMemory.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: inMemory.protocolId,
+        ...request,
+        properties: Redacted.make(request.properties),
+      }),
+    );
+    const plan = planEdgeTypeDirection(
+      sectionsFromProtocol(allInterfaces),
+      request,
+    );
+
+    expect(architect.error).toMatchObject(expected);
+    expect(inMemoryAnswer.error).toMatchObject(expected);
+    expect(plan).toEqual({
+      status: 'referenced',
+      remaining: expected.remaining,
+    });
   });
 
   it('holds the lock table on the handlers rather than on a client', async () => {
