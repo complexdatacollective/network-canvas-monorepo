@@ -45,6 +45,13 @@ const errorMessages = defineMessages({
     description:
       'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
   },
+  typeNamedByEndpointRule: {
+    id: 'architect.codebook.error.typeNamedByEndpointRule',
+    defaultMessage:
+      'This node type is used in the allowed connections of the edge type "{edgeType}" and cannot be deleted. Remove it from those connections first.',
+    description:
+      'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it.',
+  },
   layoutInUse: {
     id: 'architect.codebook.error.layoutInUse',
     defaultMessage:
@@ -79,11 +86,20 @@ import {
 } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import { getLayoutEntries } from '~/selectors/codebook/layouts';
-import { getEdgeIndex, getNodeIndex, utils } from '~/selectors/indexes';
+import {
+  getEdgeIndex,
+  getEntityTypeUsageHitsById,
+  getNodeIndex,
+  utils,
+} from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
 
 import { deleteStage } from './deleteStage';
+import {
+  setEdgeTypeDirection,
+  setEdgeTypeDirectionInCodebook,
+} from './setEdgeTypeDirection';
 import { definitionAsStored, normalizedName } from './utils/helpers';
 
 type Entity = 'node' | 'edge' | 'ego';
@@ -384,6 +400,29 @@ const getEntityTypeIsUsed = (
   return utils.buildSearch([typeIndex]).has(type);
 };
 
+/**
+ * The name of the first edge type whose allowed connections name this node
+ * type. Such a rule is never removed along with the node type, so it refuses
+ * the deletion with copy that points at the rule instead of at a stage.
+ */
+const edgeTypeNamingNodeTypeInRule = (
+  state: RootState,
+  entity: Entity,
+  type: string,
+): string | undefined => {
+  if (entity !== 'node') return undefined;
+  const hit = (getEntityTypeUsageHitsById(state).get(type) ?? []).find(
+    ({ entity: hitEntity, path }) =>
+      hitEntity === 'node' &&
+      path[0] === 'codebook' &&
+      path[1] === 'edge' &&
+      path[3] === 'endpointRules',
+  );
+  const edgeTypeId = hit?.path[2];
+  if (typeof edgeTypeId !== 'string') return undefined;
+  return getProtocol(state)?.codebook.edge?.[edgeTypeId]?.name ?? edgeTypeId;
+};
+
 export const deleteTypeAsync = createAppAsyncThunk(
   'codebook/deleteTypeAsync',
   async (
@@ -399,6 +438,14 @@ export const deleteTypeAsync = createAppAsyncThunk(
     // (#1392, which fixed the variable path and left this one). The message is
     // researcher-facing: it is rendered verbatim in the confirm dialog's error
     // paragraph.
+    const ruleEdgeType = edgeTypeNamingNodeTypeInRule(state, entity, type);
+    if (ruleEdgeType !== undefined) {
+      throw new Error(
+        createMessageError(errorMessages.typeNamedByEndpointRule, {
+          edgeType: ruleEdgeType,
+        }),
+      );
+    }
     if (getEntityTypeIsUsed(state, entity, type)) {
       throw new Error(createMessageError(errorMessages.typeInUse));
     }
@@ -579,15 +626,19 @@ const codebookSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(deleteStage, (state, action) => {
-      if (!action.payload.clearEncryptedVariables) return;
+    builder
+      .addCase(deleteStage, (state, action) => {
+        if (!action.payload.clearEncryptedVariables) return;
 
-      for (const nodeType of Object.values(state.node ?? {})) {
-        for (const variable of Object.values(nodeType.variables ?? {})) {
-          delete variable.encrypted;
+        for (const nodeType of Object.values(state.node ?? {})) {
+          for (const variable of Object.values(nodeType.variables ?? {})) {
+            delete variable.encrypted;
+          }
         }
-      }
-    });
+      })
+      .addCase(setEdgeTypeDirection, (state, action) => {
+        setEdgeTypeDirectionInCodebook(state, action.payload);
+      });
   },
 });
 

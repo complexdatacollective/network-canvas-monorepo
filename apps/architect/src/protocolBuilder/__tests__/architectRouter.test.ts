@@ -663,6 +663,119 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(personVariables(store)[NAME_VARIABLE]).toBeDefined();
   });
 
+  it('makes an edge type undirected with the focal roles it removes, as one undo step', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    const oneToMany = (state: ReturnType<ArchitectStore['getState']>) =>
+      getProtocol(state)?.stages.find(
+        (stage) => stage.type === 'OneToManyDyadCensus',
+      );
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+    });
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
+    const census = oneToMany(store.getState());
+    if (census?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the fixture has no One-to-Many census');
+    }
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+    });
+    const document = Redacted.value(held.document);
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+      document: Redacted.make({
+        ...document,
+        prompts: census.prompts.map((prompt) => ({
+          ...prompt,
+          focalRole: 'target',
+        })),
+      }),
+      revision: held.revision,
+    });
+    await client.call('ReleaseLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+    });
+    const withRole = oneToMany(store.getState());
+    expect(
+      withRole?.type === 'OneToManyDyadCensus' &&
+        withRole.prompts.every((prompt) => prompt.focalRole === 'target'),
+    ).toBe(true);
+
+    const result = await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: false,
+    });
+
+    expect(result.changedSections).toEqual(
+      expect.arrayContaining([
+        sectionId({ kind: 'codebookEdge', typeId: knows }),
+        sectionId({ kind: 'stage', stageId: census.id }),
+      ]),
+    );
+    expect(
+      Object.hasOwn(
+        getProtocol(store.getState())?.codebook.edge?.[knows] ?? {},
+        'directed',
+      ),
+    ).toBe(false);
+    const after = oneToMany(store.getState());
+    expect(
+      after?.type === 'OneToManyDyadCensus' &&
+        after.prompts.every((prompt) => prompt.focalRole === undefined),
+    ).toBe(true);
+
+    store.dispatch(timelineActions.undo());
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
+    const undone = oneToMany(store.getState());
+    expect(
+      undone?.type === 'OneToManyDyadCensus' &&
+        undone.prompts.every((prompt) => prompt.focalRole === 'target'),
+    ).toBe(true);
+  });
+
+  it('refuses making the edge type of a Family Pedigree directed', async () => {
+    const { store, client } = openProtocol();
+    const family = fixtureTypeId('edge', 'family_edge');
+
+    const { error } = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        edgeTypeId: family,
+        directed: true,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(ReferencesRemain);
+    if (!(error instanceof ReferencesRemain)) return;
+    const pedigree = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'FamilyPedigree',
+    );
+    expect(error.remaining).toEqual([
+      {
+        sectionId: sectionId({ kind: 'stage', stageId: pedigree?.id ?? '' }),
+        path: ['edgeConfiguration', 'type'],
+      },
+    ]);
+    expect(
+      Object.hasOwn(
+        getProtocol(store.getState())?.codebook.edge?.[family] ?? {},
+        'directed',
+      ),
+    ).toBe(false);
+  });
+
   it('holds the lock table on the handlers rather than on a client', async () => {
     const store = configureStore({ reducer: rootReducer });
     store.dispatch(setActiveProtocolId(PROTOCOL_ID));

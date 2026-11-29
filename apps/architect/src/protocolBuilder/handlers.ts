@@ -39,6 +39,11 @@ import {
   deleteTypeAsync,
   deleteVariableAsync,
 } from '~/ducks/modules/protocol/codebook';
+import {
+  pedigreesRefusingDirection,
+  setEdgeTypeDirection,
+  stagesRewrittenByDirection,
+} from '~/ducks/modules/protocol/setEdgeTypeDirection';
 import type { RootState } from '~/ducks/modules/root';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import {
@@ -550,6 +555,45 @@ export const ArchitectHandlers = (
                 );
               }),
             );
+          }),
+
+        RefactorSetEdgeTypeDirection: (input) =>
+          Effect.gen(function* () {
+            yield* requireOpen(input.protocolId);
+            const owner = sectionId({
+              kind: 'codebookEdge',
+              typeId: input.edgeTypeId,
+            });
+            if (revisions.read(owner) === undefined) {
+              return yield* new SectionNotFound({ sectionId: owner });
+            }
+            const blocked = protocolHeldElsewhere(otherTab(), owner);
+            if (blocked !== undefined) {
+              return yield* new SectionsLocked(blocked);
+            }
+            const state = store.getState();
+            const stages = getProtocol(state)?.stages ?? [];
+            const pedigrees = pedigreesRefusingDirection(stages, input);
+            if (pedigrees.length > 0) {
+              return yield* new ReferencesRemain({
+                remaining: remainingReferences(state, pedigrees),
+              });
+            }
+            const held = heldSections(
+              revisions,
+              stagesRewrittenByDirection(stages, input).map((stageId) =>
+                sectionId({ kind: 'stage', stageId }),
+              ),
+            );
+            if (held.length > 0) {
+              return yield* new SectionsLocked({ blocked: held });
+            }
+            const { changed } = yield* Effect.promise(() =>
+              revisions.write(() => {
+                store.dispatch(setEdgeTypeDirection(input));
+              }),
+            );
+            return refactorResult(revisions, changed, owner);
           }),
 
         ResourcesList: (input) =>

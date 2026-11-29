@@ -126,4 +126,56 @@ describe('Codebook delete type confirmation', () => {
       );
     });
   });
+
+  it('blocks deleting a node type named by an endpoint rule', async () => {
+    const store = makeStore();
+    const ruledType = testTypeId('ruled-node-type');
+    const ruledEdge = testTypeId('ruled-edge-type');
+    const withRule = structuredClone(developmentProtocol);
+    withRule.codebook.node = {
+      ...withRule.codebook.node,
+      [ruledType]: {
+        name: 'Organisation',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+      },
+    };
+    withRule.codebook.edge = {
+      ...withRule.codebook.edge,
+      [ruledEdge]: {
+        name: 'Works at',
+        color: 'edge-color-seq-1',
+        endpointRules: [{ sourceType: PERSON, targetType: ruledType }],
+      },
+    };
+    store.dispatch(protocolActions.setActiveProtocol(withRule));
+
+    render(
+      <Provider store={store}>
+        <QueryClientProvider client={new QueryClient()}>
+          <DialogProvider>
+            <EntityType
+              entity="node"
+              type={ruledType}
+              inUse={false}
+              usage={[]}
+            />
+          </DialogProvider>
+        </QueryClientProvider>
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete entity' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByTestId('dialog-primary'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toHaveTextContent(
+        'This node type is used in the allowed connections of the edge type "Works at" and cannot be deleted. Remove it from those connections first.',
+      );
+    });
+    expect(getProtocol(store.getState())?.codebook.node).toHaveProperty(
+      ruledType,
+    );
+  });
 });

@@ -52,6 +52,12 @@ const extraMessages = defineMessages({
     description:
       "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name.",
   },
+  endpointRule: {
+    id: 'architect.codebook.usage.endpointRule',
+    defaultMessage: 'Used in the allowed connections of "{name}"',
+    description:
+      "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name.",
+  },
   elsewhere: {
     id: 'architect.codebook.usage.elsewhere',
     defaultMessage: 'Used elsewhere in this protocol',
@@ -153,6 +159,7 @@ export const getUsageAsStageMeta = (
 ): UsageMeta[] => {
   const codebookVariableNames = new Set<string>();
   const shapeMappingTypeNames = new Set<string>();
+  const ruleEdgeTypeNames = new Set<string>();
   const stagesByIndex = new Map<number, StageMeta>();
   let hasUndescribableHit = false;
 
@@ -191,6 +198,18 @@ export const getUsageAsStageMeta = (
         continue;
       }
 
+      if (path[1] === 'edge' && withinDefinition[0] === 'endpointRules') {
+        const edgeTypeId = path[2];
+        const edgeTypeName =
+          typeof edgeTypeId === 'string'
+            ? typeMetaByIndex[edgeTypeId]
+            : undefined;
+        ruleEdgeTypeNames.add(
+          edgeTypeName ?? intl.formatMessage(extraMessages.unknown),
+        );
+        continue;
+      }
+
       if (withinDefinition[0] === 'shape') {
         const typeId = path[2];
         const typeName =
@@ -217,11 +236,18 @@ export const getUsageAsStageMeta = (
     (name) => ({ label: intl.formatMessage(extraMessages.shape, { name }) }),
   );
 
+  const endpointRulesWithMeta: UsageMeta[] = [...ruleEdgeTypeNames].map(
+    (name) => ({
+      label: intl.formatMessage(extraMessages.endpointRule, { name }),
+    }),
+  );
+
   const fallbackWithMeta: UsageMeta[] =
     hasUndescribableHit &&
     stageVariablesWithMeta.length === 0 &&
     codebookVariablesWithMeta.length === 0 &&
-    shapeMappingsWithMeta.length === 0
+    shapeMappingsWithMeta.length === 0 &&
+    endpointRulesWithMeta.length === 0
       ? [{ label: intl.formatMessage(extraMessages.elsewhere) }]
       : [];
 
@@ -229,6 +255,7 @@ export const getUsageAsStageMeta = (
     ...stageVariablesWithMeta,
     ...codebookVariablesWithMeta,
     ...shapeMappingsWithMeta,
+    ...endpointRulesWithMeta,
     ...fallbackWithMeta,
   ];
 };

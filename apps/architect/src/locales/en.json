@@ -519,6 +519,10 @@
     "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under \"used in\" first.",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
+  "architect.codebook.error.typeNamedByEndpointRule": {
+    "defaultMessage": "This node type is used in the allowed connections of the edge type \"{edgeType}\" and cannot be deleted. Remove it from those connections first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it."
+  },
   "architect.codebook.externalEntity.attributes": {
     "defaultMessage": "Attributes:",
     "description": "Heading above the list of attributes (variable names found as columns in the file) of a network resource on the Codebook page."
@@ -590,6 +594,10 @@
   "architect.codebook.usage.elsewhere": {
     "defaultMessage": "Used elsewhere in this protocol",
     "description": "Entry in the Used In cell of the codebook when the item is referenced from a place that has no more specific description."
+  },
+  "architect.codebook.usage.endpointRule": {
+    "defaultMessage": "Used in the allowed connections of \"{name}\"",
+    "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for \"{name}\"",
