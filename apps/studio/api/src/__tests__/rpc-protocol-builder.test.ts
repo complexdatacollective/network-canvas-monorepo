@@ -746,6 +746,141 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     ).toBe(false);
   });
 
+  it('writes the rest of an edge type with its change of direction, in one revision', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+    const stored = Redacted.value(
+      (await call(ADA, host.rpc('GetSection', { protocolId, sectionId })))
+        .document,
+    );
+
+    const directed = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+        properties: Redacted.make({ ...stored, name: 'Acquainted' }),
+      }),
+    );
+    expect(directed.changedSections).toEqual([sectionId]);
+    const after = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(after.document)).toMatchObject({
+      name: 'Acquainted',
+      directed: true,
+    });
+
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+        properties: Redacted.make(stored),
+      }),
+    );
+  });
+
+  it('refuses edge type properties of the wrong shape, and writes nothing', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+    const before = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('RefactorSetEdgeTypeDirection', {
+          protocolId,
+          edgeTypeId,
+          directed: true,
+          properties: Redacted.make({
+            ...Redacted.value(before.document),
+            name: 42,
+          }),
+        }),
+      ),
+      'InvalidShape',
+    );
+    const after = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(after.document)).toEqual(
+      Redacted.value(before.document),
+    );
+  });
+
+  it('removes the focal roles of a One-to-Many census when its edge type is made undirected, in the same revision', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const edgeSection = sid(`codebook:edge:${edgeTypeId}`);
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+      }),
+    );
+    const census = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'stage',
+        document: Redacted.make({
+          type: 'OneToManyDyadCensus',
+          label: inEnglish('Focal census'),
+          subject: { entity: 'node', types: [PLACED_TYPE] },
+          behaviours: { removeAfterConsideration: true },
+          prompts: [
+            {
+              id: randomUUID(),
+              text: inEnglish('Who does this person know?'),
+              createEdge: edgeTypeId,
+              focalRole: 'target',
+            },
+          ],
+        }),
+      }),
+    );
+
+    const undirected = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+      }),
+    );
+
+    expect(undirected.changedSections).toEqual([edgeSection, census.sectionId]);
+    const stage = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: census.sectionId }),
+    );
+    expect(stage.revision.sequence).toBe(undirected.revision.sequence);
+    expect(Redacted.value(stage.document).prompts).toEqual([
+      expect.not.objectContaining({ focalRole: expect.anything() }),
+    ]);
+
+    await call(
+      ADA,
+      host.rpc('Delete', { protocolId, sectionId: census.sectionId }),
+    );
+  });
+
   it('removes a stage and its place in the stage order in one revision', async () => {
     const created = await createStage(ADA, 'Created to be deleted');
     const stageId = created.sectionId.slice('stage:'.length);

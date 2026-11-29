@@ -947,6 +947,38 @@ describe('the in-memory host', () => {
       expect(subject.store.read(KNOWS).document).toEqual(stored);
     });
 
+    it('removes the stored endpoint rules when the properties leave them out', async () => {
+      const subject = directedKnows();
+      const { endpointRules: _stored, ...withoutRules } =
+        subject.store.read(KNOWS).document;
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: false,
+        properties: Redacted.make(withoutRules),
+      });
+
+      expect(
+        Object.hasOwn(subject.store.read(KNOWS).document, 'endpointRules'),
+      ).toBe(false);
+    });
+
+    it('keeps the stored attributes whatever the properties say of them', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      expect(stored.variables).toBeDefined();
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: true,
+        properties: Redacted.make({ ...stored, variables: {} }),
+      });
+
+      expect(subject.store.read(KNOWS).document.variables).toEqual(
+        stored.variables,
+      );
+    });
+
     it('refuses making the edge type of a Family Pedigree directed', async () => {
       const subject = host();
       const { refusal, isSuccess } = await attempt(

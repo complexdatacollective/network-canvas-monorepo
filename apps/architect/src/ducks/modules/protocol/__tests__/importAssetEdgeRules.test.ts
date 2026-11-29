@@ -22,18 +22,41 @@ const { saveAssetWithFallback } = await import('~/utils/assetUtils');
 const mockedSaveAssetWithFallback = vi.mocked(saveAssetWithFallback);
 
 const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 
-const createTestStore = () => {
+/** The fixture, with `knows` allowed to join only two people. */
+const withKnowsBetweenPeople = () => {
+  const protocol = CurrentProtocolSchema.parse(allInterfaces);
+  const knows = protocol.codebook.edge?.[KNOWS];
+  if (knows === undefined) throw new Error('the fixture has no knows type');
+  return {
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      edge: {
+        ...protocol.codebook.edge,
+        [KNOWS]: {
+          ...knows,
+          endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+        },
+      },
+    },
+  };
+};
+
+const createTestStore = (
+  protocol = CurrentProtocolSchema.parse(allInterfaces),
+) => {
   const store = configureStore({ reducer: rootReducer });
   store.dispatch(setActiveProtocolId('protocol-1'));
-  store.dispatch(setActiveProtocol(CurrentProtocolSchema.parse(allInterfaces)));
+  store.dispatch(setActiveProtocol(protocol));
   return store;
 };
 
-const node = (_uid: string) => ({
+const node = (_uid: string, type: string = PERSON) => ({
   _uid,
-  type: PERSON,
+  type,
   attributes: { name: _uid },
 });
 const edge = (from: string, to: string) => ({
@@ -91,6 +114,33 @@ describe('importing a network whose edges the codebook does not allow', () => {
       code: 'EDGE_RULES',
       message:
         'Edge 2 in this network file repeats edge 1: both connect the same nodes with the same edge type, and an edge can be listed only once.',
+    });
+  });
+
+  it('says which node types an edge joins that its edge type does not allow, in the order the edge names them', async () => {
+    store = createTestStore(withKnowsBetweenPeople());
+    const result = await importNetwork({
+      nodes: [node('a'), node('m', FAMILY_MEMBER)],
+      edges: [edge('a', 'm')],
+    });
+
+    expect(result.payload).toMatchObject({
+      code: 'EDGE_RULES',
+      message:
+        'Edge 1 in this network file connects a node of type person to a node of type family member, which its edge type does not allow.',
+    });
+  });
+
+  it('says that an edge names a node the file does not contain, and how many other edges are refused', async () => {
+    const result = await importNetwork({
+      nodes: [node('a'), node('b')],
+      edges: [edge('a', 'missing'), edge('b', 'b'), edge('a', 'a')],
+    });
+
+    expect(result.payload).toMatchObject({
+      code: 'EDGE_RULES',
+      message:
+        'Edge 1 in this network file connects a node that is not in the file. 2 other edges in the file are not allowed either.',
     });
   });
 });
