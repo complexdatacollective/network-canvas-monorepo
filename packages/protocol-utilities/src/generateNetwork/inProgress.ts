@@ -13,9 +13,19 @@ function onlyStrings(values: (string | undefined)[]): string[] {
   return values.filter((value): value is string => typeof value === 'string');
 }
 
+type InProgressClearing = {
+  /** Variables the stage would not yet have written for unvisited nodes. */
+  variables: string[];
+  /** The node types whose nodes can still be awaiting the stage. */
+  nodeTypes: readonly string[];
+};
+
+const nothingToClear: InProgressClearing = { variables: [], nodeTypes: [] };
+
 /**
- * Variables an in-progress stage would not yet have written for unvisited
- * nodes. Clearing these returns a node to the stage's "unplaced" bucket.
+ * What an in-progress stage would not yet have written, and for which node
+ * types. Clearing these variables returns a node to the stage's "unplaced"
+ * bucket.
  *
  * markStageInProgress runs on the in-progress stage — in Architect previews the
  * stage being edited, so its prompts can be half-built (missing `variable` or
@@ -23,41 +33,54 @@ function onlyStrings(values: (string | undefined)[]): string[] {
  * is re-derived at runtime and non-strings are filtered out, so no `undefined`
  * key ever reaches the attribute object.
  */
-function getInProgressClearableVariables(
+function getInProgressClearing(
   stage: Stage,
   earlierStages: readonly Stage[],
-): string[] {
+): InProgressClearing {
+  const nodeTypes = getStageNodeTypes(stage) ?? [];
   if (stage.type === 'OrdinalBin') {
-    return onlyStrings(
-      (stage.prompts ?? []).map((p): string | undefined => p.variable),
-    );
+    return {
+      variables: onlyStrings(
+        (stage.prompts ?? []).map((p): string | undefined => p.variable),
+      ),
+      nodeTypes,
+    };
   }
   if (stage.type === 'CategoricalBin') {
     // A node only counts as uncategorised when both the prompt variable and any
     // "other" variable are nil, so both are cleared together.
-    return onlyStrings(
-      (stage.prompts ?? []).flatMap((p): (string | undefined)[] => [
-        p.variable,
-        p.otherVariable,
-      ]),
-    );
+    return {
+      variables: onlyStrings(
+        (stage.prompts ?? []).flatMap((p): (string | undefined)[] => [
+          p.variable,
+          p.otherVariable,
+        ]),
+      ),
+      nodeTypes,
+    };
   }
   if (stage.type === 'Sociogram') {
     const layout: string | undefined = stage.layout;
     // Only a stage where the participant places nodes by hand leaves some in
-    // the drawer, and only when no earlier stage has placed them already.
+    // the drawer, and only nodes of the types no earlier stage placed in the
+    // same layout.
     const prompts = stage.prompts ?? [];
     const placesByHand =
       stage.behaviours?.automaticLayout !== true &&
       prompts.some((prompt) => prompt.task === 'layout');
-    const placedEarlier = earlierStages.some((earlier) =>
-      getStageLayoutUses(earlier).some(
-        (use) => use.layoutId === layout && use.access === 'sets',
+    if (!placesByHand) return nothingToClear;
+    const placedEarlier = new Set(
+      earlierStages.flatMap((earlier) =>
+        getStageLayoutUses(earlier)
+          .filter((use) => use.layoutId === layout && use.access === 'sets')
+          .flatMap((use) => use.nodeTypes),
       ),
     );
-    return placesByHand && !placedEarlier ? onlyStrings([layout]) : [];
+    const unplacedTypes = nodeTypes.filter((type) => !placedEarlier.has(type));
+    if (unplacedTypes.length === 0) return nothingToClear;
+    return { variables: onlyStrings([layout]), nodeTypes: unplacedTypes };
   }
-  return [];
+  return nothingToClear;
 }
 
 /**
@@ -71,11 +94,12 @@ export function markStageInProgress(
   stage: Stage,
   earlierStages: readonly Stage[],
 ): void {
-  const variables = getInProgressClearableVariables(stage, earlierStages);
+  const { variables, nodeTypes } = getInProgressClearing(stage, earlierStages);
   if (variables.length === 0) return;
 
-  // A Sociogram can show several node types; its unplaced nodes come from all of them.
-  const subjectNodes = (getStageNodeTypes(stage) ?? []).flatMap((nodeType) =>
+  // A Sociogram can show several node types; its unplaced nodes come from all
+  // of them that no earlier stage placed.
+  const subjectNodes = nodeTypes.flatMap((nodeType) =>
     getStageFilteredNodes(ctx, draft, stage, nodeType),
   );
   if (subjectNodes.length === 0) return;

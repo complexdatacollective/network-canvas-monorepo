@@ -1875,6 +1875,60 @@ describe('generateNetwork layouts', () => {
     );
   });
 
+  it('an in-progress Sociogram leaves unplaced only nodes of types no earlier stage placed in its layout', () => {
+    const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
+      id: testId('stage-composer'),
+      label: en('Compose'),
+      type: 'NetworkComposer',
+      nodes: [
+        {
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: 'node-type-1' },
+          label: en('Person'),
+          quickAdd: asEntityAttributeReference('var-name'),
+        },
+      ],
+      layout: 'layout-map',
+      background: { concentricCircles: 1 },
+      edges: [],
+    };
+    const stages = [
+      composer,
+      makeNameGeneratorStage({
+        id: 'stage-ng-2',
+        subject: { entity: 'node', types: ['node-type-2'] },
+        prompts: [{ id: 'prompt-ng-2', text: en('Add places') }],
+      }),
+      {
+        id: 'stage-soc',
+        label: en('Sociogram'),
+        type: 'Sociogram',
+        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+        layout: 'layout-map',
+        prompts: [
+          { id: 'prompt-soc', task: 'layout', text: en('Place everyone') },
+        ],
+      } as Stage,
+    ];
+
+    const { network } = generateNetwork({
+      codebook: twoTypeCodebook(),
+      stages,
+      seed: 7,
+      inProgressStageIndex: 2,
+    });
+
+    const isPlaced = (node: NcNode) =>
+      'layout-map' in node[entityAttributesProperty];
+    const people = network.nodes.filter((node) => node.type === 'node-type-1');
+    const places = network.nodes.filter((node) => node.type === 'node-type-2');
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every(isPlaced)).toBe(true);
+    expect(places.filter((node) => !isPlaced(node))).toHaveLength(
+      Math.max(1, Math.floor(places.length / 2)),
+    );
+  });
+
   it('Composer writes positions on created nodes', () => {
     const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
       id: testId('stage-composer'),
