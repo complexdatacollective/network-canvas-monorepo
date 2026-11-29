@@ -185,4 +185,51 @@ describe('the codebook’s editors', () => {
       ).toContain('shoe_size'),
     );
   });
+
+  it('an edge type entry shows Directed and its rules in words', () => {
+    const PROFESSIONAL = templateTypeId(
+      developmentProtocol,
+      'edge',
+      'professional',
+    );
+    const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
+    const VENUE = templateTypeId(developmentProtocol, 'node', 'venue');
+    renderCodebook({}, (protocol) => {
+      const professional = protocol.codebook.edge?.[PROFESSIONAL];
+      const friend = protocol.codebook.edge?.[FRIEND];
+      if (!professional || !friend) throw new Error('no edge types');
+      professional.directed = true;
+      professional.endpointRules = [
+        { sourceType: PERSON, targetType: VENUE },
+        { sourceType: PERSON, targetType: PERSON },
+      ];
+      friend.endpointRules = [{ sourceType: PERSON, targetType: VENUE }];
+    });
+
+    const entry = (name: string) => {
+      const section = screen
+        .getByRole('heading', { name: `${name} edge type` })
+        .closest('section');
+      if (!(section instanceof HTMLElement)) throw new Error(`no ${name}`);
+      return section;
+    };
+    const professional = entry('professional');
+    expect(within(professional).getByText('Directed')).toBeInTheDocument();
+    expect(
+      within(professional)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(expect.arrayContaining(['person to venue', 'person to person']));
+
+    const friend = entry('friend');
+    expect(within(friend).getByText('Undirected')).toBeInTheDocument();
+    expect(
+      within(friend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toContain('between person and venue');
+
+    const visits = entry('visits');
+    expect(within(visits).getByText('Any two node types')).toBeInTheDocument();
+  });
 });

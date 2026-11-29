@@ -207,3 +207,41 @@ describe('the layouts in the printable codebook', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('the edge types in the printable codebook', () => {
+  it('prints the direction of an edge type and its rules in words', () => {
+    const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
+    const VISITS = templateTypeId(developmentProtocol, 'edge', 'visits');
+    const protocol = structuredClone(developmentProtocol);
+    const friend = protocol.codebook.edge?.[FRIEND];
+    if (!friend) throw new Error('The protocol has no friend edge type.');
+    friend.directed = true;
+    friend.endpointRules = [{ sourceType: PERSON, targetType: VENUE }];
+    const { container } = renderSummary(<Codebook />, protocol);
+
+    const printed = (id: string) => {
+      const page = container.querySelector(`#entity-${id}`);
+      if (!(page instanceof HTMLElement)) throw new Error(`${id} not printed.`);
+      return page;
+    };
+    expect(rowValue(printed(FRIEND), 'Direction')).toHaveTextContent(
+      'Directed',
+    );
+    expect(rowValue(printed(FRIEND), 'Allowed connections')).toHaveTextContent(
+      'person to venue',
+    );
+    expect(rowValue(printed(VISITS), 'Direction')).toHaveTextContent(
+      'Undirected',
+    );
+    expect(rowValue(printed(VISITS), 'Allowed connections')).toHaveTextContent(
+      'Any two node types',
+    );
+  });
+
+  it('prints no direction for a node type', () => {
+    const { container } = renderSummary(<Codebook />);
+    const person = container.querySelector(`#entity-${PERSON}`);
+    if (!(person instanceof HTMLElement)) throw new Error('no person');
+    expect(within(person).queryByText('Direction')).not.toBeInTheDocument();
+  });
+});

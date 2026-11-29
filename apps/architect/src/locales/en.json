@@ -419,6 +419,34 @@
     "defaultMessage": "There are currently no types or attributes defined in this protocol. Use the buttons below to create your first node or edge type, or add ego attributes.",
     "description": "Message on the Codebook page when the protocol has no node types, edge types, ego attributes or network resources yet. The buttons below it create a node type, an edge type or an ego attribute."
   },
+  "architect.codebook.edgeType.allowedConnections": {
+    "defaultMessage": "Allowed connections",
+    "description": "Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect."
+  },
+  "architect.codebook.edgeType.anyConnection": {
+    "defaultMessage": "Any two node types",
+    "description": "Shown in Architect under \"Allowed connections\" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types."
+  },
+  "architect.codebook.edgeType.directedRule": {
+    "defaultMessage": "{source} to {target}",
+    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second."
+  },
+  "architect.codebook.edgeType.directedType": {
+    "defaultMessage": "Directed",
+    "description": "Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook. Read by the researcher."
+  },
+  "architect.codebook.edgeType.direction": {
+    "defaultMessage": "Direction",
+    "description": "Label before \"Directed\" or \"Undirected\" for an edge type on the Codebook page and in the printable codebook of Architect."
+  },
+  "architect.codebook.edgeType.undirectedRule": {
+    "defaultMessage": "between {first} and {second}",
+    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example \"between Person and Organisation\"."
+  },
+  "architect.codebook.edgeType.undirectedType": {
+    "defaultMessage": "Undirected",
+    "description": "Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook. Read by the researcher."
+  },
   "architect.codebook.egoType.addAttribute": {
     "defaultMessage": "Add attribute",
     "description": "Button in the Ego attributes section of the Codebook page that opens a window for adding a new variable (attribute) recorded about the participant."

@@ -8,6 +8,7 @@ import {
   type LocalizedString,
   type Variable,
 } from '@codaco/protocol-validation';
+import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from './DualLink';
@@ -44,6 +45,10 @@ const Entity = ({ type, entity, label, variables }: EntityProps) => {
   const { protocol } = useContext(SummaryContext);
   const layouts =
     entity === 'node' && type ? getLayoutsOfNodeType(protocol, type) : [];
+  const connections =
+    entity === 'edge' && type
+      ? edgeTypeConnections(protocol.codebook, type, intl)
+      : undefined;
   const rows = [
     ...(label
       ? [
@@ -64,6 +69,19 @@ const Entity = ({ type, entity, label, variables }: EntityProps) => {
                     <LayoutName id={layoutId} />
                   </span>
                 </DualLink>
+              </div>
+            )),
+          ],
+        ]
+      : []),
+    ...(connections
+      ? [
+          [connections.directionLabel, connections.direction],
+          [
+            connections.connectionsLabel,
+            connections.connections.map(({ key, words }) => (
+              <div key={key} className="wrap-break-word">
+                {words}
               </div>
             )),
           ],

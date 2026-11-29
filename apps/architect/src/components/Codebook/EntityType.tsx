@@ -26,6 +26,7 @@ import { getProtocol } from '~/selectors/protocol';
 import scrollTo from '~/utils/scrollTo';
 
 import { layoutAnchorId } from './codebookLinks';
+import { edgeTypeConnections } from './edgeTypeConnections';
 import EntityIcon from './EntityIcon';
 import { filterEntityType, layoutMatchesFilter } from './filterEntityType';
 import { getEntityProperties } from './helpers';
@@ -275,6 +276,13 @@ const EntityType = ({
         : [],
     [entity, protocol, search, type, unusedOnly],
   );
+  const connections = useMemo(
+    () =>
+      protocol && entity === 'edge'
+        ? edgeTypeConnections(protocol.codebook, type, intl)
+        : undefined,
+    [entity, intl, protocol, type],
+  );
   if (!visible) {
     return null;
   }
@@ -357,6 +365,22 @@ const EntityType = ({
                       </li>
                     );
                   })}
+                </ul>
+              </dd>
+            </dl>
+          )}
+          {connections && (
+            <dl className="mt-2 grid min-w-0 grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1">
+              <dt>{connections.directionLabel}</dt>
+              <dd>{connections.direction}</dd>
+              <dt>{connections.connectionsLabel}</dt>
+              <dd className="min-w-0">
+                <ul>
+                  {connections.connections.map(({ key, words }) => (
+                    <li key={key} className="wrap-break-word">
+                      {words}
+                    </li>
+                  ))}
                 </ul>
               </dd>
             </dl>
