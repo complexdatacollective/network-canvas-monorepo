@@ -36,6 +36,7 @@ import {
   SectionAtRevisionSchema,
   SectionChangeResultSchema,
   SectionListSchema,
+  SetEdgeTypeDirectionInputSchema,
   StageResourceInputSchema,
   StagedResourceSchema,
   SubmitInputSchema,
@@ -199,6 +200,20 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
 
   Rpc.make('RefactorDeleteEntityType', {
     payload: DeleteEntityTypeInputSchema,
+    success: SectionChangeResultSchema,
+    error: RefactorError,
+  }),
+
+  /**
+   * Makes an edge type directed or undirected, with the stage changes that
+   * go with it, as one write. Making it undirected merges the endpoint rules
+   * that then name the same pair of node types, keeping the first, and
+   * removes the focal role from the One-to-Many census prompts that create
+   * it. Making the edge type of a Family Pedigree directed is refused with
+   * `ReferencesRemain`, naming the stages.
+   */
+  Rpc.make('RefactorSetEdgeTypeDirection', {
+    payload: SetEdgeTypeDirectionInputSchema,
     success: SectionChangeResultSchema,
     error: RefactorError,
   }),

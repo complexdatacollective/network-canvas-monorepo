@@ -440,6 +440,13 @@ function buildHandlers(
       );
     }),
 
+    RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
+      yield* inProtocol(input);
+      return yield* refactorAnswer(
+        store.setEdgeTypeDirection(input, yield* callerPrincipal),
+      );
+    }),
+
     ResourcesList: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
       const principal = yield* callerPrincipal;

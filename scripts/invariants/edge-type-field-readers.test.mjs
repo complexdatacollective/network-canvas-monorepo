@@ -47,6 +47,13 @@ const ALLOWED_FILES = new Set([
   'packages/protocol-utilities/src/SyntheticInterview.ts',
   // Removes both fields from every schema 8 edge type Interviewer exports.
   'apps/interviewer/src/lib/export/schema8ExportInput.ts',
+  // Writes `directed` and the merged rules for `RefactorSetEdgeTypeDirection`.
+  'packages/studio-sync/src/edge-type-direction.ts',
+  // Writes both fields for an edge type, and refuses deleting a node type that
+  // an endpoint rule names.
+  'apps/architect/src/ducks/modules/protocol/codebook.ts',
+  // Writes both fields and the focal role for `setEdgeTypeDirection`.
+  'apps/architect/src/ducks/modules/protocol/setEdgeTypeDirection.ts',
 ]);
 
 /**

@@ -507,6 +507,12 @@ export const DeleteEntityTypeInputSchema = Schema.Struct({
   typeId: NonEmptyString,
 });
 
+export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
+  protocolId: ProtocolIdSchema,
+  edgeTypeId: NonEmptyString,
+  directed: Schema.Boolean,
+});
+
 /**
  * The id of a section `Delete` removes: a stage or a codebook layout. A
  * codebook type goes with `RefactorDeleteEntityType`, which also sweeps the

@@ -24,6 +24,7 @@ import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import {
   assembledProtocol,
@@ -1672,6 +1673,41 @@ export function deleteEntityType(
       );
     }),
     ['unset', 'set'],
+  );
+}
+
+/**
+ * Makes an edge type directed or undirected, with the stage changes that go
+ * with it, in one revision. The edge type's section is the caller's to change
+ * under its lock; every stage it rewrites has to be free.
+ */
+export function setEdgeTypeDirection(
+  session: ProtocolBuilderSession,
+  change: Parameters<typeof planEdgeTypeDirection>[1],
+) {
+  return refactor(
+    session,
+    Effect.fnUntraced(function* (head: HeadState) {
+      const plan = planEdgeTypeDirection(
+        yield* headDocuments(session, head),
+        change,
+      );
+      if (plan.status === 'notFound') return undefined;
+      if (plan.status === 'referenced') {
+        return {
+          writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
+          owned: new Set<ProtocolSectionId>(),
+          remaining: plan.remaining,
+        };
+      }
+      return {
+        writes: new Map<ProtocolSectionId, SectionDoc | undefined>(plan.writes),
+        owned: new Set<ProtocolSectionId>([
+          codebookSectionId({ entity: 'edge', type: change.edgeTypeId }),
+        ]),
+      };
+    }),
+    ['set'],
   );
 }
 

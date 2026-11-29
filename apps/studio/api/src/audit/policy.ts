@@ -76,6 +76,7 @@ export const RPC_MUTATION_AUDIT_POLICIES = {
   'Delete': { kind: 'required' },
   'RefactorDeleteVariable': { kind: 'required' },
   'RefactorDeleteEntityType': { kind: 'required' },
+  'RefactorSetEdgeTypeDirection': { kind: 'required' },
   'AcquireLock': {
     kind: 'none',
     reason: 'Lease acquisition is explicitly excluded from the team audit log.',

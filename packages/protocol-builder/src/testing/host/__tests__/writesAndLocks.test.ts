@@ -49,6 +49,8 @@ const PERSON = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 const SPARE_TYPE = testTypeId('spare');
 const SPARE = sectionId({ kind: 'codebookNode', typeId: SPARE_TYPE });
 const EGO = sectionId({ kind: 'codebookEgo' });
+const KNOWS_TYPE = fixtureTypeId('edge', 'knows');
+const KNOWS = sectionId({ kind: 'codebookEdge', typeId: KNOWS_TYPE });
 const SEATING = sectionId({
   kind: 'codebookLayout',
   layoutId: testVariableId('seating layout'),
@@ -388,6 +390,17 @@ const CALLS: readonly Call[] = [
         protocolId: host.protocolId,
         entity: 'node',
         typeId: SPARE_TYPE,
+      }),
+  },
+  {
+    procedure: 'RefactorSetEdgeTypeDirection',
+    name: 'making an edge type directed',
+    mayHold: [KNOWS],
+    run: (host) =>
+      host.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: host.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: true,
       }),
   },
   {

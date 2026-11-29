@@ -11,6 +11,7 @@ import type {
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
 import {
   sectionShapeIssues,
   type SectionIssue,
@@ -478,6 +479,24 @@ export class InMemoryProtocolStore {
       [[owner, undefined]],
       (documents) => entityTypeReferences(documents, entity, typeId),
       principal,
+    );
+  }
+
+  /**
+   * Makes an edge type directed or undirected, with the stage changes that go
+   * with it. The edge type's own section is the caller's to change under its
+   * lock; every stage it rewrites has to be free.
+   */
+  setEdgeTypeDirection(
+    change: Parameters<typeof planEdgeTypeDirection>[1],
+    principal: HostPrincipal,
+  ): RefactorOutcome {
+    const plan = planEdgeTypeDirection(this.#documentsWith([]), change);
+    if (plan.status !== 'ok') return plan;
+    return this.#applyRefactor(
+      plan.writes,
+      principal,
+      new Set([sectionId({ kind: 'codebookEdge', typeId: change.edgeTypeId })]),
     );
   }
 

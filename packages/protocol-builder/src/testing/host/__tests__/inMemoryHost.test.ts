@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { validateProtocol } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
@@ -790,6 +791,139 @@ describe('the in-memory host', () => {
     expect(subject.store.read(ruled).document.endpointRules).toEqual(
       endpointRules,
     );
+  });
+
+  describe('setting the direction of an edge type', () => {
+    const KNOWS_TYPE = fixtureTypeId('edge', 'knows');
+    const KNOWS = sectionId({ kind: 'codebookEdge', typeId: KNOWS_TYPE });
+    const FAMILY_EDGE_TYPE = fixtureTypeId('edge', 'family_edge');
+    const RELATIVE_TYPE = fixtureTypeId('node', 'family member');
+    const ONE_TO_MANY = sectionId({
+      kind: 'stage',
+      stageId: fixtureStageId('one-to-many-dyad-census-1'),
+    });
+    const PEDIGREE = sectionId({
+      kind: 'stage',
+      stageId: fixtureStageId('family-pedigree-1'),
+    });
+
+    /** The fixture with `knows` directed, its rules naming one pair both ways, and a focal role. */
+    const directedKnows = () => {
+      const sections = sectionsFromProtocol(FIXTURE);
+      const oneToMany = sections[ONE_TO_MANY];
+      const prompts = Array.isArray(oneToMany?.prompts)
+        ? oneToMany.prompts
+        : [];
+      return createInMemoryHost({
+        sections: {
+          ...sections,
+          [KNOWS]: {
+            ...sections[KNOWS],
+            directed: true,
+            endpointRules: [
+              { sourceType: PERSON_TYPE, targetType: PERSON_TYPE },
+              { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+              { sourceType: RELATIVE_TYPE, targetType: PERSON_TYPE },
+            ],
+          },
+          [ONE_TO_MANY]: {
+            ...oneToMany,
+            prompts: prompts.map((prompt: unknown) =>
+              typeof prompt === 'object' && prompt !== null
+                ? { ...prompt, focalRole: 'target' }
+                : prompt,
+            ),
+          },
+        },
+      });
+    };
+
+    it('switching to undirected merges the rules and removes the focal role, in one write', async () => {
+      const subject = directedKnows();
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: false,
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS, ONE_TO_MANY]);
+      const knows = subject.store.read(KNOWS).document;
+      expect(Object.hasOwn(knows, 'directed')).toBe(false);
+      expect(knows.endpointRules).toEqual([
+        { sourceType: PERSON_TYPE, targetType: PERSON_TYPE },
+        { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+      ]);
+      const prompts = subject.store.read(ONE_TO_MANY).document.prompts;
+      expect(Array.isArray(prompts) && prompts.length > 0).toBe(true);
+      for (const prompt of Array.isArray(prompts) ? prompts : []) {
+        expect(Object.hasOwn(prompt, 'focalRole')).toBe(false);
+      }
+    });
+
+    it('the edge type written by switching to undirected passes the codebook checks', async () => {
+      const subject = directedKnows();
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: false,
+      });
+
+      const sections: Record<string, SectionDoc> = {};
+      for (const id of subject.store.sectionIds()) {
+        sections[id] = subject.store.read(id).document;
+      }
+      const result = await validateProtocol(assembleProtocolSections(sections));
+      expect(
+        result.success
+          ? []
+          : result.error.issues.map(
+              ({ path, message }) => `${path.join('.')}: ${message}`,
+            ),
+      ).toEqual([]);
+    });
+
+    it('switching to directed writes only the edge type', async () => {
+      const subject = host();
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS]);
+      expect(subject.store.read(KNOWS).document.directed).toBe(true);
+    });
+
+    it('refuses making the edge type of a Family Pedigree directed', async () => {
+      const subject = host();
+      const { refusal, isSuccess } = await attempt(
+        subject.adapter,
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: FAMILY_EDGE_TYPE,
+          directed: true,
+        },
+      );
+
+      expect(isSuccess).toBe(false);
+      expect(refusal?._tag).toBe('ReferencesRemain');
+      expect(revealed(refusalData(refusal))).toMatchObject({
+        remaining: [
+          { sectionId: PEDIGREE, path: ['edgeConfiguration', 'type'] },
+        ],
+      });
+      const family = subject.store.read(
+        sectionId({ kind: 'codebookEdge', typeId: FAMILY_EDGE_TYPE }),
+      ).document;
+      expect(Object.hasOwn(family, 'directed')).toBe(false);
+    });
   });
 
   const COMPOSER_WITH_ENTRIES = sectionId({

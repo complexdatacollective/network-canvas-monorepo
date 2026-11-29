@@ -58,6 +58,7 @@ import {
   listSectionIds,
   readSection,
   releaseLock,
+  setEdgeTypeDirection,
   submit,
   type CreatableSectionKind,
   type ProtocolBuilderSession,
@@ -681,6 +682,19 @@ export const ProtocolBuilderHandlers: Layer.Layer<
         const result = yield* Effect.uninterruptible(
           Effect.tap(
             command(protocolId, deleteEntityType(session, { entity, typeId })),
+            (committed) => events.publish(session, committed.events),
+          ),
+        );
+        return yield* applied(result.outcome);
+      }),
+
+      RefactorSetEdgeTypeDirection: Effect.fn(
+        'protocolBuilder.RefactorSetEdgeTypeDirection',
+      )(function* (input) {
+        const session = yield* openSession(input.protocolId);
+        const result = yield* Effect.uninterruptible(
+          Effect.tap(
+            command(input.protocolId, setEdgeTypeDirection(session, input)),
             (committed) => events.publish(session, committed.events),
           ),
         );

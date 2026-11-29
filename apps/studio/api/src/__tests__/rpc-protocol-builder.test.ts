@@ -706,6 +706,46 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     );
   });
 
+  it('makes an edge type directed and undirected again, in one revision each', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+
+    const directed = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+      }),
+    );
+    expect(directed.changedSections).toEqual([sectionId]);
+    const afterDirected = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(afterDirected.document)).toMatchObject({
+      directed: true,
+    });
+
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+      }),
+    );
+    const afterUndirected = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(
+      Object.hasOwn(Redacted.value(afterUndirected.document), 'directed'),
+    ).toBe(false);
+  });
+
   it('removes a stage and its place in the stage order in one revision', async () => {
     const created = await createStage(ADA, 'Created to be deleted');
     const stageId = created.sectionId.slice('stage:'.length);

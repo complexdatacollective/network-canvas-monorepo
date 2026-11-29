@@ -58,6 +58,8 @@ const RESPONSIBILITIES: Readonly<Record<string, string>> = {
     'Remove a variable from the codebook and every stage that referenced it, as one change, so no stage is left pointing at an attribute the codebook no longer has.',
   RefactorDeleteEntityType:
     'The same for a whole entity type: the type and every reference to it go together or not at all. An edge type’s endpoint rule is never removed this way: deleting a node type that a rule names is refused until the researcher removes the rule. A Network Composer node entry that names the type is removed with it, unless it is the stage’s only node entry, which refuses the deletion.',
+  RefactorSetEdgeTypeDirection:
+    'Make an edge type directed or undirected together with the stages it changes, as one change. Making it undirected merges the endpoint rules that then name the same pair of node types and removes the focal role from the One-to-Many census prompts that create the type. Making the edge type of a Family Pedigree directed is refused.',
   ResourcesList:
     'Say which files the protocol ships, so a picker can offer them without the editor holding a copy of the manifest.',
   ResourcesStage:

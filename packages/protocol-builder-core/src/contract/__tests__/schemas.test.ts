@@ -219,6 +219,7 @@ const TAGS = [
   'ListSections',
   'RefactorDeleteEntityType',
   'RefactorDeleteVariable',
+  'RefactorSetEdgeTypeDirection',
   'ReleaseLock',
   'ResourcesDiscard',
   'ResourcesInspect',
@@ -272,6 +273,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
   Delete: REFACTOR,
   RefactorDeleteVariable: REFACTOR,
   RefactorDeleteEntityType: REFACTOR,
+  RefactorSetEdgeTypeDirection: REFACTOR,
   ResourcesList: BASE,
   ResourcesStage: BASE,
   ResourcesDiscard: BASE,
@@ -282,7 +284,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
 describe('the protocol-builder group', () => {
   const rpcs = [...ProtocolBuilderGroup.requests.values()];
 
-  it('declares exactly the fifteen procedures, once each', () => {
+  it('declares exactly the sixteen procedures, once each', () => {
     const tags = rpcs.map((rpc) => rpc._tag);
     expect(tags.length).toBe(TAGS.length);
     expect(tags.toSorted()).toEqual([...TAGS]);
