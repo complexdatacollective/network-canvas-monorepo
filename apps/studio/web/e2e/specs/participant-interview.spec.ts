@@ -42,6 +42,13 @@ async function next(page: Page): Promise<void> {
     .not.toBe(before);
 }
 
+// Moves to the next prompt of the same stage: the stage step does not
+// change, so this waits for the new prompt's text instead.
+async function nextPrompt(page: Page, promptText: string): Promise<void> {
+  await page.getByTestId('next-button').click();
+  await expect(page.getByText(promptText)).toBeVisible();
+}
+
 async function quickAdd(page: Page, name: string): Promise<void> {
   const toggle = page.getByTestId('quick-add-toggle');
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
@@ -96,6 +103,8 @@ async function interviewToFinish(page: Page, link: string): Promise<void> {
   await expect(page.getByRole('option', { name: 'Grace' })).toBeVisible();
   await next(page);
 
+  await expect(page.getByText('Drag to place people.')).toBeVisible();
+  await nextPrompt(page, 'Link people who know each other.');
   await next(page);
 
   await expect(
