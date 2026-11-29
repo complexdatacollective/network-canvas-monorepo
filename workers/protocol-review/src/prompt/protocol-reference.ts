@@ -12,7 +12,7 @@
 // protocol it is given. Keep it as short as accuracy allows: it is sent with
 // every review. Bump the version when the text changes.
 
-export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v5
+export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v6
 
 This is what you need to write fixes that leave the protocol valid. For anything not described here, copy the shape the protocol already uses.
 
@@ -38,7 +38,8 @@ Every participant-facing text is an object keyed by language tag: { "en": "Who d
 { "node"?: { <typeId>: NodeType }, "edge"?: { <typeId>: EdgeType }, "ego"?: { "variables"?: { … } }, "layouts"?: { <layoutId>: { "name" } } }
 
 - NodeType: { "name", "color": "node-color-seq-1" … "node-color-seq-8", "shape": { "default": "circle" | "square" | "diamond" }, "icon"?, "variables"?: { <variableId>: Variable } }
-- EdgeType: { "name", "color"?: "edge-color-seq-1" … "edge-color-seq-8", "variables"? }
+- EdgeType: { "name", "color"?: "edge-color-seq-1" … "edge-color-seq-8", "directed"?: true, "endpointRules"?: [{ "sourceType": <nodeTypeId>, "targetType": <nodeTypeId> }, …], "variables"? }
+- "directed": true makes an edge go from a source node to a target node, so A to B and B to A are two edges; without it an edge just joins two nodes. "endpointRules", when present, lists the only pairs of node types the edge type may connect (source then target for a directed type; either order for an undirected one), and stages offer only those pairs. Never change directed or endpointRules on an edge type that a stage uses: stages and collected data depend on them.
 - Every type id and every variable id is a UUID, used as the object key; a readable key such as "person" or "age" makes the protocol invalid. A new type or variable gets a fresh UUID v4. A type id must be unique among the node types or among the edge types, and a variable id must be unique across the whole codebook. A variable's name is its column name in exported data: unique within its entity, no leading or trailing spaces.
 - A layout is a named set of node positions that a Sociogram, a NetworkComposer or a Narrative preset uses. Its id is a UUID that no variable uses, and its name is unique among the layouts and is not the name of a node variable.
 - Variable: { "name", "type", "component"?, "options"?, "parameters"?, "validation"? }. A variable shown in a form field must have a component.
@@ -62,7 +63,7 @@ Each of these objects has an "id": a stage, a prompt, a panel, a form field, a f
 
 ## Stages
 
-Every stage: { "id", "type", "label": { "en": "…" }, "skipLogic"?, "interviewScript"? (plain text for the interviewer, never shown to the participant) }. Stages about people carry "subject": { "entity": "node", "type": <nodeTypeId> }; an AlterEdgeForm carries "subject": { "entity": "edge", "type": <edgeTypeId> }. A stage marked filter? below accepts "filter": Filter.
+Every stage: { "id", "type", "label": { "en": "…" }, "skipLogic"?, "interviewScript"? (plain text for the interviewer, never shown to the participant) }. Stages about people carry "subject": { "entity": "node", "types": [<nodeTypeId>, …] }: one node type, except on Sociogram, Narrative, DyadCensus, OneToManyDyadCensus and TieStrengthCensus, which may list several. An AlterEdgeForm carries "subject": { "entity": "edge", "type": <edgeTypeId> }. A NetworkComposer has no subject: its node types are those of its "nodes" entries. A stage marked filter? below accepts "filter": Filter.
 
 - Information: "content": {…}, the whole page as one markdown text. A heading that opens it ("# Welcome") is the page's heading. An image, audio recording or video is a markdown image in a paragraph of its own whose address names an asset by id: ![description](asset:<assetId>?size=small|medium|large&align=start|end&autoplay=false&loop=false), every setting optional. Keep each one exactly as written when you rewrite the text around it.
 - EgoForm: "form": { "fields": [Field, …] }, "introductionPanel": { "title": {…}, "text"?: {…} }. Fields use ego variables.
@@ -71,14 +72,17 @@ Every stage: { "id", "type", "label": { "en": "…" }, "skipLogic"?, "interviewS
 - NameGenerator: "form": { "title": {…}, "fields": [ … ] } (a form for each person added), "prompts", "panels"?, "behaviours"?
 - NameGeneratorQuickAdd: "quickAdd": <variableId the typed name is stored in>, "prompts", "addNamePlaceholder": {…}, "panels"?, "behaviours"?
 - NameGeneratorRoster: "dataSource": <assetId>, "prompts", "behaviours"?, and settings for its card list
-- Sociogram (filter?): "layout": <layoutId>, "background", "behaviours"?, "prompts": [{ "id", "text", "edges"?: { "create"?: <edgeTypeId>, "display"?: [<edgeTypeId>, …] }, "highlight"?: { "allowHighlighting": true, "variable": <boolean variableId> } }]. A prompt cannot both create edges and highlight.
-- DyadCensus (filter?): "prompts": [{ "id", "text", "createEdge": <edgeTypeId> }]: one yes/no screen per pair.
-- OneToManyDyadCensus (filter?): "behaviours": { "removeAfterConsideration": true | false }, "prompts": [{ "id", "text", "createEdge" }]
-- TieStrengthCensus (filter?): "prompts": [{ "id", "text", "createEdge", "edgeVariable": <ordinal variableId of that edge type>, "negativeLabel": {…} }]
+- Sociogram (filter?): "layout": <layoutId> (every prompt places nodes in it), "background", "behaviours"?: { "automaticLayout"? }, "prompts": [Prompt, …]. Each prompt is one task: { "id", "text", "task": "layout", "edges"?: { "display"? } } (the participant drags nodes onto the canvas), { "id", "text", "task": "highlight", "highlight": [{ "id", "type": <nodeTypeId>, "variable": <boolean variableId of that type> }, …], "edges"?: { "display"? } } (tapping a node toggles the attribute named for its type; at most one row per stage node type) or { "id", "text", "task": "connect", "edges": { "create": <edgeTypeId>, "display"?: [<edgeTypeId>, …] } } (tapping two nodes creates or removes an edge). Any prompt may sort the unplaced nodes: "sortOrder"?: [{ "id", "type": <nodeTypeId>, "property", "direction": "asc" | "desc" }], "nodeTypeOrder"?: [every stage node type once]. Nodes can be moved only in a layout task, and only placed nodes can be highlighted or connected, so a stage without automatic layout needs a layout task before its other tasks unless an earlier stage placed the nodes in the same layout.
+- DyadCensus (filter?): "prompts": [{ "id", "text", "createEdge": <edgeTypeId> }]: one yes/no screen per pair the edge type allows, and for a directed type two screens per pair, one for each direction.
+- OneToManyDyadCensus (filter?): "behaviours": { "removeAfterConsideration": true | false } (applies only to prompts whose edge type is undirected), "prompts": [{ "id", "text", "createEdge", "focalRole"?: "target" (only for a directed type; absent, the focal node is the source), and optional typed "bucketSortOrder", "bucketNodeTypeOrder", "binSortOrder", "binNodeTypeOrder" like a Sociogram prompt's }]
+- TieStrengthCensus (filter?): "prompts": [{ "id", "text", "createEdge", "edgeVariable": <ordinal variableId of that edge type>, "negativeLabel": {…} }]: like DyadCensus, each direction of a directed type is its own screen.
+- Every edge type a stage creates must allow at least one pair of the stage's node types. On a census stage with several node types, text and conditions about the pair or the focal node may use only the node's label, never its attributes.
 - OrdinalBin (filter?): "prompts": [{ "id", "text", "variable": <ordinal variableId>, "color": "ord-color-seq-1" … "ord-color-seq-10" }], "behaviours"?
 - CategoricalBin (filter?): "prompts": [{ "id", "text", "variable": <categorical variableId>, and optionally all three of "otherVariable": <text variableId>, "otherVariablePrompt": {…}, "otherOptionLabel": {…} }], "behaviours"?
 - Geospatial (filter?): "prompts": [{ "id", "text", "variable": <location variableId> }], "mapOptions", …
-- Narrative (filter?): "presets": [ … ], interviewer-led; NetworkComposer, FamilyPedigree, NarrativePedigree, Anonymisation, LanguageChooser: change only their text, and copy any other shape from the protocol.
+- Narrative: "presets": [{ "id", "label", "layout": <layoutId>, "groupVariable"? (only with one node type), "filter"?, "edges"?: { "display"?: [{ "id", "type", "label" }] }, "highlight"?: [{ "id", "label", "attributes": [{ "id", "type": <nodeTypeId>, "variable": <boolean variableId> }] }] }], interviewer-led. A Narrative has no stage filter: each preset may have one.
+- NetworkComposer: "nodes": [{ "id", "subject": { "entity": "node", "type": <nodeTypeId> }, "label", "quickAdd": <text variableId of that type>, "form"? }, …] (no two entries name the same type), "layout": <layoutId>, "edges"?: [ … ].
+- NetworkComposer, FamilyPedigree, NarrativePedigree, Anonymisation, LanguageChooser: change only their text, and copy any other shape from the protocol. A FamilyPedigree's edge type must be undirected.
 - FinishSession: ends the interview. It cannot have skipLogic. The finish stages form the end of the stage list: the last stage is a FinishSession, and every stage after the first FinishSession must itself be a FinishSession, whatever the skip logic (a stage after it is unreachable and the protocol is invalid). Keep at least one FinishSession. Several in a row let routes end differently: a skip destination can send a route past the first to a later one.
 
 Name generator prompts: { "id", "text", "additionalAttributes"?: [{ "id", "variable": <boolean variableId of the subject>, "value": true }] }. additionalAttributes tags everyone named at that prompt.
@@ -104,7 +108,7 @@ Operators, by the type of the attribute tested:
 - A rule with no attribute asks whether any node or edge of options.type exists: EXISTS or NOT_EXISTS only.
 - NOT, EXCLUDES and DOES_NOT_CONTAIN are also true when the attribute was never answered; add an EXISTS rule joined by AND to exclude unanswered.
 
-A stage's filter decides which nodes it shows: "node" rules test the stage's own node type. Skip logic: { "action": "SHOW" | "SKIP", "filter": Filter, "destination"?: { "type": "stage", "stageId": <a later stage's id> } | { "type": "finish" } }. SHOW shows the stage only when the filter matches; SKIP hides it when the filter matches. In skip logic an "ego" rule tests the participant, and a "node" or "edge" rule matches when at least one node or edge in the interview matches. A hidden stage continues at the next stage that shows, or at destination: a later stage, or the first FinishSession after this stage.
+A stage's filter decides which nodes it shows: each "node" rule names one node type. With "AND", a node rule removes nodes of every other type, so on a stage with several node types an AND filter keeps only the type its rules are about. An "edge" rule keeps both ends of a matching edge, whatever its direction. Skip logic: { "action": "SHOW" | "SKIP", "filter": Filter, "destination"?: { "type": "stage", "stageId": <a later stage's id> } | { "type": "finish" } }. SHOW shows the stage only when the filter matches; SKIP hides it when the filter matches. In skip logic an "ego" rule tests the participant, and a "node" or "edge" rule matches when at least one node or edge in the interview matches. A hidden stage continues at the next stage that shows, or at destination: a later stage, or the first FinishSession after this stage.
 
 ## Fix operations
 
