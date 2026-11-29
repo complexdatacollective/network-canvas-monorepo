@@ -80,6 +80,8 @@ connect (`endpointRules`) are read only through the helpers in
 means:
 
 - `isDirectedEdgeType(codebook, edgeType)`
+- `isDirectedEdgeTypeInRawCodebook(codebook, edgeType)`, for a codebook that
+  has not been validated yet
 - `getEndpointRules(codebook, edgeType)`
 - `edgeTypeAllowsEndpoints(codebook, edgeType, sourceNodeType, targetNodeType)`
 - `edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes)`
@@ -87,10 +89,11 @@ means:
 - `validateNetworkAgainstEndpointRules(network, codebook)`
 - `collapseUndirectedEndpointRules(rules)`
 
-They are exported from the package root and from the
-`@codaco/protocol-validation/edge-type-rules` subpath. Code that is bundled on
-its own and must not load the package root, such as Interviewer's export Web
-Worker, imports the subpath. Whether two edges are the same edge (ordered for
+Import them from the `@codaco/protocol-validation/edge-type-rules` subpath.
+The package root exports only `isDirectedEdgeType` and
+`edgeTypeAllowsEndpoints`. Code that is bundled on its own and must not load
+the package root, such as Interviewer's export Web Worker, must use the
+subpath. Whether two edges are the same edge (ordered for
 a directed type, unordered for an undirected one) is decided by
 `@codaco/shared-consts/edge-identity`.
 

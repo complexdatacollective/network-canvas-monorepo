@@ -289,7 +289,7 @@ const unexpectedReadersMessage = (offenders) =>
     ]),
     '',
     'For each read, do the first of these that applies:',
-    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. A bundle that must not load the package root (such as a Web Worker) imports them from \`@codaco/protocol-validation/edge-type-rules\`.`,
+    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, isDirectedEdgeTypeInRawCodebook (for a codebook that has not been validated yet), getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. Import them from \`@codaco/protocol-validation/edge-type-rules\`; the package root exports only isDirectedEdgeType and edgeTypeAllowsEndpoints.`,
     '  2. If the name belongs to something unrelated to edge types, rename the identifier.',
     `  3. If the file writes the codebook field itself, add its full repository path to ALLOWED_FILES in ${THIS_FILE}, with a comment that says what it writes.`,
     `  4. If a string literal uses the word for something else, add that exact literal for that file to PERMITTED_LITERALS in ${THIS_FILE}, as { text, argumentOf }, where argumentOf names the method that the literal is the first argument of.`,
@@ -309,6 +309,23 @@ const stalePermittedLiteralsMessage = (entries) =>
     `These PERMITTED_LITERALS entries in ${THIS_FILE} no longer skip a read in their file. Remove each entry (the literal from that file's list, and the file when its list is empty):`,
     ...entries.map(([path, text]) => `  ${path}: '${text}'`),
   ].join('\n');
+
+/** Throws the unexpected readers message when a file outside `allowedFiles` reads a field. */
+const assertOnlyHelpersRead = (fieldReaders, allowedFiles) => {
+  const offenders = fieldReaders.filter(
+    ({ repoPath }) => !allowedFiles.has(repoPath),
+  );
+  if (offenders.length > 0) {
+    throw new Error(unexpectedReadersMessage(offenders));
+  }
+};
+
+/** Throws the stale ALLOWED_FILES message when an allow-listed file reads no field. */
+const assertNoStaleAllowedFiles = (fieldReaders, allowedFiles) => {
+  const readerPaths = new Set(fieldReaders.map(({ repoPath }) => repoPath));
+  const stale = [...allowedFiles].filter((path) => !readerPaths.has(path));
+  if (stale.length > 0) throw new Error(staleAllowedFilesMessage(stale));
+};
 
 /** Whether `entry` skips a string that would otherwise be a read. */
 const skipsARead = (source, repoPath, entry) => {
@@ -330,6 +347,30 @@ const stalePermittedLiterals = (permittedLiterals, readSource) =>
         (entry) => source === undefined || !skipsARead(source, repoPath, entry),
       )
       .map(({ text }) => [repoPath, text]);
+  });
+
+/** Throws the stale PERMITTED_LITERALS message when a permitted string skips nothing. */
+const assertNoStalePermittedLiterals = (permittedLiterals, readSource) => {
+  const stale = stalePermittedLiterals(permittedLiterals, readSource);
+  if (stale.length > 0) throw new Error(stalePermittedLiteralsMessage(stale));
+};
+
+/** The names of the values and functions that `source` exports. */
+const exportedValueNames = (source, fileName) =>
+  parseSource(source, fileName).statements.flatMap((statement) => {
+    const exported = ts
+      .getModifiers?.(statement)
+      ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+    if (!exported) return [];
+    if (ts.isVariableStatement(statement)) {
+      return statement.declarationList.declarations.flatMap((declaration) =>
+        ts.isIdentifier(declaration.name) ? [declaration.name.text] : [],
+      );
+    }
+    if (ts.isFunctionDeclaration(statement) && statement.name) {
+      return [statement.name.text];
+    }
+    return [];
   });
 
 const readRepoSource = (repoPath) => {
@@ -565,8 +606,7 @@ describe('edge type field readers', () => {
 
     it('every permitted literal still skips a read in its file', () => {
       expect(PERMITTED_LITERALS.size).toBeGreaterThan(0);
-      const stale = stalePermittedLiterals(PERMITTED_LITERALS, readRepoSource);
-      expect(stale, stalePermittedLiteralsMessage(stale)).toEqual([]);
+      assertNoStalePermittedLiterals(PERMITTED_LITERALS, readRepoSource);
     });
 
     it('no file is both allow-listed and given permitted literals', () => {
@@ -616,7 +656,7 @@ describe('edge type field readers', () => {
       {
         repoPath: 'packages/elsewhere/src/reader.ts',
         reads: edgeTypeFieldReads(
-          "import x from 'y';\n\nconst d = definition.directed;\nconst r = definition['endpointRules'];",
+          "import x from 'y';\n\nconst d = definition.directed;\nconst r = definition['endpointRules'];\nconst e = definition\n  .directed;",
           'packages/elsewhere/src/reader.ts',
         ),
       },
@@ -627,10 +667,104 @@ describe('edge type field readers', () => {
       expect(offenders[0].reads).toEqual([
         { line: 3, text: 'definition.directed' },
         { line: 4, text: "'endpointRules'" },
+        { line: 5, text: 'definition .directed' },
       ]);
       expect(message).toContain('  packages/elsewhere/src/reader.ts\n');
       expect(message).toContain('    line 3: definition.directed\n');
       expect(message).toContain("    line 4: 'endpointRules'\n");
+      expect(message).toContain('    line 5: definition .directed\n');
+    });
+
+    // The message and the README must name every helper that the helpers file
+    // exports, so a renamed, removed or added helper fails here.
+    const helperNames = exportedValueNames(
+      readFileSync(join(repoRoot, HELPERS_FILE), 'utf8'),
+      HELPERS_FILE,
+    );
+
+    it('names every helper that the helpers file exports', () => {
+      expect(helperNames).toEqual(
+        expect.arrayContaining([
+          'isDirectedEdgeType',
+          'isDirectedEdgeTypeInRawCodebook',
+        ]),
+      );
+      const helpersStep = message
+        .split('\n')
+        .find((line) => line.startsWith('  1. '));
+      for (const name of helperNames) {
+        expect({ name, named: helpersStep?.includes(name) }).toEqual({
+          name,
+          named: true,
+        });
+      }
+    });
+
+    it('lists every exported helper in the README', () => {
+      const readme = readFileSync(
+        join(repoRoot, 'packages/protocol-validation/README.md'),
+        'utf8',
+      );
+      const section = readme.slice(readme.indexOf('Reading edge types'));
+      for (const name of helperNames) {
+        expect({ name, listed: section.includes(`\`${name}(`) }).toEqual({
+          name,
+          listed: true,
+        });
+      }
+    });
+
+    it('fails the live checks with these messages', () => {
+      const sampleReaders = [
+        ...offenders,
+        {
+          repoPath: 'packages/elsewhere/src/allowed.ts',
+          reads: [{ line: 1, text: 'definition.directed' }],
+        },
+      ];
+      expect(() =>
+        assertOnlyHelpersRead(
+          sampleReaders,
+          new Set(['packages/elsewhere/src/allowed.ts']),
+        ),
+      ).toThrow(/line 3: definition\.directed/);
+      expect(() =>
+        assertOnlyHelpersRead(
+          sampleReaders,
+          new Set(sampleReaders.map(({ repoPath }) => repoPath)),
+        ),
+      ).not.toThrow();
+      expect(() =>
+        assertNoStaleAllowedFiles(
+          sampleReaders,
+          new Set(['packages/elsewhere/src/gone.ts']),
+        ),
+      ).toThrow(
+        /ALLOWED_FILES[^\n]*Remove each entry:\n {2}packages\/elsewhere\/src\/gone\.ts$/,
+      );
+      expect(() =>
+        assertNoStaleAllowedFiles(
+          sampleReaders,
+          new Set(['packages/elsewhere/src/allowed.ts']),
+        ),
+      ).not.toThrow();
+      const permitted = new Map([
+        [
+          'packages/elsewhere/src/graphml.ts',
+          [{ text: 'directed', argumentOf: 'setAttribute' }],
+        ],
+      ]);
+      expect(() =>
+        assertNoStalePermittedLiterals(permitted, () => undefined),
+      ).toThrow(
+        /PERMITTED_LITERALS[^\n]*Remove each entry[^\n]*\n {2}packages\/elsewhere\/src\/graphml\.ts: 'directed'$/,
+      );
+      expect(() =>
+        assertNoStalePermittedLiterals(
+          permitted,
+          () => "element.setAttribute('directed', 'true');",
+        ),
+      ).not.toThrow();
     });
 
     it('says what to do, in order: use the helpers, rename, ALLOWED_FILES, PERMITTED_LITERALS', () => {
@@ -666,18 +800,10 @@ describe('edge type field readers', () => {
   });
 
   it('finds a read in every allow-listed file', () => {
-    const readerPaths = new Set(readers.map(({ repoPath }) => repoPath));
-    const stale = [...ALLOWED_FILES].filter((path) => !readerPaths.has(path));
-    expect(stale, staleAllowedFilesMessage(stale)).toEqual([]);
+    assertNoStaleAllowedFiles(readers, ALLOWED_FILES);
   });
 
   it('reads directed and endpointRules only through the edge type helpers', () => {
-    const offenders = readers.filter(
-      ({ repoPath }) => !ALLOWED_FILES.has(repoPath),
-    );
-    expect(
-      offenders.map(({ repoPath }) => repoPath),
-      unexpectedReadersMessage(offenders),
-    ).toEqual([]);
+    assertOnlyHelpersRead(readers, ALLOWED_FILES);
   });
 });
