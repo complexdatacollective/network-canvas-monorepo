@@ -610,6 +610,35 @@ describe('a prompt that draws a connection it does not show', () => {
   });
 });
 
+/**
+ * A layout or highlight task's edges setting only displays edges, and the
+ * schema refuses one that displays none. A connect task that creates edges
+ * without showing any keeps its empty display, so changing its task must not
+ * carry that empty display over.
+ */
+describe('a connect task that shows no connection, changed to another task', () => {
+  it('saves the prompt without an edges setting', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({
+        id: testId('sociogram-prompt-1'),
+        task: 'connect',
+        text: {
+          'en-US': 'Place the people who know each other close together',
+        },
+        edges: { create: KNOWS, display: [] },
+      }),
+    );
+
+    const prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Position nodes/);
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toMatchObject({ task: 'layout' });
+    expect(first).not.toHaveProperty('edges');
+  });
+});
+
 /** Opening a prompt and cancelling it without a change asks nothing. */
 describe('a prompt opened and cancelled untouched', () => {
   const DISCARD_TITLE = 'Discard your changes?';

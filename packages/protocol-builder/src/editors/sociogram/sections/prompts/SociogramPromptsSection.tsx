@@ -212,8 +212,13 @@ export default function SociogramPromptsSection() {
       const task = rest[TASK_FIELD];
       const display = isRecord(edges) ? edges.display : undefined;
       const create = isRecord(edges) ? edges.create : undefined;
+      // Only a connect task keeps an empty display: on any other task an
+      // edges object that displays nothing is refused by the schema.
+      const keepDisplay =
+        display !== undefined &&
+        (task === 'connect' || !Array.isArray(display) || display.length > 0);
       const keptEdges = {
-        ...(display === undefined ? {} : { display }),
+        ...(keepDisplay ? { display } : {}),
         ...(task === 'connect' && create !== undefined ? { create } : {}),
       };
       const highlightEntries = types.flatMap((type, index) => {

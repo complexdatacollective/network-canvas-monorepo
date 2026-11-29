@@ -101,7 +101,12 @@ describe('Sociogram prompt tasks', () => {
 
   it('rejects edges.create on a layout task', () => {
     expect(
-      issuesOf(prompt({ task: 'layout', edges: { create: 'knows' } })),
+      issuesOf(
+        prompt({
+          task: 'layout',
+          edges: { create: 'knows', display: ['knows'] },
+        }),
+      ),
     ).toEqual([
       {
         path: 'stages.1.prompts.0.edges',
@@ -109,6 +114,30 @@ describe('Sociogram prompt tasks', () => {
         keys: ['create'],
       },
     ]);
+  });
+
+  it('rejects an edges setting that displays no edge type on a layout or highlight task', () => {
+    const message =
+      'The edges setting of a layout or highlight task must list at least one edge type to display. To display no edges, remove the edges setting.';
+    const tasks = [
+      { task: 'layout' },
+      { task: 'highlight', highlight: [entry('person', 'trusted')] },
+    ];
+    for (const task of tasks) {
+      for (const edges of [{}, { display: [] }]) {
+        expect(issuesOf(prompt({ ...task, edges })), task.task).toEqual([
+          { path: 'stages.1.prompts.0.edges.display', code: 'custom', message },
+        ]);
+      }
+    }
+  });
+
+  it('accepts a connect task that displays no edge type', () => {
+    expect(
+      issuesOf(
+        prompt({ task: 'connect', edges: { create: 'knows', display: [] } }),
+      ),
+    ).toEqual([]);
   });
 
   it('rejects a highlight entry for a type not on the stage', () => {

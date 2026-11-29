@@ -93,6 +93,16 @@ export const highlightAttributeSchema = ({ writes }: { writes: boolean }) =>
 
 const displayedEdgeTypes = z.array(entityTypeReference({ entity: 'edge' }));
 
+// A layout or highlight task's edges object only displays edges, so one that
+// lists no edge type to display does nothing.
+const displayedEdges = z
+  .strictObject({ display: displayedEdgeTypes.optional() })
+  .refine((edges) => edges.display !== undefined && edges.display.length > 0, {
+    message:
+      'The edges setting of a layout or highlight task must list at least one edge type to display. To display no edges, remove the edges setting.',
+    path: ['display'],
+  });
+
 // The bucket of unplaced nodes is grouped by node type, in `nodeTypeOrder`
 // or else subject order, and each group is sorted by its type's rules.
 const sociogramPromptBase = promptSchema.extend({
@@ -108,16 +118,12 @@ const sociogramPromptBase = promptSchema.extend({
 export const sociogramPromptSchema = z.discriminatedUnion('task', [
   sociogramPromptBase.extend({
     task: z.literal('layout'),
-    edges: z
-      .strictObject({ display: displayedEdgeTypes.optional() })
-      .optional(),
+    edges: displayedEdges.optional(),
   }),
   sociogramPromptBase.extend({
     task: z.literal('highlight'),
     highlight: z.array(highlightAttributeSchema({ writes: true })).min(1),
-    edges: z
-      .strictObject({ display: displayedEdgeTypes.optional() })
-      .optional(),
+    edges: displayedEdges.optional(),
   }),
   sociogramPromptBase.extend({
     task: z.literal('connect'),
