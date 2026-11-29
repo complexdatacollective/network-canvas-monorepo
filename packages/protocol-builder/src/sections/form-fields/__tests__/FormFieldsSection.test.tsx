@@ -47,6 +47,7 @@ import FormFieldsSection from '../FormFieldsSection.tsx';
 const NOTES = testVariableId('notes');
 const NICKNAME = testVariableId('nickname');
 const PERSON = fixtureTypeId('node', 'person');
+const SEAT = testVariableId('seat');
 const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'relationship_to_ego',
@@ -1170,6 +1171,62 @@ describe('a codebook change a field needs, refused', () => {
       within(attributePicker(dialog)).queryByText(refusal),
     ).not.toBeInTheDocument();
     expect(savedAttribute(harness, 'seat')).toBeUndefined();
+  });
+
+  it('refuses an option value of a chosen attribute whose column is a position column of a layout', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+    const person = asRecord(
+      harness.protocolSections()[`codebook:node:${PERSON}`],
+    );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON]: {
+          ...person,
+          variables: {
+            ...asRecord(person.variables),
+            [SEAT]: {
+              name: 'seat',
+              type: 'categorical',
+              component: 'CheckboxGroup',
+              options: [
+                { id: testId('seat-row'), label: en('Row'), value: 'row' },
+                {
+                  id: testId('seat-aisle'),
+                  label: en('Aisle'),
+                  value: 'aisle',
+                },
+              ],
+            },
+          },
+        },
+      },
+      layouts: { [testVariableId('seat_ing layout')]: { name: 'seat_ing' } },
+    });
+
+    const dialog = await openField(harness, 'Create new form field');
+    await chooseAttributeById(harness.user, attributePicker(dialog), SEAT);
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new option' }),
+    );
+    await harness.user.type(
+      await screen.findByRole('textbox', { name: 'Label' }),
+      'Ing',
+    );
+    await harness.user.type(
+      screen.getByRole('textbox', { name: 'Value' }),
+      'ing_x',
+    );
+
+    // Said on the value while it is typed, so the attribute's own name and the
+    // layout's columns are what the row is judged against.
+    expect(
+      within(attributeField('Choice values', dialog.element)).getByText(
+        'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('control: a name that clashes with no export column is created', async () => {
