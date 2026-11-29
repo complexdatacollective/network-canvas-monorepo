@@ -2107,3 +2107,113 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+const RULED_PERSON = testTypeId('ruledPerson');
+const RULED_VENUE = testTypeId('ruledVenue');
+const VISITS = testTypeId('visits');
+const RULED_LAYOUT = testVariableId('ruledLayout');
+const RULED_PEOPLE = 3;
+const RULED_VENUES = 2;
+
+const ruledCodebook: Codebook = {
+  layouts: { [RULED_LAYOUT]: { name: 'People and venues' } },
+  node: {
+    [RULED_PERSON]: {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    },
+    [RULED_VENUE]: {
+      name: 'Venue',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' },
+    },
+  },
+  edge: {
+    [VISITS]: {
+      name: 'Visits',
+      color: 'edge-color-seq-1',
+      directed: true,
+      endpointRules: [
+        { sourceType: RULED_PERSON, targetType: RULED_VENUE },
+        { sourceType: RULED_PERSON, targetType: RULED_PERSON },
+      ],
+    },
+  },
+};
+
+// People and venues are both named, then paired by a census and a Sociogram
+// that take both types. Every ordered pair of them is a candidate, and only
+// the pairs from a person to a venue or to another person may be joined.
+const ruledStages = [
+  {
+    id: 'stage-ruled-people',
+    type: 'NameGenerator',
+    label: { en: 'People' },
+    subject: { entity: 'node', types: [RULED_PERSON] },
+    prompts: [{ id: 'rp1', text: { en: 'Name people' } }],
+    behaviours: { minNodes: RULED_PEOPLE, maxNodes: RULED_PEOPLE },
+  },
+  {
+    id: 'stage-ruled-venues',
+    type: 'NameGenerator',
+    label: { en: 'Venues' },
+    subject: { entity: 'node', types: [RULED_VENUE] },
+    prompts: [{ id: 'rp2', text: { en: 'Name venues' } }],
+    behaviours: { minNodes: RULED_VENUES, maxNodes: RULED_VENUES },
+  },
+  {
+    id: 'stage-ruled-census',
+    type: 'DyadCensus',
+    label: { en: 'Visits' },
+    subject: { entity: 'node', types: [RULED_PERSON, RULED_VENUE] },
+    prompts: [{ id: 'rc1', text: { en: 'Visits?' }, createEdge: VISITS }],
+  },
+  {
+    id: 'stage-ruled-sociogram',
+    type: 'Sociogram',
+    label: { en: 'Visits again' },
+    subject: { entity: 'node', types: [RULED_PERSON, RULED_VENUE] },
+    layout: RULED_LAYOUT,
+    behaviours: { automaticLayout: true },
+    prompts: [
+      {
+        id: 'rs1',
+        text: { en: 'Who visits where?' },
+        task: 'connect',
+        edges: { create: VISITS },
+      },
+    ],
+  },
+] as unknown as Stage[];
+
+describe('a directed edge type with an endpoint rule', () => {
+  // With every pair joined, the only thing keeping the network within the
+  // rules is the generator itself: a venue to person or venue to venue edge
+  // fails the wrapper's check, and a lost direction between two people or a
+  // doubled pair changes the count.
+  it('joins each person to every venue and to every other person, each way, and nothing else', () => {
+    const counts: number[] = [];
+
+    for (let seed = 1; seed <= 10; seed++) {
+      const { network } = generateEndpointConformingNetwork({
+        seed,
+        codebook: ruledCodebook,
+        stages: ruledStages,
+        config: {
+          today,
+          censusEdgeProbability: { min: 1, max: 1 },
+          sociogramEdgeProbability: { min: 1, max: 1 },
+        },
+      });
+      counts.push(network.edges.filter((edge) => edge.type === VISITS).length);
+    }
+
+    expect(counts).toEqual(
+      Array.from(
+        { length: 10 },
+        () => RULED_PEOPLE * RULED_VENUES + RULED_PEOPLE * (RULED_PEOPLE - 1),
+      ),
+    );
+  });
+});
