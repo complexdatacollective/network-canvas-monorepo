@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit';
 import {
   useEffect,
   useId,
@@ -78,6 +79,7 @@ import {
   readCustomShapes,
 } from '../customShapes.ts';
 import {
+  type ConnectionRow,
   connectionRows,
   EDGE_TYPE_RULE_KEYS,
   incompleteConnectionRows,
@@ -797,11 +799,35 @@ function EdgeTypeConnectionsFields({
   const intl = useAppIntl();
   const { openDialog } = useDialog();
   const [merged, setMerged] = useState(0);
+  /*
+    The connections as they were before making the type undirected merged
+    some, and what the merge left. Switching back to directed while the list
+    is still what the merge left puts them back: the researcher took back the
+    change that merged them.
+  */
+  const [unmerged, setUnmerged] = useState<
+    Readonly<{ before: ConnectionRow[]; after: ConnectionRow[] }> | undefined
+  >(undefined);
   const directed = isDirectedDraft(draft);
   const { stagesUsing, directionLocked } = edgeType;
 
-  const switchDirection = async (next: boolean) => {
+  const directionSwitched = (next: boolean) => {
     const switched = withDirection(draft, next);
+    if (
+      next &&
+      unmerged !== undefined &&
+      isEqual(connectionRows(draft), unmerged.after)
+    ) {
+      return {
+        draft: withConnectionRows(switched.draft, unmerged.before),
+        merged: 0,
+      };
+    }
+    return switched;
+  };
+
+  const switchDirection = async (next: boolean) => {
+    const switched = directionSwitched(next);
     if (stagesUsing.length > 0) {
       const confirmed = await openDialog({
         type: 'choice',
@@ -863,6 +889,14 @@ function EdgeTypeConnectionsFields({
       if (confirmed !== true) return;
     }
     setMerged(switched.merged);
+    setUnmerged(
+      switched.merged > 0
+        ? {
+            before: connectionRows(draft),
+            after: connectionRows(switched.draft),
+          }
+        : undefined,
+    );
     onChange(switched.draft);
   };
 
