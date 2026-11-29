@@ -305,7 +305,16 @@ describe('codebookWithStaged', () => {
   });
 
   it('keeps an empty layouts record that the codebook has', () => {
-    expect(codebookWithStaged({ layouts: {} }, {}).layouts).toEqual({});
+    const staged = codebookWithStaged(
+      { node: { [testTypeId('person')]: person() }, layouts: {} },
+      { [PERSON]: { base: person(), edited: person({ required: true }) } },
+    );
+    // The staged edit is applied, so the codebook was rebuilt rather than
+    // returned as it came.
+    expect(staged.node?.[testTypeId('person')]).toEqual(
+      person({ required: true }),
+    );
+    expect(staged).toHaveProperty('layouts', {});
   });
 });
 
