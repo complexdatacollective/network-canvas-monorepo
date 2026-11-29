@@ -85,22 +85,23 @@ const byName: NodeTypeSortRule[] = [
   },
 ];
 
-const prompt = (id: string) => ({
+const prompt = (id: string, sorted = true) => ({
   id: testId(id),
   text: { en: 'Who do they know?' },
   createEdge: EDGE_TYPE,
-  bucketSortOrder: byName,
+  ...(sorted ? { bucketSortOrder: byName } : {}),
 });
 
 const stageWith = (
   removeAfterConsideration: boolean,
+  secondPromptSorted: boolean,
 ): StageProps<'OneToManyDyadCensus'>['stage'] => ({
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
   label: { en: 'One to many' },
   subject: { entity: 'node', types: [NODE_TYPE] },
   behaviours: { removeAfterConsideration },
-  prompts: [prompt('first'), prompt('second')],
+  prompts: [prompt('first'), prompt('second', secondPromptSorted)],
 });
 
 // Stored out of alphabetical order: while the interview is locked the name
@@ -115,12 +116,20 @@ const people = async () => [
 async function renderCensus({
   removeAfterConsideration = false,
   unlocked = false,
-}: { removeAfterConsideration?: boolean; unlocked?: boolean } = {}) {
-  const stage = stageWith(removeAfterConsideration);
+  secondPromptSorted = true,
+  startPrompt = 0,
+}: {
+  removeAfterConsideration?: boolean;
+  unlocked?: boolean;
+  secondPromptSorted?: boolean;
+  startPrompt?: number;
+} = {}) {
+  const stage = stageWith(removeAfterConsideration, secondPromptSorted);
   const store = createEncryptionStore(await people(), [stage], undefined, {
     edgeTypes,
   });
   if (unlocked) await unlockWith(store, 'pw');
+  if (startPrompt !== 0) store.dispatch(updatePrompt(startPrompt));
 
   // Everyone the stage made the focal person, in turn.
   const focal: string[] = [];
@@ -276,6 +285,26 @@ describe('OneToManyDyadCensus when the passphrase is entered part-way', () => {
 
     expect(await navigate('backwards')).toBe(true);
     // Bob, not Carol: Carol was never focal on the way forward.
+    await waitFor(() => expect(focalLabel()).toBe('Bob'));
+  });
+
+  it('opens on the last focal person when going back to a prompt whose order is still settling', async () => {
+    // The second prompt sorts by nothing and shows only Carol before the
+    // participant steps back, so the other names the first prompt sorts by
+    // are still being decrypted when it opens.
+    const { focalLabel, navigate } = await renderCensus({
+      unlocked: true,
+      secondPromptSorted: false,
+      startPrompt: 1,
+    });
+    await waitFor(() => expect(focalLabel()).toBe('Carol'));
+
+    expect(await navigate('backwards')).toBe(true);
+    await settle();
+    // By name, Carol is the last of the first prompt's focal people, so
+    // stepping back again shows Bob.
+    expect(focalLabel()).toBe('Carol');
+    expect(await navigate('backwards')).toBe(false);
     await waitFor(() => expect(focalLabel()).toBe('Bob'));
   });
 });

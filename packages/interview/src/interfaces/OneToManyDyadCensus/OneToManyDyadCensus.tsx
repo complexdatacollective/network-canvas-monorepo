@@ -165,17 +165,31 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // The index of the last step.
   const lastStep = (focalPeople ?? []).length - 1;
 
-  const [step, setStep] = useState({ prompt: promptIndex, index: 0 });
+  // `opensOnLast` marks a prompt entered backwards before its order settled:
+  // it has no last step yet, so the stage moves there once the order is known.
+  const [step, setStep] = useState({
+    prompt: promptIndex,
+    index: 0,
+    opensOnLast: false,
+  });
   // Seeded in the render that changes the prompt, so that no render shows the
   // new prompt's people at the step reached on the previous one. The crossing
   // it records is used up, and the new prompt's people animate in.
   if (step.prompt !== promptIndex) {
+    const backwards = crossingDirection === 'backwards';
     setStep({
       prompt: promptIndex,
-      index: crossingDirection === 'backwards' ? Math.max(lastStep, 0) : 0,
+      index: backwards ? Math.max(lastStep, 0) : 0,
+      opensOnLast: backwards && focalPeople === undefined,
     });
     setCrossingDirection('forwards');
     setIsTransitioning(true);
+  } else if (step.opensOnLast && focalPeople !== undefined) {
+    setStep({
+      prompt: promptIndex,
+      index: Math.max(lastStep, 0),
+      opensOnLast: false,
+    });
   }
   const currentStep = step.index;
 
