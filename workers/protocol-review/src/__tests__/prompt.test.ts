@@ -33,6 +33,62 @@ describe('the protocol reference', () => {
       'every stage after the first FinishSession must itself be a FinishSession',
     );
   });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts
+  // (sociogramPromptSchema): a Sociogram prompt is a discriminated union on
+  // "task", and highlight rows name their node type.
+  it('describes Sociogram prompts as tasks with typed highlight rows', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"task": "layout"');
+    expect(PROTOCOL_REFERENCE).toContain('"task": "highlight"');
+    expect(PROTOCOL_REFERENCE).toContain('"task": "connect"');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"highlight": [{ "id", "type": <nodeTypeId>',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('"nodeTypeOrder"?');
+    expect(PROTOCOL_REFERENCE).not.toMatch(/allowHighlighting/u);
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/subjects.ts: a node
+  // subject lists its node types.
+  it('describes a node subject as a list of node types', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"subject": { "entity": "node", "types": [<nodeTypeId>',
+    );
+    expect(PROTOCOL_REFERENCE).not.toMatch(
+      /"subject": \{ "entity": "node", "type": <nodeTypeId> \}: one/u,
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: only a prompt on a
+  // directed edge type may set the focal role.
+  it('describes the One-to-Many focal role', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"focalRole"?: "target"');
+  });
+
+  // packages/protocol-validation/src/schemas/9/codebook/definitions.ts and
+  // codebook.ts: endpointRules has at least one rule, names existing node
+  // types and repeats no pair (unordered for an undirected type).
+  it('describes edge direction and allowed connections as validation enforces them', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"directed"?: true');
+    expect(PROTOCOL_REFERENCE).toContain('"endpointRules"?');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"endpointRules", when present, has at least one rule',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('no pair appears twice');
+    expect(PROTOCOL_REFERENCE).toContain(
+      'for an undirected type, A-B and B-A are the same pair',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('Omit it to allow any pair');
+  });
+
+  // packages/protocol-validation/src/schemas/9/codebook/codebook.ts
+  // (findLayoutNameProblems) and shared-consts export-columns: a layout name
+  // and the export columns derived from it must not clash.
+  it('states the layout naming rule including the export columns', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'the _x and _y export column names made from it',
+    );
+  });
 });
 
 describe('the review message', () => {
