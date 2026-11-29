@@ -8,6 +8,7 @@ import {
   isDirectedEdgeType,
 } from '@codaco/protocol-validation/edge-type-rules';
 
+import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import EntityTypePickerField, {
   type EntityTypeChangeConfirmation,
 } from '../../../fields/EntityTypePickerField.tsx';
@@ -19,7 +20,6 @@ import {
 } from '../../../form/stageFormHooks.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
-import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
 import {
   EDGE_CONFIGURATION_PATHS,
@@ -79,14 +79,13 @@ export default function RelationshipsSection() {
   const { personSubject, relationshipSubject, draftWriterMap } =
     usePedigreeDraftBindings();
   const confirmTypeChange = useEdgeTypeChange();
-  const { codebook } = useProtocolContext();
   const personType = personSubject?.entity === 'node' ? personSubject.type : '';
   const offerType = useMemo(
-    () => (edgeType: string) =>
+    () => (edgeType: string, codebook: EdgeRulesCodebook) =>
       !isDirectedEdgeType(codebook, edgeType) &&
       (personType === '' ||
         edgeTypeAllowsEndpoints(codebook, edgeType, personType, personType)),
-    [codebook, personType],
+    [personType],
   );
 
   return (

@@ -5,10 +5,10 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
 import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
+import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
-import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from './censusMessages.ts';
 
 export const CREATE_EDGE_FIELD = 'createEdge';
@@ -84,15 +84,14 @@ export default function EdgeTypeSection({
   hint,
   requiredMessage,
 }: EdgeTypeSectionProps) {
-  const { codebook } = useProtocolContext();
   const nodeTypes = useStageNodeTypes();
   const offerType = useMemo(
     () =>
       nodeTypes.length === 0
         ? undefined
-        : (edgeType: string) =>
+        : (edgeType: string, codebook: EdgeRulesCodebook) =>
             edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
-    [codebook, nodeTypes],
+    [nodeTypes],
   );
 
   const control = (

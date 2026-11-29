@@ -15,6 +15,7 @@ import Section from '@codaco/fresco-ui/Section';
 import { sociogramStage } from '@codaco/protocol-validation';
 import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
+import type { EdgeRulesCodebook } from '../../../../codebook/edgeTypeDraft.ts';
 import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
@@ -295,13 +296,9 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
     () =>
       nodeTypeIds.length === 0
         ? undefined
-        : (edgeType: string) =>
-            edgeTypeAllowsAnyPair(
-              protocolContext.codebook,
-              edgeType,
-              nodeTypeIds,
-            ),
-    [nodeTypeIds, protocolContext],
+        : (edgeType: string, codebook: EdgeRulesCodebook) =>
+            edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypeIds),
+    [nodeTypeIds],
   );
   const committedNodeTypeOrder = useStableIdList(
     asIdList(item[NODE_TYPE_ORDER_FIELD]),

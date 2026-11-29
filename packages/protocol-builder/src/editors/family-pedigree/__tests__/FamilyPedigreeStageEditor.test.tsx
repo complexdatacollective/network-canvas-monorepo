@@ -372,6 +372,89 @@ describe('the family pedigree stage editor', () => {
     ).toEqual(['family_edge', 'kin']);
   });
 
+  it('keeps a relationship type made from its picker undirected', async () => {
+    const harness = openFixture();
+    await harness.opened();
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Create new edge type' }),
+    );
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Create new edge type' }),
+    );
+
+    await waitFor(() =>
+      expect(editor.getByRole('switch', { name: 'Directed' })).toBeDisabled(),
+    );
+    expect(
+      editor.getByText(
+        'A Family Pedigree stage uses this edge type, so it must stay undirected.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('does not make a relationship type from its picker that cannot join two people of the stage’s type', async () => {
+    const harness = openFixture();
+    await harness.opened();
+    const PERSON = fixtureTypeId('node', 'person');
+    const before = Object.keys(harness.editorCodebook().edge ?? {});
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Create new edge type' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create new edge type',
+    });
+    const editor = within(dialog);
+    await harness.user.type(
+      editor.getByRole('textbox', { name: 'Edge type name' }),
+      'Workmate',
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'Between' }),
+      PERSON,
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'and' }),
+      PERSON,
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Save entity' }),
+    );
+
+    expect(await editor.findByText(/Nothing was saved\./)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(Object.keys(harness.editorCodebook().edge ?? {})).toEqual(before);
+  });
+
+  it('locks the direction of its relationship type while its draft is incomplete', async () => {
+    const harness = openFixture();
+    await harness.opened();
+
+    // A prompt with no text: a draft that is not a valid stage yet.
+    await harness.user.clear(
+      await screen.findByRole('textbox', { name: 'Prompt text' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit this edge type' }),
+    );
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+
+    await waitFor(() =>
+      expect(editor.getByRole('switch', { name: 'Directed' })).toBeDisabled(),
+    );
+    expect(
+      editor.getByText(
+        'A Family Pedigree stage uses this edge type, so it must stay undirected.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('refuses a stage with no prompt', async () => {
     const harness = openFixture();
 

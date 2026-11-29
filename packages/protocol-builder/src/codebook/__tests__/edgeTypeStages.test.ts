@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+
+import { type Stage, stageSchema } from '@codaco/protocol-validation';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
+
+import { testId, testTypeId } from '../../testing/testId.ts';
+import { heldByDraft, stagesWithDraft } from '../edgeTypeStages.ts';
+
+const EDGE = testTypeId('edge');
+const PERSON = testTypeId('person');
+const UNDER_EDIT = testId('stage/under-edit');
+const OTHER = testId('stage/other');
+
+const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
+  id,
+  type: 'OneToManyDyadCensus',
+  label: { 'en-US': id },
+  subject: { entity: 'node', types: [PERSON] },
+  behaviours: { removeAfterConsideration: true },
+  prompts: [
+    {
+      id: testId(`${id}/prompt`),
+      text: { 'en-US': 'Who does this person know?' },
+      createEdge: EDGE,
+      ...prompt,
+    },
+  ],
+});
+
+const asStage = (document: SectionDoc): Stage => stageSchema.parse(document);
+
+const OTHER_STAGE = asStage(census(OTHER));
+const SAVED = [OTHER_STAGE, asStage(census(UNDER_EDIT))];
+
+describe('the stages an edge type edit inside a stage edit is judged against', () => {
+  it('judges the stage under edit by its draft', () => {
+    const draft = census(UNDER_EDIT, { focalRole: 'target' });
+    expect(stagesWithDraft(SAVED, UNDER_EDIT, draft)).toEqual([
+      OTHER_STAGE,
+      asStage(draft),
+    ]);
+  });
+
+  it('keeps the stored copy while the draft is not a valid stage yet', () => {
+    const draft = { ...census(UNDER_EDIT), label: { 'en-US': '' } };
+    expect(stageSchema.safeParse(draft).success).toBe(false);
+    expect(stagesWithDraft(SAVED, UNDER_EDIT, draft)).toEqual(SAVED);
+  });
+
+  it('adds a new stage once its draft is a valid stage', () => {
+    const draft = census(UNDER_EDIT);
+    expect(stagesWithDraft([OTHER_STAGE], UNDER_EDIT, draft)).toEqual([
+      OTHER_STAGE,
+      asStage(draft),
+    ]);
+    expect(
+      stagesWithDraft([OTHER_STAGE], UNDER_EDIT, { ...draft, prompts: [] }),
+    ).toEqual([OTHER_STAGE]);
+  });
+});
+
+describe('what a stage draft of any shape binds an edge type to', () => {
+  it('reads the focal roles of a One-to-Many census that is not a valid stage yet', () => {
+    const draft = {
+      ...census(UNDER_EDIT, { focalRole: 'source' }),
+      label: { 'en-US': '' },
+    };
+    expect(heldByDraft(draft, EDGE)).toEqual({
+      pedigree: false,
+      focalRoles: true,
+    });
+    expect(heldByDraft(census(UNDER_EDIT), EDGE).focalRoles).toBe(false);
+  });
+
+  it('reads the relationship type of a Family Pedigree', () => {
+    const draft = {
+      id: UNDER_EDIT,
+      type: 'FamilyPedigree',
+      edgeConfiguration: { type: EDGE },
+    };
+    expect(heldByDraft(draft, EDGE)).toEqual({
+      pedigree: true,
+      focalRoles: false,
+    });
+    expect(heldByDraft(draft, testTypeId('another')).pedigree).toBe(false);
+  });
+});

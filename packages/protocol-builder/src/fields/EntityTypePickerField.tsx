@@ -31,6 +31,7 @@ import CodebookEntityEditorDialog, {
   type CodebookEntityEditorSession,
 } from '../codebook/components/CodebookEntityEditorDialog.tsx';
 import { shapeAssetIds } from '../codebook/customShapes.ts';
+import type { EdgeRulesCodebook } from '../codebook/edgeTypeDraft.ts';
 import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits.ts';
 import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
@@ -45,6 +46,7 @@ import {
 } from '../rules/ruleCodebook.ts';
 import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { useEntityTypes, type EntityTypeSummary } from '../state/hooks.ts';
+import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 
 /**
@@ -78,6 +80,8 @@ export type EntityTypeChangeTarget = Readonly<{
   entityType: RuleEntityTarget;
   typeId: string;
 }>;
+
+type OfferType = (typeId: string, codebook: EdgeRulesCodebook) => boolean;
 
 export type EntityTypePickerFieldProps = CreateFormFieldProps<
   string,
@@ -126,8 +130,12 @@ export type EntityTypePickerFieldProps = CreateFormFieldProps<
      * Whether a type of the codebook is offered here. The type the control
      * holds is shown whatever this answers, so a choice that no longer fits
      * is visible rather than silently unselected.
+     *
+     * Judged against the `codebook` it is handed rather than the protocol's
+     * own, because an edge type made from inside this control is judged by
+     * it too, as the editor describes it, before it is saved.
      */
-    offerType?: (typeId: string) => boolean;
+    offerType?: OfferType;
   }
 >;
 
@@ -551,12 +559,15 @@ function EntityTypeCodebookControls({
   disabled,
   readOnly,
   select,
+  offerType,
 }: Readonly<{
   entityType: RuleEntityTarget;
   /** The type the stage holds and the codebook still defines, if any. */
   heldType?: string;
   disabled: boolean;
   readOnly: boolean;
+  /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
+  offerType?: OfferType;
   /** The picker's own pick, with everything it asks before it lets one through. */
   select: (typeId: string) => Promise<void>;
 }>) {
@@ -642,6 +653,7 @@ function EntityTypeCodebookControls({
           // the researcher never saw arrive, which is why the editor refuses
           // every way out while its save is in flight.
           onCreated={select}
+          {...(offerType === undefined ? {} : { offerType })}
         />
       )}
     </>
@@ -819,14 +831,16 @@ export default function EntityTypePickerField({
       summaries.map((summary) => typeOption(summary, entityType, shapeSvgs)),
     [entityType, shapeSvgs, summaries],
   );
+  const { codebook } = useProtocolContext();
   const codebookOptions = useMemo(
     () =>
       offerType === undefined
         ? definedOptions
         : definedOptions.filter(
-            (option) => option.value === value || offerType(option.value),
+            (option) =>
+              option.value === value || offerType(option.value, codebook),
           ),
-    [definedOptions, offerType, value],
+    [codebook, definedOptions, offerType, value],
   );
 
   const isMissing =
@@ -915,6 +929,7 @@ export default function EntityTypePickerField({
           disabled={disabled}
           readOnly={readOnly}
           select={select}
+          {...(offerType === undefined ? {} : { offerType })}
         />
       )}
     </div>
@@ -1206,7 +1221,7 @@ export type EntitySubjectPickerFieldProps = CreateFormFieldProps<
     /** See `EntityTypePickerFieldProps`. */
     blockChangeReason?: string;
     /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
-    offerType?: (typeId: string) => boolean;
+    offerType?: OfferType;
     /**
      * Several node types may be ticked, for a stage that can show more than
      * one. Only a node subject lists several.

@@ -19,8 +19,14 @@ import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
-import { EDGE_TYPE_RULE_KEYS, isDirectedDraft } from '../edgeTypeDraft.ts';
 import {
+  EDGE_TYPE_RULE_KEYS,
+  type EdgeRulesCodebook,
+  isDirectedDraft,
+  rulesCodebookWith,
+} from '../edgeTypeDraft.ts';
+import {
+  heldByDraft,
   pedigreeUsesEdgeType,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
@@ -146,6 +152,13 @@ export type CodebookEntityEditorDialogProps = Readonly<{
    * The dialog closes once this settles.
    */
   onCreated?(typeId: string): void | Promise<void>;
+  /**
+   * Whether the place a type is being created for may use it, as the editor
+   * describes it: the picker's own `offerType`. A created edge type it
+   * refuses is not saved, because the picker would then select a type the
+   * stage cannot use.
+   */
+  offerType?(typeId: string, codebook: EdgeRulesCodebook): boolean;
 }>;
 
 /**
@@ -168,6 +181,7 @@ function EntityEditorDialog({
   finalFocus,
   readOnly = false,
   onCreated,
+  offerType,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
   const localize = useLocalizedText();
@@ -233,20 +247,29 @@ function EntityEditorDialog({
     Inside a stage edit, the stage under edit is judged as the researcher has
     it now rather than as the protocol last stored it.
   */
-  const judgedStages = () =>
+  const stageUnderEdit = () =>
     stageEdit === null
+      ? undefined
+      : stageDocument(stageEdit.identity, stageEdit.liveDraft());
+  const judgedStages = () => {
+    const draft = stageUnderEdit();
+    return stageEdit === null || draft === undefined
       ? orderedStages
-      : stagesWithDraft(
-          orderedStages,
-          stageEdit.identity.id,
-          stageDocument(stageEdit.identity, stageEdit.liveDraft()),
-        );
+      : stagesWithDraft(orderedStages, stageEdit.identity.id, draft);
+  };
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(
       ([id, definition]) => ({ id, name: definition.name }),
     );
-    if (mode === 'create') return { nodeTypes, stagesUsing: [] };
+    const draft = stageUnderEdit();
+    if (mode === 'create') {
+      // A type made inside a Family Pedigree's edit is made for its
+      // relationships, which only an undirected type can draw.
+      return draft?.type === 'FamilyPedigree'
+        ? { nodeTypes, stagesUsing: [], directionLocked: 'pedigree' }
+        : { nodeTypes, stagesUsing: [] };
+    }
     const stages = judgedStages();
     const stagesUsing = stagesUsingEdgeType(
       stages,
@@ -254,13 +277,18 @@ function EntityEditorDialog({
       typeId,
       nameStage,
     );
+    const held =
+      draft === undefined
+        ? { pedigree: false, focalRoles: false }
+        : heldByDraft(draft, typeId);
     const directionLocked =
       // Only a directed type can be refused: making it undirected is what a
       // pedigree drawing it needs.
-      pedigreeUsesEdgeType(stages, typeId) &&
+      (pedigreeUsesEdgeType(stages, typeId) || held.pedigree) &&
       (editedDocument === undefined || !isDirectedDraft(editedDocument))
         ? 'pedigree'
-        : partOfStageEdit && stageEditChangesOtherWork(stagesUsing)
+        : partOfStageEdit &&
+            (held.focalRoles || stageEditChangesOtherWork(stagesUsing))
           ? 'stageEdit'
           : undefined;
     return {
@@ -357,9 +385,23 @@ function EntityEditorDialog({
         codebook={codebook}
         {...(edgeType === undefined ? {} : { edgeType })}
         existingEntityNames={existingEntityNames}
-        onSubmit={(document, promote) =>
-          createEntity(entity, document, promote)
-        }
+        onSubmit={(document, promote) => {
+          const draft = stageUnderEdit();
+          if (
+            entity === 'edge' &&
+            offerType !== undefined &&
+            draft !== undefined &&
+            !offerType(typeId, rulesCodebookWith(codebook, typeId, document))
+          ) {
+            return Promise.resolve(
+              refusedWrite({
+                kind: 'endpointRulesLeaveStageWithoutWork',
+                stages: [nameStage({ label: draft.label })],
+              }),
+            );
+          }
+          return createEntity(entity, document, promote);
+        }}
         onApplied={(outcome) => {
           // The id the HOST minted, read off the write: it is the host's to
           // issue, and a caller has to name the type that was created.

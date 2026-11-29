@@ -8,6 +8,7 @@ import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import Section from '@codaco/fresco-ui/Section';
 import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
+import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import {
@@ -274,13 +275,12 @@ export default function ComposerConnectionsSection() {
  */
 function ComposerConnectionFields() {
   const intl = useAppIntl();
-  const { codebook } = useProtocolContext();
   const nodeTypes = useStageNodeTypes();
   // Only connection types that some pair of the stage's node types may be
   // joined by. Asked through the latest value, because a field memoises its
   // props on a JSON of them, which drops functions.
   const offerType = useLatest(
-    (edgeType: string): boolean =>
+    (edgeType: string, codebook: EdgeRulesCodebook): boolean =>
       nodeTypes.length === 0 ||
       edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
   );
@@ -294,7 +294,9 @@ function ComposerConnectionFields() {
         label={intl.formatMessage(messages.connectionTypeLabel)}
         hint={intl.formatMessage(messages.connectionTypeHint)}
         required={intl.formatMessage(messages.connectionTypeRequired)}
-        offerType={(edgeType: string) => offerType()(edgeType)}
+        offerType={(edgeType: string, codebook: EdgeRulesCodebook) =>
+          offerType()(edgeType, codebook)
+        }
       />
       <Field<typeof LocalizedInputField>
         name={LABEL_FIELD}

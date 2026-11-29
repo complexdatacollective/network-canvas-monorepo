@@ -116,8 +116,10 @@ export const stagesLeftWithoutWork = (
 /**
  * The stages an edge type's change is judged against inside a stage edit:
  * the stage under edit as the researcher has it now (`draft`), in place of the
- * copy the protocol holds. A draft that is not a valid stage yet is left out;
- * its own save judges it.
+ * copy the protocol holds. A draft that is not a valid stage yet, which is the
+ * usual state of a stage mid-edit, cannot be judged as one, so the stored copy
+ * stays in its place; a new stage is added only once its draft is valid.
+ * `heldByDraft` reads what the locks need from a draft of any shape.
  */
 export const stagesWithDraft = (
   stages: readonly Readonly<Stage>[],
@@ -125,8 +127,38 @@ export const stagesWithDraft = (
   draft: SectionDoc,
 ): Readonly<Stage>[] => {
   const parsed = stageSchema.safeParse(draft);
-  const current = parsed.success ? [parsed.data] : [];
-  return stages.some((stage) => stage.id === stageId)
-    ? stages.flatMap((stage) => (stage.id === stageId ? current : [stage]))
-    : [...stages, ...current];
+  if (stages.some((stage) => stage.id === stageId)) {
+    return parsed.success
+      ? stages.map((stage) => (stage.id === stageId ? parsed.data : stage))
+      : [...stages];
+  }
+  return parsed.success ? [...stages, parsed.data] : [...stages];
 };
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * What a stage draft binds `edgeTypeId` to, read from the draft whatever its
+ * shape: whether it is a Family Pedigree drawing the type, and whether it is a
+ * One-to-Many census whose prompts set a focal role for it. A draft that is not
+ * a valid stage yet still binds the type, and the locks it calls for hold.
+ */
+export const heldByDraft = (
+  draft: Readonly<SectionDoc>,
+  edgeTypeId: string,
+): Readonly<{ pedigree: boolean; focalRoles: boolean }> => ({
+  pedigree:
+    draft.type === 'FamilyPedigree' &&
+    isRecord(draft.edgeConfiguration) &&
+    draft.edgeConfiguration.type === edgeTypeId,
+  focalRoles:
+    draft.type === 'OneToManyDyadCensus' &&
+    Array.isArray(draft.prompts) &&
+    draft.prompts.some(
+      (prompt: unknown) =>
+        isRecord(prompt) &&
+        prompt.createEdge === edgeTypeId &&
+        prompt.focalRole !== undefined,
+    ),
+});

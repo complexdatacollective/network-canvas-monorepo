@@ -116,7 +116,8 @@ export const incompleteConnectionRows = (
   );
 
 type RulesCodebook = Parameters<typeof collapseUndirectedEndpointRules>[0];
-type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
+/** The parts of a codebook the edge type rules read. */
+export type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
 
 /**
  * The parts of `codebook` the edge type rules read, with the edge type
