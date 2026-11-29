@@ -1715,16 +1715,35 @@ describe('SyntheticInterview', () => {
       expect(stageSchema.safeParse(builtStage).success).toBe(true);
     });
 
-    it('rejects duplicate edge subject types via the schema refinement', () => {
+    it('rejects duplicate edge subject types through the protocol schema', () => {
       const si = new SyntheticInterview(2);
       const friendship = si.addEdgeType({ name: 'Friendship' });
       const stage = si.addStage('NetworkComposer');
       stage.addEdgeType({ type: friendship.id });
       stage.addEdgeType({ type: friendship.id });
 
-      const builtStage = si.getProtocol().stages[0];
-      const result = stageSchema.safeParse(builtStage);
-      expect(result.success).toBe(false);
+      const { localization, schemaVersion, codebook, stages, interfaceText } =
+        si.getProtocol();
+      const result = CurrentProtocolSchema.safeParse({
+        name: 'Duplicate edge entries',
+        localization,
+        schemaVersion,
+        codebook,
+        stages,
+        interfaceText,
+      });
+      expect(
+        result.error?.issues.map(({ path, message }) => ({
+          path: path.join('.'),
+          message,
+        })),
+      ).toEqual([
+        {
+          path: 'stages.0.edges.1.subject.type',
+          message:
+            'Network Composer edge entries list edge type "Friendship" more than once.',
+        },
+      ]);
     });
 
     it('omits a node entry’s form when no node form fields are added', () => {

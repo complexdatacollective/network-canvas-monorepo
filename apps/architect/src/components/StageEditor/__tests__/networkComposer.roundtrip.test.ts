@@ -65,7 +65,9 @@ describe('NetworkComposer editor output validates', () => {
     ).toBe(true);
   });
 
-  it('rejects a stage with duplicate edge subject types', () => {
+  // The protocol schema refuses two edge entries of one type, because only it
+  // can name the type from the codebook.
+  it('leaves duplicate edge subject types to the protocol schema', () => {
     expect(
       networkComposerStage.safeParse({
         ...stage,
@@ -82,6 +84,6 @@ describe('NetworkComposer editor output validates', () => {
           },
         ],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
   });
 });
