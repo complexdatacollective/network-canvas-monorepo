@@ -799,7 +799,9 @@ describe('a connections list with nothing in it', () => {
     // Every edge type gone, so the prompt's own list has nothing to offer and
     // holds no reference of its own to report as lost.
     harness.receiveCodebookUpdate({
-      edge: { [KNOWS]: null, [FAMILY_EDGE]: null },
+      edge: Object.fromEntries(
+        Object.keys(harness.hostCodebook().edge ?? {}).map((id) => [id, null]),
+      ),
     });
 
     const prompt = await openPrompt(harness);

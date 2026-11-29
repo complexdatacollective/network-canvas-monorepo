@@ -730,10 +730,23 @@ describe("Architect's in-process protocol-builder host", () => {
       ),
     ).toBe(false);
     const after = oneToMany(store.getState());
-    expect(
-      after?.type === 'OneToManyDyadCensus' &&
-        after.prompts.every((prompt) => prompt.focalRole === undefined),
-    ).toBe(true);
+    if (after?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the One-to-Many census is gone');
+    }
+    const onKnows = after.prompts.filter(
+      (prompt) => prompt.createEdge === knows,
+    );
+    const onOtherTypes = after.prompts.filter(
+      (prompt) => prompt.createEdge !== knows,
+    );
+    expect(onKnows.length > 0 && onOtherTypes.length > 0).toBe(true);
+    expect(onKnows.every((prompt) => prompt.focalRole === undefined)).toBe(
+      true,
+    );
+    // A prompt on another directed type keeps its focal role.
+    expect(onOtherTypes.every((prompt) => prompt.focalRole === 'target')).toBe(
+      true,
+    );
 
     store.dispatch(timelineActions.undo());
     expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(

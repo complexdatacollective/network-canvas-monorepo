@@ -10,6 +10,15 @@ import { testId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import OneToManyDyadCensusPromptsSection from '../OneToManyDyadCensusPromptsSection.tsx';
 
+/**
+ * The fixture's stage asks more than one prompt; these tests edit its first.
+ */
+const findFirstEditPrompt = async () => {
+  const [first] = await screen.findAllByRole('button', { name: 'Edit prompt' });
+  if (!first) throw new Error('the stage has no prompt to edit');
+  return first;
+};
+
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
@@ -107,9 +116,7 @@ describe('the questions a one-to-many dyad census asks', () => {
   it('orders the people by any attribute the node type has', async () => {
     const harness = renderStageEditor(openSection());
 
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await harness.user.click(
       await screen.findByRole('switch', { name: ASKED_ORDER }),
     );
@@ -133,9 +140,7 @@ describe('the questions a one-to-many dyad census asks', () => {
   it('saves the two orders a researcher wrote, and nothing else', async () => {
     const harness = renderStageEditor(openSection());
 
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await harness.user.click(
       await screen.findByRole('switch', { name: ASKED_ORDER }),
     );
@@ -206,9 +211,7 @@ describe('the questions a one-to-many dyad census asks', () => {
       sections: <OneToManyDyadCensusPromptsSection />,
     });
 
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await harness.user.click(
       await screen.findByRole('switch', { name: ASKED_ORDER }),
     );
@@ -257,9 +260,7 @@ describe('the questions a one-to-many dyad census asks', () => {
 describe('a one-to-many prompt whose connection type is no longer in the codebook', () => {
   it('refuses the save, and says so on the control', async () => {
     const harness = renderStageEditor(openSection());
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await screen.findByRole('radio', { name: 'knows' });
 
     harness.receiveCodebookUpdate({ edge: { [KNOWS]: null } });
@@ -283,9 +284,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
 
   it('offers the focal setting only for a directed type', async () => {
     const harness = renderStageEditor(openSection());
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await screen.findByRole('radio', { name: 'knows' });
     expect(screen.queryByRole('radiogroup', { name: DIRECTION })).toBeNull();
 
@@ -331,9 +330,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
         [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
       },
     });
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
     await harness.user.click(
       within(
         await screen.findByRole('radiogroup', { name: DIRECTION }),
@@ -374,9 +371,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     'saves the order of node types set in "$list"',
     async ({ list, key, other }) => {
       const harness = renderStageEditor(twoTypeStage({}));
-      await harness.user.click(
-        await screen.findByRole('button', { name: 'Edit prompt' }),
-      );
+      await harness.user.click(await findFirstEditPrompt());
 
       within(await screen.findByRole('list', { name: list }))
         .getByRole('button', { name: 'Reorder item 1 of 2' })
@@ -398,9 +393,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
 
   it('saves a bin rule for the second node type under that type', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
 
     await harness.user.click(
       screen.getByRole('switch', { name: 'Bin order for family member' }),
@@ -452,9 +445,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
         ],
       }),
     );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Edit prompt' }),
-    );
+    await harness.user.click(await findFirstEditPrompt());
 
     const familyOrder = await screen.findByRole('region', {
       name: 'Bucket order for family member',

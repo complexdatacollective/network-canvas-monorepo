@@ -661,7 +661,9 @@ describe('a preset’s lists with nothing in them', () => {
     // A preset being ADDED holds no reference of its own, so neither control
     // has a lost reference to report in place of a choice.
     harness.receiveCodebookUpdate({
-      edge: { [KNOWS]: null, [FAMILY_EDGE]: null },
+      edge: Object.fromEntries(
+        Object.keys(harness.hostCodebook().edge ?? {}).map((id) => [id, null]),
+      ),
       node: { [PERSON]: personWithoutHighlights(harness) },
     });
 

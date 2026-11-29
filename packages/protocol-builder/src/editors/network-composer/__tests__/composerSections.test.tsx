@@ -1610,7 +1610,7 @@ describe('what a network composer lets the participant build', () => {
       Object.values(harness.editorCodebook().edge ?? {}).map(
         ({ name }) => name,
       ),
-    ).toEqual(['family_edge', 'knows']);
+    ).toEqual(['family_edge', 'knows', 'asks_for_advice', 'lives_with']);
   });
 });
 

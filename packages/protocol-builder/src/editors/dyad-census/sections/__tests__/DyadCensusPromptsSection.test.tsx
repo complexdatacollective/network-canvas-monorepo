@@ -230,7 +230,7 @@ describe('creating a connection type from inside a prompt', () => {
       Object.values(harness.hostCodebook().edge ?? {})
         .map((definition) => definition.name)
         .toSorted(),
-    ).toEqual(['family_edge', 'knows']);
+    ).toEqual(['asks_for_advice', 'family_edge', 'knows', 'lives_with']);
   });
 });
 

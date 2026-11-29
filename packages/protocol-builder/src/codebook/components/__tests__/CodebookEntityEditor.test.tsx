@@ -1059,12 +1059,15 @@ describe('an edge type’s direction and allowed connections', () => {
       host,
       stageSection('one-to-many-dyad-census-1'),
     ).prompts;
-    expect(Array.isArray(prompts) && prompts.length > 0).toBe(true);
-    expect(
-      (Array.isArray(prompts) ? prompts : []).some(
-        (prompt: unknown) => isRecord(prompt) && 'focalRole' in prompt,
-      ),
-    ).toBe(false);
+    const list = (Array.isArray(prompts) ? prompts : []).filter(isRecord);
+    const onKnows = list.filter((prompt) => prompt.createEdge === KNOWS);
+    const onOtherTypes = list.filter((prompt) => prompt.createEdge !== KNOWS);
+    expect(onKnows.length > 0 && onOtherTypes.length > 0).toBe(true);
+    expect(onKnows.some((prompt) => 'focalRole' in prompt)).toBe(false);
+    // A prompt on another directed type keeps its focal role.
+    expect(onOtherTypes.every((prompt) => prompt.focalRole === 'target')).toBe(
+      true,
+    );
   });
 
   it('saves a change of direction and the rest of the edit in one write', async () => {

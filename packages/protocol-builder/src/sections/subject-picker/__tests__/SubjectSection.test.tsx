@@ -748,7 +748,12 @@ describe('naming a new type', () => {
     expect(
       await screen.findByText('A type named "Person" already exists.'),
     ).toBeInTheDocument();
-    expect(edgeTypeNames(harness)).toEqual(['family_edge', 'knows']);
+    expect(edgeTypeNames(harness)).toEqual([
+      'family_edge',
+      'knows',
+      'asks_for_advice',
+      'lives_with',
+    ]);
   });
 });
 

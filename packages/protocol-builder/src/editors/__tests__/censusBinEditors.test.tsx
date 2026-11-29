@@ -33,6 +33,15 @@ import { ordinalBinStageEditor } from '../ordinal-bin/OrdinalBinStageEditor.ts';
 import { tieStrengthCensusStageEditor } from '../tie-strength-census/TieStrengthCensusStageEditor.ts';
 
 /**
+ * The fixture's stage asks more than one prompt; these tests edit its first.
+ */
+const findFirstEditPrompt = async () => {
+  const [first] = await screen.findAllByRole('button', { name: 'Edit prompt' });
+  if (!first) throw new Error('the stage has no prompt to edit');
+  return first;
+};
+
+/**
  * Family 3a's editors — the three censuses, the two bins and the two name
  * generators that are not the form-based one — asked the four questions every
  * one of them owes its schema and its researcher.
@@ -857,9 +866,7 @@ describe('a prompt that uses every optional key its interface allows', () => {
       });
       if (codebook !== undefined) harness.receiveCodebookUpdate(codebook);
 
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Edit prompt' }),
-      );
+      await harness.user.click(await findFirstEditPrompt());
       await screen.findByRole('dialog');
       // Every optional group inside the dialog opens itself from the row it was
       // given and seeds its fields as it does. Reading before they have settled
@@ -1141,9 +1148,7 @@ describe('the group a census or bin prompt is written in', () => {
     async ({ stageId, editor, title, description, edgeGroup, edgeLabel }) => {
       const harness = renderStageEditor({ stageId, registry: editor });
 
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Edit prompt' }),
-      );
+      await harness.user.click(await findFirstEditPrompt());
       const dialogEl = await screen.findByRole('dialog');
       const dialog = within(dialogEl);
 

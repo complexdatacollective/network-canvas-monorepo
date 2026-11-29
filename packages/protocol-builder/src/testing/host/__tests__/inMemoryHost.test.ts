@@ -857,9 +857,18 @@ describe('the in-memory host', () => {
         { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
       ]);
       const prompts = subject.store.read(ONE_TO_MANY).document.prompts;
-      expect(Array.isArray(prompts) && prompts.length > 0).toBe(true);
-      for (const prompt of Array.isArray(prompts) ? prompts : []) {
+      const list = Array.isArray(prompts) ? prompts : [];
+      const onKnows = list.filter((prompt) => prompt.createEdge === KNOWS_TYPE);
+      const onOtherTypes = list.filter(
+        (prompt) => prompt.createEdge !== KNOWS_TYPE,
+      );
+      expect(onKnows.length > 0 && onOtherTypes.length > 0).toBe(true);
+      for (const prompt of onKnows) {
         expect(Object.hasOwn(prompt, 'focalRole')).toBe(false);
+      }
+      // A prompt on another directed type keeps its focal role.
+      for (const prompt of onOtherTypes) {
+        expect(prompt.focalRole).toBe('target');
       }
     });
 

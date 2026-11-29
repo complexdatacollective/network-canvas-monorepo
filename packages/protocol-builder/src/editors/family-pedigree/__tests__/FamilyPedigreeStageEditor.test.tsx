@@ -369,7 +369,7 @@ describe('the family pedigree stage editor', () => {
       relationships
         .getAllByRole('radio')
         .map((radio) => radio.getAttribute('aria-label') ?? radio.textContent),
-    ).toEqual(['family_edge', 'kin']);
+    ).toEqual(['family_edge', 'lives_with', 'kin']);
   });
 
   it('keeps a relationship type made from its picker undirected', async () => {
