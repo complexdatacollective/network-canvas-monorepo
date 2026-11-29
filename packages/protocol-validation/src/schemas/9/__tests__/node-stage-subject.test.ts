@@ -262,27 +262,34 @@ describe('node stage subjects', () => {
       vi.resetModules();
     });
 
-    it('accepts several types on that stage type alone', async () => {
-      const fixture = loadFixture();
-      const types = nodeTypeIds(fixture).slice(0, 2);
-      const stages = nodeSubjectStageIndexes(fixture);
-      for (const raised of Object.keys(STAGE_NODE_TYPE_CAPABILITY)) {
-        const issuesWhenRaised = await protocolSchemaRaising(raised);
-        for (const { index, type } of stages) {
-          const issues = issuesWhenRaised(withSubjectTypes(index, types));
-          const capped = expect.objectContaining({
-            path: `stages.${index}.subject.types`,
-          });
-          if (type === raised || nodeTypeCapabilityOf(type) === 'several') {
-            expect(issues, `${type} raised`).not.toContainEqual(capped);
-          } else {
-            expect(issues, `${type} while ${raised} is raised`).toContainEqual(
-              capped,
-            );
+    // Re-imports the protocol schema once for every stage type, which is slow
+    // on a loaded CI runner.
+    it(
+      'accepts several types on that stage type alone',
+      { timeout: 30_000 },
+      async () => {
+        const fixture = loadFixture();
+        const types = nodeTypeIds(fixture).slice(0, 2);
+        const stages = nodeSubjectStageIndexes(fixture);
+        for (const raised of Object.keys(STAGE_NODE_TYPE_CAPABILITY)) {
+          const issuesWhenRaised = await protocolSchemaRaising(raised);
+          for (const { index, type } of stages) {
+            const issues = issuesWhenRaised(withSubjectTypes(index, types));
+            const capped = expect.objectContaining({
+              path: `stages.${index}.subject.types`,
+            });
+            if (type === raised || nodeTypeCapabilityOf(type) === 'several') {
+              expect(issues, `${type} raised`).not.toContainEqual(capped);
+            } else {
+              expect(
+                issues,
+                `${type} while ${raised} is raised`,
+              ).toContainEqual(capped);
+            }
           }
         }
-      }
-    });
+      },
+    );
 
     it('rejects an unknown second type', async () => {
       const fixture = loadFixture();
