@@ -512,6 +512,7 @@ export {
   edgeTypeAllowsEndpoints,
   isDirectedEdgeType,
 } from './utils/edgeTypeRules.ts';
+export { findStagesWithoutEligibleWork } from './utils/edgeTypeStageWork.ts';
 export {
   getSingleStageNodeType,
   getStageNodeTypes,

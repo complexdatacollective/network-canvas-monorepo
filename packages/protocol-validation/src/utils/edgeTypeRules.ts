@@ -207,3 +207,20 @@ export const validateNetworkAgainstEndpointRules = (
   });
   return problems;
 };
+
+/**
+ * `rules` as an undirected edge type holds them: a rule naming the same two
+ * node types as an earlier one, in either order, is dropped, so the first of
+ * each pair is the one kept.
+ */
+export const collapseUndirectedEndpointRules = (
+  rules: readonly EndpointRule[],
+): EndpointRule[] => {
+  const seen = new Set<string>();
+  return rules.filter(({ sourceType, targetType }) => {
+    const key = [sourceType, targetType].toSorted().join('\u0000');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
