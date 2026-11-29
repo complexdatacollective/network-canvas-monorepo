@@ -193,7 +193,10 @@ type SortOrderProps = {
   rules: Array<{
     property: string;
     direction: string;
-    /** The node type a Sociogram's rule sorts. */
+    /**
+     * The node type that the rule sorts, on a Sociogram or a One-to-Many Dyad
+     * Census.
+     */
     type?: unknown;
   }>;
 };
@@ -202,21 +205,23 @@ const SortOrder = ({ rules }: SortOrderProps) => {
   const intl = useAppIntl();
   if (!rules) return null;
 
-  const result = rules.map(({ property, direction, type }) => {
+  // Two rules can sort the same property of the same node type, so the index
+  // keeps their keys apart.
+  const result = rules.map(({ property, direction, type }, index) => {
     const rule = intl.formatMessage(extraMessages.sortOrder, {
       property: renderProperty(property),
       direction: renderSmall,
       directionLabel: directionLabel(direction, intl),
     });
     return typeof type === 'string' ? (
-      <li key={`${type}-${property}`}>
+      <li key={`${index}-${type}-${property}`}>
         <span className="inline-flex items-center gap-2">
           <EntityBadge entity="node" type={type} tiny link />
           {rule}
         </span>
       </li>
     ) : (
-      <li key={property}>{rule}</li>
+      <li key={`${index}-${property}`}>{rule}</li>
     );
   });
   return <UnorderedList>{result}</UnorderedList>;

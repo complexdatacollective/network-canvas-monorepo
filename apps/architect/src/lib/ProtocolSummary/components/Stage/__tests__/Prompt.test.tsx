@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   testTypeId,
@@ -22,6 +22,29 @@ describe('Protocol Summary prompt sort order', () => {
     ]);
 
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('prints two rules that sort the same property without a key clash', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    try {
+      renderPrompt([
+        { property: 'name', direction: 'asc' },
+        { property: 'name', direction: 'desc' },
+      ]);
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(
+        consoleError.mock.calls.some((call) =>
+          call.some(
+            (part) => typeof part === 'string' && part.includes('same key'),
+          ),
+        ),
+      ).toBe(false);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it.each([
@@ -157,6 +180,44 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
       expect.stringContaining('Place'),
       expect.stringContaining('Person'),
     ]);
+  });
+});
+
+describe('Protocol Summary sort rules that repeat a node type and property', () => {
+  it('prints each rule without a key clash', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <SummaryContext.Provider
+            value={{ protocol, protocolName: protocol.name, index }}
+          >
+            <Prompt
+              text={{ en: 'Place everyone' }}
+              sortOrder={[
+                { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
+                { id: 's2', type: PERSON, property: CLOSE, direction: 'desc' },
+              ]}
+            />
+          </SummaryContext.Provider>
+        </QueryClientProvider>,
+      );
+
+      expect(
+        within(rowLabelled('Sort by property')).getAllByRole('listitem'),
+      ).toHaveLength(2);
+      expect(
+        consoleError.mock.calls.some((call) =>
+          call.some(
+            (part) => typeof part === 'string' && part.includes('same key'),
+          ),
+        ),
+      ).toBe(false);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });
 
