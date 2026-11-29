@@ -84,6 +84,13 @@ type Call = Readonly<{
   mayHold?: readonly ProtocolSectionId[];
   /** The section the caller has to hold for the call to be taken at all. */
   requires?: ProtocolSectionId;
+  /**
+   * The call reads, creates a section or changes only what is not a section,
+   * so no lock on an existing section can refuse it. Without this, a call that
+   * writes no existing section fails the enumeration rather than passing it
+   * with no rows.
+   */
+  touchesNoExistingSection?: true;
   prepare?: (host: InMemoryHost) => Promise<void>;
   run: (host: InMemoryHost) => Promise<unknown>;
 }>;
@@ -171,6 +178,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'AcquireLock',
     name: 'taking a lock',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('AcquireLock', {
         protocolId: host.protocolId,
@@ -190,6 +198,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ReleaseLock',
     name: 'giving a lock back',
+    touchesNoExistingSection: true,
     prepare: async (host) => {
       await host.adapter.rpcCall('AcquireLock', {
         protocolId: host.protocolId,
@@ -205,6 +214,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'GetSection',
     name: 'reading a section',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('GetSection', {
         protocolId: host.protocolId,
@@ -214,12 +224,14 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ListSections',
     name: 'listing the sections',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ListSections', { protocolId: host.protocolId }),
   },
   {
     procedure: 'WatchProtocol',
     name: 'watching the protocol',
+    touchesNoExistingSection: true,
     run: async (host) => {
       const controller = new AbortController();
       await host.adapter
@@ -302,6 +314,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating a node type',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('Create', {
         protocolId: host.protocolId,
@@ -318,6 +331,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating an edge type',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('Create', {
         protocolId: host.protocolId,
@@ -332,6 +346,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating a layout',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('Create', {
         protocolId: host.protocolId,
@@ -343,6 +358,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating the ego codebook',
+    touchesNoExistingSection: true,
     host: hostWithoutEgo,
     run: (host) =>
       host.adapter.rpcCall('Create', {
@@ -406,12 +422,14 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesList',
     name: 'listing resources',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesList', { protocolId: host.protocolId }),
   },
   {
     procedure: 'ResourcesStage',
     name: 'staging a resource',
+    touchesNoExistingSection: true,
     run: async (host) => {
       await stagePortrait(host);
     },
@@ -419,6 +437,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesDiscard',
     name: 'discarding a staged resource',
+    touchesNoExistingSection: true,
     prepare: async (host) => {
       await stagePortrait(host);
     },
@@ -431,6 +450,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesInspect',
     name: 'inspecting a resource',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesInspect', {
         protocolId: host.protocolId,
@@ -441,6 +461,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesPreview',
     name: 'previewing a resource',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesPreview', {
         protocolId: host.protocolId,
@@ -475,6 +496,37 @@ describe('every write, against every lock on every section it touches', () => {
   }
 });
 
+describe('the sections a call touches', () => {
+  const callNamed = (name: string): Call => {
+    const call = CALLS.find((candidate) => candidate.name === name);
+    if (!call) throw new Error(`No call named ${name}`);
+    return call;
+  };
+
+  it('refuses a call that writes no existing section without saying so', async () => {
+    const { touchesNoExistingSection: _declared, ...creating } =
+      callNamed('creating a layout');
+    await expect(touchedSections(creating)).rejects.toThrow(
+      'creating a layout wrote no existing section',
+    );
+  });
+
+  it('refuses a call that says it writes no existing section and writes one', async () => {
+    await expect(
+      touchedSections({
+        ...callNamed('deleting a layout'),
+        touchesNoExistingSection: true,
+      }),
+    ).rejects.toThrow(`deleting a layout wrote ${SEATING}`);
+  });
+
+  it('reads the section a write changes', async () => {
+    expect(await touchedSections(callNamed('deleting a layout'))).toEqual([
+      SEATING,
+    ]);
+  });
+});
+
 /**
  * The sections a call writes, read off the protocol rather than declared: it is
  * made once with every lock it is entitled to, and the sections whose revision
@@ -493,7 +545,16 @@ async function touchedSections(call: Call): Promise<ProtocolSectionId[]> {
     });
   }
   const after = snapshot(host);
-  return [...before.keys()].filter((id) => before.get(id) !== after.get(id));
+  const touched = [...before.keys()].filter(
+    (id) => before.get(id) !== after.get(id),
+  );
+  if (touched.length === 0 && call.touchesNoExistingSection !== true) {
+    throw new Error(`${call.name} wrote no existing section`);
+  }
+  if (touched.length > 0 && call.touchesNoExistingSection === true) {
+    throw new Error(`${call.name} wrote ${touched.join(', ')}`);
+  }
+  return touched;
 }
 
 /** One row: the call made with `section` in `held`, and what came of it. */
