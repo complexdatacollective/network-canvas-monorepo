@@ -336,6 +336,11 @@ the worktree.
 
 - **NO `any` types** - explicitly forbidden, always use proper TypeScript typing
 - **No barrel files** - avoid index.js/ts except in exceptional circumstances
+- **Edge type fields**: read an edge type's `directed` and `endpointRules`
+  only through the helpers in
+  `packages/protocol-validation/src/utils/edgeTypeRules.ts`. The permanent
+  guard `scripts/invariants/edge-type-field-readers.test.mjs` fails on any
+  other read; see "Reading edge types" in `packages/protocol-validation/README.md`.
 - **Workspace dependencies**: Use `workspace:^` for internal `@codaco/*`
   dependencies used by multiple packages, or tooling dependencies. Use regular
   versioning for app-specific dependencies. Prefer `workspace:^` over
