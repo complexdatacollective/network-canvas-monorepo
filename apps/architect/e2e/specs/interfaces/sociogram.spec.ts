@@ -18,6 +18,30 @@ const BACKGROUND_IMAGE = path.resolve(
   '../../fixtures/files/background-image.svg',
 );
 
+const typeIdNamed = (
+  protocol: ReturnType<typeof loadAllInterfacesFixture>['protocol'],
+  entity: 'node' | 'edge',
+  name: string,
+): string => {
+  const found = Object.entries(protocol.codebook[entity] ?? {}).find(
+    ([, definition]) => definition.name === name,
+  );
+  if (!found) throw new Error(`all-interfaces fixture has no ${name} type`);
+  return found[0];
+};
+
+const nodeVariableIdNamed = (
+  protocol: ReturnType<typeof loadAllInterfacesFixture>['protocol'],
+  type: string,
+  name: string,
+): string => {
+  const found = Object.entries(
+    protocol.codebook.node?.[type]?.variables ?? {},
+  ).find(([, variable]) => variable.name === name);
+  if (!found) throw new Error(`the fixture's node type has no ${name}`);
+  return found[0];
+};
+
 // A stage being ADDED arrives with a name already proposed for it, so it holds
 // something the protocol does not from its first frame and may be saved
 // straight away. Opening one that already exists is the case that must report
@@ -167,13 +191,6 @@ test('shows two node types the protocol already has', async ({
   seed,
 }) => {
   const { protocol, assets } = loadAllInterfacesFixture();
-  const typeIdNamed = (name: string): string => {
-    const found = Object.entries(protocol.codebook.node ?? {}).find(
-      ([, definition]) => definition.name === name,
-    );
-    if (!found) throw new Error(`all-interfaces fixture has no ${name} type`);
-    return found[0];
-  };
   await seed(protocol, { assets });
   await gotoProtocol(architectPage);
 
@@ -205,6 +222,105 @@ test('shows two node types the protocol already has', async ({
   if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
   expect(stage.subject).toEqual({
     entity: 'node',
-    types: [typeIdNamed('person'), typeIdNamed('family member')],
+    types: [
+      typeIdNamed(protocol, 'node', 'person'),
+      typeIdNamed(protocol, 'node', 'family member'),
+    ],
   });
+});
+
+// On a stage that shows two node types, a highlight task has one Boolean
+// attribute picker for each type, and the saved prompt has one highlight
+// entry per type, each naming its own type's attribute.
+test('saves a highlight task with an attribute for each node type', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const person = typeIdNamed(protocol, 'node', 'person');
+  const familyMember = typeIdNamed(protocol, 'node', 'family member');
+  await seed(protocol, { assets });
+  await gotoProtocol(architectPage);
+
+  const editor = new StageEditor(architectPage);
+  await editor.createNew('Sociogram');
+  await editor.setStageName('Highlight people and family');
+  await selectOrCreateNodeType(architectPage, 'person');
+  await selectOrCreateNodeType(architectPage, 'family member');
+  await chooseStageLayout(editor, 'layout');
+  await addSociogramPrompt(editor, { text: 'Place them' });
+  await addSociogramPrompt(editor, {
+    text: 'Who stands out?',
+    task: {
+      kind: 'highlight',
+      variableNames: ['highlighted', 'hasConditionX'],
+    },
+  });
+  await editor.expectNoIssues();
+  await editor.save();
+
+  const stage = await readStageJson(architectPage, 0, (candidate) =>
+    JSON.stringify(candidate.label).includes('Highlight people and family'),
+  );
+  if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
+  const highlightPrompt = stage.prompts[1];
+  if (highlightPrompt?.task !== 'highlight') {
+    throw new Error('the second prompt is not a highlight task');
+  }
+  expect(
+    highlightPrompt.highlight.map(({ type, variable }) => ({ type, variable })),
+  ).toEqual([
+    {
+      type: person,
+      variable: nodeVariableIdNamed(protocol, person, 'highlighted'),
+    },
+    {
+      type: familyMember,
+      variable: nodeVariableIdNamed(protocol, familyMember, 'hasConditionX'),
+    },
+  ]);
+  expect(await stageSnapshotJson(stage)).toMatchSnapshot(
+    'sociogram-highlight-stage.json',
+  );
+});
+
+// A connect task on a directed edge type saves the type it creates, and the
+// type is displayed too.
+test('saves a connect task on a directed edge type', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const knows = typeIdNamed(protocol, 'edge', 'knows');
+  const knowsDefinition = protocol.codebook.edge?.[knows];
+  if (!knowsDefinition) throw new Error('the fixture has no knows edge type');
+  knowsDefinition.directed = true;
+  await seed(protocol, { assets });
+  await gotoProtocol(architectPage);
+
+  const editor = new StageEditor(architectPage);
+  await editor.createNew('Sociogram');
+  await editor.setStageName('Who knows whom');
+  await selectOrCreateNodeType(architectPage, 'person');
+  await chooseStageLayout(editor, 'layout');
+  await addSociogramPrompt(editor, { text: 'Place them' });
+  await addSociogramPrompt(editor, {
+    text: 'Who knows whom?',
+    task: { kind: 'connect', edgeName: 'knows' },
+  });
+  await editor.expectNoIssues();
+  await editor.save();
+
+  const stage = await readStageJson(architectPage, 0, (candidate) =>
+    JSON.stringify(candidate.label).includes('Who knows whom'),
+  );
+  if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
+  const connectPrompt = stage.prompts[1];
+  if (connectPrompt?.task !== 'connect') {
+    throw new Error('the second prompt is not a connect task');
+  }
+  expect(connectPrompt.edges).toEqual({ create: knows, display: [knows] });
+  expect(await stageSnapshotJson(stage)).toMatchSnapshot(
+    'sociogram-connect-stage.json',
+  );
 });

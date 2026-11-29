@@ -1,0 +1,44 @@
+{
+  "background": {
+    "concentricCircles": 4,
+    "skewedTowardCenter": false
+  },
+  "id": "id-1",
+  "label": {
+    "en-US": "Highlight people and family"
+  },
+  "layout": "id-2",
+  "prompts": [
+    {
+      "id": "id-3",
+      "task": "layout",
+      "text": {
+        "en-US": "Place them"
+      }
+    },
+    {
+      "highlight": [
+        {
+          "id": "id-4",
+          "type": "id-5",
+          "variable": "id-6"
+        },
+        {
+          "id": "id-7",
+          "type": "id-8",
+          "variable": "id-9"
+        }
+      ],
+      "id": "id-10",
+      "task": "highlight",
+      "text": {
+        "en-US": "Who stands out?"
+      }
+    }
+  ],
+  "subject": {
+    "entity": "node",
+    "types": ["id-5", "id-8"]
+  },
+  "type": "Sociogram"
+}

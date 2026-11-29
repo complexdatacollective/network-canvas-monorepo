@@ -5,15 +5,24 @@ import { chooseOrCreateAttribute } from './variables.js';
 // One sociogram prompt, as `@codaco/protocol-builder`'s `SociogramPromptFields`
 // renders it inside the shared prompt row dialog ("Create prompt", submitted
 // with "Add"). The layout is not a prompt setting: the stage's own "Layout"
-// section chooses it once for every prompt (`chooseStageLayout`). Three
-// groups:
+// section chooses it once for every prompt (`chooseStageLayout`). Four
+// sections:
 // - "Participant prompt" holds the rich-text field "Prompt text" (`text`).
 // - "Task" holds one choice, "Task type" (`task`), between "Position nodes"
 //   (the default), "Highlight nodes" and "Connect nodes". Choosing "Connect
 //   nodes" reveals the edge-type radiogroup "Created edge type"
-//   (`edges.create`); choosing "Highlight nodes" reveals the picker "Boolean
-//   attribute" (`highlightVariable`), whose create row makes a `boolean`
-//   attribute the same way. The saved prompt keeps only its own task's fields.
+//   (`edges.create`), which offers only edge types whose allowed connections
+//   permit a pair of the stage's node types. Choosing "Highlight nodes"
+//   reveals one Boolean attribute picker for each node type the stage shows:
+//   `highlightVariable` for the first type, `highlightVariable2` for the
+//   second and so on (`highlightFieldName` in `SociogramPromptFields`). On a
+//   stage with one type the picker is required; with several, each is
+//   optional and a type left empty is not highlighted. Each picker's create
+//   row makes a `boolean` attribute of its own type. The saved prompt keeps
+//   only its own task's fields.
+// - "Unplaced nodes" holds the sort rules for each node type and, on a stage
+//   with several node types, the "Order of node types" field
+//   (`nodeTypeOrder`). This page object leaves both at their defaults.
 // - "Displayed edges" holds the tick list "Edge types"
 //   (`edges.display`). Choosing a connection type to CREATE here ticks that
 //   type and locks its box, so a displayed-edges list that names it is
@@ -23,9 +32,21 @@ export type SociogramPromptSpec = {
   /** Left out, the prompt keeps the default task: positioning nodes. */
   task?:
     | { kind: 'connect'; edgeName: string; createNewEdgeType?: boolean }
-    | { kind: 'highlight'; variableName: string };
+    | {
+        kind: 'highlight';
+        /**
+         * The Boolean attribute to highlight for each node type the stage
+         * shows, in the stage's order of types. `undefined` leaves that type
+         * out of the task, which only a stage with several types allows.
+         */
+        variableNames: readonly (string | undefined)[];
+      };
   displayEdges?: string[];
 };
+
+/** Mirrors `highlightFieldName` in `SociogramPromptFields`. */
+const highlightFieldName = (index: number): string =>
+  index === 0 ? 'highlightVariable' : `highlightVariable${index + 1}`;
 
 export async function addSociogramPrompt(
   editor: StageEditor,
@@ -63,11 +84,14 @@ export async function addSociogramPrompt(
         await taskType
           .getByRole('option', { name: /^Highlight nodes/ })
           .click();
-        // Boolean, so this create row writes the attribute too.
-        await chooseOrCreateAttribute(
-          editor.field('highlightVariable'),
-          task.variableName,
-        );
+        for (const [index, variableName] of task.variableNames.entries()) {
+          if (variableName === undefined) continue;
+          // Boolean, so this create row writes the attribute too.
+          await chooseOrCreateAttribute(
+            editor.field(highlightFieldName(index)),
+            variableName,
+          );
+        }
       }
     }
 
