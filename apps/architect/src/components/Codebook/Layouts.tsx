@@ -192,8 +192,11 @@ const LayoutEntry = ({ layout, focusAfterDelete }: LayoutEntryProps) => {
               {layout.nodeTypes.map(({ id, name }) => (
                 <li key={id}>
                   <Link href={codebookHref({ entity: 'node', type: id })}>
-                    <Badge className={badgeClass}>
-                      <bdi>{name}</bdi>
+                    <Badge
+                      dir="auto"
+                      className={`${badgeClass} text-match-parent`}
+                    >
+                      {name}
                     </Badge>
                   </Link>
                 </li>

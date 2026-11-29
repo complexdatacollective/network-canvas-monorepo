@@ -441,7 +441,11 @@ function ComposerNodeEntryPreview({ item }: RowPreviewProps) {
           {label.text}
         </span>
       )}
-      <Badge tone={definition ? 'neutral' : 'warning'}>
+      <Badge
+        tone={definition ? 'neutral' : 'warning'}
+        dir="auto"
+        className="text-match-parent"
+      >
         {definition?.name ??
           intl.formatMessage(messages.nodeEntryMissingType, {
             nodeTypeId: type,

@@ -333,8 +333,11 @@ const EntityType = ({
                 <ul className="flex flex-wrap items-center gap-1">
                   {layouts.map(({ id, layoutName, listed }) => {
                     const badge = (
-                      <Badge className="max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]">
-                        <bdi>{layoutName}</bdi>
+                      <Badge
+                        dir="auto"
+                        className="text-match-parent max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]"
+                      >
+                        {layoutName}
                       </Badge>
                     );
                     return (
