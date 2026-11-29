@@ -415,8 +415,8 @@ const edgeTypeNamingNodeTypeInRule = (
     ({ entity: hitEntity, path }) =>
       hitEntity === 'node' &&
       path[0] === 'codebook' &&
-      path[1] === 'edge' &&
-      path[3] === 'endpointRules',
+      // An edge type names a node type only in its allowed connections.
+      path[1] === 'edge',
   );
   const edgeTypeId = hit?.path[2];
   if (typeof edgeTypeId !== 'string') return undefined;

@@ -198,7 +198,8 @@ export const getUsageAsStageMeta = (
         continue;
       }
 
-      if (path[1] === 'edge' && withinDefinition[0] === 'endpointRules') {
+      // An edge type names a node type only in its allowed connections.
+      if (path[1] === 'edge') {
         const edgeTypeId = path[2];
         const edgeTypeName =
           typeof edgeTypeId === 'string'
