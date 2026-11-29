@@ -913,6 +913,21 @@ const renderEdgeTypeEditor = (
 const editorDialog = () =>
   screen.findByRole('dialog', { name: 'Edit this edge type' });
 
+/**
+ * The intent the confirmation was opened with, read from the accent its
+ * popup takes and the button it focuses: a warning focuses Cancel, so the
+ * change it warns about takes a deliberate choice.
+ */
+const confirmationIntent = (confirmation: HTMLElement) => {
+  const accents = ['warning', 'destructive'].filter((accent) =>
+    confirmation.className.includes(`[--primary:var(--${accent})]`),
+  );
+  const focused = within(confirmation)
+    .getAllByRole('button')
+    .find((button) => button === document.activeElement);
+  return { accents, focused: focused?.textContent };
+};
+
 /** The stages listed by the confirmation for switching the direction. */
 const confirmedStages = async (directed: boolean) => {
   const confirmation = await screen.findByRole('dialog', {
@@ -1046,6 +1061,14 @@ describe('an edge type’s direction and allowed connections', () => {
     expect(stages).toContain(
       'One to Many Dyad Census: edges will have no direction, and the focal role set on its prompts will be removed.',
     );
+    // Making a type undirected removes what a direction gave meaning to, so
+    // the confirmation is a warning.
+    await waitFor(() =>
+      expect(confirmationIntent(confirmation)).toEqual({
+        accents: ['warning'],
+        focused: 'Cancel',
+      }),
+    );
     await user.click(
       within(confirmation).getByRole('button', { name: 'Make undirected' }),
     );
@@ -1089,9 +1112,10 @@ describe('an edge type’s direction and allowed connections', () => {
     // Making a type directed removes nothing, so the confirmation is not a
     // warning, and its own action is the one focused.
     await waitFor(() =>
-      expect(
-        within(confirmation).getByRole('button', { name: 'Make directed' }),
-      ).toHaveFocus(),
+      expect(confirmationIntent(confirmation)).toEqual({
+        accents: [],
+        focused: 'Make directed',
+      }),
     );
     await user.click(
       within(confirmation).getByRole('button', { name: 'Make directed' }),
