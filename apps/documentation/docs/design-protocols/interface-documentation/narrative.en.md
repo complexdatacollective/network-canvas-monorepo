@@ -19,12 +19,12 @@ Because it collects nothing, the Narrative is built for qualitative work. It map
 
 Everything you configure on the Narrative lives in one or more **presets**. A preset is a saved view of the network that combines up to four ingredients:
 
-| Ingredient                | What it does                                                                                                                                                                                  |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layout** (required)     | The layout whose positions place the nodes. Only alters that already have a position in this layout appear, so choose one that an earlier stage filled in, such as the layout of a Sociogram. |
-| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.           |
-| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                             |
-| **Attributes** (optional) | One or more boolean variables. Nodes whose value is true are highlighted while the preset is active.                                                                                          |
+| Ingredient                | What it does                                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layout** (required)     | The layout whose positions place the nodes. Only alters that already have a position in this layout appear, so choose one that an earlier stage filled in, such as the layout of a Sociogram.                                          |
+| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.                                                    |
+| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                                                                      |
+| **Highlights** (optional) | One or more highlights. Each highlight uses a boolean variable, or in a schema 9 protocol one boolean variable for each node type that it applies to. While a highlight is switched on, the nodes whose value is true are highlighted. |
 
 <AppOnly app="current">
 
@@ -32,7 +32,7 @@ In a schema 9 protocol, a preset's layout is a [layout](/en/design-protocols/key
 
 </AppOnly>
 
-Each preset has a label that identifies it in the interface. During the interview, a floating preset switcher lets the researcher or participant step between presets and toggle the groups, links, and highlighted attributes on and off. Where a preset lists several highlight attributes, they choose which one to show at a time, from a list that shows the label you gave each attribute. The edge types a preset draws are listed by the labels you gave them too. Nothing done here is written back to the data — the Narrative only ever reads.
+Each preset has a label that identifies it in the interface. During the interview, a floating preset switcher lets the researcher or participant step between presets and toggle the groups, links, and highlights on and off. Where a preset has several highlights, the researcher or participant chooses which one to show at a time, from a list that shows the label you gave each highlight. The edge types a preset draws are listed by the labels you gave them too. Nothing done here is written back to the data — the Narrative only ever reads.
 
 <AppOnly app="current">
 
