@@ -24,6 +24,7 @@ import {
   type RefusalMessage,
 } from '~/utils/protocolLockMessages';
 import { validateAsset } from '~/utils/protocols/assetTools';
+import { EndpointRuleAssetError } from '~/utils/protocols/endpointRuleAssetError';
 import { getSupportedAssetType } from '~/utils/protocols/importAsset';
 import { RosterCharacterError } from '~/utils/protocols/rosterCharacterError';
 
@@ -165,6 +166,23 @@ const getImportAssetErrorInfo = (
     };
   }
 
+  if (error instanceof EndpointRuleAssetError) {
+    const localizedMessage: LocalizedText = {
+      message: errorMessages.edgeRules,
+      values: { count: error.edges.length, first: error.edges[0] ?? 0 },
+    };
+    return {
+      filename,
+      code: error.code,
+      message: getArchitectIntl().formatMessage(
+        localizedMessage.message,
+        localizedMessage.values,
+      ),
+      localizedMessage,
+      detail: error.message,
+    };
+  }
+
   const codedError: (Error & { code?: unknown }) | null =
     error instanceof Error ? error : null;
   const rawCode = codedError?.code;
@@ -231,7 +249,7 @@ export type AssetImport = {
 export const importAssetAsync = createAsyncThunk<
   ImportAssetCompletePayload,
   AssetImport,
-  { state: Pick<RootState, 'app'> }
+  { state: Pick<RootState, 'app'> & Partial<Pick<RootState, 'activeProtocol'>> }
 >(
   'assetManifest/importAssetAsync',
   async (
@@ -289,7 +307,10 @@ export const importAssetAsync = createAsyncThunk<
 
     try {
       // Validate asset
-      const validationResult = await validateAsset(file);
+      const validationResult = await validateAsset(
+        file,
+        getState().activeProtocol?.present?.codebook ?? {},
+      );
 
       // Ask again now the await has resolved, while the durable write is still
       // the only thing left to await: this is the last point at which refusing
@@ -503,6 +524,13 @@ const errorMessages = defineMessages({
       'Some column headers in this file can’t be used as attribute names. A header can’t be empty, can’t start or end with a space, and can’t contain tabs, line breaks or other control characters. Fix the headers, then import the file again.',
     description:
       'Error shown when a network file (CSV or JSON) is added as a resource and one of its attribute names, taken from the column headers, is not allowed. Any script, spaces and punctuation are allowed inside a name.',
+  },
+  edgeRules: {
+    id: 'architect.resourceImport.edgeRules',
+    defaultMessage:
+      '{count, plural, one {Edge {first} in this network file is not allowed by the codebook.} other {# edges in this network file are not allowed by the codebook, starting with edge {first}.}} An edge must connect two different nodes, must be listed only once, and must connect node types that its edge type allows.',
+    description:
+      'Error shown to the researcher in Architect when they add a JSON network file as a resource and some of its edges break the edge type rules in the codebook. count is the number of such edges. first is the position of the first such edge in the file, counting from 1.',
   },
   duplicateColumns: {
     id: 'architect.resourceImport.duplicateColumns',

@@ -3415,6 +3415,10 @@
     "defaultMessage": "Two column headers in this file are the same name written in two different ways, such as an accented letter typed as one character in one and as two in the other. Rename or remove one of them, then import the file again.",
     "description": "Error shown when a network file (CSV or JSON) is added as a resource and two of its column headers look identical but are stored differently: the same accented letter is typed as a single character in one header and as a plain letter followed by a separate accent mark in the other. Network Canvas would treat them as one attribute and lose one column’s values. Headers that differ only in capital letters are not affected."
   },
+  "architect.resourceImport.edgeRules": {
+    "defaultMessage": "{count, plural, one {Edge {first} in this network file is not allowed by the codebook.} other {# edges in this network file are not allowed by the codebook, starting with edge {first}.}} An edge must connect two different nodes, must be listed only once, and must connect node types that its edge type allows.",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and some of its edges break the edge type rules in the codebook. count is the number of such edges. first is the position of the first such edge in the file, counting from 1."
+  },
   "architect.resourceImport.empty": {
     "defaultMessage": "This network file doesn't contain any nodes or edges.",
     "description": "Error shown when a network file (CSV or JSON) added as a resource contains no nodes or edges."
