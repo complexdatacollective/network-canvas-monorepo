@@ -51,12 +51,6 @@ const messages = defineMessages({
     description:
       'Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol.',
   },
-  remove: {
-    id: 'protocolBuilder.allowedConnections.remove',
-    defaultMessage: 'Remove connection {number}',
-    description:
-      'Accessible name of the button that removes one row of the Allowed connections list in the edge type editor, read by the researcher who designs the protocol through a screen reader. number is the position of the row in the list, counted from 1.',
-  },
   none: {
     id: 'protocolBuilder.allowedConnections.none',
     defaultMessage:
@@ -229,9 +223,8 @@ export default function AllowedConnectionsField({
                     variant="text"
                     className="shrink-0"
                     disabled={locked}
-                    aria-label={intl.formatMessage(messages.remove, {
-                      number: index + 1,
-                    })}
+                    aria-label={`Remove connection ${index + 1}`}
+                    lang="en"
                     onClick={() => {
                       setKeys(keys.filter((_key, at) => at !== index));
                       onChange?.(rows.filter((_row, at) => at !== index));
