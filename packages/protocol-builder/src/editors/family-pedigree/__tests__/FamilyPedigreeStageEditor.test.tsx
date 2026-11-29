@@ -44,6 +44,7 @@ import {
 import {
   testId,
   testOptionId,
+  testTypeId,
   testVariableId,
 } from '../../../testing/testId.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
@@ -82,6 +83,7 @@ vi.mock('@codaco/protocol-validation', async (importActual) => {
 
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const KNOWS = fixtureTypeId('edge', 'knows');
 const familyMemberVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'family member' }, name);
 const familyEdgeVariable = (name: string) =>
@@ -333,6 +335,41 @@ describe('the family pedigree stage editor', () => {
     expect(familyPedigreeStage.safeParse(request?.stageDocument).success).toBe(
       true,
     );
+  });
+
+  it('offers only undirected relationship types that may join two people of the stage’s type', async () => {
+    const harness = openNewStage();
+    const PERSON = fixtureTypeId('node', 'person');
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: { ...harness.hostCodebook().edge?.[KNOWS], directed: true },
+        [testTypeId('colleague-edge')]: {
+          name: 'colleague',
+          color: 'edge-color-seq-2',
+          endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+        },
+        [testTypeId('kin-edge')]: {
+          name: 'kin',
+          color: 'edge-color-seq-3',
+          endpointRules: [
+            { sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER },
+          ],
+        },
+      },
+    });
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'family member' }),
+    );
+
+    const relationships = within(
+      screen.getByRole('radiogroup', { name: /Relationship edge type/ }),
+    );
+    expect(
+      relationships
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('aria-label') ?? radio.textContent),
+    ).toEqual(['family_edge', 'kin']);
   });
 
   it('refuses a stage with no prompt', async () => {

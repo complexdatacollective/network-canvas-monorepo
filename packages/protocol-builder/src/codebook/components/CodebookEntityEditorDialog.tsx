@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -12,8 +12,10 @@ import {
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
+import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
@@ -22,6 +24,8 @@ import {
   pedigreeUsesEdgeType,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
+  stagesWithDraft,
+  type StageUsingEdgeType,
 } from '../edgeTypeStages.ts';
 import {
   type CodebookEntityDraft,
@@ -172,6 +176,7 @@ function EntityEditorDialog({
   const writeSection = useCodebookSectionWrite();
   const setDirection = useSetEdgeTypeDirection();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
+  const stageEdit = useContext(StageEditorFormContext);
   const { entity, typeId, mode } = session;
   const subject = useMemo(
     () => ({ entity, type: typeId }) as const,
@@ -224,60 +229,85 @@ function EntityEditorDialog({
 
   const nameStage = (stage: Readonly<{ label: unknown }>) =>
     localize(stage.label).text;
-  const edgeType: EdgeTypeEditing | undefined = useMemo(() => {
+  /*
+    Inside a stage edit, the stage under edit is judged as the researcher has
+    it now rather than as the protocol last stored it.
+  */
+  const judgedStages = () =>
+    stageEdit === null
+      ? orderedStages
+      : stagesWithDraft(
+          orderedStages,
+          stageEdit.identity.id,
+          stageDocument(stageEdit.identity, stageEdit.liveDraft()),
+        );
+  const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(
       ([id, definition]) => ({ id, name: definition.name }),
     );
     if (mode === 'create') return { nodeTypes, stagesUsing: [] };
+    const stages = judgedStages();
     const stagesUsing = stagesUsingEdgeType(
-      orderedStages,
+      stages,
       codebook,
       typeId,
-      (stage) => localize(stage.label).text,
+      nameStage,
     );
-    const directionLocked = pedigreeUsesEdgeType(orderedStages, typeId)
-      ? 'pedigree'
-      : partOfStageEdit && stagesUsing.length > 0
-        ? 'stageEdit'
-        : undefined;
+    const directionLocked =
+      // Only a directed type can be refused: making it undirected is what a
+      // pedigree drawing it needs.
+      pedigreeUsesEdgeType(stages, typeId) &&
+      (editedDocument === undefined || !isDirectedDraft(editedDocument))
+        ? 'pedigree'
+        : partOfStageEdit && stageEditChangesOtherWork(stagesUsing)
+          ? 'stageEdit'
+          : undefined;
     return {
       nodeTypes,
       stagesUsing,
       ...(directionLocked === undefined ? {} : { directionLocked }),
     };
-  }, [
-    codebook,
-    entity,
-    localize,
-    mode,
-    orderedStages,
-    partOfStageEdit,
-    typeId,
-  ]);
+  })();
+
+  /*
+    A stage edit writes no other stage, so it cannot change the direction of
+    a type another stage uses. Nor can it take the focal roles off the stage's
+    own prompts: those are the prompts' editors' to change.
+  */
+  function stageEditChangesOtherWork(
+    stagesUsing: readonly StageUsingEdgeType[],
+  ): boolean {
+    const underEdit = stageEdit?.identity.id;
+    return stagesUsing.some(
+      (stage) => stage.id !== underEdit || stage.losesFocalRoles,
+    );
+  }
 
   /*
     An edge type's change is judged against the stages before it is written:
     connections that leave a stage with no pair to connect are refused, naming
     the stages. A change of direction is the host's refactor, which rewrites
-    the stages it changes, before the rest of the type is written over it.
+    the stages it changes and writes the rest of the type in the same change.
   */
   const writeEdgeType = async (
     document: SectionDoc,
     promote: ResourcePromotion | undefined,
   ): Promise<CodebookWriteOutcome> => {
-    const withoutWork = stagesLeftWithoutWork(
-      orderedStages,
-      codebook,
-      typeId,
-      document,
-      nameStage,
-    );
-    if (withoutWork.length > 0) {
-      return refusedWrite({
-        kind: 'endpointRulesLeaveStageWithoutWork',
-        stages: withoutWork,
-      });
+    if (editedDocument !== undefined) {
+      const withoutWork = stagesLeftWithoutWork(
+        judgedStages(),
+        codebook,
+        typeId,
+        { stored: editedDocument, document },
+        nameStage,
+      );
+      if (withoutWork.length > 0) {
+        return refusedWrite({
+          kind: 'endpointRulesLeaveStageWithoutWork',
+          stages: withoutWork,
+        });
+      }
     }
     const directed = isDirectedDraft(document);
     if (
@@ -285,8 +315,8 @@ function EntityEditorDialog({
       directed !== isDirectedDraft(editedDocument) &&
       !partOfStageEdit
     ) {
-      const switched = await setDirection({ edgeTypeId: typeId, directed });
-      if (switched.status === 'refused') return switched;
+      // An edge type carries no files, so there is nothing to promote.
+      return setDirection({ edgeTypeId: typeId, directed, document });
     }
     return writeSection(
       subject,

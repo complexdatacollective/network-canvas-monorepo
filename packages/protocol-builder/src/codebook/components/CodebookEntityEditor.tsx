@@ -31,6 +31,7 @@ import { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type Codebook,
   EdgeColorSequence,
@@ -320,102 +321,102 @@ const codebookEntityMessages = defineMessages({
     id: 'protocolBuilder.codebookEntity.connectionsSectionTitle',
     defaultMessage: 'Direction and connections',
     description:
-      'Heading of the group of the edge type editor that sets whether edges of the type have a direction and which node types they may connect.',
+      'Heading of the group of the edge type editor, read by the researcher who designs the protocol, that sets whether edges of the type have a direction and which node types they may connect.',
   },
   directedLabel: {
     id: 'protocolBuilder.codebookEntity.directedLabel',
     defaultMessage: 'Directed',
     description:
-      'Label of the switch in the edge type editor that makes edges of the type go from one node to another, rather than simply join two nodes.',
+      'Label of the switch in the edge type editor, read by the researcher who designs the protocol, that makes edges of the type go from one node to another, rather than simply join two nodes.',
   },
   directedHint: {
     id: 'protocolBuilder.codebookEntity.directedHint',
     defaultMessage:
       'Switch this on when an edge goes from one node to the other, for example "gives advice to". Leave it off when an edge simply joins two nodes, for example "knows".',
     description:
-      'Guidance under the Directed switch of the edge type editor. The quoted examples are sample relationships: translate them into natural phrases in your language.',
+      'Guidance under the Directed switch of the edge type editor, read by the researcher who designs the protocol. The quoted examples are sample relationships: translate them into natural phrases in your language.',
   },
   directionLockedByPedigree: {
     id: 'protocolBuilder.codebookEntity.directionLockedByPedigree',
     defaultMessage:
       'A Family Pedigree stage uses this edge type, so it must stay undirected.',
     description:
-      'Shown under the disabled Directed switch of the edge type editor when a Family Pedigree stage uses the edge type. Family Pedigree is the name of a kind of interview stage that draws a family tree.',
+      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree.',
   },
   directionLockedInStageEdit: {
     id: 'protocolBuilder.codebookEntity.directionLockedInStageEdit',
     defaultMessage:
-      'Stages use this edge type, so its direction can only be changed from the codebook, not while a stage is being edited.',
+      'While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.',
     description:
-      'Shown under the disabled Directed switch of the edge type editor when it was opened from inside a stage editor and other stages use the edge type. The codebook is the part of the protocol that defines node and edge types.',
+      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when the editor was opened from inside a stage editor and changing the direction would change other stages that use the edge type, or would remove the focal role that the prompts of the stage being edited set for it. The codebook is the part of the protocol that defines node and edge types. A focal role says which end of each edge the node of a prompt is.',
   },
   connectionsLabel: {
     id: 'protocolBuilder.codebookEntity.connectionsLabel',
     defaultMessage: 'Allowed connections',
     description:
-      'Label of the list in the edge type editor of the pairs of node types that edges of the type may connect.',
+      'Label of the list in the edge type editor, read by the researcher who designs the protocol, of the pairs of node types that edges of the type may connect.',
   },
   connectionsHint: {
     id: 'protocolBuilder.codebookEntity.connectionsHint',
     defaultMessage:
       'List the node types that edges of this type may connect. Stages only offer the pairs of nodes listed here.',
     description:
-      'Guidance under the Allowed connections list of the edge type editor. A stage is one step of an interview.',
+      'Guidance under the Allowed connections list of the edge type editor, read by the researcher who designs the protocol. A stage is one step of an interview.',
   },
   connectionsIncomplete: {
     id: 'protocolBuilder.codebookEntity.connectionsIncomplete',
     defaultMessage:
       'Choose a node type for both ends of each connection, or remove the connection.',
     description:
-      'Refusal shown under the Allowed connections list of the edge type editor when a row has a node type picker left empty.',
+      'Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with a row whose node type picker is left empty.',
   },
   connectionsRepeated: {
     id: 'protocolBuilder.codebookEntity.connectionsRepeated',
     defaultMessage: 'Remove the connections that are listed twice.',
     description:
-      'Refusal shown under the Allowed connections list of the edge type editor when two rows name the same node types.',
+      'Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with two rows that name the same node types.',
   },
   connectionsMerged: {
     id: 'protocolBuilder.codebookEntity.connectionsMerged',
     defaultMessage:
       '{count, plural, one {One connection named the same two node types as an earlier one and was removed.} other {# connections named the same two node types as earlier ones and were removed.}} The first of each pair was kept.',
     description:
-      'Notice under the Allowed connections list of the edge type editor after the researcher made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed.',
+      'Notice read by the researcher who designs the protocol, under the Allowed connections list of the edge type editor, after they made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed.',
   },
   confirmDirectionTitle: {
     id: 'protocolBuilder.codebookEntity.confirmDirectionTitle',
     defaultMessage:
       '{directed, select, true {Make this edge type directed?} other {Make this edge type undirected?}}',
     description:
-      'Title of the dialog asking the researcher to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise.',
+      'Title of the dialog asking the researcher who designs the protocol to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise.',
   },
   confirmDirectionIntro: {
     id: 'protocolBuilder.codebookEntity.confirmDirectionIntro',
     defaultMessage:
       'These stages use this edge type, and change when you save:',
     description:
-      'Text before the list of stages in the dialog that confirms switching the Directed setting of an edge type. A stage is one step of an interview.',
+      'Text before the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. A stage is one step of an interview.',
   },
   confirmDirectionStage: {
     id: 'protocolBuilder.codebookEntity.confirmDirectionStage',
     defaultMessage:
       '{change, select, losesFocalRole {{stage}: edges will have no direction, and the focal role set on its prompts will be removed.} gainsDirection {{stage}: edges will go from one node to the other.} other {{stage}: edges will have no direction.}}',
     description:
-      'One item of the list of stages in the dialog that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected.',
+      'One item of the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected.',
   },
   confirmDirectionMerged: {
     id: 'protocolBuilder.codebookEntity.confirmDirectionMerged',
     defaultMessage:
       '{count, plural, one {One allowed connection names the same two node types as an earlier one and will be removed.} other {# allowed connections name the same two node types as earlier ones and will be removed.}} The first of each pair is kept.',
     description:
-      'Paragraph of the dialog that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed.',
+      'Paragraph of the dialog, read by the researcher who designs the protocol, that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed.',
   },
   confirmDirectionAction: {
     id: 'protocolBuilder.codebookEntity.confirmDirectionAction',
     defaultMessage:
       '{directed, select, true {Make directed} other {Make undirected}}',
     description:
-      'Confirm button of the dialog that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise.',
+      'Confirm button of the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise.',
   },
   failureTitle: {
     id: 'protocolBuilder.codebookEntity.failureTitle',
@@ -758,7 +759,8 @@ export type EdgeTypeEditing = Readonly<{
   /**
    * `pedigree`: a Family Pedigree draws the type, which must stay undirected.
    * `stageEdit`: the editor is part of a stage's edit, which can rewrite no
-   * other stage, and other stages use the type.
+   * other stage, and other stages use the type, or the stage's own prompts
+   * set a focal role for it.
    */
   directionLocked?: 'pedigree' | 'stageEdit';
 }>;
@@ -793,7 +795,7 @@ function EdgeTypeConnectionsFields({
   edgeType: EdgeTypeEditing;
 }>) {
   const intl = useAppIntl();
-  const { confirm } = useDialog();
+  const { openDialog } = useDialog();
   const [merged, setMerged] = useState(0);
   const directed = isDirectedDraft(draft);
   const { stagesUsing, directionLocked } = edgeType;
@@ -801,19 +803,23 @@ function EdgeTypeConnectionsFields({
   const switchDirection = async (next: boolean) => {
     const switched = withDirection(draft, next);
     if (stagesUsing.length > 0) {
-      const confirmed = await confirm({
+      const confirmed = await openDialog({
+        type: 'choice',
         title: intl.formatMessage(
           codebookEntityMessages.confirmDirectionTitle,
           {
             directed: String(next),
           },
         ),
-        description: (
+        description: intl.formatMessage(
+          codebookEntityMessages.confirmDirectionIntro,
+        ),
+        // Making a type directed removes nothing; making it undirected
+        // removes what only a direction gives meaning to.
+        intent: next ? 'default' : 'warning',
+        children: (
           <>
-            <p>
-              {intl.formatMessage(codebookEntityMessages.confirmDirectionIntro)}
-            </p>
-            <ul className="my-4 list-disc ps-6">
+            <ul className="mb-4 list-disc ps-6">
               {stagesUsing.map((stage) => (
                 <li key={stage.id}>
                   {intl.formatMessage(
@@ -831,21 +837,28 @@ function EdgeTypeConnectionsFields({
               ))}
             </ul>
             {switched.merged > 0 && (
-              <p>
+              <Paragraph>
                 {intl.formatMessage(
                   codebookEntityMessages.confirmDirectionMerged,
                   { count: switched.merged },
                 )}
-              </p>
+              </Paragraph>
             )}
           </>
         ),
-        confirmLabel: intl.formatMessage(
-          codebookEntityMessages.confirmDirectionAction,
-          { directed: String(next) },
-        ),
-        cancelLabel: intl.formatMessage(commonMessages.cancel),
-        onConfirm: () => {},
+        actions: {
+          primary: {
+            label: intl.formatMessage(
+              codebookEntityMessages.confirmDirectionAction,
+              { directed: String(next) },
+            ),
+            value: true,
+          },
+          cancel: {
+            label: intl.formatMessage(commonMessages.cancel),
+            value: false,
+          },
+        },
       });
       if (confirmed !== true) return;
     }

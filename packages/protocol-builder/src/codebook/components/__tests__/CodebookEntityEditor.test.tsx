@@ -18,6 +18,7 @@ import NodeLabelField from '../../../fields/NodeLabelField.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
+import { beforeCall } from '../../../testing/host/beforeCall.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -879,11 +880,15 @@ const withSkipLogicOnKnows = (sections: Record<string, SectionDoc>) =>
   });
 
 /** The edge type editor, opened on `typeId` of the protocol `host` holds. */
-const renderEdgeTypeEditor = (host: InMemoryHost, typeId: string) => {
+const renderEdgeTypeEditor = (
+  host: InMemoryHost,
+  typeId: string,
+  adapter = host.adapter,
+) => {
   const onClose = vi.fn();
   renderUnwrapped(
     <DialogProvider>
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+      <ProtocolBuilder adapter={adapter} protocolId={host.protocolId}>
         <ProtocolLocalizationProvider
           localization={{ defaultLocale: 'en-US', locales: ['en-US'] }}
         >
@@ -1000,6 +1005,11 @@ describe('an edge type’s direction and allowed connections', () => {
     );
     const { confirmation, stages } = await confirmedStages(true);
 
+    // The list is not inside the dialog's description paragraph, where it
+    // would be invalid markup.
+    expect(
+      within(confirmation).getAllByRole('list')[0]?.closest('p'),
+    ).toBeNull();
     // The Information stage's skip logic names the type, and reads no
     // direction, so it is not listed.
     expect(stages).toEqual([
@@ -1055,6 +1065,75 @@ describe('an edge type’s direction and allowed connections', () => {
         (prompt: unknown) => isRecord(prompt) && 'focalRole' in prompt,
       ),
     ).toBe(false);
+  });
+
+  it('saves a change of direction and the rest of the edit in one write', async () => {
+    const host = createInMemoryHost({ sections: seededSections() });
+    const calls: string[] = [];
+    const adapter = beforeCall(host.adapter, (tag) => {
+      calls.push(tag);
+      return undefined;
+    });
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS, adapter);
+    const dialog = await editorDialog();
+    const name = await within(dialog).findByRole('textbox', {
+      name: 'Edge type name',
+    });
+    await user.clear(name);
+    await user.type(name, 'Acquainted');
+    await user.click(within(dialog).getByRole('switch', { name: 'Directed' }));
+    const { confirmation } = await confirmedStages(true);
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Make directed' }),
+    );
+    calls.length = 0;
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(savedDocument(host, edgeSection(KNOWS))).toMatchObject({
+      name: 'Acquainted',
+      directed: true,
+    });
+    expect(
+      calls.filter((tag) => tag === 'Submit' || tag.startsWith('Refactor')),
+    ).toEqual(['RefactorSetEdgeTypeDirection']);
+  });
+
+  it('saves nothing when the change of direction is refused, not even the rest of the edit', async () => {
+    const host = createInMemoryHost({
+      sections: seededSections((sections) => {
+        layOver(sections, edgeSection(KNOWS), { directed: true });
+        withFocalRoles(sections);
+      }),
+    });
+    await host
+      .asCollaborator({
+        sessionId: 'collaborator-tab',
+        userId: 'collaborator',
+        displayName: 'Grace',
+      })
+      .rpcCall('AcquireLock', {
+        protocolId: host.protocolId,
+        sectionId: stageSection('one-to-many-dyad-census-1'),
+      });
+    const before = savedDocument(host, edgeSection(KNOWS));
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    const name = await within(dialog).findByRole('textbox', {
+      name: 'Edge type name',
+    });
+    await user.clear(name);
+    await user.type(name, 'Acquainted');
+    await user.click(within(dialog).getByRole('switch', { name: 'Directed' }));
+    const { confirmation } = await confirmedStages(false);
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Make undirected' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    expect(await within(dialog).findByText(/Grace/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDocument(host, edgeSection(KNOWS))).toEqual(before);
   });
 
   it('switching to undirected leaves filter and skip logic rules unchanged', async () => {
@@ -1213,7 +1292,7 @@ describe('an edge type’s direction and allowed connections', () => {
       }),
     });
     expect(await refusedStages(host)).toBe(
-      'With these allowed connections, the stage "Sociogram" would have no two nodes it could connect. Nothing was saved. Add a connection between node types those stages use.',
+      'With these allowed connections, the stage "Sociogram" would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.',
     );
   });
 
@@ -1231,6 +1310,186 @@ describe('an edge type’s direction and allowed connections', () => {
         }),
       ),
     });
-    expect(await refusedStages(host)).toContain('"Network Composer"');
+    expect(await refusedStages(host)).toBe(
+      'With these allowed connections, the stages "Sociogram", "Dyad Census", "One to Many Dyad Census", "Tie-Strength Census", and "Network Composer" would have no two nodes they could connect. Nothing was saved. Add a connection between node types those stages use.',
+    );
+  });
+
+  it('saves a change that leaves no stage newly without work, even where one already was', async () => {
+    // The rules already leave every stage that creates knows edges with no
+    // pair; renaming the type does not make that worse.
+    const host = createInMemoryHost({
+      sections: seededSections((sections) =>
+        layOver(sections, edgeSection(KNOWS), {
+          endpointRules: [
+            { sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER },
+          ],
+        }),
+      ),
+    });
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    const name = await within(dialog).findByRole('textbox', {
+      name: 'Edge type name',
+    });
+    await user.clear(name);
+    await user.type(name, 'Acquainted');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(savedDocument(host, edgeSection(KNOWS)).name).toBe('Acquainted');
+  });
+
+  it.each([
+    [
+      'a row with a node type still to choose',
+      [{ sourceType: PERSON, targetType: '' }],
+      'Choose a node type for both ends of each connection, or remove the connection.',
+    ],
+    [
+      'a row listed twice',
+      [
+        { sourceType: PERSON, targetType: PERSON },
+        { sourceType: PERSON, targetType: PERSON },
+      ],
+      'Remove the connections that are listed twice.',
+    ],
+  ])('refuses to save %s', async (_, endpointRules, message) => {
+    const host = createInMemoryHost({ sections: seededSections() });
+    const before = savedDocument(host, edgeSection(KNOWS));
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    const add = await within(dialog).findByRole('button', {
+      name: 'Add connection',
+    });
+    for (const [index, rule] of endpointRules.entries()) {
+      await user.click(add);
+      const source = within(dialog).getAllByRole('combobox', {
+        name: 'Between',
+      })[index];
+      const target = within(dialog).getAllByRole('combobox', {
+        name: 'and',
+      })[index];
+      if (source === undefined || target === undefined) {
+        throw new Error('no row was added');
+      }
+      await user.selectOptions(source, rule.sourceType);
+      if (rule.targetType !== '') {
+        await user.selectOptions(target, rule.targetType);
+      }
+    }
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDocument(host, edgeSection(KNOWS))).toEqual(before);
+  });
+
+  it('marks only the empty picker of an incomplete row, and focuses it on a refused save', async () => {
+    const host = createInMemoryHost({ sections: seededSections() });
+    const { user } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    const add = await within(dialog).findByRole('button', {
+      name: 'Add connection',
+    });
+    await user.click(add);
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Between' }),
+      PERSON,
+    );
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'and' }),
+      PERSON,
+    );
+    await user.click(add);
+    const [, source] = within(dialog).getAllByRole('combobox', {
+      name: 'Between',
+    });
+    if (source === undefined) throw new Error('no row was added');
+    await user.selectOptions(source, PERSON);
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    const [, target] = within(dialog).getAllByRole('combobox', {
+      name: 'and',
+    });
+    await waitFor(() => expect(target).toHaveFocus());
+    expect(target).toHaveAttribute('aria-invalid', 'true');
+    expect(source).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('lets a type a pedigree uses be made undirected again', async () => {
+    const host = createInMemoryHost({
+      sections: seededSections((sections) =>
+        layOver(sections, edgeSection(FAMILY_EDGE), { directed: true }),
+      ),
+    });
+    const { user, onClose } = renderEdgeTypeEditor(host, FAMILY_EDGE);
+    const dialog = await editorDialog();
+    const directed = await within(dialog).findByRole('switch', {
+      name: 'Directed',
+    });
+    await waitFor(() => expect(directed).toBeEnabled());
+    await user.click(directed);
+    const { confirmation } = await confirmedStages(false);
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Make undirected' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(
+      Object.hasOwn(savedDocument(host, edgeSection(FAMILY_EDGE)), 'directed'),
+    ).toBe(false);
+  });
+
+  it('does not list a stage whose only use of the type is a stage filter or a condition', async () => {
+    const alterForm = stageSection('alter-form-1');
+    const ordinalBin = stageSection('ordinal-bin-1');
+    const sections = seededSections((seeded) => {
+      layOver(seeded, alterForm, {
+        filter: { join: 'OR', rules: [KNOWS_EDGE_RULE] },
+      });
+      layOver(seeded, ordinalBin, {
+        conditions: {
+          [testId('condition/knows-most')]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'edge',
+                id: testId('rule/knows-most'),
+                options: { type: KNOWS, count: 'MOST' },
+              },
+            ],
+          },
+        },
+      });
+    });
+    const before = structuredClone([sections[alterForm], sections[ordinalBin]]);
+    const host = createInMemoryHost({ sections });
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    await user.click(
+      await within(dialog).findByRole('switch', { name: 'Directed' }),
+    );
+    const { confirmation, stages } = await confirmedStages(true);
+    // The same stages as with no filter or condition naming the type.
+    expect(stages).toEqual([
+      'Sociogram: edges will go from one node to the other.',
+      'Dyad Census: edges will go from one node to the other.',
+      'One to Many Dyad Census: edges will go from one node to the other.',
+      'Tie-Strength Census: edges will go from one node to the other.',
+      'Alter Edge Form: edges will go from one node to the other.',
+      'Narrative: edges will go from one node to the other.',
+    ]);
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Make directed' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect([
+      savedDocument(host, alterForm),
+      savedDocument(host, ordinalBin),
+    ]).toEqual(before);
   });
 });

@@ -1,43 +1,43 @@
 {
   "protocolBuilder.allowedConnections.add": {
     "defaultMessage": "Add connection",
-    "description": "Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers."
+    "description": "Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.allowedConnections.and": {
     "defaultMessage": "and",
-    "description": "Label of the second node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor. Read with the first label as \"Between [node type] and [node type]\"."
+    "description": "Label of the second node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the first label as \"Between [node type] and [node type]\"."
   },
   "protocolBuilder.allowedConnections.between": {
     "defaultMessage": "Between",
-    "description": "Label of the first node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor. Read with the second label as \"Between [node type] and [node type]\"."
+    "description": "Label of the first node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the second label as \"Between [node type] and [node type]\"."
   },
   "protocolBuilder.allowedConnections.chooseNodeType": {
     "defaultMessage": "Choose a node type",
-    "description": "Placeholder of a node type picker in the Allowed connections list of the edge type editor, shown until the researcher chooses a node type."
+    "description": "Placeholder of a node type picker in the Allowed connections list of the edge type editor, read by the researcher who designs the protocol and shown until they choose a node type."
   },
   "protocolBuilder.allowedConnections.from": {
     "defaultMessage": "From",
-    "description": "Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor. Edges of this type start at a node of the type chosen here."
+    "description": "Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type start at a node of the type chosen here."
   },
   "protocolBuilder.allowedConnections.incomplete": {
     "defaultMessage": "Choose a node type for both ends of this connection.",
-    "description": "Error under one row of the Allowed connections list of the edge type editor, shown after a save was refused because the row has a node type picker left empty."
+    "description": "Error under one row of the Allowed connections list of the edge type editor, shown after a save was refused because the row has a node type picker left empty. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.allowedConnections.none": {
     "defaultMessage": "No connections are listed, so edges of this type may connect nodes of any types.",
-    "description": "Shown in place of the Allowed connections list of the edge type editor when it has no rows."
+    "description": "Shown in place of the Allowed connections list of the edge type editor when it has no rows. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.allowedConnections.remove": {
     "defaultMessage": "Remove connection {number}",
-    "description": "Accessible name of the button that removes one row of the Allowed connections list in the edge type editor. number is the position of the row in the list, counted from 1."
+    "description": "Accessible name of the button that removes one row of the Allowed connections list in the edge type editor, read by the researcher who designs the protocol through a screen reader. number is the position of the row in the list, counted from 1."
   },
   "protocolBuilder.allowedConnections.repeated": {
     "defaultMessage": "{directed, select, true {This connection is already listed.} other {This connection is already listed. For an undirected edge type, the order of the two node types does not matter.}}",
-    "description": "Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. directed is true for a directed edge type and false otherwise."
+    "description": "Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. Read by the researcher who designs the protocol. directed is true for a directed edge type and false otherwise."
   },
   "protocolBuilder.allowedConnections.to": {
     "defaultMessage": "To",
-    "description": "Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor. Edges of this type end at a node of the type chosen here."
+    "description": "Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type end at a node of the type chosen here."
   },
   "protocolBuilder.alterLimits.clearConfirm": {
     "defaultMessage": "Clear limits",
@@ -989,47 +989,47 @@
   },
   "protocolBuilder.codebookEntity.confirmDirectionAction": {
     "defaultMessage": "{directed, select, true {Make directed} other {Make undirected}}",
-    "description": "Confirm button of the dialog that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise."
+    "description": "Confirm button of the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise."
   },
   "protocolBuilder.codebookEntity.confirmDirectionIntro": {
     "defaultMessage": "These stages use this edge type, and change when you save:",
-    "description": "Text before the list of stages in the dialog that confirms switching the Directed setting of an edge type. A stage is one step of an interview."
+    "description": "Text before the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. A stage is one step of an interview."
   },
   "protocolBuilder.codebookEntity.confirmDirectionMerged": {
     "defaultMessage": "{count, plural, one {One allowed connection names the same two node types as an earlier one and will be removed.} other {# allowed connections name the same two node types as earlier ones and will be removed.}} The first of each pair is kept.",
-    "description": "Paragraph of the dialog that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed."
+    "description": "Paragraph of the dialog, read by the researcher who designs the protocol, that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed."
   },
   "protocolBuilder.codebookEntity.confirmDirectionStage": {
     "defaultMessage": "{change, select, losesFocalRole {{stage}: edges will have no direction, and the focal role set on its prompts will be removed.} gainsDirection {{stage}: edges will go from one node to the other.} other {{stage}: edges will have no direction.}}",
-    "description": "One item of the list of stages in the dialog that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected."
+    "description": "One item of the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected."
   },
   "protocolBuilder.codebookEntity.confirmDirectionTitle": {
     "defaultMessage": "{directed, select, true {Make this edge type directed?} other {Make this edge type undirected?}}",
-    "description": "Title of the dialog asking the researcher to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise."
+    "description": "Title of the dialog asking the researcher who designs the protocol to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise."
   },
   "protocolBuilder.codebookEntity.connectionsHint": {
     "defaultMessage": "List the node types that edges of this type may connect. Stages only offer the pairs of nodes listed here.",
-    "description": "Guidance under the Allowed connections list of the edge type editor. A stage is one step of an interview."
+    "description": "Guidance under the Allowed connections list of the edge type editor, read by the researcher who designs the protocol. A stage is one step of an interview."
   },
   "protocolBuilder.codebookEntity.connectionsIncomplete": {
     "defaultMessage": "Choose a node type for both ends of each connection, or remove the connection.",
-    "description": "Refusal shown under the Allowed connections list of the edge type editor when a row has a node type picker left empty."
+    "description": "Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with a row whose node type picker is left empty."
   },
   "protocolBuilder.codebookEntity.connectionsLabel": {
     "defaultMessage": "Allowed connections",
-    "description": "Label of the list in the edge type editor of the pairs of node types that edges of the type may connect."
+    "description": "Label of the list in the edge type editor, read by the researcher who designs the protocol, of the pairs of node types that edges of the type may connect."
   },
   "protocolBuilder.codebookEntity.connectionsMerged": {
     "defaultMessage": "{count, plural, one {One connection named the same two node types as an earlier one and was removed.} other {# connections named the same two node types as earlier ones and were removed.}} The first of each pair was kept.",
-    "description": "Notice under the Allowed connections list of the edge type editor after the researcher made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed."
+    "description": "Notice read by the researcher who designs the protocol, under the Allowed connections list of the edge type editor, after they made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed."
   },
   "protocolBuilder.codebookEntity.connectionsRepeated": {
     "defaultMessage": "Remove the connections that are listed twice.",
-    "description": "Refusal shown under the Allowed connections list of the edge type editor when two rows name the same node types."
+    "description": "Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with two rows that name the same node types."
   },
   "protocolBuilder.codebookEntity.connectionsSectionTitle": {
     "defaultMessage": "Direction and connections",
-    "description": "Heading of the group of the edge type editor that sets whether edges of the type have a direction and which node types they may connect."
+    "description": "Heading of the group of the edge type editor, read by the researcher who designs the protocol, that sets whether edges of the type have a direction and which node types they may connect."
   },
   "protocolBuilder.codebookEntity.createAttribute": {
     "defaultMessage": "Create attribute",
@@ -1049,19 +1049,19 @@
   },
   "protocolBuilder.codebookEntity.directedHint": {
     "defaultMessage": "Switch this on when an edge goes from one node to the other, for example \"gives advice to\". Leave it off when an edge simply joins two nodes, for example \"knows\".",
-    "description": "Guidance under the Directed switch of the edge type editor. The quoted examples are sample relationships: translate them into natural phrases in your language."
+    "description": "Guidance under the Directed switch of the edge type editor, read by the researcher who designs the protocol. The quoted examples are sample relationships: translate them into natural phrases in your language."
   },
   "protocolBuilder.codebookEntity.directedLabel": {
     "defaultMessage": "Directed",
-    "description": "Label of the switch in the edge type editor that makes edges of the type go from one node to another, rather than simply join two nodes."
+    "description": "Label of the switch in the edge type editor, read by the researcher who designs the protocol, that makes edges of the type go from one node to another, rather than simply join two nodes."
   },
   "protocolBuilder.codebookEntity.directionLockedByPedigree": {
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected.",
-    "description": "Shown under the disabled Directed switch of the edge type editor when a Family Pedigree stage uses the edge type. Family Pedigree is the name of a kind of interview stage that draws a family tree."
+    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree."
   },
   "protocolBuilder.codebookEntity.directionLockedInStageEdit": {
-    "defaultMessage": "Stages use this edge type, so its direction can only be changed from the codebook, not while a stage is being edited.",
-    "description": "Shown under the disabled Directed switch of the edge type editor when it was opened from inside a stage editor and other stages use the edge type. The codebook is the part of the protocol that defines node and edge types."
+    "defaultMessage": "While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.",
+    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when the editor was opened from inside a stage editor and changing the direction would change other stages that use the edge type, or would remove the focal role that the prompts of the stage being edited set for it. The codebook is the part of the protocol that defines node and edge types. A focal role says which end of each edge the node of a prompt is."
   },
   "protocolBuilder.codebookEntity.dynamicLabel": {
     "defaultMessage": "Dynamic label",
@@ -1477,11 +1477,11 @@
   },
   "protocolBuilder.compoundFailure.edgeTypeBoundToPedigree": {
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.",
-    "description": "Refusal shown in the edge type editor when the researcher tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another."
+    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another."
   },
   "protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork": {
-    "defaultMessage": "{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect.}} Nothing was saved. Add a connection between node types those stages use.",
-    "description": "Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
+    "defaultMessage": "{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect. Nothing was saved. Add a connection between node types those stages use.}}",
+    "description": "Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. Read by the researcher who designs the protocol. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
   },
   "protocolBuilder.compoundFailure.heldBy": {
     "defaultMessage": "{holder} is currently editing a section needed for this change.",

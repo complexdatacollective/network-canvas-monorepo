@@ -61,11 +61,22 @@ export const withDirection = (
 ): Readonly<{ draft: CodebookEntityDraft; merged: number }> => {
   const { directed: _replaced, ...rest } = structuredClone(draft);
   if (directed) return { draft: { ...rest, directed: true }, merged: 0 };
+  // Only complete rows can name the same two node types; a row with a node
+  // type still to choose stays where it is, for the researcher to finish.
   const rows = connectionRows(rest);
-  const kept = collapseUndirectedEndpointRules(rows);
+  const complete = rows.filter(
+    (row) => row.sourceType !== '' && row.targetType !== '',
+  );
+  const kept = new Set(collapseUndirectedEndpointRules(complete));
   return {
-    draft: withConnectionRows(rest, kept),
-    merged: rows.length - kept.length,
+    draft: withConnectionRows(
+      rest,
+      rows.filter(
+        (row) =>
+          row.sourceType === '' || row.targetType === '' || kept.has(row),
+      ),
+    ),
+    merged: complete.length - kept.size,
   };
 };
 

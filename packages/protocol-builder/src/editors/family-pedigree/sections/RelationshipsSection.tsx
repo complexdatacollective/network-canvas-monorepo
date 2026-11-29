@@ -1,8 +1,12 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { FAMILY_PEDIGREE_SLOTS } from '@codaco/protocol-validation';
+import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 
 import EntityTypePickerField, {
   type EntityTypeChangeConfirmation,
@@ -15,6 +19,7 @@ import {
 } from '../../../form/stageFormHooks.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
+import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
 import {
   EDGE_CONFIGURATION_PATHS,
@@ -64,11 +69,25 @@ function useEdgeTypeChange(): () => EntityTypeChangeConfirmation | undefined {
  * whether a parent carried the pregnancy, and whether a partnership is
  * current. All three are written by the interface itself and exclusive to
  * their slots.
+ *
+ * A family tree's relationships have no direction and join two people, so the
+ * picker offers only undirected types whose endpoint rules allow the stage's
+ * node type at both ends.
  */
 export default function RelationshipsSection() {
   const intl = useAppIntl();
-  const { relationshipSubject, draftWriterMap } = usePedigreeDraftBindings();
+  const { personSubject, relationshipSubject, draftWriterMap } =
+    usePedigreeDraftBindings();
   const confirmTypeChange = useEdgeTypeChange();
+  const { codebook } = useProtocolContext();
+  const personType = personSubject?.entity === 'node' ? personSubject.type : '';
+  const offerType = useMemo(
+    () => (edgeType: string) =>
+      !isDirectedEdgeType(codebook, edgeType) &&
+      (personType === '' ||
+        edgeTypeAllowsEndpoints(codebook, edgeType, personType, personType)),
+    [codebook, personType],
+  );
 
   return (
     <BuilderSection
@@ -81,6 +100,7 @@ export default function RelationshipsSection() {
         component={EntityTypePickerField}
         entityType="edge"
         confirmChange={confirmTypeChange}
+        offerType={offerType}
         label={intl.formatMessage(messages.relationshipTypeLabel)}
         hint={intl.formatMessage(messages.relationshipTypeHint)}
         required={REQUIRED}

@@ -19,63 +19,63 @@ const messages = defineMessages({
     id: 'protocolBuilder.allowedConnections.from',
     defaultMessage: 'From',
     description:
-      'Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor. Edges of this type start at a node of the type chosen here.',
+      'Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type start at a node of the type chosen here.',
   },
   to: {
     id: 'protocolBuilder.allowedConnections.to',
     defaultMessage: 'To',
     description:
-      'Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor. Edges of this type end at a node of the type chosen here.',
+      'Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type end at a node of the type chosen here.',
   },
   between: {
     id: 'protocolBuilder.allowedConnections.between',
     defaultMessage: 'Between',
     description:
-      'Label of the first node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor. Read with the second label as "Between [node type] and [node type]".',
+      'Label of the first node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the second label as "Between [node type] and [node type]".',
   },
   and: {
     id: 'protocolBuilder.allowedConnections.and',
     defaultMessage: 'and',
     description:
-      'Label of the second node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor. Read with the first label as "Between [node type] and [node type]".',
+      'Label of the second node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the first label as "Between [node type] and [node type]".',
   },
   chooseNodeType: {
     id: 'protocolBuilder.allowedConnections.chooseNodeType',
     defaultMessage: 'Choose a node type',
     description:
-      'Placeholder of a node type picker in the Allowed connections list of the edge type editor, shown until the researcher chooses a node type.',
+      'Placeholder of a node type picker in the Allowed connections list of the edge type editor, read by the researcher who designs the protocol and shown until they choose a node type.',
   },
   add: {
     id: 'protocolBuilder.allowedConnections.add',
     defaultMessage: 'Add connection',
     description:
-      'Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers.',
+      'Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol.',
   },
   remove: {
     id: 'protocolBuilder.allowedConnections.remove',
     defaultMessage: 'Remove connection {number}',
     description:
-      'Accessible name of the button that removes one row of the Allowed connections list in the edge type editor. number is the position of the row in the list, counted from 1.',
+      'Accessible name of the button that removes one row of the Allowed connections list in the edge type editor, read by the researcher who designs the protocol through a screen reader. number is the position of the row in the list, counted from 1.',
   },
   none: {
     id: 'protocolBuilder.allowedConnections.none',
     defaultMessage:
       'No connections are listed, so edges of this type may connect nodes of any types.',
     description:
-      'Shown in place of the Allowed connections list of the edge type editor when it has no rows.',
+      'Shown in place of the Allowed connections list of the edge type editor when it has no rows. Read by the researcher who designs the protocol.',
   },
   repeated: {
     id: 'protocolBuilder.allowedConnections.repeated',
     defaultMessage:
       '{directed, select, true {This connection is already listed.} other {This connection is already listed. For an undirected edge type, the order of the two node types does not matter.}}',
     description:
-      'Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. directed is true for a directed edge type and false otherwise.',
+      'Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. Read by the researcher who designs the protocol. directed is true for a directed edge type and false otherwise.',
   },
   incomplete: {
     id: 'protocolBuilder.allowedConnections.incomplete',
     defaultMessage: 'Choose a node type for both ends of this connection.',
     description:
-      'Error under one row of the Allowed connections list of the edge type editor, shown after a save was refused because the row has a node type picker left empty.',
+      'Error under one row of the Allowed connections list of the edge type editor, shown after a save was refused because the row has a node type picker left empty. Read by the researcher who designs the protocol.',
   },
 });
 
@@ -137,12 +137,69 @@ export default function AllowedConnectionsField({
   const replaceRow = (index: number, row: ConnectionRow) =>
     onChange?.(rows.map((current, at) => (at === index ? row : current)));
 
+  /*
+    Where a refused save sends focus: the first picker that needs changing.
+    For a row still missing a node type that is the empty picker; for a row
+    that repeats an earlier one, its first picker.
+  */
+  const firstIssue = rows.findIndex(
+    (_row, index) => repeated.has(index) || incomplete.has(index),
+  );
+  const focusTarget = (() => {
+    const row = rows[firstIssue];
+    if (row === undefined) return undefined;
+    return incomplete.has(firstIssue) && row.sourceType !== ''
+      ? `${baseId}-${firstIssue}-target`
+      : `${baseId}-${firstIssue}-source`;
+  })();
+
+  const picker = (
+    row: ConnectionRow,
+    index: number,
+    end: 'source' | 'target',
+  ) => {
+    const rowId = `${baseId}-${index}`;
+    const pickerId = `${rowId}-${end}`;
+    const chosen = end === 'source' ? row.sourceType : row.targetType;
+    // A repeated row is wrong as a pair; an incomplete one only where a
+    // node type is still to be chosen.
+    const invalid =
+      repeated.has(index) || (incomplete.has(index) && chosen === '');
+    const label = isDirected
+      ? end === 'source'
+        ? messages.from
+        : messages.to
+      : end === 'source'
+        ? messages.between
+        : messages.and;
+    return (
+      <div className="flex min-w-40 flex-1 flex-col gap-1">
+        <label htmlFor={pickerId}>{intl.formatMessage(label)}</label>
+        <NativeSelectField
+          id={pickerId}
+          options={options}
+          placeholder={intl.formatMessage(messages.chooseNodeType)}
+          value={chosen}
+          disabled={locked}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${rowId}-issue` : undefined}
+          {...(focusTarget === pickerId
+            ? { 'data-field-focus-target': '' }
+            : {})}
+          onChange={(next) =>
+            replaceRow(index, { ...row, [`${end}Type`]: String(next ?? '') })
+          }
+        />
+      </div>
+    );
+  };
+
   return (
     <div {...rest} id={id} aria-describedby={describedBy}>
       {rows.length === 0 ? (
         <p className="mb-4">{intl.formatMessage(messages.none)}</p>
       ) : (
-        <ul className="mb-4 flex flex-col gap-4">
+        <ul className="mb-4 flex flex-col gap-3">
           {rows.map((row, index) => {
             const rowId = `${baseId}-${index}`;
             const issue = repeated.has(index)
@@ -153,60 +210,24 @@ export default function AllowedConnectionsField({
                 ? intl.formatMessage(messages.incomplete)
                 : undefined;
             return (
-              <li key={keys[index] ?? index} className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-end gap-3">
-                  <div className="flex min-w-48 flex-1 flex-col gap-1">
-                    <label htmlFor={`${rowId}-source`}>
-                      {intl.formatMessage(
-                        isDirected ? messages.from : messages.between,
-                      )}
-                    </label>
-                    <NativeSelectField
-                      id={`${rowId}-source`}
-                      options={options}
-                      placeholder={intl.formatMessage(messages.chooseNodeType)}
-                      value={row.sourceType}
-                      disabled={locked}
-                      aria-invalid={issue !== undefined}
-                      aria-describedby={
-                        issue === undefined ? undefined : `${rowId}-issue`
-                      }
-                      onChange={(next) =>
-                        replaceRow(index, {
-                          ...row,
-                          sourceType: String(next ?? ''),
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="flex min-w-48 flex-1 flex-col gap-1">
-                    <label htmlFor={`${rowId}-target`}>
-                      {intl.formatMessage(
-                        isDirected ? messages.to : messages.and,
-                      )}
-                    </label>
-                    <NativeSelectField
-                      id={`${rowId}-target`}
-                      options={options}
-                      placeholder={intl.formatMessage(messages.chooseNodeType)}
-                      value={row.targetType}
-                      disabled={locked}
-                      aria-invalid={issue !== undefined}
-                      aria-describedby={
-                        issue === undefined ? undefined : `${rowId}-issue`
-                      }
-                      onChange={(next) =>
-                        replaceRow(index, {
-                          ...row,
-                          targetType: String(next ?? ''),
-                        })
-                      }
-                    />
+              <li
+                key={keys[index] ?? index}
+                className="flex flex-col gap-1 rounded border-2 p-3"
+              >
+                {/*
+                  The two pickers wrap within their own group, so the remove
+                  button stays on the row's first line, beside what it removes.
+                */}
+                <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+                    {picker(row, index, 'source')}
+                    {picker(row, index, 'target')}
                   </div>
                   <IconButton
                     icon={<Trash2 aria-hidden="true" />}
                     color="destructive"
                     variant="text"
+                    className="shrink-0"
                     disabled={locked}
                     aria-label={intl.formatMessage(messages.remove, {
                       number: index + 1,
