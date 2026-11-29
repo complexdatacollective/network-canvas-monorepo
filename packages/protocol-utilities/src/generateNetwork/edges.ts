@@ -1,7 +1,9 @@
 import { v4 as uuid } from 'uuid';
 
-import { isDirectedEdgeType } from '@codaco/protocol-validation';
-import { getEligibleOrderedPairs } from '@codaco/protocol-validation/edge-type-rules';
+import {
+  getEligibleOrderedPairs,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,

@@ -1,9 +1,9 @@
+import type { Stage } from '@codaco/protocol-validation';
 import {
+  edgeTypeAllowsAnyPair,
   edgeTypeAllowsEndpoints,
   isDirectedEdgeType,
-  type Stage,
-} from '@codaco/protocol-validation';
-import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,

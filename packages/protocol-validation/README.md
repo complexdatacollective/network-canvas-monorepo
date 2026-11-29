@@ -90,10 +90,7 @@ means:
 - `collapseUndirectedEndpointRules(rules)`
 
 Import them from the `@codaco/protocol-validation/edge-type-rules` subpath.
-The package root exports only `isDirectedEdgeType` and
-`edgeTypeAllowsEndpoints`. Code that is bundled on its own and must not load
-the package root, such as Interviewer's export Web Worker, must use the
-subpath. Whether two edges are the same edge (ordered for
+Whether two edges are the same edge (ordered for
 a directed type, unordered for an undirected one) is decided by
 `@codaco/shared-consts/edge-identity`.
 

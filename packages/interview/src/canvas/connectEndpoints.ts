@@ -1,4 +1,4 @@
-import { edgeTypeAllowsEndpoints } from '@codaco/protocol-validation';
+import { edgeTypeAllowsEndpoints } from '@codaco/protocol-validation/edge-type-rules';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 /**

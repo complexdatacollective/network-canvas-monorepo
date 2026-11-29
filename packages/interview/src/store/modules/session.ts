@@ -3,7 +3,8 @@ import { invariant } from 'es-toolkit';
 import { find } from 'es-toolkit/compat';
 import { v4 as uuid } from 'uuid';
 
-import { type Codebook, isDirectedEdgeType } from '@codaco/protocol-validation';
+import type { Codebook } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type EntityPrimaryKey,
   entityAttributesProperty,

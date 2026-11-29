@@ -1,7 +1,7 @@
 import { invariant } from 'es-toolkit';
 import { v4 as uuid } from 'uuid';
 
-import { isDirectedEdgeType } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type VariableValue,
   entityAttributesProperty,

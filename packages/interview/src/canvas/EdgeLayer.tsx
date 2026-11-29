@@ -4,7 +4,7 @@ import { get } from 'es-toolkit/compat';
 import { useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 
-import { isDirectedEdgeType } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,

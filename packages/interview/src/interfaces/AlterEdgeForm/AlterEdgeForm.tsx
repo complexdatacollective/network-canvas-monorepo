@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { isDirectedEdgeType } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityPrimaryKeyProperty,
   type NcEdge,

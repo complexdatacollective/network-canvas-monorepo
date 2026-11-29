@@ -508,10 +508,6 @@ export {
   getStageLayoutUses,
   isFirstStageUsingLayout,
 } from './utils/layoutUsage.ts';
-export {
-  edgeTypeAllowsEndpoints,
-  isDirectedEdgeType,
-} from './utils/edgeTypeRules.ts';
 export { findStagesWithoutEligibleWork } from './utils/edgeTypeStageWork.ts';
 export {
   getSingleStageNodeType,

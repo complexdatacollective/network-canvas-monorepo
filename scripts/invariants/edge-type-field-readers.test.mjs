@@ -289,7 +289,7 @@ const unexpectedReadersMessage = (offenders) =>
     ]),
     '',
     'For each read, do the first of these that applies:',
-    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, isDirectedEdgeTypeInRawCodebook (for a codebook that has not been validated yet), getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. Import them from \`@codaco/protocol-validation/edge-type-rules\`; the package root exports only isDirectedEdgeType and edgeTypeAllowsEndpoints.`,
+    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, isDirectedEdgeTypeInRawCodebook (for a codebook that has not been validated yet), getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. Import them from \`@codaco/protocol-validation/edge-type-rules\`.`,
     '  2. If the name belongs to something unrelated to edge types, rename the identifier.',
     `  3. If the file writes the codebook field itself, add its full repository path to ALLOWED_FILES in ${THIS_FILE}, with a comment that says what it writes.`,
     `  4. If a string literal uses the word for something else, add that exact literal for that file to PERMITTED_LITERALS in ${THIS_FILE}, as { text, argumentOf }, where argumentOf names the method that the literal is the first argument of.`,
@@ -309,6 +309,41 @@ const stalePermittedLiteralsMessage = (entries) =>
     `These PERMITTED_LITERALS entries in ${THIS_FILE} no longer skip a read in their file. Remove each entry (the literal from that file's list, and the file when its list is empty):`,
     ...entries.map(([path, text]) => `  ${path}: '${text}'`),
   ].join('\n');
+
+/**
+ * The helper names that step 1 of `message` lists: the names between the
+ * helpers file and "Import them from", without the parenthetical notes.
+ */
+const helpersNamedInStepOne = (message) => {
+  const step =
+    message.split('\n').find((line) => line.startsWith('  1. ')) ?? '';
+  const start = step.indexOf(`${HELPERS_FILE}: `);
+  const end = step.indexOf('Import them from');
+  if (start < 0 || end < start) return [];
+  return step
+    .slice(start + HELPERS_FILE.length + 2, end)
+    .replace(/\([^)]*\)/g, '')
+    .split(/,|\sor\s/)
+    .map((name) => name.trim().replace(/\.$/, ''))
+    .filter((name) => name.length > 0);
+};
+
+/**
+ * The helper names that the README's "Reading edge types" section lists as
+ * bullets, from its heading to the next `## ` heading.
+ */
+const helpersListedInReadme = (readme) => {
+  const heading = '## Reading edge types\n';
+  const start = readme.indexOf(heading);
+  if (start < 0) return [];
+  const next = readme.indexOf('\n## ', start + heading.length);
+  const section = readme.slice(start, next < 0 ? undefined : next);
+  return [...section.matchAll(/^- `([A-Za-z0-9_$]+)\(/gm)].map(
+    ([, name]) => name,
+  );
+};
+
+const byName = (a, b) => a.localeCompare(b);
 
 /** Throws the unexpected readers message when a file outside `allowedFiles` reads a field. */
 const assertOnlyHelpersRead = (fieldReaders, allowedFiles) => {
@@ -358,6 +393,15 @@ const assertNoStalePermittedLiterals = (permittedLiterals, readSource) => {
 /** The names of the values and functions that `source` exports. */
 const exportedValueNames = (source, fileName) =>
   parseSource(source, fileName).statements.flatMap((statement) => {
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (statement.isTypeOnly || !clause || !ts.isNamedExports(clause)) {
+        return [];
+      }
+      return clause.elements
+        .filter((element) => !element.isTypeOnly)
+        .map((element) => element.name.text);
+    }
     const exported = ts
       .getModifiers?.(statement)
       ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
@@ -682,36 +726,61 @@ describe('edge type field readers', () => {
       HELPERS_FILE,
     );
 
-    it('names every helper that the helpers file exports', () => {
+    it('reads value names from export modifiers and export clauses', () => {
+      expect(
+        exportedValueNames(
+          [
+            'export const a = 1;',
+            'export function b() {}',
+            'const c = 1; const d = 2; const e = 3;',
+            'export { c, d as renamed, type e };',
+            "export { f } from './f.ts';",
+            'export type { T } from "./t.ts";',
+            'export type U = string;',
+            'export interface V {}',
+          ].join('\n'),
+          'exports.ts',
+        ),
+      ).toEqual(['a', 'b', 'c', 'renamed', 'f']);
+    });
+
+    it('names exactly the helpers that the helpers file exports', () => {
       expect(helperNames).toEqual(
         expect.arrayContaining([
           'isDirectedEdgeType',
           'isDirectedEdgeTypeInRawCodebook',
         ]),
       );
-      const helpersStep = message
-        .split('\n')
-        .find((line) => line.startsWith('  1. '));
-      for (const name of helperNames) {
-        expect({ name, named: helpersStep?.includes(name) }).toEqual({
-          name,
-          named: true,
-        });
-      }
+      expect(helpersNamedInStepOne(message).toSorted(byName)).toEqual(
+        helperNames.toSorted(byName),
+      );
     });
 
-    it('lists every exported helper in the README', () => {
+    it('lists exactly the exported helpers in the README', () => {
       const readme = readFileSync(
         join(repoRoot, 'packages/protocol-validation/README.md'),
         'utf8',
       );
-      const section = readme.slice(readme.indexOf('Reading edge types'));
-      for (const name of helperNames) {
-        expect({ name, listed: section.includes(`\`${name}(`) }).toEqual({
-          name,
-          listed: true,
-        });
-      }
+      expect(helpersListedInReadme(readme).toSorted(byName)).toEqual(
+        helperNames.toSorted(byName),
+      );
+    });
+
+    it('reads the README list only up to the next heading', () => {
+      expect(
+        helpersListedInReadme(
+          [
+            '## Reading edge types',
+            '',
+            '- `isDirectedEdgeType(codebook, edgeType)`',
+            '- `getEndpointRules(codebook, edgeType)`, with a note',
+            '',
+            '## Something else',
+            '',
+            '- `edgeTypeAllowsEndpoints(codebook)`',
+          ].join('\n'),
+        ),
+      ).toEqual(['isDirectedEdgeType', 'getEndpointRules']);
     });
 
     it('fails the live checks with these messages', () => {

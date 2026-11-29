@@ -14,13 +14,15 @@ import type { ActivationSource } from '@codaco/fresco-ui/Node';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
+import type {
+  ComposerForm,
+  ResolvedSubject,
+  Variable,
+} from '@codaco/protocol-validation';
 import {
   edgeTypeAllowsEndpoints,
   isDirectedEdgeType,
-  type ComposerForm,
-  type ResolvedSubject,
-  type Variable,
-} from '@codaco/protocol-validation';
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,

@@ -18,12 +18,12 @@ import RichSelectGroupField, {
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import {
-  isDirectedEdgeType,
-  type LocalizedString,
-  type VariableOptions,
-  type VariableOptionValue,
+import type {
+  LocalizedString,
+  VariableOptions,
+  VariableOptionValue,
 } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
