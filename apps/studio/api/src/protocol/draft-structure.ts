@@ -6,7 +6,6 @@ import {
   findTimelineStructureProblems,
   isEntityTypeId,
   isFinishSessionStage,
-  isVariableId,
 } from '@codaco/protocol-validation';
 import {
   type SectionDoc,
@@ -561,27 +560,13 @@ export const moveStage: (
 
 export type CodebookEntityRef =
   | { entity: 'node' | 'edge'; typeId: string }
-  | { entity: 'ego' }
-  | { entity: 'layout'; layoutId: string };
+  | { entity: 'ego' };
 
 const entitySectionId = (
   ref: CodebookEntityRef,
 ): Effect.Effect<string, DraftStructureError> => {
   if (ref.entity === 'ego') {
     return Effect.succeed(sectionId({ kind: 'codebookEgo' }));
-  }
-  if (ref.entity === 'layout') {
-    // A layout id is a variable id: positions are stored on each node under it.
-    if (!isVariableId(ref.layoutId)) {
-      return Effect.fail(
-        new DraftStructureError({
-          reason: `codebook layout id ${ref.layoutId} is not a UUID`,
-        }),
-      );
-    }
-    return Effect.succeed(
-      sectionId({ kind: 'codebookLayout', layoutId: ref.layoutId }),
-    );
   }
   if (!isEntityTypeId(ref.typeId)) {
     return Effect.fail(
