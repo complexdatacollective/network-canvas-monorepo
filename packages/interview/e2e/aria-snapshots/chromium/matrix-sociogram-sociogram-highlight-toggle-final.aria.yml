@@ -2,8 +2,7 @@
   - application "Placement area":
     - button "Ash"
     - button "Bea" [pressed]
-  - button "0 unplaced Expand drawer"
-  - text: Drop here to remove
+  - button "0 unplaced Expand drawer" [disabled]
   - button "Hide instructions" [expanded]
   - status:
     - heading "Mark your close friends." [level=4]

@@ -7,8 +7,7 @@
   - toolbar "Presets":
     - group "Preset navigation":
       - button "Previous preset" [disabled]
-      - button "why meh" [expanded]
-      - dialog
+      - button "why meh" [disabled]
       - button "Next preset" [disabled]
   - status
   - navigation:

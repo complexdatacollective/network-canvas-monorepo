@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Who looks up to this person?" [level=2]
+  - button "Alice"
+  - text: Source nodes
+  - listbox "Source nodes":
+    - option "Bob"
+    - option "Carol"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

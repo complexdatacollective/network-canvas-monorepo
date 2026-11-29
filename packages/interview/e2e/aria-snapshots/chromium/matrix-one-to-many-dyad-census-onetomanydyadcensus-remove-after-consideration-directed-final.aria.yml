@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Does this person have a relationship with any of the people below?" [level=2]
+  - button "Alice"
+  - text: Target nodes
+  - listbox "Target nodes":
+    - option "Carol"
+    - option "Bob"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

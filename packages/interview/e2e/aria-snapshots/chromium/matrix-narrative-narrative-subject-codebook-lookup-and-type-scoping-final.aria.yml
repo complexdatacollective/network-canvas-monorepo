@@ -1,7 +1,7 @@
 - main:
   - application "Placement area":
-    - img
     - button "Alice"
+    - button "Park"
   - button "Drag to reposition"
   - toolbar "Presets":
     - group "Preset navigation":
@@ -14,9 +14,6 @@
           - radiogroup:
             - radio "CloseFriend" [checked]
             - text: CloseFriend
-        - heading "Groups" [level=3]:
-          - button "Groups" [expanded]
-        - region "Groups": Family Work
       - button "Next preset" [disabled]
   - status
   - navigation:

@@ -1,0 +1,16 @@
+- main:
+  - application "Placement area":
+    - button "Ash"
+    - button "Bea"
+  - button "1 unplaced Collapse drawer" [expanded]
+  - button "Cy" [disabled]
+  - button "Hide instructions" [expanded]
+  - status:
+    - heading "Link people who know each other." [level=4]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

@@ -1,0 +1,29 @@
+- main:
+  - application "Placement area":
+    - button "Alice"
+    - button "Bob"
+    - button "Park"
+    - button "Museum"
+  - button "Drag to reposition"
+  - toolbar "Presets":
+    - group "Preset navigation":
+      - button "Previous preset" [disabled]
+      - button "bleakly custody" [expanded]
+      - dialog:
+        - heading "Attributes" [level=3]:
+          - button "Attributes" [expanded]
+        - region "Attributes":
+          - radiogroup:
+            - radio "Important"
+            - text: Important
+            - radio "Close people" [checked]
+            - text: Close people
+      - button "Next preset" [disabled]
+  - status
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

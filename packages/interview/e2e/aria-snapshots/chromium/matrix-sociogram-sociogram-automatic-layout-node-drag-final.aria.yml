@@ -8,12 +8,12 @@
     - button "Eve"
   - button "Hide instructions" [expanded]
   - status:
-    - heading "Place people in the circles based on how close you are to them." [level=4]
+    - heading "Link people who know each other." [level=4]
   - button "Pause automatic layout"
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
+    - button "Previous Step"
     - button "Next Step"
     - status
   - region "Interview notifications"
