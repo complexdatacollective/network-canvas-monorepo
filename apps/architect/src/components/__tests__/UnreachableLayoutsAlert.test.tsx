@@ -122,14 +122,9 @@ describe('the timeline warning about layouts with no positions for some nodes', 
     if (composer?.type !== 'NetworkComposer') {
       throw new Error('The protocol has no Network Composer.');
     }
-    const narrativeLayouts = protocol.stages.flatMap((stage) =>
-      stage.type === 'Narrative'
-        ? stage.presets.map((preset) => preset.layout)
-        : [],
-    );
     // The Composer places people in the layout the last preset shows; the
     // first Sociogram still places them in the one the first preset shows.
-    composer.layout = narrativeLayouts.at(-1) ?? composer.layout;
+    composer.layout = SHOWN_ONLY_LAYOUT.id;
 
     const { container } = renderAlert(protocol);
 
