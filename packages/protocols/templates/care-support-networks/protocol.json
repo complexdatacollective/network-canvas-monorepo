@@ -989,6 +989,31 @@
       ]
     },
     {
+      "id": "509c932a-7993-40fb-a60a-3b9116112a09",
+      "type": "Sociogram",
+      "label": {
+        "en": "Place your supporters"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
+      },
+      "layout": "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8",
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "a0a18e74-99cb-4491-b0ef-9ae5654ed1c8",
+          "task": "layout",
+          "text": {
+            "en": "Drag each person onto the circles. Place the people you **rely on most** closest to the centre."
+          }
+        }
+      ]
+    },
+    {
       "id": "792ae959-4ecb-5ce5-9d4b-f648e3563acc",
       "groupsHeading": {
         "en": "Groups"

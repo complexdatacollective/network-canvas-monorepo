@@ -283,6 +283,11 @@
       "8487418e-cd64-452b-9064-b46ffff28a79": {
         "name": "conflict",
         "color": "edge-color-seq-6"
+      },
+      "df6ff8e9-b20a-4fe7-b293-17ec8b23604f": {
+        "name": "asks_for_help",
+        "color": "edge-color-seq-3",
+        "directed": true
       }
     },
     "ego": {
@@ -1185,7 +1190,7 @@
         }
       },
       "content": {
-        "en": "# Dyad Census\n\nEdges can also be made between alters using something called the **Dyad Census Interface**. \n\nWhile before we showed how ties can be captured by placing and drawing edges between nodes on the *Sociogram* itself, some researchers might want each potential edge between alters to be systematically queried.  \n\nIn the next screens, if you selected two or more classmate alters on the prior *Small Roster Name Generator*, then you will be systematically presented every possible pair of alters. By answering 'Yes' to if these two individuals spend time together outside of class, an edge between both alters will then be created."
+        "en": "# Dyad Census\n\nEdges can also be made between alters using something called the **Dyad Census Interface**. \n\nWhile before we showed how ties can be captured by placing and drawing edges between nodes on the *Sociogram* itself, some researchers might want each potential edge between alters to be systematically queried.  \n\nIn the next screens, if you selected two or more classmate alters on the prior *Small Roster Name Generator*, then you will be systematically presented every possible pair of alters. By answering 'Yes' to if these two individuals spend time together outside of class, an edge between both alters will then be created.\n\nThe second question uses a directed edge type, so the order of the pair matters. Each pair is shown twice, once in each order, and answering 'Yes' creates an edge that points from the first classmate to the second."
       }
     },
     {
@@ -1220,6 +1225,13 @@
             "en": "To the best of your knowledge, do {dyadSource_label} and {dyadTarget_label} spend time together outside of class?"
           },
           "createEdge": "a489e869-2555-4896-a760-2d38046b54f9"
+        },
+        {
+          "id": "33713269-da8c-4596-b972-32551393446b",
+          "text": {
+            "en": "To the best of your knowledge, does {dyadSource_label} ask {dyadTarget_label} for help with schoolwork?"
+          },
+          "createEdge": "df6ff8e9-b20a-4fe7-b293-17ec8b23604f"
         }
       ]
     },

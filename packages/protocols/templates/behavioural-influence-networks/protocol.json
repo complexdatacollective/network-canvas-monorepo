@@ -713,6 +713,42 @@
       ]
     },
     {
+      "id": "050e5e31-05a3-4043-8d85-9279a57c67ac",
+      "type": "Sociogram",
+      "label": {
+        "en": "Who spends time together"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
+      },
+      "layout": "a08b8051-1e97-5445-89a0-be9d247dbc0a",
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "c4f27325-fce0-4393-ac02-c2cb53889ddb",
+          "task": "layout",
+          "text": {
+            "en": "Drag each person onto the circles. Place people who **spend time together** close to each other."
+          }
+        },
+        {
+          "id": "4ccc09f2-3cc2-4948-b697-628de67b176c",
+          "task": "connect",
+          "text": {
+            "en": "Draw a line between any two people who **know each other**."
+          },
+          "edges": {
+            "create": "14ae2a64-0021-538d-bfef-d756ba74cfbd",
+            "display": ["14ae2a64-0021-538d-bfef-d756ba74cfbd"]
+          }
+        }
+      ]
+    },
+    {
       "id": "7665dd8f-3669-5f75-b4ba-a67b43e06f5c",
       "groupsHeading": {
         "en": "Groups"

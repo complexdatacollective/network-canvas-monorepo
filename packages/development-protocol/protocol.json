@@ -213,6 +213,14 @@
             "es": "Toca a todas las personas que trabajan con esta persona."
           },
           "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+        },
+        {
+          "id": "3bc4a033-558a-4334-bcee-a22f886e2e86",
+          "text": {
+            "en": "Tap on all the people who go to {focal_label} for advice."
+          },
+          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4",
+          "focalRole": "target"
         }
       ]
     },
@@ -523,6 +531,13 @@
             "es": "¿Trabajan juntas estas personas?"
           },
           "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+        },
+        {
+          "id": "700a5cf1-ec00-4e6b-9bc2-fb34cb0eb8c8",
+          "text": {
+            "en": "Does {dyadSource_label} go to {dyadTarget_label} for advice?"
+          },
+          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4"
         }
       ]
     },
@@ -1016,6 +1031,75 @@
         }
       ],
       "layout": "28fec613-725c-5ef7-90ed-3d9c8d42f2d0"
+    },
+    {
+      "id": "aa938b67-b087-4cc4-bd47-055601b38232",
+      "type": "Sociogram",
+      "label": {
+        "en": "Sociogram with people and venues"
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+          "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        ]
+      },
+      "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1",
+      "background": {
+        "concentricCircles": 3
+      },
+      "prompts": [
+        {
+          "id": "2730fb0a-7cc4-476a-8a1b-85b3ccd52041",
+          "task": "layout",
+          "text": {
+            "en": "Place the people you know and the venues you visit on the circles."
+          },
+          "sortOrder": [
+            {
+              "id": "f721775c-9ebc-4d97-a3c2-77a739d16e0e",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+              "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
+              "direction": "asc"
+            }
+          ],
+          "nodeTypeOrder": [
+            "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+            "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+          ]
+        },
+        {
+          "id": "a1e4e0d7-8223-4481-a708-4377edc6b465",
+          "task": "highlight",
+          "text": {
+            "en": "Tap the people who have given you advice, and the venue you visit most."
+          },
+          "highlight": [
+            {
+              "id": "7c806f4c-6ffe-47ee-a9f8-2d84a5ba6680",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+              "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+            },
+            {
+              "id": "9f84ad8c-98d4-4e8a-aac9-695d7278c98d",
+              "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+              "variable": "55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f"
+            }
+          ]
+        },
+        {
+          "id": "48d28956-db47-413c-9c0d-88469b86916f",
+          "task": "connect",
+          "text": {
+            "en": "Draw a line from each person to the venues they visit."
+          },
+          "edges": {
+            "create": "4b1ca489-8201-5ba9-945d-488eecf1b722",
+            "display": ["4b1ca489-8201-5ba9-945d-488eecf1b722"]
+          }
+        }
+      ]
     },
     {
       "id": "fafa24ad-d1d7-51f1-b795-ff13d0015709",
@@ -1533,7 +1617,7 @@
               ]
             }
           ],
-          "layout": "e13ca72d-aefe-4f48-841d-09f020e0e987"
+          "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1"
         }
       ],
       "background": {
@@ -1543,6 +1627,63 @@
       "behaviours": {
         "freeDraw": true,
         "allowRepositioning": true
+      }
+    },
+    {
+      "id": "1c01b17b-c36b-4964-9c4a-1a6637f7d7ed",
+      "type": "Narrative",
+      "label": {
+        "en": "Narrative with people and venues"
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+          "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        ]
+      },
+      "presets": [
+        {
+          "id": "c9b3b516-abc9-4246-9a7a-ac5401d65598",
+          "label": {
+            "en": "People and the venues they visit"
+          },
+          "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1",
+          "edges": {
+            "display": [
+              {
+                "id": "4986cb78-e907-40d5-88d7-1df0189150fc",
+                "type": "4b1ca489-8201-5ba9-945d-488eecf1b722",
+                "label": {
+                  "en": "visits"
+                }
+              }
+            ]
+          },
+          "highlight": [
+            {
+              "id": "0f7b8fbd-7d73-431a-91ce-d567b8e18ef9",
+              "label": {
+                "en": "Advice and main venue"
+              },
+              "attributes": [
+                {
+                  "id": "35745119-13c2-4690-a379-866b29eef38b",
+                  "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+                  "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+                },
+                {
+                  "id": "9bc8a9b1-24fb-4633-903d-3d192c72482e",
+                  "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+                  "variable": "55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "background": {
+        "concentricCircles": 3
       }
     },
     {
@@ -1629,12 +1770,36 @@
             "es": "person"
           },
           "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99"
+        },
+        {
+          "id": "b5b33576-6b5e-4227-b337-2a6abbc9e7f1",
+          "subject": {
+            "entity": "node",
+            "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+          },
+          "label": {
+            "en": "venue",
+            "es": "venue"
+          },
+          "quickAdd": "1a9a393a-10c8-50e6-87ca-4b602fcebcff"
         }
       ],
       "background": {
         "concentricCircles": 4
       },
-      "layout": "792400ec-4fd2-535d-bf18-65cb440ec801"
+      "layout": "792400ec-4fd2-535d-bf18-65cb440ec801",
+      "edges": [
+        {
+          "id": "c22944c9-0195-4ecc-9bfa-fee87317b7ee",
+          "subject": {
+            "entity": "edge",
+            "type": "4b1ca489-8201-5ba9-945d-488eecf1b722"
+          },
+          "label": {
+            "en": "Visits"
+          }
+        }
+      ]
     },
     {
       "id": "ceabf87a-65c2-580a-86e2-402a9ad08c5f",
@@ -3332,7 +3497,14 @@
       },
       "4b1ca489-8201-5ba9-945d-488eecf1b722": {
         "name": "visits",
-        "color": "edge-color-seq-3"
+        "color": "edge-color-seq-3",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+            "targetType": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+          }
+        ]
       },
       "b9faffb1-d86d-5d78-86ee-0a92c9da4692": {
         "name": "family_edge",
@@ -3425,6 +3597,11 @@
             "type": "boolean"
           }
         }
+      },
+      "86499f62-c736-4e1c-88cf-cd1292b7cfb4": {
+        "name": "advice",
+        "color": "edge-color-seq-4",
+        "directed": true
       }
     },
     "layouts": {
@@ -3434,14 +3611,14 @@
       "15c24db9-8fb3-5dc9-b8e0-f29e7214f746": {
         "name": "manualLayout"
       },
-      "e13ca72d-aefe-4f48-841d-09f020e0e987": {
-        "name": "anotherLayout"
-      },
       "28fec613-725c-5ef7-90ed-3d9c8d42f2d0": {
         "name": "Layout"
       },
       "fbd9661c-9de5-5cee-8492-c6bce2f7b238": {
         "name": "Layout_Manual"
+      },
+      "d2569ae2-ea30-485f-b1f3-92302cf1a2f1": {
+        "name": "people_and_venues"
       }
     }
   },
