@@ -12,7 +12,7 @@
 // protocol it is given. Keep it as short as accuracy allows: it is sent with
 // every review. Bump the version when the text changes.
 
-export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v7
+export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v8
 
 This is what you need to write fixes that leave the protocol valid. For anything not described here, copy the shape the protocol already uses.
 
@@ -41,7 +41,7 @@ Every participant-facing text is an object keyed by language tag: { "en": "Who d
 - EdgeType: { "name", "color"?: "edge-color-seq-1" … "edge-color-seq-8", "directed"?: true, "endpointRules"?: [{ "sourceType": <nodeTypeId>, "targetType": <nodeTypeId> }, …], "variables"? }
 - "directed": true makes an edge go from a source node to a target node, so A to B and B to A are two edges; without it an edge just joins two nodes. "endpointRules", when present, lists the only pairs of node types the edge type may connect (source then target for a directed type; either order for an undirected one), and stages offer only those pairs. "endpointRules", when present, has at least one rule; each names node type ids of this codebook, and no pair appears twice (for an undirected type, A-B and B-A are the same pair). Omit it to allow any pair. Never change directed or endpointRules on an edge type that a stage uses: stages and collected data depend on them.
 - Every type id and every variable id is a UUID, used as the object key; a readable key such as "person" or "age" makes the protocol invalid. A new type or variable gets a fresh UUID v4. A type id must be unique among the node types or among the edge types, and a variable id must be unique across the whole codebook. A variable's name is its column name in exported data: unique within its entity, no leading or trailing spaces.
-- A layout is a named set of node positions that a Sociogram, a NetworkComposer or a Narrative preset uses. Its id is a UUID that no variable uses, and neither its name nor the _x and _y export column names made from it (<name>_x, <name>_y) may match the name of another layout, a node variable or a column derived from either.
+- A layout is a named set of node positions that a Sociogram, a NetworkComposer or a Narrative preset uses. Its id is a UUID that no variable uses. Its name must not match the name of another layout or a node variable. The export also writes four columns for each layout: <name>_x and <name>_y (in GraphML, <name>_X and <name>_Y), and <name>_screenSpaceX and <name>_screenSpaceY. None of these columns may match a column made from another layout or a node variable (a categorical variable writes one column per option), or a column that the export writes for every node, such as nodeID, networkCanvasUUID, label or networkCanvasType. Names and columns are compared without regard to case.
 - Variable: { "name", "type", "component"?, "options"?, "parameters"?, "validation"? }. A variable shown in a form field must have a component.
 
 | type | component | answer recorded | settings |

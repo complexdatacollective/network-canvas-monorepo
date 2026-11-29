@@ -164,11 +164,30 @@ describe('the protocol reference', () => {
   });
 
   // packages/protocol-validation/src/schemas/9/codebook/codebook.ts
-  // (findLayoutNameProblems) and shared-consts export-columns: a layout name
-  // and the export columns derived from it must not clash.
+  // (findLayoutNameProblems) and packages/shared-consts/src/export-columns.ts
+  // (findLayoutExportColumnConflicts, LAYOUT_SUFFIXES, reservedExportColumns):
+  // every column a layout writes, screen-space ones included, in CSV and
+  // GraphML, is compared without case with the other layouts, the node
+  // variables and the built-in node columns.
   it('states the layout naming rule including the export columns', () => {
+    for (const column of [
+      '<name>_x and <name>_y',
+      '<name>_X and <name>_Y',
+      '<name>_screenSpaceX and <name>_screenSpaceY',
+    ]) {
+      expect(PROTOCOL_REFERENCE).toContain(column);
+    }
     expect(PROTOCOL_REFERENCE).toContain(
-      'the _x and _y export column names made from it',
+      'a column that the export writes for every node, such as nodeID, networkCanvasUUID, label or networkCanvasType',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Names and columns are compared without regard to case.',
+    );
+  });
+
+  it('is version 8', () => {
+    expect(PROTOCOL_REFERENCE).toMatch(
+      /^# Protocol reference \(schema 9\), v8\n/u,
     );
   });
 });
