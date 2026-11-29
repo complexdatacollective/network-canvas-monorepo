@@ -2188,18 +2188,14 @@ const ruledStages = [
 ] as unknown as Stage[];
 
 describe('a directed edge type with an endpoint rule', () => {
-  // With every pair joined, the only thing keeping the network within the
-  // rules is the generator itself: a venue to person or venue to venue edge
-  // fails the wrapper's check, and a lost direction between two people or a
-  // doubled pair changes the count.
-  it('joins each person to every venue and to every other person, each way, and nothing else', () => {
+  const [people, venues, census, sociogram] = ruledStages;
+  const visitCounts = (stagesToRun: Stage[]) => {
     const counts: number[] = [];
-
     for (let seed = 1; seed <= 10; seed++) {
       const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: ruledCodebook,
-        stages: ruledStages,
+        stages: stagesToRun,
         config: {
           today,
           censusEdgeProbability: { min: 1, max: 1 },
@@ -2208,12 +2204,33 @@ describe('a directed edge type with an endpoint rule', () => {
       });
       counts.push(network.edges.filter((edge) => edge.type === VISITS).length);
     }
+    return counts;
+  };
+  const EVERY_ALLOWED_PAIR = Array.from(
+    { length: 10 },
+    () => RULED_PEOPLE * RULED_VENUES + RULED_PEOPLE * (RULED_PEOPLE - 1),
+  );
 
-    expect(counts).toEqual(
-      Array.from(
-        { length: 10 },
-        () => RULED_PEOPLE * RULED_VENUES + RULED_PEOPLE * (RULED_PEOPLE - 1),
-      ),
-    );
+  // With every pair joined, the only thing keeping the network within the
+  // rules is the generator itself: a venue to person or venue to venue edge
+  // fails the wrapper's check, and a lost direction between two people or a
+  // doubled pair changes the count. Each stage runs on its own, because a
+  // later stage reuses the edges an earlier one drew, so a stage that drew
+  // too few would be hidden by the other.
+  it.each([
+    ['census', census],
+    ['Sociogram', sociogram],
+  ])(
+    'joins each person to every venue and to every other person, each way, and nothing else, on a %s',
+    (_, pairing) => {
+      if (!people || !venues || !pairing) throw new Error('No ruled stages');
+      expect(visitCounts([people, venues, pairing])).toEqual(
+        EVERY_ALLOWED_PAIR,
+      );
+    },
+  );
+
+  it('draws no more on a census and a Sociogram together than on either', () => {
+    expect(visitCounts(ruledStages)).toEqual(EVERY_ALLOWED_PAIR);
   });
 });
