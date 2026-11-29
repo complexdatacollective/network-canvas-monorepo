@@ -107,7 +107,7 @@ describe('readGeoJsonFeatureProperties', () => {
 
 describe('validateAsset with the codebook edge type rules', () => {
   const codebook = {
-    node: { person: {}, org: {} },
+    node: { person: { name: 'Person' }, org: { name: 'Organisation' } },
     edge: {
       worksAt: {
         directed: true as const,
@@ -147,6 +147,71 @@ describe('validateAsset with the codebook edge type rules', () => {
         edges: [edge('a', 'b', 'worksAt'), edge('b', 'a', 'worksAt')],
       }),
     ).resolves.toEqual([2]);
+  });
+
+  const refusal = async (network: unknown) => {
+    try {
+      await validateAsset(networkFile(network), codebook);
+    } catch (error) {
+      if (error instanceof EndpointRuleAssetError) return error.problems;
+      throw error;
+    }
+    return [];
+  };
+
+  it('accepts repeated edges whose type is not a codebook edge type', async () => {
+    await expect(
+      refusedEdges({
+        nodes: [node('a', 'person'), node('b', 'org')],
+        edges: [
+          edge('a', 'b', 'friend'),
+          edge('a', 'b', 'friend'),
+          edge('a', 'a', 'friend'),
+        ],
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('gives each refused edge its position in the file, counting the edges left out', async () => {
+    await expect(
+      refusedEdges({
+        nodes: [node('a', 'person'), node('b', 'org')],
+        edges: [
+          edge('b', 'a'),
+          edge('a', 'b', 'worksAt'),
+          edge('b', 'a', 'worksAt'),
+        ],
+      }),
+    ).resolves.toEqual([3]);
+  });
+
+  it('names what is wrong with each refused edge', async () => {
+    await expect(
+      refusal({
+        nodes: [{ ...node('a', 'person'), type: 'person' }, node('b', 'org')],
+        edges: [
+          edge('a', 'b', 'worksAt'),
+          edge('a', 'a', 'worksAt'),
+          edge('a', 'b', 'worksAt'),
+          edge('b', 'a', 'worksAt'),
+        ],
+      }),
+    ).resolves.toEqual([
+      { edge: 2, kind: 'selfLoop' },
+      {
+        edge: 2,
+        kind: 'endpointTypesNotAllowed',
+        source: 'Person',
+        target: 'Person',
+      },
+      { edge: 3, kind: 'duplicate', original: 1 },
+      {
+        edge: 4,
+        kind: 'endpointTypesNotAllowed',
+        source: 'Organisation',
+        target: 'Person',
+      },
+    ]);
   });
 
   it('accepts a network asset without typed edges', async () => {

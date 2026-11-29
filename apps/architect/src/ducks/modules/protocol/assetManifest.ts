@@ -148,6 +148,46 @@ const rosterCharacterText = ({
   }
 };
 
+/** The researcher's words for the first edge the rules refuse, and how many others. */
+const endpointRuleText = ({
+  problems,
+  edges,
+}: EndpointRuleAssetError): LocalizedText => {
+  const [problem] = problems;
+  const others = edges.length - 1;
+  switch (problem.kind) {
+    case 'selfLoop':
+      return {
+        message: errorMessages.edgeRulesSelfLoop,
+        values: { edge: problem.edge, others },
+      };
+    case 'duplicate':
+      return {
+        message: errorMessages.edgeRulesDuplicate,
+        values: { edge: problem.edge, original: problem.original, others },
+      };
+    case 'missingEndpoint':
+      return {
+        message: errorMessages.edgeRulesMissingEndpoint,
+        values: { edge: problem.edge, others },
+      };
+    case 'endpointTypesNotAllowed':
+      return {
+        message: errorMessages.edgeRulesEndpointTypes,
+        values: {
+          edge: problem.edge,
+          source: problem.source,
+          target: problem.target,
+          others,
+        },
+      };
+    default: {
+      const unhandled: never = problem;
+      throw new Error('Unhandled edge rule problem', { cause: unhandled });
+    }
+  }
+};
+
 const getImportAssetErrorInfo = (
   error: unknown,
   filename: string,
@@ -167,10 +207,7 @@ const getImportAssetErrorInfo = (
   }
 
   if (error instanceof EndpointRuleAssetError) {
-    const localizedMessage: LocalizedText = {
-      message: errorMessages.edgeRules,
-      values: { count: error.edges.length, first: error.edges[0] ?? 0 },
-    };
+    const localizedMessage = endpointRuleText(error);
     return {
       filename,
       code: error.code,
@@ -525,12 +562,33 @@ const errorMessages = defineMessages({
     description:
       'Error shown when a network file (CSV or JSON) is added as a resource and one of its attribute names, taken from the column headers, is not allowed. Any script, spaces and punctuation are allowed inside a name.',
   },
-  edgeRules: {
-    id: 'architect.resourceImport.edgeRules',
+  edgeRulesSelfLoop: {
+    id: 'architect.resourceImport.edgeRules.selfLoop',
     defaultMessage:
-      '{count, plural, one {Edge {first} in this network file is not allowed by the codebook.} other {# edges in this network file are not allowed by the codebook, starting with edge {first}.}} An edge must connect two different nodes, must be listed only once, and must connect node types that its edge type allows.',
+      'Edge {edge} in this network file connects a node to itself, which the codebook does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}',
     description:
-      'Error shown to the researcher in Architect when they add a JSON network file as a resource and some of its edges break the edge type rules in the codebook. count is the number of such edges. first is the position of the first such edge in the file, counting from 1.',
+      'Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge connects a node to itself.',
+  },
+  edgeRulesDuplicate: {
+    id: 'architect.resourceImport.edgeRules.duplicate',
+    defaultMessage:
+      'Edge {edge} in this network file repeats edge {original}: both connect the same nodes with the same edge type, and an edge can be listed only once.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}',
+    description:
+      'Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge repeats an earlier one. original is the position of the earlier edge, counting from 1.',
+  },
+  edgeRulesMissingEndpoint: {
+    id: 'architect.resourceImport.edgeRules.missingEndpoint',
+    defaultMessage:
+      'Edge {edge} in this network file connects a node that is not in the file.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}',
+    description:
+      'Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge names a node that the file does not contain.',
+  },
+  edgeRulesEndpointTypes: {
+    id: 'architect.resourceImport.edgeRules.endpointTypes',
+    defaultMessage:
+      'Edge {edge} in this network file connects a node of type {source} to a node of type {target}, which its edge type does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}',
+    description:
+      'Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge joins node types that the allowed connections of its edge type do not list. source and target are node type names from the codebook, typed by the researcher.',
   },
   duplicateColumns: {
     id: 'architect.resourceImport.duplicateColumns',

@@ -24,31 +24,31 @@ const messages = defineMessages({
     id: 'architect.codebook.edgeType.direction',
     defaultMessage: 'Direction',
     description:
-      'Label before "Directed" or "Undirected" for an edge type on the Codebook page and in the printable codebook of Architect.',
+      'Label before "Directed" or "Undirected" for an edge type on the Codebook page and in the printable codebook of Architect. Read by the researcher.',
   },
   allowedConnections: {
     id: 'architect.codebook.edgeType.allowedConnections',
     defaultMessage: 'Allowed connections',
     description:
-      'Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect.',
+      'Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect. Read by the researcher.',
   },
   anyConnection: {
     id: 'architect.codebook.edgeType.anyConnection',
     defaultMessage: 'Any two node types',
     description:
-      'Shown in Architect under "Allowed connections" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types.',
+      'Shown in Architect under "Allowed connections" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher.',
   },
   directedRule: {
     id: 'architect.codebook.edgeType.directedRule',
     defaultMessage: '{source} to {target}',
     description:
-      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second.',
+      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second. Read by the researcher.',
   },
   undirectedRule: {
     id: 'architect.codebook.edgeType.undirectedRule',
     defaultMessage: 'between {first} and {second}',
     description:
-      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example "between Person and Organisation".',
+      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example "between Person and Organisation". Read by the researcher.',
   },
 });
 

@@ -56,7 +56,7 @@ const extraMessages = defineMessages({
     id: 'architect.codebook.usage.endpointRule',
     defaultMessage: 'Used in the allowed connections of "{name}"',
     description:
-      "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name.",
+      "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher.",
   },
   elsewhere: {
     id: 'architect.codebook.usage.elsewhere',

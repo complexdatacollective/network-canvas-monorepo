@@ -14,7 +14,10 @@ import {
 import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 import { getAssetById, MissingAssetDataError } from '~/utils/assetUtils';
-import { EndpointRuleAssetError } from '~/utils/protocols/endpointRuleAssetError';
+import {
+  EndpointRuleAssetError,
+  type EndpointRuleAssetProblem,
+} from '~/utils/protocols/endpointRuleAssetError';
 import { getSupportedAssetType } from '~/utils/protocols/importAsset';
 import { RosterCharacterError } from '~/utils/protocols/rosterCharacterError';
 
@@ -156,15 +159,17 @@ const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
 /**
- * Refuses a JSON network whose typed edges break the codebook's edge type
- * rules. An edge without a type, or without both ends, is not one an edge type
- * can judge, so it is left out.
+ * Refuses a JSON network whose edges of a codebook edge type break the
+ * codebook's edge type rules. An edge without a codebook type, or without both
+ * ends, is not one an edge type can judge, so it is left out: a hand-made
+ * network often types its edges with words of its own, such as "friend".
  */
 const refuseEdgesTheRulesForbid = (
   parsed: unknown,
   codebook: EdgeRulesCodebook,
 ) => {
   if (!isRecord(parsed)) return;
+  const edgeTypes = codebook.edge ?? {};
   const nodes = (Array.isArray(parsed.nodes) ? parsed.nodes : [])
     .filter(isRecord)
     .map((node) => ({
@@ -179,7 +184,8 @@ const refuseEdgesTheRulesForbid = (
       if (
         typeof from !== 'string' ||
         typeof to !== 'string' ||
-        typeof type !== 'string'
+        typeof type !== 'string' ||
+        !Object.hasOwn(edgeTypes, type)
       ) {
         return [];
       }
@@ -187,15 +193,38 @@ const refuseEdgesTheRulesForbid = (
       return [{ from, to, type }];
     },
   );
+  const position = (edgeIndex: number) => positions[edgeIndex] ?? 0;
+  const nodeTypeName = (type: string) => {
+    const definition = codebook.node?.[type];
+    return isRecord(definition) && typeof definition.name === 'string'
+      ? definition.name
+      : type;
+  };
   const problems = validateNetworkAgainstEndpointRules(
     { nodes, edges },
     codebook,
-  );
-  if (problems.length === 0) return;
-  const refused = [
-    ...new Set(problems.map(({ edgeIndex }) => positions[edgeIndex])),
-  ].filter((position): position is number => position !== undefined);
-  throw new EndpointRuleAssetError(refused.toSorted((a, b) => a - b));
+  ).map((problem): EndpointRuleAssetProblem => {
+    const edge = position(problem.edgeIndex);
+    if (problem.kind === 'duplicate') {
+      return {
+        edge,
+        kind: 'duplicate',
+        original: position(problem.duplicateOfIndex),
+      };
+    }
+    if (problem.kind === 'endpointTypesNotAllowed') {
+      return {
+        edge,
+        kind: 'endpointTypesNotAllowed',
+        source: nodeTypeName(problem.sourceType),
+        target: nodeTypeName(problem.targetType),
+      };
+    }
+    return { edge, kind: problem.kind };
+  });
+  const [first, ...rest] = problems;
+  if (first === undefined) return;
+  throw new EndpointRuleAssetError([first, ...rest]);
 };
 
 const validateNetwork = async (

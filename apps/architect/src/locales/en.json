@@ -421,15 +421,15 @@
   },
   "architect.codebook.edgeType.allowedConnections": {
     "defaultMessage": "Allowed connections",
-    "description": "Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect."
+    "description": "Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect. Read by the researcher."
   },
   "architect.codebook.edgeType.anyConnection": {
     "defaultMessage": "Any two node types",
-    "description": "Shown in Architect under \"Allowed connections\" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types."
+    "description": "Shown in Architect under \"Allowed connections\" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher."
   },
   "architect.codebook.edgeType.directedRule": {
     "defaultMessage": "{source} to {target}",
-    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second."
+    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second. Read by the researcher."
   },
   "architect.codebook.edgeType.directedType": {
     "defaultMessage": "Directed",
@@ -437,11 +437,11 @@
   },
   "architect.codebook.edgeType.direction": {
     "defaultMessage": "Direction",
-    "description": "Label before \"Directed\" or \"Undirected\" for an edge type on the Codebook page and in the printable codebook of Architect."
+    "description": "Label before \"Directed\" or \"Undirected\" for an edge type on the Codebook page and in the printable codebook of Architect. Read by the researcher."
   },
   "architect.codebook.edgeType.undirectedRule": {
     "defaultMessage": "between {first} and {second}",
-    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example \"between Person and Organisation\"."
+    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example \"between Person and Organisation\". Read by the researcher."
   },
   "architect.codebook.edgeType.undirectedType": {
     "defaultMessage": "Undirected",
@@ -625,7 +625,7 @@
   },
   "architect.codebook.usage.endpointRule": {
     "defaultMessage": "Used in the allowed connections of \"{name}\"",
-    "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name."
+    "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for \"{name}\"",
@@ -3443,9 +3443,21 @@
     "defaultMessage": "Two column headers in this file are the same name written in two different ways, such as an accented letter typed as one character in one and as two in the other. Rename or remove one of them, then import the file again.",
     "description": "Error shown when a network file (CSV or JSON) is added as a resource and two of its column headers look identical but are stored differently: the same accented letter is typed as a single character in one header and as a plain letter followed by a separate accent mark in the other. Network Canvas would treat them as one attribute and lose one column’s values. Headers that differ only in capital letters are not affected."
   },
-  "architect.resourceImport.edgeRules": {
-    "defaultMessage": "{count, plural, one {Edge {first} in this network file is not allowed by the codebook.} other {# edges in this network file are not allowed by the codebook, starting with edge {first}.}} An edge must connect two different nodes, must be listed only once, and must connect node types that its edge type allows.",
-    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and some of its edges break the edge type rules in the codebook. count is the number of such edges. first is the position of the first such edge in the file, counting from 1."
+  "architect.resourceImport.edgeRules.duplicate": {
+    "defaultMessage": "Edge {edge} in this network file repeats edge {original}: both connect the same nodes with the same edge type, and an edge can be listed only once.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge repeats an earlier one. original is the position of the earlier edge, counting from 1."
+  },
+  "architect.resourceImport.edgeRules.endpointTypes": {
+    "defaultMessage": "Edge {edge} in this network file connects a node of type {source} to a node of type {target}, which its edge type does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge joins node types that the allowed connections of its edge type do not list. source and target are node type names from the codebook, typed by the researcher."
+  },
+  "architect.resourceImport.edgeRules.missingEndpoint": {
+    "defaultMessage": "Edge {edge} in this network file connects a node that is not in the file.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge names a node that the file does not contain."
+  },
+  "architect.resourceImport.edgeRules.selfLoop": {
+    "defaultMessage": "Edge {edge} in this network file connects a node to itself, which the codebook does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge connects a node to itself."
   },
   "architect.resourceImport.empty": {
     "defaultMessage": "This network file doesn't contain any nodes or edges.",
