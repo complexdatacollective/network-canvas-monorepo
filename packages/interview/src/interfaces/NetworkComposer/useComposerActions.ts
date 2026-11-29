@@ -1,7 +1,10 @@
 import { invariant } from 'es-toolkit';
 import { v4 as uuid } from 'uuid';
 
-import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
+import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   type VariableValue,
   entityAttributesProperty,
@@ -88,7 +91,8 @@ type ComposerActions = {
   /**
    * Turns a directed edge round, keeping its attributes, as one step. Resolves
    * to the id of the reversed edge, or to undefined when nothing changed:
-   * the edge is gone, or the edge the other way round already exists.
+   * the edge is gone, the edge the other way round already exists, or the
+   * edge type's endpoint rules do not allow it the other way round.
    * `onReversed` is told the reversed edge's id before the original goes, so
    * a selection can move to it without a moment where neither is selected.
    */
@@ -439,6 +443,18 @@ export function useComposerActions({
         type: original.type,
       };
       if (findEdge(edges, reversed, true)) return null;
+      const source = readNode(reversed.from);
+      const target = readNode(reversed.to);
+      if (!source || !target) return null;
+      const allowed = dispatch((_, getState) =>
+        edgeTypeAllowsEndpoints(
+          getCodebook(getState()),
+          reversed.type,
+          source.type,
+          target.type,
+        ),
+      );
+      if (!allowed) return null;
 
       const attributeData = original[entityAttributesProperty];
       const add = async (ends: typeof reversed) =>

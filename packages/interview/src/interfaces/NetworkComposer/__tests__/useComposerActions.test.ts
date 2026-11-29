@@ -73,12 +73,36 @@ const directedCodebook = {
   },
 };
 
+const PLACE_TYPE = testTypeId('place');
+// People may visit places, and a place never visits a person.
+const oneWayCodebook = {
+  ...directedCodebook,
+  node: {
+    ...codebook.node,
+    [PLACE_TYPE]: {
+      name: 'Place',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' as const },
+      variables: {},
+    },
+  },
+  edge: {
+    [EDGE_TYPE]: {
+      ...directedCodebook.edge[EDGE_TYPE],
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: PLACE_TYPE }],
+    },
+  },
+};
+
 const stages = [{ id: 'nc1', type: 'NetworkComposer' }];
 
 function makeStore(
   initialNodes: NcNode[] = [],
   initialEdges: NcEdge[] = [],
-  storeCodebook: typeof codebook | typeof directedCodebook = codebook,
+  storeCodebook:
+    | typeof codebook
+    | typeof directedCodebook
+    | typeof oneWayCodebook = codebook,
 ) {
   return configureStore({
     reducer: { session, protocol, ui },
@@ -944,6 +968,45 @@ describe('useComposerActions reversing a directed edge', () => {
     });
     expect(reversedId).toBeUndefined();
     expect(store.getState().session.network.edges).toHaveLength(2);
+  });
+
+  it('reverseEdge changes nothing when the endpoint rules allow only the current direction', async () => {
+    const personAndPlace = [
+      {
+        [entityPrimaryKeyProperty]: 'a',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'b',
+        type: PLACE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+    ];
+    const store = makeStore(personAndPlace, [edgeFromAToB()], oneWayCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE, PLACE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(reversedId).toBeUndefined();
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(undoStore.getState().past).toHaveLength(0);
   });
 });
 
