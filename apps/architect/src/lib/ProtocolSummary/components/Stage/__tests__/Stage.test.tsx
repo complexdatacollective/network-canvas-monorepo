@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderBare, screen, within } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -707,5 +707,103 @@ describe('Protocol Summary layouts', () => {
       ),
     ).toBeInTheDocument();
     expect(within(unplaced).queryByRole('row', { name: /^Layout/ })).toBeNull();
+  });
+  describe('Subject row', () => {
+    const PEOPLE = testVariableId('gender');
+    const withSubjects = {
+      ...protocol,
+      codebook: {
+        node: {
+          [PERSON]: {
+            name: 'person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {
+              [PEOPLE]: {
+                name: 'gender',
+                type: 'categorical',
+                options: [
+                  { value: 'w', label: { en: 'Woman' } },
+                  { value: 'm', label: { en: 'Man' } },
+                ],
+              },
+            },
+          },
+          [PLACE]: {
+            name: 'place',
+            color: 'node-color-seq-2',
+            shape: { default: 'square' },
+          },
+        },
+        edge: {
+          [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' },
+        },
+        ego: {},
+      },
+    } satisfies CurrentProtocol;
+
+    const renderWithSubject = (
+      type: string,
+      configuration: ComponentProps<typeof Stage>['configuration'],
+    ) =>
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withSubjects,
+            protocolName: withSubjects.name,
+            index: [],
+          }}
+        >
+          <Stage
+            id="stage"
+            label={{ en: 'A stage' }}
+            stageNumber={1}
+            type={type}
+            configuration={configuration}
+          />
+        </SummaryContext.Provider>,
+      );
+
+    const subjectNames = () =>
+      within(screen.getByRole('row', { name: /^Subject/ }))
+        .getAllByRole('link')
+        // The type's own name, apart from the words of its icon.
+        .map((link) => link.querySelector('bdi')?.textContent);
+
+    it('names every node type of a node subject', () => {
+      renderWithSubject('Sociogram', {
+        subject: { entity: 'node', types: [PERSON, PLACE] },
+      });
+
+      expect(subjectNames()).toStrictEqual(['person', 'place']);
+    });
+
+    it('names the edge type of an edge subject', () => {
+      renderWithSubject('AlterEdgeForm', {
+        subject: { entity: 'edge', type: KNOWS },
+      });
+
+      expect(subjectNames()).toStrictEqual(['knows']);
+    });
+
+    it('names a Family Pedigree’s person type and words its gender options from that type', () => {
+      renderWithSubject('FamilyPedigree', {
+        subject: { entity: 'node', types: [PERSON] },
+        nodeConfiguration: {
+          genderIdentity: {
+            attribute: PEOPLE,
+            terms: [{ value: 'w', words: 'feminine' }],
+          },
+        },
+      });
+
+      expect(subjectNames()).toStrictEqual(['person']);
+      const terms = screen.getByRole('row', { name: /Gender identity words/ });
+      expect(
+        within(terms)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent?.split(':')[0]),
+      ).toStrictEqual(['Woman', 'Man']);
+    });
   });
 });
