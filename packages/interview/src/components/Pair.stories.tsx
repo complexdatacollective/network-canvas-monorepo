@@ -11,6 +11,10 @@ import {
 
 import { testTypeId, testVariableId } from '../__tests__/testIds';
 import Pair from './Pair';
+import {
+  type ArrowheadPair,
+  expectArrowPointsAtTarget,
+} from './pairArrowheadGeometry';
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name');
@@ -93,6 +97,18 @@ const meta: Meta<typeof Pair> = {
 export default meta;
 type Story = StoryObj<typeof Pair>;
 
+/** The pair's arrowhead and the nodes at each end of the line it ends. */
+const linePair = (canvasElement: HTMLElement): ArrowheadPair => {
+  const arrowhead = canvasElement.querySelector('[data-pair-arrowhead]');
+  const line = arrowhead?.parentElement;
+  const source = line?.previousElementSibling;
+  const target = line?.nextElementSibling;
+  if (!arrowhead || !source || !target) {
+    throw new Error('The directed pair has no arrowhead between two nodes.');
+  }
+  return { arrowhead, source, target };
+};
+
 /** An undirected pair: a line with no arrowhead, named as a list. */
 export const Undirected: Story = {
   play: async ({ canvasElement }) => {
@@ -122,6 +138,7 @@ export const Directed: Story = {
     await expect(getComputedStyle(arrowhead).opacity).toBe('1');
     // Left to right, it points right as drawn.
     await expect(getComputedStyle(arrowhead).scale).toBe('none');
+    await expectArrowPointsAtTarget(() => linePair(canvasElement));
   },
 };
 
@@ -165,6 +182,7 @@ export const DirectedWithEdge: Story = {
       await expect(topmost !== null && node.contains(topmost)).toBe(true);
       await expect(topmost !== null && line.contains(topmost)).toBe(false);
     }
+    await expectArrowPointsAtTarget(() => linePair(canvasElement));
   },
 };
 
@@ -185,6 +203,7 @@ export const DirectedRightToLeft: Story = {
     if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
     // Mirrored, so it still points from the first node to the second.
     await expect(getComputedStyle(arrowhead).scale).toBe('-1 1');
+    await expectArrowPointsAtTarget(() => linePair(canvasElement));
   },
 };
 

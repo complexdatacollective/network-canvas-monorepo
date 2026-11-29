@@ -9,6 +9,11 @@ import {
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
 
+import {
+  type ArrowheadPair,
+  arrowGeometry,
+  expectArrowPointsAtTarget,
+} from '../../components/pairArrowheadGeometry';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
 const FIELD_PRESETS: { component: ComponentType; prompt: string }[] = [
@@ -317,61 +322,19 @@ const nextConnection = async (canvasElement: HTMLElement) => {
   await userEvent.click(canvas.getByTestId('next-button'));
 };
 
-/**
- * Where the tip of the header's arrowhead is drawn, and the edges of the two
- * people facing it. The tip is the polygon's vertex whose x differs from the
- * other two, and it is placed on screen with the mirroring that a
- * right-to-left interview applies.
- */
-const arrowGeometry = (canvasElement: HTMLElement) => {
+/** The header's arrowhead and the two people it points between. */
+const headerPair = (canvasElement: HTMLElement): ArrowheadPair => {
   const arrowhead = canvasElement.querySelector(
     '[data-slide-header] [data-pair-arrowhead]',
   );
-  const polygon = arrowhead?.querySelector('polygon');
   const connection = arrowhead?.parentElement?.parentElement;
   const source = connection?.previousElementSibling;
   const target = connection?.nextElementSibling;
-  if (!arrowhead || !polygon || !source || !target) {
+  if (!arrowhead || !source || !target) {
     throw new Error('The header has no arrowhead between two people.');
   }
-  const xs = (polygon.getAttribute('points') ?? '')
-    .trim()
-    .split(/\s+/)
-    .map((point) => Number(point.split(',')[0]));
-  const tipX = xs.find((x) => xs.filter((other) => other === x).length === 1);
-  if (tipX === undefined) throw new Error('The arrowhead has no single tip.');
-  const box = arrowhead.getBoundingClientRect();
-  const mirrored = getComputedStyle(arrowhead).scale === '-1 1';
-  const fraction = mirrored ? 1 - tipX / 16 : tipX / 16;
-  const baseFraction = 1 - fraction;
-  const rtl = getComputedStyle(arrowhead).direction === 'rtl';
-  const sourceBox = source.getBoundingClientRect();
-  const targetBox = target.getBoundingClientRect();
-  return {
-    tip: box.left + fraction * box.width,
-    base: box.left + baseFraction * box.width,
-    // The edges of the two people that face the connection between them.
-    sourceEdge: rtl ? sourceBox.left : sourceBox.right,
-    targetEdge: rtl ? targetBox.right : targetBox.left,
-  };
+  return { arrowhead, source, target };
 };
-
-/**
- * The arrowhead's tip touches the edge of the person it points at, and its
- * base faces the person the connection comes from.
- */
-const expectArrowPointsAtTarget = (canvasElement: HTMLElement) =>
-  waitFor(
-    () => {
-      const { tip, base, sourceEdge, targetEdge } =
-        arrowGeometry(canvasElement);
-      expect(Math.abs(tip - targetEdge)).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(tip - sourceEdge)).toBeGreaterThan(
-        Math.abs(base - sourceEdge),
-      );
-    },
-    { timeout: 5_000 },
-  );
 
 /**
  * A directed edge type: the person who gives the advice is shown first and
@@ -404,7 +367,7 @@ export const Directed: Story = {
     await expect(
       slideHeader(canvasElement).getByText('From Sam to Alex'),
     ).toHaveAttribute('lang', 'en');
-    await expectArrowPointsAtTarget(canvasElement);
+    await expectArrowPointsAtTarget(() => headerPair(canvasElement));
 
     await nextConnection(canvasElement);
     await waitFor(() =>
@@ -432,8 +395,8 @@ export const DirectedRightToLeft: Story = {
       { name: /What is the advice about/ },
       { timeout: 10_000 },
     );
-    await expectArrowPointsAtTarget(canvasElement);
-    const { tip, base } = arrowGeometry(canvasElement);
+    await expectArrowPointsAtTarget(() => headerPair(canvasElement));
+    const { tip, base } = arrowGeometry(headerPair(canvasElement));
     await expect(tip).toBeLessThan(base);
   },
 };
@@ -525,6 +488,34 @@ export const MixedNodeTypes: Story = {
     const diamonds = [...header.querySelectorAll('.rotate-45')];
     await expect(diamonds).toHaveLength(1);
     await expect(diamonds[0]?.parentElement).toHaveTextContent('Mateo');
+  },
+};
+
+/**
+ * Advice between people and organisations, of a directed edge type: the
+ * person is drawn as a circle, the organisation the advice goes to as a
+ * diamond, and the arrowhead's tip meets the organisation.
+ */
+export const MixedNodeTypesDirected: Story = {
+  render: () => (
+    <AdviceWrapper oneWay organisations edges={[['Alex', 'Mateo']]} />
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole(
+      'textbox',
+      { name: /What is the advice about/ },
+      { timeout: 10_000 },
+    );
+    await expect(shownNames(canvasElement, ['Alex', 'Mateo'])).toEqual([
+      'Alex',
+      'Mateo',
+    ]);
+    const { source, target } = headerPair(canvasElement);
+    await expect(source).toHaveTextContent('Alex');
+    await expect(source.querySelector('.rotate-45')).toBeNull();
+    await expect(target).toHaveTextContent('Mateo');
+    await expect(target.querySelector('.rotate-45')).not.toBeNull();
+    await expectArrowPointsAtTarget(() => headerPair(canvasElement));
   },
 };
 
