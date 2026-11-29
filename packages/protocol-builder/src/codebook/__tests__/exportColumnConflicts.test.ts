@@ -513,6 +513,29 @@ describe('beside the codebook layouts', () => {
     ).not.toThrow();
   });
 
+  describe('renaming an attribute that already shares a layout’s name', () => {
+    const section = sectionOf({ seats: text('seating') });
+    const rename = (name: string) =>
+      documentWithUpdatedVariable({
+        subject: NODE,
+        authoritativeDocument: section,
+        variableId: testVariableId('seats'),
+        layouts: {
+          ...LAYOUTS,
+          [testVariableId('tables layout')]: { name: 'tables' },
+        },
+        draft: { name },
+      });
+
+    it('keeps the name it holds when only its case changes', () => {
+      expect(() => rename('Seating')).not.toThrow();
+    });
+
+    it('refuses a new name that another layout has', () => {
+      expect(() => rename('tables')).toThrow(DuplicateVariableNameError);
+    });
+  });
+
   describe('when a nested editor’s document is rebased', () => {
     const section = sectionOf({ age: text('age') });
     const rebase = (
