@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test';
+
 import { type StageEditor } from '../stage-editor.js';
 import { addPrompt } from './prompts.js';
 import { chooseOrCreateAttribute } from './variables.js';
@@ -31,7 +33,16 @@ export type SociogramPromptSpec = {
   text: string;
   /** Left out, the prompt keeps the default task: positioning nodes. */
   task?:
-    | { kind: 'connect'; edgeName: string; createNewEdgeType?: boolean }
+    | {
+        kind: 'connect';
+        edgeName: string;
+        createNewEdgeType?: boolean;
+        /**
+         * When given, the edge types "Created edge type" must offer, and no
+         * other.
+         */
+        offeredEdgeNames?: readonly string[];
+      }
     | {
         kind: 'highlight';
         /**
@@ -73,8 +84,18 @@ export async function addSociogramPrompt(
           );
         }
         await taskType.getByRole('option', { name: /^Connect nodes/ }).click();
-        await editor
-          .field('edges.create')
+        const created = editor.field('edges.create');
+        if (task.offeredEdgeNames) {
+          for (const name of task.offeredEdgeNames) {
+            await expect(
+              created.getByRole('radio', { name, exact: true }),
+            ).toHaveCount(1);
+          }
+          await expect(created.getByRole('radio')).toHaveCount(
+            task.offeredEdgeNames.length,
+          );
+        }
+        await created
           .getByRole('radio', { name: task.edgeName, exact: true })
           // The chip's own label: the radio inside it is `sr-only`, which is
           // not something a researcher can click.

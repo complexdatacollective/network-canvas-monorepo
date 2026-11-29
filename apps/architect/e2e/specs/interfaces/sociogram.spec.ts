@@ -284,42 +284,47 @@ test('saves a highlight task with an attribute for each node type', async ({
   );
 });
 
-// A connect task on a directed edge type saves the type it creates, and the
-// type is displayed too.
+// A connect task on the fixture's directed edge type (`asks_for_advice`,
+// allowed from person to person and from person to family member) saves the
+// type it creates, and the type is displayed too. The "Created edge type"
+// control offers only the types whose allowed connections permit a pair of
+// the stage's node types, so `lives_with` (family member to family member
+// only) is not offered on a stage that shows people.
 test('saves a connect task on a directed edge type', async ({
   architectPage,
   seed,
 }) => {
   const { protocol, assets } = loadAllInterfacesFixture();
-  const knows = typeIdNamed(protocol, 'edge', 'knows');
-  const knowsDefinition = protocol.codebook.edge?.[knows];
-  if (!knowsDefinition) throw new Error('the fixture has no knows edge type');
-  knowsDefinition.directed = true;
+  const advice = typeIdNamed(protocol, 'edge', 'asks_for_advice');
   await seed(protocol, { assets });
   await gotoProtocol(architectPage);
 
   const editor = new StageEditor(architectPage);
   await editor.createNew('Sociogram');
-  await editor.setStageName('Who knows whom');
+  await editor.setStageName('Who asks whom for advice');
   await selectOrCreateNodeType(architectPage, 'person');
   await chooseStageLayout(editor, 'layout');
   await addSociogramPrompt(editor, { text: 'Place them' });
   await addSociogramPrompt(editor, {
-    text: 'Who knows whom?',
-    task: { kind: 'connect', edgeName: 'knows' },
+    text: 'Who asks whom for advice?',
+    task: {
+      kind: 'connect',
+      edgeName: 'asks_for_advice',
+      offeredEdgeNames: ['family_edge', 'knows', 'asks_for_advice'],
+    },
   });
   await editor.expectNoIssues();
   await editor.save();
 
   const stage = await readStageJson(architectPage, 0, (candidate) =>
-    JSON.stringify(candidate.label).includes('Who knows whom'),
+    JSON.stringify(candidate.label).includes('Who asks whom for advice'),
   );
   if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
   const connectPrompt = stage.prompts[1];
   if (connectPrompt?.task !== 'connect') {
     throw new Error('the second prompt is not a connect task');
   }
-  expect(connectPrompt.edges).toEqual({ create: knows, display: [knows] });
+  expect(connectPrompt.edges).toEqual({ create: advice, display: [advice] });
   expect(await stageSnapshotJson(stage)).toMatchSnapshot(
     'sociogram-connect-stage.json',
   );
