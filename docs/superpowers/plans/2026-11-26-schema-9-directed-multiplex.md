@@ -1556,15 +1556,20 @@ direction. The switch is refused when a FamilyPedigree is bound to the type.
 Saving rules that leave any stage without valid work is refused with the list
 of stages, computed by a new protocol-validation helper
 `findStagesWithoutEligibleWork(protocol, edgeType, codebook)` in
-`utils/edgeTypeRules.ts` (connect prompts, census prompts, Composer edge
-entries judged against the Composer's node entry types, and pedigree). Contract: new refactor `RefactorSetEdgeTypeDirection`
+`utils/edgeTypeStageWork.ts` (connect prompts, census prompts, Composer edge
+entries judged against the Composer's node entry types, and pedigree; kept
+out of `utils/edgeTypeRules.ts`, which the interview worker imports and so
+must not reach the stage schemas). Contract: new refactor `RefactorSetEdgeTypeDirection`
 (`packages/protocol-builder-core/src/contract/schemas.ts`, `group.ts`) with
 input `{ edgeTypeId: string; directed: boolean }`, implemented by the
 Architect, in-memory and Studio hosts as one multi-section write; covered by
 `testing/hostResponsibilities.ts`. New refusals in `codebook/writes.ts`
 `CodebookWriteOutcome` and `state/codebookRefusal.ts`:
-`edgeTypeBoundToPedigree`, `endpointRulesLeaveStageWithoutWork`,
-`nodeTypeNamedByEndpointRule`. Run the readers guard and add to
+`edgeTypeBoundToPedigree` and `endpointRulesLeaveStageWithoutWork`. (The
+builder has no node type deletion, and the hosts already refuse deleting a
+node type that an endpoint rule names with `ReferencesRemain`, so it has no
+`nodeTypeNamedByEndpointRule` refusal; Architect keeps its own copy below.)
+Run the readers guard and add to
 `ALLOWED_FILES`, each by its full repo path, only the writer files it reports
 in the builder, the in-memory host, the Architect host and the Studio host (a
 file that only sets a field as an object-literal key is not a read and does
