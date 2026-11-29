@@ -254,9 +254,12 @@ const validateFilterRules = (
   });
 };
 
-const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<ConditionRole, string> = {
+// A node rule in a condition about an edge is refused before these apply.
+const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<
+  Exclude<ConditionRole, 'edge'>,
+  string
+> = {
   node: 'A condition about a node cannot test its attributes when the stage has several node types.',
-  edge: 'A condition about a node cannot test its attributes when the stage has several node types.',
   dyadSource:
     'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
   dyadTarget:
@@ -321,25 +324,24 @@ const validateConditions = (
         }
         return;
       }
-      if (rule.type === 'node' && (aboutEdge || subject === undefined)) {
-        addIssue({
-          message: 'A node rule needs a condition that is about a node.',
-          path: [...rulePath, 'type'],
-        });
-        return;
-      }
-      // A node of a stage that shows several node types can be of any of
-      // them, so a node rule could name attributes it does not have.
-      if (
-        rule.type === 'node' &&
-        subject?.entity === 'node' &&
-        subject.types.length > 1
-      ) {
-        addIssue({
-          message: SEVERAL_TYPES_NODE_RULE_MESSAGES[condition.about ?? 'node'],
-          path: [...rulePath, 'type'],
-        });
-        return;
+      if (rule.type === 'node') {
+        if (condition.about === 'edge' || subject === undefined) {
+          addIssue({
+            message: 'A node rule needs a condition that is about a node.',
+            path: [...rulePath, 'type'],
+          });
+          return;
+        }
+        // A node of a stage that shows several node types can be of any of
+        // them, so a node rule could name attributes it does not have.
+        if (subject.entity === 'node' && subject.types.length > 1) {
+          addIssue({
+            message:
+              SEVERAL_TYPES_NODE_RULE_MESSAGES[condition.about ?? 'node'],
+            path: [...rulePath, 'type'],
+          });
+          return;
+        }
       }
       const subjectType =
         subject?.entity === 'node' ? subject.types[0] : subject?.type;
