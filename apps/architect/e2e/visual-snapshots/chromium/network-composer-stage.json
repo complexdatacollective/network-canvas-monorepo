@@ -11,10 +11,18 @@
     "en": "Build Your Network"
   },
   "layout": "id-2",
-  "quickAdd": "id-3",
-  "subject": {
-    "entity": "node",
-    "types": ["id-4"]
-  },
+  "nodes": [
+    {
+      "id": "id-3",
+      "label": {
+        "en": "person"
+      },
+      "quickAdd": "id-4",
+      "subject": {
+        "entity": "node",
+        "type": "id-5"
+      }
+    }
+  ],
   "type": "NetworkComposer"
 }

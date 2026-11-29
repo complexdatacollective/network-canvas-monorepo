@@ -11,6 +11,7 @@
   "prompts": [
     {
       "id": "id-3",
+      "task": "layout",
       "text": {
         "en": "Place them"
       }
