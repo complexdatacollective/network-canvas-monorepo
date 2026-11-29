@@ -37,6 +37,27 @@ const nodeTypeIds = (protocol: Fields): string[] => {
   return Object.keys(codebook.node);
 };
 
+// The name that the codebook gives an entity type, which the duplicate
+// messages quote instead of its id.
+const typeNameOf = (
+  protocol: Fields,
+  entity: 'node' | 'edge',
+  type: string,
+): string => {
+  const { codebook } = protocol;
+  const definitions = isRecord(codebook) ? codebook[entity] : undefined;
+  const definition = isRecord(definitions) ? definitions[type] : undefined;
+  return isRecord(definition) && typeof definition.name === 'string'
+    ? definition.name
+    : type;
+};
+
+const edgeTypeIds = (protocol: Fields): string[] => {
+  const { codebook } = protocol;
+  if (!isRecord(codebook) || !isRecord(codebook.edge)) return [];
+  return Object.keys(codebook.edge);
+};
+
 const nodeSubjectStageIndexes = (protocol: Fields) =>
   stagesOf(protocol).flatMap((stage, index) =>
     isRecord(stage.subject) && stage.subject.entity === 'node'
@@ -132,15 +153,43 @@ describe('node stage subjects', () => {
     }
   });
 
-  it('rejects a duplicate type', () => {
+  // A stage capped at one type refuses the second entry as one type too
+  // many, which stops the parse before the protocol-level checks run.
+  it('rejects a duplicate type, naming it from the codebook', () => {
     const fixture = loadFixture();
-    const [first] = nodeTypeIds(fixture);
-    const { index } = nodeSubjectStageIndexes(fixture)[0] ?? { index: -1 };
+    const [first = ''] = nodeTypeIds(fixture);
+    const name = typeNameOf(fixture, 'node', first);
+    expect(name).not.toBe(first);
+    const stages = nodeSubjectStageIndexes(fixture);
     expect(
-      issuesFor(withSubjectTypes(index, [first, first])).map(
-        (issue) => issue.message,
-      ),
-    ).toContain(`Node type "${first}" is listed more than once.`);
+      stages.some(({ type }) => nodeTypeCapabilityOf(type) === 'several'),
+    ).toBe(true);
+    for (const { index, type } of stages) {
+      const issues = issuesFor(withSubjectTypes(index, [first, first]));
+      if (nodeTypeCapabilityOf(type) === 'several') {
+        expect(issues, type).toContainEqual({
+          path: `stages.${index}.subject.types.1`,
+          message: `Node type "${name}" is listed more than once.`,
+        });
+      } else {
+        expect(issues, type).toContainEqual(
+          expect.objectContaining({ path: `stages.${index}.subject.types` }),
+        );
+      }
+    }
+  });
+
+  it('names a duplicate type that the codebook does not define by its id', () => {
+    const fixture = loadFixture();
+    const { index } = nodeSubjectStageIndexes(fixture).find(
+      ({ type }) => nodeTypeCapabilityOf(type) === 'several',
+    ) ?? { index: -1 };
+    expect(
+      issuesFor(withSubjectTypes(index, ['no-such-type', 'no-such-type'])),
+    ).toContainEqual({
+      path: `stages.${index}.subject.types.1`,
+      message: 'Node type "no-such-type" is listed more than once.',
+    });
   });
 
   it('rejects a second type on every stage type while its capability is single', () => {
@@ -266,9 +315,34 @@ describe('node stage subjects', () => {
       ]);
       const [first] = composerEntries(loadFixture());
       const type = isRecord(first?.subject) ? String(first.subject.type) : '';
+      const name = typeNameOf(protocol, 'node', type);
+      expect(name).not.toBe(type);
       expect(issuesFor(protocol)).toContainEqual({
-        path: `stages.${index}.nodes`,
-        message: `Network Composer node entries contain duplicate type "${type}"`,
+        path: `stages.${index}.nodes.1.subject.type`,
+        message: `Network Composer node entries list node type "${name}" more than once.`,
+      });
+    });
+
+    it('rejects two edge entries naming one edge type', () => {
+      const protocol = loadFixture();
+      const index = composerIndex(protocol);
+      const stage = stagesOf(protocol)[index];
+      if (!stage) throw new Error('The fixture has no Network Composer');
+      const [type = ''] = edgeTypeIds(protocol);
+      const entry = (id: string) => ({
+        id,
+        subject: { entity: 'edge', type },
+        label: { 'en-US': 'Knows' },
+      });
+      stage.edges = [
+        entry('5d0c8f2a-3b6e-4f1a-9c7d-2e8b4a6f1c30'),
+        entry('7e2a9c4b-1d5f-4a8e-b3c6-9f0d2e7a5b41'),
+      ];
+      const name = typeNameOf(protocol, 'edge', type);
+      expect(name).not.toBe(type);
+      expect(issuesFor(protocol)).toContainEqual({
+        path: `stages.${index}.edges.1.subject.type`,
+        message: `Network Composer edge entries list edge type "${name}" more than once.`,
       });
     });
 

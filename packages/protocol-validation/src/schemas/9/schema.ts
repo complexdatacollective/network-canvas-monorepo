@@ -775,6 +775,26 @@ const stageNameFor = (type: string | undefined): string => {
   return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} stage`;
 };
 
+/** A node or edge type as a researcher reads it: its codebook name, or its id when the codebook does not define it. */
+const entityTypeName = (
+  codebook: Codebook,
+  entity: 'node' | 'edge',
+  type: string,
+): string => {
+  const definitions = codebook[entity] ?? {};
+  return Object.hasOwn(definitions, type)
+    ? (definitions[type]?.name ?? type)
+    : type;
+};
+
+/** Every value of `values` that repeats an earlier one, with its index. */
+const repeatedValues = (
+  values: readonly string[],
+): { value: string; index: number }[] =>
+  values.flatMap((value, index) =>
+    values.indexOf(value) === index ? [] : [{ value, index }],
+  );
+
 /**
  * The one subject a stage's forms, prompts and checks are about: the
  * participant, its edge type, or its node type when it has exactly one.
@@ -1282,6 +1302,16 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           path: ['stages', stageIndex, 'subject'],
         });
       }
+      // Type ids, compared exactly and never case-folded.
+      if (stage.subject.entity === 'node') {
+        for (const { value, index } of repeatedValues(stage.subject.types)) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Node type "${entityTypeName(protocol.codebook, 'node', value)}" is listed more than once.`,
+            path: ['stages', stageIndex, 'subject', 'types', index],
+          });
+        }
+      }
     }
     if (stage.type === 'NetworkComposer') {
       stage.nodes.forEach((node, nodeIndex) => {
@@ -1292,6 +1322,22 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           path: ['stages', stageIndex, 'nodes', nodeIndex, 'subject', 'type'],
         });
       });
+      const nodeTypes = stage.nodes.map((node) => node.subject.type);
+      for (const { value, index } of repeatedValues(nodeTypes)) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Network Composer node entries list node type "${entityTypeName(protocol.codebook, 'node', value)}" more than once.`,
+          path: ['stages', stageIndex, 'nodes', index, 'subject', 'type'],
+        });
+      }
+      const edgeTypes = (stage.edges ?? []).map((edge) => edge.subject.type);
+      for (const { value, index } of repeatedValues(edgeTypes)) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Network Composer edge entries list edge type "${entityTypeName(protocol.codebook, 'edge', value)}" more than once.`,
+          path: ['stages', stageIndex, 'edges', index, 'subject', 'type'],
+        });
+      }
     }
 
     // Canvas image backgrounds must resolve to image assets. The stage-level
@@ -1484,10 +1530,11 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (prompt.task !== 'highlight') return;
         const seen = new Set<string>();
         prompt.highlight.forEach((entry, entryIndex) => {
-          const nodeTypeDefinitions = protocol.codebook.node ?? {};
-          const typeName = Object.hasOwn(nodeTypeDefinitions, entry.type)
-            ? (nodeTypeDefinitions[entry.type]?.name ?? entry.type)
-            : entry.type;
+          const typeName = entityTypeName(
+            protocol.codebook,
+            'node',
+            entry.type,
+          );
           const path = [
             'stages',
             stageIndex,
@@ -1554,11 +1601,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // in the entry. Groups are drawn only for a stage with one node type.
     if (stage.type === 'Narrative') {
       const nodeTypes = getStageNodeTypes(stage);
-      const nodeTypeDefinitions = protocol.codebook.node ?? {};
       const nameOf = (type: string) =>
-        Object.hasOwn(nodeTypeDefinitions, type)
-          ? (nodeTypeDefinitions[type]?.name ?? type)
-          : type;
+        entityTypeName(protocol.codebook, 'node', type);
       stage.presets.forEach((preset, presetIndex) => {
         const presetPath = ['stages', stageIndex, 'presets', presetIndex];
         if (preset.groupVariable !== undefined && nodeTypes.length > 1) {

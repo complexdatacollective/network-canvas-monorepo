@@ -8,7 +8,6 @@ import {
   filterRuleAttributeExists,
   filterRuleEntityExists,
   findDuplicateName,
-  findDuplicateValue,
   getAllEntityNames,
   getFilterRuleVariableType,
   getVariableNames,
@@ -291,17 +290,6 @@ describe('Validation Helpers', () => {
     // The rule it does still enforce.
     it('catches an exact repeat', () => {
       expect(findDuplicateName(['Gender', 'Age', 'Gender'])).toBe('Gender');
-    });
-  });
-
-  describe('findDuplicateValue', () => {
-    it('returns the first exactly-repeated value', () => {
-      expect(findDuplicateValue(['a', 'b', 'a'])).toBe('a');
-    });
-
-    // Identifiers are compared exactly: two spellings are two different keys.
-    it('does not fold case', () => {
-      expect(findDuplicateValue(['Type', 'type'])).toBeNull();
     });
   });
 

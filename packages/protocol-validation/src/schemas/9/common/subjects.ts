@@ -9,23 +9,10 @@ import {
 // Shared by every stage's list, so the stage schemas add no tagged instance.
 const NODE_TYPE_ELEMENT = entityTypeReference({ entity: 'node' });
 
-// The duplicate check runs before the cap, so a stage capped at one type
-// still reports a repeated type as a repeat.
+// The protocol schema refuses a type listed twice, naming it from the
+// codebook, which a stage's own schema cannot see.
 const nodeTypesList = (maxTypes?: number) => {
-  const list = z
-    .array(NODE_TYPE_ELEMENT)
-    .min(1)
-    .superRefine((types, ctx) => {
-      types.forEach((type, index) => {
-        if (types.indexOf(type) !== index) {
-          ctx.addIssue({
-            code: 'custom',
-            message: `Node type "${type}" is listed more than once.`,
-            path: [index],
-          });
-        }
-      });
-    });
+  const list = z.array(NODE_TYPE_ELEMENT).min(1);
   return maxTypes === undefined ? list : list.max(maxTypes);
 };
 

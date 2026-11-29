@@ -114,14 +114,6 @@ export const findDuplicateName = (names: string[]): string | null =>
   findDuplicate(names, (name) => name);
 
 /**
- * The first exactly-repeated value in an array — for IDENTIFIERS (codebook
- * keys, type ids), where two spellings are two different things and no folding
- * may be applied.
- */
-export const findDuplicateValue = (values: string[]): string | null =>
-  findDuplicate(values, (value) => value);
-
-/**
  * Get all entity names from codebook for duplicate checking
  */
 export const getAllEntityNames = (codebook: Codebook): string[] => {

@@ -47,23 +47,16 @@ describe('networkComposerStage schema', () => {
     ).toEqual([{ path: 'nodes.0.quickAdd', code: 'invalid_type' }]);
   });
 
-  it('rejects two node entries naming one node type', () => {
+  // The protocol schema refuses two entries of one type, because only it can
+  // name the type from the codebook (see node-stage-subject.test.ts).
+  it('leaves two node entries naming one node type to the protocol schema', () => {
     const entry = personEntry;
     expect(
-      parseIssues(
-        networkComposerStage.safeParse({
-          ...validStage,
-          nodes: [entry, { ...entry, id: testId('secondPersonEntry') }],
-        }),
-      ),
-    ).toEqual([
-      {
-        path: 'nodes',
-        code: 'custom',
-        message:
-          'Network Composer node entries contain duplicate type "person"',
-      },
-    ]);
+      networkComposerStage.safeParse({
+        ...validStage,
+        nodes: [entry, { ...entry, id: testId('secondPersonEntry') }],
+      }).success,
+    ).toBe(true);
   });
 
   it('accepts two node entries naming different node types', () => {
@@ -120,32 +113,6 @@ describe('networkComposerStage schema', () => {
     const { edges: _edges, ...noEdges } = validStage;
     const result = networkComposerStage.safeParse(noEdges);
     expect(result.success).toBe(true);
-  });
-
-  it('rejects duplicate edge types', () => {
-    const result = networkComposerStage.safeParse({
-      ...validStage,
-      edges: [
-        {
-          id: testId('edge-1'),
-          subject: { entity: 'edge', type: 'knows' },
-          label: localized('Connection'),
-        },
-        {
-          id: testId('edge-2'),
-          subject: { entity: 'edge', type: 'knows' },
-          label: localized('Connection'),
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((issue) =>
-          issue.message.includes('duplicate'),
-        ),
-      ).toBe(true);
-    }
   });
 
   it('accepts an optional convexHullVariable', () => {

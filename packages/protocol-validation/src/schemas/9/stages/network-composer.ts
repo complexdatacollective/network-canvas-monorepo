@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
-import { findDuplicateValue } from '../../../utils/validation-helpers.ts';
 import {
   EdgeStageSubjectSchema,
   imageOrCirclesBackgroundSchema,
@@ -183,23 +182,10 @@ export const networkComposerStage = withStageSubjectResolution(
     baseStageSchema.extend({
       type: z.literal('NetworkComposer'),
       // The stage's node types are its entries' types, in entry order, which is
-      // the toolbar order. The stage has no subject of its own.
-      nodes: z
-        .array(ComposerNodeEntrySchema)
-        .min(1)
-        .superRefine((nodes, ctx) => {
-          // Node TYPE IDS, not names: compared exactly, never case-folded.
-          const duplicateType = findDuplicateValue(
-            nodes.map((node) => node.subject.type),
-          );
-          if (duplicateType) {
-            ctx.addIssue({
-              code: 'custom' as const,
-              message: `Network Composer node entries contain duplicate type "${duplicateType}"`,
-              path: [],
-            });
-          }
-        }),
+      // the toolbar order. The stage has no subject of its own. The protocol
+      // schema refuses two entries of one type, naming the type from the
+      // codebook; the edge entries get the same check.
+      nodes: z.array(ComposerNodeEntrySchema).min(1),
       // The layout the stage stores each node's { x, y } position in, under the
       // layout's id on the node.
       layout: layoutReference(),
@@ -246,19 +232,6 @@ export const networkComposerStage = withStageSubjectResolution(
             form: ComposerFormSchema.optional(),
           }),
         )
-        .superRefine((edges, ctx) => {
-          // Edge TYPE IDS, not names: compared exactly, never case-folded.
-          const duplicateType = findDuplicateValue(
-            edges.map((edge) => edge.subject.type),
-          );
-          if (duplicateType) {
-            ctx.addIssue({
-              code: 'custom' as const,
-              message: `Network Composer edges contain duplicate type "${duplicateType}"`,
-              path: [],
-            });
-          }
-        })
         .optional(),
     }),
   ),
