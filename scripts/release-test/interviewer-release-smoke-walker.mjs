@@ -560,9 +560,9 @@ try {
     page.getByRole('listbox', { name: 'Elige un idioma', exact: true }),
   ).toBeVisible();
   // Accessible names stay English whatever the interview language (#2468),
-  // so the icon-only settings button is still "Settings".
+  // so the icon-only exit button is still "Exit interview".
   await expect(
-    page.getByRole('button', { name: 'Settings', exact: true }),
+    page.getByRole('button', { name: 'Exit interview', exact: true }),
   ).toBeVisible();
   await shot('stage-language-es');
   await nextStage();
@@ -583,7 +583,7 @@ try {
   await expect(interviewMain()).toHaveAttribute('lang', 'en-US');
   await expect(languages).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Settings', exact: true }),
+    page.getByRole('button', { name: 'Exit interview', exact: true }),
   ).toBeVisible();
   record(
     'stage-language',
@@ -625,13 +625,15 @@ try {
   await expectStep(STEP.egoForm);
   // The form's introduction panel is shown above its questions.
   await expect(page.getByText('Tell us about')).toBeVisible();
-  const egoField = page.locator('[data-field-name="ego_name"] input');
+  const egoField = page.locator(
+    `[data-field-name="${ids.ego.ego_name}"] input`,
+  );
   await expect(egoField).toBeVisible();
   await egoField.fill('Smoke Tester');
   await egoField.blur();
   const consentRadio = (name) =>
     page
-      .locator('[data-field-name="consent"]')
+      .locator(`[data-field-name="${ids.ego.consent}"]`)
       .getByRole('radio', { name, exact: true });
   await consentRadio('No, I do not agree to take part.').click();
   await expect(consentRadio('No, I do not agree to take part.')).toBeChecked();
