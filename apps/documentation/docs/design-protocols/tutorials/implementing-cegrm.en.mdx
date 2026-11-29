@@ -114,7 +114,7 @@ of the record; later stages interpret or extend what is already present.
 Changing the order can change the meaning of the data. The non-kin relationship
 stage assumes that the family pedigree has already been drawn. The
 Narrative stage expects a Sociogram to have established a stable layout. After
-reordering the protocol, review every stage filter, layout variable, and
+reordering the protocol, review every stage filter, layout, and
 interviewer instruction. The timeline records these dependencies alongside the
 presentation order.
 
@@ -305,12 +305,16 @@ relationship, not a directed exchange between every pair of people on the map.
 
 This implementation follows the bundled template's ego-to-person nominations.
 Research questions about **giving versus receiving**, reciprocity, or support
-between two network members need directed edge types or edge variables. A
+between two network members need
+[directed edge types](/en/design-protocols/key-concepts/codebook#directed-edge-types)
+or edge variables. A
 boolean node attribute does not encode direction, regardless of the word
 "exchange" in the prompt.
 
 The Sociogram lays people out automatically during the `knows` prompt and stores
-their positions in the `layout` variable. The four support prompts reuse those
+their positions in the stage's
+[layout](/en/design-protocols/key-concepts/codebook#layouts), which is called
+`layout`. The four support prompts use the same layout, so they show those
 positions. This stability makes visual comparison possible: a change in color
 or highlight has meaning because the map itself has not been rearranged.
 

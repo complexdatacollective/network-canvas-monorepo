@@ -5,7 +5,7 @@ navOrder: 8
 
 <InterfaceSummary type="NetworkComposer">
 
-<InterfaceMeta type="Free-form network builder" creates="Nodes of a single type, edges of multiple types, and node and edge attribute data" usesprompts="false">
+<InterfaceMeta type="Free-form network builder" creates="Nodes of one or more types, edges of multiple types, node positions, and node and edge attribute data" usesprompts="false">
 
 </InterfaceMeta>
 
@@ -22,8 +22,8 @@ It is best thought of as a network "notepad". Because it is dense and fast — w
 The Interface presents a single canvas with a floating tool palette. Each tool stays active until you switch to another, so you can repeat an action without selecting it again:
 
 - **Select / Move** selects alters and ties, and repositions alters by dragging. Selecting one opens the inspector, where you can fill in its attributes; clicking an empty part of the canvas clears the selection.
-- **Add Node** opens a name field beside the palette. Type a name and press Enter to add the alter — it is placed on the next free spot of a grid (or arranged by the automatic layout, when that is on) — and the field stays open so you can add several in a row.
-- **Draw Edge** draws relationships. A single button opens a menu of the stage's edge types; pick one — the button adopts that type's color while it is active — then tap one alter and then another to connect them. Tapping the same pair again removes that tie, and tapping the first alter a second time cancels a half-drawn one. Ties are drawn in their type's color, and the tool is only shown when the stage defines at least one edge type.
+- **Add Node** opens a name field beside the palette. In a schema 9 protocol, each node type that the stage can add has its own button, with the label that you set in Architect. Type a name and press Enter to add the alter — it is placed on the next free spot of a grid (or arranged by the automatic layout, when that is on) — and the field stays open so you can add several in a row.
+- **Draw Edge** draws relationships. A single button opens a menu of the stage's edge types; pick one — the button adopts that type's color while it is active — then tap one alter and then another to connect them. Tapping the same pair again removes that tie, and tapping the first alter a second time cancels a half-drawn one. Ties are drawn in their type's color, and the tool is only shown when the stage defines at least one edge type. If the edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), alters that it cannot connect are dimmed and cannot be tapped. For a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type, the first alter is the source and the second is the target, as on the [Sociogram](/en/design-protocols/interface-documentation/sociogram#creating-and-displaying-edges).
 - **Auto-layout** is a switch that turns a force-directed arrangement of the network on or off at any point during the interview. Its starting state is a default you set in Architect — unlike the Sociogram, the mode is not fixed at design time — and whichever way it is switched, that choice is remembered for the stage.
 - **Groups** shades the alters that share a value of a single categorical variable — chosen in Architect — as colored convex hulls behind them, making clusters such as "household" or "friendship group" easy to see. The hulls are always visible once the variable is configured, and the automatic layout gently pulls members of the same group together. The tool lists the groups alongside their colors; pick one — the button adopts that group's color while it is active — then tap an alter to toggle its membership.
 - **Undo / Redo** reverse and replay any change — adding or removing alters and ties, editing attributes, group membership, and repositioning — and are also available with the usual keyboard shortcuts.
@@ -34,25 +34,37 @@ To assign groups quickly, you can select several alters at once — by shift-cli
 
 Everything the tools operate on is set up in Architect when you create the stage:
 
-### The name variable
+### Node types
 
-The **Add Node** field fills a text variable you choose — the same quick-add mechanism as the [Name Generator using Quick Add](/en/design-protocols/interface-documentation/name-generator-using-quick-add).
+In a schema 9 protocol, a Network Composer can add nodes of more than one type. You add each type under **Node types that participants can add**, with **Add a node type**. Each entry has:
 
-### The layout variable
+- a **Button label**, which is the label of its **Add Node** button. It starts as the node type's name, and you can translate it like any other localized string;
+- the text variable that the **Add Node** field fills, which is the same quick-add mechanism as the [Name Generator using Quick Add](/en/design-protocols/interface-documentation/name-generator-using-quick-add);
+- an optional attribute form for nodes of that type.
 
-Each alter's position on the canvas is stored as normalized coordinates in a layout variable, exactly as the [Sociogram](/en/design-protocols/interface-documentation/sociogram) stores them.
+Each node type can be added once. Architect refuses to remove an entry, or to change its node type, when an edge type on the stage would then have no pair of node types that its allowed connections allow.
+
+In Architect, a node type that a stage uses cannot be deleted from the codebook. In Studio, deleting a node type that one of several entries names removes that entry from the stage. Deleting the node type of a stage's only entry is refused.
+
+### The layout
+
+Each alter's position on the canvas is stored as normalized coordinates in a [layout](/en/design-protocols/key-concepts/codebook#layouts), which you choose under **Canvas layout**. The [Sociogram](/en/design-protocols/interface-documentation/sociogram) stores positions in the same way, so a Sociogram or a Narrative preset that uses the same layout shows the nodes where they were placed.
 
 ### Attribute forms
 
-The inspector shows one optional attribute form for the alters, and one for each edge type. Each field pairs a codebook variable with the input control used to collect it, plus a label and an optional hint to caption the field. Every field needs a label. When you choose the attribute, Architect fills in the label with the attribute's name, so change it to the words participants should read. The label can be translated. Unlike other form-based Interfaces, the input control is chosen **on the stage** rather than on the codebook variable, so the same variable can be collected with different controls on different stages. A stage whose form has no fields simply shows that there are no attributes to edit.
+The inspector shows one optional attribute form for each node type, and one for each edge type. Each field pairs a codebook variable with the input control used to collect it, plus a label and an optional hint to caption the field. Every field needs a label. When you choose the attribute, Architect fills in the label with the attribute's name, so change it to the words participants should read. The label can be translated. Unlike other form-based Interfaces, the input control is chosen **on the stage** rather than on the codebook variable, so the same variable can be collected with different controls on different stages. A stage whose form has no fields simply shows that there are no attributes to edit.
 
 ### Edge types
 
-Each relationship type the **Draw Edge** tool can create is added to the stage, with a label, and each type may optionally carry its own attribute form. Participants choose the type by its label in the **Draw Edge** menu, and the label is the title of its form. It starts as the edge type's name, and you can translate it like any other text (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). The tool only appears when the stage defines at least one edge type, and each edge type can be added once.
+Each relationship type the **Draw Edge** tool can create is added to the stage, with a label, and each type may optionally carry its own attribute form. Participants choose the type by its label in the **Draw Edge** menu, and the label is the title of its form. Architect offers only edge types that can connect at least one pair of the stage's node types. It starts as the edge type's name, and you can translate it like any other text (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). The tool only appears when the stage defines at least one edge type, and each edge type can be added once.
+
+### Directed edges in the inspector
+
+A directed edge is drawn with an arrowhead at its target. When edges run in both directions between two alters, one line is drawn with an arrowhead at each end, and selecting it shows both edges in the inspector, in two labelled sections, each with its own form and its own delete button. The inspector offers **Reverse direction** for a directed edge. It keeps the edge's form values, and it is unavailable when the edge in the other direction already exists.
 
 ### Groups
 
-An optional categorical variable is drawn as the **Groups** convex hulls. The tool toggles an alter's membership — a value of that variable — and the automatic layout gently pulls members of the same group together.
+An optional categorical variable is drawn as the **Groups** convex hulls. The tool toggles an alter's membership — a value of that variable — and the automatic layout gently pulls members of the same group together. In a schema 9 protocol, groups are offered only when the stage has one node type.
 
 ### Background
 

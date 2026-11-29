@@ -54,7 +54,17 @@ Date variables collect specific dates. The available input control is Date Picke
 
 ### Layout (Coordinates)
 
+<AppOnly app="classic">
+
 Layout variables store the x/y position of nodes on Sociogram interfaces. There are no input controls for layout variables, as they are automatically captured from Sociogram interactions. Examples include node position on Sociogram and spatial layout coordinates. In exported data, layout variables appear as X and Y coordinate values (normalized 0-1 or pixel coordinates based on export options).
+
+</AppOnly>
+
+<AppOnly app="current">
+
+A schema 9 protocol has no layout variable type. Node positions are stored in [layouts](/en/design-protocols/key-concepts/codebook#layouts), which are listed in the codebook separately from the variables. A Sociogram, Network Composer or Narrative preset names the layout that it uses. When a protocol is upgraded to schema 9, each layout variable becomes a layout with the same name. In exported data, each layout appears as two columns on the alter files, named after the layout with `_x` and `_y` suffixes.
+
+</AppOnly>
 
 ### Location
 
@@ -338,7 +348,7 @@ Variable names in your protocol become column names in exported data:
 
 - `close_friend` variable → `close_friend` column
 - Categorical variables → one column per option, named `variable_option` with `true`/`false` values
-- Layout variables → columns named after the variable with `_x` and `_y` suffixes (e.g. `my_layout_x` and `my_layout_y`)
+- Layout variables, or layouts in a schema 9 protocol → columns named after the variable or layout with `_x` and `_y` suffixes (e.g. `my_layout_x` and `my_layout_y`)
 
 CSV files use each name exactly as it appears in the codebook, including any spaces, punctuation, or letters from other languages. GraphML attribute names can't hold spaces or most punctuation, so a variable named `contact frequency (per week)` becomes `contact_frequency__per_week_` in a GraphML file, and the original name is kept alongside it. See [GraphML attribute names](/en/analyze-data/data-export#graphml-attribute-names).
 

@@ -207,7 +207,9 @@ system, and shows how to write that classification yourself for a background
 built without zones.
 
 When a participant positions a node, Network Canvas stores the center of that
-node as two normalized coordinates in the prompt's layout variable:
+node as two normalized coordinates in the prompt's layout variable, or, in a
+schema 9 protocol, in the stage's
+[layout](/en/design-protocols/key-concepts/codebook#layouts):
 
 - `x = 0` is the left edge and `x = 1` is the right edge.
 - `y = 0` is the top edge and `y = 1` is the bottom edge.
@@ -221,7 +223,7 @@ percentage positions used by a responsive SVG. See [Data
 Export](/en/analyze-data/data-export#use-screen-layout-coordinates) for more
 about this option.
 
-In a CSV export, a layout variable called `box_layout` produces columns called
+In a CSV export, a layout variable or a layout called `box_layout` produces columns called
 `box_layout_x` and `box_layout_y`. Nodes that were not placed have missing
 values. GraphML exports contain the equivalent `_X` and `_Y` values.
 
@@ -271,7 +273,9 @@ ordinary image is contained inside the canvas with empty bands around it.
 
 If several prompts should produce separate spatial measures, give each prompt a
 different layout variable. Reusing a layout variable causes later positioning
-to replace the earlier coordinates.
+to replace the earlier coordinates. In a schema 9 protocol, every prompt on a
+Sociogram uses the stage's layout, so put each spatial measure on its own
+Sociogram stage with a layout of its own.
 
 ## Changing more than the labels
 

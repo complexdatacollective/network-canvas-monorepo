@@ -15,6 +15,24 @@ This interface is a variation of the Dyad Census that allows participants to cre
 
 The interface allows for configuring whether or not the "focal node" returns to the main node list after it has been considered, or if it is removed from the list (the default).
 
+<AppOnly app="current">
+
+### Several node types and allowed connections
+
+In a schema 9 protocol, a One-To-Many Dyad Census can use nodes of more than one type. Each node takes a turn as the focal node. If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list shows only the nodes that the edge type can connect to the focal node, and a node that the edge type cannot connect to any other node does not take a turn.
+
+When the stage shows more than one node type, each node type has its own sort rules for the focal nodes and for the list. You can also set the order of the node types under **Order of node types for focal nodes** and **Order of node types in the bin**: all the nodes of the first type come before the nodes of the next.
+
+When the stage shows more than one node type, [piped text](/en/design-protocols/key-concepts/piped-text) can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
+### Directed edge types
+
+When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), **Direction of each edge** sets which way the edges point: **From the focal node to each selected node**, which is the default, or **From each selected node to the focal node**. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
+
+The option that removes the focal node from the list after it has been considered applies only to prompts whose edge type is undirected. When the edge type is directed, an edge from one node to another is different from an edge in the other direction, so the list shows every node that the edge type allows on every turn. Architect says so beside the option.
+
+</AppOnly>
+
 ### Best Practices
 
 <GoodPractice>

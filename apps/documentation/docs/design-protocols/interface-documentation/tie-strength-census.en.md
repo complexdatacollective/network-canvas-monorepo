@@ -23,6 +23,16 @@ To configure this interface in Architect, you will first determine the node type
 - An ordinal variable that will receive a value when an edge is confirmed. This ordinal variable will be created on the edge type you specified.
 - A label to be used for the option that indicates that no tie is present
 
+<AppOnly app="current">
+
+### Several node types and directed edge types
+
+In a schema 9 protocol, a Tie-Strength Census follows the [Dyad Census](/en/design-protocols/interface-documentation/dyad-census#several-node-types-and-allowed-connections) for several node types, allowed connections, and piped text.
+
+If a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), each pair is asked twice, once for each direction, one screen after the other, with the same prompt text. Each direction is its own edge, with its own strength value. Choosing the option that indicates that no tie is present removes only the edge in the direction being asked.
+
+</AppOnly>
+
 ### Best Practices
 
 <GoodPractice>

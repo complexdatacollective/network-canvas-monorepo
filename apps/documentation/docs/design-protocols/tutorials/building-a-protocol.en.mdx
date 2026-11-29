@@ -495,9 +495,21 @@ For this example, we will choose manual mode.
 
 We will add a prompt for the stage that reads, "Please position the people you have named amongst the concentric circles. Place people who know each other together, and put people you are closer to towards the center of the circles."
 
+<AppOnly app="current">
+
+Set the prompt's **Task** to **Position nodes**, so that the participant can drag the nodes onto the canvas.
+
+The stage stores the X/Y coordinates of the nodes in a [layout](/en/design-protocols/key-concepts/codebook#layouts), which you choose in the **Layout** section of the stage editor. Every prompt on the stage uses the same layout, so the nodes stay where the participant put them from one prompt to the next. Later stages that use the same layout show the nodes in the same positions. In this example, type "sociogram_layout" in the layout picker to create a new layout for this stage.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 You will see that when creating a prompt on the Sociogram, you have the option of defining a layout variable.
 
 The layout variable will be used to store the X/Y coordinates of the nodes when the participant positions them on the screen. If you have multiple prompts on your Sociogram, you may wish to use the same variable layout for each (which will keep the nodes positioned as they originally are by the participant) or you may wish to create a new layout variable for each prompt (which would require the participant to reposition the nodes each time). In this example, we will create a "sociogram_layout" variable for this stage.
+
+</AppOnly>
 
 <Screenshot axis="architect" name="sociogram-layout"></Screenshot>
 
@@ -526,9 +538,19 @@ As before, we will enter a prompt and not assign a task for the stage. The promp
 
 We will create another Sociogram stage to experiment with creating edges. For this stage we'll use node type "Person" and the concentric circles background with 3 circles skewed.
 
+<AppOnly app="current">
+
+In the **Layout** section, we choose the "sociogram_layout" layout that we already created, so the nodes appear where the participant placed them on the first Sociogram. We create our first prompt, "Please connect any two people who might spend time together without you being there", and set its **Task** to **Connect nodes**.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 We create our first prompt, "Please connect any two people who might spend time together without you being there" and we use the sociogram_layout variable we already created.
 
-Now we will enable edge creation on a Sociogram prompt, by turning on the "Node interaction" switch and, under "Interaction type", selecting "Edge creation"<AppOnly app="classic"> (in Architect Classic: the "Interaction Behavior" switch and the "Edge Creation" option, in the "Edge Display and Creation" section)</AppOnly>.
+Now we will enable edge creation on a Sociogram prompt, by turning on the "Interaction Behavior" switch and selecting the "Edge Creation" option, in the "Edge Display and Creation" section.
+
+</AppOnly>
 
 The sociogram is the primary location within the interview where edges are created. A sociogram prompt can only create a single edge type at a time, but note that it can display several.
 
@@ -538,11 +560,17 @@ You may consider using this feature to progressively build up a network, by allo
 
 In the next box, we will either create a new edge type or select an existing one. Since we have not yet created any edge types, we will create a new type called "know" to correspond with the prompt.
 
+<AppOnly app="current">
+
+Knowing someone goes both ways, so "know" is an undirected edge type, which is the default. For a relationship that has a direction, such as "asks for advice from", you can make the edge type [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) in the codebook. The participant then connects two people by tapping the person who asks first and the person who is asked second.
+
+</AppOnly>
+
 We click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly> to return to the Sociogram editor.
 
 <Screenshot axis="architect" name="edge-creation"></Screenshot>
 
-Next, we add another prompt, "Please connect any two people who have conflict, or who don't get on well with each other" and use the same sociogram_layout variable.
+Next, we add another prompt, "Please connect any two people who have conflict, or who don't get on well with each other"<AppOnly app="classic"> and use the same sociogram_layout variable</AppOnly>.
 
 We also choose edge creation as the task for the stage, but create a new edge type of "conflict" as we will now be capturing alter-alter ties that are conflictual.
 
@@ -589,7 +617,7 @@ In our final Sociogram stage in this protocol, we will implement attribute toggl
 
 Once again, we create the stage, set the stage name, select the "Person" node type, and use the concentric circle background with 3 circles skewed.
 
-Next, we create a new prompt, with the text, "Please select anyone who you have asked for advice within the previous 6 months". Re-use the layout variable ("sociogram_layout") we created previously.
+Next, we create a new prompt, with the text, "Please select anyone who you have asked for advice within the previous 6 months". <AppOnly app="current">Choose the "sociogram_layout" layout that we created previously in the stage's **Layout** section.</AppOnly><AppOnly app="classic">Re-use the layout variable ("sociogram_layout") we created previously.</AppOnly>
 
 We do not want to enable edge creation on this prompt, as it would disable the attribute toggling function (the two modes are mutually exclusive). However, we can still display edges in order to help the participant locate nodes.
 
@@ -597,8 +625,17 @@ To do this, select "Know" and "Conflict" under "Display edges of the following t
 
 <Screenshot axis="architect" name="variable-toggling"></Screenshot>
 
-Configuring the sociogram prompt to enable attribute toggling involves three steps: (1) turn on
-"Node interaction", (2) select "Attribute toggling" under "Interaction type"<AppOnly app="classic"> (in Architect Classic: turn on "Interaction Behavior" and select "Attribute Toggling")</AppOnly>, and (3) create (or select) a boolean variable to be assigned in the box that appears below.
+<AppOnly app="current">
+
+To make the prompt toggle an attribute, set its **Task** to **Highlight nodes**, and then create (or select) a boolean variable to be assigned in the box that appears below. If the stage showed several node types, you would choose a variable for each type.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+Configuring the sociogram prompt to enable attribute toggling involves three steps: (1) turn on "Interaction Behavior", (2) select "Attribute Toggling", and (3) create (or select) a boolean variable to be assigned in the box that appears below.
+
+</AppOnly>
 
 In this case of this prompt, using the techniques we have already covered, create a variable called "provides_advice" and press <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly>.
 
@@ -738,7 +775,17 @@ Narrative presets allow you to emphasize specific elements of a participant's ne
 
 Now, let's configure presets for our sample interview protocol. Go to the section in the Narrative stage editor titled "Narrative Presets" and press the "Create New" button. We will give the preset a label of "Sample Preset." This label will appear at the top of the menu visible to the participant on this stage.
 
+<AppOnly app="current">
+
+Next, we will choose the layout that positions the nodes for this preset, in the **Layout** field. In this case, we'll use the "sociogram_layout" layout that we created before.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Next, we will select a variable to use to position the nodes for this preset in the "Layout Variable" section. We can choose to either create a new layout variable for this screen or use an existing one. In this case, we'll use the "sociogram_layout" variable we created before.
+
+</AppOnly>
 
 If we have collected data on a categorical variable and the participant has assigned that attribute to at least two nodes, we can visualize this grouping on the Narrative Interface. The "Group Variable" section will show all available categorical variables in our protocol. In this example, we choose the variable "group."
 
@@ -747,7 +794,17 @@ If we have collected data on a categorical variable and the participant has assi
 
 Under "Display Edges", we will see all edge types defined within our protocol. We will select the checkbox next to the edges we want to display ("know" and "conflict").
 
-The last step in the preset editor is to select any boolean variables we want to highlight on the participant's network. All available boolean variables will appear in the "Highlight Node Attributes" section and we can choose which of these we want included in the preset. We will select the checkboxes next to both "provides_advice" and "provides_material_support." To save our work, we click <AppOnly app="current">**Add**.</AppOnly><AppOnly app="classic">"Save and Close."</AppOnly>
+<AppOnly app="current">
+
+The last step in the preset editor is to add the highlights that we want to show on the participant's network. In the **Highlights** section, we click **Add a highlight**, give it the **Highlight label** "Gives advice", and choose the "provides_advice" variable for the "Person" node type. We add a second highlight, "Gives material support", for the "provides_material_support" variable. To save our work, we click **Add**.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+The last step in the preset editor is to select any boolean variables we want to highlight on the participant's network. All available boolean variables will appear in the "Highlight Node Attributes" section and we can choose which of these we want included in the preset. We will select the checkboxes next to both "provides_advice" and "provides_material_support." To save our work, we click "Save and Close."
+
+</AppOnly>
 
 Back on our Narrative Interface edit screen, we can see the sample preset we just created. We will move below to the "Narrative Behaviors" section, and toggle both "Free-draw" and "Allow repositioning" to "on." (The latter should already be toggled on by default).
 

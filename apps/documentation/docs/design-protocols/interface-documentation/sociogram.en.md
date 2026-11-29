@@ -5,7 +5,7 @@ navOrder: 9
 
 <InterfaceSummary type="Sociogram">
 
-<InterfaceMeta type="Name Interpreter and Edge Generator" creates="Edges of multiple types, and attribute data on a single node type" usesprompts="true">
+<InterfaceMeta type="Name Interpreter and Edge Generator" creates="Edges of multiple types, node positions, and boolean attribute data on one or more node types" usesprompts="true">
 
 </InterfaceMeta>
 
@@ -15,15 +15,47 @@ The Sociogram and the [Narrative](/en/design-protocols/interface-documentation/n
 
 When using the Sociogram, participants position their alters and draw ties between them. The interface can create one or more edge types between alters, and can collect boolean attribute data by highlighting alters where a variable's value is true.
 
+<AppOnly app="current">
+
+In a schema 9 protocol, a Sociogram can show nodes of more than one type on the same canvas, such as people and the places where they meet. You choose the node types when you set up the stage.
+
+</AppOnly>
+
 ## Configuring
 
 A Sociogram is built from one or more [prompts](/en/design-protocols/key-concepts/prompts). Each prompt sets a task on the canvas — placing nodes, drawing a particular kind of tie, or marking an attribute — and the participant moves through the prompts in turn. A few settings are shared by the whole stage (the background and the positioning mode); the rest are configured per prompt.
+
+<AppOnly app="current">
+
+### The layout
+
+In a schema 9 protocol, a Sociogram stage uses one **layout**. A layout is a named set of node positions in the [codebook](/en/design-protocols/key-concepts/codebook#layouts). The stage saves the position of each node that the participant places in the layout that you choose in the **Layout** section, and every prompt on the stage uses it, so positions carry over from one prompt to the next. A later Sociogram, Network Composer or Narrative preset that uses the same layout shows the nodes where they were placed.
+
+Pick an existing layout, or type a new name in the picker to create one. To collect a second arrangement of the same nodes, add another Sociogram stage that uses a different layout.
+
+Positions are stored as normalized coordinates that a [responsive SVG background](/en/design-protocols/tutorials/responsive-svg-backgrounds#classify-nodes-from-their-coordinates) can turn into meaningful regions during analysis.
+
+### Prompt tasks
+
+Each prompt has a **Task**, which is one of the following:
+
+- **Position nodes**: the participant drags nodes onto the canvas and moves them. Nodes can only be moved during this task.
+- **Highlight nodes**: the participant taps nodes to set a boolean attribute to true or false.
+- **Connect nodes**: the participant taps two nodes to create an edge of the type that you choose in **Created edge type**.
+
+During a highlight or connect task, only nodes that are already on the canvas can be used. Nodes that are still in the bucket stay visible there, but they are dimmed and cannot be tapped. Put a positioning task first unless an earlier stage or automatic layout has already placed the nodes. If the stage is the first to use its layout and its first prompt is not a positioning task, Architect shows the alert "Nodes are not placed before this task".
+
+</AppOnly>
+
+<AppOnly app="classic">
 
 ### The layout variable
 
 Every prompt has a **layout variable**, which stores each node's position on the canvas as a pair of coordinates. This is where the spatial data you collect on the Sociogram is recorded.
 
 If you use the same layout variable across all of a stage's prompts, a node's position carries over as the participant moves between tasks, so they refine one shared arrangement. If you want separate spatial measures, give each prompt a different layout variable — reusing a variable replaces the earlier coordinates. Positions are stored as normalized coordinates that a [responsive SVG background](/en/design-protocols/tutorials/responsive-svg-backgrounds#classify-nodes-from-their-coordinates) can turn into meaningful regions during analysis.
+
+</AppOnly>
 
 ### Automatic or manual positioning
 
@@ -42,9 +74,23 @@ Consider customizing the background to orient participants to the activity or to
 
 </GoodPractice>
 
+<AppOnly app="current">
+
+When the stage shows several node types, each type has its own sort rules for its unplaced nodes, under the **Sort unplaced nodes of type** setting for that type. You can also set the order in which the types are listed in the bucket under **Order of node types**. If you do not set an order, the types follow the order in which the stage lists them.
+
+</AppOnly>
+
 ### Creating and displaying edges
 
 Tapping a node can let the participant draw ties. On a prompt configured for **edge creation**, tapping one node and then another creates an edge of the chosen type between them; tapping the pair again removes it. Each edge-creation prompt creates a single edge type, so use a separate prompt for each kind of relationship you want to collect.
+
+<AppOnly app="current">
+
+If the created edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), the order of the taps matters. Tapping one node and then another creates an edge from the first node to the second, and the canvas draws an arrowhead at the second node. Tapping the same two nodes in the same order again removes the edge. Tapping them in the opposite order creates the edge in the other direction. When edges run in both directions between two nodes, the canvas draws one line with an arrowhead at each end. Removing one direction leaves the other edge with its single arrowhead.
+
+If the edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. Other nodes are dimmed and cannot be tapped. The **Created edge type** picker offers only edge types that can connect at least one pair of the stage's node types.
+
+</AppOnly>
 
 Independently, a prompt can **display** one or more edge types, which is useful for showing ties the participant drew on an earlier prompt while they work on a new task. The edge type a prompt creates is always displayed on that prompt. Where two nodes are connected by more than one displayed edge type, only one of those edges is drawn.
 
@@ -52,11 +98,25 @@ Independently, a prompt can **display** one or more edge types, which is useful 
 
 ### Highlighting attributes
 
+<AppOnly app="current">
+
+On a **Highlight nodes** prompt, tapping a node switches a boolean attribute between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute, such as whether each alter belongs to a group, directly on the canvas.
+
+When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt are dimmed and cannot be tapped during that prompt.
+
+A schema 9 Sociogram no longer highlights nodes on prompts of the other two tasks. To show an attribute during discussion, use a [Narrative](/en/design-protocols/interface-documentation/narrative) stage.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Instead of drawing edges, a prompt can use tapping to **toggle an attribute**. Tapping a node switches a boolean variable between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute — such as whether each alter belongs to a group or has a particular characteristic — directly on the canvas.
 
 ![Alters highlighted on the Sociogram where an attribute is true](/assets/img/interface-documentation/sociogram/sociogram-highlight.png)
 
 Edge creation and attribute toggling are the two tap behaviors, and a single prompt uses one or the other — not both. Split the two tasks across separate prompts when you need each.
+
+</AppOnly>
 
 <AppOnly app="current">
 
@@ -68,11 +128,25 @@ The tooltips of the pause and resume buttons for the automatic layout simulation
 
 ### Best Practices
 
+<AppOnly app="classic">
+
 <GoodPractice>
 
 Keep the same layout variable across a stage's prompts when you want participants to build up one arrangement of their network, so the positions they set on an early prompt are still there on later ones.
 
 </GoodPractice>
+
+</AppOnly>
+
+<AppOnly app="current">
+
+<GoodPractice>
+
+Use the same layout on later Sociogram, Network Composer and Narrative stages when you want them to show the arrangement that the participant has already made.
+
+</GoodPractice>
+
+</AppOnly>
 
 <GoodPractice>
 
