@@ -13,7 +13,7 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
+import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   expectOpenedAsANewStage,
   NEW_STAGE_POSITION,
@@ -197,5 +197,53 @@ describe('the network composer stage editor', () => {
         .filter((section) => section.state === 'Has a problem')
         .map((section) => section.title),
     ).toEqual(['Canvas layout']);
+  });
+  /**
+   * A type the researcher named is shown in the direction of its own name. A
+   * type the codebook no longer has is shown as interface wording that starts
+   * with the stored id, and that wording follows the interface's direction:
+   * taking the direction from the id would lay a right-to-left translation out
+   * left to right.
+   */
+  it('gives only a type name its own direction, not the message for a missing type', async () => {
+    const composer = loadFixtureStage('network-composer-1');
+    const missingNode = testTypeId('missing-node-type');
+    const missingEdge = testTypeId('missing-edge-type');
+    const harness = renderStageEditor({
+      stage: {
+        id: composer.id,
+        type: 'NetworkComposer',
+        fields: {
+          ...composer.fields,
+          nodes: [
+            {
+              id: testId('named-entry'),
+              subject: { entity: 'node', type: PERSON },
+              label: { 'en-US': 'Named' },
+            },
+            {
+              id: testId('dangling-entry'),
+              subject: { entity: 'node', type: missingNode },
+              label: { 'en-US': 'Dangling' },
+            },
+          ],
+          edges: [{ subject: { entity: 'edge', type: missingEdge } }],
+        },
+      },
+      editor: composerEditor,
+    });
+    await harness.opened();
+
+    expect(await screen.findByText('person')).toHaveAttribute('dir', 'auto');
+    expect(
+      await screen.findByText(
+        `${missingNode} — this node type is no longer in the codebook`,
+      ),
+    ).not.toHaveAttribute('dir');
+    expect(
+      await screen.findByText(
+        `${missingEdge} — this edge type is no longer in the codebook`,
+      ),
+    ).not.toHaveAttribute('dir');
   });
 });

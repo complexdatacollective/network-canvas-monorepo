@@ -321,8 +321,8 @@ function ComposerConnectionPreview({ item }: RowPreviewProps) {
   return (
     <Badge
       tone={definition ? 'neutral' : 'warning'}
-      dir="auto"
-      className="text-match-parent"
+      dir={definition ? 'auto' : undefined}
+      className={definition ? 'text-match-parent' : undefined}
     >
       {definition?.name ??
         // The type the entry still names and the codebook no longer defines.
