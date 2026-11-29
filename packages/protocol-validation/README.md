@@ -71,3 +71,49 @@ host migrates stored protocols or interviews. Interviewer and Fresco keep
 schema 8 ones as they are and run them in a bundled schema 8 interview;
 upgrading a protocol happens only on import, or makes a new schema 9 copy with
 no interviews. Studio stores only the current schema version.
+
+## Reading edge types
+
+Whether an edge type is directed (`directed`) and which node types it may
+connect (`endpointRules`) are read only through the helpers in
+`src/utils/edgeTypeRules.ts`, which decide in one place what an absent setting
+means:
+
+- `isDirectedEdgeType(codebook, edgeType)`
+- `getEndpointRules(codebook, edgeType)`
+- `edgeTypeAllowsEndpoints(codebook, edgeType, sourceNodeType, targetNodeType)`
+- `edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes)`
+- `getEligibleOrderedPairs(codebook, edgeType, nodes)`
+- `validateNetworkAgainstEndpointRules(network, codebook)`
+- `collapseUndirectedEndpointRules(rules)`
+
+They are exported from the package root and from the
+`@codaco/protocol-validation/edge-type-rules` subpath. Code that is bundled on
+its own and must not load the package root, such as Interviewer's export Web
+Worker, imports the subpath. Whether two edges are the same edge (ordered for
+a directed type, unordered for an undirected one) is decided by
+`@codaco/shared-consts/edge-identity`.
+
+The test `scripts/invariants/edge-type-field-readers.test.mjs` scans every
+workspace and fails for any file that reads either field outside these
+helpers. Its message lists each file with the line and text of each read, and
+says what to do, in this order:
+
+1. Read the field through the helpers above.
+2. If the name belongs to something unrelated to edge types, rename the
+   identifier.
+3. If the file writes the codebook field itself, add its repository path to
+   `ALLOWED_FILES` in that test file.
+4. If a string literal uses the word for something else (such as the GraphML
+   attribute `directed`), add that exact literal for that file to
+   `PERMITTED_LITERALS` in the same file.
+
+The test is permanent. Do not relax it or remove it. When an allow-listed file
+stops reading a field, or a permitted literal is no longer used, the test
+fails and names the entry to remove. CI runs it with the other root
+invariants; `pnpm agent:test` and the git hooks do not, so run it yourself
+after a change that touches edge types:
+
+```sh
+pnpm exec vitest run --config scripts/invariants/vitest.config.mts scripts/invariants/edge-type-field-readers.test.mjs
+```
