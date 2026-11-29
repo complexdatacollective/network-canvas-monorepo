@@ -65,6 +65,9 @@ const ALLOWED: readonly AllowedControl[] = [
   // Stages: opening a stage opens its editor, which is read-only too.
   { role: 'button', name: /^view stage \d+:/i },
   { role: 'button', name: /^how to get a mapbox token$/i },
+  // Dismissing the note about missing translations is remembered by the app,
+  // not written to the protocol.
+  { role: 'button', name: /^dismiss the note about missing translations$/i },
   // Codebook: search, filter and sort, and a look at or a copy of a network
   // resource.
   { role: 'searchbox', name: /^search the codebook/i },
