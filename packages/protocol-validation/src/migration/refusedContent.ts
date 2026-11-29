@@ -15,7 +15,10 @@ export type RefusedContentProblem = {
    * stage and field, or the type, attribute and option.
    */
   place: string;
-  /** The schema's own message, in English, as validation reports it. */
+  /**
+   * The schema's own message, in English, as validation reports it, or, for
+   * a layout, what to choose instead.
+   */
   message: string;
 };
 
@@ -271,6 +274,96 @@ const describePlace = (protocol: unknown, path: Path): string | undefined => {
   return undefined;
 };
 
+type LayoutOwner = {
+  place: string;
+  missing: string;
+  unknown: string;
+};
+
+/**
+ * The stage or preset whose layout is at `path`, as schema 9 places it:
+ * a Sociogram's layout comes from its prompts' layout variable, a Network
+ * Composer's from its own, and a Narrative preset's from its own.
+ */
+const layoutOwnerAt = (
+  protocol: unknown,
+  path: Path,
+): LayoutOwner | undefined => {
+  const [root, stageIndex, field, presetIndex, presetField] = path;
+  if (root !== 'stages' || !isIndex(stageIndex)) return undefined;
+  const stage = stagePlace(protocol, stageIndex);
+  const type = valueAt(protocol, ['stages', stageIndex, 'type']);
+  if (field === 'layout' && path.length === 3) {
+    if (type === 'Sociogram') {
+      return {
+        place: stage,
+        missing:
+          'None of the prompts on this stage chooses a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for its prompts.',
+        unknown:
+          'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+      };
+    }
+    if (type === 'NetworkComposer') {
+      return {
+        place: stage,
+        missing:
+          'This stage does not choose a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for the stage.',
+        unknown:
+          'The layout variable chosen by this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+      };
+    }
+    return undefined;
+  }
+  if (
+    type === 'Narrative' &&
+    field === 'presets' &&
+    isIndex(presetIndex) &&
+    presetField === 'layout' &&
+    path.length === 5
+  ) {
+    const presetAt = ['stages', stageIndex, 'presets', presetIndex];
+    const label = shownText(
+      protocol,
+      valueAt(protocol, [...presetAt, 'label']),
+    );
+    const preset = `preset ${numberAt(protocol, presetAt)}`;
+    return {
+      place: `${stage}, ${label === undefined ? preset : `${preset} (${quoted(label)})`}`,
+      missing:
+        'This preset does not choose a layout variable, so the upgrade cannot know which layout the preset should use. Choose a layout variable for the preset.',
+      unknown:
+        'The layout variable chosen by this preset is not a layout attribute of any node type, so the upgrade cannot know which layout the preset should use. Choose a layout variable that the codebook defines.',
+    };
+  }
+  return undefined;
+};
+
+/**
+ * A layout that the migration could not take from the researcher's protocol:
+ * schema 8 accepted a Sociogram, Network Composer or Narrative preset that
+ * chose no layout variable, or one that is not a layout attribute, and the
+ * migration copies the choice as it finds it (`moveLayoutVariablesToLayouts`).
+ */
+const findLayoutProblem = (
+  protocol: unknown,
+  issue: ProtocolValidationIssue,
+): RefusedContentProblem | undefined => {
+  const owner = layoutOwnerAt(protocol, issue.path);
+  if (owner === undefined) return undefined;
+  const value = valueAt(protocol, issue.path);
+  const layouts = valueAt(protocol, ['codebook', 'layouts']);
+  const defined =
+    typeof value === 'string' &&
+    isRecord(layouts) &&
+    Object.hasOwn(layouts, value);
+  if (defined) return undefined;
+  return {
+    path: issue.path,
+    place: owner.place,
+    message: value === undefined ? owner.missing : owner.unknown,
+  };
+};
+
 /**
  * The content a migration refused to invent, when that is the only reason its
  * result is invalid; otherwise `undefined`.
@@ -285,6 +378,9 @@ const describePlace = (protocol: unknown, path: Path): string | undefined => {
  * given as nothing is copied as written. Text that is only line breaks and
  * spaces is blank before the single-line join as after it, which leaves it as
  * it was, so it is judged the same way.
+ * A layout that schema 8 left unchosen, or chose from something that is not
+ * a layout attribute, is refused in the same way (`findLayoutProblem`), with
+ * a message that says what to choose.
  * The blank-text sweep in `schemas/9/__tests__` proves every such place in two
  * complete protocols is refused here and nowhere else. So an issue
  * at one of those places, where the migrated value is empty or shows nothing,
@@ -299,6 +395,11 @@ export const findRefusedContent = (
   if (issues.length === 0) return undefined;
   const problems: RefusedContentProblem[] = [];
   for (const issue of issues) {
+    const layoutProblem = findLayoutProblem(migrated, issue);
+    if (layoutProblem !== undefined) {
+      problems.push(layoutProblem);
+      continue;
+    }
     const place = describePlace(migrated, issue.path);
     if (place === undefined || !isBlankContent(valueAt(migrated, issue.path))) {
       return undefined;

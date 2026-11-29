@@ -1687,6 +1687,39 @@ const schema8Narrative = (settings: Record<string, unknown>) => ({
   ],
 });
 
+describe('Migrating a Narrative preset that chooses no layout from schema 8 to 9', () => {
+  it('refuses the protocol, naming the preset', () => {
+    const document = schema8Narrative({
+      presets: [
+        {
+          id: testId('first'),
+          label: 'Closeness',
+          layoutVariable: 'layoutPosition',
+        },
+        { id: testId('second'), label: 'Support' },
+      ],
+    });
+    let refusal: unknown;
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 0, 'presets', 1, 'layout'],
+        place: 'Stage “Tell the story”, preset 2 (“Support”)',
+        message:
+          'This preset does not choose a layout variable, so the upgrade cannot know which layout the preset should use. Choose a layout variable for the preset.',
+      },
+    ]);
+  });
+});
+
 describe('Migrating a Narrative stage filter from schema 8 to 9', () => {
   const filter = { join: 'AND', rules: [nameRule, ageRule] };
 
@@ -3165,6 +3198,73 @@ describe('Migrating layouts from schema 8 to 9', () => {
       ],
     });
   });
+
+  // Schema 8 lets a Sociogram name no layout variable, or one that the
+  // codebook does not define. Schema 9 needs a layout that the codebook
+  // defines, which the migration cannot choose for the researcher.
+  const refusalOf = (document: unknown) => {
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  it('refuses a Sociogram whose prompts name no layout variable, naming the stage', () => {
+    const refusal = refusalOf(
+      schema8({
+        node: { person: nodeType('Person', {}) },
+        stages: [
+          nameGenerator('names'),
+          sociogram('map', [undefined, undefined]),
+        ],
+      }),
+    );
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 1, 'layout'],
+        place: 'Stage “Map”',
+        message:
+          'None of the prompts on this stage chooses a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for its prompts.',
+      },
+    ]);
+  });
+
+  it.each([
+    ['the codebook does not define', 'missing', {}],
+    [
+      'is not a layout attribute',
+      'nickname',
+      { nickname: textVariable('nickname') },
+    ],
+  ])(
+    'refuses a Sociogram whose layout variable %s, naming the stage',
+    (_description, layout, variables) => {
+      const refusal = refusalOf(
+        schema8({
+          node: { person: nodeType('Person', variables) },
+          stages: [nameGenerator('names'), sociogram('map', [layout])],
+        }),
+      );
+
+      expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+      expect(
+        refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+      ).toEqual([
+        {
+          path: ['stages', 1, 'layout'],
+          place: 'Stage “Map”',
+          message:
+            'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+        },
+      ]);
+    },
+  );
 });
 
 describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
@@ -3207,6 +3307,32 @@ describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
     }
     return stage;
   };
+
+  it('refuses a Network Composer that chooses no layout variable, naming the stage', () => {
+    const { layout: _layout, ...withoutLayout } = composer;
+    const document = asSchema8Protocol({
+      ...createBaseProtocol(),
+      stages: [withoutLayout],
+    });
+    let refusal: unknown;
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 0, 'layout'],
+        place: 'Stage “Compose”',
+        message:
+          'This stage does not choose a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for the stage.',
+      },
+    ]);
+  });
 
   it('builds one node entry labelled with the type name and removes the stage subject', () => {
     const document = schema8Document();
