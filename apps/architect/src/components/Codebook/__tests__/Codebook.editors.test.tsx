@@ -229,7 +229,19 @@ describe('the codebook’s editors', () => {
         .map((item) => item.textContent),
     ).toContain('between person and venue');
 
+    // The development protocol's own rule.
     const visits = entry('visits');
-    expect(within(visits).getByText('Any two node types')).toBeInTheDocument();
+    expect(within(visits).getByText('Directed')).toBeInTheDocument();
+    expect(
+      within(visits)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toContain('person to venue');
+
+    const familyEdge = entry('family_edge');
+    expect(within(familyEdge).getByText('Undirected')).toBeInTheDocument();
+    expect(
+      within(familyEdge).getByText('Any two node types'),
+    ).toBeInTheDocument();
   });
 });

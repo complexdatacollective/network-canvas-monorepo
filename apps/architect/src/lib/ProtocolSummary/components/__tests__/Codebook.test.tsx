@@ -212,6 +212,11 @@ describe('the edge types in the printable codebook', () => {
   it('prints the direction of an edge type and its rules in words', () => {
     const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
     const VISITS = templateTypeId(developmentProtocol, 'edge', 'visits');
+    const FAMILY_EDGE = templateTypeId(
+      developmentProtocol,
+      'edge',
+      'family_edge',
+    );
     const protocol = structuredClone(developmentProtocol);
     const friend = protocol.codebook.edge?.[FRIEND];
     if (!friend) throw new Error('The protocol has no friend edge type.');
@@ -230,12 +235,19 @@ describe('the edge types in the printable codebook', () => {
     expect(rowValue(printed(FRIEND), 'Allowed connections')).toHaveTextContent(
       'person to venue',
     );
+    // The development protocol's own rule.
     expect(rowValue(printed(VISITS), 'Direction')).toHaveTextContent(
-      'Undirected',
+      'Directed',
     );
     expect(rowValue(printed(VISITS), 'Allowed connections')).toHaveTextContent(
-      'Any two node types',
+      'person to venue',
     );
+    expect(rowValue(printed(FAMILY_EDGE), 'Direction')).toHaveTextContent(
+      'Undirected',
+    );
+    expect(
+      rowValue(printed(FAMILY_EDGE), 'Allowed connections'),
+    ).toHaveTextContent('Any two node types');
   });
 
   it('prints no direction for a node type', () => {

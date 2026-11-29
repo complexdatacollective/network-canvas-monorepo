@@ -34,10 +34,12 @@ import { developmentProtocol } from '~/templates/development-protocol';
 
 import Codebook from '../Codebook';
 
-// The fixture's first Sociogram and its Network Composer place people in
-// closenessLayout, which its Narrative shows with shownOnlyLayout, a layout
-// no stage places nodes in; its second Sociogram places venues in Layout;
-// nothing uses manualLayout, anotherLayout or Layout_Manual.
+// The fixture's first Sociogram places people in closenessLayout, and its
+// Network Composer places people and venues there; its first Narrative shows
+// closenessLayout and shownOnlyLayout, a layout no stage places nodes in. Its
+// second Sociogram places venues in Layout. The people-and-venues Sociogram
+// places both types in people_and_venues, which the second Narrative shows.
+// Nothing uses manualLayout or Layout_Manual.
 const FIXTURE = protocolShowingUnplacedLayout().protocol;
 
 const layoutId = (name: string) => {
@@ -142,6 +144,7 @@ describe('the layouts on the Codebook page', () => {
     ]);
     expect(listed(closeness, 'Node types that have positions in it:')).toEqual([
       'person',
+      'venue',
     ]);
     expect(
       within(closeness).getByRole('link', { name: 'Narrative' }),
@@ -152,6 +155,18 @@ describe('the layouts on the Codebook page', () => {
       'href',
       `/protocol/codebook?entity=node&type=${encodeURIComponent(PERSON)}`,
     );
+
+    const shared = layoutEntry('people_and_venues');
+    expect(listed(shared, 'Stages that place nodes in it:')).toEqual([
+      'Sociogram with people and venues',
+    ]);
+    expect(listed(shared, 'Stages that show its positions:')).toEqual([
+      'Narrative with people and venues',
+    ]);
+    expect(listed(shared, 'Node types that have positions in it:')).toEqual([
+      'person',
+      'venue',
+    ]);
 
     // A layout that is only read has no node types with positions in it.
     const shownOnly = layoutEntry(SHOWN_ONLY_LAYOUT.name);
@@ -166,7 +181,12 @@ describe('the layouts on the Codebook page', () => {
   it('offers delete only for an unused layout', async () => {
     const store = renderCodebook();
 
-    for (const name of ['closenessLayout', SHOWN_ONLY_LAYOUT.name, 'Layout']) {
+    for (const name of [
+      'closenessLayout',
+      SHOWN_ONLY_LAYOUT.name,
+      'Layout',
+      'people_and_venues',
+    ]) {
       expect(
         within(layoutEntry(name)).queryByRole('button', {
           name: 'Delete layout',
@@ -285,7 +305,7 @@ describe('the layouts on the Codebook page', () => {
 
     const entry = personEntry();
     expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout'],
+      ['closenessLayout', 'people_and_venues'],
     );
     const link = within(entry).getByRole('link', { name: 'closenessLayout' });
     expect(link).toHaveAttribute(
@@ -293,6 +313,11 @@ describe('the layouts on the Codebook page', () => {
       `#layout-${layoutId('closenessLayout')}`,
     );
     expect(linkTarget(link)).toBe(layoutEntry('closenessLayout'));
+    expect(
+      linkTarget(
+        within(entry).getByRole('link', { name: 'people_and_venues' }),
+      ),
+    ).toBe(layoutEntry('people_and_venues'));
   });
 
   it('lists no layouts on a node type that no stage places, or on an edge type', () => {
@@ -352,7 +377,12 @@ describe('the layouts on the Codebook page', () => {
     showUnusedOnly();
 
     expect(layoutEntry('manualLayout')).toBeInTheDocument();
-    for (const name of ['closenessLayout', SHOWN_ONLY_LAYOUT.name, 'Layout']) {
+    for (const name of [
+      'closenessLayout',
+      SHOWN_ONLY_LAYOUT.name,
+      'Layout',
+      'people_and_venues',
+    ]) {
       expect(
         screen.queryByRole('region', { name: `${name} layout` }),
       ).not.toBeInTheDocument();
@@ -366,12 +396,14 @@ describe('the layouts on the Codebook page', () => {
 
     const entry = personEntry();
     expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout'],
+      ['closenessLayout', 'people_and_venues'],
     );
     expectEveryLayoutLinkToResolve();
-    expect(
-      within(entry).queryByRole('link', { name: 'closenessLayout' }),
-    ).not.toBeInTheDocument();
+    for (const name of ['closenessLayout', 'people_and_venues']) {
+      expect(
+        within(entry).queryByRole('link', { name }),
+      ).not.toBeInTheDocument();
+    }
   });
 
   it('does not link a node type to a layout "Show unused only" hides', () => {
@@ -382,11 +414,13 @@ describe('the layouts on the Codebook page', () => {
     // The person type stays listed for its unused attributes.
     const entry = personEntry();
     expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout'],
+      ['closenessLayout', 'people_and_venues'],
     );
     expectEveryLayoutLinkToResolve();
-    expect(
-      within(entry).queryByRole('link', { name: 'closenessLayout' }),
-    ).not.toBeInTheDocument();
+    for (const name of ['closenessLayout', 'people_and_venues']) {
+      expect(
+        within(entry).queryByRole('link', { name }),
+      ).not.toBeInTheDocument();
+    }
   });
 });

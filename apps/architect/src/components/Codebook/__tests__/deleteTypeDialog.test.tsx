@@ -37,6 +37,13 @@ import EntityType from '../EntityType';
 // person — the development protocol's main node type, referenced by its name
 // generators and sociograms.
 const PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+// family member — used by the Family Pedigree stages and named by no endpoint
+// rule, so deleting it is refused only because stages use it.
+const FAMILY_MEMBER = templateTypeId(
+  developmentProtocol,
+  'node',
+  'family member',
+);
 
 const makeStore = () => {
   const store = configureStore({
@@ -59,7 +66,12 @@ describe('Codebook delete type confirmation', () => {
         <QueryClientProvider client={new QueryClient()}>
           <DialogProvider>
             {/* A stale snapshot: the store says this type IS used. */}
-            <EntityType entity="node" type={PERSON} inUse={false} usage={[]} />
+            <EntityType
+              entity="node"
+              type={FAMILY_MEMBER}
+              inUse={false}
+              usage={[]}
+            />
           </DialogProvider>
         </QueryClientProvider>
       </Provider>,
@@ -84,7 +96,9 @@ describe('Codebook delete type confirmation', () => {
     );
     expect(dialog).toBeInTheDocument();
     // The thing that actually matters: the type is still there.
-    expect(getProtocol(store.getState())?.codebook.node).toHaveProperty(PERSON);
+    expect(getProtocol(store.getState())?.codebook.node).toHaveProperty(
+      FAMILY_MEMBER,
+    );
   });
 
   it('deletes a type nothing references', async () => {
