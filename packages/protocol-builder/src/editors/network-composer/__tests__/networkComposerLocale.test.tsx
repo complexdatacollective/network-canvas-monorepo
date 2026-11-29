@@ -55,14 +55,19 @@ describe('the network composer sections, read in Spanish', () => {
     // halfway.
     await waitFor(() => expect(harness.outline()).toHaveLength(4));
     // The canvas layout section is new and not translated yet, so its title
-    // is left out until it is.
-    expect(harness.outline().map((section) => section.title)).toEqual(
-      expect.arrayContaining([
-        'Configuración de nodos',
-        'Configuración de vínculos',
-        'Personalizar la redacción predeterminada',
-      ]),
-    );
+    // is left out until it is, and the four titles are asserted exactly once
+    // it is. The other three keep their order around it.
+    const translated = [
+      'Configuración de nodos',
+      'Configuración de vínculos',
+      'Personalizar la redacción predeterminada',
+    ];
+    expect(
+      harness
+        .outline()
+        .map((section) => section.title)
+        .filter((title) => translated.includes(title)),
+    ).toEqual(translated);
     // Each attribute is chosen in a window its field's trigger opens, so the
     // control is named by the field's own label — which is what
     // `attributeField` finds, and what fails here if a section held an English
