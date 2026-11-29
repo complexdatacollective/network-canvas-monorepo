@@ -34,7 +34,8 @@ import { delegatedValidationContradictions } from '../generateNetwork/constraint
  * TieStrengthCensus answering the same edge type again. Some shapes add a
  * second node type, places, which the pairing stages take alongside the
  * people, and give the edge type endpoint rules that decide which of those
- * pairs it may join. The edge type's
+ * pairs it may join. Some make the edge type directed, so the censuses ask
+ * about each ordered pair on its own. The edge type's
  * variables come from the same rule grammar the node families use, plus at
  * most one `unique` variable — which is what puts the entity COUNT inside the
  * oracle's reach. Without a `unique` rule nothing measures a variable's value
@@ -146,6 +147,11 @@ type CorpusShape = {
    * of a reciprocal pair.
    */
   pairing: 'census' | 'directedSociogram';
+  /**
+   * Whether the edge type is directed. Always for the Sociogram; for the
+   * censuses, which then ask about each ordered pair on its own, sometimes.
+   */
+  directed: boolean;
   edgeVariables: CorpusVariable[];
   /** The edge variable declared `unique`, where the shape has one. */
   uniqueEdgeId?: string;
@@ -515,6 +521,9 @@ function generateShape(index: number): CorpusShape {
     placeCount === 0
       ? 'any'
       : rand.pick(['any', 'personToPlace', 'personToPersonOrPlace'] as const);
+  // Drawn after the endpoints, for the same reason.
+  const directedCensus = rand.next() < 0.3;
+  const directed = pairing === 'directedSociogram' || directedCensus;
 
   return {
     index,
@@ -524,6 +533,7 @@ function generateShape(index: number): CorpusShape {
     // one left, so it must add nothing to the count.
     censusPrompts,
     pairing,
+    directed,
     placeCount,
     endpoints,
     ...edges,
@@ -690,15 +700,16 @@ function pairCount(nodeCount: number): number {
 }
 
 /**
- * The edges a shape's run holds: one per unordered pair for the censuses, and
- * one per ordered pair for a directed Sociogram, because each direction of a
- * pair is its own edge and the automatic layout places everyone, so the
- * connect task reaches every ordered pair. Only the pairs the endpoint rules
+ * The edges a shape's run holds: one per unordered pair for an undirected edge
+ * type, and one per ordered pair for a directed one, because each direction of
+ * a pair is its own edge. A census asks about each ordered pair of a directed
+ * type on its own, and the Sociogram's automatic layout places everyone, so
+ * its connect task reaches every ordered pair. Only the pairs the endpoint rules
  * allow count: a rule from people to places allows one direction of a directed
  * pair, and either order of an undirected one.
  */
 function runEdgeCount(shape: CorpusShape): number {
-  const directed = shape.pairing === 'directedSociogram';
+  const { directed } = shape;
   const people = shape.nodeCount;
   const places = shape.placeCount;
   const between = (count: number) =>
@@ -830,7 +841,7 @@ function codebookFor(shape: CorpusShape): Codebook {
         name: 'Link',
         color: 'edge-color-seq-1',
         variables: codebookVariables(shape.edgeVariables),
-        ...(shape.pairing === 'directedSociogram' ? { directed: true } : {}),
+        ...(shape.directed ? { directed: true } : {}),
         ...(endpointRules.length > 0 ? { endpointRules } : {}),
       },
     },
@@ -1039,6 +1050,34 @@ function corpus(): CorpusEntry[] {
 }
 
 describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
+  // The shards split the shapes, so only a whole corpus is sure to hold each kind.
+  it.skipIf(shardCount > 1)(
+    'generates directed census shapes under every endpoint variant',
+    () => {
+      const kinds = new Set(
+        corpus()
+          .filter(
+            (entry) =>
+              entry.feasible &&
+              entry.shape.pairing === 'census' &&
+              entry.shape.directed,
+          )
+          .flatMap((entry) => [
+            entry.shape.endpoints,
+            ...(entry.shape.tieStrengthEdgeId === undefined
+              ? []
+              : ['tieStrength']),
+          ]),
+      );
+      expect([...kinds].toSorted()).toEqual([
+        'any',
+        'personToPersonOrPlace',
+        'personToPlace',
+        'tieStrength',
+      ]);
+    },
+  );
+
   it(
     'gives a feasibility verdict matching brute-force satisfiability exactly',
     { timeout: 1_800_000 },
