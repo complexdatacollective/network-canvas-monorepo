@@ -4,6 +4,7 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testOptionId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
@@ -723,8 +724,16 @@ describe('Protocol Summary layouts', () => {
                 name: 'gender',
                 type: 'categorical',
                 options: [
-                  { value: 'w', label: { en: 'Woman' } },
-                  { value: 'm', label: { en: 'Man' } },
+                  {
+                    id: testOptionId(PEOPLE, 'w'),
+                    value: 'w',
+                    label: { en: 'Woman' },
+                  },
+                  {
+                    id: testOptionId(PEOPLE, 'm'),
+                    value: 'm',
+                    label: { en: 'Man' },
+                  },
                 ],
               },
             },
