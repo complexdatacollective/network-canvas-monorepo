@@ -577,12 +577,12 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
+            const { protocolId: _protocolId, properties, ...change } = input;
             const document = edgeTypeAfterDirectionChange(stored.document, {
-              edgeTypeId: input.edgeTypeId,
-              directed: input.directed,
-              ...(input.properties === undefined
+              ...change,
+              ...(properties === undefined
                 ? {}
-                : { properties: Redacted.value(input.properties) }),
+                : { properties: Redacted.value(properties) }),
             });
             const issues = sectionShapeIssues(owner, document);
             if (issues.length > 0) {
@@ -620,8 +620,7 @@ export const ArchitectHandlers = (
               revisions.write(() => {
                 store.dispatch(
                   setEdgeTypeDirection({
-                    edgeTypeId: input.edgeTypeId,
-                    directed: input.directed,
+                    ...change,
                     definition: definition.data,
                   }),
                 );

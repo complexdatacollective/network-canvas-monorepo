@@ -544,14 +544,16 @@ export function useSetEdgeTypeDirection(): (
   const { adapter, protocolId } = useProtocolBuilderContext();
 
   return useCallback(
-    async ({ edgeTypeId, directed, document }) => {
+    async ({ document, ...change }) => {
       const written = await attempt(adapter, 'RefactorSetEdgeTypeDirection', {
         protocolId,
-        edgeTypeId,
-        directed,
+        ...change,
         properties: Redacted.make(document),
       });
-      const section = sectionId({ kind: 'codebookEdge', typeId: edgeTypeId });
+      const section = sectionId({
+        kind: 'codebookEdge',
+        typeId: change.edgeTypeId,
+      });
       if (written.isSuccess) return { status: 'applied', sectionId: section };
       return refusedWrite(
         written.refusal?._tag === 'ReferencesRemain'

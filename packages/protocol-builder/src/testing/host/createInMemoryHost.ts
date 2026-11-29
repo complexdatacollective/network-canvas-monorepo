@@ -442,13 +442,13 @@ function buildHandlers(
 
     RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
+      const { protocolId: _protocolId, properties, ...change } = input;
       const outcome = store.setEdgeTypeDirection(
         {
-          edgeTypeId: input.edgeTypeId,
-          directed: input.directed,
-          ...(input.properties === undefined
+          ...change,
+          ...(properties === undefined
             ? {}
-            : { properties: Redacted.value(input.properties) }),
+            : { properties: Redacted.value(properties) }),
         },
         yield* callerPrincipal,
       );

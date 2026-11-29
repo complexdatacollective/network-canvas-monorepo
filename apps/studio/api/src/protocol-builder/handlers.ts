@@ -712,17 +712,17 @@ export const ProtocolBuilderHandlers: Layer.Layer<
       RefactorSetEdgeTypeDirection: Effect.fn(
         'protocolBuilder.RefactorSetEdgeTypeDirection',
       )(function* (input) {
-        const session = yield* openSession(input.protocolId);
+        const { protocolId, properties, ...change } = input;
+        const session = yield* openSession(protocolId);
         const result = yield* Effect.uninterruptible(
           Effect.tap(
             command(
-              input.protocolId,
+              protocolId,
               setEdgeTypeDirection(session, {
-                edgeTypeId: input.edgeTypeId,
-                directed: input.directed,
-                ...(input.properties === undefined
+                ...change,
+                ...(properties === undefined
                   ? {}
-                  : { properties: Redacted.value(input.properties) }),
+                  : { properties: Redacted.value(properties) }),
               }),
             ),
             (committed) => events.publish(session, committed.events),
