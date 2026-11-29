@@ -30,14 +30,17 @@ layouts, and stages that show several node types.
   variables into layouts, Sociogram prompts into tasks (splitting a Sociogram
   whose prompts used different layout variables into consecutive stages), and
   a Network Composer's node type into its first node entry. Edge types stay
-  undirected with no allowed connections.
+  undirected with no allowed connections. A layout whose name, or whose
+  `_x`/`_y` export columns, would clash with another layout or a node
+  variable is renamed to `<name>_<node type name>`, followed by a number if
+  needed, so its export columns are renamed too.
 - `@codaco/protocol-validation/edge-type-rules` exports the helpers that
   answer every question about direction and allowed connections, including
   `validateNetworkAgainstEndpointRules` for a network asset.
-- `@codaco/shared-consts` adds the `edge-identity` and `export-columns`
-  modules.
-- Exports: the adjacency matrix marks an edge of a directed type from its
-  source to its target only. In GraphML, each edge of a directed type carries
+- `@codaco/shared-consts` adds the `@codaco/shared-consts/edge-identity`
+  subpath, and `findLayoutExportColumnConflicts` for the export columns of
+  layouts.
+- Exports: in GraphML, each edge of a directed type carries
   `directed="true"` in a graph that stays declared undirected. Each layout is
   exported as `<name>_x` and `<name>_y` columns. Allowed connections are not
   exported.

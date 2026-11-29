@@ -89,7 +89,7 @@ In a schema 9 protocol, an edge type can be **Directed**. You set this in the **
 
 The stages that create edges ask about each direction of a directed type separately, and the canvases draw a directed edge with an arrowhead at its target. See the [Sociogram](/en/design-protocols/interface-documentation/sociogram), [Dyad Census](/en/design-protocols/interface-documentation/dyad-census) and [One-To-Many Dyad Census](/en/design-protocols/interface-documentation/one-to-many-dyad-census) pages for details.
 
-If any stage uses the edge type, Architect asks you to confirm the change, with **Make directed** or **Make undirected**, and lists the stages that it affects. When you make an edge type undirected, allowed connections that name the same two node types in the opposite order are merged into one.
+If any stage uses the edge type, Architect asks you to confirm the change, with **Make directed** or **Make undirected**, and lists the stages that it affects. When you make an edge type undirected, allowed connections that name the same two node types in the opposite order are merged into one, and the **Direction of each edge** setting is removed from the prompts of every [One-To-Many Dyad Census](/en/design-protocols/interface-documentation/one-to-many-dyad-census) that creates edges of the type. A prompt that was set to **From each selected node to the focal node** then creates edges with no direction. A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) needs an undirected edge type, so Architect does not let you make an edge type directed while a Family Pedigree stage uses it.
 
 Decide whether each edge type is directed before you collect data, and do not change it afterwards. Interviews that were collected before the change keep their edges as they were recorded.
 
@@ -99,7 +99,7 @@ In a schema 9 protocol, an edge type can list the pairs of node types that its e
 
 An edge type with no allowed connections, shown as **Any two node types**, can connect nodes of any types. Every edge type in a protocol upgraded from an earlier schema version has no allowed connections.
 
-The stages that create edges use the allowed connections to decide which nodes can be connected, and Architect refuses a stage that creates edges of a type which allows no pair of the stage's node types. A node type that an edge type lists in its allowed connections cannot be deleted. Architect shows "This node type is used in the allowed connections of the edge type" and the name of the edge type. Remove the node type from those connections first.
+The stages that create edges use the allowed connections to decide which nodes can be connected, and Architect refuses a stage that creates edges of a type which allows no pair of the stage's node types. In the same way, Architect does not save allowed connections that would leave a stage that creates edges of the type with no two nodes that it could connect. A node type that an edge type lists in its allowed connections cannot be deleted. Architect shows "This node type is used in the allowed connections of the edge type" and the name of the edge type. Remove the node type from those connections first.
 
 </AppOnly>
 
@@ -121,7 +121,7 @@ If a variable is defined but later becomes obsolete, you can see this as an unus
 
 ## Layouts
 
-In a schema 9 protocol, node positions are stored in **layouts**. A layout is a named set of node positions. A Sociogram or a Network Composer stage places nodes in the layout that it names, and a later Sociogram, Network Composer or Narrative preset that names the same layout shows the nodes where they were placed. A node can have positions in several layouts. You create a layout by typing a new name in the layout picker of a Sociogram or Network Composer stage, and a layout cannot have the same name as a node variable.
+In a schema 9 protocol, node positions are stored in **layouts**. A layout is a named set of node positions. A Sociogram or a Network Composer stage places nodes in the layout that it names, and a later Sociogram, Network Composer or Narrative preset that names the same layout shows the nodes where they were placed. A node can have positions in several layouts. You create a layout by typing a new name in the layout picker of a Sociogram or Network Composer stage. Each layout needs a name that no other layout and no node variable has. Exported data names columns after each layout, such as `<name>_x` and `<name>_y`, so Architect also refuses a layout name that would give one of these columns the same name as a column of another layout or of a node variable.
 
 The **Layouts** section of the codebook lists each layout with:
 
@@ -134,7 +134,7 @@ A layout that no stage and no rule uses is marked **not in use**, and can be del
 
 If a stage shows positions from a layout in which no stage places nodes of some of its node types, Architect shows the warning "No stage places some nodes in a layout" on the timeline. Those nodes are shown only if a roster gives them positions in the layout.
 
-When a protocol is upgraded to schema 9, each layout variable becomes a layout with the same name. In exported data, each layout appears as two columns named after it, with `_x` and `_y` suffixes (see [Layout](/en/analyze-data/data-dictionary#layout)).
+When a protocol is upgraded to schema 9, each layout variable becomes a layout with the same name, and layout variables of several node types that share one id become one layout. If that name would clash with the name of another layout or of a node variable, or with one of their export columns, the name of the node type is added to it, followed by a number if that name is also taken. The export columns of such a layout change name to match. In exported data, each layout appears as two columns named after it, with `_x` and `_y` suffixes (see [Layout](/en/analyze-data/data-dictionary#layout)).
 
 </AppOnly>
 

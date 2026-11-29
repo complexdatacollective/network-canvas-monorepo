@@ -528,11 +528,21 @@ If the background defines quadrants, axes, or other regions, see [Responsive
 SVG Backgrounds](/en/design-protocols/tutorials/responsive-svg-backgrounds).
 The guide explains how to make the regions adapt to portrait and landscape
 screens, and how to infer a node's region from the normalized coordinates stored
-in its layout variable.
+in its <AppOnly app="current">layout</AppOnly><AppOnly app="classic">layout variable</AppOnly>.
 
 </TipBox>
 
+<AppOnly app="current">
+
+In the **Layout** section, type "quadrant_layout" in the layout picker to create a new layout for this stage, so that the positions from the first Sociogram are not replaced. We add a prompt with the text "Please position the people you have named in the boxes according to which group you feel they most belong to." and set its **Task** to **Position nodes**. We save the stage and move on to the next.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 As before, we will enter a prompt and not assign a task for the stage. The prompt text is, "Please position the people you have named in the boxes according to which group you feel they most belong to." We save the stage and move on to the next.
+
+</AppOnly>
 
 ## Edge Creation
 

@@ -19,12 +19,12 @@ Because it collects nothing, the Narrative is built for qualitative work. It map
 
 Everything you configure on the Narrative lives in one or more **presets**. A preset is a saved view of the network that combines up to four ingredients:
 
-| Ingredient                | What it does                                                                                                                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layout** (required)     | A layout variable that positions the nodes. Only alters that already have a value for this variable appear, so choose one an earlier stage populated — for example the layout variable a Sociogram prompt wrote. |
-| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.                              |
-| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                                                |
-| **Attributes** (optional) | One or more boolean variables. Nodes whose value is true are highlighted while the preset is active.                                                                                                             |
+| Ingredient                | What it does                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layout** (required)     | The layout whose positions place the nodes. Only alters that already have a position in this layout appear, so choose one that an earlier stage filled in, such as the layout of a Sociogram. |
+| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.           |
+| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                             |
+| **Attributes** (optional) | One or more boolean variables. Nodes whose value is true are highlighted while the preset is active.                                                                                          |
 
 <AppOnly app="current">
 
@@ -102,7 +102,7 @@ Like the Sociogram, a Narrative stage can sit on either a series of concentric c
 
 Three stage-level behaviors change how participants can interact with the canvas:
 
-- **Automatic layout** applies a force-directed layout that gently refines the stored node positions and draws grouped nodes together into their hulls. With it off, the positions from the layout variable are shown as they were laid out.
+- **Automatic layout** applies a force-directed layout that gently refines the stored node positions and draws grouped nodes together into their hulls. With it off, the positions from the preset's layout are shown as they were laid out.
 - **Allow repositioning** lets the participant drag nodes around the canvas.
 - **Free-draw** turns on annotation tools, so the participant or researcher can draw freehand over the network with a mouse, finger, or stylus.
 
@@ -132,7 +132,7 @@ Give each preset a single focus that maps to one question, and label it accordin
 
 <GoodPractice>
 
-Because the Narrative only shows alters that have a value for the preset's layout variable, reuse the layout variable your participants populated on an earlier [Sociogram](/en/design-protocols/interface-documentation/sociogram). This replays their own arrangement of the network rather than starting from an empty canvas.
+Because the Narrative only shows alters that have a position in the preset's layout, reuse the layout that your participants filled in on an earlier [Sociogram](/en/design-protocols/interface-documentation/sociogram). This replays their own arrangement of the network rather than starting from an empty canvas.
 
 </GoodPractice>
 

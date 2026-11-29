@@ -112,8 +112,6 @@ edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,ne
 
 In a schema 9 protocol, an edge type can be [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types). The edge attribute list has no extra column for this. For an edge of a directed type, `from` and `networkCanvasSourceUUID` identify its source, and `to` and `networkCanvasTargetUUID` identify its target. For an edge of an undirected type, the order of the two ends carries no meaning. Use the codebook to find out which edge types are directed. Two edges in opposite directions between the same two alters are two rows.
 
-An adjacency matrix marks an edge of an undirected type in both directions, so its matrix is symmetric. It marks an edge of a directed type only in the row of its source and the column of its target.
-
 The [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections) of an edge type are not exported.
 
 #### Why some values start with an apostrophe
@@ -582,6 +580,13 @@ for ego_uuid, ego_alters in alters.groupby("networkCanvasEgoUUID"):
         )
     graphs[ego_uuid] = G
 ```
+
+For the edge file of a directed type, create the graph with `nx.DiGraph()` in
+place of `nx.Graph()`, or with `nx.MultiDiGraph()` if you combine the edges of
+several edge types in one graph. The edges then go from
+`networkCanvasSourceUUID` to `networkCanvasTargetUUID`, and two edges in
+opposite directions between the same two alters stay separate. The edge file of
+an undirected type can stay in `nx.Graph()`.
 
 Because each session exports its own set of files, a single session's files
 contain exactly one ego network; the grouping above becomes useful once you

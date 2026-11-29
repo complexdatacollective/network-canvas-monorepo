@@ -5,7 +5,7 @@ navOrder: 20
 
 <InterfaceSummary type="Geospatial">
 
-<InterfaceMeta type="Name Interpreter" creates="Geospatial attribute data by allowing the user to select areas on a map" usesprompts="true" requires="Internet, Mapbox account">
+<InterfaceMeta type="Name Interpreter" creates="Geospatial attribute data on a single node type, by allowing the user to select areas on a map" usesprompts="true" requires="Internet, Mapbox account">
 
 </InterfaceMeta>
 
@@ -13,6 +13,12 @@ navOrder: 20
 
 The Geospatial Interface is a name interpreter Interface that captures geospatial data on the alters in a participant's network.
 When using the Geospatial Interface, participants can select an outlined area on a map, which are defined by a GeoJSON file.
+
+<AppOnly app="current">
+
+In a schema 9 protocol, a Geospatial stage uses a single node type. The Sociogram, Narrative, census and Network Composer stages are the only stages that can use several node types.
+
+</AppOnly>
 
 <TipBox danger>
 

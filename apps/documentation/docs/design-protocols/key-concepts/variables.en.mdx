@@ -62,7 +62,7 @@ Layout variables store the x/y position of nodes on Sociogram interfaces. There 
 
 <AppOnly app="current">
 
-A schema 9 protocol has no layout variable type. Node positions are stored in [layouts](/en/design-protocols/key-concepts/codebook#layouts), which are listed in the codebook separately from the variables. A Sociogram, Network Composer or Narrative preset names the layout that it uses. When a protocol is upgraded to schema 9, each layout variable becomes a layout with the same name. In exported data, each layout appears as two columns on the alter files, named after the layout with `_x` and `_y` suffixes.
+A schema 9 protocol has no layout variable type. Node positions are stored in [layouts](/en/design-protocols/key-concepts/codebook#layouts), which are listed in the codebook separately from the variables. A Sociogram, Network Composer or Narrative preset names the layout that it uses. When a protocol is upgraded to schema 9, each layout variable becomes a layout with the same name, unless that name would clash with the name of another layout or of a node variable, or with one of their export columns. Then the name of the node type is added to it, followed by a number if that name is also taken, and its export columns change name to match. In exported data, each layout appears as two columns on the alter files, named after the layout with `_x` and `_y` suffixes.
 
 </AppOnly>
 
@@ -79,7 +79,7 @@ You create variables when configuring [Interfaces](/en/design-protocols/key-conc
 1. **Name Generators:** Create variables for alter attributes (name, demographics, characteristics)
 2. **Forms:** Create variables for any entity type (ego, alter, or edge attributes)
 3. **Categorical/Ordinal Bins:** Create categorical or ordinal variables
-4. **Sociogram:** Automatically creates layout variables for node positions
+4. <AppOnly app="classic">**Sociogram:** Automatically creates layout variables for node positions</AppOnly><AppOnly app="current">**Sociogram and Network Composer:** Create a [layout](/en/design-protocols/key-concepts/codebook#layouts) for node positions, which is not a variable</AppOnly>
 
 ### Variable scope
 
@@ -136,10 +136,23 @@ In Architect, the answer options of a categorical or ordinal attribute are edite
 
 Some variables are created automatically:
 
+<AppOnly app="classic">
+
 **Layout variables:** Created when you add a Sociogram interface
 
 - Store x/y coordinates of node positions
 - Named by the Sociogram stage
+
+</AppOnly>
+
+<AppOnly app="current">
+
+**Layouts:** Created when you type a new layout name in a Sociogram or Network Composer stage
+
+- Store x/y coordinates of node positions
+- Listed in the codebook separately from the variables (see [Layouts](/en/design-protocols/key-concepts/codebook#layouts))
+
+</AppOnly>
 
 **Location variables:** Created when you configure a Geospatial interface
 
@@ -190,23 +203,23 @@ Architect Classic allows only the letters A–Z and a–z, the digits 0–9, and
 
 <AppOnly app="current">
 
-Most variables are exported as a single column named after the variable, but two types are exported as several columns:
+Most variables are exported as a single column named after the variable, but categorical variables and layouts are exported as several columns:
 
 - A **categorical** variable gets one column for each option, named `variable_option`. A variable `support` with the options `emotional` and `financial` gets the columns `support_emotional` and `support_financial`.
-- A **layout** variable gets one column for each coordinate: `_x` and `_y` in CSV files, `_X` and `_Y` in GraphML files, and `_screenSpaceX` and `_screenSpaceY` when screen layout coordinates are exported.
+- A **layout** gets one column for each coordinate: `_x` and `_y` in CSV files, `_X` and `_Y` in GraphML files, and `_screenSpaceX` and `_screenSpaceY` when screen layout coordinates are exported.
 
 This means two different names can still produce the same column. Architect checks for this whenever you name a variable, add an option, or change an option's value, and it explains which column would clash. As with duplicate names, capitalization is ignored. The check covers CSV and GraphML, including the screen layout columns, because you choose names long before you choose export options.
 
 Architect refuses a name or option in each of these situations:
 
-| What clashes                                         | Example                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A variable's name and another variable's option      | A categorical variable `support` has the option `emotional`, so it writes the column `support_emotional`. Another variable can't be named `support_emotional`.                                                                                                                                |
-| An option and another variable's name                | The reverse: if a variable named `support_emotional` already exists, you can't add the option `emotional` to `support`.                                                                                                                                                                       |
-| Two options of different variables                   | `contact` with the option `in_person` and `contact_in` with the option `person` would both write `contact_in_person`.                                                                                                                                                                         |
-| A variable's name and a layout variable's coordinate | A layout variable `position` writes `position_x` and `position_y`, so another variable can't be named `position_x` (or `Position_X`).                                                                                                                                                         |
-| A variable's name and a built-in column              | Every export file has columns that Network Canvas writes itself, such as `nodeID`. A node variable can't be named `nodeID`.                                                                                                                                                                   |
-| Two columns that an export writes the same way       | GraphML files replace spaces and most punctuation with `_`, so `close friend` and `close_friend` would both be written as `close_friend`. CSV files put an apostrophe in front of a name that starts with `=`, `+`, `-` or `@`, so `=total` and `'=total` would both be written as `'=total`. |
+| What clashes                                    | Example                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A variable's name and another variable's option | A categorical variable `support` has the option `emotional`, so it writes the column `support_emotional`. Another variable can't be named `support_emotional`.                                                                                                                                |
+| An option and another variable's name           | The reverse: if a variable named `support_emotional` already exists, you can't add the option `emotional` to `support`.                                                                                                                                                                       |
+| Two options of different variables              | `contact` with the option `in_person` and `contact_in` with the option `person` would both write `contact_in_person`.                                                                                                                                                                         |
+| A variable's name and a layout's coordinate     | A layout `position` writes `position_x` and `position_y`, so no node variable can be named `position_x` (or `Position_X`).                                                                                                                                                                    |
+| A variable's name and a built-in column         | Every export file has columns that Network Canvas writes itself, such as `nodeID`. A node variable can't be named `nodeID`.                                                                                                                                                                   |
+| Two columns that an export writes the same way  | GraphML files replace spaces and most punctuation with `_`, so `close friend` and `close_friend` would both be written as `close_friend`. CSV files put an apostrophe in front of a name that starts with `=`, `+`, `-` or `@`, so `=total` and `'=total` would both be written as `'=total`. |
 
 These are the built-in column names that variables can't use, in any capitalization. Option columns and layout columns can't use them either.
 
