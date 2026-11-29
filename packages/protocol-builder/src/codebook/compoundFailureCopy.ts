@@ -45,6 +45,20 @@ const messages = defineMessages({
     description:
       'Refusal shown in a codebook editor when the protocol refused the change because it is not shaped like the part of the codebook it was written to.',
   },
+  edgeTypeBoundToPedigree: {
+    id: 'protocolBuilder.compoundFailure.edgeTypeBoundToPedigree',
+    defaultMessage:
+      'A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.',
+    description:
+      'Refusal shown in the edge type editor when the researcher tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another.',
+  },
+  endpointRulesLeaveStageWithoutWork: {
+    id: 'protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork',
+    defaultMessage:
+      '{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect.}} Nothing was saved. Add a connection between node types those stages use.',
+    description:
+      'Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
+  },
   promotionFailed: {
     id: 'protocolBuilder.compoundFailure.promotionFailed',
     defaultMessage:
@@ -124,6 +138,13 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
       });
     case 'invalidShape':
       return createMessageError(messages.invalidShape);
+    case 'edgeTypeBoundToPedigree':
+      return createMessageError(messages.edgeTypeBoundToPedigree);
+    case 'endpointRulesLeaveStageWithoutWork':
+      return createMessageError(messages.endpointRulesLeaveStageWithoutWork, {
+        count: refusal.stages.length,
+        stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+      });
     case 'promotionFailed':
       return createMessageError(messages.promotionFailed);
     case 'sectionGone':

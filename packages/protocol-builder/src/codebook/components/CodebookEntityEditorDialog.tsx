@@ -9,17 +9,35 @@ import {
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
+import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
+import { EDGE_TYPE_RULE_KEYS, isDirectedDraft } from '../edgeTypeDraft.ts';
+import {
+  pedigreeUsesEdgeType,
+  stagesLeftWithoutWork,
+  stagesUsingEdgeType,
+} from '../edgeTypeStages.ts';
 import {
   type CodebookEntityDraft,
   documentWithEntityProperties,
 } from '../editing.ts';
 import { useCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
-import { useCodebookSectionWrite, useCreateCodebookEntity } from '../writes.ts';
-import CodebookEntityEditor from './CodebookEntityEditor.tsx';
+import {
+  refusedWrite,
+  useCodebookSectionWrite,
+  useCreateCodebookEntity,
+  useSetEdgeTypeDirection,
+  type CodebookWriteOutcome,
+} from '../writes.ts';
+import CodebookEntityEditor, {
+  type EdgeTypeEditing,
+} from './CodebookEntityEditor.tsx';
 
 /**
  * What making a type is called, written out per entity kind because "the node
@@ -148,9 +166,12 @@ function EntityEditorDialog({
   onCreated,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
-  const codebook = useProtocolContext().codebook;
+  const localize = useLocalizedText();
+  const { codebook, orderedStages } = useProtocolContext();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
+  const setDirection = useSetEdgeTypeDirection();
+  const partOfStageEdit = useStagedCodebookStore() !== undefined;
   const { entity, typeId, mode } = session;
   const subject = useMemo(
     () => ({ entity, type: typeId }) as const,
@@ -201,6 +222,87 @@ function EntityEditorDialog({
     [codebook, entity, mode, typeId],
   );
 
+  const nameStage = (stage: Readonly<{ label: unknown }>) =>
+    localize(stage.label).text;
+  const edgeType: EdgeTypeEditing | undefined = useMemo(() => {
+    if (entity !== 'edge') return undefined;
+    const nodeTypes = Object.entries(codebook.node ?? {}).map(
+      ([id, definition]) => ({ id, name: definition.name }),
+    );
+    if (mode === 'create') return { nodeTypes, stagesUsing: [] };
+    const stagesUsing = stagesUsingEdgeType(
+      orderedStages,
+      codebook,
+      typeId,
+      (stage) => localize(stage.label).text,
+    );
+    const directionLocked = pedigreeUsesEdgeType(orderedStages, typeId)
+      ? 'pedigree'
+      : partOfStageEdit && stagesUsing.length > 0
+        ? 'stageEdit'
+        : undefined;
+    return {
+      nodeTypes,
+      stagesUsing,
+      ...(directionLocked === undefined ? {} : { directionLocked }),
+    };
+  }, [
+    codebook,
+    entity,
+    localize,
+    mode,
+    orderedStages,
+    partOfStageEdit,
+    typeId,
+  ]);
+
+  /*
+    An edge type's change is judged against the stages before it is written:
+    connections that leave a stage with no pair to connect are refused, naming
+    the stages. A change of direction is the host's refactor, which rewrites
+    the stages it changes, before the rest of the type is written over it.
+  */
+  const writeEdgeType = async (
+    document: SectionDoc,
+    promote: ResourcePromotion | undefined,
+  ): Promise<CodebookWriteOutcome> => {
+    const withoutWork = stagesLeftWithoutWork(
+      orderedStages,
+      codebook,
+      typeId,
+      document,
+      nameStage,
+    );
+    if (withoutWork.length > 0) {
+      return refusedWrite({
+        kind: 'endpointRulesLeaveStageWithoutWork',
+        stages: withoutWork,
+      });
+    }
+    const directed = isDirectedDraft(document);
+    if (
+      editedDocument !== undefined &&
+      directed !== isDirectedDraft(editedDocument) &&
+      !partOfStageEdit
+    ) {
+      const switched = await setDirection({ edgeTypeId: typeId, directed });
+      if (switched.status === 'refused') return switched;
+    }
+    return writeSection(
+      subject,
+      (authoritativeDocument) =>
+        documentWithEntityProperties({
+          subject,
+          authoritativeDocument,
+          draft: document,
+          unsetProperties: EDGE_TYPE_RULE_KEYS.filter(
+            (key) => !Object.hasOwn(document, key),
+          ),
+        }),
+      promote,
+    );
+  };
+
   const dialog = {
     title: intl.formatMessage(
       mode === 'create' ? createEntityLabels[entity] : editEntityLabels[entity],
@@ -223,6 +325,7 @@ function EntityEditorDialog({
         )}
         readOnly={readOnly}
         codebook={codebook}
+        {...(edgeType === undefined ? {} : { edgeType })}
         existingEntityNames={existingEntityNames}
         onSubmit={(document, promote) =>
           createEntity(entity, document, promote)
@@ -261,27 +364,30 @@ function EntityEditorDialog({
       authoritativeDocument={editedDocument}
       readOnly={readOnly}
       codebook={codebook}
+      {...(edgeType === undefined ? {} : { edgeType })}
       existingEntityNames={existingEntityNames}
       onSubmit={(document, promote) =>
-        // Laid over the document the LOCK hands back, not over the one the
-        // editor read: `variables` is the half of a type this form does not
-        // own, and writing the form's copy of it whole would delete an
-        // attribute a collaborator added while this save was taking the lock.
-        writeSection(
-          subject,
-          (authoritativeDocument) =>
-            documentWithEntityProperties({
+        entity === 'edge'
+          ? writeEdgeType(document, promote)
+          : // Laid over the document the LOCK hands back, not over the one the
+            // editor read: `variables` is the half of a type this form does not
+            // own, and writing the form's copy of it whole would delete an
+            // attribute a collaborator added while this save was taking the lock.
+            writeSection(
               subject,
-              authoritativeDocument,
-              draft: document,
-              // A type left with no custom shapes is saved without the key,
-              // which would otherwise keep the stored ones.
-              ...(Object.hasOwn(document, 'customShapes')
-                ? {}
-                : { unsetProperties: ['customShapes'] }),
-            }),
-          promote,
-        )
+              (authoritativeDocument) =>
+                documentWithEntityProperties({
+                  subject,
+                  authoritativeDocument,
+                  draft: document,
+                  // A type left with no custom shapes is saved without the key,
+                  // which would otherwise keep the stored ones.
+                  ...(Object.hasOwn(document, 'customShapes')
+                    ? {}
+                    : { unsetProperties: ['customShapes'] }),
+                }),
+              promote,
+            )
       }
       onApplied={onClose}
       onCancel={onClose}

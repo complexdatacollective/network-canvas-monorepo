@@ -17,6 +17,16 @@ export type CodebookRefusal =
   /** Something the host cannot rewrite still names what was to be deleted. */
   | Readonly<{ kind: 'referencesRemain'; references: number }>
   | Readonly<{ kind: 'invalidShape' }>
+  /** A Family Pedigree draws the edge type, which must stay undirected. */
+  | Readonly<{ kind: 'edgeTypeBoundToPedigree' }>
+  /**
+   * The edge type's allowed connections would leave these stages, named as
+   * the researcher reads them, with no pair of nodes to connect.
+   */
+  | Readonly<{
+      kind: 'endpointRulesLeaveStageWithoutWork';
+      stages: readonly string[];
+    }>
   /**
    * The host would not take the files imported while the editor was open.
    * `resourceId` names the file it stopped at, when the host said which.

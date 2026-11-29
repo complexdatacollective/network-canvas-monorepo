@@ -209,7 +209,7 @@ export const validateNetworkAgainstEndpointRules = (
 };
 
 /**
- * `rules` as an undirected edge type holds them: a rule naming the same two
+ * `rules` in the form an undirected edge type stores them: a rule naming the same two
  * node types as an earlier one, in either order, is dropped, so the first of
  * each pair is the one kept.
  */

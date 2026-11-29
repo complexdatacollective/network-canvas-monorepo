@@ -51,6 +51,8 @@ const ALLOWED_FILES = new Set([
   'packages/studio-sync/src/edge-type-direction.ts',
   // Writes both fields and the focal role for `setEdgeTypeDirection`.
   'apps/architect/src/ducks/modules/protocol/setEdgeTypeDirection.ts',
+  // Writes both fields from the edge type editor's draft.
+  'packages/protocol-builder/src/codebook/edgeTypeDraft.ts',
 ]);
 
 /**

@@ -93,7 +93,10 @@ export type CodebookWriteOutcome =
       refusal: CodebookRefusal;
     }>;
 
-const refused = (refusal: CodebookRefusal): CodebookWriteOutcome => ({
+/** The outcome of a codebook change refused for `refusal`. */
+export const refusedWrite = (
+  refusal: CodebookRefusal,
+): CodebookWriteOutcome => ({
   status: 'refused',
   message: codebookRefusalMessage(refusal),
   refusal,
@@ -141,7 +144,11 @@ const blockedRefusal = (
 /** Every procedure a codebook write calls. */
 type CodebookWriteTag = Extract<
   ProtocolBuilderTag,
-  'AcquireLock' | 'Submit' | 'Create' | 'RefactorDeleteVariable'
+  | 'AcquireLock'
+  | 'Submit'
+  | 'Create'
+  | 'RefactorDeleteVariable'
+  | 'RefactorSetEdgeTypeDirection'
 >;
 
 /**
@@ -208,7 +215,7 @@ const builderRefusal = (error: unknown): CodebookWriteOutcome => {
       refusal: { kind: 'invalidShape' },
     };
   }
-  return refused({ kind: 'unexplained' });
+  return refusedWrite({ kind: 'unexplained' });
 };
 
 /**
@@ -248,10 +255,10 @@ async function rewriteSection(
       // release: a host that will not take it leaves nothing to act on.
       await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
     }
-    return refused(writeRefusal(acquired.refusal));
+    return refusedWrite(writeRefusal(acquired.refusal));
   }
   if (acquired.data.lock === 'readOnly') {
-    return refused(heldRefusal(acquired.data.holder));
+    return refusedWrite(heldRefusal(acquired.data.holder));
   }
 
   try {
@@ -271,7 +278,7 @@ async function rewriteSection(
       ...(promote === undefined ? {} : { promote }),
     });
     if (submitted.isSuccess) return { status: 'applied', sectionId: id };
-    return refused(writeRefusal(submitted.refusal));
+    return refusedWrite(writeRefusal(submitted.refusal));
   } finally {
     await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
   }
@@ -305,7 +312,7 @@ function stageCodebookChange(
       refusal: { kind: 'held' },
     };
   }
-  if (refusal === 'gone') return refused({ kind: 'sectionGone' });
+  if (refusal === 'gone') return refusedWrite({ kind: 'sectionGone' });
   return { status: 'applied', sectionId: id };
 }
 
@@ -405,7 +412,7 @@ async function createEgoCodebook(
     await readCreatedSection(deps, created.data.sectionId);
     return { status: 'applied', sectionId: created.data.sectionId };
   }
-  return refused(writeRefusal(created.refusal));
+  return refusedWrite(writeRefusal(created.refusal));
 }
 
 /**
@@ -476,7 +483,7 @@ export function useCreateCodebookEntity(): (
       // A node or edge type's section is minted by the host, so no
       // collaborator can have made it first, and the sentence for one that
       // did is about the participant's own section.
-      return refused(
+      return refusedWrite(
         refusal?._tag === 'SectionExists'
           ? { kind: 'unreachable' }
           : writeRefusal(refusal),
@@ -512,7 +519,41 @@ export function useDeleteCodebookVariable(): (
           sectionId: sectionIdForCodebookSubject(subject),
         };
       }
-      return refused(writeRefusal(removed.refusal));
+      return refusedWrite(writeRefusal(removed.refusal));
+    },
+    [adapter, protocolId],
+  );
+}
+
+/**
+ * Makes an edge type directed or undirected, with what that changes in the
+ * stages that use it (see `RefactorSetEdgeTypeDirection`). The host takes
+ * every section it writes, or refuses naming who holds one.
+ *
+ * The one reference that stops it is a Family Pedigree drawing the type,
+ * which may only be undirected.
+ */
+export function useSetEdgeTypeDirection(): (
+  change: Readonly<{ edgeTypeId: string; directed: boolean }>,
+) => Promise<CodebookWriteOutcome> {
+  const { adapter, protocolId } = useProtocolBuilderContext();
+
+  return useCallback(
+    async (change) => {
+      const written = await attempt(adapter, 'RefactorSetEdgeTypeDirection', {
+        protocolId,
+        ...change,
+      });
+      const section = sectionId({
+        kind: 'codebookEdge',
+        typeId: change.edgeTypeId,
+      });
+      if (written.isSuccess) return { status: 'applied', sectionId: section };
+      return refusedWrite(
+        written.refusal?._tag === 'ReferencesRemain'
+          ? { kind: 'edgeTypeBoundToPedigree' }
+          : writeRefusal(written.refusal),
+      );
     },
     [adapter, protocolId],
   );
