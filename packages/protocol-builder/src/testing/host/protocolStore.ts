@@ -6,7 +6,6 @@ import type {
   Presence,
   ProtocolEvent,
   Revision,
-  SectionReference,
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
@@ -15,6 +14,15 @@ import {
   planEdgeTypeDirection,
   type EdgeTypeDirectionChange,
 } from '@codaco/studio-sync/edge-type-direction';
+import {
+  assembledProtocol,
+  entityTypeReferences,
+  layoutReferences,
+  stageReferences,
+  sweepReferences,
+  variableReferences,
+  type SectionReference,
+} from '@codaco/studio-sync/section-references';
 import {
   sectionShapeIssues,
   type SectionIssue,
@@ -26,15 +34,6 @@ import {
 } from '@codaco/studio-sync/taxonomy';
 
 import { EventQueue } from './eventQueue.ts';
-import {
-  entityTypeReferences,
-  inRemovalOrder,
-  layoutRuleReferences,
-  layoutStageReferences,
-  stageReferences,
-  variableReferences,
-  referenceRemovals,
-} from './references.ts';
 
 export type HostPrincipal = Readonly<{
   sessionId: string;
@@ -405,7 +404,10 @@ export class InMemoryProtocolStore {
     if (!this.has(STAGE_ORDER)) {
       return { status: 'notFound', sectionId: STAGE_ORDER };
     }
-    const remaining = stageReferences(this.#documentsWith([]), stageId);
+    const remaining = stageReferences(
+      assembledProtocol(this.#documentsWith([])),
+      stageId,
+    );
     if (remaining.length > 0) return { status: 'referenced', remaining };
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order).filter((entry) => entry !== stageId);
@@ -431,13 +433,17 @@ export class InMemoryProtocolStore {
     const target = sectionId({ kind: 'codebookLayout', layoutId });
     if (!this.has(target)) return { status: 'notFound', sectionId: target };
     const seed: SectionWrite[] = [[target, undefined]];
-    const stages = layoutStageReferences(this.#documentsWith(seed), layoutId);
+    const { stages } = layoutReferences(
+      assembledProtocol(this.#documentsWith(seed)),
+      layoutId,
+    );
     if (stages.length > 0) return { status: 'referenced', remaining: stages };
     // A layout is never open in a dialog the way a codebook type is, so even
     // the caller's own lock on it refuses the deletion.
     return this.#refactor(
       seed,
-      (documents) => layoutRuleReferences(documents, layoutId),
+      (documents) =>
+        layoutReferences(assembledProtocol(documents), layoutId).rules,
       principal,
       new Set<ProtocolSectionId>(),
     );
@@ -462,7 +468,8 @@ export class InMemoryProtocolStore {
     delete nextVariables[variableId];
     return this.#refactor(
       [[owner, { ...state.document, variables: nextVariables }]],
-      (documents) => variableReferences(documents, subject, variableId),
+      (documents) =>
+        variableReferences(assembledProtocol(documents), subject, variableId),
       principal,
     );
   }
@@ -480,7 +487,8 @@ export class InMemoryProtocolStore {
     if (!this.has(owner)) return { status: 'notFound', sectionId: owner };
     return this.#refactor(
       [[owner, undefined]],
-      (documents) => entityTypeReferences(documents, entity, typeId),
+      (documents) =>
+        entityTypeReferences(assembledProtocol(documents), entity, typeId),
       principal,
     );
   }
@@ -614,13 +622,10 @@ export class InMemoryProtocolStore {
     principal: HostPrincipal,
     owned: ReadonlySet<ProtocolSectionId> = new Set(seed.map(([id]) => id)),
   ): RefactorOutcome {
-    const documents = this.#documentsWith(seed);
-    const rewritten = new Map<ProtocolSectionId, SectionDoc>();
-    let remaining = referencesTo(documents);
-    while (remaining.length > 0) {
-      if (!removeOneReference(documents, rewritten, remaining)) break;
-      remaining = referencesTo(documents);
-    }
+    const { rewritten, remaining } = sweepReferences(
+      this.#documentsWith(seed),
+      referencesTo,
+    );
     if (remaining.length > 0) return { status: 'referenced', remaining };
     return this.#applyRefactor([...seed, ...rewritten], principal, owned);
   }
@@ -925,34 +930,6 @@ export class InMemoryProtocolStore {
     this.#presence.delete(principal.sessionId);
     this.#publishPresence();
   }
-}
-
-/**
- * Removes the first reference the sweep can take, reporting whether it took
- * one. One at a time, because removing a list entry moves every path after it.
- */
-function removeOneReference(
-  documents: Record<string, SectionDoc>,
-  rewritten: Map<ProtocolSectionId, SectionDoc>,
-  remaining: readonly SectionReference[],
-): boolean {
-  for (const reference of inRemovalOrder(remaining)) {
-    // What an edge type names is its endpoint rules. Dropping one would
-    // quietly change which node types the edge type connects, so deleting a
-    // node type that a rule names is refused until the researcher removes it.
-    if (parseSectionId(reference.sectionId).kind === 'codebookEdge') continue;
-    const current = documents[reference.sectionId];
-    if (current === undefined) continue;
-    const next = referenceRemovals(current, reference.path).find(
-      (candidate) =>
-        sectionShapeIssues(reference.sectionId, candidate).length === 0,
-    );
-    if (next === undefined) continue;
-    documents[reference.sectionId] = next;
-    rewritten.set(reference.sectionId, next);
-    return true;
-  }
-  return false;
 }
 
 function createdSectionId(
