@@ -2,15 +2,32 @@ import { collapseUndirectedEndpointRules } from '@codaco/protocol-validation/edg
 
 import type { SectionDoc } from './apply.ts';
 import type { SectionReference } from './section-references.ts';
+import { sectionShapeIssues, type SectionIssue } from './section-validation.ts';
 import { sectionId, type ProtocolSectionId } from './taxonomy.ts';
 
 type EndpointRule = Parameters<
   typeof collapseUndirectedEndpointRules
 >[0][number];
 
-export type EdgeTypeDirectionPlan =
+/**
+ * Making an edge type directed or undirected, with the rest of the edge type
+ * (`properties`: its name, colour and endpoint rules) when the editor saves
+ * those in the same change.
+ */
+export type EdgeTypeDirectionChange = Readonly<{
+  edgeTypeId: string;
+  directed: boolean;
+  properties?: SectionDoc;
+}>;
+
+type EdgeTypeDirectionPlan =
   | Readonly<{ status: 'notFound'; sectionId: ProtocolSectionId }>
   | Readonly<{ status: 'referenced'; remaining: SectionReference[] }>
+  | Readonly<{
+      status: 'invalidShape';
+      sectionId: ProtocolSectionId;
+      issues: SectionIssue[];
+    }>
   | Readonly<{
       status: 'ok';
       writes: (readonly [ProtocolSectionId, SectionDoc])[];
@@ -41,25 +58,39 @@ function stageSections(
   });
 }
 
-function edgeTypeWithDirection(
-  document: SectionDoc,
-  directed: boolean,
+/**
+ * The stored edge type `stored` as the change leaves it: `properties` laid
+ * over it, its attributes kept as stored and endpoint rules that `properties`
+ * leaves out removed, then made directed or undirected. Making it undirected
+ * merges the rules that then name the same pair of node types, keeping the
+ * first.
+ */
+export function edgeTypeAfterDirectionChange(
+  stored: SectionDoc,
+  { directed, properties }: EdgeTypeDirectionChange,
 ): SectionDoc {
-  const { directed: _previous, endpointRules, ...rest } = document;
-  const rules = Array.isArray(endpointRules)
-    ? endpointRules.filter(isEndpointRule)
-    : undefined;
-  return {
-    ...rest,
-    ...(directed ? { directed: true } : {}),
-    ...(rules === undefined
-      ? {}
-      : {
-          endpointRules: directed
-            ? rules
-            : collapseUndirectedEndpointRules(rules),
-        }),
-  };
+  const document = edgeTypeWithProperties(stored, properties);
+  const { directed: _previous, ...rest } = document;
+  const { endpointRules } = rest;
+  // Rules that are not all shaped as rules are left for the shape check to
+  // refuse, rather than dropped without a word.
+  const merged =
+    !directed &&
+    Array.isArray(endpointRules) &&
+    endpointRules.every(isEndpointRule)
+      ? { endpointRules: collapseUndirectedEndpointRules(endpointRules) }
+      : {};
+  return { ...rest, ...merged, ...(directed ? { directed: true } : {}) };
+}
+
+function edgeTypeWithProperties(
+  stored: SectionDoc,
+  properties: SectionDoc | undefined,
+): SectionDoc {
+  if (properties === undefined) return stored;
+  const { endpointRules: _replaced, ...kept } = stored;
+  const { variables: _notWritten, ...given } = properties;
+  return { ...kept, ...given };
 }
 
 /**
@@ -98,10 +129,11 @@ function stageWithoutFocalRole(
  * types, keeping the first, and removes the focal role from the One-to-Many
  * census prompts that create it. A Family Pedigree's edge type is never
  * directed, so making one directed is refused with the stages that use it.
+ * The edge type the change leaves is judged as a submitted section is.
  */
 export function planEdgeTypeDirection(
   sections: Readonly<Record<string, SectionDoc>>,
-  change: Readonly<{ edgeTypeId: string; directed: boolean }>,
+  change: EdgeTypeDirectionChange,
 ): EdgeTypeDirectionPlan {
   const { edgeTypeId, directed } = change;
   const edgeSection = sectionId({ kind: 'codebookEdge', typeId: edgeTypeId });
@@ -120,6 +152,11 @@ export function planEdgeTypeDirection(
     );
     if (remaining.length > 0) return { status: 'referenced', remaining };
   }
+  const edgeType = edgeTypeAfterDirectionChange(edgeDocument, change);
+  const issues = sectionShapeIssues(edgeSection, edgeType);
+  if (issues.length > 0) {
+    return { status: 'invalidShape', sectionId: edgeSection, issues };
+  }
   const stageWrites = directed
     ? []
     : stages.flatMap(([id, document]) => {
@@ -128,9 +165,6 @@ export function planEdgeTypeDirection(
       });
   return {
     status: 'ok',
-    writes: [
-      [edgeSection, edgeTypeWithDirection(edgeDocument, directed)],
-      ...stageWrites,
-    ],
+    writes: [[edgeSection, edgeType], ...stageWrites],
   };
 }

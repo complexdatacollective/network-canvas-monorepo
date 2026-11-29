@@ -1,9 +1,14 @@
 import { createAction } from '@reduxjs/toolkit';
 
-import type { Codebook, Stage } from '@codaco/protocol-validation';
-import { collapseUndirectedEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
+import type {
+  Codebook,
+  EdgeDefinition,
+  Stage,
+} from '@codaco/protocol-validation';
 
-export type SetEdgeTypeDirectionPayload = Readonly<{
+import { definitionAsStored } from './utils/helpers';
+
+type DirectionChange = Readonly<{
   edgeTypeId: string;
   directed: boolean;
 }>;
@@ -11,35 +16,32 @@ export type SetEdgeTypeDirectionPayload = Readonly<{
 // Making an edge type directed or undirected changes the codebook and the
 // One-to-Many census prompts together. Both slices handle this one action, so
 // the timeline records the change as one undo step.
-export const setEdgeTypeDirection = createAction<SetEdgeTypeDirectionPayload>(
-  'codebook/setEdgeTypeDirection',
-);
+export const setEdgeTypeDirection = createAction<
+  DirectionChange &
+    Readonly<{
+      /**
+       * The edge type as the change leaves it: directed or not, its rules
+       * merged when it is made undirected, and the rest of what the editor
+       * saved with the change.
+       */
+      definition: EdgeDefinition;
+    }>
+>('codebook/setEdgeTypeDirection');
 
-/**
- * Making an undirected edge type merges the rules that then name the same pair
- * of node types, keeping the first.
- */
 export const setEdgeTypeDirectionInCodebook = (
   codebook: Codebook,
-  { edgeTypeId, directed }: SetEdgeTypeDirectionPayload,
+  {
+    edgeTypeId,
+    definition,
+  }: ReturnType<typeof setEdgeTypeDirection>['payload'],
 ) => {
-  const edgeType = codebook.edge?.[edgeTypeId];
-  if (edgeType === undefined) return;
-  if (directed) {
-    edgeType.directed = true;
-    return;
-  }
-  delete edgeType.directed;
-  if (edgeType.endpointRules !== undefined) {
-    edgeType.endpointRules = collapseUndirectedEndpointRules(
-      edgeType.endpointRules,
-    );
-  }
+  if (codebook.edge?.[edgeTypeId] === undefined) return;
+  codebook.edge[edgeTypeId] = definitionAsStored('edge', definition);
 };
 
 const promptsLosingFocalRole = (
   stage: Stage,
-  { edgeTypeId, directed }: SetEdgeTypeDirectionPayload,
+  { edgeTypeId, directed }: DirectionChange,
 ) =>
   !directed && stage.type === 'OneToManyDyadCensus'
     ? stage.prompts.filter(
@@ -51,7 +53,7 @@ const promptsLosingFocalRole = (
 /** Only a directed edge type can have a focal role in a One-to-Many census. */
 export const setEdgeTypeDirectionInStages = (
   stages: Stage[],
-  change: SetEdgeTypeDirectionPayload,
+  change: DirectionChange,
 ) => {
   for (const stage of stages) {
     for (const prompt of promptsLosingFocalRole(stage, change)) {
@@ -63,7 +65,7 @@ export const setEdgeTypeDirectionInStages = (
 /** The ids of the stages that the change rewrites. */
 export const stagesRewrittenByDirection = (
   stages: readonly Stage[],
-  change: SetEdgeTypeDirectionPayload,
+  change: DirectionChange,
 ) =>
   stages
     .filter((stage) => promptsLosingFocalRole(stage, change).length > 0)
@@ -75,7 +77,7 @@ export const stagesRewrittenByDirection = (
  */
 export const pedigreesRefusingDirection = (
   stages: readonly Stage[],
-  { edgeTypeId, directed }: SetEdgeTypeDirectionPayload,
+  { edgeTypeId, directed }: DirectionChange,
 ) =>
   directed
     ? stages.flatMap((stage, index) =>

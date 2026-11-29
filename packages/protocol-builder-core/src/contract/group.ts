@@ -14,6 +14,7 @@ import {
   SectionExists,
   SectionNotFound,
   SectionsLocked,
+  SetEdgeTypeDirectionError,
   WriteError,
 } from './errors.ts';
 import {
@@ -210,12 +211,14 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * that then name the same pair of node types, keeping the first, and
    * removes the focal role from the One-to-Many census prompts that create
    * it. Making the edge type of a Family Pedigree directed is refused with
-   * `ReferencesRemain`, naming the stages.
+   * `ReferencesRemain`, naming the stages. The edge type's other properties,
+   * given, are written in the same change, and an edge type they leave
+   * misshapen is refused with `InvalidShape`.
    */
   Rpc.make('RefactorSetEdgeTypeDirection', {
     payload: SetEdgeTypeDirectionInputSchema,
     success: SectionChangeResultSchema,
-    error: RefactorError,
+    error: SetEdgeTypeDirectionError,
   }),
 
   /**

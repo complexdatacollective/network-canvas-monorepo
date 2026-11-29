@@ -64,6 +64,7 @@ import {
   type Experiments,
   type ExtractedAsset,
   isVariableId,
+  validateProtocol,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
@@ -743,6 +744,123 @@ describe("Architect's in-process protocol-builder host", () => {
       undone?.type === 'OneToManyDyadCensus' &&
         undone.prompts.every((prompt) => prompt.focalRole === 'target'),
     ).toBe(true);
+  });
+
+  /** Sets the focal role `target` on every prompt of the One-to-Many census. */
+  async function setFocalRoles(store: ArchitectStore, client: TestClient) {
+    const census = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'OneToManyDyadCensus',
+    );
+    if (census?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the fixture has no One-to-Many census');
+    }
+    const section = sectionId({ kind: 'stage', stageId: census.id });
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: section,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: section,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        prompts: census.prompts.map((prompt) => ({
+          ...prompt,
+          focalRole: 'target',
+        })),
+      }),
+      revision: held.revision,
+    });
+    await client.call('ReleaseLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: section,
+    });
+    return section;
+  }
+
+  it('writes the edge type the editor saved with its direction, merging same-pair rules, as one undo step', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    const person = fixtureTypeId('node', 'person');
+    const relative = fixtureTypeId('node', 'family member');
+    const edgeType = () =>
+      getProtocol(store.getState())?.codebook.edge?.[knows];
+    const stored = edgeType();
+    if (stored === undefined) throw new Error('the fixture has no knows type');
+    const { variables: _variables, ...properties } = stored;
+    const rules = [
+      { sourceType: person, targetType: person },
+      { sourceType: person, targetType: relative },
+      { sourceType: relative, targetType: person },
+    ];
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+      properties: Redacted.make({ ...properties, endpointRules: rules }),
+    });
+
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: false,
+      properties: Redacted.make({
+        ...properties,
+        name: 'Acquainted',
+        endpointRules: rules,
+      }),
+    });
+
+    expect(edgeType()).toMatchObject({
+      name: 'Acquainted',
+      endpointRules: [
+        { sourceType: person, targetType: person },
+        { sourceType: person, targetType: relative },
+      ],
+    });
+    expect(Object.hasOwn(edgeType() ?? {}, 'directed')).toBe(false);
+    const result = await validateProtocol(getProtocol(store.getState()));
+    expect(
+      result.success
+        ? []
+        : result.error.issues.map(
+            ({ path, message }) => `${path.join('.')}: ${message}`,
+          ),
+    ).toEqual([]);
+
+    store.dispatch(timelineActions.undo());
+    expect(edgeType()).toMatchObject({ name: stored.name, directed: true });
+    expect(edgeType()?.endpointRules).toHaveLength(3);
+  });
+
+  it('refuses making an edge type undirected while an editor holds a stage it rewrites', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+    });
+    const census = await setFocalRoles(store, client);
+    await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: census,
+    });
+
+    const { error } = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        edgeTypeId: knows,
+        directed: false,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(SectionsLocked);
+    expect(error).toMatchObject({ blocked: [{ sectionId: census }] });
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
   });
 
   it('refuses making the edge type of a Family Pedigree directed', async () => {

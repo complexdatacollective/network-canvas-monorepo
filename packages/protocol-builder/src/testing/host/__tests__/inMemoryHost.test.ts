@@ -900,6 +900,53 @@ describe('the in-memory host', () => {
       expect(subject.store.read(KNOWS).document.directed).toBe(true);
     });
 
+    it('writes the rest of the edge type the editor saved in the same write', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+          properties: Redacted.make({
+            ...stored,
+            name: 'Acquainted',
+            endpointRules: [
+              { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+            ],
+          }),
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS]);
+      expect(subject.store.read(KNOWS).document).toEqual({
+        ...stored,
+        name: 'Acquainted',
+        directed: true,
+        endpointRules: [{ sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE }],
+      });
+    });
+
+    it('refuses properties the edge type section cannot hold, and writes nothing', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      const { refusal, isSuccess } = await attempt(
+        subject.adapter,
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+          properties: Redacted.make({ ...stored, name: 42 }),
+        },
+      );
+
+      expect(isSuccess).toBe(false);
+      expect(refusal?._tag).toBe('InvalidShape');
+      expect(subject.store.read(KNOWS).document).toEqual(stored);
+    });
+
     it('refuses making the edge type of a Family Pedigree directed', async () => {
       const subject = host();
       const { refusal, isSuccess } = await attempt(

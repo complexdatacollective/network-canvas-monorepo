@@ -148,11 +148,27 @@ const applied = (outcome: RefactorOutcome | undefined) => {
   if (outcome.status === 'referenced') {
     return Effect.fail(new ReferencesRemain({ remaining: outcome.remaining }));
   }
+  if (outcome.status === 'invalidShape') {
+    return Effect.die(
+      new Error('a refactor that writes nothing it was given refused a shape'),
+    );
+  }
   return Effect.succeed({
     revision: outcome.revision,
     changedSections: outcome.changedSections,
   });
 };
+
+/** `applied`, for the one refactor that also writes properties it was given. */
+const appliedWithProperties = (outcome: RefactorOutcome | undefined) =>
+  outcome?.status === 'invalidShape'
+    ? Effect.fail(
+        new InvalidShape({
+          sectionId: outcome.sectionId,
+          issues: outcome.issues,
+        }),
+      )
+    : applied(outcome);
 
 const onTheWire = (entry: LoggedProtocolEvent): ProtocolEvent =>
   entry.cursor === undefined || entry.event.type === 'presence'
@@ -651,6 +667,11 @@ export const ProtocolBuilderHandlers: Layer.Layer<
                 remaining: outcome.remaining,
               });
             }
+            if (outcome.status === 'invalidShape') {
+              return yield* Effect.die(
+                new Error('a deletion writes nothing it was given'),
+              );
+            }
             return {
               revision: outcome.revision,
               changedSections: outcome.changedSections,
@@ -694,11 +715,20 @@ export const ProtocolBuilderHandlers: Layer.Layer<
         const session = yield* openSession(input.protocolId);
         const result = yield* Effect.uninterruptible(
           Effect.tap(
-            command(input.protocolId, setEdgeTypeDirection(session, input)),
+            command(
+              input.protocolId,
+              setEdgeTypeDirection(session, {
+                edgeTypeId: input.edgeTypeId,
+                directed: input.directed,
+                ...(input.properties === undefined
+                  ? {}
+                  : { properties: Redacted.value(input.properties) }),
+              }),
+            ),
             (committed) => events.publish(session, committed.events),
           ),
         );
-        return yield* applied(result.outcome);
+        return yield* appliedWithProperties(result.outcome);
       }),
 
       ResourcesList: Effect.fn('protocolBuilder.ResourcesList')(function* ({

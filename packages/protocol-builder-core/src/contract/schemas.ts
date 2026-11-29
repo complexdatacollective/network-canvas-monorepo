@@ -511,6 +511,13 @@ export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
   edgeTypeId: NonEmptyString,
   directed: Schema.Boolean,
+  /**
+   * The rest of the edge type as the editor saves it with the change: its
+   * name, colour and endpoint rules, which replace the stored ones (rules it
+   * leaves out are removed). Its attributes are not among them and stay as
+   * stored. Absent, only the direction changes.
+   */
+  properties: Schema.optionalKey(SectionDocumentSchema),
 });
 
 /**

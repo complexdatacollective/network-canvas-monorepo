@@ -11,7 +11,10 @@ import type {
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
-import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
+import {
+  planEdgeTypeDirection,
+  type EdgeTypeDirectionChange,
+} from '@codaco/studio-sync/edge-type-direction';
 import {
   sectionShapeIssues,
   type SectionIssue,
@@ -484,13 +487,20 @@ export class InMemoryProtocolStore {
 
   /**
    * Makes an edge type directed or undirected, with the stage changes that go
-   * with it. The edge type's own section is the caller's to change under its
-   * lock; every stage it rewrites has to be free.
+   * with it, and the rest of the edge type when the change carries it. The
+   * edge type's own section is the caller's to change under its lock; every
+   * stage it rewrites has to be free.
    */
   setEdgeTypeDirection(
-    change: Parameters<typeof planEdgeTypeDirection>[1],
+    change: EdgeTypeDirectionChange,
     principal: HostPrincipal,
-  ): RefactorOutcome {
+  ):
+    | RefactorOutcome
+    | Readonly<{
+        status: 'invalidShape';
+        sectionId: ProtocolSectionId;
+        issues: SectionIssue[];
+      }> {
     const plan = planEdgeTypeDirection(this.#documentsWith([]), change);
     if (plan.status !== 'ok') return plan;
     return this.#applyRefactor(

@@ -527,27 +527,31 @@ export function useDeleteCodebookVariable(): (
 
 /**
  * Makes an edge type directed or undirected, with what that changes in the
- * stages that use it (see `RefactorSetEdgeTypeDirection`). The host takes
- * every section it writes, or refuses naming who holds one.
+ * stages that use it (see `RefactorSetEdgeTypeDirection`), and writes the
+ * rest of the edge type as `document` describes it in the same change. The
+ * host takes every section it writes, or refuses naming who holds one.
  *
  * The one reference that stops it is a Family Pedigree drawing the type,
  * which may only be undirected.
  */
 export function useSetEdgeTypeDirection(): (
-  change: Readonly<{ edgeTypeId: string; directed: boolean }>,
+  change: Readonly<{
+    edgeTypeId: string;
+    directed: boolean;
+    document: SectionDoc;
+  }>,
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();
 
   return useCallback(
-    async (change) => {
+    async ({ edgeTypeId, directed, document }) => {
       const written = await attempt(adapter, 'RefactorSetEdgeTypeDirection', {
         protocolId,
-        ...change,
+        edgeTypeId,
+        directed,
+        properties: Redacted.make(document),
       });
-      const section = sectionId({
-        kind: 'codebookEdge',
-        typeId: change.edgeTypeId,
-      });
+      const section = sectionId({ kind: 'codebookEdge', typeId: edgeTypeId });
       if (written.isSuccess) return { status: 'applied', sectionId: section };
       return refusedWrite(
         written.refusal?._tag === 'ReferencesRemain'

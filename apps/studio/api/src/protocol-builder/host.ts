@@ -24,7 +24,10 @@ import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
+import {
+  planEdgeTypeDirection,
+  type EdgeTypeDirectionChange,
+} from '@codaco/studio-sync/edge-type-direction';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import {
   assembledProtocol,
@@ -352,7 +355,13 @@ export type RefactorOutcome =
       changedSections: ProtocolSectionId[];
     }
   | { status: 'blocked'; blocked: SectionHolder[] }
-  | { status: 'referenced'; remaining: SectionReference[] };
+  | { status: 'referenced'; remaining: SectionReference[] }
+  | {
+      /** Only a refactor that writes properties its caller gave it. */
+      status: 'invalidShape';
+      sectionId: ProtocolSectionId;
+      issues: SectionIssue[];
+    };
 
 /** A write's outcome and the events it logged, for the caller to publish. */
 export type Published<T> = { outcome: T; events: LoggedProtocolEvent[] };
@@ -1426,6 +1435,8 @@ type RefactorPlan = {
   owned: ReadonlySet<ProtocolSectionId>;
   /** References the change cannot remove, so it must not be made at all. */
   remaining?: SectionReference[];
+  /** A section the change would leave misshapen, so it is not made. */
+  invalid?: { sectionId: ProtocolSectionId; issues: SectionIssue[] };
 };
 
 /**
@@ -1467,6 +1478,12 @@ const refactor = Effect.fn('protocolBuilder.refactor')(function* (
       if (planned.remaining !== undefined && planned.remaining.length > 0) {
         return unchanged<Published<RefactorOutcome | undefined>>({
           outcome: { status: 'referenced', remaining: planned.remaining },
+          events: [],
+        });
+      }
+      if (planned.invalid !== undefined) {
+        return unchanged<Published<RefactorOutcome | undefined>>({
+          outcome: { status: 'invalidShape', ...planned.invalid },
           events: [],
         });
       }
@@ -1678,12 +1695,13 @@ export function deleteEntityType(
 
 /**
  * Makes an edge type directed or undirected, with the stage changes that go
- * with it, in one revision. The edge type's section is the caller's to change
- * under its lock; every stage it rewrites has to be free.
+ * with it and the rest of the edge type when the change carries it, in one
+ * revision. The edge type's section is the caller's to change under its lock;
+ * every stage it rewrites has to be free.
  */
 export function setEdgeTypeDirection(
   session: ProtocolBuilderSession,
-  change: Parameters<typeof planEdgeTypeDirection>[1],
+  change: EdgeTypeDirectionChange,
 ) {
   return refactor(
     session,
@@ -1698,6 +1716,13 @@ export function setEdgeTypeDirection(
           writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
           owned: new Set<ProtocolSectionId>(),
           remaining: plan.remaining,
+        };
+      }
+      if (plan.status === 'invalidShape') {
+        return {
+          writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
+          owned: new Set<ProtocolSectionId>(),
+          invalid: { sectionId: plan.sectionId, issues: plan.issues },
         };
       }
       return {

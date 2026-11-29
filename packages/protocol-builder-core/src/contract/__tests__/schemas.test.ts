@@ -273,7 +273,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
   Delete: REFACTOR,
   RefactorDeleteVariable: REFACTOR,
   RefactorDeleteEntityType: REFACTOR,
-  RefactorSetEdgeTypeDirection: REFACTOR,
+  RefactorSetEdgeTypeDirection: [...REFACTOR, 'InvalidShape'],
   ResourcesList: BASE,
   ResourcesStage: BASE,
   ResourcesDiscard: BASE,

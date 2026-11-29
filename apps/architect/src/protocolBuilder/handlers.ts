@@ -22,12 +22,17 @@ import {
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder/host/protocolSections';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
+import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
 import { contentHash } from '@codaco/studio-sync/apply';
+import { edgeTypeAfterDirectionChange } from '@codaco/studio-sync/edge-type-direction';
 import {
   sectionReferenceAt,
   type SectionReference,
 } from '@codaco/studio-sync/section-references';
-import { sectionShapeIssues } from '@codaco/studio-sync/section-validation';
+import {
+  sectionShapeIssues,
+  toSectionIssues,
+} from '@codaco/studio-sync/section-validation';
 import {
   parseSectionId,
   sectionId,
@@ -564,12 +569,35 @@ export const ArchitectHandlers = (
               kind: 'codebookEdge',
               typeId: input.edgeTypeId,
             });
-            if (revisions.read(owner) === undefined) {
+            const stored = revisions.read(owner);
+            if (stored === undefined) {
               return yield* new SectionNotFound({ sectionId: owner });
             }
             const blocked = protocolHeldElsewhere(otherTab(), owner);
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
+            }
+            const document = edgeTypeAfterDirectionChange(stored.document, {
+              edgeTypeId: input.edgeTypeId,
+              directed: input.directed,
+              ...(input.properties === undefined
+                ? {}
+                : { properties: Redacted.value(input.properties) }),
+            });
+            const issues = sectionShapeIssues(owner, document);
+            if (issues.length > 0) {
+              return yield* new InvalidShape({ sectionId: owner, issues });
+            }
+            const definition = EdgeDefinitionSchema.safeParse(document);
+            if (!definition.success) {
+              return yield* new InvalidShape({
+                sectionId: owner,
+                issues: toSectionIssues(
+                  EdgeDefinitionSchema,
+                  document,
+                  definition.error.issues,
+                ),
+              });
             }
             const state = store.getState();
             const stages = getProtocol(state)?.stages ?? [];
@@ -590,7 +618,13 @@ export const ArchitectHandlers = (
             }
             const { changed } = yield* Effect.promise(() =>
               revisions.write(() => {
-                store.dispatch(setEdgeTypeDirection(input));
+                store.dispatch(
+                  setEdgeTypeDirection({
+                    edgeTypeId: input.edgeTypeId,
+                    directed: input.directed,
+                    definition: definition.data,
+                  }),
+                );
               }),
             );
             return refactorResult(revisions, changed, owner);

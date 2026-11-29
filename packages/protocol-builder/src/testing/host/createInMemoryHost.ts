@@ -442,9 +442,23 @@ function buildHandlers(
 
     RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
       yield* inProtocol(input);
-      return yield* refactorAnswer(
-        store.setEdgeTypeDirection(input, yield* callerPrincipal),
+      const outcome = store.setEdgeTypeDirection(
+        {
+          edgeTypeId: input.edgeTypeId,
+          directed: input.directed,
+          ...(input.properties === undefined
+            ? {}
+            : { properties: Redacted.value(input.properties) }),
+        },
+        yield* callerPrincipal,
       );
+      if (outcome.status === 'invalidShape') {
+        return yield* new InvalidShape({
+          sectionId: outcome.sectionId,
+          issues: outcome.issues,
+        });
+      }
+      return yield* refactorAnswer(outcome);
     }),
 
     ResourcesList: Effect.fnUntraced(function* (input) {
