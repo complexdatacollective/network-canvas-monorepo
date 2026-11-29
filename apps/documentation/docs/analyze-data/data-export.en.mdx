@@ -582,11 +582,17 @@ for ego_uuid, ego_alters in alters.groupby("networkCanvasEgoUUID"):
 ```
 
 For the edge file of a directed type, create the graph with `nx.DiGraph()` in
-place of `nx.Graph()`, or with `nx.MultiDiGraph()` if you combine the edges of
-several edge types in one graph. The edges then go from
-`networkCanvasSourceUUID` to `networkCanvasTargetUUID`, and two edges in
-opposite directions between the same two alters stay separate. The edge file of
-an undirected type can stay in `nx.Graph()`.
+place of `nx.Graph()`. The edges then go from `networkCanvasSourceUUID` to
+`networkCanvasTargetUUID`, and two edges in opposite directions between the
+same two alters stay separate. The edge file of an undirected type can stay in
+`nx.Graph()`.
+
+To combine the edges of several directed types in one graph, use
+`nx.MultiDiGraph()`, so that each type can have its own edge between the same
+two alters. Do not add the edges of an undirected type to that graph as they
+are, because the graph would give each of them a direction that the interview
+did not record. Keep them in a graph of their own, such as `nx.MultiGraph()`,
+or add each of them twice, once in each direction.
 
 Because each session exports its own set of files, a single session's files
 contain exactly one ego network; the grouping above becomes useful once you
