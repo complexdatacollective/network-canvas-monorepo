@@ -1272,7 +1272,9 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     const [first] = presets;
     // No Sociogram or Network Composer names the new layout, so the preset is
     // the one reference refusing it, and one the sweep could drop as an entry
-    // of a list that keeps another.
+    // of a list that keeps another. The second preset takes only the first's
+    // label: its edge and highlight entries carry ids that must be unique
+    // within the stage.
     await call(
       ADA,
       host.rpc('Submit', {
@@ -1284,8 +1286,8 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
           presets: [
             first,
             {
-              ...(typeof first === 'object' && first !== null ? first : {}),
               id: randomUUID(),
+              label: narrative.presets[0]?.label,
               layout: layoutId,
             },
           ],
