@@ -57,6 +57,88 @@ describe('the protocol reference', () => {
     expect(PROTOCOL_REFERENCE).not.toMatch(
       /"subject": \{ "entity": "node", "type": <nodeTypeId> \}: one/u,
     );
+    // The wording before several node types, which named one type.
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"subject": { "entity": "node", "type": <nodeTypeId> }; an AlterEdgeForm',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'one node type, except on Sociogram, Narrative, DyadCensus, OneToManyDyadCensus and TieStrengthCensus, which may list several',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "allows no
+  // connection between the node types this stage shows" (and "adds").
+  it('states that an edge type a stage creates must allow a pair of its node types', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      "Every edge type a stage creates must allow at least one pair of the stage's node types.",
+    );
+  });
+
+  // packages/protocol-validation/src/utils/edgeTypeRules.ts
+  // (getEligibleOrderedPairs): a directed type walks each ordered pair, an
+  // undirected type each unordered pair once.
+  it('states that a census asks each direction of a directed type on its own screen', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'for a directed type two screens per pair, one for each direction',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'like DyadCensus, each direction of a directed type is its own screen',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "is not directed, so
+  // the focal node cannot be chosen as the source or the target".
+  it('limits the focal role to a directed type', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"focalRole"?: "target" (only for a directed type; absent, the focal node is the source)',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/conditions.ts and
+  // dynamic-values.ts: on a census with several node types, conditions and
+  // piped text about dyadSource, dyadTarget or focal may not read attributes.
+  it('limits text and conditions about a pair on a census with several node types to the label', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      "On a census stage with several node types, text and conditions about the pair or the focal node may use only the node's label, never its attributes.",
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "highlights node
+  // type ... more than once" and "A preset can draw groups only on a stage
+  // that shows one node type"; stages/narrative.ts gives each preset its own
+  // filter and the stage none.
+  it('describes the per-type limits of Sociogram highlights and Narrative presets', () => {
+    expect(PROTOCOL_REFERENCE).toContain('at most one row per stage node type');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"groupVariable"? (only with one node type)',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A Narrative has no stage filter: each preset may have one.',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "Network Composer
+  // node entries list node type ... more than once" and "A Family Pedigree
+  // needs an undirected edge type".
+  it('describes the Network Composer node entries and the Family Pedigree edge type', () => {
+    expect(PROTOCOL_REFERENCE).toContain('(no two entries name the same type)');
+    expect(PROTOCOL_REFERENCE).toContain(
+      "A FamilyPedigree's edge type must be undirected.",
+    );
+  });
+
+  // packages/network-query/src/filter.ts: an AND join passes the network
+  // through each rule in turn, so a node rule about one type drops the others.
+  it('describes how a filter treats several node types and edge direction', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'on a stage with several node types an AND filter keeps only the type its rules are about',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'An "edge" rule keeps both ends of a matching edge, whatever its direction.',
+    );
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"node" rules test the stage\'s own node type',
+    );
   });
 
   // packages/protocol-validation/src/schemas/9/schema.ts: only a prompt on a
