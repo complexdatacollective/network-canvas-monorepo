@@ -566,26 +566,65 @@ describe('stage-subject references on stages that run several node types', () =>
     });
 
     it('reports an entry whose issue path points at a stage of another type', () => {
+      const CATEGORICAL_BIN = 11;
+      const categoricalSortPath = [
+        'stages',
+        CATEGORICAL_BIN,
+        ...SORT_PATH.slice(2),
+      ];
+      const categoricalBinTwoTypes = () => {
+        const protocol = loadAllInterfacesFixture();
+        const stage = stageAt(protocol, CATEGORICAL_BIN);
+        if (stage?.type !== 'CategoricalBin') {
+          throw new Error('No Categorical Bin stage');
+        }
+        stage.subject = {
+          entity: 'node',
+          types: [...nodeTypesOf(stage), PLACE],
+        };
+        return protocol;
+      };
+      // Refuses the sort order only while the Categorical Bin lists two
+      // types, so only the stage's type stops the entry proving its field.
+      const refusesCategoricalSortOnTwoTypes = (protocol: unknown) => {
+        const stage = stageAt(protocol, CATEGORICAL_BIN);
+        return stage && new Set(nodeTypesOf(stage)).size >= 2
+          ? [categoricalSortPath.join('.')]
+          : [];
+      };
       expect(
         unprovenListedFields(
           {
             OrdinalBin: [
               {
                 field: SORT_PROPERTY,
-                rejects: loadAllInterfacesFixture,
-                issuePath: [
-                  'stages',
-                  0,
-                  'prompts',
-                  0,
-                  'bucketSortOrder',
-                  0,
-                  'property',
-                ],
+                rejects: categoricalBinTwoTypes,
+                issuePath: categoricalSortPath,
               },
             ],
           },
-          () => ['stages.0.prompts.0.bucketSortOrder.0.property'],
+          refusesCategoricalSortOnTwoTypes,
+        ),
+      ).toEqual([`OrdinalBin ${SORT_PROPERTY}`]);
+    });
+
+    it('reports an entry whose stage lists the same type twice', () => {
+      const sameTypeTwice = ordinalBinWith((stage) => {
+        const [first] = nodeTypesOf(stage);
+        stage.subject = { entity: 'node', types: [first, first] };
+      });
+      expect(
+        unprovenListedFields(
+          {
+            OrdinalBin: [
+              {
+                field: SORT_PROPERTY,
+                rejects: sameTypeTwice,
+                issuePath: SORT_PATH,
+              },
+            ],
+          },
+          refusesSortOnTwoTypes,
         ),
       ).toEqual([`OrdinalBin ${SORT_PROPERTY}`]);
     });
