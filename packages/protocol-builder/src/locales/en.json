@@ -3107,6 +3107,10 @@
     "defaultMessage": "Sex assigned at birth",
     "description": "Name of the placeholder, inserted into a message, that shows the sex a person is recorded as having at birth."
   },
+  "protocolBuilder.localizedMessage.placeholderSource": {
+    "defaultMessage": "Source node’s name",
+    "description": "Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge starts at (its source)."
+  },
   "protocolBuilder.localizedMessage.placeholderStandIn": {
     "defaultMessage": "Stand-in parent’s label",
     "description": "Name of the placeholder, inserted into a message, that shows the label of an unnamed parent who stands in for a parent not yet added, such as “Parent of Sam”."
@@ -3114,6 +3118,10 @@
   "protocolBuilder.localizedMessage.placeholderSubject": {
     "defaultMessage": "Node type",
     "description": "Name of the placeholder, inserted into a message, that shows the name of the kind of node the stage is about, as the codebook names it (such as Person)."
+  },
+  "protocolBuilder.localizedMessage.placeholderTarget": {
+    "defaultMessage": "Target node’s name",
+    "description": "Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge points to (its target)."
   },
   "protocolBuilder.localizedMessage.placeholderTerm": {
     "defaultMessage": "Relationship word",
