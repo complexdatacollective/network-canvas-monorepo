@@ -4,6 +4,8 @@
 '@codaco/network-exporters': minor
 '@codaco/shared-consts': minor
 '@codaco/fresco-ui': patch
+'@codaco/sample-protocol': patch
+'@codaco/development-protocol': patch
 ---
 
 Schema 9 adds directed edge types, allowed connections between node types,
@@ -42,7 +44,9 @@ layouts, and stages that show several node types.
   layouts.
 - Exports: in GraphML, each edge of a directed type carries
   `directed="true"` in a graph that stays declared undirected. Each layout is
-  exported as `<name>_x` and `<name>_y` columns. Allowed connections are not
-  exported.
+  exported as `<name>_x` and `<name>_y` columns in CSV, and as `<name>_X` and
+  `<name>_Y` in GraphML. Allowed connections are not exported.
 - Synthetic interviews generate directed edges, edges that follow allowed
   connections, and positions in layouts.
+- The bundled sample and development protocols use directed edge types,
+  allowed connections, layouts and stages with several node types.
