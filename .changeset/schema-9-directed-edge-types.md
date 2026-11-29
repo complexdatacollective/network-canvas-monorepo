@@ -1,0 +1,45 @@
+---
+'@codaco/protocol-validation': major
+'@codaco/protocol-utilities': minor
+'@codaco/network-exporters': minor
+'@codaco/shared-consts': minor
+'@codaco/fresco-ui': patch
+---
+
+Schema 9 adds directed edge types, allowed connections between node types,
+layouts, and stages that show several node types.
+
+- An edge type can set `directed: true`. Two edges of a directed type can join
+  the same two nodes in opposite directions. An edge type can also list
+  `endpointRules`, the pairs of node types that its edges can connect; for an
+  undirected type the order of each pair does not matter.
+- Node positions are stored in `codebook.layouts` instead of in variables of
+  type `layout`, which schema 9 no longer allows. A Sociogram names one
+  `layout` for all of its prompts, each Narrative preset names the layout that
+  it shows, and a Network Composer names the layout that it sets.
+- A stage's node subject is now `{ entity: 'node', types: [...] }`. The
+  Sociogram, Narrative, Dyad Census, One-to-Many Dyad Census and Tie-Strength
+  Census accept several node types; other stages accept one. A Network
+  Composer has no subject, and lists the node types that participants can add
+  in `nodes` entries.
+- Each Sociogram prompt has one task (`layout`, `highlight` or `connect`).
+  Highlight attributes and sort rules name their node type, and a new
+  `nodeTypeOrder` sets the order of node types. A One-to-Many Dyad Census
+  prompt on a directed type can set `focalRole: 'target'`.
+- Migration from schema 8 turns subjects into one-element lists, layout
+  variables into layouts, Sociogram prompts into tasks (splitting a Sociogram
+  whose prompts used different layout variables into consecutive stages), and
+  a Network Composer's node type into its first node entry. Edge types stay
+  undirected with no allowed connections.
+- `@codaco/protocol-validation/edge-type-rules` exports the helpers that
+  answer every question about direction and allowed connections, including
+  `validateNetworkAgainstEndpointRules` for a network asset.
+- `@codaco/shared-consts` adds the `edge-identity` and `export-columns`
+  modules.
+- Exports: the adjacency matrix marks an edge of a directed type from its
+  source to its target only. In GraphML, each edge of a directed type carries
+  `directed="true"` in a graph that stays declared undirected. Each layout is
+  exported as `<name>_x` and `<name>_y` columns. Allowed connections are not
+  exported.
+- Synthetic interviews generate directed edges, edges that follow allowed
+  connections, and positions in layouts.
