@@ -1281,6 +1281,12 @@ function buildUnplacedNodesDisabledOutsideLayout(): ScenarioDefinition {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.4, y: 0.4 },
       });
+      // A second placed node gives Ash someone to connect to: a connect task
+      // offers as a source only a node with a target it can tap.
+      synth.addManualNode(stage.id, personType.id, 'cy', {
+        [nameVar.id]: 'Cy',
+        [layoutVar.id]: { x: 0.6, y: 0.6 },
+      });
       synth.addManualNode(stage.id, personType.id, 'bea', {
         [nameVar.id]: 'Bea',
         [layoutVar.id]: null,

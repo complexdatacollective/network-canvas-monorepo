@@ -1,14 +1,12 @@
 - main:
   - application "Placement area":
-    - img
     - button "Ash"
-    - button "Bea"
     - button "Cy"
-  - button "0 unplaced Expand drawer"
-  - text: Drop here to remove
+  - button "1 unplaced Collapse drawer" [expanded]
+  - button "Bea"
   - button "Hide instructions" [expanded]
   - status:
-    - heading "Draw a line between people who know each other." [level=4]
+    - heading "Place everyone." [level=4]
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x
