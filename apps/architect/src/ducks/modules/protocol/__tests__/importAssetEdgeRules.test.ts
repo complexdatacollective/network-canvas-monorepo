@@ -131,16 +131,46 @@ describe('importing a network whose edges the codebook does not allow', () => {
     });
   });
 
-  it('says that an edge names a node the file does not contain, and how many other edges are refused', async () => {
-    const result = await importNetwork({
-      nodes: [node('a'), node('b')],
-      edges: [edge('a', 'missing'), edge('b', 'b'), edge('a', 'a')],
-    });
+  const OTHERS = [
+    [0, ''],
+    [1, ' One other edge in the file is not allowed either.'],
+    [2, ' 2 other edges in the file are not allowed either.'],
+  ] as const;
 
-    expect(result.payload).toMatchObject({
-      code: 'EDGE_RULES',
-      message:
-        'Edge 1 in this network file connects a node that is not in the file. 2 other edges in the file are not allowed either.',
-    });
-  });
+  it.each(OTHERS)(
+    'says that an edge names a node the file does not contain, with %i other refused edges',
+    async (others, sentence) => {
+      const result = await importNetwork({
+        nodes: [node('a'), node('b')],
+        edges: [
+          edge('a', 'missing'),
+          ...[edge('b', 'b'), edge('a', 'a')].slice(0, others),
+        ],
+      });
+
+      expect(result.payload).toMatchObject({
+        code: 'EDGE_RULES',
+        message: `Edge 1 in this network file connects a node that is not in the file.${sentence}`,
+      });
+    },
+  );
+
+  it.each(OTHERS)(
+    'says which node types an edge joins that its edge type does not allow, with %i other refused edges',
+    async (others, sentence) => {
+      store = createTestStore(withKnowsBetweenPeople());
+      const result = await importNetwork({
+        nodes: [node('a'), node('m', FAMILY_MEMBER), node('n', FAMILY_MEMBER)],
+        edges: [
+          edge('a', 'm'),
+          ...[edge('a', 'n'), edge('m', 'n')].slice(0, others),
+        ],
+      });
+
+      expect(result.payload).toMatchObject({
+        code: 'EDGE_RULES',
+        message: `Edge 1 in this network file connects a node of type person to a node of type family member, which its edge type does not allow.${sentence}`,
+      });
+    },
+  );
 });
