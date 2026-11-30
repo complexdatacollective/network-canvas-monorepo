@@ -379,14 +379,6 @@ export async function provision({
   if (plan.action === 'recreate') {
     log(`Replacing ${plan.name}: its pull request now targets ${base}.`);
     await neon.deleteBranch(plan.existing.id);
-    // The old base's preview may have been kept only for this copy.
-    await deleteUnneededAncestors({
-      neon,
-      netlify,
-      github,
-      parentId: plan.existing.parent_id,
-      log,
-    });
   }
   if (plan.action !== 'keep') {
     log(`Creating ${plan.name} from ${plan.parent.name}.`);
@@ -394,6 +386,18 @@ export async function provision({
       name: plan.name,
       parentId: plan.parent.id,
     });
+    if (plan.action === 'recreate') {
+      // The old base's preview may have been kept only for the copy just
+      // replaced. This runs after the new copy exists, so the new base's
+      // preview, which may sit in the same stack, has a copy and is kept.
+      await deleteUnneededAncestors({
+        neon,
+        netlify,
+        github,
+        parentId: plan.existing.parent_id,
+        log,
+      });
+    }
   } else {
     log(`Keeping ${plan.name} (copied from ${plan.parent.name}).`);
   }
