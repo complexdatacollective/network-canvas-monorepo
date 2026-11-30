@@ -78,7 +78,6 @@ export default function ExportToastContent({
       </div>
       <Button
         onClick={onCancel}
-        color="dynamic"
         icon={<X aria-hidden />}
         size="sm"
         className="mb-1 w-fit"

@@ -322,7 +322,7 @@ function CompletenessTracker({
                     {done ? (
                       <DoneText prefix={donePrefix}>{itemText}</DoneText>
                     ) : (
-                      <div className="flex flex-col items-start gap-2">
+                      <div className="flex min-w-0 flex-col items-start gap-2">
                         <button
                           type="button"
                           className="focusable cursor-pointer text-start underline-offset-4 hover:underline"
@@ -337,7 +337,15 @@ function CompletenessTracker({
                           {itemText}
                         </button>
                         {noneAnswer && (
-                          <Button size="sm" onClick={() => answer(item)}>
+                          <Button
+                            size="sm"
+                            color="primary"
+                            // A sentence with a name in it, so it wraps rather
+                            // than being cut off; the primary tint that marks
+                            // the name would vanish into the primary fill.
+                            className="h-auto min-h-10 py-1.5 text-start text-wrap **:data-dynamic-value:text-current"
+                            onClick={() => answer(item)}
+                          >
                             {showPiped(piped(noneAnswer, values))}
                           </Button>
                         )}

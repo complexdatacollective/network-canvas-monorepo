@@ -584,7 +584,6 @@ export default function GeospatialInterface({
             icon={<ZoomIn />}
             aria-label="Zoom in"
             lang="en"
-            color="dynamic"
             data-testid="map-zoom-in"
           />
           <IconButton
@@ -593,7 +592,6 @@ export default function GeospatialInterface({
             icon={<ZoomOut />}
             aria-label="Zoom out"
             lang="en"
-            color="dynamic"
             data-testid="map-zoom-out"
           />
           <IconButton
@@ -602,7 +600,6 @@ export default function GeospatialInterface({
             icon={<LocateFixed />}
             aria-label="Recenter Map"
             lang="en"
-            color="dynamic"
             data-testid="map-recenter"
           />
         </MotionSurface>
