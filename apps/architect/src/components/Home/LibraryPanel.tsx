@@ -106,12 +106,6 @@ const renderSavingAndBackingUpLink = (chunks: ReactNode[]) => (
   </ExternalLink>
 );
 
-const renderProtocolGalleryLink = (chunks: ReactNode[]) => (
-  <ExternalLink href={documentationLinks.protocolGallery}>
-    {chunks}
-  </ExternalLink>
-);
-
 const chromeMessages = defineMessages({
   templateCount: {
     id: 'architect.home.libraryPanel.templateCount',
@@ -661,7 +655,6 @@ const PanelRow = ({
                 <IconButton
                   ref={triggerRef}
                   variant="text"
-                  color="dynamic"
                   aria-label={`Actions for ${name}`}
                   lang="en"
                   onClick={(event) => event.stopPropagation()}
@@ -784,7 +777,6 @@ const GalleryCard = () => {
       </div>
       <IconButton
         variant="text"
-        color="dynamic"
         size="sm"
         aria-label="Dismiss"
         lang="en"
@@ -1142,7 +1134,7 @@ const LibraryPanel = ({
               message:
                 additionalMessages.lookingForInspirationBrowseExampleResearch,
               values: {
-                ExternalLink: renderProtocolGalleryLink,
+                ExternalLink: renderProtocolGallerySiteLink,
               },
             })}
           </Paragraph>

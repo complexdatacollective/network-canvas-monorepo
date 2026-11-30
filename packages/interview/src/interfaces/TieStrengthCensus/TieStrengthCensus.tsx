@@ -17,6 +17,7 @@ import RichSelectGroupField, {
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { springs } from '@codaco/fresco-ui/motion';
 import type {
   LocalizedString,
   VariableOptions,
@@ -83,7 +84,7 @@ const choiceVariants = {
   animate: {
     opacity: 1,
     translateY: '0%',
-    transition: { delay: 0.25, type: 'spring' as const },
+    transition: { ...springs.pop, delay: 0.25 },
   },
   exit: { opacity: 0, translateY: '120%' },
 };
@@ -298,7 +299,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       }
 
       setPairIndex((i) => i + 1);
-      return false;
+      return 'MOVED_WITHIN_STAGE';
     }
 
     if (direction === 'backwards') {
@@ -306,7 +307,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
 
       if (pairIndex > 0) {
         setPairIndex((i) => i - 1);
-        return false;
+        return 'MOVED_WITHIN_STAGE';
       }
 
       // pairIndex === 0: step back to the previous prompt's last pair, or

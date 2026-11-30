@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -686,7 +687,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
               rules: [
                 {
                   type: 'node',
-                  id: 'eligible-only',
+                  id: createProtocolObjectId(),
                   options: {
                     // The node type owning the referenced attribute; the
                     // attribute reference cannot be resolved without it.
@@ -844,7 +845,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
         synth.addInformationStage({
           label: 'Done',
           title: 'All done',
-          items: [{ id: 'done-1', type: 'text', content: 'Thanks.' }],
+          text: 'Thanks.',
         });
         return synth;
       },

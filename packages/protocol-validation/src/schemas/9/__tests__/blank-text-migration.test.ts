@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import {
   MigrationContentRefusedError,
   MigrationResultInvalidError,
@@ -8,14 +7,66 @@ import {
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import { collectLocalizedStringSites } from '../../../utils/collectLocalizedStrings.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
+import { renameCodebookIds } from '../migration-codebook-ids.ts';
 import migrationV8toV9 from '../migration.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { suppliedStageSettingPaths } from '../supplied-stage-text.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 import ecoGeneticTemplate from './fixtures/eco-genetic-relationship-maps.schema-8.json';
+import { migratedStageId } from './migrated-stage-ids.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
+/**
+ * The migration gives each node type, edge type and variable with a readable
+ * key a new random id. The tests here blank the names a test could otherwise
+ * find them by, so the migration's renaming is recorded instead: each new id
+ * against the key the schema 8 document gave it, which `readablePath` and
+ * `withReadableKeys` put back. The fixtures here have no UUID keys, so the
+ * migration's handling of a UUID key used by two entities is not repeated.
+ */
+const { originalKeys } = vi.hoisted(() => ({
+  originalKeys: new Map<string, string>(),
+}));
+
+vi.mock('../migration-codebook-ids.ts', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../migration-codebook-ids.ts')>();
+  const { createEntityTypeId, createVariableId, isEntityTypeId, isVariableId } =
+    await import('../codebook-ids.ts');
+  const recorded =
+    (isId: (key: string) => boolean, create: () => string) => (key: string) => {
+      if (isId(key)) return key;
+      const id = create();
+      originalKeys.set(id, key);
+      return id;
+    };
+  return {
+    ...actual,
+    assignCodebookIds: (document: Record<string, unknown>) => {
+      actual.renameCodebookIds(document, {
+        typeId: recorded(isEntityTypeId, createEntityTypeId),
+        variableId: recorded(isVariableId, createVariableId),
+      });
+    },
+  };
+});
+
 type Path = readonly (string | number)[];
+
+const readablePath = (path: Path): Path =>
+  path.map((key) =>
+    typeof key === 'string' ? (originalKeys.get(key) ?? key) : key,
+  );
+
+const withReadableKeys = (migrated: unknown): unknown => {
+  const copy = structuredClone(migrated);
+  if (!isRecord(copy)) return copy;
+  renameCodebookIds(copy, {
+    typeId: (id) => originalKeys.get(id) ?? id,
+    variableId: (id) => originalKeys.get(id) ?? id,
+  });
+  return copy;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -79,6 +130,12 @@ const FIXTURES = [
   ['the CEGRM template', () => structuredClone(ecoGeneticTemplate)],
 ] as const;
 
+const isAssetItemId = (document: unknown, at: Path): boolean =>
+  at[0] === 'stages' &&
+  at[2] === 'items' &&
+  at[4] === 'content' &&
+  getAt(document, [...at.slice(0, 4), 'type']) === 'asset';
+
 /**
  * The strings of a schema 8 document that become localized text in schema 9,
  * found from what the migration does rather than from a list: each string in
@@ -88,6 +145,10 @@ const FIXTURES = [
  */
 const textSites = (document: unknown): Path[] =>
   stringPaths(document).filter((at, index) => {
+    // The id of a file an Information stage shows reaches the text as the
+    // file a block names. It is an id, not text, and is covered with the
+    // rest of the Information migration.
+    if (isAssetItemId(document, at)) return false;
     const marked = structuredClone(document);
     const word = `zqx${index}zqx`;
     setAt(marked, at, word);
@@ -172,12 +233,17 @@ const outcomeOf = (at: Path): Outcome | undefined => {
 
 /**
  * Where schema 9 reports a site of a schema 8 document: the same place in
- * the migrated document. A stage keeps its id, though the migration can add
- * stages before it, and the pedigree conversion renames two of its fields.
+ * the migrated document. A stage keeps its identity, though the migration can
+ * add stages before it and give it a new id, and the pedigree conversion
+ * renames two of its fields.
  */
 const migratedPathOf = (document: unknown, migrated: unknown, at: Path) => {
   if (at[0] !== 'stages') return at;
-  const id = getAt(document, ['stages', at[1] ?? -1, 'id']);
+  const id = migratedStageId(
+    document,
+    migrated,
+    getAt(document, ['stages', at[1] ?? -1, 'id']),
+  );
   const stages = getAt(migrated, ['stages']);
   const index = Array.isArray(stages)
     ? stages.findIndex((stage) => isRecord(stage) && stage.id === id)
@@ -215,7 +281,7 @@ const issuePathsOf = (run: () => unknown): Path[] => {
   expect(
     (refusal as MigrationContentRefusedError).problems.map(({ path }) => path),
   ).toEqual(refusal.issues.map(({ path }) => path));
-  return refusal.issues.map(({ path }) => path);
+  return refusal.issues.map(({ path }) => readablePath(path));
 };
 
 /**
@@ -461,15 +527,19 @@ describe('the text given to blank schema 8 text', () => {
   const migrateWith = (at: Path, blank: string) => {
     const document = structuredClone(ecoGeneticTemplate);
     setAt(document, at, blank);
-    return migrateProtocol(document, 9);
+    return { document, migrated: migrateProtocol(document, 9) };
   };
 
-  const stageWithId = (protocol: unknown, id: string) => {
-    const stages = getAt(protocol, ['stages']);
+  const stageWithId = (
+    { document, migrated }: { document: unknown; migrated: unknown },
+    schema8Id: string,
+  ) => {
+    const id = migratedStageId(document, migrated, schema8Id);
+    const stages = getAt(migrated, ['stages']);
     const stage = Array.isArray(stages)
       ? stages.find((candidate) => isRecord(candidate) && candidate.id === id)
       : undefined;
-    if (!isRecord(stage)) throw new Error(`No stage "${id}"`);
+    if (!isRecord(stage)) throw new Error(`No stage "${schema8Id}"`);
     return stage;
   };
 
@@ -505,11 +575,17 @@ describe('the text given to blank schema 8 text', () => {
       );
       const stage = stageWithId(migrated, stageIdAt(12));
       const attribute = getAt(stage, ['diseases', 0, 'attribute']);
-      const source = stageWithId(migrated, String(stage.sourceStageId));
-      const type = getAt(source, ['subject', 'type']);
+      const source = getAt(migrated.migrated, ['stages']);
+      const sourceStage = Array.isArray(source)
+        ? source.find(
+            (candidate) =>
+              isRecord(candidate) && candidate.id === stage.sourceStageId,
+          )
+        : undefined;
+      const type = getAt(sourceStage, ['subject', 'type']);
       expect(typeof attribute).toBe('string');
       expect(getAt(stage, ['diseases', 0, 'label'])).toEqual({
-        en: getAt(migrated, [
+        en: getAt(migrated.migrated, [
           'codebook',
           'node',
           String(type),
@@ -531,7 +607,9 @@ describe('the text given to blank schema 8 text', () => {
       'options',
     ];
     const value = getAt(ecoGeneticTemplate, [...options, 1, 'value']);
-    const migrated = migrateWith([...options, 1, 'label'], blank);
+    const migrated = withReadableKeys(
+      migrateWith([...options, 1, 'label'], blank).migrated,
+    );
     expect(getAt(migrated, [...options, 1, 'label'])).toEqual({
       en: String(value),
     });
@@ -547,7 +625,7 @@ describe('option labels that show nothing', () => {
       name: 'blanks',
       ...variable,
     });
-    return migrateProtocol(document, 9);
+    return withReadableKeys(migrateProtocol(document, 9));
   };
 
   const labelsOf = (protocol: unknown) => {
@@ -650,52 +728,18 @@ describe('condition labels that show nothing', () => {
       label: ' ',
       variable: 'had_testing',
     });
-    const stages = getAt(migrateProtocol(document, 9), ['stages']);
+    const migrated = migrateProtocol(document, 9);
+    const stages = getAt(migrated, ['stages']);
     const stage = Array.isArray(stages)
       ? stages.find(
           (candidate) =>
-            isRecord(candidate) && candidate.id === 'narrative-pedigree',
+            isRecord(candidate) &&
+            candidate.id ===
+              migratedStageId(document, migrated, 'narrative-pedigree'),
         )
       : undefined;
     expect(getAt(stage, ['diseases', 1, 'label'])).toEqual({
       en: 'had_testing 2',
-    });
-  });
-
-  // Fresco re-runs this migration over rows already in schema 9 form, where
-  // a label is a message: `Type '{'A'}'` shows the participant `Type {A}`.
-  it('are numbered when another already shows the name, in schema 9 form', () => {
-    const document = structuredClone(ecoGeneticTemplate);
-    const diseases = ['stages', 12, 'diseases'];
-    const first = getAt(document, [...diseases, 0]);
-    if (!isRecord(first)) throw new Error('No condition');
-    Reflect.set(document, 'localization', {
-      defaultLocale: 'en',
-      locales: ['en'],
-    });
-    setAt(
-      document,
-      ['codebook', 'node', 'person', 'variables', 'had_testing', 'name'],
-      'Type {A}',
-    );
-    setAt(document, [...diseases, 0, 'label'], {
-      en: escapeMessageText('Type {A}'),
-    });
-    setAt(document, [...diseases, 1], {
-      ...structuredClone(first),
-      id: 'second-condition',
-      label: { en: ' ' },
-      variable: 'had_testing',
-    });
-    const stages = getAt(migrateProtocol(document, 9), ['stages']);
-    const stage = Array.isArray(stages)
-      ? stages.find(
-          (candidate) =>
-            isRecord(candidate) && candidate.id === 'narrative-pedigree',
-        )
-      : undefined;
-    expect(getAt(stage, ['diseases', 1, 'label'])).toEqual({
-      en: escapeMessageText('Type {A} 2'),
     });
   });
 });

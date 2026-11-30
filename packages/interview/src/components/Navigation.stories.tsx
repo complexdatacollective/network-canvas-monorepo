@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { MotionConfig, MotionGlobalConfig } from 'motion/react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
+import { testId, testTypeId } from '../__tests__/testIds';
 import StoryInterviewShell from '../storybook-support/StoryInterviewShell';
 import { TEXT_SCALE_OPTIONS } from './Navigation';
 
@@ -27,8 +30,12 @@ const MIDDLE_STAGES = [
   },
 ] as const;
 
-function buildRawPayload(stageCount: number): string {
+function buildRawPayload(
+  stageCount: number,
+  localization?: { defaultLocale: string; locales: string[] },
+): string {
   const si = new SyntheticInterview();
+  if (localization) si.setLocalization(localization);
 
   si.addInformationStage({
     title: 'Welcome',
@@ -69,8 +76,11 @@ function buildRawPayload(stageCount: number): string {
         rules: [
           {
             type: 'node',
-            id: 'skip-rule',
-            options: { type: 'never-existing-type', operator: 'EXISTS' },
+            id: testId('skip-rule'),
+            options: {
+              type: testTypeId('never-existing-type'),
+              operator: 'EXISTS',
+            },
           },
         ],
       },
@@ -187,23 +197,22 @@ export const HorizontalStageNavigation: Story = {
   },
 };
 
-const openSettingsPopover = async (canvasElement: HTMLElement) => {
+const openTextSizePopover = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
 
-  const settingsButton = await canvas.findByRole('button', {
-    name: /settings/i,
+  const textSizeButton = await canvas.findByRole('button', {
+    name: 'Text size',
   });
-  await userEvent.click(settingsButton);
+  await userEvent.click(textSizeButton);
 
-  return canvas.findByRole('dialog', { name: /interview settings/i });
+  return canvas.findByRole('dialog', { name: 'Text size' });
 };
 
 const exitAndAssertConfirmation = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
 
-  const popover = await openSettingsPopover(canvasElement);
   await userEvent.click(
-    within(popover).getByRole('button', { name: /exit interview/i }),
+    await canvas.findByRole('button', { name: 'Exit interview' }),
   );
 
   const dialog = await canvas.findByRole('dialog', {
@@ -279,10 +288,7 @@ export const ReviewMode: Story = {
       await canvas.findByRole('button', { name: /next step/i }),
     ).toBeDisabled();
 
-    const popover = await openSettingsPopover(canvasElement);
-    await userEvent.click(
-      within(popover).getByRole('button', { name: /exit review/i }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Exit review' }));
 
     const dialog = await canvas.findByRole('dialog', {
       name: /exit this review/i,
@@ -295,8 +301,98 @@ export const ReviewMode: Story = {
   },
 };
 
+const SEVERAL_LANGUAGES = {
+  defaultLocale: 'en',
+  locales: ['en', 'es', 'fr', 'ar'],
+};
+let severalLanguagesPayload: string | undefined;
+const getSeveralLanguagesPayload = () =>
+  (severalLanguagesPayload ??= buildRawPayload(5, SEVERAL_LANGUAGES));
+
+// A choice is kept in the tab, so one story's would carry into the next.
+const forgetInterviewLanguage = () => {
+  for (const key of Object.keys(window.sessionStorage)) {
+    if (key.startsWith('network-canvas:interview-locale-preference:')) {
+      window.sessionStorage.removeItem(key);
+    }
+  }
+};
+
+const chooseInterviewLanguage = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const trigger = await canvas.findByRole(
+    'combobox',
+    { name: /^Interview language: English$/ },
+    { timeout: 10_000 },
+  );
+  await userEvent.click(trigger);
+  const popup = await within(canvasElement.ownerDocument.body).findByRole(
+    'dialog',
+    { name: 'Interview language' },
+  );
+  // The languages alone, each named in itself: an interview has no automatic
+  // entry.
+  await expect(
+    within(popup)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['English', 'español', 'français', 'العربية']);
+  await userEvent.click(within(popup).getByRole('option', { name: 'español' }));
+  await waitFor(() =>
+    expect(
+      canvasElement.querySelector('main[data-theme-interview]'),
+    ).toHaveAttribute('lang', 'es'),
+  );
+};
+
+/**
+ * With more than one language in the protocol, a languages button in the bar
+ * changes the interview language from any screen, as a Language Chooser stage
+ * does. It is not shown on a Language Chooser stage, nor for a protocol in one language.
+ * Interviewer's default bar: exit, text size, language, then the steps.
+ */
+export const InterviewLanguage: Story = {
+  name: 'Interview language (vertical rail)',
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getSeveralLanguagesPayload()}
+        navigationOrientation="vertical"
+        allowUserScaling
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await chooseInterviewLanguage(canvasElement);
+  },
+};
+
+export const HorizontalInterviewLanguage: Story = {
+  name: 'Interview language (horizontal bar)',
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getSeveralLanguagesPayload()}
+        navigationOrientation="horizontal"
+        allowUserScaling
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await chooseInterviewLanguage(canvasElement);
+  },
+};
+
 export const TextSize: Story = {
-  name: 'Text size (settings popover)',
+  name: 'Text size',
   render: ({ stageCount }) => (
     <div className="flex h-dvh w-full">
       <StoryInterviewShell
@@ -310,119 +406,68 @@ export const TextSize: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const popover = await openSettingsPopover(canvasElement);
-    const group = within(popover).getByRole('group', { name: /text size/i });
-    const decrease = within(group).getByRole('button', {
-      name: /decrease text size/i,
-    });
-    const increase = within(group).getByRole('button', {
-      name: /increase text size/i,
-    });
-    const input = within(group).getByRole('spinbutton', {
-      name: /text size percentage/i,
-    });
-    const currentSize = within(group).getByRole('status');
-
-    await expect(currentSize).toHaveTextContent('100%');
-    await expect(input).toHaveValue(100);
-    await expect(input).toHaveAttribute('min', '90');
-    await expect(input).toHaveAttribute('max', '130');
-    await expect(input).toHaveAttribute('step', '10');
-    await expect(decrease).toBeEnabled();
-    await expect(increase).toBeEnabled();
-
-    // Text size is the first setting, so opening the popover focuses its
-    // native number field (the steppers are out of the tab order), and Tab
-    // moves on to the exit action. Arrow-key stepping then proves scaling
-    // works without a pointer.
-    //
-    // Waited for rather than read once: the popover moves focus itself, a
-    // frame or more after it opens, and until it does focus is still on the
-    // trigger.
-    await waitFor(() => expect(input).toHaveFocus());
-    await userEvent.tab();
+    const popover = await openTextSizePopover(canvasElement);
+    // One choice for each size, named by the button that opened it; the
+    // popover shows no label of its own.
+    const sizes = within(popover).getByRole('group', { name: 'Text size' });
+    const option = (size: string) =>
+      within(sizes).getByRole('button', { name: size });
     await expect(
-      within(popover).getByRole('button', { name: /exit interview/i }),
-    ).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    await expect(input).toHaveFocus();
-    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
-    await expect(input).toHaveValue(120);
-    await expect(currentSize).toHaveTextContent('120%');
+      within(sizes)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['90%', '100%', '110%', '120%', '130%']);
+    await expect(option('100%')).toHaveAttribute('aria-pressed', 'true');
+    // Named for screen readers only: nothing on screen says "Text size".
+    await expect(popover.innerText).not.toMatch(/text size/i);
 
     const main = canvasElement.querySelector('main[data-theme-interview]');
     await expect(main).not.toBeNull();
-    await waitFor(() =>
-      expect(
-        getComputedStyle(main as Element)
-          .getPropertyValue('--interview-text-scale')
-          .trim(),
-      ).toBe('1.2'),
-    );
+    const shownScale = () =>
+      getComputedStyle(main as Element)
+        .getPropertyValue('--interview-text-scale')
+        .trim();
 
-    // Each stepper becomes unavailable at its corresponding bound while the
-    // opposite direction remains actionable.
-    await userEvent.click(increase);
-    await expect(input).toHaveValue(130);
-    await expect(currentSize).toHaveTextContent('130%');
-    await expect(increase).toBeDisabled();
-    await expect(decrease).toBeEnabled();
+    await userEvent.click(option('120%'));
+    await expect(option('120%')).toHaveAttribute('aria-pressed', 'true');
+    await expect(option('100%')).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(shownScale()).toBe('1.2'));
 
-    await userEvent.click(decrease);
-    await userEvent.click(decrease);
-    await userEvent.click(decrease);
-    await userEvent.click(decrease);
-    await expect(input).toHaveValue(90);
-    await expect(currentSize).toHaveTextContent('90%');
-    await expect(decrease).toBeDisabled();
-    await expect(increase).toBeEnabled();
+    // The arrow keys move between the sizes, and Enter chooses one.
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(option('130%')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(option('130%')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(shownScale()).toBe('1.3'));
 
-    // Direct entry is available as well as stepping. An off-step draft stays
-    // intact while focus moves to a stepper, so native stepping starts from
-    // the displayed value instead of rolling back to the last committed size.
-    await userEvent.click(input);
-    await userEvent.clear(input);
-    await userEvent.type(input, '100');
-    await expect(currentSize).toHaveTextContent('100%');
-
-    await userEvent.clear(input);
-    await userEvent.type(input, '115');
-    await expect(input).toHaveValue(115);
-    await expect(currentSize).toHaveTextContent('100%');
-    await expect(decrease).toBeEnabled();
-    await expect(increase).toBeEnabled();
-    await userEvent.click(decrease);
-    await expect(input).toHaveValue(110);
-    await expect(currentSize).toHaveTextContent('110%');
-
-    await userEvent.click(input);
-    await userEvent.clear(input);
-    await userEvent.type(input, '115');
-    await userEvent.click(increase);
-    await expect(input).toHaveValue(120);
-    await expect(currentSize).toHaveTextContent('120%');
+    await userEvent.click(option('120%'));
+    await waitFor(() => expect(shownScale()).toBe('1.2'));
 
     // Escape dismisses the popover and returns focus to the trigger.
     await userEvent.keyboard('{Escape}');
     const canvas = within(canvasElement);
     await waitFor(() =>
       expect(
-        canvas.queryByRole('dialog', { name: /interview settings/i }),
+        canvas.queryByRole('dialog', { name: 'Text size' }),
       ).not.toBeInTheDocument(),
     );
-    const settingsButton = canvas.getByRole('button', { name: /settings/i });
-    await waitFor(() => expect(settingsButton).toHaveFocus());
+    const textSizeButton = canvas.getByRole('button', { name: 'Text size' });
+    await waitFor(() => expect(textSizeButton).toHaveFocus());
 
     // Reopen so the visual snapshot captures the control with the enlarged
     // scale applied and 120% displayed.
-    await openSettingsPopover(canvasElement);
+    await openTextSizePopover(canvasElement);
   },
 };
 
 // A Welcome screen, then a name generator whose name field is encrypted, so
 // the participant must enter their passphrase before they can add anyone.
-function buildEncryptedNamePayload(): string {
+function buildEncryptedNamePayload(localization?: {
+  defaultLocale: string;
+  locales: string[];
+}): string {
   const si = new SyntheticInterview();
+  if (localization) si.setLocalization(localization);
 
   si.addInformationStage({
     title: 'Welcome',
@@ -459,6 +504,13 @@ let encryptedNamePayload: string | undefined;
 const getEncryptedNamePayload = () =>
   (encryptedNamePayload ??= buildEncryptedNamePayload());
 
+let encryptedNameInLanguagesPayload: string | undefined;
+const getEncryptedNameInLanguagesPayload = () =>
+  (encryptedNameInLanguagesPayload ??= buildEncryptedNamePayload({
+    defaultLocale: 'en',
+    locales: ['en', 'es', 'fr', 'ar'],
+  }));
+
 // By more than a pixel: the controls abut, and motion's transforms leave
 // fractions of a pixel between neighbours.
 const overlaps = (a: DOMRect, b: DOMRect) =>
@@ -489,7 +541,10 @@ const expectBarFits = async (navigation: HTMLElement) => {
   const nav = within(navigation);
   const navRect = await settledRect(navigation);
   const buttons = [
-    nav.getByRole('button', { name: /settings/i }),
+    ...nav.queryAllByRole('button', {
+      name: /^(Exit interview|Exit review|Text size)$/,
+    }),
+    ...nav.queryAllByRole('combobox', { name: /^Interview language: / }),
     ...nav.queryAllByRole('button', { name: 'Passphrase' }),
     nav.getByRole('button', { name: /previous step/i }),
     nav.getByRole('button', { name: /next step/i }),
@@ -524,25 +579,23 @@ const expectBarFitsAtEveryTextSize = async (
   navigation: HTMLElement,
 ) => {
   const nav = within(navigation);
-  const settings = nav.getByRole('button', { name: /settings/i });
+  const textSize = nav.getByRole('button', { name: 'Text size' });
   // Keyboard throughout, so the tooltip later opens on focus as it does for a
   // keyboard user.
-  settings.focus();
+  textSize.focus();
   await userEvent.keyboard('{Enter}');
   const popover = await within(canvasElement).findByRole('dialog', {
-    name: /interview settings/i,
+    name: 'Text size',
   });
-  const input = within(popover).getByRole('spinbutton', {
-    name: /text size percentage/i,
-  });
+  const sizes = within(popover).getByRole('group', { name: 'Text size' });
   const main = canvasElement.querySelector('main[data-theme-interview]');
   if (!main) throw new Error('The interview shell is not rendered.');
 
-  // The size starts at 100%; step down to the smallest option first.
-  input.focus();
-  await userEvent.keyboard('{ArrowDown}'.repeat(TEXT_SCALE_OPTIONS.indexOf(1)));
+  // The size starts at 100%; choose the smallest first, then each larger one.
+  within(sizes).getAllByRole('button')[0]?.focus();
   for (const [index, scale] of TEXT_SCALE_OPTIONS.entries()) {
-    if (index > 0) await userEvent.keyboard('{ArrowUp}');
+    if (index > 0) await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(
         getComputedStyle(main)
@@ -577,8 +630,9 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
 
   await expectBarFitsAtEveryTextSize(canvasElement, navigation);
 
-  // Keyboard only: the prompter follows the back button in the tab order.
-  nav.getByRole('button', { name: /previous step/i }).focus();
+  // Keyboard only: the prompter follows the bar's other features in the tab
+  // order, ahead of the progress bar, Back and Next.
+  nav.getByRole('button', { name: 'Text size' }).focus();
   await userEvent.tab();
   await expect(prompter).toHaveFocus();
 
@@ -660,22 +714,23 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
 };
 
 export const PassphrasePrompt: Story = {
-  name: 'Passphrase prompt (vertical rail, small phone in landscape)',
+  name: 'Passphrase prompt (vertical rail, small tablet in landscape)',
   parameters: {
     controls: { exclude: ['stageCount'] },
-    // The narrowest preset turned on its side, where the rail is shortest.
-    // Declared as its own size because the test runner ignores `isRotated`.
+    // The smallest supported screen turned on its side, where the rail is
+    // shortest. Declared as its own size because the test runner ignores
+    // `isRotated`.
     viewport: {
       options: {
-        smallPhoneLandscape: {
-          name: 'Small phone (landscape)',
-          styles: { width: '568px', height: '320px' },
-          type: 'mobile',
+        smallTabletLandscape: {
+          name: 'Small tablet (landscape)',
+          styles: { width: '1024px', height: '768px' },
+          type: 'tablet',
         },
       },
     },
   },
-  globals: { viewport: { value: 'smallPhoneLandscape', isRotated: false } },
+  globals: { viewport: { value: 'smallTabletLandscape', isRotated: false } },
   render: () => (
     <div className="flex h-dvh w-full">
       <StoryInterviewShell
@@ -694,10 +749,22 @@ export const PassphrasePrompt: Story = {
 };
 
 export const HorizontalPassphrasePrompt: Story = {
-  name: 'Passphrase prompt (horizontal bar, small phone)',
-  parameters: { controls: { exclude: ['stageCount'] } },
-  // The narrowest preset, where the bar has the least room for the prompter.
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  name: 'Passphrase prompt (horizontal bar, small tablet)',
+  parameters: {
+    controls: { exclude: ['stageCount'] },
+    // The smallest supported screen, where the bar has the least room for
+    // the prompter.
+    viewport: {
+      options: {
+        smallTablet: {
+          name: 'Small tablet',
+          styles: { width: '768px', height: '1024px' },
+          type: 'tablet',
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: 'smallTablet', isRotated: false } },
   render: () => (
     <div className="flex h-dvh w-full">
       <StoryInterviewShell
@@ -715,7 +782,75 @@ export const HorizontalPassphrasePrompt: Story = {
   },
 };
 
-export const SettingsMenuScalingOnly: Story = {
+// Every button the bar can show at once, on a screen where Back is enabled.
+const expectEveryButton = async (canvasElement: HTMLElement) => {
+  const nav = within(await within(canvasElement).findByRole('navigation'));
+  const controls = [
+    await nav.findByRole('button', { name: 'Exit interview' }),
+    nav.getByRole('button', { name: 'Text size' }),
+    nav.getByRole('combobox', { name: /^Interview language: / }),
+    await nav.findByRole('button', { name: 'Passphrase' }, { timeout: 10_000 }),
+    nav.getByRole('button', { name: 'Previous Step' }),
+    nav.getByRole('button', { name: 'Next Step' }),
+  ];
+  // The bar's controls fade in.
+  for (const control of controls) {
+    await waitFor(() => expect(control).toBeVisible());
+  }
+  await expect(
+    nav.getByRole('button', { name: 'Previous Step' }),
+  ).toBeEnabled();
+};
+
+/**
+ * Every button the bar can show: exit, text size and language, the
+ * passphrase prompt for an interview with protected answers, then Back and
+ * Next. The optional buttons are drawn quieter than Back and Next until
+ * they are pointed at, focused or open.
+ */
+export const EveryButton: Story = {
+  name: 'Every button (vertical rail)',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getEncryptedNameInLanguagesPayload()}
+        navigationOrientation="vertical"
+        allowUserScaling
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectEveryButton(canvasElement);
+  },
+};
+
+export const HorizontalEveryButton: Story = {
+  name: 'Every button (horizontal bar)',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getEncryptedNameInLanguagesPayload()}
+        navigationOrientation="horizontal"
+        allowUserScaling
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectEveryButton(canvasElement);
+  },
+};
+
+export const TextSizeWithoutExit: Story = {
   name: 'Text size without exit handler',
   render: ({ stageCount }) => (
     <div className="flex h-dvh w-full">
@@ -727,16 +862,351 @@ export const SettingsMenuScalingOnly: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const popover = await openSettingsPopover(canvasElement);
-
-    // Without an exit handler the popover holds only the text-size control.
+    const popover = await openTextSizePopover(canvasElement);
     await expect(
-      within(popover).queryByRole('button', { name: /exit/i }),
-    ).not.toBeInTheDocument();
-    await expect(
-      within(popover).getByRole('group', { name: /text size/i }),
+      within(popover).getByRole('group', { name: 'Text size' }),
     ).toBeInTheDocument();
+
+    // Without an exit handler there is no exit button.
+    const nav = within(await within(canvasElement).findByRole('navigation'));
+    await expect(
+      nav.queryByRole('button', { name: /exit/i }),
+    ).not.toBeInTheDocument();
   },
+};
+
+/**
+ * A host that leaves text size to the browser, as Fresco does, shows only the
+ * exit button.
+ */
+export const ExitWithoutTextSize: Story = {
+  name: 'Exit without text size',
+  render: ({ stageCount }) => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getRawPayload(stageCount)}
+        navigationOrientation="vertical"
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const nav = within(await within(canvasElement).findByRole('navigation'));
+    const exit = await nav.findByRole('button', { name: 'Exit interview' });
+    // The bar's controls fade in.
+    await waitFor(() => expect(exit).toBeVisible());
+    await expect(
+      nav.queryByRole('button', { name: 'Text size' }),
+    ).not.toBeInTheDocument();
+  },
+};
+
+// These stories are also for trying the animation by hand, so in a browser
+// their play functions leave the bar alone; only the test runner, an
+// automated host, plays them.
+const isTestRunner = () => window.navigator.webdriver;
+
+/**
+ * Automated hosts turn Motion off (`AnimationProvider`), which would let these
+ * stories pass whether or not anything moved. They turn it on again while they
+ * are shown, so the play functions below measure the animation itself. The
+ * flag is global: it is set while rendering, after the provider has set it,
+ * and put back when the story unmounts.
+ */
+const WithMotion = ({ children }: { children: ReactNode }) => {
+  const [skipping] = useState(() => MotionGlobalConfig.skipAnimations);
+  // oxlint-disable-next-line react/immutability -- must be set while rendering, after AnimationProvider has set it and before the bar mounts
+  MotionGlobalConfig.skipAnimations = false;
+  useEffect(
+    () => () => {
+      MotionGlobalConfig.skipAnimations = skipping;
+    },
+    [skipping],
+  );
+  return <MotionConfig skipAnimations={false}>{children}</MotionConfig>;
+};
+
+const ToggledControls = ({
+  orientation,
+}: {
+  orientation: 'vertical' | 'horizontal';
+}) => {
+  const [showExit, setShowExit] = useState(true);
+  const [showTextSize, setShowTextSize] = useState(true);
+  return (
+    <WithMotion>
+      <div className="relative flex h-dvh w-full">
+        {/* oxlint-disable formatjs/no-literal-string-in-jsx -- story controls, not interview copy */}
+        <div className="absolute inset-e-2 top-2 z-10 flex gap-2">
+          <button type="button" onClick={() => setShowExit((show) => !show)}>
+            Toggle exit button
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTextSize((show) => !show)}
+          >
+            Toggle text size
+          </button>
+        </div>
+        {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
+        <StoryInterviewShell
+          rawPayload={getRawPayload(5)}
+          navigationOrientation={orientation}
+          allowUserScaling={showTextSize}
+          onExit={showExit ? () => {} : undefined}
+        />
+      </div>
+    </WithMotion>
+  );
+};
+
+// The bar's direct child that contains the control whose name starts with
+// this (the language button's name ends with the language).
+const barSlot = (nav: HTMLElement, name: string) =>
+  [...nav.children].find((child) =>
+    child.querySelector(`[aria-label^="${name}"]`),
+  );
+
+const transformOf = (element: Element | undefined) => {
+  const transform = element ? getComputedStyle(element).transform : 'none';
+  return new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+};
+
+// Reads the bar over the frames that follow a change. Whether the change
+// animates or not, Motion can hold a control at its old place for the first
+// frame, so a glide is told apart from a jump by a frame on which the control
+// that moves (`mover`) is part of the way between the two places (`glided`).
+// `smallestScale` is the smallest scale of the control that comes or goes
+// (`comer`) while it is on the bar. Eight frames leave room for both even
+// when the frames are slow.
+const sampleFrames = async (
+  nav: HTMLElement,
+  { mover = 'Text size', comer = 'Exit interview' } = {},
+  frames = 8,
+) => {
+  const offsets: number[] = [];
+  let smallestScale = Number.POSITIVE_INFINITY;
+  for (let frame = 0; frame < frames; frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const offset = transformOf(barSlot(nav, mover));
+    offsets.push(Math.hypot(offset.e, offset.f));
+    const slot = barSlot(nav, comer);
+    if (slot) {
+      smallestScale = Math.min(smallestScale, transformOf(slot).a);
+    }
+  }
+  const distance = Math.max(...offsets);
+  const glided = offsets.some(
+    (offset) => offset > 0.5 && offset < distance - 0.5,
+  );
+  return { glided, smallestScale };
+};
+
+const toggleExit = (canvasElement: HTMLElement) =>
+  within(canvasElement)
+    .getByRole('button', { name: /toggle exit/i })
+    .click();
+
+// Waits until the bar has finished arriving, with every control in place
+// and none of them still animating, and the exit button shown or not.
+const settled = async (nav: HTMLElement, exitShown: boolean) => {
+  await waitFor(
+    () => {
+      expect(Boolean(barSlot(nav, 'Exit interview'))).toBe(exitShown);
+      expect(nav.style.opacity).toBe('1');
+      for (const slot of nav.children) {
+        if (!(slot instanceof HTMLElement)) continue;
+        const offset = transformOf(slot);
+        expect(Math.hypot(offset.e, offset.f)).toBeLessThan(0.5);
+        expect(['', 'none']).toContain(slot.style.filter);
+      }
+    },
+    { timeout: 5_000 },
+  );
+};
+
+const expectControlsComeAndGo = async (canvasElement: HTMLElement) => {
+  const nav = await within(canvasElement).findByRole('navigation');
+  await within(nav).findByRole('button', { name: 'Exit interview' });
+  await settled(nav, true);
+
+  // A removed button stays on the bar while it shrinks away, and Text size
+  // glides into the space it leaves rather than jumping there.
+  toggleExit(canvasElement);
+  await expect(barSlot(nav, 'Exit interview')).toBeDefined();
+  const removal = await sampleFrames(nav);
+  await expect(removal.smallestScale).toBeLessThan(0.99);
+  await expect(removal.glided).toBe(true);
+  await settled(nav, false);
+
+  // An added button grows in, and Text size glides aside to make room.
+  toggleExit(canvasElement);
+  const addition = await sampleFrames(nav);
+  await expect(addition.smallestScale).toBeLessThan(0.99);
+  await expect(addition.glided).toBe(true);
+  await settled(nav, true);
+};
+
+/**
+ * The bar's optional controls animate in and out as the segmented toolbar's
+ * segments do, and the controls that stay glide to their new places. Use the
+ * buttons in the corner to add and remove them.
+ */
+export const ControlsComeAndGo: Story = {
+  name: 'Controls come and go (vertical rail)',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  render: () => <ToggledControls orientation="vertical" />,
+  play: async ({ canvasElement }) => {
+    if (!isTestRunner()) return;
+    await expectControlsComeAndGo(canvasElement);
+  },
+};
+
+export const HorizontalControlsComeAndGo: Story = {
+  name: 'Controls come and go (horizontal bar)',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  render: () => <ToggledControls orientation="horizontal" />,
+  play: async ({ canvasElement }) => {
+    if (!isTestRunner()) return;
+    await expectControlsComeAndGo(canvasElement);
+  },
+};
+
+/**
+ * With reduced motion a button that comes or goes only fades, and the
+ * other controls move straight to their new places.
+ */
+export const ReducedMotionControlsComeAndGo: Story = {
+  name: 'Controls come and go (reduced motion)',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  globals: { reducedMotion: 'always' },
+  render: () => <ToggledControls orientation="vertical" />,
+  play: async ({ canvasElement }) => {
+    if (!isTestRunner()) return;
+    const nav = await within(canvasElement).findByRole('navigation');
+    await within(nav).findByRole('button', { name: 'Exit interview' });
+    await settled(nav, true);
+
+    toggleExit(canvasElement);
+    const removal = await sampleFrames(nav);
+    await expect(removal.glided).toBe(false);
+    await settled(nav, false);
+
+    toggleExit(canvasElement);
+    const addition = await sampleFrames(nav);
+    await expect(addition.glided).toBe(false);
+    await expect(addition.smallestScale).toBeGreaterThan(0.99);
+    await settled(nav, true);
+  },
+};
+
+// A Language Chooser stage, then an information stage, in four languages.
+let languageChooserPayload: string | undefined;
+const getLanguageChooserPayload = () => {
+  if (languageChooserPayload) return languageChooserPayload;
+  const si = new SyntheticInterview();
+  si.setLocalization(SEVERAL_LANGUAGES);
+  si.addStage('LanguageChooser');
+  si.addInformationStage({
+    title: 'Welcome',
+    text: 'Welcome to the interview.',
+  });
+  languageChooserPayload = SuperJSON.stringify(
+    si.getInterviewPayload({ currentStep: 0 }),
+  );
+  return languageChooserPayload;
+};
+
+const LANGUAGE_BUTTON = 'Interview language';
+
+// Follows the bar from a change until the language button has been on it for
+// a dozen frames. Returns the furthest the exit button was moved from its
+// place, which should be nowhere: the language button comes after it. A bar
+// measured in the wrong place while the stages change would send every
+// control flying back. Also returns whether the progress bar glided to make
+// room.
+const followLanguageArrival = async (nav: HTMLElement) => {
+  let exitMoved = 0;
+  const progressOffsets: number[] = [];
+  let framesWithButton = 0;
+  for (let frame = 0; frame < 240 && framesWithButton < 12; frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const exit = transformOf(barSlot(nav, 'Exit interview'));
+    exitMoved = Math.max(exitMoved, Math.hypot(exit.e, exit.f));
+    const progress = transformOf(barSlot(nav, 'Progress indicator'));
+    progressOffsets.push(Math.hypot(progress.e, progress.f));
+    if (barSlot(nav, LANGUAGE_BUTTON)) framesWithButton++;
+  }
+  const distance = Math.max(...progressOffsets);
+  return {
+    sawButton: framesWithButton > 0,
+    exitMoved,
+    progressGlided: progressOffsets.some(
+      (offset) => offset > 0.5 && offset < distance - 0.5,
+    ),
+  };
+};
+
+const languageButtonStory = (
+  orientation: 'vertical' | 'horizontal',
+): Story => ({
+  parameters: { controls: { exclude: ['stageCount'] } },
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <WithMotion>
+      <div className="flex h-dvh w-full">
+        <StoryInterviewShell
+          rawPayload={getLanguageChooserPayload()}
+          navigationOrientation={orientation}
+          allowUserScaling
+          onExit={() => {}}
+        />
+      </div>
+    </WithMotion>
+  ),
+  play: async ({ canvasElement }) => {
+    if (!isTestRunner()) return;
+    const canvas = within(canvasElement);
+    const nav = await canvas.findByRole('navigation');
+    await within(nav).findByRole('button', { name: 'Exit interview' });
+    await settled(nav, true);
+    await expect(barSlot(nav, LANGUAGE_BUTTON)).toBeUndefined();
+
+    // On the next screen the language button grows in after Text size, the
+    // progress bar glides to give it room, and the buttons before it stay
+    // where they are.
+    await userEvent.click(canvas.getByRole('button', { name: 'Next Step' }));
+    const arrival = await followLanguageArrival(nav);
+    await expect(arrival.sawButton).toBe(true);
+    await expect(arrival.exitMoved).toBeLessThan(0.5);
+    await expect(arrival.progressGlided).toBe(true);
+
+    // Back on the Language Chooser stage it shrinks away again.
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Previous Step' }),
+    );
+    await waitFor(() => expect(barSlot(nav, LANGUAGE_BUTTON)).toBeUndefined(), {
+      timeout: 10_000,
+    });
+  },
+});
+
+/**
+ * The bar has no language button on a Language Chooser stage, because the
+ * stage offers the same choice. Moving on to the next screen brings the
+ * button in, and going back takes it away again, with the same animation as
+ * the bar's other optional buttons.
+ */
+export const LanguageButtonComesAndGoes: Story = {
+  ...languageButtonStory('vertical'),
+  name: 'Language button comes and goes (vertical rail)',
+};
+
+export const HorizontalLanguageButtonComesAndGoes: Story = {
+  ...languageButtonStory('horizontal'),
+  name: 'Language button comes and goes (horizontal bar)',
 };
 
 // A form with one required question, so the screen is ready to continue only

@@ -3,61 +3,50 @@
 import { useDirection } from '@base-ui/react/direction-provider';
 import { Drawer } from '@base-ui/react/drawer';
 import {
-  ALargeSmall,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Languages,
   LogOut,
-  Settings,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   type ComponentProps,
   type Ref,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
 } from 'react';
+import { useSelector } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
-import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@codaco/fresco-ui/Popover';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
+import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
+import { useProtocolLocale } from '../localization/ProtocolLocalizationProvider';
 import type { UnavailableStage } from '../selectors/skip-logic';
 import type { NavigationOrientation } from '../Shell';
+import { showPassphrasePrompter } from '../store/modules/ui';
 import { useSyncFlush } from '../store/SyncFlushContext';
+import { barItemMotion } from './barMotion';
 import PassphrasePrompter from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
 import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
+import TextSizeControl from './TextSizeControl';
 
 const describeExitError = () => <AppMessage message={messages.exitFailed} />;
-
-const variants = {
-  initial: {
-    opacity: 0,
-  },
-  animate: {
-    opacity: 1,
-  },
-  exit: {
-    opacity: 0,
-  },
-};
 
 type ContainerCustom = Readonly<{
   orientation: 'vertical' | 'horizontal';
@@ -80,12 +69,7 @@ const containerVariants = {
     opacity: 1,
     y: 0,
     x: 0,
-    transition: {
-      when: 'beforeChildren',
-      type: 'spring' as const,
-      stiffness: 100,
-      damping: 20,
-    },
+    transition: springs.glide,
   }),
   exit: (custom: ContainerCustom) => ({
     opacity: 0,
@@ -117,33 +101,130 @@ const barControlVariants = cva({
 // Button already caps its width at the wrapper's; this caps its height too.
 const barIconButtonClassName = 'max-h-full';
 
+// Back and Next are the bar's main buttons: the `text` variant at the `xl`
+// size, with large arrows.
+const BAR_MAIN_BUTTON = { variant: 'text', size: 'xl' } as const;
+const barMainIconClassName = cx('[&>.lucide]:h-[2em]', barIconButtonClassName);
+
+// The bar's optional buttons (exit, text size, language) are one size
+// smaller, and their icons are dimmed until the button is pointed at, so they
+// stay quieter than Back and Next. The muted colour is the text colour mixed
+// with the surface behind it rather than made transparent, so the icon's
+// overlapping strokes do not add up to brighter patches. The icon follows the
+// text colour, which the button's hover changes and transitions together with
+// its fill.
+const BAR_OPTION_BUTTON = { variant: 'text', size: 'lg' } as const;
+const barOptionIconClassName = cx(
+  'text-[color-mix(in_oklab,var(--scoped-bg)_50%,currentColor)] [&>.lucide]:h-[1.5em]',
+  barIconButtonClassName,
+);
+
+// IconButton's props are a union, which a plain `Omit` would flatten.
+type WithoutRef<T> = T extends unknown ? Omit<T, 'ref'> : never;
+
+/**
+ * The back and forward buttons. Their press is heard once the interview has
+ * moved (see `useInterviewNavigation`), so a press that is refused is not.
+ */
 const NavigationButton = ({
+  ref,
   disabled,
   className,
   wrapperClassName,
   buttonRef,
+  entering,
+  layoutDependency,
+  option = false,
   ...props
-}: ComponentProps<typeof IconButton> & {
+}: WithoutRef<ComponentProps<typeof IconButton>> & {
+  // `AnimatePresence`'s popLayout mode needs the wrapper's element.
+  ref?: Ref<HTMLDivElement>;
   buttonRef?: Ref<HTMLButtonElement>;
   wrapperClassName?: string;
+  /** Whether the bar is appearing for the first time (see `barItemMotion`). */
+  entering: boolean;
+  /** Which optional controls the bar shows (see `barItemMotion`). */
+  layoutDependency: string;
+  /** One of the bar's optional buttons, rather than Back or Next. */
+  option?: boolean;
 }) => {
+  const reduceMotion = usePrefersReducedMotion() ?? false;
   return (
-    <motion.div variants={variants} className={wrapperClassName}>
+    <motion.div
+      ref={ref}
+      {...barItemMotion({
+        reduceMotion,
+        entering,
+        layoutDependency,
+      })}
+      className={wrapperClassName}
+    >
       <IconButton
         ref={buttonRef}
-        color="dynamic"
-        variant="text"
-        className={cx('[&>.lucide]:h-[2em]', barIconButtonClassName, className)}
+        {...(option ? BAR_OPTION_BUTTON : BAR_MAIN_BUTTON)}
+        className={cx(
+          option ? barOptionIconClassName : barMainIconClassName,
+          className,
+        )}
         disabled={disabled}
         {...props}
-        size="xl"
+      />
+    </motion.div>
+  );
+};
+
+/**
+ * Lets the participant change the interview language from any screen, with
+ * the same choice a Language Chooser stage offers. Shown only when the
+ * protocol declares more than one language.
+ */
+const LanguageSwitcherControl = ({
+  ref,
+  orientation,
+  entering,
+  layoutDependency,
+}: {
+  ref?: Ref<HTMLDivElement>;
+  orientation: NavigationOrientation;
+  entering: boolean;
+  layoutDependency: string;
+}) => {
+  const { locale, options, setLocale } = useProtocolLocale();
+  const reduceMotion = usePrefersReducedMotion() ?? false;
+  if (options.length < 2) return null;
+
+  return (
+    <motion.div
+      ref={ref}
+      {...barItemMotion({
+        reduceMotion,
+        entering,
+        layoutDependency,
+      })}
+      className={barControlVariants({ orientation })}
+    >
+      <LocaleSwitcher
+        options={options}
+        value={locale}
+        onChange={(next) => {
+          if (next !== null) setLocale(next);
+        }}
+        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+        label="Interview language"
+        display="icon"
+        icon={<Languages aria-hidden />}
+        {...BAR_OPTION_BUTTON}
+        className={barOptionIconClassName}
+        // A rail's popover opens beside the rail, away from the screen edge.
+        side={orientation === 'vertical' ? 'inline-end' : 'top'}
+        align="start"
       />
     </motion.div>
   );
 };
 
 const navigationVariants = cva({
-  base: 'flex max-h-none shrink-0 grow-0 items-center justify-between overflow-visible rounded-none shadow-none',
+  base: 'flex max-h-none shrink-0 grow-0 items-center justify-between gap-2 overflow-visible rounded-none shadow-none',
   variants: {
     orientation: {
       vertical: 'w-auto flex-col',
@@ -155,18 +236,9 @@ const navigationVariants = cva({
   },
 });
 
-const progressContainerVariants = cva({
-  base: 'm-6 flex grow',
-  variants: {
-    orientation: {
-      vertical: '',
-      horizontal: 'mx-4',
-    },
-  },
-  defaultVariants: {
-    orientation: 'vertical',
-  },
-});
+// The bar's `gap` spaces the progress bar from its neighbours, as it spaces
+// every other control.
+const progressContainerClassName = 'flex grow';
 
 /**
  * Participant-selectable text-size multipliers. 1 is the Shell's responsive
@@ -175,13 +247,6 @@ const progressContainerVariants = cva({
  * control always presents one of these values.
  */
 export const TEXT_SCALE_OPTIONS = [0.9, 1, 1.1, 1.2, 1.3];
-const MIN_TEXT_SCALE_PERCENT = Math.round(
-  Math.min(...TEXT_SCALE_OPTIONS) * 100,
-);
-const MAX_TEXT_SCALE_PERCENT = Math.round(
-  Math.max(...TEXT_SCALE_OPTIONS) * 100,
-);
-const TEXT_SCALE_PERCENT_STEP = 10;
 
 type NavigationProps = {
   moveBackward: () => void;
@@ -200,6 +265,11 @@ type NavigationProps = {
   reviewMode?: boolean;
   allowStageNavigation?: boolean;
   allowUserScaling?: boolean;
+  /**
+   * Offer the interview's languages from the bar, when the protocol declares
+   * more than one. Needs a `ProtocolLocalizationProvider` around it.
+   */
+  showLanguageSwitcher?: boolean;
   textScale?: number;
   onTextScaleChange?: (scale: number) => void;
   className?: string;
@@ -224,6 +294,7 @@ const Navigation = ({
   reviewMode,
   allowStageNavigation,
   allowUserScaling,
+  showLanguageSwitcher = false,
   textScale = 1,
   onTextScaleChange,
   className,
@@ -244,17 +315,31 @@ const Navigation = ({
         : ChevronRight;
   /* oxlint-enable direction/inline-arrow-turns */
 
-  const shouldReduceMotion = usePrefersReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion() ?? false;
 
   const stageNavigationEnabled = !!allowStageNavigation && !!goToStage;
+
+  // The progress bar takes up the length the other controls leave, so it
+  // grows and shrinks as they come and go.
+  const progressTransition = {
+    layout: reduced(springs.snap, shouldReduceMotion),
+  };
 
   // The text-size control needs both the opt-in flag and a change handler —
   // one without the other would render a dead control.
   const userScalingEnabled = !!allowUserScaling && !!onTextScaleChange;
 
-  // The settings popover hosts the exit action and the text-size control; with
-  // neither available there is nothing to show, so the trigger is omitted.
-  const showSettingsPopover = !!onExit || userScalingEnabled;
+  // Names the optional controls on the bar, so every control measures itself
+  // again when one comes or goes (see `barItemMotion`).
+  const passphrasePrompterShown = useSelector(showPassphrasePrompter);
+  const barLayout = [
+    onExit && 'exit',
+    userScalingEnabled && 'text-size',
+    showLanguageSwitcher && 'language',
+    passphrasePrompterShown && 'passphrase',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const matchedTextScaleIndex = TEXT_SCALE_OPTIONS.findIndex(
     (scale) => scale === textScale,
@@ -265,27 +350,8 @@ const Navigation = ({
     matchedTextScaleIndex === -1
       ? TEXT_SCALE_OPTIONS.findIndex((scale) => scale === 1)
       : matchedTextScaleIndex;
-  const textScalePercent = Math.round(
-    (TEXT_SCALE_OPTIONS[textScaleIndex] ?? 1) * 100,
-  );
-  const textSizeLabelId = useId();
+  const shownTextScale = TEXT_SCALE_OPTIONS[textScaleIndex] ?? 1;
   const readyDescriptionId = useId();
-  const textSizeControlRef = useRef<HTMLDivElement>(null);
-  const [textScaleInputValue, setTextScaleInputValue] = useState(
-    String(textScalePercent),
-  );
-  // The field mirrors the authoritative scale, so a change to it re-normalises
-  // what is displayed. Compared during render rather than in an effect: an
-  // effect would commit and paint the stale string for a frame first.
-  const [displayedTextScalePercent, setDisplayedTextScalePercent] =
-    useState(textScalePercent);
-  if (displayedTextScalePercent !== textScalePercent) {
-    setDisplayedTextScalePercent(textScalePercent);
-    setTextScaleInputValue(String(textScalePercent));
-  }
-  const textScaleInputPercent = Number(textScaleInputValue);
-  const hasTextScaleInputPercent =
-    textScaleInputValue !== '' && Number.isFinite(textScaleInputPercent);
 
   const { confirm } = useDialog();
   const portalContainer = usePortalContainer();
@@ -296,7 +362,14 @@ const Navigation = ({
   // the panel has finished sliding in; on close we flip it first and let the
   // StagesMenu report back (`handleCardsClosed`) once the cards have animated
   // out, so the panel slides away only after — never over — the stagger.
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // True only while the bar first renders: the controls on it then wait for
+  // the bar to slide in (see `barItemMotion`).
+  const [barEntering, setBarEntering] = useState(true);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setBarEntering(false));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuSettled, setMenuSettled] = useState(false);
   const pendingStageRef = useRef<number | null>(null);
@@ -410,171 +483,66 @@ const Navigation = ({
         animate="animate"
         exit="exit"
       >
-        {showSettingsPopover && (
-          <motion.div
-            variants={variants}
-            className={cx(
-              barControlVariants({ orientation }),
-              orientation === 'horizontal' && 'order-1',
-            )}
-          >
-            <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
-              <PopoverTrigger
-                render={
-                  <IconButton
-                    color="dynamic"
-                    variant="text"
-                    size="xl"
-                    icon={<Settings />}
-                    className={cx(
-                      '[&>.lucide]:h-[1.5em]!',
-                      barIconButtonClassName,
-                    )}
-                    aria-label="Settings"
-                    lang="en"
-                    data-testid="settings-button"
-                  />
-                }
+        {/* Each control that can come and go has its own presence, so it
+            leaves the flow at once (popLayout) and the rest glide over. */}
+        <AnimatePresence mode="popLayout">
+          {onExit && (
+            <NavigationButton
+              entering={barEntering}
+              layoutDependency={barLayout}
+              key="exit"
+              option
+              wrapperClassName={barControlVariants({ orientation })}
+              onClick={() => void handleExit()}
+              icon={<LogOut />}
+              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+              aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+              lang="en"
+              data-testid="exit-button"
+            />
+          )}
+        </AnimatePresence>
+        <AnimatePresence mode="popLayout">
+          {userScalingEnabled && (
+            <motion.div
+              key="text-size"
+              {...barItemMotion({
+                reduceMotion: shouldReduceMotion,
+                entering: barEntering,
+                layoutDependency: barLayout,
+              })}
+              className={barControlVariants({ orientation })}
+            >
+              <TextSizeControl
+                scales={TEXT_SCALE_OPTIONS}
+                value={shownTextScale}
+                onChange={(scale) => onTextScaleChange?.(scale)}
+                // A rail's popup opens beside the rail, away from the screen edge.
+                side={orientation === 'vertical' ? 'inline-end' : 'top'}
+                triggerVariant={BAR_OPTION_BUTTON.variant}
+                triggerSize={BAR_OPTION_BUTTON.size}
+                triggerClassName={barOptionIconClassName}
               />
-              <PopoverContent
-                side={
-                  orientation === 'vertical'
-                    ? isRtl
-                      ? 'left'
-                      : 'right'
-                    : 'top'
-                }
-                align="start"
-                className="w-72 max-w-full"
-                aria-label="Interview settings"
-              >
-                <div className="flex flex-col gap-2">
-                  {userScalingEnabled && (
-                    <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-                      <legend
-                        id={textSizeLabelId}
-                        className="flex items-center gap-2 px-2 py-1.5 text-sm font-semibold"
-                      >
-                        <ALargeSmall aria-hidden className="size-5 shrink-0" />
-                        <span className="sr-only" lang="en">
-                          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                          {'Text size percentage'}
-                        </span>
-                      </legend>
-                      <div ref={textSizeControlRef} className="w-full">
-                        <InputField
-                          aria-labelledby={textSizeLabelId}
-                          type="number"
-                          inputMode="numeric"
-                          min={MIN_TEXT_SCALE_PERCENT}
-                          max={MAX_TEXT_SCALE_PERCENT}
-                          step={TEXT_SCALE_PERCENT_STEP}
-                          value={textScaleInputValue}
-                          onChange={(value) => {
-                            const nextValue = value ?? '';
-                            setTextScaleInputValue(nextValue);
-
-                            const nextPercent = Number(nextValue);
-                            const nextScale = nextPercent / 100;
-                            if (
-                              nextValue !== '' &&
-                              TEXT_SCALE_OPTIONS.includes(nextScale)
-                            ) {
-                              onTextScaleChange?.(nextScale);
-                            }
-                          }}
-                          onBlur={(event) => {
-                            if (
-                              event.relatedTarget instanceof HTMLElement &&
-                              textSizeControlRef.current?.contains(
-                                event.relatedTarget,
-                              )
-                            ) {
-                              return;
-                            }
-
-                            setTextScaleInputValue(String(textScalePercent));
-                          }}
-                          stepperLabels={{
-                            decrease: 'Decrease text size',
-                            increase: 'Increase text size',
-                          }}
-                          stepperDisabled={{
-                            decrease:
-                              hasTextScaleInputPercent &&
-                              textScaleInputPercent <= MIN_TEXT_SCALE_PERCENT,
-                            increase:
-                              hasTextScaleInputPercent &&
-                              textScaleInputPercent >= MAX_TEXT_SCALE_PERCENT,
-                          }}
-                          // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- Unit symbol; the live output formats the complete percentage for the active locale.
-                          suffixComponent={<span aria-hidden="true">%</span>}
-                          className="w-full! [&_input]:text-end"
-                        />
-                        <output
-                          aria-live="polite"
-                          aria-atomic="true"
-                          className="sr-only"
-                          lang="en"
-                        >
-                          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                          {`Current text size: ${textScalePercent}%`}
-                        </output>
-                      </div>
-                    </fieldset>
-                  )}
-                  {userScalingEnabled && onExit && (
-                    <hr className="mx-auto my-1 h-px w-full rounded border-0 bg-current/20" />
-                  )}
-                  {onExit && (
-                    <Button
-                      color="dynamic"
-                      variant="text"
-                      size="md"
-                      icon={<LogOut aria-hidden />}
-                      onClick={() => {
-                        setSettingsOpen(false);
-                        void handleExit();
-                      }}
-                      className="w-full justify-start rounded-sm px-4"
-                      data-testid="exit-button"
-                    >
-                      <AppMessage
-                        message={
-                          reviewMode
-                            ? messages.exitReview
-                            : messages.exitInterview
-                        }
-                      />
-                    </Button>
-                  )}
-                </div>
-              </PopoverContent>
-            </Popover>
-          </motion.div>
-        )}
-        <NavigationButton
-          wrapperClassName={cx(
-            barControlVariants({ orientation }),
-            orientation === 'horizontal' && 'order-3',
+            </motion.div>
           )}
-          onClick={moveBackward}
-          disabled={disableMoveBackward}
-          icon={<BackIcon />}
-          aria-label="Previous Step"
-          lang="en"
-          buttonRef={backButtonRef}
-          data-testid="previous-button"
-        />
+        </AnimatePresence>
+        <AnimatePresence mode="popLayout">
+          {showLanguageSwitcher && (
+            <LanguageSwitcherControl
+              entering={barEntering}
+              layoutDependency={barLayout}
+              key="language"
+              orientation={orientation}
+            />
+          )}
+        </AnimatePresence>
+        {/* The bar's features come first, then the progress bar, then Back
+            and Next together at the end of the bar, in both orientations. */}
         <PassphrasePrompter
+          entering={barEntering}
+          layoutDependency={barLayout}
           orientation={orientation}
-          // Horizontally it joins the settings button at the leading edge,
-          // clear of the back and forward buttons. Sharing settings' `order-1`
-          // keeps it straight after settings, as it is in the DOM.
-          className={cx(
-            barControlVariants({ orientation }),
-            orientation === 'horizontal' && 'order-1',
-          )}
+          className={barControlVariants({ orientation })}
         />
         {stageNavigationEnabled ? (
           <motion.button
@@ -584,10 +552,15 @@ const Navigation = ({
             aria-label="Go to another screen"
             lang="en"
             onClick={() => setMenuOpen(true)}
-            variants={variants}
+            {...barItemMotion({
+              reduceMotion: shouldReduceMotion,
+              entering: barEntering,
+              layoutDependency: barLayout,
+            })}
+            layout
+            transition={progressTransition}
             className={cx(
-              progressContainerVariants({ orientation }),
-              orientation === 'horizontal' && 'order-2',
+              progressContainerClassName,
               // Wrap the bar directly so the focus ring hugs its pill shape
               // rather than a rectangular wrapper.
               'focusable cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0',
@@ -597,25 +570,39 @@ const Navigation = ({
           </motion.button>
         ) : (
           <motion.div
-            className={cx(
-              progressContainerVariants({ orientation }),
-              orientation === 'horizontal' && 'order-2',
-            )}
-            variants={variants}
+            className={progressContainerClassName}
+            {...barItemMotion({
+              reduceMotion: shouldReduceMotion,
+              entering: barEntering,
+              layoutDependency: barLayout,
+            })}
+            layout
+            transition={progressTransition}
           >
             <ProgressBar percentProgress={progress} orientation={orientation} />
           </motion.div>
         )}
         <NavigationButton
+          entering={barEntering}
+          layoutDependency={barLayout}
+          wrapperClassName={barControlVariants({ orientation })}
+          onClick={moveBackward}
+          disabled={disableMoveBackward}
+          icon={<BackIcon />}
+          aria-label="Previous Step"
+          lang="en"
+          buttonRef={backButtonRef}
+          data-testid="previous-button"
+        />
+        <NavigationButton
+          entering={barEntering}
+          layoutDependency={barLayout}
           className={cx(
             pulseNext &&
               'bg-success ui-enabled:hover:bg-success outline-success',
             pulseNext && !shouldReduceMotion && 'animate-pulse-glow',
           )}
-          wrapperClassName={cx(
-            barControlVariants({ orientation }),
-            orientation === 'horizontal' && 'order-4',
-          )}
+          wrapperClassName={barControlVariants({ orientation })}
           onClick={moveForward}
           disabled={disableMoveForward}
           icon={<ForwardIcon className="size-8" strokeWidth="3px" />}

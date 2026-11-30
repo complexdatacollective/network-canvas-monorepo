@@ -136,7 +136,8 @@ export default function PresetSwitcher({
         getNetworkNodes,
         (codebook, subjectType, nodes) => {
           const edges = (currentPreset?.edges?.display ?? []).map(
-            ({ type, label }) => ({
+            ({ id, type, label }) => ({
+              id,
               label,
               color: codebook?.edge?.[type]?.color ?? 'edge-color-seq-1',
             }),
@@ -245,26 +246,7 @@ export default function PresetSwitcher({
             setPopoverOpen(open);
           }}
           trigger={
-            // A deliberately quieter `aria-expanded` treatment than the one
-            // `Button` gives every disclosure by default.
-            //
-            // That default — a solid `--selected` fill, which the interview
-            // theme resolves to pure WHITE, with contrast-flipped text — is
-            // sized for a TRANSIENT state: the brief moment a menu or popover
-            // is open. This popover is different. It opens itself on mount
-            // (`useState(true)` above) and a researcher normally leaves it
-            // open for the whole stage, so `aria-expanded` here is the
-            // RESTING state of the control, not a flash of one. At full
-            // strength it reads as the loudest thing on the canvas and
-            // competes with the network the participant is meant to be
-            // looking at.
-            //
-            // So: keep the fill, drop it to a tint, and keep the toolbar's own
-            // text colour instead of flipping to `--selected-contrast`. The
-            // segment still reads as active and still looks pressable; it just
-            // stops shouting. Scoped to this trigger on purpose — every other
-            // disclosure in the app is transient and wants the default.
-            <ToolbarButton className="aria-expanded:bg-selected/15 aria-expanded:text-(--component-text)">
+            <ToolbarButton>
               <LocalizedText value={currentPreset.label} render={<span />} />
             </ToolbarButton>
           }
@@ -294,7 +276,7 @@ export default function PresetSwitcher({
                       const radioId = `highlight-radio-${index}`;
                       return (
                         <RadioItem
-                          key={index}
+                          key={highlight.id}
                           id={radioId}
                           value={String(index)}
                           label={resolve(highlight.label).text}
@@ -313,9 +295,9 @@ export default function PresetSwitcher({
                 </AccordionHeader>
                 <AccordionPanel>
                   <div className="flex flex-col gap-2">
-                    {edges.map((edge, index) => (
+                    {edges.map((edge) => (
                       <div
-                        key={index}
+                        key={edge.id}
                         className="flex items-center gap-4 text-base"
                       >
                         <EdgeSwatch color={edge.color} />
@@ -334,9 +316,9 @@ export default function PresetSwitcher({
                 </AccordionHeader>
                 <AccordionPanel>
                   <div className="flex flex-col gap-2">
-                    {groupLegend.map((entry, index) => (
+                    {groupLegend.map((entry) => (
                       <div
-                        key={index}
+                        key={entry.colorIndex}
                         className="flex items-center gap-4 text-base"
                       >
                         <span

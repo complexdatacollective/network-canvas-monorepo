@@ -11,9 +11,11 @@ import { usePathname } from 'next/navigation';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { springs, stagger } from '@codaco/fresco-ui/motion';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import FrescoFeedback from '~/components/FrescoFeedback';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
 
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -65,9 +67,9 @@ const containerVariants: Variants = {
   visible: {
     y: 0,
     transition: {
-      type: 'spring',
+      ...springs.pop,
       delayChildren: 0.5,
-      staggerChildren: 0.1,
+      staggerChildren: stagger.loose,
     },
   },
 };
@@ -77,9 +79,7 @@ const itemVariants: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: {
-      type: 'spring',
-    },
+    transition: springs.pop,
   },
 };
 
@@ -207,6 +207,26 @@ export function NavigationBar() {
                   className={cx(
                     navItemClassName,
                     'hover:text-sea-green data-popup-open:text-sea-green flex cursor-pointer items-center',
+                  )}
+                />
+              }
+            />
+          </motion.div>
+
+          <motion.div
+            variants={itemVariants}
+            className="tablet-landscape:flex hidden"
+          >
+            <FrescoFeedback
+              display="icon"
+              renderTrigger={
+                // Named by the dialog, which gives it an aria-label.
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+                <button
+                  type="button"
+                  className={cx(
+                    navItemClassName,
+                    'hover:text-sea-green flex cursor-pointer items-center',
                   )}
                 />
               }

@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import {
   asEntityAttributeReference,
+  dynamicValueNameFor,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
 import {
@@ -15,6 +16,23 @@ import {
 
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
+import { testId, testVariableId } from './testIds';
+
+const NAME = testVariableId('name');
+const NICKNAME = testVariableId('nickname');
+const AGE = testVariableId('age');
+const GUESS = testVariableId('guess');
+const COLOUR = testVariableId('colour');
+const RED = testId('option red');
+
+/** The name text gives an attribute of the participant. */
+const egoName = (variableId: string) =>
+  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
+const N = {
+  name: egoName(NAME),
+  nickname: egoName(NICKNAME),
+  colour: egoName(COLOUR),
+};
 
 vi.mock('../interfaces', async () => {
   const { default: Information } =
@@ -22,13 +40,30 @@ vi.mock('../interfaces', async () => {
   const { default: FinishSession } =
     await import('../interfaces/FinishSession/FinishSession');
   const { default: EgoForm } = await import('../interfaces/EgoForm/EgoForm');
+  const { useState: useStateMock } = await import('react');
+  // An Information stage with a control that makes it throw while it shows
+  // its resolved text.
+  function Throws(props: ComponentProps<typeof Information>) {
+    const [broken, setBroken] = useStateMock(false);
+    if (broken) throw new Error('stage failed');
+    return (
+      <>
+        <Information {...props} />
+        <button type="button" onClick={() => setBroken(true)}>
+          Break the stage
+        </button>
+      </>
+    );
+  }
   return {
     default: (type: string) =>
       type === 'FinishSession'
         ? FinishSession
         : type === 'EgoForm'
           ? EgoForm
-          : Information,
+          : type === 'Throws'
+            ? Throws
+            : Information,
   };
 });
 
@@ -59,31 +94,20 @@ const HOSTILE_NAME =
   'LEAK_SENTINEL **bold** [link](https://example.com) <img src=x onerror=alert(1)> {name}';
 
 const GREETING = {
-  en: '{name, select, missing {Welcome} other {Welcome, {name}}}',
+  en: `{${N.name}, select, missing {Welcome} other {Welcome, {${N.name}}}}`,
 };
 
+const BODY = `Thanks for **joining**{${N.name}, select, missing {.} other {, {${N.name}}.}} [Your page]({${N.name}, select, missing {https://example.com} other {https://example.com/{${N.name}}}}): {${N.nickname}, select, missing {none} other {{${N.nickname}}}}`;
+
 const information = {
-  id: 'welcome',
+  id: testId('welcome'),
   type: 'Information' as const,
   label: { en: 'Welcome' },
-  title: GREETING,
-  dynamicValues: {
-    name: { path: 'ego.name' },
-    nickname: { path: 'ego.nickname' },
-  },
-  items: [
-    {
-      id: 'body',
-      type: 'text' as const,
-      content: {
-        en: 'Thanks for **joining**{name, select, missing {.} other {, {name}.}} [Your page]({name, select, missing {https://example.com} other {https://example.com/{name}}}): {nickname, select, missing {none} other {{nickname}}}',
-      },
-    },
-  ],
+  content: { en: `# ${GREETING.en}\n\n${BODY}` },
 };
 
 const finishStage = {
-  id: 'finish',
+  id: testId('finish'),
   type: 'FinishSession' as const,
   mode: 'confirmation' as const,
   label: { en: 'Finish' },
@@ -114,8 +138,8 @@ function makePayload({
         ego: {
           [entityPrimaryKeyProperty]: 'ego',
           [entityAttributesProperty]: {
-            ...(name !== undefined && { name }),
-            ...(nickname !== undefined && { nickname }),
+            ...(name !== undefined && { [NAME]: name }),
+            ...(nickname !== undefined && { [NICKNAME]: nickname }),
           },
         },
         nodes: [],
@@ -132,8 +156,8 @@ function makePayload({
       codebook: {
         ego: {
           variables: {
-            name: { name: 'name', type: 'text' },
-            nickname: { name: 'nickname', type: 'text' },
+            [NAME]: { name: 'name', type: 'text' },
+            [NICKNAME]: { name: 'nickname', type: 'text' },
           },
         },
         node: {},
@@ -158,10 +182,14 @@ function Host({
   payload,
   posthogClient,
   disableAnalytics,
+  onSync = () => Promise.resolve(),
+  onFinish = () => Promise.resolve(),
 }: {
   payload: InterviewPayload;
   posthogClient?: unknown;
   disableAnalytics: boolean;
+  onSync?: ComponentProps<typeof Shell>['onSync'];
+  onFinish?: ComponentProps<typeof Shell>['onFinish'];
 }) {
   const [step, setStep] = useState(0);
   return (
@@ -169,10 +197,10 @@ function Host({
       payload={payload}
       currentStep={step}
       onStepChange={setStep}
-      onSync={() => Promise.resolve()}
+      onSync={onSync}
       requestedLocales={['en']}
-      onFinish={() => Promise.resolve()}
-      onRequestAsset={() => Promise.resolve('')}
+      onFinish={onFinish}
+      onRequestAsset={() => Promise.resolve('blob://asset')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics={disableAnalytics}
       posthogClient={posthogClient as never}
@@ -182,7 +210,7 @@ function Host({
 
 function renderShell(
   payload: InterviewPayload,
-  analytics: { posthogClient?: unknown; disableAnalytics: boolean } = {
+  analytics: Omit<ComponentProps<typeof Host>, 'payload'> = {
     disableAnalytics: true,
   },
 ) {
@@ -264,27 +292,169 @@ describe('dynamic values in a stage’s text', () => {
     expect(sent).not.toContain('LEAK_SENTINEL');
   });
 
-  it('shows a form’s earlier answer in a later question as it is typed', async () => {
+  it('shows the corrected value when the participant goes back and returns', async () => {
     const payload = makePayload({ name: 'Ada' });
     payload.protocol.stages = [
       {
         id: 'about-you',
         type: 'EgoForm',
         label: { en: 'About you' },
-        dynamicValues: { name: { path: 'ego.name' } },
         introductionPanel: { title: { en: 'About you' } },
         form: {
           fields: [
             {
               id: 'field-1',
-              variable: 'name',
+              variable: NAME,
+              prompt: { en: 'What is your name?' },
+            },
+          ],
+        },
+      },
+      information,
+      finishStage,
+    ] as InterviewPayload['protocol']['stages'];
+    payload.protocol.codebook.ego = {
+      variables: {
+        [NAME]: { name: 'name', type: 'text', component: 'Text' },
+        [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+      },
+    } as InterviewPayload['protocol']['codebook']['ego'];
+    renderShell(payload);
+
+    const user = userEvent.setup();
+    await screen.findByRole('textbox', { name: 'What is your name?' });
+    await user.click(screen.getByTestId('next-button'));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Welcome, Ada' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('previous-button'));
+    const name = await screen.findByRole('textbox', {
+      name: 'What is your name?',
+    });
+    await user.clear(name);
+    await user.type(name, 'Grace');
+    await user.click(screen.getByTestId('next-button'));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Welcome, Grace' }),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Ada');
+  });
+
+  it('never persists or hands on the text a value was shown in', async () => {
+    const stored = 'PERSIST_SENTINEL_Q7';
+    const synced: unknown[] = [];
+    const finished: unknown[] = [];
+    renderShell(makePayload({ name: stored }), {
+      disableAnalytics: true,
+      onSync: (...args) => {
+        synced.push(args);
+        return Promise.resolve();
+      },
+      onFinish: (...args) => {
+        finished.push(args);
+        return Promise.resolve();
+      },
+    });
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: `Welcome, ${stored}`,
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('next-button'));
+    await user.click(await screen.findByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(synced.length).toBeGreaterThan(0));
+
+    const persisted = JSON.stringify([
+      synced,
+      finished,
+      Object.entries(localStorage),
+      Object.entries(sessionStorage),
+    ]);
+    // The stored attribute is network data and is allowed where it is kept.
+    expect(persisted).toContain(stored);
+    expect(persisted).not.toContain(`Welcome, ${stored}`);
+    expect(persisted).not.toContain(`joining, ${stored}`);
+    expect(persisted).not.toContain('Thanks for');
+  });
+
+  it('never sends a value to analytics or the console when a stage showing it fails', async () => {
+    const client = {
+      capture: vi.fn(),
+      register: vi.fn(),
+      captureException: vi.fn(),
+    };
+    const consoleCalls = (
+      ['log', 'info', 'warn', 'error', 'debug'] as const
+    ).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => undefined),
+    );
+    const payload = makePayload({
+      name: HOSTILE_NAME,
+      nickname: 'LEAK_SENTINEL_CASE',
+    });
+    payload.protocol.stages = [
+      { ...information, type: 'Throws' },
+      finishStage,
+    ] as InterviewPayload['protocol']['stages'];
+    renderShell(payload, { posthogClient: client, disableAnalytics: false });
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(heading).toHaveTextContent('LEAK_SENTINEL');
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Break the stage' }));
+
+    await waitFor(() => expect(client.captureException).toHaveBeenCalled());
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'There was an error' }),
+    ).toBeInTheDocument();
+    const sent = JSON.stringify([
+      client.capture.mock.calls,
+      client.register.mock.calls,
+      client.captureException.mock.calls.map(([error, properties]) => [
+        error instanceof Error
+          ? [error.name, error.message, error.stack]
+          : error,
+        properties,
+      ]),
+      ...consoleCalls.map((spy) =>
+        spy.mock.calls.map((call) =>
+          call.map((argument) =>
+            argument instanceof Error
+              ? [argument.name, argument.message, argument.stack]
+              : argument,
+          ),
+        ),
+      ),
+    ]);
+    expect(sent).toContain('stage failed');
+    expect(sent).not.toContain('LEAK_SENTINEL');
+  });
+
+  it('shows a form’s earlier answer in a later question as it is typed', async () => {
+    const payload = makePayload({ name: 'Ada' });
+    payload.protocol.stages = [
+      {
+        id: testId('about-you'),
+        type: 'EgoForm',
+        label: { en: 'About you' },
+        introductionPanel: { title: { en: 'About you' } },
+        form: {
+          fields: [
+            {
+              id: testId('field-1'),
+              variable: NAME,
               prompt: { en: 'What is your name?' },
             },
             {
-              id: 'field-2',
-              variable: 'age',
+              id: testId('field-2'),
+              variable: AGE,
               prompt: {
-                en: '{name, select, missing {How old are you?} other {How old are you, {name}?}}',
+                en: `{${N.name}, select, missing {How old are you?} other {How old are you, {${N.name}}?}}`,
               },
             },
           ],
@@ -294,8 +464,8 @@ describe('dynamic values in a stage’s text', () => {
     ] as InterviewPayload['protocol']['stages'];
     payload.protocol.codebook.ego = {
       variables: {
-        name: { name: 'name', type: 'text', component: 'Text' },
-        age: { name: 'age', type: 'number', component: 'Number' },
+        [NAME]: { name: 'name', type: 'text', component: 'Text' },
+        [AGE]: { name: 'age', type: 'number', component: 'Number' },
       },
     } as InterviewPayload['protocol']['codebook']['ego'];
     renderShell(payload);
@@ -325,18 +495,17 @@ describe('dynamic values in a stage’s text', () => {
     const payload = makePayload({ name: 'Ada' });
     payload.protocol.stages = [
       {
-        id: 'about-you',
+        id: testId('about-you'),
         type: 'EgoForm',
         label: { en: 'About you' },
-        dynamicValues: { name: { path: 'ego.name' } },
         introductionPanel: { title: { en: 'About you' } },
         form: {
           fields: [
             {
-              id: 'field-1',
-              variable: 'age',
+              id: testId('field-1'),
+              variable: AGE,
               prompt: {
-                en: '**How old are you**{name, select, missing {?} other {, {name}?}}',
+                en: `**How old are you**{${N.name}, select, missing {?} other {, {${N.name}}?}}`,
               },
             },
           ],
@@ -346,8 +515,8 @@ describe('dynamic values in a stage’s text', () => {
     ] as InterviewPayload['protocol']['stages'];
     payload.protocol.codebook.ego = {
       variables: {
-        name: { name: 'name', type: 'text', component: 'Text' },
-        age: { name: 'age', type: 'number', component: 'Number' },
+        [NAME]: { name: 'name', type: 'text', component: 'Text' },
+        [AGE]: { name: 'age', type: 'number', component: 'Number' },
       },
     } as InterviewPayload['protocol']['codebook']['ego'];
     renderShell(payload);
@@ -364,28 +533,27 @@ describe('dynamic values in a stage’s text', () => {
     const payload = makePayload({ name: 'Ada' });
     payload.protocol.stages = [
       {
-        id: 'about-you',
+        id: testId('about-you'),
         type: 'EgoForm',
         label: { en: 'About you' },
-        dynamicValues: { name: { path: 'ego.name' } },
         introductionPanel: { title: { en: 'About you' } },
         form: {
           fields: [
             {
-              id: 'field-1',
-              variable: 'name',
+              id: testId('field-1'),
+              variable: NAME,
               prompt: { en: 'What is your name?' },
             },
             {
-              id: 'field-2',
-              variable: 'age',
+              id: testId('field-2'),
+              variable: AGE,
               prompt: {
-                en: '{name, select, missing {How old are you?} other {How old are you, {name}?}}',
+                en: `{${N.name}, select, missing {How old are you?} other {How old are you, {${N.name}}?}}`,
               },
             },
             {
-              id: 'field-3',
-              variable: 'guess',
+              id: testId('field-3'),
+              variable: GUESS,
               prompt: { en: 'Guess an age' },
             },
           ],
@@ -395,13 +563,13 @@ describe('dynamic values in a stage’s text', () => {
     ] as InterviewPayload['protocol']['stages'];
     payload.protocol.codebook.ego = {
       variables: {
-        name: { name: 'name', type: 'text', component: 'Text' },
-        age: { name: 'age', type: 'number', component: 'Number' },
-        guess: {
+        [NAME]: { name: 'name', type: 'text', component: 'Text' },
+        [AGE]: { name: 'age', type: 'number', component: 'Number' },
+        [GUESS]: {
           name: 'guess',
           type: 'number',
           component: 'Number',
-          validation: { differentFrom: asEntityAttributeReference('age') },
+          validation: { differentFrom: asEntityAttributeReference(AGE) },
         },
       },
     } as InterviewPayload['protocol']['codebook']['ego'];
@@ -435,17 +603,37 @@ describe('dynamic values in a stage’s text', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('keeps a value out of the description a block gives its file', async () => {
+    const payload = makePayload({ name: HOSTILE_NAME });
+    payload.protocol.assets = [
+      { assetId: 'portrait', name: 'Portrait', type: 'image' },
+    ] as InterviewPayload['protocol']['assets'];
+    payload.protocol.stages = [
+      {
+        ...information,
+        content: {
+          en: `# Welcome\n\n![Portrait of {${N.name}}](asset:portrait)\n\nBelow the portrait.`,
+        },
+      },
+      finishStage,
+    ] as InterviewPayload['protocol']['stages'];
+    renderShell(payload);
+
+    const image = await screen.findByRole('img');
+    // The researcher's words describe the picture; the participant's answer
+    // is never part of an attribute.
+    expect(image.getAttribute('alt')).toBe('Portrait of');
+    expect(document.body.innerHTML).not.toContain('LEAK_SENTINEL');
+    expect(screen.getByText('Below the portrait.')).toBeInTheDocument();
+  });
+
   it('shows an option’s label as the text its markdown reads', async () => {
     const payload = makePayload({});
     payload.protocol.stages = [
       {
         ...information,
-        dynamicValues: {
-          ...information.dynamicValues,
-          colour: { path: 'ego.colour' },
-        },
-        title: {
-          en: '{colour, select, missing {No colour} other {Favourite: {colour}}}',
+        content: {
+          en: `# {${N.colour}, select, missing {No colour} other {Favourite: {${N.colour}}}}\n\n${BODY}`,
         },
       },
       finishStage,
@@ -453,15 +641,15 @@ describe('dynamic values in a stage’s text', () => {
     payload.protocol.codebook.ego = {
       variables: {
         ...payload.protocol.codebook.ego?.variables,
-        colour: {
+        [COLOUR]: {
           name: 'colour',
           type: 'categorical',
-          options: [{ label: { en: '**Deep** _red_' }, value: 'red' }],
+          options: [{ id: RED, label: { en: '**Deep** _red_' }, value: 'red' }],
         },
       },
     } as InterviewPayload['protocol']['codebook']['ego'];
     payload.session.network.ego[entityAttributesProperty] = {
-      colour: ['red'],
+      [COLOUR]: ['red'],
     };
     renderShell(payload);
 

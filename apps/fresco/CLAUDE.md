@@ -146,8 +146,9 @@ Each pull request that changes Fresco gets its own database instead, from
 default branch); one into `schema-9` copies `preview/schema-9`, so stacked pull
 requests stack their databases. The branch is named `preview/<git branch>`,
 created when the pull request opens, kept across pushes, replaced when the
-pull request is retargeted, and deleted when it closes (unless another
-preview is still copied from it). Its connection strings and a
+pull request is retargeted, and deleted when it closes. A preview that
+another preview is still copied from is kept until the last of those copies is
+deleted, and is then deleted with it. Its connection strings and a
 `PREVIEW_DATABASE_BRANCH` marker are set as Netlify values scoped to that git
 branch.
 Netlify scopes values to a git branch, not to a pull request, so pull requests
@@ -459,6 +460,14 @@ the hosts its tab contacted rather than requests to the relay's hostname, so
 analytics repointed at any other ingestion host still fails, and each reports
 its total log size as a positive control — a log that recorded nothing cannot
 evidence silence. Any host outside the deployment fails the run.
+
+The one deliberate exception is the dashboard's Feedback control
+(`components/FrescoFeedback.tsx`). When a researcher writes feedback and
+presses Send, the browser posts that one response straight to the relay,
+without posthog-js and without the installation ID, whether or not the
+deployment has analytics disabled. It carries an email address only if the
+researcher typed one into the form's optional email field. Nothing is sent until they press Send, so
+the lanes above, which never do, still see silence.
 
 Server-side capture is watched separately, because a browser network log
 describes what the _page_ sent and is structurally blind to what the Fresco

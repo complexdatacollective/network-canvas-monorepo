@@ -4,10 +4,26 @@ import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import { CURRENT_SCHEMA_VERSION, type Protocol } from '../../index.ts';
 import migrationV7toV8 from '../migration.ts';
+import ProtocolSchemaV8 from '../schema.ts';
 import { V8OutputSchema } from './v8-output-schema.ts';
 
 // The schema 9 output wraps participant copy in English.
 const en = (text: string) => ({ en: text });
+
+/**
+ * The items of the first stage of a migrated schema 8 document, as schema 8
+ * held them. Read from the schema 8 result itself: schema 9 has no items, so
+ * a document read through it would show none.
+ */
+const itemsOfFirstStage = (migrated: unknown): Record<string, unknown>[] => {
+  const [stage] = ProtocolSchemaV8.parse(migrated).stages;
+  const items = stage?.items;
+  if (!Array.isArray(items)) throw new Error('The stage has no items');
+  return items.filter(
+    (item): item is Record<string, unknown> =>
+      typeof item === 'object' && item !== null && !Array.isArray(item),
+  );
+};
 
 /**
  * Comprehensive tests for V7 to V8 migration
@@ -1682,13 +1698,9 @@ describe('Migration V7 to V8', () => {
       const migratedRaw = migrationV7toV8.migrate(v7Protocol, {
         name: 'Test Protocol',
       });
-      const parsed = V8OutputSchema.parse(migratedRaw);
-
-      const stage = parsed.stages[0];
-      if (stage && 'items' in stage) {
-        expect(stage.items[0]).not.toHaveProperty('loop');
-        expect(stage.items[0]?.content).toBe('video-asset-1');
-      }
+      const [item] = itemsOfFirstStage(migratedRaw);
+      expect(item).not.toHaveProperty('loop');
+      expect(item?.content).toBe('video-asset-1');
     });
 
     it('removes loop from video/audio assets in the manifest', () => {
@@ -2320,14 +2332,14 @@ describe('Migration V7 to V8', () => {
       const rank = parsed.codebook.node?.person?.variables?.rank;
       if (pick && 'options' in pick) {
         expect(pick.options).toEqual([
-          { label: en('Yes'), value: 'true' },
-          { label: en('No'), value: 'false' },
+          { id: expect.any(String), label: en('Yes'), value: 'true' },
+          { id: expect.any(String), label: en('No'), value: 'false' },
         ]);
       }
       if (rank && 'options' in rank) {
         expect(rank.options).toEqual([
-          { label: en('Yes'), value: 'true' },
-          { label: en('No'), value: 'false' },
+          { id: expect.any(String), label: en('Yes'), value: 'true' },
+          { id: expect.any(String), label: en('No'), value: 'false' },
         ]);
       }
     });
@@ -2813,7 +2825,7 @@ describe('Migration V7 to V8', () => {
       const stage = parsed.stages[0];
       expect(stage && 'prompts' in stage && stage.prompts[0]).toHaveProperty(
         'additionalAttributes',
-        [{ variable: 'closeFriend', value: true }],
+        [{ id: expect.any(String), variable: 'closeFriend', value: true }],
       );
     });
   });
@@ -3014,16 +3026,31 @@ describe('Migration V7 to V8', () => {
         buildInfoProtocol({ label: 'Welcome Screen' }),
         { name: 'Test Protocol' },
       );
-      const parsed = V8OutputSchema.parse(migratedRaw);
-      expect(parsed.stages[0]).toHaveProperty('title', en('Welcome Screen'));
+      // The 8 step writes the title as schema 8 held it, and schema 9 shows
+      // it as the heading of the page.
+      expect(ProtocolSchemaV8.parse(migratedRaw).stages[0]).toHaveProperty(
+        'title',
+        'Welcome Screen',
+      );
+      expect(V8OutputSchema.parse(migratedRaw).stages[0]).toHaveProperty(
+        'content',
+        en('# Welcome Screen\n\nWelcome'),
+      );
     });
 
     it("backfills 'Information' when there is no usable label", () => {
       const migratedRaw = migrationV7toV8.migrate(buildInfoProtocol({}), {
         name: 'Test Protocol',
       });
+      expect(ProtocolSchemaV8.parse(migratedRaw).stages[0]).toHaveProperty(
+        'title',
+        'Information',
+      );
       const parsed = V8OutputSchema.parse(migratedRaw);
-      expect(parsed.stages[0]).toHaveProperty('title', en('Information'));
+      expect(parsed.stages[0]).toHaveProperty(
+        'content',
+        en('# Information\n\nWelcome'),
+      );
       expect(parsed.stages[0]).toHaveProperty('label', en('Stage 1'));
     });
 
@@ -3032,8 +3059,14 @@ describe('Migration V7 to V8', () => {
         buildInfoProtocol({ label: 'Welcome Screen', title: 'Hello!' }),
         { name: 'Test Protocol' },
       );
-      const parsed = V8OutputSchema.parse(migratedRaw);
-      expect(parsed.stages[0]).toHaveProperty('title', en('Hello!'));
+      expect(ProtocolSchemaV8.parse(migratedRaw).stages[0]).toHaveProperty(
+        'title',
+        'Hello!',
+      );
+      expect(V8OutputSchema.parse(migratedRaw).stages[0]).toHaveProperty(
+        'content',
+        en('# Hello!\n\nWelcome'),
+      );
     });
   });
 
@@ -3547,11 +3580,10 @@ describe('Migration V7 to V8', () => {
       const migratedRaw = migrationV7toV8.migrate(v7Protocol, {
         name: 'Test Protocol',
       });
-      const parsed = V8OutputSchema.parse(migratedRaw);
-      const stage = parsed.stages[0];
-      if (stage && 'items' in stage) {
-        expect(stage.items[0]).toHaveProperty('size', 'MEDIUM');
-      }
+      expect(itemsOfFirstStage(migratedRaw)[0]).toHaveProperty(
+        'size',
+        'MEDIUM',
+      );
     });
 
     it('drops size values not in SMALL/MEDIUM/LARGE', () => {
@@ -3578,11 +3610,7 @@ describe('Migration V7 to V8', () => {
       const migratedRaw = migrationV7toV8.migrate(v7Protocol, {
         name: 'Test Protocol',
       });
-      const parsed = V8OutputSchema.parse(migratedRaw);
-      const stage = parsed.stages[0];
-      if (stage && 'items' in stage) {
-        expect(stage.items[0]).not.toHaveProperty('size');
-      }
+      expect(itemsOfFirstStage(migratedRaw)[0]).not.toHaveProperty('size');
     });
 
     it('removes size from text items', () => {
@@ -3609,12 +3637,9 @@ describe('Migration V7 to V8', () => {
       const migratedRaw = migrationV7toV8.migrate(v7Protocol, {
         name: 'Test Protocol',
       });
-      const parsed = V8OutputSchema.parse(migratedRaw);
-      const stage = parsed.stages[0];
-      if (stage && 'items' in stage) {
-        expect(stage.items[0]).not.toHaveProperty('size');
-        expect(stage.items[0]?.type).toBe('text');
-      }
+      const [item] = itemsOfFirstStage(migratedRaw);
+      expect(item).not.toHaveProperty('size');
+      expect(item?.type).toBe('text');
     });
   });
 
@@ -6256,8 +6281,8 @@ describe('Migration V7 to V8', () => {
         throw new Error('expected rating options');
       }
       expect(rating.options).toEqual([
-        { label: en('Half'), value: '0.5' },
-        { label: en('One'), value: 1 },
+        { id: expect.any(String), label: en('Half'), value: '0.5' },
+        { id: expect.any(String), label: en('One'), value: 1 },
       ]);
     });
 
@@ -6278,8 +6303,8 @@ describe('Migration V7 to V8', () => {
         throw new Error('expected rating options');
       }
       expect(rating.options).toEqual([
-        { label: en('7'), value: 'seven' },
-        { label: en('Eight'), value: 'eight' },
+        { id: expect.any(String), label: en('7'), value: 'seven' },
+        { id: expect.any(String), label: en('Eight'), value: 'eight' },
       ]);
     });
 
@@ -6564,11 +6589,15 @@ describe('Migration V7 to V8', () => {
         parsed.success,
         JSON.stringify(!parsed.success && parsed.error.issues, null, 2),
       ).toBe(true);
-      // Found by id: an introduction panel becomes an Information stage
-      // just before its stage, which moves the stage on.
-      const { id } = (protocol as Protocol<7>).stages[1] ?? {};
-      const stage = parsed.data?.stages.find((s) => s.id === id);
-      return stage && 'form' in stage ? stage.form?.fields : undefined;
+      // An introduction panel becomes an Information stage just before its
+      // stage, which moves the stage on, and the stage gets a new id.
+      const stage = parsed.data?.stages.filter(
+        ({ type }) => type !== 'Information',
+      )[1];
+      // The schema 9 migration mints each field's id.
+      return stage && 'form' in stage
+        ? stage.form?.fields.map(({ id: _id, ...field }) => field)
+        : undefined;
     };
 
     it('migrates the real protocol to a valid V8 document', () => {
@@ -6584,14 +6613,14 @@ describe('Migration V7 to V8', () => {
         migrateAndParse(alterFormTestProtocol())?.filter(
           (field) => field.variable === NAME,
         ),
-      ).toEqual([{ id: 'field-1', variable: NAME, prompt: en('sdfsdf') }]);
+      ).toEqual([{ variable: NAME, prompt: en('sdfsdf') }]);
     });
 
     it('leaves every other field untouched and in order', () => {
       expect(migrateAndParse(alterFormTestProtocol())).toEqual([
-        { id: 'field-1', variable: NAME, prompt: en('sdfsdf') },
-        { id: 'field-2', variable: SCALE, prompt: en('sadasd') },
-        { id: 'field-3', variable: CATEGORICAL, prompt: en('asd') },
+        { variable: NAME, prompt: en('sdfsdf') },
+        { variable: SCALE, prompt: en('sadasd') },
+        { variable: CATEGORICAL, prompt: en('asd') },
       ]);
     });
 
@@ -6604,8 +6633,8 @@ describe('Migration V7 to V8', () => {
         { variable: NAME, prompt: 'third\n' },
       ];
       expect(migrateAndParse(protocol)).toEqual([
-        { id: 'field-1', variable: NAME, prompt: en('first') },
-        { id: 'field-2', variable: SCALE, prompt: en('sadasd') },
+        { variable: NAME, prompt: en('first') },
+        { variable: SCALE, prompt: en('sadasd') },
       ]);
     });
 
@@ -6632,8 +6661,8 @@ describe('Migration V7 to V8', () => {
         id: 'b46363c0-6a6f-11ed-ad78-2704db7eea26',
       } as unknown as (typeof protocol.stages)[1];
       expect(migrateAndParse(protocol)).toEqual([
-        { id: 'field-1', variable: NAME, prompt: en('Their name?') },
-        { id: 'field-2', variable: SCALE, prompt: en('How close?') },
+        { variable: NAME, prompt: en('Their name?') },
+        { variable: SCALE, prompt: en('How close?') },
       ]);
     });
 

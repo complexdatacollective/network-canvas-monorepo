@@ -14,6 +14,7 @@ import type {
   StageSectionsStore,
 } from '../../stage-editor-contract.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import { REQUIRED } from '../requiredField.ts';
 import { focusStageSection } from '../stageSections.ts';
 
@@ -55,8 +56,7 @@ const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
   label: en('Welcome'),
-  title: en('Welcome to the study'),
-  items: [],
+  content: en('Welcome to the study'),
 };
 
 /**
@@ -91,15 +91,18 @@ function Revealable({ children }: Readonly<{ children: ReactNode }>) {
 
 const twoSections = (
   <>
-    <BuilderSection title="Page content">
+    <BuilderSection sectionKey="page-content" title="Page content">
       <Field
-        name="title"
+        name="content"
         label="Page heading"
         component={LocalizedInputField}
         required={REQUIRED}
       />
     </BuilderSection>
-    <BuilderSection title="Interviewer guidance">
+    <BuilderSection
+      sectionKey="interviewer-guidance"
+      title="Interviewer guidance"
+    >
       <Field name="interviewScript" label="Script" component={InputField} />
     </BuilderSection>
   </>
@@ -108,7 +111,11 @@ const twoSections = (
 function renderEditor(sections: ReactNode, fields: SectionDoc = initialFields) {
   const probe = captureSections();
   const harness = renderStageEditor({
-    stage: { type: 'Information', fields },
+    stage: {
+      id: testId('stage-sections-stage'),
+      type: 'Information',
+      fields,
+    },
     sections,
     actions: probe.actions,
     submitLabel: SUBMIT_LABEL,
@@ -136,9 +143,9 @@ describe('the sections a stage editor publishes to its host', () => {
 
   it('tells a subscriber when a control judges itself invalid', async () => {
     const { harness, probe } = renderEditor(
-      <BuilderSection title="Page content">
+      <BuilderSection sectionKey="page-content" title="Page content">
         <Field
-          name="title"
+          name="content"
           label="Page heading"
           component={JudgesItselfInvalid}
         />
@@ -165,15 +172,18 @@ describe('the sections a stage editor publishes to its host', () => {
   it('tells a subscriber when a section arrives on the page', async () => {
     const { harness, probe } = renderEditor(
       <>
-        <BuilderSection title="Page content">
+        <BuilderSection sectionKey="page-content" title="Page content">
           <Field
-            name="title"
+            name="content"
             label="Page heading"
             component={LocalizedInputField}
           />
         </BuilderSection>
         <Revealable>
-          <BuilderSection title="Interviewer guidance">
+          <BuilderSection
+            sectionKey="interviewer-guidance"
+            title="Interviewer guidance"
+          >
             <Field
               name="interviewScript"
               label="Script"
@@ -207,7 +217,6 @@ describe('the sections a stage editor publishes to its host', () => {
   it('tells a subscriber when the form’s own errors change', async () => {
     const { harness, probe } = renderEditor(twoSections, {
       label: en('Welcome'),
-      items: [],
     });
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));
     expect(probe.store().getSnapshot()[0]?.status).toBe('incomplete');

@@ -1,14 +1,14 @@
 import type {
+  AssetBlockAlignment,
+  AssetBlockSize,
   ColorReference,
   ComponentType,
   ConditionRole,
-  DynamicValues,
   EdgeColorReference,
   EdgeCountComparison,
   FilterOperator,
   FinishMode,
   FinishOutcome,
-  Item,
   LocaleTag,
   LocalizedString,
   NodeColorReference,
@@ -16,6 +16,7 @@ import type {
   OrdinalColorReference,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
+  ProtocolObjectId,
   StageType,
   VariableType,
 } from '@codaco/protocol-validation';
@@ -66,7 +67,9 @@ export type FilterInput = {
 
 /**
  * A stage's conditions as a test writes them: the schema's `Conditions` with
- * attribute references unbranded, as `FilterInput` is.
+ * attribute references unbranded, as `FilterInput` is. Each is keyed by its
+ * id, a UUID, which the stage's text names as `condition_<id>` (with `-`
+ * written as `_`).
  */
 export type ConditionsInput = Record<
   string,
@@ -104,6 +107,13 @@ export type SkipLogicInput = {
  * union does not admit.
  */
 export type VariableOptionInput = {
+  /**
+   * The option's id, for an option of a categorical or ordinal variable.
+   * Absent, the built protocol gives it one named by its variable and value,
+   * so the same calls give the same ids. A boolean variable's options have
+   * none.
+   */
+  id?: string;
   label: TextInput;
   value: string | number | boolean;
   negative?: boolean;
@@ -305,34 +315,28 @@ type PanelEntry = {
   filter?: FilterInput;
 };
 
-type TextItemInput = {
-  id: string;
-  type: 'text';
-  content: TextInput;
-  // A researcher note, never shown to participants, so it is not localized.
-  description?: string;
-};
-
-type AssetItemInput = {
-  id: string;
-  type: 'asset';
-  content: string;
+/**
+ * A file shown among an Information page's text: an image, an audio recording
+ * or a video, named by its id in the protocol's assets. The settings are those
+ * of `AssetBlock` in `@codaco/protocol-validation`.
+ */
+export type AssetBlockInput = {
+  assetId: string;
+  /** What the file shows or says; the image's alt text and the player's name. */
   description?: TextInput;
+  size?: AssetBlockSize;
+  align?: AssetBlockAlignment;
+  autoplay?: boolean;
+  loop?: boolean;
 };
-
-export type ItemInput =
-  | TextItemInput
-  | (AssetItemInput & { size?: Extract<Item, { type: 'asset' }>['size'] });
 
 export type StageEntry = {
-  id: string;
+  id: ProtocolObjectId;
   type: StageType;
   label: TextInput;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
-  /** Values the stage's text can show; written as given. */
-  dynamicValues?: DynamicValues;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
   subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
@@ -360,8 +364,6 @@ export type StageEntry = {
     title: TextInput;
     text?: TextInput;
   };
-  title?: TextInput;
-  items?: ItemInput[];
   initialEdges: [number, number][];
   // NameGeneratorQuickAdd
   quickAdd?: string;
@@ -409,7 +411,15 @@ export type StageEntry = {
   convexHullVariable?: string;
   // FinishSession
   mode?: FinishMode;
+  // FinishSession's closing text
   content?: TextInput;
+  /** Information's parts, written as one markdown text when the protocol is
+   * built, in the languages it has then. */
+  information?: {
+    title: TextInput;
+    text?: TextInput;
+    blocks: readonly AssetBlockInput[];
+  };
   finishedContent?: TextInput;
   outcome?: FinishOutcome;
 };
@@ -530,6 +540,11 @@ export type AddEdgeTypeInput = {
 };
 
 export type AddVariableInput = {
+  /**
+   * A label the variable's id is derived from, so that it stays the same
+   * however many variables were added before it. The id is a UUID (one given
+   * here is kept); read it from what the add call returns.
+   */
   id?: string;
   name?: string;
   type?: VariableType;

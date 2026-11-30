@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 
 /**
  * A stage the protocol refuses at a key this mount has no control for: the
@@ -12,9 +13,9 @@ import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
  * here edits it.
  */
 const untitledStage = {
-  id: 'information-unowned',
+  id: testId('information-unowned'),
   type: 'Information',
-  fields: { label: { 'en-US': 'Named' }, items: [] },
+  fields: { label: { 'en-US': 'Named' } },
 } as const;
 
 describe('what the protocol refuses that no section answers for', () => {
@@ -44,9 +45,9 @@ describe('what the protocol refuses that no section answers for', () => {
     const harness = renderStageEditor({
       stage: untitledStage,
       sections: (
-        <BuilderSection title="Page content">
+        <BuilderSection sectionKey="page-content" title="Page content">
           <Field
-            name="title"
+            name="content"
             label="Page heading"
             component={LocalizedInputField}
           />

@@ -265,6 +265,19 @@ This setting is distinct from [Limit Interviews](#limit-interviews). Limiting in
 
 </TipBox>
 
+### Play sounds during interviews
+
+Fresco can play short sounds during an interview. When this option is enabled, a sound plays when a participant changes their network (adds, removes, connects or highlights nodes, or sorts nodes into categories), chooses an answer in a form (selects an option, ticks or unticks a box, or turns a toggle on or off), or tries to submit a form that has errors. When a participant drags a node, a sound plays as they pick it up, and another plays when they drop it in a place that accepts it. This second sound depends on where the node is dropped: for example, dropping a node on the trash sounds different from dropping it into a bin to sort it. A sound also plays when the interview moves forwards or backwards to another screen, and when the interview ends. While a participant is connecting two nodes on a sociogram, a sound repeats until they choose the second node.
+
+This option is off by default. The sound files (about 150 KB) are downloaded to the participant's browser only when this option is enabled.
+
+Sounds play at the volume set on the participant's device, so a participant whose device is muted hears nothing. Browsers do not let a page play sound until the user has interacted with it, so no sound plays until the participant first taps, clicks or presses a key.
+
+To enable sounds:
+
+1. Navigate to the settings page in the dashboard.
+2. Toggle the **Play Sounds During Interviews** switch to on.
+
 ### Disable small screen warning
 
 Network Canvas interviews are designed to be completed on a device with a reasonably large screen, such as a laptop, desktop, or tablet. When a participant opens an interview on a small screen (for example, a mobile phone in portrait orientation), Fresco displays a warning that the screen may be too small for a good interview experience.
@@ -383,10 +396,10 @@ Changing the interface language translates Fresco's own interface, including mes
 
 ### Language in interviews
 
-An interview's language comes from the participant's browser, not from Fresco's dashboard. When an interview opens, it uses the first of the browser's preferred languages that your protocol is written in (a close regional match counts, so a browser set to Mexican Spanish gets your Spanish), or your protocol's default language if there is none. A text that isn't translated into that language is shown in the best available other translation: in another of the browser's preferred languages that has it, or else the default language, or else any language of your protocol that has it. See [The default language and which translation participants see](/en/design-protocols/translating-your-protocol#the-default-language-and-which-translation-participants-see). A language chosen in the dashboard or on the sign-in screen, or the language of a researcher signed in to the dashboard, doesn't affect it.
+An interview's language comes from the participant's browser, not from Fresco's dashboard. When an interview opens, it uses the first of the browser's preferred languages that your protocol is written in (a close regional match counts, so a browser set to Mexican Spanish gets your Spanish), or your protocol's default language if there is none. A text that isn't translated into that language is shown in the best available other translation: in another of the browser's preferred languages that has it, or else the default language, or else any language of your protocol that has it. See [The default language and which translation participants see](/en/design-protocols/tutorials/translating-your-protocol#the-default-language-and-which-translation-participants-see). A language chosen in the dashboard or on the sign-in screen, or the language of a researcher signed in to the dashboard, doesn't affect it.
 
-Everything an interview shows, including its buttons and messages such as Back, Continue and validation messages, is shown in the interview's language: in your protocol's wording where you have changed it, and in Network Canvas's own otherwise (see [Words Network Canvas supplies](/en/design-protocols/translating-your-protocol#words-network-canvas-supplies)). The dashboard's language does not change it.
+Everything an interview shows, including its buttons and messages such as Back, Continue and validation messages, is shown in the interview's language: in your protocol's wording where you have changed it, and in Network Canvas's own otherwise (see [Words Network Canvas supplies](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). The dashboard's language does not change it.
 
 The only way for a participant to change the language during an interview is a [Language Chooser](/en/design-protocols/interface-documentation/language-chooser) stage in your protocol. Their choice lasts until the browser tab is closed, so it is used again if the participant reloads the page. It isn't saved with the interview or included in exported data: an interview resumed in another tab or on another device starts again from that browser's languages. It doesn't change any researcher account's language preference, and it doesn't change the answers already given.
 
-To write a protocol in more than one language, see [Translating Your Protocol](/en/design-protocols/translating-your-protocol).
+To write a protocol in more than one language, see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol).

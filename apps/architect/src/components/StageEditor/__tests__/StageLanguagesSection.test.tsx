@@ -12,6 +12,8 @@ import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import {
   type CurrentProtocol,
+  createProtocolObjectId,
+  ProtocolObjectIdSchema,
   validateProtocol,
 } from '@codaco/protocol-validation';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
@@ -26,6 +28,7 @@ import { getProtocol } from '~/selectors/protocol';
 import { architectStageEditors } from '../architectStageEditors';
 import { readStageDraft } from '../stageDraftBeacon';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
+import { loadWalkthrough } from '../walkthrough/parseWalkthrough';
 
 /**
  * The language chooser's editor in Architect, over this tab's own store, as
@@ -33,7 +36,9 @@ import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
  * the whole protocol, made while a stage of it is open and possibly unsaved.
  */
 const PROTOCOL_ID = 'library-row-1';
-const STAGE_ID = 'choose-language';
+const STAGE_ID = ProtocolObjectIdSchema.parse(
+  '6a0e4f8c-2b1d-4e7a-9c3f-5d8b1a2e4c60',
+);
 const FORM_ID = 'language-chooser-form';
 
 const LABEL = { en: 'Choose a language', fr: 'Choisissez une langue' };
@@ -59,7 +64,7 @@ const protocol: CurrentProtocol = {
       },
     },
     {
-      id: 'finish',
+      id: createProtocolObjectId(),
       type: 'FinishSession',
       label: { en: 'Finish', fr: 'Fin' },
       mode: 'confirmation',
@@ -181,6 +186,29 @@ const finishedEditing = () =>
 describe('the language chooser’s languages in Architect', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
+  });
+
+  // The walkthrough points at sections by key, so the section Architect
+  // renders in place of the package's must carry the key the walkthrough
+  // names. (The other stage types are checked in walkthroughSections.test.tsx,
+  // which mounts editors without Architect's store.)
+  it('renders every section the Language Chooser walkthrough points at', async () => {
+    await openEditor();
+    const walkthrough = await loadWalkthrough('LanguageChooser');
+
+    const rendered = new Set(
+      [...document.querySelectorAll('[data-section-key]')].map((section) =>
+        section.getAttribute('data-section-key'),
+      ),
+    );
+    expect(
+      (walkthrough?.steps ?? []).flatMap((step) =>
+        step.section !== undefined && !rendered.has(step.section)
+          ? [`"${step.title}" names section "${step.section}"`]
+          : [],
+      ),
+    ).toEqual([]);
+    expect(walkthrough?.steps.length).toBeGreaterThan(0);
   });
 
   it('lists the protocol’s languages with the Languages page’s actions and links', async () => {

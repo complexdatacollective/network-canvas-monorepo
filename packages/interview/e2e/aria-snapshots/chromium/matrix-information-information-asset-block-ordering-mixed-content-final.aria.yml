@@ -1,0 +1,11 @@
+- main:
+  - heading "Ordered stage" [level=1]
+  - paragraph: Alpha block
+  - paragraph: Omega block
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

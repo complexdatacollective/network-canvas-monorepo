@@ -1,6 +1,16 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import {
+  asEntityAttributeReference,
+  ProtocolObjectIdSchema,
+} from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -11,6 +21,16 @@ import {
   getTranslationGroups,
 } from '../issues';
 import { getStageList } from '../protocol';
+
+const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
+  '0f3fc844-4142-4d2d-81a9-48ea954ca4cf',
+);
+const INTRO_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'f88ffddb-1b3c-480e-8ed1-08162c3b3024',
+);
+
+const PERSON = testTypeId('person');
+const CLOSENESS = testVariableId('closeness');
 
 const stateWith = (protocol: CurrentProtocol) => {
   const store = configureStore({
@@ -31,16 +51,22 @@ const protocolIn = (
   assetManifest: {},
   codebook: {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {
-          closeness: {
+          [CLOSENESS]: {
             name: 'closeness',
             type: 'categorical',
             component: 'CheckboxGroup',
-            options: [{ value: 'close', label: { en: 'Close' } }],
+            options: [
+              {
+                id: testOptionId(CLOSENESS, 'close'),
+                value: 'close',
+                label: { en: 'Close' },
+              },
+            ],
           },
         },
       },
@@ -50,11 +76,10 @@ const protocolIn = (
   },
   stages: [
     {
-      id: 'welcome',
+      id: WELCOME_STAGE_ID,
       type: 'Information',
       label: { en: 'Welcome', fr: 'Bienvenue', de: 'Willkommen' },
-      title: { en: 'Hello', fr: 'Bonjour' },
-      items: [],
+      content: { en: '# Hello', fr: '# Bonjour' },
     },
   ],
 });
@@ -105,8 +130,8 @@ describe('getTranslationGroups()', () => {
     ]);
     expect(groups.slice(0, -1)).toEqual([
       {
-        key: 'stage:welcome',
-        place: { kind: 'stage', stageId: 'welcome' },
+        key: `stage:${WELCOME_STAGE_ID}`,
+        place: { kind: 'stage', stageId: WELCOME_STAGE_ID },
         rows: [
           {
             path: ['stages', 0, 'label'],
@@ -118,32 +143,35 @@ describe('getTranslationGroups()', () => {
             schema: expect.anything(),
           },
           {
-            path: ['stages', 0, 'title'],
-            field: ['title'],
-            format: 'plain',
-            lines: 'single',
-            value: { en: 'Hello', fr: 'Bonjour' },
+            path: ['stages', 0, 'content'],
+            field: ['content'],
+            format: 'markdown',
+            lines: 'multiple',
+            assetBlocks: true,
+            // Every text that can show values offers them.
+            dynamicValues: 'stageText',
+            value: { en: '# Hello', fr: '# Bonjour' },
             // The declaration of the field it is in.
             schema: expect.anything(),
           },
         ],
       },
       {
-        key: 'node:person',
-        place: { kind: 'codebook', entity: 'node', entityType: 'person' },
+        key: `node:${PERSON}`,
+        place: { kind: 'codebook', entity: 'node', entityType: PERSON },
         rows: [
           {
             path: [
               'codebook',
               'node',
-              'person',
+              PERSON,
               'variables',
-              'closeness',
+              CLOSENESS,
               'options',
               0,
               'label',
             ],
-            field: ['variables', 'closeness', 'options', 0, 'label'],
+            field: ['variables', CLOSENESS, 'options', 0, 'label'],
             format: 'markdown',
             lines: 'single',
             value: { en: 'Close' },
@@ -162,33 +190,92 @@ describe('getTranslationGroups()', () => {
       stages: [
         ...protocol.stages,
         {
-          id: 'intro',
+          id: INTRO_STAGE_ID,
           type: 'Information',
           label: { en: 'Intro', fr: 'Intro', de: 'Intro' },
-          title: { en: 'About', fr: 'À propos', de: 'Über' },
-          items: [
-            {
-              id: 'text',
-              type: 'text',
-              content: { en: 'Name **people**', fr: 'Nommez' },
-            },
-          ],
+          content: {
+            en: '# About\n\nName **people**',
+            fr: '# À propos\n\nNommez',
+            de: '# Über',
+          },
         },
       ],
     };
 
     const content = getTranslationGroups(stateWith(withText))
-      .find(({ key }) => key === 'stage:intro')
-      ?.rows.find(({ field }) => field.join('.') === 'items.0.content');
+      .find(({ key }) => key === `stage:${INTRO_STAGE_ID}`)
+      ?.rows.find(({ field }) => field.join('.') === 'content');
 
     expect(content).toEqual({
-      path: ['stages', 1, 'items', 0, 'content'],
-      field: ['items', 0, 'content'],
+      path: ['stages', 1, 'content'],
+      field: ['content'],
       format: 'markdown',
       lines: 'multiple',
-      value: { en: 'Name **people**', fr: 'Nommez' },
+      // The one text of an Information stage can show files as blocks.
+      assetBlocks: true,
+      dynamicValues: 'stageText',
+      value: {
+        en: '# About\n\nName **people**',
+        fr: '# À propos\n\nNommez',
+        de: '# Über',
+      },
       // The declaration of the field it is in.
       schema: expect.anything(),
+    });
+  });
+
+  /**
+   * A text that can show values offers them to its translators whether or not
+   * any text of its stage shows one yet: a translation may be the first.
+   */
+  describe('the texts of a stage that can show values', () => {
+    const AGE = testVariableId('age');
+    const withForm = (prompt: string): CurrentProtocol => {
+      const protocol = trilingual();
+      return {
+        ...protocol,
+        codebook: {
+          ...protocol.codebook,
+          ego: { variables: { [AGE]: { name: 'age', type: 'number' } } },
+        },
+        stages: [
+          {
+            id: INTRO_STAGE_ID,
+            type: 'EgoForm',
+            label: { en: 'About you' },
+            introductionPanel: {
+              title: { en: 'About you' },
+              text: { en: 'A few questions.' },
+            },
+            form: {
+              fields: [
+                {
+                  id: testId('field/age'),
+                  variable: asEntityAttributeReference(AGE),
+                  prompt: { en: prompt },
+                  hint: { en: 'In whole years.' },
+                },
+              ],
+            },
+          },
+        ],
+      };
+    };
+    const hintRow = (protocol: CurrentProtocol) =>
+      getTranslationGroups(stateWith(protocol))
+        .find(({ key }) => key === `stage:${INTRO_STAGE_ID}`)
+        ?.rows.find(({ field }) => field.at(-1) === 'hint');
+
+    it('offers values in a text that names none, when another text of its stage names one', () => {
+      expect(hintRow(withForm('How old are you on {now}?'))).toMatchObject({
+        dynamicValues: 'formField',
+      });
+    });
+
+    it('offers values where no text of its stage names one', () => {
+      expect(hintRow(withForm('How old are you?'))).toMatchObject({
+        dynamicValues: 'formField',
+      });
     });
   });
 });

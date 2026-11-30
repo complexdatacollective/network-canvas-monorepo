@@ -80,7 +80,6 @@ export default function MobileSidebarDialog({
                   <IconButton
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     aria-label={t('closeDocumentationMenu')}
                     icon={<CloseMenu aria-hidden className="size-4 shrink-0" />}
                   />

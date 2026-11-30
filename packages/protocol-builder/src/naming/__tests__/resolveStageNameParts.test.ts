@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { testTypeId } from '../../testing/testId.ts';
 import {
   resolveStageQualifier,
   resolveStageSubjectName,
 } from '../resolveStageNameParts.ts';
 import { stageNameLanguageOf } from '../stageNameLanguage.ts';
+
+const PERSON = testTypeId('person');
+const FRIENDSHIP = testTypeId('friendship');
+const GHOST = testTypeId('ghost');
 
 const languageOf = (defaultLocale: string) => {
   const language = stageNameLanguageOf({
@@ -18,8 +23,8 @@ const languageOf = (defaultLocale: string) => {
 const english = languageOf('en');
 
 const nameByType: Record<string, string> = {
-  person: 'Person',
-  friendship: 'Friendship',
+  [PERSON]: 'Person',
+  [FRIENDSHIP]: 'Friendship',
 };
 const resolveEntityName = (_entity: 'node' | 'edge', type: string) =>
   nameByType[type] ?? null;
@@ -28,7 +33,7 @@ describe('resolveStageSubjectName', () => {
   it('resolves a node subject', () => {
     expect(
       resolveStageSubjectName(
-        { entity: 'node', type: 'person' },
+        { entity: 'node', type: PERSON },
         resolveEntityName,
       ),
     ).toBe('Person');
@@ -36,7 +41,7 @@ describe('resolveStageSubjectName', () => {
   it('resolves an edge subject', () => {
     expect(
       resolveStageSubjectName(
-        { entity: 'edge', type: 'friendship' },
+        { entity: 'edge', type: FRIENDSHIP },
         resolveEntityName,
       ),
     ).toBe('Friendship');
@@ -48,7 +53,7 @@ describe('resolveStageSubjectName', () => {
     expect(resolveStageSubjectName(undefined, resolveEntityName)).toBeNull();
     expect(
       resolveStageSubjectName(
-        { entity: 'node', type: 'ghost' },
+        { entity: 'node', type: GHOST },
         resolveEntityName,
       ),
     ).toBeNull();
@@ -109,22 +114,19 @@ describe('resolveStageQualifier', () => {
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [{ id: 'i1', type: 'asset', content: 'a1' }],
+          shownAssets: ['a1'],
         },
         r,
         english,
       )?.full,
     ).toBe('with Video');
     // Media types are emitted in a canonical order (Image, Video, Audio), so
-    // the same assets produce the same name regardless of item order.
+    // the same assets produce the same name regardless of the order the page shows them in.
     expect(
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [
-            { id: 'i1', type: 'asset', content: 'a1' },
-            { id: 'i2', type: 'asset', content: 'a2' },
-          ],
+          shownAssets: ['a1', 'a2'],
         },
         r,
         english,
@@ -134,10 +136,7 @@ describe('resolveStageQualifier', () => {
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [
-            { id: 'i2', type: 'asset', content: 'a2' },
-            { id: 'i1', type: 'asset', content: 'a1' },
-          ],
+          shownAssets: ['a2', 'a1'],
         },
         r,
         english,
@@ -147,7 +146,7 @@ describe('resolveStageQualifier', () => {
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [{ id: 'i1', type: 'text', content: { en: 'hello' } }],
+          shownAssets: [],
         },
         r,
         english,
@@ -193,11 +192,7 @@ describe('a qualifier follows the language it is in', () => {
     return resolveStageQualifier(
       {
         type: 'Information',
-        items: [
-          { id: 'i1', type: 'asset', content: 'a1' },
-          { id: 'i2', type: 'asset', content: 'a2' },
-          { id: 'i3', type: 'asset', content: 'a3' },
-        ],
+        shownAssets: ['a1', 'a2', 'a3'],
       },
       { resolveAssetType: (id: string) => types[id] ?? null },
       languageOf(locale),

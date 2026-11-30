@@ -7,6 +7,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { Button } from '../../Button';
+import { springs } from '../../motion';
 import OptionLabel from '../../OptionLabel';
 import {
   type PresentationalText,
@@ -24,6 +25,7 @@ import {
 import { headingVariants } from '../../typography/Heading';
 import { cva, cx } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
 export const messages = defineMessages({
@@ -125,12 +127,6 @@ const booleanIndicatorVariants = cva({
   ],
 });
 
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.3,
-  bounce: 0.15,
-};
-
 type BooleanFieldProps = CreateFormFieldProps<
   boolean,
   'fieldset',
@@ -167,11 +163,7 @@ function BooleanIndicator({
           r="10"
           initial={false}
           animate={{ scale: isSelected ? 1 : 0 }}
-          transition={{
-            type: 'spring',
-            bounce: 0.3,
-            duration: isSelected ? 0.3 : 0.15,
-          }}
+          transition={springs.press}
         />
       </svg>
     </span>
@@ -197,13 +189,17 @@ export default function BooleanField(props: BooleanFieldProps) {
   } = props;
 
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { onOptionToggle } = useFormFeedback();
 
+  // The person's own choice. Choosing the answer already chosen changes
+  // nothing, so it is not reported as a choice.
   const handleSelect = useCallback(
     (optionValue: boolean) => {
       if (readOnly || !onChange) return;
       onChange(optionValue);
+      if (optionValue !== value) onOptionToggle(true);
     },
-    [onChange, readOnly],
+    [onChange, onOptionToggle, readOnly, value],
   );
 
   const handleKeyDown = useCallback(
@@ -320,7 +316,7 @@ export default function BooleanField(props: BooleanFieldProps) {
               whileTap={
                 optionDisabled || readOnly ? undefined : { scale: 0.98 }
               }
-              transition={selectionSpring}
+              transition={springs.press}
             >
               <BooleanIndicator
                 isSelected={isSelected}
@@ -359,7 +355,10 @@ export default function BooleanField(props: BooleanFieldProps) {
         <Button
           variant="link"
           size="sm"
-          onClick={() => onChange?.(undefined)}
+          onClick={() => {
+            onChange?.(undefined);
+            onOptionToggle(false);
+          }}
           disabled={Boolean(disabled) || Boolean(readOnly)}
         >
           {intl.formatMessage(messages.resetAnswer)}

@@ -16,11 +16,11 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   REVIEW_PROVIDER_NAMES,
   type ReviewErrorCode,
 } from '@codaco/protocol-review-worker/contract';
+import { useLanguageName } from '~/components/Localization/useLanguageName';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   cancelReview,
@@ -130,6 +130,13 @@ const messages = defineMessages({
       'The results of your review are shown below in order of importance.',
     description:
       'Line under the Protocol review heading, above the list of problems the review found.',
+  },
+  defaultLanguageOnly: {
+    id: 'architect.protocolReview.popover.defaultLanguageOnly',
+    defaultMessage:
+      'Fixes change the {language} text only. After a fix, check your other translations on the <page>Languages</page> page.',
+    description:
+      'Small note above the list of problems an automated review found, shown only when the protocol has more than one language. {language} is the name of the protocol’s default language, the only one a suggested fix rewords. The tag around "Languages" makes it a link to the page of that name, where translations are edited; keep the tag around that word, which must match the name of the page.',
   },
   noProblems: {
     id: 'architect.protocolReview.popover.noProblems',
@@ -342,6 +349,12 @@ const failureNotices: Record<ReviewErrorCode, NoticeKind> = {
   invalid_request: 'unavailable',
 };
 
+const languagesLink = (onFollow: () => void) => (chunks: ReactNode[]) => (
+  <ProtocolPlaceLink href="/protocol/localization" onFollow={onFollow}>
+    {chunks}
+  </ProtocolPlaceLink>
+);
+
 const noticeOf = (
   online: boolean,
   run: ReviewRun,
@@ -441,6 +454,7 @@ const ReviewPopoverContent = ({
   const progress = useAppSelector(getProtocolReviewProgress);
   const phase = useAppSelector(getProtocolReviewPhase);
   const protocol = useAppSelector(getProtocol);
+  const languageName = useLanguageName();
   const {
     now,
     online,
@@ -455,20 +469,15 @@ const ReviewPopoverContent = ({
   const captionId = useId();
 
   const [view, setView] = useState<PanelView>({ kind: 'list' });
-  // Whether the view has changed since the panel opened: the first view
-  // arrives with the panel, and only a later one slides in.
-  const [switched, setSwitched] = useState(false);
   // The problem last shown, whose row takes focus when the list comes back.
   const returnTo = useRef<string | null>(null);
   const [dismissRefused, setDismissRefused] = useState(false);
 
   const openFinding = (findingId: string) => {
-    setSwitched(true);
     setView({ kind: 'problem', findingId });
   };
   const showList = () => {
     if (view.kind === 'problem') returnTo.current = view.findingId;
-    setSwitched(true);
     setView({ kind: 'list' });
   };
 
@@ -722,6 +731,18 @@ const ReviewPopoverContent = ({
     </div>
   ) : (
     <>
+      {protocol && protocol.localization.locales.length > 1 && (
+        <div className="px-6 pb-4">
+          <Paragraph intent="smallText" margin="none">
+            {intl.formatMessage(messages.defaultLanguageOnly, {
+              language: languageName(
+                summary.defaultLocale ?? protocol.localization.defaultLocale,
+              ),
+              page: languagesLink(onClose),
+            })}
+          </Paragraph>
+        </div>
+      )}
       {(counts.mine > 0 || filter === 'mine') && (
         <div className="px-6 pb-4">
           <SegmentedSwitcher
@@ -777,16 +798,10 @@ const ReviewPopoverContent = ({
   // editor, whose toolbar needs more room than the list does.
   const frame =
     'flex max-h-[min(54rem,calc(var(--available-height,100dvh)-0.5rem))] w-[min(32rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[inherit] has-[[data-wide-editor]]:w-[min(48rem,calc(100vw-2rem))]';
-  // A view that replaces another arrives with a short fade and rise. The
-  // spring utility transitions every property, so only these two keep it:
-  // the width, which changes while an editor is open, must not spring.
-  const arriving =
-    switched &&
-    'spring-short motion-safe:[transition-property:opacity,translate]! motion-reduce:transition-none starting:translate-y-2 starting:opacity-0';
 
   if (shown) {
     return (
-      <div key={shown.id} className={cx(frame, arriving)}>
+      <div key={shown.id} className={frame}>
         <ReviewProblemView
           finding={shown}
           index={shownIndex}
@@ -801,7 +816,7 @@ const ReviewPopoverContent = ({
   }
 
   return (
-    <div key="list" className={cx(frame, arriving)}>
+    <div key="list" className={frame}>
       <div className="flex items-start gap-4 px-6 pt-6 pb-4">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PopoverTitle

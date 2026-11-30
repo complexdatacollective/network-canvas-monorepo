@@ -211,6 +211,43 @@ describe('RichTextEditorField', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  // The interview draws only whole web, email and telephone addresses as
+  // links (see `linkAddress`); the field refuses any other, with the
+  // browser's message, rather than closing with no link made.
+  it.each(['ftp://files.example.org', 'https:example.org'])(
+    'refuses %j as a link address, and says so',
+    async (address) => {
+      const onChange = vi.fn();
+      const user = withSafeTypingIntoRichText(userEvent.setup());
+      render(
+        <RichTextEditorField
+          id="bio"
+          name="bio"
+          aria-describedby="bio-hint"
+          aria-label="Biography"
+          changeMode="input"
+          toolbarOptions={{ links: true }}
+          value={documentWithText}
+          onChange={onChange}
+        />,
+      );
+      await screen.findByRole('textbox', { name: 'Biography' });
+
+      await user.click(screen.getByRole('button', { name: 'Add link' }));
+      const url = await screen.findByLabelText('Link URL');
+      await user.type(url, address);
+      await user.click(screen.getByRole('button', { name: 'Apply link' }));
+
+      expect(screen.getByLabelText('Link URL')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      const description = url.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(description)?.textContent).not.toBe('');
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
   /**
    * A button unavailable because of where the caret is says so the way the
    * ARIA toolbar pattern asks: still focusable, marked `aria-disabled`. Only a
@@ -466,7 +503,12 @@ describe('RichTextEditorField', () => {
 
     const editor = await screen.findByRole('textbox', { name: 'Explanation' });
     await userEvent.click(editor);
-    await userEvent.click(screen.getByRole('button', { name: 'Heading 1' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Text style:\s*Paragraph$/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Heading 1' }),
+    );
 
     const heading = {
       type: 'heading',
@@ -543,6 +585,7 @@ describe('RichTextEditorField', () => {
         aria-label="Biography"
         value={documentWithText}
         onChange={() => undefined}
+        emojiMenu={false}
         toolbarOptions={{
           bold: false,
           italic: false,
@@ -557,8 +600,8 @@ describe('RichTextEditorField', () => {
 
     await screen.findByRole('textbox', { name: 'Biography' });
     // The link control renders at toolbar level; with both formatting
-    // toggles disabled there is no toggle set left to group, so an empty
-    // `group` element must not be mounted around nothing.
+    // toggles disabled there is no toggle set left to group, and a group of
+    // one control (the link button alone in "Insert") is not mounted either.
     expect(
       screen.getByRole('button', { name: 'Add link' }),
     ).toBeInTheDocument();
@@ -989,7 +1032,7 @@ describe('versions folded to a pill', () => {
     );
     const toolbar = within(screen.getByRole('toolbar'));
     const blockControls = () => [
-      toolbar.getByRole('button', { name: 'Heading 1' }),
+      toolbar.getByRole('button', { name: /^Text style:/ }),
       toolbar.getByRole('button', { name: 'Bullet list' }),
       toolbar.getByRole('button', { name: 'Thematic break' }),
     ];
@@ -2878,7 +2921,7 @@ describe('a single-line RichTextEditorField', () => {
     await field.editor();
 
     expect(
-      screen.queryByRole('button', { name: 'Heading 1' }),
+      screen.queryByRole('button', { name: /^Text style:/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Bullet list' }),
@@ -3031,6 +3074,75 @@ describe('a RichTextEditorField with tokens', () => {
     expect(
       await screen.findByRole('option', { name: /Name/ }),
     ).toBeInTheDocument();
+  });
+
+  it('marks a menu item the text requires and lacks, and its menu button', async () => {
+    const places: unknown[] = [];
+    const field = renderWithTokens({
+      value: lineOf({ type: 'text', text: 'Add ' }),
+      insertMenu: {
+        label: 'Insert a value',
+        items: [
+          {
+            id: 'name',
+            label: 'Name',
+            description: 'A person',
+            content: { type: 'token', attrs: { id: 'name' } },
+            required: (place) => {
+              places.push(place);
+              return true;
+            },
+          },
+          {
+            id: 'number',
+            label: 'Number',
+            content: { type: 'token', attrs: { id: '#' } },
+            required: () => false,
+          },
+        ],
+      },
+    });
+    await field.editor();
+
+    const button = screen.getByRole('button', { name: 'Insert a value' });
+    expect(button).toHaveAttribute('data-missing', 'true');
+    expect(button).toHaveAccessibleDescription(
+      'Something this text requires is not in it yet',
+    );
+    // The field's own line is in no version.
+    expect(places.at(-1)).toEqual([]);
+    await field.user.click(button);
+
+    const name = await screen.findByRole('option', {
+      name: 'Name, A person, Required in this text',
+    });
+    expect(name).toHaveAttribute('data-required', 'true');
+    expect(name.querySelector('[data-required-marker]')).toHaveTextContent(
+      'Required in this text',
+    );
+    const number = screen.getByRole('option', { name: 'Number' });
+    expect(number).not.toHaveAttribute('data-required');
+    expect(number.querySelector('[data-required-marker]')).toBeNull();
+  });
+
+  it('leaves the menu button unmarked while nothing required is missing', async () => {
+    renderWithTokens({
+      insertMenu: {
+        label: 'Insert a value',
+        items: [
+          {
+            id: 'name',
+            label: 'Name',
+            content: { type: 'token', attrs: { id: 'name' } },
+            required: () => false,
+          },
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByRole('button', { name: 'Insert a value' }),
+    ).not.toHaveAttribute('data-missing');
   });
 
   it('says which required tokens the text does not include yet', async () => {

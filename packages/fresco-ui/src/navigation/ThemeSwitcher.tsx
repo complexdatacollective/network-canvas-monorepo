@@ -72,7 +72,6 @@ export default function ThemeSwitcher({
               icon={<SelectedIcon aria-hidden />}
               size="lg"
               variant="text"
-              color="dynamic"
               className={`text-text border-transparent ${THEME_ICON_STROKE_CLASS}`}
             />
           ) : (
@@ -81,7 +80,6 @@ export default function ThemeSwitcher({
               icon={<SelectedIcon aria-hidden />}
               size="sm"
               variant="text"
-              color="dynamic"
               className={`text-text justify-start border-transparent ${THEME_ICON_STROKE_CLASS}`}
             />
           )

@@ -4,6 +4,7 @@ import { Cause, Effect, Exit, Redacted, Stream } from 'effect';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { type ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { createVariableId } from '@codaco/protocol-validation';
 
 import { type Studio } from '../app.ts';
 import { TenantScope } from '../db/tenant.ts';
@@ -58,8 +59,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         document: Redacted.make({
           type: 'Information',
           label: inEnglish('Watched write'),
-          title: inEnglish('Watched write'),
-          items: [],
+          content: inEnglish('# Watched write'),
         }),
       }),
     );
@@ -216,8 +216,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         document: Redacted.make({
           type: 'Information',
           label: inEnglish('Past the bound'),
-          title: inEnglish('Past the bound'),
-          items: [],
+          content: inEnglish('# Past the bound'),
         }),
       }),
     );
@@ -326,8 +325,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
             document: Redacted.make({
               type: 'Information',
               label: inEnglish('Created as the tab closed'),
-              title: inEnglish('Created as the tab closed'),
-              items: [],
+              content: inEnglish('# Created as the tab closed'),
             }),
           }),
         );
@@ -431,7 +429,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       events: events.layer,
     });
     const codebookSection = sid(`codebook:node:${reference.typeId}`);
-    const variableId = `interrupted_${randomUUID().replaceAll('-', '')}`;
+    const variableId = createVariableId();
     try {
       const held = await other.call(
         callerOf(ADA),
@@ -452,7 +450,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
                 unknown
               >),
               [variableId]: {
-                name: variableId,
+                name: `interrupted_${variableId.replaceAll('-', '')}`,
                 type: 'text',
               },
             },

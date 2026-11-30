@@ -3,6 +3,7 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { AnimatePresence, motion } from 'motion/react';
 
+import { springs } from '../../motion';
 import OptionLabel, { optionLabelText } from '../../OptionLabel';
 import {
   type PresentationalText,
@@ -18,6 +19,7 @@ import {
 } from '../../styles/controlVariants';
 import { cva, cx, type VariantProps } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 import { omitWidgetOnlyAria } from '../utils/omitWidgetOnlyAria';
 
@@ -111,13 +113,6 @@ const fillIndicatorVariants = cva({
   },
 });
 
-// Spring animation config for selection
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.4,
-  bounce: 0.25,
-};
-
 type ToggleButtonOption = {
   value: string | number;
   label: PresentationalText;
@@ -156,6 +151,8 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
     ...fieldsetProps
   } = props;
 
+  const { onOptionToggle } = useFormFeedback();
+
   const handleToggleOption = (optionValue: string | number) => {
     if (readOnly) return;
     if (onChange) {
@@ -165,6 +162,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
         ? currentValues.filter((v) => v !== optionValue)
         : [...currentValues, optionValue];
       onChange(newValues);
+      onOptionToggle(!isSelected);
     }
   };
 
@@ -228,7 +226,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
                 whileTap={
                   isOptionDisabled || readOnly ? undefined : { scale: 0.95 }
                 }
-                transition={selectionSpring}
+                transition={springs.press}
               />
             }
           >
@@ -240,7 +238,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
-                  transition={selectionSpring}
+                  transition={springs.press}
                 />
               )}
             </AnimatePresence>

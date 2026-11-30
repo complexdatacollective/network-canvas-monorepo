@@ -96,6 +96,7 @@ export default defineConfig({
             '@codaco/fresco-ui > @codaco/app-i18n > react-intl/server',
             '@base-ui/react',
             '@base-ui/react/accordion',
+            '@base-ui/react/autocomplete',
             '@base-ui/react/checkbox',
             // Reached through `Dialog`, which reads the enclosing heading level
             // a `Section` inside it counts down from — so every dialog these
@@ -118,6 +119,17 @@ export default defineConfig({
             '@codaco/art > blobs/v2/animate',
             '@codaco/fresco-ui > @faker-js/faker',
             '@codaco/fresco-ui > @radix-ui/react-slot',
+            '@codaco/fresco-ui > @tiptap/core',
+            '@codaco/fresco-ui > @tiptap/extension-bullet-list',
+            '@codaco/fresco-ui > @tiptap/extension-heading',
+            '@codaco/fresco-ui > @tiptap/extension-ordered-list',
+            '@codaco/fresco-ui > @tiptap/extension-paragraph',
+            '@codaco/fresco-ui > @tiptap/extension-placeholder',
+            '@codaco/fresco-ui > @tiptap/pm/model',
+            '@codaco/fresco-ui > @tiptap/pm/state',
+            '@codaco/fresco-ui > @tiptap/pm/view',
+            '@codaco/fresco-ui > @tiptap/react',
+            '@codaco/fresco-ui > @tiptap/starter-kit',
             '@codaco/fresco-ui > clsx',
             '@codaco/fresco-ui > comlink',
             '@codaco/fresco-ui > cva',
@@ -129,10 +141,7 @@ export default defineConfig({
             '@codaco/fresco-ui > nanoid',
             '@codaco/fresco-ui > react-best-merge-refs',
             '@codaco/fresco-ui > react-markdown',
-            '@codaco/fresco-ui > rehype-raw',
-            '@codaco/fresco-ui > rehype-sanitize',
             '@codaco/fresco-ui > gemoji',
-            '@codaco/fresco-ui > remark-gemoji',
             '@codaco/fresco-ui > remark-gfm',
             '@codaco/fresco-ui > saxes',
             '@codaco/fresco-ui > tailwind-merge',
@@ -155,6 +164,16 @@ export default defineConfig({
             '@codaco/interview > react-redux',
             '@codaco/interview > redux-logger',
             '@codaco/protocol-validation > csvtojson',
+            // The markdown parser every reader of stored text uses
+            // (`markdownTree`), and what the migration from schema 8 reads
+            // legacy text with (`legacyMarkdownAsStandard`).
+            '@codaco/protocol-validation > decode-named-character-reference',
+            '@codaco/protocol-validation > gemoji',
+            '@codaco/protocol-validation > mdast-util-from-markdown',
+            '@codaco/protocol-validation > mdast-util-gfm-autolink-literal',
+            '@codaco/protocol-validation > mdast-util-to-markdown',
+            '@codaco/protocol-validation > micromark-extension-gfm-autolink-literal',
+            '@codaco/protocol-validation > micromark-util-decode-numeric-character-reference',
             'chromatic/isChromatic',
             'jszip',
             // Reached through @codaco/interview: OnlineStatusProvider imports

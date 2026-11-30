@@ -286,6 +286,18 @@ Network Canvas uses a protocol-based system where:
 3. The `@codaco/interview` runtime executes them in Interviewer or another host.
 4. Completed interview data can be transformed by `@codaco/network-exporters`.
 
+### Schema versions and migration
+
+- **Studio supports only the current schema version**, including while that
+  version is unreleased. It does not migrate protocols or interview data. See
+  "Schema versions" in `apps/studio/README.md`.
+- **Stored interviews are never rewritten by a protocol migration**, in any
+  app. Fresco and Interviewer do not upgrade stored protocols either.
+- **A protocol migration need not be deterministic.** Migrating one file twice
+  may give different results (for example different object ids).
+- **Data in an unreleased schema version is development data.** Change an
+  unreleased schema in place, with no handling for existing documents.
+
 ## Development Guidelines
 
 Before adding code for any feature, fix, or refactor, search for the existing package, module, helper, component, or pattern. Prefer reuse, composition, or a focused extension over a parallel implementation. If nothing fits, state what you checked and why the new code belongs in its chosen package.
@@ -297,6 +309,28 @@ a locale catalog, website or documentation messages, localized content, or a
 protocol's localization — invoke the `verifying-translations` skill before
 committing it.** Every translation must pass adversarial reverse translation
 before it is accepted; stamping a catalog is not verification.
+
+**Before writing or editing English text that a person will read —
+documentation, website content, interface copy and messages, release notes, or
+a README, in any app, package or website — invoke the
+`writing-user-facing-text` skill.** Its rules always apply:
+
+- Keep the words that standard written English uses, in the usual order and an
+  ordinary tense. Write "Problems reported by Architect" (or "Problems that
+  Architect reports"), not "Problems Architect reports".
+- Use the standard term and never coin a phrase. Write "Wording for singular or
+  plural numbers", not "Wording that agrees with a number".
+- Say the concrete thing. Write "during the interview", not "in the
+  interview's own wording".
+- Call a string that can be translated a "translatable string" or a "localized
+  string". Never call it "a text", and do not use "text" as its name.
+- Do not use "holds" for "contains". Write "the protocol contains the wording",
+  not "the protocol holds the wording".
+
+**If a skill that this file names is not in your skill list, read
+`.agents/skills/<name>/SKILL.md` directly and follow it. Never skip it.** A
+worktree session lists skills from the main checkout, which can be older than
+the worktree.
 
 ### Code Standards
 

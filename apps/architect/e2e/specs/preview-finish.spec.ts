@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
+  createProtocolObjectId,
   CurrentProtocolSchema,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
@@ -40,33 +41,21 @@ function twoScreenProtocol(): CurrentProtocol {
       assetManifest: {},
       stages: [
         {
-          id: 'welcome',
+          id: createProtocolObjectId(),
           type: 'Information',
           label: { en: STAGE_LABEL },
-          title: { en: 'Welcome' },
-          items: [
-            {
-              id: 'welcome-text',
-              type: 'text',
-              content: { en: 'Thank you for taking part.' },
-            },
-          ],
+          content: { en: '# Welcome\n\nThank you for taking part.' },
         },
         {
-          id: 'closing',
+          id: createProtocolObjectId(),
           type: 'Information',
           label: { en: 'Closing' },
-          title: { en: 'Closing' },
-          items: [
-            {
-              id: 'closing-text',
-              type: 'text',
-              content: { en: 'That is everything we wanted to ask.' },
-            },
-          ],
+          content: {
+            en: '# Closing\n\nThat is everything we wanted to ask.',
+          },
         },
         {
-          id: 'finish',
+          id: createProtocolObjectId(),
           type: 'FinishSession',
           label: { en: 'Finish' },
           mode: 'confirmation',

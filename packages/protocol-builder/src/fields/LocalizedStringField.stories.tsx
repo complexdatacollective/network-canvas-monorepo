@@ -17,21 +17,18 @@ import { markdownTextShapeAt } from '../localization/textShape.ts';
 import { chooseEditingLanguage } from '../testing/chooseEditingLanguage.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import {
   LocalizedInputField,
   LocalizedRichTextField,
 } from './LocalizedStringField.tsx';
 
-/** The heading an information page shows, and the text of its first block. */
-const TITLE_FIELD = 'title';
-const TITLE_LABEL = 'Page heading';
-const BODY_FIELD = 'items[0].content';
-const BODY_LABEL = 'Text';
-const BODY_SHAPE = markdownTextShapeAt(informationStage, [
-  'items',
-  0,
-  'content',
-]);
+/** The name of an information page's stage, a line of text, and the page's text. */
+const TITLE_FIELD = 'label';
+const TITLE_LABEL = 'Name of the page';
+const BODY_FIELD = 'content';
+const BODY_LABEL = 'Page content';
+const BODY_SHAPE = markdownTextShapeAt(informationStage, ['content']);
 
 const SETTINGS = sectionId({ kind: 'settings' });
 
@@ -54,7 +51,6 @@ const page = (
     />
     <Field<typeof LocalizedRichTextField>
       name={BODY_FIELD}
-      nameMode="path"
       component={LocalizedRichTextField}
       shape={BODY_SHAPE}
       label={BODY_LABEL}
@@ -71,12 +67,12 @@ const meta = {
     docs: {
       description: {
         component:
-          'Every piece of text a participant reads is written in each of the protocol’s languages. A field shows one language at a time — the editing language, which every field on the page shares — and a menu beside it switches between them and marks the languages the text is still missing. A missing translation is never an error: participants using that language see the text in another one, and the note under the field says which. Each translation is typed in its own language and direction, and emptying one removes it.',
+          'Every piece of text that a participant reads is written in each of the protocol’s languages. A field shows one language at a time — the editing language, which every field on the page shares — and a menu beside it switches between them and marks the languages the text is still missing. A missing translation is never an error: participants using that language see the text in another one, and the note under the field says which. Each translation is typed in its own language and direction, and emptying one removes it.',
       },
     },
   },
   args: {
-    stageId: 'information-1',
+    stageId: fixtureStageId('information-1'),
     sectionTitle: 'What the participant is told',
     children: page,
   },
@@ -124,7 +120,7 @@ export const SeveralLanguages: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('"title":{"en-US":"Welcome","fr":"Bienvenue"}');
+      ).toHaveTextContent('"label":{"en-US":"Information","fr":"Bienvenue"}');
     });
   },
 };

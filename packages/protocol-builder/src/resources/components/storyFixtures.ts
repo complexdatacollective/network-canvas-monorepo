@@ -9,6 +9,7 @@ import {
 
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { testTypeId } from '../../testing/testId.ts';
 import type { ResourceKind } from '../types.ts';
 
 /**
@@ -133,6 +134,13 @@ export function skylineImageFile(): File {
   });
 }
 
+/** A roster file an import story drops on a data file control. */
+export function communityRosterFile(): File {
+  return new File([COMMUNITY_ROSTER], 'community.json', {
+    type: 'application/json',
+  });
+}
+
 /** A file no picker in these stories will accept. */
 export function fieldNotesFile(): File {
   return new File(['Ada lives by the river.'], 'field-notes.txt', {
@@ -184,7 +192,7 @@ export type StoryHost = Readonly<{
 const DEFAULT_STAGE: StoryStage = {
   stageId: 'welcome-screen',
   type: 'Information',
-  fields: { label: 'Welcome', title: 'Welcome to the study', items: [] },
+  fields: { label: 'Welcome', content: 'Welcome to the study' },
 };
 
 const REFUSAL = {
@@ -239,7 +247,7 @@ export function createStoryHost(options: StoryHostOptions = {}): StoryHost {
       [sectionId({ kind: 'stageOrder' })]: { stages: [stage.stageId] },
       [stageSection]: { id: stage.stageId, type: stage.type, ...stage.fields },
       [sectionId({ kind: 'assets' })]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: 'person' })]: {
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },

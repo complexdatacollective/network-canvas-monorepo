@@ -133,6 +133,7 @@ export default defineConfig({
             '@codaco/fresco-ui > @tiptap/extension-placeholder',
             '@codaco/fresco-ui > @tiptap/pm/model',
             '@codaco/fresco-ui > @tiptap/pm/state',
+            '@codaco/fresco-ui > @tiptap/pm/view',
             '@codaco/fresco-ui > @tiptap/react',
             '@codaco/fresco-ui > @tiptap/starter-kit',
             '@codaco/fresco-ui > chromatic/isChromatic',
@@ -142,10 +143,7 @@ export default defineConfig({
             '@codaco/fresco-ui > nanoid',
             '@codaco/fresco-ui > react-best-merge-refs',
             '@codaco/fresco-ui > react-markdown',
-            '@codaco/fresco-ui > rehype-raw',
-            '@codaco/fresco-ui > rehype-sanitize',
             '@codaco/fresco-ui > gemoji',
-            '@codaco/fresco-ui > remark-gemoji',
             '@codaco/fresco-ui > remark-gfm',
             '@codaco/fresco-ui > saxes',
             '@codaco/fresco-ui > usehooks-ts',
@@ -158,6 +156,16 @@ export default defineConfig({
             // `readRosterCsv` loads it with a dynamic import, which the
             // scanner never follows.
             '@codaco/protocol-validation > csvtojson',
+            // The markdown parser every reader of stored text uses
+            // (`markdownTree`), and what the migration from schema 8 reads
+            // legacy text with (`legacyMarkdownAsStandard`).
+            '@codaco/protocol-validation > decode-named-character-reference',
+            '@codaco/protocol-validation > gemoji',
+            '@codaco/protocol-validation > mdast-util-from-markdown',
+            '@codaco/protocol-validation > mdast-util-gfm-autolink-literal',
+            '@codaco/protocol-validation > mdast-util-to-markdown',
+            '@codaco/protocol-validation > micromark-extension-gfm-autolink-literal',
+            '@codaco/protocol-validation > micromark-util-decode-numeric-character-reference',
             '@codaco/interview > @use-gesture/react',
             '@codaco/interview > concaveman',
             '@codaco/interview > html-to-image',
