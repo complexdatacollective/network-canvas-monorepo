@@ -1,5 +1,11 @@
 # fresco
 
+## 4.3.4
+
+### Bug fixes
+
+- On a One-to-Many Dyad Census stage, the people in the list can no longer be dragged. Tap a person to connect them, and tap them again to remove the connection. Pressing Enter on a person now does the same as tapping them. Before this fix, one press of Enter connected and then disconnected the person, so it had no effect.
+
 ## 4.3.3
 
 ### Bug fixes
