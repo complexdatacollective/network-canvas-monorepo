@@ -61,13 +61,13 @@ const messages = defineMessages({
  * a plain line for an undirected one, whose edges go neither way.
  */
 const DirectionGlyph = ({
-  directed,
+  isDirected,
   className,
 }: {
-  directed: boolean;
+  isDirected: boolean;
   className?: string;
 }) =>
-  directed ? (
+  isDirected ? (
     <MoveRight
       aria-hidden
       className={cx('size-4 shrink-0 rtl:-scale-x-100', className)}
@@ -118,7 +118,7 @@ export const edgeTypeConnections = (
   connectionsLabel: string;
   connections: ReactNode;
 }> => {
-  const directed = isDirectedEdgeType(codebook, edgeTypeId);
+  const isDirected = isDirectedEdgeType(codebook, edgeTypeId);
   const rules = getEndpointRules(codebook, edgeTypeId) ?? [];
   const nameOf = (typeId: string) => codebook.node?.[typeId]?.name ?? typeId;
   return {
@@ -128,11 +128,11 @@ export const edgeTypeConnections = (
       // baseline instead of the bottom of the icon.
       <span>
         <DirectionGlyph
-          directed={directed}
+          isDirected={isDirected}
           className="me-1.5 inline-block align-[-0.2em]"
         />
         {intl.formatMessage(
-          directed ? messages.directedType : messages.undirectedType,
+          isDirected ? messages.directedType : messages.undirectedType,
         )}
       </span>
     ),
@@ -147,7 +147,7 @@ export const edgeTypeConnections = (
           {rules.map(({ sourceType, targetType }) => (
             <li key={`${sourceType}\u0000${targetType}`}>
               <span className="sr-only">
-                {directed
+                {isDirected
                   ? intl.formatMessage(messages.directedRule, {
                       source: nameOf(sourceType),
                       target: nameOf(targetType),
@@ -163,7 +163,7 @@ export const edgeTypeConnections = (
               >
                 <NodeTypeBadge codebook={codebook} typeId={sourceType} />
                 <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
-                  <DirectionGlyph directed={directed} />
+                  <DirectionGlyph isDirected={isDirected} />
                   <NodeTypeBadge codebook={codebook} typeId={targetType} />
                 </span>
               </span>

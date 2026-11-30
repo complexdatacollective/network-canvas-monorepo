@@ -31,10 +31,6 @@
     "defaultMessage": "No connections are listed, so edges of this type may connect nodes of any types.",
     "description": "Shown in place of the Allowed connections list of the edge type editor when it has no rows. Read by the researcher who designs the protocol."
   },
-  "protocolBuilder.allowedConnections.remove": {
-    "defaultMessage": "Remove connection",
-    "description": "Accessible name of the button that removes one row from the Allowed connections list of the edge type editor. Read by the researcher who designs the protocol."
-  },
   "protocolBuilder.allowedConnections.repeated": {
     "defaultMessage": "{directed, select, true {This connection is already listed.} other {This connection is already listed. For an undirected edge type, the order of the two node types does not matter.}}",
     "description": "Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. Read by the researcher who designs the protocol. directed is true for a directed edge type and false otherwise."

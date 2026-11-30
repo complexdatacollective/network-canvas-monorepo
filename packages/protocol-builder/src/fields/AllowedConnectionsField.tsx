@@ -62,12 +62,6 @@ const messages = defineMessages({
     description:
       'Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol.',
   },
-  remove: {
-    id: 'protocolBuilder.allowedConnections.remove',
-    defaultMessage: 'Remove connection',
-    description:
-      'Accessible name of the button that removes one row from the Allowed connections list of the edge type editor. Read by the researcher who designs the protocol.',
-  },
   none: {
     id: 'protocolBuilder.allowedConnections.none',
     defaultMessage:
@@ -196,7 +190,7 @@ function Connection({
       <IconButton
         ref={deleteTriggerRef}
         icon={<Trash2 />}
-        aria-label={intl.formatMessage(messages.remove)}
+        aria-label="Remove connection"
         color="destructive"
         disabled={locked}
         onClick={onDelete}
