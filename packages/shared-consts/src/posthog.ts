@@ -125,6 +125,7 @@ export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
     const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
       body: JSON.stringify({
         api_key: POSTHOG_API_KEY,
         event,

@@ -179,6 +179,34 @@ describe('ArticleFeedback', () => {
     expect(screen.getByRole('status')).toHaveTextContent(SENT);
   });
 
+  it('marks the buttons unavailable while a send is in flight, and ignores them until it ends', async () => {
+    let finish: () => void = () => {};
+    sendArticleFeedback.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(feedback());
+
+    const yes = screen.getByRole('button', { name: 'Yes' });
+    const no = screen.getByRole('button', { name: 'No' });
+    fireEvent.click(yes);
+
+    expect(yes).toHaveAttribute('aria-disabled', 'true');
+    expect(no).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(no);
+    expect(sent()).toHaveLength(1);
+
+    await act(async () => finish());
+
+    expect(yes).toHaveAttribute('aria-pressed', 'true');
+    expect(no).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(no);
+    await waitFor(() => expect(no).toHaveAttribute('aria-pressed', 'true'));
+    expect(sent()).toHaveLength(2);
+  });
+
   it('says a rating was not sent, and leaves it unselected so it can be pressed again', async () => {
     sendArticleFeedback.mockRejectedValueOnce(new Error('offline'));
     render(feedback());

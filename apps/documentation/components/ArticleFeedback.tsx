@@ -128,6 +128,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
           <div role="group" aria-labelledby={questionId} className="flex gap-2">
             <Button
               size="sm"
+              aria-disabled={sending || undefined}
               aria-pressed={rating === 'yes'}
               icon={<ThumbsUp aria-hidden />}
               onClick={() => rate('yes')}
@@ -136,6 +137,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
             </Button>
             <Button
               size="sm"
+              aria-disabled={sending || undefined}
               aria-pressed={rating === 'no'}
               icon={<ThumbsDown aria-hidden />}
               onClick={() => rate('no')}
@@ -171,6 +173,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
               size="sm"
               color="primary"
               disabled={draft.trim() === ''}
+              aria-disabled={sending || undefined}
               onClick={sendComment}
             >
               {t('send')}
