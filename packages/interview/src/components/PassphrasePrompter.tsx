@@ -1,9 +1,11 @@
 'use client';
 
-import { AnimatePresence, motion, useWillChange } from 'motion/react';
+import { KeyRound } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useId, useState } from 'react';
 
 import { AppMessage } from '@codaco/app-i18n/react';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import {
   Tooltip,
@@ -17,6 +19,7 @@ import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { usePassphrase } from '../interfaces/Anonymisation/usePassphrase';
 import type { NavigationOrientation } from '../Shell';
 import { barItemMotion } from './barMotion';
+import { BAR_OPTION_BUTTON, barOptionIconClassName } from './barStyles';
 import PassphraseOverlay from './PassphraseOverlay';
 
 type PassphrasePrompterProps = {
@@ -42,7 +45,6 @@ export default function PassphrasePrompter({
   const [showTooltip, setShowTooltip] = useState(false);
   const descriptionId = useId();
 
-  const willChange = useWillChange();
   const reduceMotion = usePrefersReducedMotion() ?? false;
 
   const closeOverlay = useCallback(
@@ -59,49 +61,40 @@ export default function PassphrasePrompter({
               over (see `barItemMotion`). */}
           <AnimatePresence mode="popLayout">
             {showPassphrasePrompter && (
-              <TooltipTrigger
-                render={
-                  <motion.button
-                    type="button"
-                    aria-label="Passphrase"
-                    lang="en"
-                    aria-describedby={descriptionId}
-                    key="lock"
-                    {...barItemMotion({
-                      reduceMotion,
-                      entering,
-                      layoutDependency,
-                    })}
-                    className={cx(
-                      'bg-platinum focusable group flex aspect-square cursor-pointer items-center justify-center rounded-full',
-                      // Only the length along the bar is stated, so when the
-                      // bar shrinks that length the ratio keeps the button
-                      // round. Safari can collapse a flex item whose main
-                      // size comes from its ratio, so the ratio only ever
-                      // derives the cross size.
-                      orientation === 'vertical'
-                        ? 'h-[calc(4.8*var(--theme-root-size))]'
-                        : 'w-[calc(4.8*var(--theme-root-size))]',
-                      className,
-                    )}
-                    style={{ willChange }}
-                    onClick={() =>
-                      setOverlay({ show: true, choosing: !passphraseChosen })
-                    }
-                  >
-                    <motion.span className="animate-shake scale-90 text-4xl transition-transform group-hover:scale-100">
-                      {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- Decorative status glyph; the button has a localized accessible name. */}
-                      {'🔑'}
-                    </motion.span>
-                    {/* The tooltip opens only on hover or focus, so screen
-                        readers get the same explanation as the button's
-                        description. */}
-                    <span id={descriptionId} hidden>
-                      <AppMessage message={messages.protectedAnswersLocked} />
-                    </span>
-                  </motion.button>
-                }
-              />
+              <motion.div
+                key="lock"
+                {...barItemMotion({
+                  reduceMotion,
+                  entering,
+                  layoutDependency,
+                })}
+                className={className}
+              >
+                <TooltipTrigger
+                  render={
+                    <IconButton
+                      {...BAR_OPTION_BUTTON}
+                      className={cx(
+                        barOptionIconClassName,
+                        'motion-safe:[&>.lucide]:animate-shake',
+                      )}
+                      icon={<KeyRound />}
+                      aria-label="Passphrase"
+                      lang="en"
+                      aria-describedby={descriptionId}
+                      onClick={() =>
+                        setOverlay({ show: true, choosing: !passphraseChosen })
+                      }
+                    />
+                  }
+                />
+                {/* The tooltip opens only on hover or focus, so screen
+                    readers get the same explanation as the button's
+                    description. */}
+                <span id={descriptionId} hidden>
+                  <AppMessage message={messages.protectedAnswersLocked} />
+                </span>
+              </motion.div>
             )}
           </AnimatePresence>
           {/* A visual echo of the button's description, so assistive
