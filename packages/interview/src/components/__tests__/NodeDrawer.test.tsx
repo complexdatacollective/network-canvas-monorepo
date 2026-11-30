@@ -133,7 +133,6 @@ describe('NodeDrawer', () => {
   it('cannot be collapsed when it is not collapsible, and still names how many people are left', () => {
     renderDrawer({
       collapsible: false,
-      draggable: false,
       selectedNodeId: 'a',
       nodes: ['a', 'b'].map((id) => ({
         [entityPrimaryKeyProperty]: id,
@@ -153,7 +152,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="a" />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" />
       </DndStoreProvider>,
     );
     const tab = screen.getByRole('button', { name: /collapse drawer/i });
@@ -162,7 +161,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="b" />
+        <NodeDrawer nodes={nodes} selectedNodeId="b" />
       </DndStoreProvider>,
     );
 
@@ -177,12 +176,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer
-          nodes={nodes}
-          draggable={false}
-          selectedNodeId="a"
-          selectionKey="prompt-1"
-        />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-1" />
       </DndStoreProvider>,
     );
     const tab = screen.getByRole('button', { name: /collapse drawer/i });
@@ -191,12 +185,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer
-          nodes={nodes}
-          draggable={false}
-          selectedNodeId="a"
-          selectionKey="prompt-2"
-        />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-2" />
       </DndStoreProvider>,
     );
 
@@ -216,7 +205,6 @@ describe('NodeDrawer', () => {
         <DndStoreProvider>
           <NodeDrawer
             nodes={nodes}
-            draggable={false}
             selectedNodeId="a"
             expanded={expanded}
             onExpandedChange={(next) => setExpanded(next)}
@@ -248,7 +236,6 @@ describe('NodeDrawer', () => {
       <DndStoreProvider>
         <NodeDrawer
           nodes={nodes}
-          draggable={false}
           expanded
           onExpandedChange={onExpandedChange}
         />
@@ -273,7 +260,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="a" />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" />
       </DndStoreProvider>,
     );
     const person = screen.getByTestId('drawer-node-c');
@@ -294,7 +281,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="c" />
+        <NodeDrawer nodes={nodes} selectedNodeId="c" />
       </DndStoreProvider>,
     );
 
@@ -309,7 +296,7 @@ describe('NodeDrawer', () => {
     }));
     render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="c" />
+        <NodeDrawer nodes={nodes} selectedNodeId="c" />
       </DndStoreProvider>,
     );
     const person = screen.getByTestId('drawer-node-c');

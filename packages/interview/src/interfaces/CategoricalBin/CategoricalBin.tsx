@@ -658,8 +658,8 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
         )}
         <NodeDrawer
           nodes={uncategorisedNodes}
-          itemType="NODE"
-          draggable={!selectMode}
+          // In select mode the participant taps people instead of dragging them.
+          itemType={selectMode ? undefined : 'NODE'}
           collapsible={!selectMode}
           selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
           onNodeClick={selectMode ? choose : undefined}

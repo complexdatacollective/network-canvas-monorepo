@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Provider } from 'react-redux';
 
 import type { DragMetadata } from '@codaco/fresco-ui/dnd/dnd';
+import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
   entityAttributesProperty,
@@ -165,9 +166,36 @@ const createMockNodes = (
   }));
 };
 
-const meta: Meta<typeof NodeList> = {
+/**
+ * The story controls. A list takes drops only when it is given `onDrop` with
+ * the drag types that it accepts, so `renderNodeList` makes it a drop target
+ * only in a story that sets `accepts`.
+ */
+type NodeListStoryArgs = Pick<
+  ComponentProps<typeof NodeList>,
+  'items' | 'itemType' | 'nodeSize' | 'id' | 'className' | 'onItemClick'
+> & {
+  accepts?: string[];
+  onDrop?: DropCallback;
+};
+
+const renderNodeList = ({ accepts, onDrop, ...props }: NodeListStoryArgs) =>
+  accepts && onDrop ? (
+    <NodeList
+      {...props}
+      accepts={accepts}
+      onDrop={onDrop}
+      announcedName="People"
+    />
+  ) : (
+    <NodeList {...props} />
+  );
+
+// No `component`: Storybook would type it as taking these args, which are
+// not NodeList's own props.
+const meta: Meta<NodeListStoryArgs> = {
   title: 'Components/NodeList',
-  component: NodeList,
+  render: renderNodeList,
   decorators: [ReduxDecorator],
   parameters: {
     layout: 'padded',
@@ -179,7 +207,8 @@ const meta: Meta<typeof NodeList> = {
     },
     itemType: {
       control: 'text',
-      description: 'Type identifier for drag operations',
+      description:
+        'Type identifier for drag operations. The people can be dragged only when it is set.',
     },
     nodeSize: {
       control: 'select',
@@ -188,7 +217,8 @@ const meta: Meta<typeof NodeList> = {
     },
     accepts: {
       control: 'object',
-      description: 'Array of item types this list accepts for drops',
+      description:
+        'Array of item types this list accepts for drops. The list takes drops only when it is set.',
     },
     id: {
       control: 'text',
@@ -210,11 +240,12 @@ const meta: Meta<typeof NodeList> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<NodeListStoryArgs>;
 
 export const Empty: Story = {
   args: {
     items: [],
+    accepts: ['NODE'],
     nodeSize: 'md',
   },
   parameters: {
@@ -379,6 +410,7 @@ function DragBetweenListsExample() {
             id="left-list"
             items={leftItems}
             nodeSize="md"
+            itemType="NODE"
             accepts={['NODE']}
             onDrop={handleDropOnLeft}
             announcedName="Left Node List"
@@ -398,6 +430,7 @@ function DragBetweenListsExample() {
             id="right-list"
             items={rightItems}
             nodeSize="md"
+            itemType="NODE"
             accepts={['NODE']}
             onDrop={handleDropOnRight}
             announcedName="Right Node List"

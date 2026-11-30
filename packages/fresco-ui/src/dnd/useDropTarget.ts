@@ -27,7 +27,12 @@ type DropTargetOptions = {
   id: string; // Required stable ID for the drop target
   accepts: string[];
   acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
-  announcedName: string; // Human-readable name for screen reader announcements
+  /**
+   * Human-readable name for screen reader announcements, and the drop zone's
+   * accessible name. Without it, a keyboard drag announces the target by its
+   * position alone.
+   */
+  announcedName?: string;
   onDrop?: DropCallback;
   /**
    * What a drop here means, for an enclosing `DragFeedbackListener`, passed
@@ -428,7 +433,9 @@ export function useDropTarget(
     return {
       dropProps: {
         'ref': setRef,
-        'aria-label': announcedName,
+        // Absent rather than undefined without a name, so that spreading the
+        // props never removes a label that the element already has.
+        ...(announcedName !== undefined && { 'aria-label': announcedName }),
         'data-zone-id': dropIdRef.current,
         // Only make drop zones focusable when keyboard dragging is active
         'tabIndex': isDragging ? 0 : -1,

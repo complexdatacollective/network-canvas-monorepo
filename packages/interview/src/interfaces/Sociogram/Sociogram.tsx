@@ -386,6 +386,7 @@ const Sociogram = (stageProps: SociogramProps) => {
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
+          itemType="UNPOSITIONED_NODE"
           floating
           dropTarget={drawerDropTarget}
         />

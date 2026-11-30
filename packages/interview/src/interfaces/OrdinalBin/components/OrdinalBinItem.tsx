@@ -309,17 +309,17 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
         nodeSize="sm"
         orientation={isPortrait ? 'horizontal' : 'vertical'}
         className={bodyClasses}
-        announcedName={`Container for the value '${spokenLabel}'`}
         {...(select
           ? {
-              dragAndDrop: false,
               onItemClick: select.onChoose,
               selectedItemId: select.focalNode?.[entityPrimaryKeyProperty],
             }
           : {
+              itemType: 'NODE',
               onDrop: handleDrop,
               dropSound: 'toggle-on' as const,
               accepts: ['NODE'],
+              announcedName: `Container for the value '${spokenLabel}'`,
             })}
       />
     </motion.div>

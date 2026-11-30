@@ -17,6 +17,11 @@ import type { DropSound } from '../sounds/InteractionSounds';
 
 type NodeDrawerProps = {
   nodes: NcNode[];
+  /**
+   * The drag type of the people in the drawer. They can be dragged only when
+   * it is given: without it the drawer is a queue that the participant reads
+   * but does not drag from, as a bin stage in select mode is (#1652).
+   */
   itemType?: string;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
@@ -35,11 +40,6 @@ type NodeDrawerProps = {
     /** The sound of a drop on the drawer, by what it does. */
     dropSound: DropSound;
   };
-  /**
-   * False makes the drawer a queue the participant reads but does not drag
-   * from, as a bin stage in select mode is (#1652).
-   */
-  draggable?: boolean;
   /**
    * False keeps the drawer open whenever it holds people and drops the tab
    * that collapses it, as a bin stage in select mode needs so the person
@@ -70,7 +70,6 @@ export default function NodeDrawer({
   onExpandedChange,
   floating = false,
   dropTarget,
-  draggable = true,
   collapsible = true,
   selectedNodeId,
   onNodeClick,
@@ -312,7 +311,6 @@ export default function NodeDrawer({
                     node={node}
                     itemType={itemType}
                     onLayoutAnimationComplete={handleLayoutAnimationComplete}
-                    draggable={draggable}
                     onClick={onNodeClick}
                     selected={
                       selectedNodeId !== undefined &&

@@ -362,12 +362,13 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
               id={listId}
               items={nodes}
               nodeSize="sm"
-              announcedName={`${spokenLabel} category`}
-              {...(select && {
-                dragAndDrop: false,
-                onItemClick: select.onChoose,
-                selectedItemId: select.focalNodeId,
-              })}
+              // The bin around the list takes the drops, not the list.
+              {...(select
+                ? {
+                    onItemClick: select.onChoose,
+                    selectedItemId: select.focalNodeId,
+                  }
+                : { itemType: 'NODE' })}
             />
           </motion.div>
         </div>

@@ -34,32 +34,54 @@ type InternalCollectionProps =
   | 'children'
   | 'renderItem';
 
-type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> & {
-  items?: NcNode[];
-  itemType?: string;
-  accepts?: string[];
-  acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
-  onDrop?: DropCallback;
-  /**
-   * The sound of a drop on the list, by what `onDrop` does with the person
-   * (see `DropSound`), or a function that chooses it for each drop from the
-   * dropped person's drag metadata, for a list whose drops do different
-   * things for different people.
-   */
-  dropSound?: DropSound | ((metadata: DragMetadata | undefined) => DropSound);
-  onItemClick?: (node: NcNode) => void;
-  /**
-   * False turns off drag and drop for the list entirely: its people cannot be
-   * dragged out and nothing can be dropped in.
-   */
-  dragAndDrop?: boolean;
-  /** A person shown as selected, such as the one a bin stage is placing. */
-  selectedItemId?: string;
-  nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
-  announcedName: string; // For accessibility announcements related to drag and drop
-  testId?: string;
-  renderItem?: CollectionProps<NcNode>['renderItem'];
-};
+/**
+ * What makes the list a drop target. It takes drops only when it is given
+ * `onDrop`, and the other props here have no use without it.
+ */
+type NodeListDropProps =
+  | {
+      onDrop: DropCallback;
+      /** The drag types that the list takes. */
+      accepts: string[];
+      acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
+      /**
+       * The sound of a drop on the list, by what `onDrop` does with the
+       * person (see `DropSound`), or a function that chooses it for each drop
+       * from the dropped person's drag metadata, for a list whose drops do
+       * different things for different people.
+       */
+      dropSound?:
+        | DropSound
+        | ((metadata: DragMetadata | undefined) => DropSound);
+      /**
+       * The name of the list as a drop target, announced while a person is
+       * dragged from the keyboard.
+       */
+      announcedName: string;
+    }
+  | {
+      onDrop?: never;
+      accepts?: never;
+      acceptsFilter?: never;
+      dropSound?: never;
+      announcedName?: never;
+    };
+
+type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> &
+  NodeListDropProps & {
+    items?: NcNode[];
+    /**
+     * The drag type of the list's people. They can be dragged only when it
+     * is given.
+     */
+    itemType?: string;
+    onItemClick?: (node: NcNode) => void;
+    /** A person shown as selected, such as the one a bin stage is placing. */
+    selectedItemId?: string;
+    nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+    testId?: string;
+    renderItem?: CollectionProps<NcNode>['renderItem'];
+  };
 
 const EXIT_DURATION = 0.2;
 
@@ -70,13 +92,12 @@ const NO_ITEMS: NcNode[] = [];
 const NodeList = memo(
   ({
     // NodeList-specific props
-    itemType = 'NODE',
+    itemType,
     accepts,
     acceptsFilter,
     onDrop,
     dropSound,
     onItemClick,
-    dragAndDrop = true,
     selectedItemId,
     nodeSize = 'md',
     testId,
@@ -213,25 +234,28 @@ const NodeList = memo(
       };
     }, [displayItems, labelSources, labelNode]);
 
-    // Build drag and drop hooks if accepts or onDrop is provided
+    // The list's people can be dragged only when it has an `itemType`, and
+    // the list takes drops only when it has `onDrop`.
     const { dragAndDropHooks } = useDragAndDrop<NcNode>({
-      announcedName,
-      getItems: (keys) => [{ type: itemType, keys }],
-      acceptTypes: accepts,
-      acceptsFilter,
-      dropFeedback: dropSound,
-      onDrop: onDrop
-        ? // Map Collection's DropEvent to the old metadata format, and say
-          // whether the list's handler took the drop.
-          (e) => onDrop(e.metadata)
-        : undefined,
-      getItemMetadata: (key) => {
-        const node = items.find(
-          (n) => n[entityPrimaryKeyProperty] === String(key),
-        );
-        return node ? { ...node, itemType } : { itemType };
-      },
-      getItemAnnouncedName: typeahead.ofKey,
+      ...(itemType !== undefined && {
+        getItems: (keys) => [{ type: itemType, keys }],
+        getItemMetadata: (key) => {
+          const node = items.find(
+            (n) => n[entityPrimaryKeyProperty] === String(key),
+          );
+          return node ? { ...node, itemType } : { itemType };
+        },
+        getItemAnnouncedName: typeahead.ofKey,
+      }),
+      ...(onDrop && {
+        // Map Collection's DropEvent to the old metadata format, and say
+        // whether the list's handler took the drop.
+        onDrop: (e) => onDrop(e.metadata),
+        announcedName,
+        acceptTypes: accepts,
+        acceptsFilter,
+        dropFeedback: dropSound,
+      }),
     });
 
     // Styling classes including drop state styling via data attributes
@@ -300,7 +324,7 @@ const NodeList = memo(
             textValueExtractor={typeahead.textOf}
             layout={layout}
             renderItem={renderItemOverride ?? defaultRenderItem}
-            dragAndDropHooks={dragAndDrop ? dragAndDropHooks : undefined}
+            dragAndDropHooks={dragAndDropHooks}
             className={containerClasses}
             animate={animate}
             animationKey={displayAnimationKey}

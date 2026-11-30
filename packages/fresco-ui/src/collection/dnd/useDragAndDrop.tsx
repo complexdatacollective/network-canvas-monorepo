@@ -36,6 +36,9 @@ const readDraggedKeys = (
  * Creates drag and drop hooks for a Collection component.
  * Returns hooks that can be injected via the dragAndDropHooks prop.
  *
+ * The items are drag sources only when `getItems` is given, and the
+ * collection is a drop zone only when `onDrop` is given.
+ *
  * @example
  * ```tsx
  * const { dragAndDropHooks } = useDragAndDrop({
@@ -71,6 +74,7 @@ export function useDragAndDrop<T>(options: DragAndDropOptions<T>): {
   const itemTypesRef = useRef<string[]>(['collection-item']);
   // Update types on first render based on getItems
   if (
+    getItems &&
     itemTypesRef.current.length === 1 &&
     itemTypesRef.current[0] === 'collection-item'
   ) {
@@ -79,6 +83,11 @@ export function useDragAndDrop<T>(options: DragAndDropOptions<T>): {
       itemTypesRef.current = [sampleItems[0].type, 'collection-item'];
     }
   }
+
+  // Whether the collection takes drops. Hooks are only handed to the
+  // collection for what it can do, so a change of this gives it new hooks and
+  // the collection remounts its content (see `dragAndDropHooksInUse`).
+  const isDropZone = onDrop !== undefined;
 
   // Track drop target state
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -110,89 +119,85 @@ export function useDragAndDrop<T>(options: DragAndDropOptions<T>): {
 
   const dragAndDropHooks = useMemo<DragAndDropHooks>(
     () => ({
-      useDroppableCollectionState: (
-        collectionId: string,
-      ): DroppableCollectionResult => {
-        // If no onDrop handler, return inactive state with empty props
-        if (!onDropRef.current) {
+      ...(isDropZone && {
+        useDroppableCollectionState: (
+          collectionId: string,
+        ): DroppableCollectionResult => {
+          // Determine accept types (from options or derived from getItems)
+          const accepts = acceptTypes ?? itemTypesRef.current;
+
+          // eslint-disable-next-line react-hooks/rules-of-hooks
+          const { dropProps, isOver, willAccept, isDragging } = useDropTarget({
+            id: `${collectionId}-container`,
+            accepts,
+            acceptsFilter,
+            announcedName,
+            dropFeedback: dropFeedbackRef.current,
+            onDrop: (metadata) => {
+              if (!metadata || !onDropRef.current) return false;
+
+              const type =
+                typeof metadata.type === 'string' ? metadata.type : 'unknown';
+              return onDropRef.current({ type, metadata });
+            },
+          });
+
           return {
-            state: { isOver: false, willAccept: false, isDragging: false },
-            dropProps: {},
+            state: { isOver, willAccept, isDragging },
+            dropProps,
           };
-        }
+        },
+      }),
 
-        // Determine accept types (from options or derived from getItems)
-        const accepts = acceptTypes ?? itemTypesRef.current;
+      ...(getItems && {
+        useDraggableItemProps: (key: Key) => {
+          const selectionManager = useOptionalSelectionManager();
 
-        // eslint-disable-next-line react-hooks/rules-of-hooks
-        const { dropProps, isOver, willAccept, isDragging } = useDropTarget({
-          id: `${collectionId}-container`,
-          accepts,
-          acceptsFilter,
-          announcedName,
-          dropFeedback: dropFeedbackRef.current,
-          onDrop: (metadata) => {
-            if (!metadata || !onDropRef.current) return false;
+          // Check if item is disabled - disabled items should not be draggable
+          const isDisabled = selectionManager?.isDisabled(key) ?? false;
 
-            const type =
-              typeof metadata.type === 'string' ? metadata.type : 'unknown';
-            return onDropRef.current({ type, metadata });
-          },
-        });
+          // If the item being dragged is selected AND selection contains more
+          // than one key, include all selected keys in the drag operation.
+          // We only materialise the Set of selected keys when the bulk-drag
+          // path is actually taken — allocating a Set per item per render was
+          // a measurable cost for large collections.
+          const isSelected = selectionManager?.isSelected(key) ?? false;
+          const selectionSize = selectionManager?.selectionSize ?? 0;
+          const useBulkDrag = isSelected && selectionSize > 1;
+          const dragKeys: Set<Key> = useBulkDrag
+            ? new Set(selectionManager!.rawSelectedKeys)
+            : new Set([key]);
 
-        return {
-          state: { isOver, willAccept, isDragging },
-          dropProps,
-        };
-      },
+          const items = getItems(dragKeys);
+          const firstItem = items[0];
 
-      useDraggableItemProps: (key: Key) => {
-        const selectionManager = useOptionalSelectionManager();
+          const metadata = {
+            key,
+            keys: dragKeys,
+            ...(getItemMetadata ? getItemMetadata(key) : {}),
+          };
 
-        // Check if item is disabled - disabled items should not be draggable
-        const isDisabled = selectionManager?.isDisabled(key) ?? false;
+          const dragType = firstItem?.type ?? 'collection-item';
 
-        // If the item being dragged is selected AND selection contains more
-        // than one key, include all selected keys in the drag operation.
-        // We only materialise the Set of selected keys when the bulk-drag
-        // path is actually taken — allocating a Set per item per render was
-        // a measurable cost for large collections.
-        const isSelected = selectionManager?.isSelected(key) ?? false;
-        const selectionSize = selectionManager?.selectionSize ?? 0;
-        const useBulkDrag = isSelected && selectionSize > 1;
-        const dragKeys: Set<Key> = useBulkDrag
-          ? new Set(selectionManager!.rawSelectedKeys)
-          : new Set([key]);
+          const preview = renderPreview
+            ? renderPreview(key, metadata)
+            : undefined;
 
-        const items = getItems(dragKeys);
-        const firstItem = items[0];
+          const { dragProps } = useDragSource({
+            type: dragType,
+            metadata,
+            preview,
+            announcedName:
+              dragKeys.size > 1
+                ? `${dragKeys.size} items`
+                : (getItemAnnouncedName?.(key) ?? `Item ${key}`),
+            disabled: isDisabled,
+          });
 
-        const metadata = {
-          key,
-          keys: dragKeys,
-          ...(getItemMetadata ? getItemMetadata(key) : {}),
-        };
-
-        const dragType = firstItem?.type ?? 'collection-item';
-
-        const preview = renderPreview
-          ? renderPreview(key, metadata)
-          : undefined;
-
-        const { dragProps } = useDragSource({
-          type: dragType,
-          metadata,
-          preview,
-          announcedName:
-            dragKeys.size > 1
-              ? `${dragKeys.size} items`
-              : (getItemAnnouncedName?.(key) ?? `Item ${key}`),
-          disabled: isDisabled,
-        });
-
-        // `dragProps` carries `data-dragging` while the item is being dragged.
-        return dragProps;
-      },
+          // `dragProps` carries `data-dragging` while the item is being dragged.
+          return dragProps;
+        },
+      }),
 
       useDroppableItemProps: (key: Key, collectionId: string) => {
         const dragItem = useDndStore((state) => state.dragItem);
@@ -326,6 +331,7 @@ export function useDragAndDrop<T>(options: DragAndDropOptions<T>): {
       getDropTarget: () => dropTarget,
     }),
     [
+      isDropZone,
       getItems,
       getItemMetadata,
       getItemAnnouncedName,

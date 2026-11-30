@@ -136,21 +136,24 @@ export type DragAndDropHooks = {
 /**
  * Configuration for drag and drop behavior in a collection.
  *
- * Behavior is determined by which callbacks are provided:
- * - onDrop only: Collection container becomes a drop zone
- * - onReorder only: Individual items become drop targets for reordering
- * - Both: Items for positioning, container for receiving from other collections
+ * Each capability exists only when the option that it needs is given:
+ * - getItems: the items are drag sources
+ * - onDrop: the collection container is a drop zone
+ * - onReorder: individual items become drop targets for reordering
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type DragAndDropOptions<_T = unknown> = {
-  /** Function to create drag items from selected keys */
-  getItems: (keys: Set<Key>) => DragItem[];
+  /**
+   * Function to create drag items from selected keys. The items can be
+   * dragged only when it is given.
+   */
+  getItems?: (keys: Set<Key>) => DragItem[];
   /** Callback when items are reordered within the collection (enables item-level drop targets) */
   onReorder?: (e: ReorderEvent) => void;
   /**
-   * Callback when items are dropped onto the collection container (enables
-   * collection-level drop zone). Says whether it took the drop, as a drop
-   * target's `onDrop` does.
+   * Callback when items are dropped onto the collection container. The
+   * container is a drop zone only when it is given. Says whether it took the
+   * drop, as a drop target's `onDrop` does.
    */
   onDrop?: (e: DropEvent) => DropOutcome;
   /**
@@ -176,8 +179,12 @@ export type DragAndDropOptions<_T = unknown> = {
     key: Key,
     metadata: Record<string, unknown>,
   ) => React.ReactNode;
-  /** Name for accessibility announcements */
-  announcedName: string;
+  /**
+   * Name of the collection as a drop target. It is announced while an item
+   * is dragged from the keyboard, and becomes the accessible name of the drop
+   * zone. Drags do not use it: see `getItemAnnouncedName`.
+   */
+  announcedName?: string;
   /**
    * Name announced while a single item is dragged, such as the label it
    * shows. Called per draggable item with the item's key; without it, or when

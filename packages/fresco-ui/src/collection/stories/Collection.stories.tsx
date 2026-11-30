@@ -741,6 +741,8 @@ const { dragAndDropHooks } = useDragAndDrop({
 </Collection>
 \`\`\`
 
+The items can be dragged only when \`getItems\` is given, and the collection accepts drops only when \`onDrop\` is given.
+
 Dragging is multi-select aware: if a selected item is dragged, all selected items move together. Disabled items cannot be dragged.
 
 ## Virtualization

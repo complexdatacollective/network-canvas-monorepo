@@ -37,6 +37,14 @@ type DragSourceOptions = {
   dragThreshold?: number;
 };
 
+/**
+ * Elements that act on Enter by themselves: buttons and links are activated
+ * (a click), and form fields and disclosure summaries have their own Enter
+ * behaviour.
+ */
+const HANDLES_ENTER_ITSELF =
+  'button, a[href], area[href], input, select, textarea, summary';
+
 type PendingDrag = {
   startPosition: { x: number; y: number };
   element: HTMLElement;
@@ -515,9 +523,19 @@ export function useDragSource(
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the handler is attached to the draggable HTMLElement; React types currentTarget as Element
         startKeyboardDrag(e.currentTarget as HTMLElement);
       } else if (e.key === 'Enter') {
-        // Trigger click for selection - role="button" elements need this
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the handler is attached to the draggable HTMLElement; React types currentTarget as Element
-        (e.currentTarget as HTMLElement).click();
+        const element = e.currentTarget as HTMLElement;
+        // Enter activates a drag source once. An element given
+        // `role="button"` does nothing on Enter by itself, so it is clicked
+        // here, and the key is marked as used (`preventDefault`) so that a
+        // handler that checks `defaultPrevented`, such as a collection
+        // item's, does not act on it again. A native control acts on Enter by
+        // itself, so it is left to do so: clicking it here as well would
+        // activate it twice.
+        if (!element.matches(HANDLES_ENTER_ITSELF)) {
+          e.preventDefault();
+          element.click();
+        }
       }
     },
     [disabled, dragMode, navigateDropTargets, finishDrag, startKeyboardDrag],
