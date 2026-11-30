@@ -179,6 +179,14 @@ describe('ArticleFeedback', () => {
     expect(screen.getByRole('status')).toHaveTextContent(SENT);
   });
 
+  it('renders where crypto.randomUUID is unavailable, as on an insecure origin or an older browser', () => {
+    vi.stubGlobal('crypto', {});
+
+    render(feedback());
+
+    expect(screen.getByRole('group', { name: QUESTION })).toBeInTheDocument();
+  });
+
   it('marks the buttons unavailable while a send is in flight, and ignores them until it ends', async () => {
     let finish: () => void = () => {};
     sendArticleFeedback.mockImplementationOnce(

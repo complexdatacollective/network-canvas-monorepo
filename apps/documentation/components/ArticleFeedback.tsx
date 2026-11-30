@@ -42,7 +42,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
   const questionId = useId();
   const promptRef = useRef<HTMLElement>(null);
 
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const submissionId = useRef<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -89,7 +89,12 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
 
   const rate = (choice: ArticleRating) => {
     if (sending || rating === choice) return;
-    void send({ submissionId, rating: choice, comment: '' });
+    submissionId.current ??= crypto.randomUUID();
+    void send({
+      submissionId: submissionId.current,
+      rating: choice,
+      comment: '',
+    });
   };
 
   const sendComment = () => {
