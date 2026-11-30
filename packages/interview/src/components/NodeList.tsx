@@ -45,6 +45,11 @@ type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> & {
   onItemClick?: (node: NcNode) => void;
   nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   announcedName: string; // For accessibility announcements related to drag and drop
+  /**
+   * False turns off drag and drop for the list entirely: its people cannot be
+   * dragged out and nothing can be dropped in.
+   */
+  dragAndDrop?: boolean;
   testId?: string;
   renderItem?: CollectionProps<NcNode>['renderItem'];
 };
@@ -60,6 +65,7 @@ const NodeList = memo(
     onDrop,
     onItemClick,
     nodeSize = 'md',
+    dragAndDrop = true,
     testId,
     // Collection props with NodeList defaults
     items = [],
@@ -280,7 +286,7 @@ const NodeList = memo(
             textValueExtractor={labels.textOf}
             layout={layout}
             renderItem={renderItemOverride ?? defaultRenderItem}
-            dragAndDropHooks={dragAndDropHooks}
+            dragAndDropHooks={dragAndDrop ? dragAndDropHooks : undefined}
             className={containerClasses}
             animate={animate}
             animationKey={displayAnimationKey}
