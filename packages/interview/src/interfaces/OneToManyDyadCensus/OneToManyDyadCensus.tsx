@@ -228,6 +228,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           id="dyad-census-targets"
           items={filteredTargets}
           renderItem={renderItem}
+          dragAndDrop={false}
           selectionMode="none"
           layoutGroupId={null}
           animationKey={promptIndex}
