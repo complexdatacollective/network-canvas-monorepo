@@ -19,6 +19,7 @@ import {
   articleFeedbackEvent,
   articleFeedbackShownEvent,
 } from '~/lib/analytics/articleFeedback';
+import { sendArticleFeedback } from '~/lib/analytics/sendArticleFeedback';
 import { usePathname } from '~/navigation';
 
 const renderCommunityLink = (chunks: ReactNode) => (
@@ -41,11 +42,16 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
   const questionId = useId();
   const promptRef = useRef<HTMLElement>(null);
 
+  const [submissionId] = useState(() => crypto.randomUUID());
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [draft, setDraft] = useState('');
-  // Each rating renders its message under a new key, so the live region's
+  const [sending, setSending] = useState(false);
+  // Every outcome renders its message under a new key, so the live region's
   // text node is replaced and announced even though the message repeats.
-  const [ratingsSent, setRatingsSent] = useState(0);
+  const [outcome, setOutcome] = useState<{
+    key: number;
+    sent: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const prompt = promptRef.current;
@@ -64,34 +70,32 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
     return () => observer.disconnect();
   }, [docPath, section, locale]);
 
-  const send = (next: Feedback) => {
-    setFeedback(next);
-    // Analytics only starts on the production site; elsewhere the prompt
-    // works the same and sends nothing.
-    if (posthog.__loaded) {
-      posthog.capture(
-        'survey sent',
+  const send = async (next: Feedback) => {
+    setSending(true);
+    try {
+      await sendArticleFeedback(
         articleFeedbackEvent(next, { docPath, section, locale }),
       );
+      setFeedback(next);
+      setOutcome((last) => ({ key: (last?.key ?? 0) + 1, sent: true }));
+    } catch {
+      setOutcome((last) => ({ key: (last?.key ?? 0) + 1, sent: false }));
+    } finally {
+      setSending(false);
     }
   };
 
   const rating = feedback?.rating ?? null;
 
   const rate = (choice: ArticleRating) => {
-    if (rating === choice) return;
-    send({
-      submissionId: feedback?.submissionId ?? crypto.randomUUID(),
-      rating: choice,
-      comment: '',
-    });
-    setRatingsSent((count) => count + 1);
+    if (sending || rating === choice) return;
+    void send({ submissionId, rating: choice, comment: '' });
   };
 
   const sendComment = () => {
     const comment = draft.trim();
-    if (feedback === null || comment === '') return;
-    send({ ...feedback, comment });
+    if (sending || feedback === null || comment === '') return;
+    void send({ ...feedback, comment });
   };
 
   if (feedback !== null && feedback.comment !== '') {
@@ -141,7 +145,11 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
           </div>
         </div>
         <Paragraph role="status" margin="none" className="not-empty:mt-3">
-          {ratingsSent > 0 && <span key={ratingsSent}>{t('ratingSent')}</span>}
+          {outcome !== null && (
+            <span key={outcome.key}>
+              {outcome.sent ? t('ratingSent') : t('sendFailed')}
+            </span>
+          )}
         </Paragraph>
       </div>
 

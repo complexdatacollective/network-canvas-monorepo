@@ -236,6 +236,7 @@
     "forumNote": "¿Tienes alguna pregunta? Hazla en el <link>foro de la comunidad</link>.",
     "send": "Enviar",
     "ratingSent": "Gracias, respuesta enviada.",
+    "sendFailed": "No se ha podido enviar tu respuesta. Comprueba tu conexión e inténtalo de nuevo.",
     "thanks": "Gracias por tus comentarios."
   }
 }

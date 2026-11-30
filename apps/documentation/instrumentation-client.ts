@@ -5,17 +5,14 @@ import {
   POSTHOG_API_KEY,
   POSTHOG_HOST,
 } from '@codaco/shared-consts';
+import { DOCUMENTATION_APP } from '~/lib/analytics/appIdentity';
 import { isProductionHost } from '~/lib/analytics/isProductionHost';
-
-import pkg from './package.json' with { type: 'json' };
 
 // Built from the shared helper so this site's events carry the same
 // super-property schema as every other Network Canvas product, and a mistyped
 // key is a compile error rather than a dimension that quietly stops reporting.
 const POSTHOG_APP_PROPERTIES = buildAppSuperProperties({
-  appKey: 'Documentation',
-  appName: 'Documentation',
-  version: pkg.version,
+  ...DOCUMENTATION_APP,
   installationId: 'documentation-production',
 });
 

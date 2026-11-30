@@ -236,6 +236,7 @@
     "forumNote": "Have a question? Ask it in the <link>community forum</link>.",
     "send": "Send",
     "ratingSent": "Thanks, feedback sent.",
+    "sendFailed": "Your feedback couldn't be sent. Check your connection and try again.",
     "thanks": "Thanks for your feedback."
   }
 }
