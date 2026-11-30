@@ -155,6 +155,10 @@
             "validation": {
               "required": true
             }
+          },
+          "06daf49b-b40d-4f8d-a887-a43c117e0647": {
+            "name": "trusted_health_advice",
+            "type": "boolean"
           }
         },
         "color": "node-color-seq-1",
@@ -187,6 +191,10 @@
             "name": "visit_purpose",
             "type": "text",
             "component": "TextArea"
+          },
+          "39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8": {
+            "name": "trusted_health_advice",
+            "type": "boolean"
           }
         },
         "color": "node-color-seq-2",
@@ -288,6 +296,17 @@
         "name": "asks_for_help",
         "color": "edge-color-seq-3",
         "directed": true
+      },
+      "157d8e4a-f48c-4b80-afe8-d2a3a498f782": {
+        "name": "visits",
+        "color": "edge-color-seq-2",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+            "targetType": "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+          }
+        ]
       }
     },
     "ego": {
@@ -548,6 +567,9 @@
       },
       "88271ba2-301d-402c-8407-cfa89446ca1d": {
         "name": "box_layout"
+      },
+      "820e7722-59db-4878-a017-928502270abd": {
+        "name": "clinic_sociogram_layout"
       }
     }
   },
@@ -1167,6 +1189,136 @@
         }
       ],
       "layout": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
+    },
+    {
+      "id": "5a3edf81-3cc5-47b5-8bcd-c5dcb388a718",
+      "type": "Information",
+      "label": {
+        "en": "Several Node Types on One Stage"
+      },
+      "skipLogic": {
+        "action": "SKIP",
+        "filter": {
+          "rules": [
+            {
+              "type": "node",
+              "id": "8118d0f2-8a7d-4b13-aa62-4f944f4da5e0",
+              "options": {
+                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+                "operator": "NOT_EXISTS"
+              }
+            }
+          ]
+        }
+      },
+      "content": {
+        "en": "# Several Node Types on One Stage\n\nUntil now, each screen has shown one type of node. A single stage can also include **more than one node type**. Here, it can show both the *people* you named and the *clinics or health care providers* you named.\n\nAn edge type can be limited to certain pairs of node types, and it can have a **direction**. A directed edge is drawn as an arrow from one node to another. The edge type on the next screens is called *visits*. It can only go from a person to a clinic, and it points from the person to the clinic.\n\nBecause of this, the next screen shows one person at a time. The clinics are listed for you to tap, and tapping a clinic creates the *visits* edge from that person to the clinic. Clinics never take a turn as the focal node, because a clinic cannot visit a person.\n\nThe *Sociogram* that follows places everyone on the screen automatically, so you do not need to drag any nodes. You will be asked to tap the people and clinics that you would trust for advice about your health."
+      }
+    },
+    {
+      "id": "0ed5f260-226a-4a1d-b4d7-451a3ea2aa84",
+      "type": "OneToManyDyadCensus",
+      "label": {
+        "en": "People Visiting Clinics"
+      },
+      "skipLogic": {
+        "action": "SKIP",
+        "filter": {
+          "rules": [
+            {
+              "type": "node",
+              "id": "6c6d76b0-ccb3-4cd1-8eba-2bcd639a9551",
+              "options": {
+                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+                "operator": "NOT_EXISTS"
+              }
+            }
+          ]
+        }
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+          "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+        ]
+      },
+      "behaviours": {
+        "removeAfterConsideration": false
+      },
+      "prompts": [
+        {
+          "id": "888f8040-28ea-465a-915c-5a1812440711",
+          "text": {
+            "en": "Tap each clinic or health care provider that {focal_label} has visited."
+          },
+          "createEdge": "157d8e4a-f48c-4b80-afe8-d2a3a498f782"
+        }
+      ]
+    },
+    {
+      "id": "2d01b855-3f56-48eb-b9d1-90de86106ff6",
+      "type": "Sociogram",
+      "label": {
+        "en": "People and Clinics Sociogram"
+      },
+      "skipLogic": {
+        "action": "SKIP",
+        "filter": {
+          "rules": [
+            {
+              "type": "node",
+              "id": "8f473a37-4df6-4e35-911e-cbaa4b7e4a17",
+              "options": {
+                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+                "operator": "NOT_EXISTS"
+              }
+            }
+          ]
+        }
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+          "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+        ]
+      },
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "behaviours": {
+        "automaticLayout": true
+      },
+      "prompts": [
+        {
+          "id": "1c3c6dee-7e69-43d7-a4d0-ec99e3a42072",
+          "task": "highlight",
+          "text": {
+            "en": "Tap each person, clinic or health care provider that you would trust for advice about your health."
+          },
+          "edges": {
+            "display": [
+              "a489e869-2555-4896-a760-2d38046b54f9",
+              "157d8e4a-f48c-4b80-afe8-d2a3a498f782"
+            ]
+          },
+          "highlight": [
+            {
+              "id": "01d1db3c-2d9f-48f4-82ce-d153cabee123",
+              "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+              "variable": "06daf49b-b40d-4f8d-a887-a43c117e0647"
+            },
+            {
+              "id": "3a49a665-0759-4863-a69f-2099977b19d8",
+              "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+              "variable": "39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8"
+            }
+          ]
+        }
+      ],
+      "layout": "820e7722-59db-4878-a017-928502270abd"
     },
     {
       "id": "903709bb-8e63-5216-8d64-20f49dc3d855",

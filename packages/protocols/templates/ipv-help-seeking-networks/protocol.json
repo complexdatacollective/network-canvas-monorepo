@@ -373,6 +373,24 @@
       "7f9978de-5e31-5842-aa44-e480a089f7d3": {
         "name": "Know each other",
         "color": "edge-color-seq-1",
+        "variables": {},
+        "endpointRules": [
+          {
+            "sourceType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+            "targetType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6"
+          }
+        ]
+      },
+      "ae96694d-ce75-4bba-8152-10ed62c43c49": {
+        "name": "Helped you reach",
+        "color": "edge-color-seq-4",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+            "targetType": "50b335d5-6cb8-5482-912c-95dbaa53fa6b"
+          }
+        ],
         "variables": {}
       }
     },
@@ -491,7 +509,7 @@
       },
       "type": "Information",
       "content": {
-        "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\n### How this template uses encrypted attributes\n\nThe **Create your private passphrase** stage asks the participant to choose a passphrase, and every attribute marked as encrypted is encrypted with it before it is saved. To change which attributes are encrypted, open that stage and use its **Encrypted attributes** section. Only text attributes on nodes can be encrypted.\n\n- **Encrypted:** each person's **name** (`person_name`), the participant's **private note** about them (`private_note`), and any reaction they describe in their own words (`reaction_other`). Free text is encrypted because it is where identifying details tend to appear.\n- **Not encrypted:** relationship type, contact frequency, whether the person knows about the abuse, how they reacted, how safe it would feel to tell them, and who knows whom. These are what you analyse, and none of them identifies anyone on its own.\n- **Services are not encrypted.** Agency and helpline names do not identify the participant's private contacts, and you need to read them to map service use. This shows that encryption is set attribute by attribute, not for a whole interview.\n\n### What encryption does and does not protect\n\nEncryption protects **saved and exported data**. CSV and GraphML exports replace every encrypted value with the word `ENCRYPTED` and leave out the encrypted value itself, so these answers cannot be recovered from an export by anyone, including your team. If a participant forgets their passphrase, their encrypted answers cannot be recovered at all.\n\nEncryption does **not** hide anything on screen. While the passphrase is in use, names and notes are shown as the participant types them and on later screens, so anyone who can see the screen, including the interviewer, can read them. The participant-facing text in this template says so; keep it accurate if you edit it.\n\n### Safety and ethics\n\nResearch on intimate partner violence carries real risk to participants. Before fielding, read the WHO recommendations below, plan with your ethics board how you will confirm the participant is somewhere **safe and private**, and agree what the interviewer should do if the person who harmed them appears. Have up-to-date local support services ready, and replace the placeholder on the final screen with them. Encryption protects names in your data; it does not protect a participant who is overheard or whose screen is seen during the interview.\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n### Sources\n\n- [Liang B, Goodman L, Tummala-Narra P, Weintraub S (2005). A theoretical framework for understanding help-seeking processes among survivors of intimate partner violence. *Am J Community Psychol*.](https://doi.org/10.1007/s10464-005-6233-6)\n- [Goodman LA, Smyth KF (2011). A call for a social network-oriented approach to services for survivors of intimate partner violence. *Psychology of Violence*.](https://doi.org/10.1037/a0022977)\n- [Sylaska KM, Edwards KM (2014). Disclosure of intimate partner violence to informal social support network members: a review of the literature. *Trauma, Violence, & Abuse*.](https://doi.org/10.1177/1524838013496335)\n- [World Health Organization (2001). Putting women first: ethical and safety recommendations for research on domestic violence against women.](https://www.who.int/publications/i/item/WHO-FCH-GWH-01.1)\n- [World Health Organization (2016). Ethical and safety recommendations for intervention research on violence against women.](https://www.who.int/publications/i/item/9789241510189)"
+        "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\n### How this template uses encrypted attributes\n\nThe **Create your private passphrase** stage asks the participant to choose a passphrase, and every attribute marked as encrypted is encrypted with it before it is saved. To change which attributes are encrypted, open that stage and use its **Encrypted attributes** section. Only text attributes on nodes can be encrypted.\n\n- **Encrypted:** each person's **name** (`person_name`), the participant's **private note** about them (`private_note`), and any reaction they describe in their own words (`reaction_other`). Free text is encrypted because it is where identifying details tend to appear.\n- **Not encrypted:** relationship type, contact frequency, whether the person knows about the abuse, how they reacted, how safe it would feel to tell them, who knows whom, and which people helped the participant reach a service. These are what you analyse, and none of them identifies anyone on its own.\n- **Services are not encrypted.** Agency and helpline names do not identify the participant's private contacts, and you need to read them to map service use. This shows that encryption is set attribute by attribute, not for a whole interview.\n\n### What encryption does and does not protect\n\nEncryption protects **saved and exported data**. CSV and GraphML exports replace every encrypted value with the word `ENCRYPTED` and leave out the encrypted value itself, so these answers cannot be recovered from an export by anyone, including your team. If a participant forgets their passphrase, their encrypted answers cannot be recovered at all.\n\nEncryption does **not** hide anything on screen. While the passphrase is in use, names and notes are shown as the participant types them and on later screens, so anyone who can see the screen, including the interviewer, can read them. The participant-facing text in this template says so; keep it accurate if you edit it.\n\n### Safety and ethics\n\nResearch on intimate partner violence carries real risk to participants. Before fielding, read the WHO recommendations below, plan with your ethics board how you will confirm the participant is somewhere **safe and private**, and agree what the interviewer should do if the person who harmed them appears. Have up-to-date local support services ready, and replace the placeholder on the final screen with them. Encryption protects names in your data; it does not protect a participant who is overheard or whose screen is seen during the interview.\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n### Sources\n\n- [Liang B, Goodman L, Tummala-Narra P, Weintraub S (2005). A theoretical framework for understanding help-seeking processes among survivors of intimate partner violence. *Am J Community Psychol*.](https://doi.org/10.1007/s10464-005-6233-6)\n- [Goodman LA, Smyth KF (2011). A call for a social network-oriented approach to services for survivors of intimate partner violence. *Psychology of Violence*.](https://doi.org/10.1037/a0022977)\n- [Sylaska KM, Edwards KM (2014). Disclosure of intimate partner violence to informal social support network members: a review of the literature. *Trauma, Violence, & Abuse*.](https://doi.org/10.1177/1524838013496335)\n- [World Health Organization (2001). Putting women first: ethical and safety recommendations for research on domestic violence against women.](https://www.who.int/publications/i/item/WHO-FCH-GWH-01.1)\n- [World Health Organization (2016). Ethical and safety recommendations for intervention research on violence against women.](https://www.who.int/publications/i/item/9789241510189)"
       }
     },
     {
@@ -917,14 +935,17 @@
     },
     {
       "id": "efea833d-1d16-5e25-95a9-87b833f5fc39",
-      "interviewScript": "The second prompt identifies supporters who are close to the person who harmed the participant. Researchers use this to see whether help might reach that person. Do not ask the participant to name the person who harmed them.",
+      "interviewScript": "The second prompt identifies supporters who are close to the person who harmed the participant. Researchers use this to see whether help might reach that person. Do not ask the participant to name the person who harmed them. The third prompt records which people helped the participant reach a service, as a directed \"Helped you reach\" edge from the person to the service.",
       "label": {
-        "en": "Who knows whom"
+        "en": "Who knows whom, and who helped"
       },
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "types": ["c6e764fa-119f-5a78-bf0e-60f24de9f3c6"]
+        "types": [
+          "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+          "50b335d5-6cb8-5482-912c-95dbaa53fa6b"
+        ]
       },
       "background": {
         "concentricCircles": 3,
@@ -938,7 +959,7 @@
           "id": "58ea759c-a97f-52d8-9f9e-e5096230c108",
           "task": "connect",
           "text": {
-            "en": "The people you mentioned are arranged for you below. Draw a line between any **two people who know each other**."
+            "en": "The people and services you mentioned are arranged for you below. Draw a line between any **two people who know each other**."
           },
           "edges": {
             "display": ["7f9978de-5e31-5842-aa44-e480a089f7d3"],
@@ -961,6 +982,20 @@
               "variable": "818dc328-e9b4-5a52-b94d-6251c8e0f86b"
             }
           ]
+        },
+        {
+          "id": "97d42946-20fc-41ef-a6b3-8ddb40f6b23c",
+          "task": "connect",
+          "text": {
+            "en": "Did any of these people **help you find, or get in touch with, a service**? For example, they may have told you about it, given you the number, or gone with you. Tap the person, then tap the service. Continue if nobody did."
+          },
+          "edges": {
+            "display": [
+              "7f9978de-5e31-5842-aa44-e480a089f7d3",
+              "ae96694d-ce75-4bba-8152-10ed62c43c49"
+            ],
+            "create": "ae96694d-ce75-4bba-8152-10ed62c43c49"
+          }
         }
       ],
       "layout": "185f7008-0c2e-5ae7-9a71-1eb48fa3e83b"
