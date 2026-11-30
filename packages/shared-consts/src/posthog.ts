@@ -122,7 +122,9 @@ export function buildAppSuperProperties({
  */
 export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
   return async (event: string, properties: Record<string, unknown>) => {
-    const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
+    // Built apart from the call: Cloudflare's RequestInit, which the protocol
+    // review worker type-checks this file against, has no `keepalive`.
+    const init = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       keepalive: true,
@@ -138,7 +140,8 @@ export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
           ...properties,
         },
       }),
-    });
+    };
+    const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, init);
     if (!response.ok) {
       throw new Error(`PostHog capture failed with status ${response.status}`);
     }
