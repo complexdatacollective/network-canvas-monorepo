@@ -18,7 +18,7 @@ export function ActionButton({
   return (
     <Button
       asChild
-      color={secondary ? 'dynamic' : 'success'}
+      color={secondary ? 'default' : 'success'}
       size={compact ? 'md' : 'lg'}
       textStyle={secondary ? 'uppercase' : undefined}
       variant={secondary ? 'default' : 'raised'}

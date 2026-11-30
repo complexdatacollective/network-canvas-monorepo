@@ -161,7 +161,6 @@ const NavigationButton = ({
     >
       <IconButton
         ref={buttonRef}
-        color="dynamic"
         {...(option ? BAR_OPTION_BUTTON : BAR_MAIN_BUTTON)}
         className={cx(
           option ? barOptionIconClassName : barMainIconClassName,
@@ -215,7 +214,6 @@ const LanguageSwitcherControl = ({
         display="icon"
         icon={<Languages aria-hidden />}
         {...BAR_OPTION_BUTTON}
-        color="dynamic"
         className={barOptionIconClassName}
         // A rail's popover opens beside the rail, away from the screen edge.
         side={orientation === 'vertical' ? 'inline-end' : 'top'}

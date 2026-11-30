@@ -164,8 +164,8 @@ export type LocaleSwitcherProps = {
   searchable?: boolean;
   /**
    * The trigger's `Button` look, so it can match the controls beside it. The
-   * `text` default sits quietly in a header or status bar; `color="dynamic"`
-   * takes the colour of the bar it sits on.
+   * `text` default sits quietly in a header or status bar, in the colour of
+   * the bar it sits on.
    */
   variant?: ButtonProps['variant'];
   color?: ButtonProps['color'];
@@ -208,7 +208,7 @@ export default function LocaleSwitcher({
   icon,
   searchable = false,
   variant = 'text',
-  color = 'dynamic',
+  color,
   size = 'sm',
   className,
   renderTrigger,
@@ -558,7 +558,6 @@ export default function LocaleSwitcher({
                   <Button
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     onClick={() => choose(value)}
                   >
                     {intl.formatMessage(commonMessages.retry)}

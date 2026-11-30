@@ -75,7 +75,7 @@ const meta = {
     },
     color: {
       control: 'select',
-      options: ['default', 'dynamic', 'primary', 'secondary'],
+      options: ['default', 'primary', 'secondary'],
     },
     size: { control: 'radio', options: ['sm', 'md', 'lg'] },
     renderTrigger: { control: false },

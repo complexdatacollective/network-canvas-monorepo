@@ -34,7 +34,6 @@ const MobileNavBar = () => {
           onClick={() => setOpen(true)}
           size="lg"
           variant="text"
-          color="dynamic"
           aria-label={t('openDocumentationMenu')}
           aria-haspopup="dialog"
           aria-expanded={open}

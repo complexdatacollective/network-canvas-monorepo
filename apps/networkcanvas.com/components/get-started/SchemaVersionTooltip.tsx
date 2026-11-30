@@ -23,7 +23,6 @@ export function SchemaVersionTooltip() {
           <Button
             asChild
             variant="text"
-            color="dynamic"
             size="sm"
             className="size-8! shrink-0 rounded-full p-0!"
           >

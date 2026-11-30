@@ -77,7 +77,7 @@ import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
   \`side="right"\` (\`"left"\` in a right-to-left interview). An arrow points back at the pill.
 - **\`variant\`** / **\`color\`** / **\`size\`** — the pill's \`Button\`
   look, so it matches the controls beside it. Defaults to a \`text\` button
-  in \`color="dynamic"\`, which takes the colour of the bar it sits on.
+  in the colour of the bar it sits on.
 - **\`renderTrigger\`** — an element to render the trigger as instead of
   that \`Button\`, for a host whose bar dresses its own controls (Architect's
   header, where the switcher is one item in a navigation list). It receives
@@ -105,7 +105,7 @@ const meta = {
     },
     color: {
       control: 'select',
-      options: ['dynamic', 'default', 'primary', 'secondary', 'accent'],
+      options: ['default', 'primary', 'secondary', 'accent'],
     },
     size: { control: 'radio', options: ['sm', 'md', 'lg'] },
     persistence: { control: 'radio', options: ['device', 'account'] },

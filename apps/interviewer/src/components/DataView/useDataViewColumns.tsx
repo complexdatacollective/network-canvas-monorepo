@@ -122,7 +122,7 @@ function SortHeader<TData extends RowData>({
     <Button
       size="sm"
       variant={isActive ? 'default' : 'text'}
-      color={isActive ? 'primary' : 'dynamic'}
+      color={isActive ? 'primary' : 'default'}
       iconPosition="right"
       icon={
         sortDir ? (
@@ -373,7 +373,6 @@ export function useDataViewColumns({
                   <Button
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     icon={<RotateCcw aria-hidden />}
                     aria-label={intl.formatMessage(
                       messages.markCaseUnfinished,

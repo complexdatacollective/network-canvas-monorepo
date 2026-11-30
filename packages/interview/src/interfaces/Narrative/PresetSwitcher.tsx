@@ -265,7 +265,7 @@ export default function PresetSwitcher({
             // segment still reads as active and still looks pressable; it just
             // stops shouting. Scoped to this trigger on purpose — every other
             // disclosure in the app is transient and wants the default.
-            <ToolbarButton className="aria-expanded:bg-selected/15 aria-expanded:text-(--component-text)">
+            <ToolbarButton className="aria-expanded:bg-selected/15 aria-expanded:text-current">
               <LocalizedText value={currentPreset.label} render={<span />} />
             </ToolbarButton>
           }
