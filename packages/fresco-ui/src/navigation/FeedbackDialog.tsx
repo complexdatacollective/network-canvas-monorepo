@@ -387,7 +387,7 @@ export default function FeedbackDialog({
   maxLength,
   display = 'label',
   variant = 'text',
-  color = 'dynamic',
+  color,
   size = 'sm',
   className,
   renderTrigger,

@@ -114,7 +114,7 @@ const respond = (status, body) =>
  * A fake of the slice of the Neon and Netlify APIs the script uses, recording
  * every request so a test can assert what was sent and in what order.
  */
-function fakeApis({ branches, env = {} }) {
+function fakeApis({ branches, env = {}, pulls = [] }) {
   const calls = [];
   const state = { branches: [...branches], env: structuredClone(env) };
   let nextId = 0;
@@ -213,6 +213,7 @@ function fakeApis({ branches, env = {} }) {
       sleep: async () => {},
     }),
     netlify: createNetlify({ token: 't', siteId: 'site', fetchImpl }),
+    github: fakeGitHub(pulls),
   };
 }
 
@@ -613,4 +614,216 @@ test("creating a base's database brings the pull requests waiting on it in line"
       `${head} is built`,
     );
   }
+});
+
+test("deleting the last copy of a closed pull request's preview deletes that preview too", async () => {
+  // feature-b was stacked on feature-a, which was stacked on schema-9. The
+  // pull requests from schema-9 and feature-a have closed; teardown kept
+  // their previews because feature-b was still copied from them.
+  const featureA = {
+    id: 'br-a',
+    name: 'preview/feature-a',
+    parent_id: 'br-s9',
+  };
+  const featureB = {
+    id: 'br-b',
+    name: 'preview/feature-b',
+    parent_id: 'br-a',
+  };
+  const apis = fakeApis({
+    branches: [production, schema9, featureA, featureB],
+    env: productionOnlyEnv,
+  });
+  const lines = [];
+
+  const result = await teardown({
+    ...apis,
+    head: 'feature-b',
+    log: (line) => lines.push(line),
+  });
+
+  assert.equal(result.deleted, true);
+  assert.deepEqual(
+    apis.state.branches.map((b) => b.name),
+    ['production'],
+  );
+  assert.match(lines.join('\n'), /Deleted preview\/feature-a: no open pull/);
+  assert.match(lines.join('\n'), /Deleted preview\/schema-9: no open pull/);
+});
+
+test('a kept preview stays while its git branch has an open pull request or another copy', async () => {
+  const featureA = {
+    id: 'br-a',
+    name: 'preview/feature-a',
+    parent_id: 'br-s9',
+  };
+  const sibling = {
+    id: 'br-sib',
+    name: 'preview/sibling',
+    parent_id: 'br-s9',
+  };
+  const featureB = {
+    id: 'br-b',
+    name: 'preview/feature-b',
+    parent_id: 'br-a',
+  };
+  // feature-a's pull request is still open; schema-9's has closed, but
+  // sibling is still copied from it.
+  const apis = fakeApis({
+    branches: [production, schema9, featureA, sibling, featureB],
+    env: productionOnlyEnv,
+    pulls: [{ number: 5, head: 'feature-a', base: 'schema-9' }],
+  });
+
+  await teardown({ ...apis, head: 'feature-b', log: () => {} });
+  assert.deepEqual(
+    apis.state.branches.map((b) => b.name),
+    ['production', 'preview/schema-9', 'preview/feature-a', 'preview/sibling'],
+  );
+
+  // With feature-a's pull request closed too, tearing down sibling leaves
+  // schema-9 still copied from by feature-a, so only sibling goes.
+  apis.github.pulls.length = 0;
+  await teardown({ ...apis, head: 'sibling', log: () => {} });
+  assert.deepEqual(
+    apis.state.branches.map((b) => b.name),
+    ['production', 'preview/schema-9', 'preview/feature-a'],
+  );
+});
+
+test('a branch that is not a preview is never deleted as an ancestor', async () => {
+  const backup = { id: 'br-bk', name: 'backup/old', parent_id: 'br-main' };
+  const copy = { id: 'br-f', name: 'preview/feature', parent_id: 'br-bk' };
+  const apis = fakeApis({
+    branches: [production, backup, copy],
+    env: productionOnlyEnv,
+  });
+  await teardown({ ...apis, head: 'feature', log: () => {} });
+  assert.deepEqual(
+    apis.state.branches.map((b) => b.name),
+    ['production', 'backup/old'],
+  );
+});
+
+test('a retargeted pull request deletes the preview of its old base once nothing needs it', async () => {
+  // schema-9 merged into main, and GitHub moved the pull request stacked on
+  // it to main; teardown had kept preview/schema-9 for this copy.
+  const stacked = {
+    id: 'br-f',
+    name: 'preview/feature',
+    parent_id: 'br-s9',
+  };
+  const apis = fakeApis({
+    branches: [production, schema9, stacked],
+    env: productionOnlyEnv,
+  });
+
+  const result = await provision({
+    ...apis,
+    head: 'feature',
+    base: 'main',
+    log: () => {},
+    mask: () => {},
+  });
+
+  assert.equal(result.action, 'recreate');
+  assert.deepEqual(
+    apis.state.branches.map((b) => [b.name, b.parent_id]),
+    [
+      ['production', undefined],
+      ['preview/feature', 'br-main'],
+    ],
+  );
+});
+
+/** Netlify values for `gitBranches`, as provisioning would have set them. */
+function previewEnv(gitBranches) {
+  const env = structuredClone(productionOnlyEnv);
+  env.PREVIEW_DATABASE_BRANCH = {
+    key: 'PREVIEW_DATABASE_BRANCH',
+    is_secret: false,
+    values: [],
+  };
+  for (const key of Object.keys(env)) {
+    for (const gitBranch of gitBranches) {
+      env[key].values.push({
+        id: `${key}-${gitBranch}`,
+        context: 'branch',
+        context_parameter: gitBranch,
+        value: `postgres://${gitBranch}`,
+      });
+    }
+  }
+  return env;
+}
+
+const PREVIEW_KEYS = [
+  'DATABASE_URL',
+  'DATABASE_URL_UNPOOLED',
+  'PREVIEW_DATABASE_BRANCH',
+];
+
+test('a deleted ancestor loses its Netlify values, and a kept one keeps them', async () => {
+  const featureA = {
+    id: 'br-a',
+    name: 'preview/feature-a',
+    parent_id: 'br-s9',
+  };
+  const sibling = { id: 'br-sib', name: 'preview/sibling', parent_id: 'br-a' };
+  const featureB = { id: 'br-b', name: 'preview/feature-b', parent_id: 'br-a' };
+  // feature-a's pull request has closed; schema-9's is still open.
+  const apis = fakeApis({
+    branches: [production, schema9, featureA, sibling, featureB],
+    env: previewEnv(['schema-9', 'feature-a', 'sibling', 'feature-b']),
+    pulls: [{ number: 1, head: 'schema-9', base: 'main' }],
+  });
+
+  await teardown({ ...apis, head: 'feature-b', log: () => {} });
+  for (const key of PREVIEW_KEYS) {
+    assert.ok(branchValue(apis.state, key, 'feature-a'), `${key} kept for a`);
+  }
+
+  await teardown({ ...apis, head: 'sibling', log: () => {} });
+  assert.deepEqual(
+    apis.state.branches.map((b) => b.name),
+    ['production', 'preview/schema-9'],
+  );
+  for (const key of PREVIEW_KEYS) {
+    assert.equal(branchValue(apis.state, key, 'feature-a'), undefined, key);
+    assert.equal(branchValue(apis.state, key, 'sibling'), undefined, key);
+    assert.ok(branchValue(apis.state, key, 'schema-9'), `${key} kept for s9`);
+  }
+  assert.equal(apis.state.env.DATABASE_URL.values[0].id, 'prod');
+});
+
+test('retargeting a preview onto an ancestor in its own stack keeps that ancestor', async () => {
+  // a <- b <- c, with the pull requests from a and b closed; c moves from b
+  // to a.
+  const a = { id: 'br-a', name: 'preview/a', parent_id: 'br-main' };
+  const b = { id: 'br-b', name: 'preview/b', parent_id: 'br-a' };
+  const c = { id: 'br-c', name: 'preview/c', parent_id: 'br-b' };
+  const apis = fakeApis({
+    branches: [production, a, b, c],
+    env: previewEnv(['a', 'b', 'c']),
+  });
+
+  const result = await provision({
+    ...apis,
+    head: 'c',
+    base: 'a',
+    log: () => {},
+    mask: () => {},
+  });
+
+  assert.equal(result.action, 'recreate');
+  assert.deepEqual(
+    apis.state.branches.map((branch) => [branch.name, branch.parent_id]),
+    [
+      ['production', undefined],
+      ['preview/a', 'br-main'],
+      ['preview/c', 'br-a'],
+    ],
+  );
+  assert.equal(branchValue(apis.state, 'DATABASE_URL', 'b'), undefined);
+  assert.ok(branchValue(apis.state, 'DATABASE_URL', 'a'));
 });

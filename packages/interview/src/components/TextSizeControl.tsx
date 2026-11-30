@@ -68,7 +68,6 @@ export default function TextSizeControl({
       <Popover.Trigger
         render={
           <IconButton
-            color="dynamic"
             variant={triggerVariant}
             size={triggerSize}
             icon={<ALargeSmall />}
