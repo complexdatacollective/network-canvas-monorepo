@@ -148,11 +148,25 @@ const buttonSpecificVariants = cva({
       color: 'default',
       className: 'border-current',
     },
+    // The focus ring sits on the surface, outside the button, and follows the
+    // button's text colour. A default button's text is the surface's own,
+    // except when selected or inverted, so the ring then takes the theme's
+    // text colour instead.
+    {
+      color: 'default',
+      className:
+        'aria-expanded:[--focus-color:var(--text)] aria-pressed:[--focus-color:var(--text)]',
+    },
+    {
+      color: 'default',
+      selected: true,
+      className: '[--focus-color:var(--text)]',
+    },
     // The inverted fill is always white, whatever the surface's text colour.
     {
       variant: 'default-inverted',
       color: 'default',
-      className: 'text-black',
+      className: 'text-black [--focus-color:var(--text)]',
     },
     // A link keeps the link colour unless a colour is chosen.
     {

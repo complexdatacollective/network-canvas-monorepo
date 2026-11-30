@@ -198,6 +198,38 @@ describe('Button', () => {
     }
   });
 
+  it('rings a default button in the surface text colour once its own text differs', () => {
+    render(
+      <>
+        <Button>Plain</Button>
+        <Button selected>Selected</Button>
+        <IconButton aria-label="Selected icon" selected icon={<Check />} />
+        <Button variant="default-inverted">Inverted</Button>
+        <Button color="primary" selected>
+          Primary
+        </Button>
+      </>,
+    );
+
+    for (const name of ['Plain', 'Selected', 'Selected icon']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        'aria-pressed:[--focus-color:var(--text)]',
+        'aria-expanded:[--focus-color:var(--text)]',
+      );
+    }
+    for (const name of ['Selected', 'Selected icon', 'Inverted']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        '[--focus-color:var(--text)]',
+      );
+    }
+    expect(screen.getByRole('button', { name: 'Plain' })).not.toHaveClass(
+      '[--focus-color:var(--text)]',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Primary' }).className,
+    ).not.toContain('--focus-color');
+  });
+
   it('styles disclosure buttons from aria-expanded using selected colors', () => {
     render(
       <>
