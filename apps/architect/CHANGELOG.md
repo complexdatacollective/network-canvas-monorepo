@@ -1,5 +1,13 @@
 # @codaco/architect
 
+## 8.5.3
+
+### Interview changes (seen in Preview)
+
+This fix to the interview is shared with Interviewer and Fresco.
+
+- On a One-to-Many Dyad Census stage, the people in the list can no longer be dragged. Tap a person to connect them, and tap them again to remove the connection. Pressing Enter on a person now does the same as tapping them. Before this fix, one press of Enter connected and then disconnected the person, so it had no effect.
+
 ## 8.5.2
 
 ### Bug fixes
