@@ -7,6 +7,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -41,7 +42,7 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: {
+    [testTypeId('person')]: withDefaultNodeLabel({
       // A name with a character XML cannot hold, as protocol text can carry.
       name: `Per${control}son`,
       color: 'node-color-seq-1',
@@ -69,7 +70,7 @@ const codebook: Codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('knows')]: {

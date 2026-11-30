@@ -442,6 +442,68 @@
               }
             ]
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       }
     },
@@ -873,52 +935,6 @@
           ]
         }
       },
-      "dynamicAttributes": {
-        "bd3907f5-7bb6-5a6f-a18c-de74273db41b": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "3e106c56-077c-4b71-b9aa-6538077dac36",
-              "when": "met",
-              "wording": {
-                "en": "Are you"
-              }
-            },
-            {
-              "condition": "7971a450-ef60-4ea7-9ebb-94f0da09534c",
-              "when": "met",
-              "wording": {
-                "en": "Is"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "Is this person"
-          }
-        },
-        "3800e4e5-30f8-5546-b971-4a0f2bc3b6f6": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "3e106c56-077c-4b71-b9aa-6538077dac36",
-              "when": "met",
-              "wording": {
-                "en": "What year were you"
-              }
-            },
-            {
-              "condition": "7971a450-ef60-4ea7-9ebb-94f0da09534c",
-              "when": "met",
-              "wording": {
-                "en": "What year was"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "What year was this person"
-          }
-        }
-      },
       "interviewScript": "Build the pedigree with the participant rather than handing them the device. Published CEGRM sessions are co-constructed, and recent studies pre-populate the pedigree before the session and review it with the participant instead of drawing it from scratch — do that if your study design allows, since it substantially reduces burden.\n\nLiving status, birth year, whether the person has had the condition, and whether they have had genetic testing for it are all asked while each person is added. Take the condition and testing questions slowly. Illness, testing and bereavement will often prompt a story; let it run, and capture it using your approved study procedure.",
       "subject": {
         "entity": "node",
@@ -984,14 +1000,14 @@
             "id": "27b7efbb-fd25-5a14-8be1-11ec41ba1dd3",
             "variable": "a514cd54-540e-5f78-b0f1-5d4f7bf2c401",
             "prompt": {
-              "en": "{dynamic_bd3907f5_7bb6_5a6f_a18c_de74273db41b} {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} living or deceased?"
+              "en": "{condition_3e106c56_077c_4b71_b9aa_6538077dac36, select, true {Are you {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} living or deceased?} other {{condition_7971a450_ef60_4ea7_9ebb_94f0da09534c, select, true {Is {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} living or deceased?} other {Is this person {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} living or deceased?}}}}"
             }
           },
           {
             "id": "130a76d8-352a-5458-a960-5faac4d8a1a5",
             "variable": "8b12abb5-ac11-5800-b6d7-315a2dab2536",
             "prompt": {
-              "en": "{dynamic_3800e4e5_30f8_5546_b971_4a0f2bc3b6f6} {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} born?"
+              "en": "{condition_3e106c56_077c_4b71_b9aa_6538077dac36, select, true {What year were you {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} born?} other {{condition_7971a450_ef60_4ea7_9ebb_94f0da09534c, select, true {What year was {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} born?} other {What year was this person {node_d22b2968_c4e6_516f_8b0d_9089e9bd058d} born?}}}}"
             },
             "hint": {
               "en": "Leave this blank if you do not know."

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Stage } from '@codaco/protocol-validation';
+import { dynamicValueNameFor, type Stage } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -91,6 +92,83 @@ function heldEqualOrdinals(a: number[], b: number[]): Record<string, unknown> {
     },
   };
 }
+
+// A full "First Last" name, as a realistic name is drawn when nothing
+// constrains it; any other text attribute is drawn as a single word.
+const FULL_NAME = /^\S+ \S+$/;
+
+describe('realistic names follow the Label', () => {
+  // Attribute ids are UUIDs, which text names an attribute by.
+  const ALTER_NAME = 'a1a1a1a1-0000-4000-8000-000000000001';
+  const ALIAS = 'a1a1a1a1-0000-4000-8000-000000000002';
+  const NOTES = 'a1a1a1a1-0000-4000-8000-000000000003';
+  const textVariables = {
+    [ALTER_NAME]: { name: 'alter_name', type: 'text' },
+    [ALIAS]: { name: 'alias', type: 'text' },
+    [NOTES]: { name: 'notes', type: 'text' },
+  };
+
+  const drawnPeople = (personType: Record<string, unknown>) =>
+    generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 11,
+      codebook: { node: { person: personType } } as unknown as Codebook,
+      stages: [nameGeneratorStage],
+    }).network.nodes.map((node) => node[entityAttributesProperty]);
+
+  it('gives names to the text attributes the default Label may show, and to no other', () => {
+    const people = drawnPeople(
+      withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+    );
+
+    expect(people).toHaveLength(5);
+    for (const person of people) {
+      expect(person[ALTER_NAME]).toMatch(FULL_NAME);
+      expect(person[ALIAS]).not.toMatch(FULL_NAME);
+      expect(person[NOTES]).not.toMatch(FULL_NAME);
+    }
+  });
+
+  it("gives names to the attributes a researcher's Label shows, whatever they are called", () => {
+    const people = drawnPeople({
+      ...withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+      label: {
+        logic: 'same',
+        wording: {
+          everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: ALIAS })}}`,
+        },
+      },
+    });
+
+    expect(people).toHaveLength(5);
+    for (const person of people) {
+      expect(person[ALIAS]).toMatch(FULL_NAME);
+      expect(person[ALTER_NAME]).not.toMatch(FULL_NAME);
+    }
+  });
+
+  it('gives the participant no names: the participant has no Label', () => {
+    const NAME = 'a1a1a1a1-0000-4000-8000-000000000004';
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 11,
+      ...egoProtocol({ [NAME]: { name: 'name', type: 'text' } }),
+    });
+
+    expect(network.ego?.[entityAttributesProperty][NAME]).toEqual(
+      expect.any(String),
+    );
+    expect(network.ego?.[entityAttributesProperty][NAME]).not.toMatch(
+      FULL_NAME,
+    );
+  });
+});
 
 describe('generateNetwork constraint conformance', () => {
   it('keeps the fixed-seed constraint draw byte-identical', () => {
@@ -530,7 +608,6 @@ describe('generateNetwork constraint conformance', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -1789,7 +1866,6 @@ describe('a rule between two fixed attributes', () => {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -2235,7 +2311,6 @@ describe('a fixed value its own rules reject', () => {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
       subject: { entity: 'node', type: 'person' },
       prompts: [{ id: 'p1', text: 'Pick people', ...extra }],
@@ -3244,7 +3319,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3274,7 +3348,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-fix',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3368,7 +3441,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3458,7 +3530,6 @@ describe('a unique value a prompt fixes', () => {
       id: 'stage-roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -3528,7 +3599,6 @@ describe('a unique value two roster rows share', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -3810,7 +3880,6 @@ describe('roster values held against an earlier stage', () => {
       id,
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -4170,7 +4239,6 @@ describe('two roster rows a caller gave one primary key', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { isDefaultNodeLabel } from '@codaco/protocol-validation';
+
 import { coverageDesign } from '../__fixtures__/cases.ts';
 import { buildProtocol, preflight } from '../build.ts';
 import { GEOJSON_ASSET_ID, MAPBOX_ASSET_ID } from '../compile.ts';
@@ -50,6 +52,15 @@ describe('the coverage design', () => {
       EMITTED_TYPES,
     );
     expect(result.protocol).toEqual(readJsonFixture('coverage.protocol.json'));
+  });
+
+  it('gives every node type the default Label', async () => {
+    const { protocol } = await preflight(design, { now: NOW });
+    const nodeTypes = Object.values(protocol.codebook.node ?? {});
+    expect(nodeTypes).not.toHaveLength(0);
+    for (const nodeType of nodeTypes) {
+      expect(isDefaultNodeLabel(nodeType), nodeType.name).toBe(true);
+    }
   });
 
   it('places consent first when the design has no welcome screen', async () => {

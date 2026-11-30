@@ -1,3 +1,4 @@
+import { attributesLabelMayShow } from '@codaco/network-query';
 import type { StructuralCodebook } from '@codaco/protocol-validation';
 import type { VariableValue } from '@codaco/shared-consts';
 
@@ -778,8 +779,6 @@ export function generateEntityAttributes(
   options?: {
     existing?: Record<string, VariableValue>;
     only?: Set<string>;
-    /** Text variables that represent person labels even when not named `name`. */
-    preferRealisticNameVariables?: ReadonlySet<string>;
   },
 ): Record<string, VariableValue> {
   const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
@@ -829,7 +828,7 @@ export function generateEntityAttributes(
     resolved,
     only,
     existing,
-    preferRealisticNameVariables: options?.preferRealisticNameVariables,
+    realisticNames: realisticNameVariables(ctx.codebook, scope, entity),
   };
   const solved = new Map<string, VariableValue>();
   const attempted = new Set<SolvableComponent>();
@@ -1103,8 +1102,44 @@ type DrawState = {
   resolved: Record<string, VariableValue>;
   only: Set<string> | undefined;
   existing: Record<string, VariableValue> | undefined;
-  preferRealisticNameVariables: ReadonlySet<string> | undefined;
+  /** The variables that draw names (`realisticNameVariables`). */
+  realisticNames: ReadonlySet<string>;
 };
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+const realisticNamesOf = new WeakMap<EntityConstraints, ReadonlySet<string>>();
+
+/**
+ * The variables of an entity that draw realistic names: the text attributes
+ * of a node type that its Label may show (`attributesLabelMayShow`). For the
+ * default Label, those that Find attribute (name) and Find attribute (label)
+ * can return. A node type without a Label reads as the default Label. An
+ * edge and the participant have no Label, so none of theirs draw names.
+ * Worked out once for each entity type's constraints.
+ */
+function realisticNameVariables(
+  codebook: StructuralCodebook,
+  scope: EntityScopeRef,
+  entity: EntityConstraints,
+): ReadonlySet<string> {
+  if (scope.entity !== 'node') return NO_NAMES;
+  const known = realisticNamesOf.get(entity);
+  if (known !== undefined) return known;
+  const textVariables = Object.fromEntries(
+    [...entity.values()]
+      .filter(({ entry }) => entry.type === 'text')
+      .map(({ entry }) => [
+        entry.id,
+        { name: entry.name, type: 'text' as const },
+      ]),
+  );
+  const names = new Set(
+    attributesLabelMayShow(codebook.node?.[scope.type] ?? {}, textVariables),
+  );
+  realisticNamesOf.set(entity, names);
+  return names;
+}
 
 /**
  * The rule names a group's members declare, so a refusal can say what was being
@@ -1165,14 +1200,7 @@ function drawGroup(
   group: string,
   variable: ConstrainedVariable,
   ctx: GenerationContext,
-  {
-    scope,
-    index,
-    resolved,
-    only,
-    existing,
-    preferRealisticNameVariables,
-  }: DrawState,
+  { scope, index, resolved, only, existing, realisticNames }: DrawState,
   solved?: VariableValue,
 ): VariableValue | undefined {
   const { membersOf } = plan;
@@ -1255,14 +1283,8 @@ function drawGroup(
 
       const value = ctx.valueGen.generateConstrained(bounded, index, {
         ...(seq !== undefined ? { distinctSeq: seq } : {}),
-        ...(attempt === 0
-          ? {
-              preferRealisticName:
-                preferRealisticNameVariables?.has(variable.entry.id) ?? true,
-              forceRealisticName:
-                preferRealisticNameVariables?.has(variable.entry.id) ?? false,
-            }
-          : {}),
+        realisticName: memberIds.some((id) => realisticNames.has(id)),
+        ...(attempt === 0 ? { preferRealisticName: true } : {}),
       });
       if (value === undefined) return { kind: 'undrawable' };
       const excluded = forbidden.has(valueKey(value));

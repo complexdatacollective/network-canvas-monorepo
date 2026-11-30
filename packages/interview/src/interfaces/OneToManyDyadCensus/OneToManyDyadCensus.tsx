@@ -222,6 +222,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     attributes: { focal: source?.[entityAttributesProperty] },
     labels: { focal: focalLabel },
     ids: { focal: source?.[entityPrimaryKeyProperty] },
+    types: { focal: source?.type },
   });
 
   return (

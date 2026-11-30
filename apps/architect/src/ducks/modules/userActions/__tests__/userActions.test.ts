@@ -180,6 +180,60 @@ const makeProtocol = (): CurrentProtocol => ({
   assetManifest: {},
 });
 
+// A schema 8 protocol with a roster stage whose data file is `people.csv`,
+// and whose search names its `name` column.
+const ROSTER_CSV = 'name,age\nAda,36\nGrace,45\n';
+const schema8Roster = () => ({
+  schemaVersion: 8,
+  name: 'Older study',
+  codebook: {
+    node: {
+      person: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: { name: { name: 'name', type: 'text' } },
+      },
+    },
+  },
+  assetManifest: {
+    roster: {
+      id: 'roster',
+      type: 'network',
+      name: 'People',
+      source: 'people.csv',
+    },
+  },
+  stages: [
+    {
+      id: 'stage-1',
+      type: 'NameGeneratorRoster',
+      label: 'People',
+      subject: { entity: 'node', type: 'person' },
+      dataSource: 'roster',
+      searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
+      prompts: [{ id: 'prompt-1', text: 'Who do you know?' }],
+    },
+  ],
+});
+
+/**
+ * The roster stage's column mapping in a migrated protocol, as each column
+ * and the name of the attribute it is stored in.
+ */
+const mappedColumns = (migrated: unknown): [string, string | undefined][] => {
+  const protocol = migrated as CurrentProtocol;
+  const stage = protocol.stages.find(
+    (candidate) => candidate.type === 'NameGeneratorRoster',
+  );
+  if (stage?.type !== 'NameGeneratorRoster') return [];
+  const variables = protocol.codebook.node?.[stage.subject.type]?.variables;
+  return (stage.columnMapping ?? []).map(({ column, variable }) => [
+    column,
+    variables?.[variable]?.name,
+  ]);
+};
+
 describe('userActions', () => {
   beforeEach(() => {
     capture.mockReset();
@@ -557,6 +611,63 @@ describe('userActions', () => {
         source: 'bundled',
         reason: 'error',
       });
+    });
+  });
+
+  describe('upgrading a schema 8 roster from a file', () => {
+    const netcanvasOf = async (withFile: boolean) => {
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip();
+      zip.file('protocol.json', JSON.stringify(schema8Roster()));
+      if (withFile) zip.file('assets/people.csv', ROSTER_CSV);
+      return new File(
+        [await zip.generateAsync({ type: 'arraybuffer' })],
+        'Older study.netcanvas',
+      );
+    };
+
+    const open = async (withFile: boolean) => {
+      migrateProtocol.mockImplementation(realMigrateProtocol);
+      validateProtocol.mockImplementation(
+        async (candidate: CurrentProtocol) => ({
+          success: true,
+          data: candidate,
+        }),
+      );
+      return openLocalNetcanvas({
+        file: await netcanvasOf(withFile),
+        migrationApproved: true,
+      })(dispatch, () => ({}) as never, undefined);
+    };
+
+    it('maps every column of the data file', async () => {
+      await open(true);
+
+      expect(migrateProtocol).toHaveBeenCalledWith(
+        expect.objectContaining({ schemaVersion: 8 }),
+        APP_SCHEMA_VERSION,
+        {
+          name: 'Older study',
+          dataFileColumns: { roster: ['name', 'age'] },
+        },
+      );
+      expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
+        ['name', 'name'],
+        ['age', 'age'],
+      ]);
+    });
+
+    it('maps only the columns the stage’s settings name when the file is missing', async () => {
+      await open(false);
+
+      expect(migrateProtocol).toHaveBeenCalledWith(
+        expect.objectContaining({ schemaVersion: 8 }),
+        APP_SCHEMA_VERSION,
+        { name: 'Older study', dataFileColumns: {} },
+      );
+      expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
+        ['name', 'name'],
+      ]);
     });
   });
 
@@ -989,10 +1100,11 @@ describe('userActions', () => {
 
       expect(result.payload).toEqual({ status: 'opened' });
       expect(readLegacyProtocolSnapshot).toHaveBeenCalledWith('legacy-1');
+      // No stage creates nodes from a data file, so no file has columns.
       expect(migrateProtocol).toHaveBeenCalledWith(
         legacyProtocol,
         APP_SCHEMA_VERSION,
-        { name: 'Older study' },
+        { name: 'Older study', dataFileColumns: {} },
       );
       expect(validateProtocol).toHaveBeenCalledWith(upgraded, { draft: true });
       expect(writeUpgradedLegacyCopy).toHaveBeenCalledWith({
@@ -1106,6 +1218,44 @@ describe('userActions', () => {
       });
       expect(writeUpgradedLegacyCopy).not.toHaveBeenCalled();
       expect(setActiveProtocol).not.toHaveBeenCalled();
+    });
+
+    it('gives the migration the columns of each data file the library holds', async () => {
+      const roster = schema8Roster();
+      readLegacyProtocolSnapshot.mockResolvedValue({
+        row: { ...snapshot.row, protocol: roster },
+        assets: [
+          {
+            id: 'legacy-1::roster',
+            assetId: 'roster',
+            protocolId: 'legacy-1',
+            name: 'People',
+            data: new Blob([ROSTER_CSV]),
+          },
+        ],
+      });
+      migrateProtocol.mockImplementation(realMigrateProtocol);
+      validateProtocol.mockImplementation(
+        async (candidate: CurrentProtocol) => ({
+          success: true,
+          data: candidate,
+        }),
+      );
+      writeUpgradedLegacyCopy.mockResolvedValue({
+        protocolId: 'new-copy',
+        created: true,
+      });
+
+      await runThunk(upgradeLegacyProtocol({ legacyId: 'legacy-1' }));
+
+      expect(migrateProtocol).toHaveBeenCalledWith(roster, APP_SCHEMA_VERSION, {
+        name: 'Older study',
+        dataFileColumns: { roster: ['name', 'age'] },
+      });
+      expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
+        ['name', 'name'],
+        ['age', 'age'],
+      ]);
     });
 
     it('lists the content the upgrade refused, writes nothing, and reports no defect', async () => {

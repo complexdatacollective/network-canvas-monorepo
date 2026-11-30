@@ -429,6 +429,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       dyadSource: fromNode?.[entityPrimaryKeyProperty],
       dyadTarget: toNode?.[entityPrimaryKeyProperty],
     },
+    types: { dyadSource: fromNode?.type, dyadTarget: toNode?.type },
   });
 
   return (

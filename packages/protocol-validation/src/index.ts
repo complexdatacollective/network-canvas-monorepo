@@ -649,6 +649,7 @@ export {
 } from './schemas/9/common/data-file-columns.ts';
 export {
   collectDataFileColumns,
+  dataFileAssetIds,
   DataFileColumnsError,
   dataFileKindOf,
   matchColumnsToVariables,

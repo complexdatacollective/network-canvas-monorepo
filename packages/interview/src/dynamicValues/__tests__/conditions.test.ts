@@ -237,6 +237,8 @@ describe('stage text that chooses its wording by a condition', () => {
     resolveLabel: (label) => label.en ?? '',
     booleanWords: { yes: 'Yes', no: 'No' },
     versionOf: (wording) => ({ message: wording.en ?? '', locale: 'en' }),
+    encryptedValue: () => '🔒',
+    interfaceText: (_name, _locale, { number }) => `Node ${number}`,
   };
   const read = (message: string, extra: Partial<DynamicValueSources>) =>
     resolveDynamicText(
@@ -245,7 +247,6 @@ describe('stage text that chooses its wording by a condition', () => {
       {
         intrinsics: { now: new Date('2026-10-13T12:00:00Z') },
         attributes: {},
-        labels: {},
         conditions: CONDITIONS,
         connectivity,
         variablesFor: () => undefined,

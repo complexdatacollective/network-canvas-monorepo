@@ -35,6 +35,7 @@ import {
   type StageType,
   type StructuralCodebook,
   type VariableType,
+  withDefaultNodeLabel,
   withoutUnshownInterfaceText,
 } from '@codaco/protocol-validation';
 import {
@@ -107,6 +108,7 @@ import type {
   AddVariableInput,
   AssetBlockInput,
   CategoricalBinPromptEntry,
+  ColumnMappingInput,
   DyadCensusPromptEntry,
   EdgeEntry,
   EdgeTypeEntry,
@@ -123,6 +125,7 @@ import type {
   NodeTypeEntry,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
+  PanelEntry,
   PresetEntry,
   PromptEntry,
   SkipLogicInput,
@@ -228,6 +231,12 @@ type AddPanelOpts = {
   title?: TextInput;
   dataSource?: string;
   filter?: FilterInput;
+  /**
+   * Which columns of the panel's data file are stored, and in which
+   * attribute (see `ColumnMapping`). Without one, each column whose heading
+   * is the name of an attribute of the stage's node type is stored in it.
+   */
+  columnMapping?: ColumnMappingInput;
 };
 
 type NameGeneratorHandle = StageHandleBase & {
@@ -586,9 +595,9 @@ export class SyntheticInterview {
       variables: new Map(),
     };
 
-    // Seed a "name" text variable so generated initial nodes receive a
-    // realistic full name via ValueGenerator. Without this, nodes render with
-    // the type's display name (e.g. "Person") as their fallback label.
+    // Seed a "name" text variable, which the default Label shows, so
+    // generated initial nodes receive a realistic full name via
+    // ValueGenerator. Without it, each node is labelled "Node" and its number.
     const nameVarId = this.variableIdFor(id, undefined);
     entry.variables.set(nameVarId, {
       id: nameVarId,
@@ -875,6 +884,7 @@ export class SyntheticInterview {
     // NameGeneratorRoster
     if (type === 'NameGeneratorRoster') {
       entry.dataSource = opts?.dataSource ?? 'externalData';
+      if (opts?.columnMapping) entry.columnMapping = opts.columnMapping;
       entry.panelTitle = opts?.panelTitle ?? 'Available to add';
       if (opts?.cardOptions) {
         entry.cardOptions = {
@@ -1246,12 +1256,7 @@ export class SyntheticInterview {
           entry.prompts.push(this.resolvePrompt(opts, entry));
         },
         addPanel: (opts?: AddPanelOpts) => {
-          entry.panels.push({
-            id: this.nextObjectId('panel'),
-            title: opts?.title ?? 'Panel',
-            dataSource: opts?.dataSource ?? 'existing',
-            ...(opts?.filter ? { filter: opts.filter } : {}),
-          });
+          entry.panels.push(this.resolvePanel(opts));
         },
       }),
 
@@ -1261,12 +1266,7 @@ export class SyntheticInterview {
           entry.prompts.push(this.resolvePrompt(opts, entry));
         },
         addPanel: (opts?: AddPanelOpts) => {
-          entry.panels.push({
-            id: this.nextObjectId('panel'),
-            title: opts?.title ?? 'Panel',
-            dataSource: opts?.dataSource ?? 'existing',
-            ...(opts?.filter ? { filter: opts.filter } : {}),
-          });
+          entry.panels.push(this.resolvePanel(opts));
         },
       }),
 
@@ -2785,6 +2785,39 @@ export class SyntheticInterview {
     return variable;
   }
 
+  /** A panel, as `addPanel` adds it. */
+  private resolvePanel(opts: AddPanelOpts | undefined): PanelEntry {
+    return {
+      id: this.nextObjectId('panel'),
+      title: opts?.title ?? 'Panel',
+      dataSource: opts?.dataSource ?? 'existing',
+      ...(opts?.filter ? { filter: opts.filter } : {}),
+      ...(opts?.columnMapping ? { columnMapping: opts.columnMapping } : {}),
+    };
+  }
+
+  /**
+   * The mapping a stage's data file gets when none is given: each column
+   * whose heading is the name of an attribute of the stage's node type is
+   * stored in that attribute, as Architect maps a file when it is chosen.
+   * Read when the protocol is built, so it covers the attributes added after
+   * the stage. Encrypted attributes are left out: the data file is stored in
+   * the protocol without encryption, so validation refuses a column mapped to
+   * one.
+   */
+  private columnMappingByName(stage: StageEntry): ColumnMappingInput {
+    const type =
+      stage.subject?.entity === 'node'
+        ? this.nodeTypes.get(stage.subject.type)
+        : undefined;
+    return [...(type?.variables.values() ?? [])]
+      .filter((variable) => variable.encrypted !== true)
+      .map((variable) => ({
+        column: variable.name,
+        variable: variable.id,
+      }));
+  }
+
   private buildCodebook() {
     const node: Record<string, unknown> = {};
     for (const [id, entry] of this.nodeTypes) {
@@ -2794,14 +2827,15 @@ export class SyntheticInterview {
         if (varEntry.encrypted) variable.encrypted = varEntry.encrypted;
         variables[varId] = variable;
       }
-      node[id] = {
+      // Every node type is labelled by the default Label.
+      node[id] = withDefaultNodeLabel({
         name: entry.name,
         color: entry.color,
         icon: entry.icon,
         shape: entry.shape,
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
-      };
+      });
     }
 
     const edge: Record<string, unknown> = {};
@@ -3092,10 +3126,6 @@ export class SyntheticInterview {
       );
     }
 
-    if (stage.dynamicAttributes) {
-      config.dynamicAttributes = stage.dynamicAttributes;
-    }
-
     if (stage.subject) {
       config.subject = stage.subject;
     }
@@ -3157,11 +3187,16 @@ export class SyntheticInterview {
     }
 
     if (stage.panels.length > 0) {
-      config.panels = stage.panels.map((panel) => ({
+      config.panels = stage.panels.map(({ columnMapping, ...panel }) => ({
         ...panel,
         title: this.localized(panel.title),
         ...(panel.filter && {
           filter: withFilterRuleIds(panel.filter, `${panel.id}/filter`),
+        }),
+        // A panel that lists nodes from a data file stores only the columns
+        // its mapping names.
+        ...(panel.dataSource !== 'existing' && {
+          columnMapping: columnMapping ?? this.columnMappingByName(stage),
         }),
       }));
     }
@@ -3203,6 +3238,10 @@ export class SyntheticInterview {
     // NameGeneratorRoster
     if (stage.dataSource) {
       config.dataSource = stage.dataSource;
+    }
+    if (stage.type === 'NameGeneratorRoster') {
+      config.columnMapping =
+        stage.columnMapping ?? this.columnMappingByName(stage);
     }
     if (stage.panelTitle !== undefined) {
       config.panelTitle = this.localized(stage.panelTitle);

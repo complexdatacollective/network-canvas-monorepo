@@ -39,6 +39,10 @@ import { extractProtocol } from '../../../utils/extractProtocol.ts';
 import { textPlaceOf } from '../../../utils/textPlace.ts';
 import validateProtocol from '../../../validation/validate-protocol.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
+import {
+  isDefaultNodeLabel,
+  withDefaultNodeLabel,
+} from '../default-node-label.ts';
 import { legacyMarkdownAsStandard } from '../legacy-markdown.ts';
 import { getLocalizedStringDescriptor } from '../localized-string.ts';
 import migrationV8toV9 from '../migration.ts';
@@ -446,6 +450,31 @@ describe('v8 to v9 localization migration', () => {
     );
     expected.stages = expectedStages;
     expected.localization = ENGLISH_ONLY;
+    // Schema 8 had no Label, so every node type is given the default one.
+    const nodeTypes = getAt(expected, ['codebook', 'node']);
+    if (!isRecord(nodeTypes)) throw new Error('Fixture has no node types');
+    for (const [type, definition] of Object.entries(nodeTypes)) {
+      if (isRecord(definition))
+        nodeTypes[type] = withDefaultNodeLabel(definition);
+    }
+    // No data file's columns are given, so the roster maps only the column
+    // that its settings name, and the side panel that reads the file maps
+    // none.
+    setAt(
+      expected,
+      [...stagePath(expected, 'roster'), 'columnMapping'],
+      [{ column: 'name', variable: 'name' }],
+    );
+    const nameGenerator = expectedStages.find(
+      (stage) => isRecord(stage) && stage.id === 'nameGenerator',
+    );
+    const panels = getAt(nameGenerator, ['panels']);
+    if (!Array.isArray(panels)) throw new Error('Fixture has no panels');
+    for (const panel of panels) {
+      if (isRecord(panel) && panel.dataSource !== 'existing') {
+        panel.columnMapping = [];
+      }
+    }
     const migrated = migrateStep(schema8Protocol());
     // The migration gives each stage a new id, and a stage reference follows.
     const renames = migratedStageIds(schema8Protocol(), migrated);
@@ -736,12 +765,18 @@ describe('v8 to v9 localization migration', () => {
   });
 
   describe('codebook labels', () => {
-    it('gives no type or attribute a label', () => {
+    it('gives no edge type or attribute a label, and each node type the default Label, which has no wording to translate', () => {
       const migrated = migrateReadable(schema8Protocol());
-      for (const definition of [
-        ...codebookTypes(migrated),
-        ...codebookVariables(migrated),
-      ]) {
+      const nodeTypes = Object.values(
+        getAt(migrated, ['codebook', 'node']) ?? {},
+      );
+      expect(nodeTypes.length).toBeGreaterThan(0);
+      for (const definition of codebookTypes(migrated)) {
+        expect(isDefaultNodeLabel(definition)).toBe(
+          nodeTypes.includes(definition),
+        );
+      }
+      for (const definition of codebookVariables(migrated)) {
         expect(definition).not.toHaveProperty('label');
       }
     });

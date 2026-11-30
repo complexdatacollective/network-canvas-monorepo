@@ -2965,6 +2965,9 @@ importers:
 
   packages/network-exporters:
     dependencies:
+      '@codaco/network-query':
+        specifier: workspace:^
+        version: link:../network-query
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../protocol-validation

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  defaultNodeLabelParts,
+  isDefaultNodeLabel,
+} from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
@@ -11,6 +15,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../testing/testId.ts';
+import { newEntityDraft } from '../components/CodebookEntityEditorDialog.tsx';
 import {
   type CodebookSubject,
   DuplicateVariableNameError,
@@ -628,5 +633,62 @@ describe('the name of an entity type', () => {
         draft: { name: '  amigo cercano  ' },
       }).name,
     ).toBe('amigo cercano');
+  });
+});
+
+describe('the Label of a new node type', () => {
+  const draft = {
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+  };
+
+  it('gives a new node type the default Label when the draft has none', () => {
+    const document = documentForNewEntity({ subject: NODE, draft });
+
+    expect(isDefaultNodeLabel(document)).toBe(true);
+  });
+
+  it('keeps the conditions and functions the draft already has beside the Label’s', () => {
+    const [condition] = Object.values(defaultNodeLabelParts().conditions);
+    const own = testId('own condition');
+    const document = documentForNewEntity({
+      subject: NODE,
+      draft: { ...draft, conditions: { [own]: condition } },
+    });
+
+    expect(isDefaultNodeLabel(document)).toBe(true);
+    expect(document.conditions).toMatchObject({ [own]: condition });
+  });
+
+  it('keeps a Label the draft brings', () => {
+    const label = {
+      logic: 'same',
+      wording: { everyLanguage: '{node_dynamic_x}' },
+    };
+    const document = documentForNewEntity({
+      subject: NODE,
+      draft: { ...draft, label },
+    });
+
+    expect(document.label).toEqual(label);
+    expect(document).not.toHaveProperty('conditions');
+  });
+
+  it('gives the participant no Label', () => {
+    expect(
+      documentForNewEntity({ subject: EGO, draft: {} }),
+    ).not.toHaveProperty('label');
+  });
+
+  it('opens the editor for a new node type with the default Label', () => {
+    expect(isDefaultNodeLabel(newEntityDraft('node', 0))).toBe(true);
+    expect(newEntityDraft('edge', 0)).not.toHaveProperty('label');
+  });
+
+  it('is the same Label for every new node type', () => {
+    expect(documentForNewEntity({ subject: NODE, draft }).label).toEqual(
+      defaultNodeLabelParts().label,
+    );
   });
 });

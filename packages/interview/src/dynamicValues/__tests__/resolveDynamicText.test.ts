@@ -57,7 +57,6 @@ const sources = (ego: Record<string, unknown>): DynamicValueSources => ({
     interviewId: undefined,
   },
   attributes: { ego },
-  labels: {},
   variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
 });
 
@@ -69,6 +68,8 @@ const formatters = (locale = 'en'): DynamicValueFormatters => ({
     const [found] = Object.entries(wording);
     return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
   },
+  encryptedValue: () => '🔒',
+  interfaceText: (_name, _locale, { number }) => `Node ${number}`,
 });
 
 const resolve = (message: string, ego: Record<string, unknown>) =>

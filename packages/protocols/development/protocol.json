@@ -272,36 +272,6 @@
         "en": "NG with external data",
         "es": "GN con datos externos"
       },
-      "dynamicAttributes": {
-        "b2b84ae0-d561-545c-8ded-5bf6e168af2f": {
-          "logic": "answers",
-          "value": "ego_67fefac9_561f_454a_8f78_81bd9470efaa",
-          "missing": {
-            "en": "not set",
-            "es": "sin definir"
-          },
-          "answers": [
-            {
-              "answer": "true",
-              "wording": {
-                "en": "on",
-                "es": "encendido"
-              }
-            },
-            {
-              "answer": "false",
-              "wording": {
-                "en": "off",
-                "es": "apagado"
-              }
-            }
-          ],
-          "other": {
-            "en": "not set",
-            "es": "sin definir"
-          }
-        }
-      },
       "form": {
         "title": {
           "en": "Add A Person",
@@ -358,6 +328,24 @@
             "es": "Datos externos sin UUID"
           },
           "dataSource": "previousInterview-json",
+          "columnMapping": [
+            {
+              "column": "last_name",
+              "variable": "0ff25001-a2b8-46de-82a9-53143aa00d10"
+            },
+            {
+              "column": "nickname",
+              "variable": "0e75ec18-2cb1-4606-9f18-034d28b07c19"
+            },
+            {
+              "column": "variableNotInRegistry",
+              "variable": "e9fe9f78-e683-515e-900f-ee5c4ede4d9f"
+            },
+            {
+              "column": "age",
+              "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
+            }
+          ],
           "filter": {
             "join": "OR",
             "rules": [
@@ -366,7 +354,7 @@
                 "id": "2fec8402-8c7d-5911-a803-67734185fe87",
                 "options": {
                   "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
-                  "attribute": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
+                  "attribute": "0e75ec18-2cb1-4606-9f18-034d28b07c19",
                   "operator": "EXACTLY",
                   "value": "Dee"
                 }
@@ -419,8 +407,8 @@
         {
           "id": "37f0f2ca-acfb-5614-93c9-3c28834c273a",
           "text": {
-            "en": "Second prompt with no additional attributes. The switch on the Ego Form was {dynamic_b2b84ae0_d561_545c_8ded_5bf6e168af2f}.",
-            "es": "Segunda instrucción sin atributos adicionales. El interruptor en el «Formulario de ego» estaba {dynamic_b2b84ae0_d561_545c_8ded_5bf6e168af2f}."
+            "en": "{ego_67fefac9_561f_454a_8f78_81bd9470efaa, select, missing {Second prompt with no additional attributes. The switch on the Ego Form was not set.} true {Second prompt with no additional attributes. The switch on the Ego Form was on.} false {Second prompt with no additional attributes. The switch on the Ego Form was off.} other {Second prompt with no additional attributes. The switch on the Ego Form was not set.}}",
+            "es": "{ego_67fefac9_561f_454a_8f78_81bd9470efaa, select, missing {Segunda instrucción sin atributos adicionales. El interruptor en el «Formulario de ego» estaba sin definir.} true {Segunda instrucción sin atributos adicionales. El interruptor en el «Formulario de ego» estaba encendido.} false {Segunda instrucción sin atributos adicionales. El interruptor en el «Formulario de ego» estaba apagado.} other {Segunda instrucción sin atributos adicionales. El interruptor en el «Formulario de ego» estaba sin definir.}}"
           }
         }
       ]
@@ -479,7 +467,17 @@
             "en": "External data from CSV",
             "es": "Datos externos de un CSV"
           },
-          "dataSource": "previousInterview-csv"
+          "dataSource": "previousInterview-csv",
+          "columnMapping": [
+            {
+              "column": "nickname",
+              "variable": "0e75ec18-2cb1-4606-9f18-034d28b07c19"
+            },
+            {
+              "column": "age",
+              "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
+            }
+          ]
         }
       ],
       "prompts": [
@@ -741,6 +739,44 @@
         "maxNodes": 8
       },
       "dataSource": "HIVServices-csv",
+      "columnMapping": [
+        {
+          "column": "ParentOrganization",
+          "variable": "8a35cd77-7bc4-4c7e-b98a-673b6a21321f"
+        },
+        {
+          "column": "Subsidiary_Program_Project",
+          "variable": "8ee3a187-d4be-458e-8abb-71efcc071949"
+        },
+        {
+          "column": "Abbreviated_Name",
+          "variable": "1e9ce62c-44c5-484d-9c26-0d20cc7d7238"
+        },
+        {
+          "column": "Standard_Word_Abbreviations",
+          "variable": "18fbc928-d027-42de-bc96-ff5c09bf4944"
+        },
+        {
+          "column": "Geocoded_Address",
+          "variable": "67132d2b-c371-4c57-a5eb-6520083f9d22"
+        },
+        {
+          "column": "Latitude",
+          "variable": "bdc60147-fe7a-4c3c-a164-e5b370f6a281"
+        },
+        {
+          "column": "Longitude",
+          "variable": "931a7b23-e433-4e7e-8e13-48b72e5f0549"
+        },
+        {
+          "column": "Raw_Address",
+          "variable": "0a5f7952-a9a7-4e87-9353-2d17a59284ee"
+        },
+        {
+          "column": "name",
+          "variable": "1a9a393a-10c8-50e6-87ca-4b602fcebcff"
+        }
+      ],
       "prompts": [
         {
           "id": "86603249-b7b7-5dac-9c6b-6faf90dfb757",
@@ -763,6 +799,24 @@
         "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
       },
       "dataSource": "previousInterview-json",
+      "columnMapping": [
+        {
+          "column": "last_name",
+          "variable": "0ff25001-a2b8-46de-82a9-53143aa00d10"
+        },
+        {
+          "column": "nickname",
+          "variable": "0e75ec18-2cb1-4606-9f18-034d28b07c19"
+        },
+        {
+          "column": "variableNotInRegistry",
+          "variable": "e9fe9f78-e683-515e-900f-ee5c4ede4d9f"
+        },
+        {
+          "column": "age",
+          "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -771,7 +825,7 @@
               "en": "Name",
               "es": "Nombre"
             },
-            "variable": "last_name"
+            "variable": "0ff25001-a2b8-46de-82a9-53143aa00d10"
           },
           {
             "id": "6bf8c965-edba-53cb-917e-ef95a4ae1fba",
@@ -779,7 +833,7 @@
               "en": "Age",
               "es": "Edad"
             },
-            "variable": "age"
+            "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
           }
         ]
       },
@@ -787,7 +841,7 @@
         "sortOrder": [
           {
             "id": "87e69a68-181c-5e07-8f96-7f81073123a7",
-            "property": "age",
+            "property": "c5fee926-855d-4419-b5bb-54e89010cea6",
             "direction": "desc"
           }
         ],
@@ -798,7 +852,7 @@
               "en": "Nickname",
               "es": "Apodo"
             },
-            "variable": "nickname"
+            "variable": "0e75ec18-2cb1-4606-9f18-034d28b07c19"
           },
           {
             "id": "ebfe5544-b27f-5574-9c1f-56f4c481643d",
@@ -806,7 +860,7 @@
               "en": "Age",
               "es": "Edad"
             },
-            "variable": "age"
+            "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
           }
         ]
       },
@@ -1098,6 +1152,24 @@
         "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
       },
       "dataSource": "previousInterview-json",
+      "columnMapping": [
+        {
+          "column": "last_name",
+          "variable": "0ff25001-a2b8-46de-82a9-53143aa00d10"
+        },
+        {
+          "column": "nickname",
+          "variable": "0e75ec18-2cb1-4606-9f18-034d28b07c19"
+        },
+        {
+          "column": "variableNotInRegistry",
+          "variable": "e9fe9f78-e683-515e-900f-ee5c4ede4d9f"
+        },
+        {
+          "column": "age",
+          "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -1106,7 +1178,7 @@
               "en": "Name",
               "es": "Nombre"
             },
-            "variable": "last_name"
+            "variable": "0ff25001-a2b8-46de-82a9-53143aa00d10"
           },
           {
             "id": "9ab91e48-846c-529c-b3e1-910b7e9694bf",
@@ -1114,13 +1186,17 @@
               "en": "Age",
               "es": "Edad"
             },
-            "variable": "age"
+            "variable": "c5fee926-855d-4419-b5bb-54e89010cea6"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.4,
-        "matchProperties": ["variableNotInRegistry", "nickname", "last_name"]
+        "matchProperties": [
+          "e9fe9f78-e683-515e-900f-ee5c4ede4d9f",
+          "0e75ec18-2cb1-4606-9f18-034d28b07c19",
+          "0ff25001-a2b8-46de-82a9-53143aa00d10"
+        ]
       },
       "prompts": [
         {
@@ -1165,6 +1241,40 @@
         "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
       },
       "dataSource": "HIVServices",
+      "columnMapping": [
+        {
+          "column": "8a35cd77-7bc4-4c7e-b98a-673b6a21321f",
+          "variable": "8a35cd77-7bc4-4c7e-b98a-673b6a21321f"
+        },
+        {
+          "column": "8ee3a187-d4be-458e-8abb-71efcc071949",
+          "variable": "8ee3a187-d4be-458e-8abb-71efcc071949"
+        },
+        {
+          "column": "1e9ce62c-44c5-484d-9c26-0d20cc7d7238",
+          "variable": "1e9ce62c-44c5-484d-9c26-0d20cc7d7238"
+        },
+        {
+          "column": "18fbc928-d027-42de-bc96-ff5c09bf4944",
+          "variable": "18fbc928-d027-42de-bc96-ff5c09bf4944"
+        },
+        {
+          "column": "67132d2b-c371-4c57-a5eb-6520083f9d22",
+          "variable": "67132d2b-c371-4c57-a5eb-6520083f9d22"
+        },
+        {
+          "column": "bdc60147-fe7a-4c3c-a164-e5b370f6a281",
+          "variable": "bdc60147-fe7a-4c3c-a164-e5b370f6a281"
+        },
+        {
+          "column": "931a7b23-e433-4e7e-8e13-48b72e5f0549",
+          "variable": "931a7b23-e433-4e7e-8e13-48b72e5f0549"
+        },
+        {
+          "column": "0a5f7952-a9a7-4e87-9353-2d17a59284ee",
+          "variable": "0a5f7952-a9a7-4e87-9353-2d17a59284ee"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -2329,6 +2439,72 @@
           "e1dda563-f6f6-47b7-91cb-31b4c2fdb73a": {
             "name": "homework_friend",
             "type": "boolean"
+          },
+          "e9fe9f78-e683-515e-900f-ee5c4ede4d9f": {
+            "name": "variableNotInRegistry",
+            "type": "text"
+          }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
           }
         }
       },
@@ -2645,6 +2821,68 @@
             },
             "name": "visualAnalogScale"
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "9d747cc7-dda5-5ac9-957d-52d3cbba197f": {
@@ -2755,6 +2993,68 @@
           "fbd9661c-9de5-5cee-8492-c6bce2f7b238": {
             "name": "Layout_Manual",
             "type": "layout"
+          }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
           }
         }
       },
@@ -2883,6 +3183,68 @@
             "name": "hasConditionX",
             "type": "boolean",
             "component": "Toggle"
+          }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
           }
         }
       }

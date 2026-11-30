@@ -36,6 +36,7 @@ import {
   type DynamicValueSources,
   resolveDynamicText,
 } from '../dynamicValues/resolveDynamicText';
+import { runtimeMessages } from '../i18n/runtimeMessages';
 import { contentFormatFor, resolveContentLocale } from './contentFormat';
 import {
   createLocalizedMessageFormatter,
@@ -325,41 +326,20 @@ export function useResolveLocalizedStringIn(): (
  * interview and on its own, such as a node, which then shows what it would
  * without the protocol's text.
  */
-export function useResolveLocalizedStringWhereLocalized():
+function useResolveLocalizedStringWhereLocalized():
   | ((
       value: LocalizedString,
       sources: DynamicValueSources | null,
     ) => ResolvedProtocolText)
   | null {
   const state = useContext(ProtocolLocalizationContext);
-  const intl = useAppIntl();
+  const { formatters } = useTextFormatting();
   return useMemo(() => {
     if (state === null) return null;
-    const { localization, resolutionOrder, format, locale } = state;
+    const { localization, resolutionOrder, format } = state;
     return (value: LocalizedString, sources: DynamicValueSources | null) => {
       const resolved = resolveText(value, localization, resolutionOrder);
       if (sources !== null) {
-        const formatters: DynamicValueFormatters = {
-          format: contentFormatFor(locale),
-          resolveLabel: (label) => {
-            const option = resolveText(label, localization, resolutionOrder);
-            // An option's label is markdown; a value is only ever text.
-            return getMarkdownLabelText(format(option.locale, option.text));
-          },
-          booleanWords: {
-            yes: intl.formatMessage(booleanFieldMessages.yes),
-            no: intl.formatMessage(booleanFieldMessages.no),
-          },
-          // A version's wording, in the language of the text that shows it
-          // when it has one there, else as any protocol text falls back.
-          versionOf: (wording, textLocale) => {
-            const shown = resolveText(wording, localization, [
-              textLocale,
-              ...resolutionOrder,
-            ]);
-            return { message: shown.text, locale: shown.locale };
-          },
-        };
         const dynamic = resolveDynamicText(
           resolved.text,
           resolved.locale,
@@ -371,6 +351,100 @@ export function useResolveLocalizedStringWhereLocalized():
         }
       }
       return { ...resolved, text: format(resolved.locale, resolved.text) };
+    };
+  }, [state, formatters]);
+}
+
+/** What is shown in place of an encrypted answer that is not decrypted yet. */
+const LOCKED_VALUE = '🔒';
+
+/**
+ * The translation of `value` in `locale`, or else its first one, with the
+ * language it is in.
+ */
+const anyTranslation = (
+  value: LocalizedString,
+  locale: LocaleTag,
+): Readonly<{ text: string; locale: LocaleTag }> => {
+  if (Object.hasOwn(value, locale)) {
+    return { text: value[locale] ?? '', locale };
+  }
+  const [first] = Object.entries(value);
+  return first === undefined
+    ? { text: '', locale }
+    : { text: first[1], locale: first[0] };
+};
+
+/**
+ * How text writes the values it shows, and the language it is read in: the
+ * interview language, with values in its formats and the protocol's
+ * wording, inside a `ProtocolLocalizationProvider`; the interface language
+ * outside one (a component shown on its own), with each protocol text read
+ * in it, or else in the first language it is written in.
+ *
+ * An encrypted answer that is not decrypted yet shows the lock. Network
+ * Canvas's wording "Node {number}" is the interview's own message, which the
+ * interview shows as the protocol words it, in Network Canvas's wording
+ * where the protocol does not reword it, and in the protocol's fallback
+ * language where neither has it in the interview language (see
+ * `InterfaceTextOverlay`). Outside an interview it is the English message.
+ */
+export function useTextFormatting(): Readonly<{
+  locale: LocaleTag;
+  formatters: DynamicValueFormatters;
+}> {
+  const state = useContext(ProtocolLocalizationContext);
+  const intl = useAppIntl();
+  return useMemo(() => {
+    const shared = {
+      booleanWords: {
+        yes: intl.formatMessage(booleanFieldMessages.yes),
+        no: intl.formatMessage(booleanFieldMessages.no),
+      },
+      encryptedValue: () => LOCKED_VALUE,
+      interfaceText: (
+        _name: 'nodeNumberLabel',
+        _locale: LocaleTag,
+        { number }: Readonly<{ number: number }>,
+      ) => intl.formatMessage(runtimeMessages.nodeNumberLabel, { number }),
+    };
+    if (state === null) {
+      const { locale } = intl;
+      return {
+        locale,
+        formatters: {
+          ...shared,
+          format: contentFormatFor(locale),
+          resolveLabel: (label: LocalizedString) =>
+            getMarkdownLabelText(anyTranslation(label, locale).text),
+          versionOf: (wording: LocalizedString, textLocale: LocaleTag) => {
+            const shown = anyTranslation(wording, textLocale);
+            return { message: shown.text, locale: shown.locale };
+          },
+        },
+      };
+    }
+    const { localization, resolutionOrder, format, locale } = state;
+    return {
+      locale,
+      formatters: {
+        ...shared,
+        format: contentFormatFor(locale),
+        resolveLabel: (label: LocalizedString) => {
+          const option = resolveText(label, localization, resolutionOrder);
+          // An option's label is markdown; a value is only ever text.
+          return getMarkdownLabelText(format(option.locale, option.text));
+        },
+        // A version's wording, in the language of the text that shows it
+        // when it has one there, else as any protocol text falls back.
+        versionOf: (wording: LocalizedString, textLocale: LocaleTag) => {
+          const shown = resolveText(wording, localization, [
+            textLocale,
+            ...resolutionOrder,
+          ]);
+          return { message: shown.text, locale: shown.locale };
+        },
+      },
     };
   }, [state, intl]);
 }

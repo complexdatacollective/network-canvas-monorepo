@@ -16,6 +16,7 @@ import {
   deterministicEntityTypeId,
   deterministicVariableId,
 } from '../../protocol-validation/src/schemas/9/codebook-ids.ts';
+import { withDefaultNodeLabel } from '../../protocol-validation/src/schemas/9/default-node-label.ts';
 import { renameCodebookIds } from '../../protocol-validation/src/schemas/9/migration-codebook-ids.ts';
 import { deterministicProtocolObjectId } from '../../protocol-validation/src/schemas/9/protocol-object-id.ts';
 
@@ -85,8 +86,9 @@ async function readShapes(set) {
   return shapes;
 }
 
+// Every node type has the default Label, as Architect writes it.
 function nodeType({ key, name, color, customShapes }) {
-  return {
+  return withDefaultNodeLabel({
     name,
     color,
     icon: 'add-a-person',
@@ -119,7 +121,7 @@ function nodeType({ key, name, color, customShapes }) {
       },
       [`${key}_layout`]: { name: 'layout', type: 'layout' },
     },
-  };
+  });
 }
 
 function nameGenerator({ name, type, label, prompt }) {

@@ -418,6 +418,68 @@
               "unique": true
             }
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       }
     },
@@ -529,68 +591,6 @@
       "label": {
         "en": "The people in your story"
       },
-      "dynamicAttributes": {
-        "5746ed66-8583-4516-8fc9-f3b64ec7df56": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "9b394ed9-2912-499c-a902-bd9312069792",
-              "when": "met",
-              "wording": {
-                "en": "Knew them before"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "Knew them before the change"
-          }
-        },
-        "e6d43064-aa32-4c1b-8623-586443333168": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "9b394ed9-2912-499c-a902-bd9312069792",
-              "when": "met",
-              "wording": {
-                "en": "New since"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "New since the change"
-          }
-        },
-        "d91b2fbc-e2b5-493c-b5c2-9008412311cc": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "9b394ed9-2912-499c-a902-bd9312069792",
-              "when": "met",
-              "wording": {
-                "en": "Lost touch since"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "Lost touch since the change"
-          }
-        },
-        "88c952d7-b503-4177-8ec4-e0537e1aa422": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "9b394ed9-2912-499c-a902-bd9312069792",
-              "when": "met",
-              "wording": {
-                "en": "How close you were before"
-              }
-            }
-          ],
-          "otherwise": {
-            "en": "How close you were before the change"
-          }
-        }
-      },
       "conditions": {
         "9b394ed9-2912-499c-a902-bd9312069792": {
           "rules": [
@@ -627,7 +627,7 @@
             "variable": "836afb8d-9b14-5b10-8ee5-08c2917b738a",
             "component": "Toggle",
             "label": {
-              "en": "{dynamic_5746ed66_8583_4516_8fc9_f3b64ec7df56} {ego_d8394f0b_b581_5159_b926_28b64408fd9d}"
+              "en": "{condition_9b394ed9_2912_499c_a902_bd9312069792, select, true {Knew them before {ego_d8394f0b_b581_5159_b926_28b64408fd9d}} other {Knew them before the change}}"
             }
           },
           {
@@ -635,7 +635,7 @@
             "variable": "f9c50272-f343-5db1-9e7e-5dafcd21c55b",
             "component": "Toggle",
             "label": {
-              "en": "{dynamic_e6d43064_aa32_4c1b_8623_586443333168} {ego_d8394f0b_b581_5159_b926_28b64408fd9d}"
+              "en": "{condition_9b394ed9_2912_499c_a902_bd9312069792, select, true {New since {ego_d8394f0b_b581_5159_b926_28b64408fd9d}} other {New since the change}}"
             }
           },
           {
@@ -659,7 +659,7 @@
             "variable": "bfc384de-08f6-590d-9861-eded48dff1bc",
             "component": "Toggle",
             "label": {
-              "en": "{dynamic_d91b2fbc_e2b5_493c_b5c2_9008412311cc} {ego_d8394f0b_b581_5159_b926_28b64408fd9d}"
+              "en": "{condition_9b394ed9_2912_499c_a902_bd9312069792, select, true {Lost touch since {ego_d8394f0b_b581_5159_b926_28b64408fd9d}} other {Lost touch since the change}}"
             }
           },
           {
@@ -667,7 +667,7 @@
             "variable": "b59f9ba7-7a61-584b-bbb2-9b08db22d24c",
             "component": "LikertScale",
             "label": {
-              "en": "{dynamic_88c952d7_b503_4177_8ec4_e0537e1aa422} {ego_d8394f0b_b581_5159_b926_28b64408fd9d}"
+              "en": "{condition_9b394ed9_2912_499c_a902_bd9312069792, select, true {How close you were before {ego_d8394f0b_b581_5159_b926_28b64408fd9d}} other {How close you were before the change}}"
             }
           },
           {

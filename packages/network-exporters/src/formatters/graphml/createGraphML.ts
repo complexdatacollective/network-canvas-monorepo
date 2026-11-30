@@ -1,10 +1,10 @@
 import { XMLSerializer } from '@xmldom/xmldom';
 
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   caseProperty,
   ncTypeProperty,
   protocolName,
+  sessionExportTimeProperty,
   sessionProperty,
 } from '@codaco/shared-consts';
 
@@ -14,6 +14,7 @@ import type { ExportFileNetwork } from '../../session/exportFile';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
 import { caseIdAttribute, protocolNameAttribute, setUpXml } from './helpers';
+import { type LabelledProtocol, nodeLabeller } from './nodeLabel';
 import { scrubXmlDocument } from './xmlScrub';
 
 type ProtocolTextChange = Pick<
@@ -24,16 +25,17 @@ type ProtocolTextChange = Pick<
 /**
  * Generator function to supply XML content in chunks to both string and stream producers
  * @param {*} network
- * @param {*} codebook
+ * @param {*} protocol its codebook, and what its nodes' labels are read in
  * @param {*} exportOptions
  * @param {*} reportWarning called with each change the export made to what it was given
  */
 async function graphMLGenerator(
   network: ExportFileNetwork,
-  codebook: Codebook,
+  protocol: LabelledProtocol,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): Promise<string> {
+  const { codebook } = protocol;
   const xmlDoc = setUpXml(network.sessionVariables);
 
   const generateKeyElements = getKeyElementGenerator(codebook, exportOptions);
@@ -70,10 +72,18 @@ async function graphMLGenerator(
     });
   }
 
+  const exportedAt = new Date(
+    network.sessionVariables[sessionExportTimeProperty],
+  );
   const generateDataElements = getDataElementGenerator(
     codebook,
     exportOptions,
     keyIds,
+    nodeLabeller(protocol, {
+      nodes: network.nodes,
+      edges: network.edges,
+      ...(!Number.isNaN(exportedAt.getTime()) && { exportedAt }),
+    }),
   );
   graphElement.appendChild(generateDataElements(network.ego));
   graphElement.appendChild(generateDataElements(network.nodes));

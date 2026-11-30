@@ -30,6 +30,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
+import { getNetworkIndex } from '../selectors/networkIndex';
 import type { RootState } from '../store/store';
 import {
   DynamicValueEntity,
@@ -91,7 +92,7 @@ export type LabelNode = (
  * or in a control the form's interface asks before its fields. A new entity
  * starts from the attributes it will be created with. A node is also on
  * screen by its label, which follows those answers too, as the node will
- * show it.
+ * show it, and by its type, whose dynamic attributes its text can show.
  *
  * Only a form about the stage's own subject puts its entity on screen.
  * Validation lets a field show a value of the form's entity only then, and a
@@ -100,8 +101,8 @@ export type LabelNode = (
  * screen by their labels.
  *
  * An interface that shows the node by a label of its own passes `labelNode`,
- * so the form names the node as the interface shows it rather than by the
- * codebook's label rules.
+ * so the form names the node as the interface shows it rather than by its
+ * type's Label.
  *
  * A form with a document (`document`) shows only the fields that its logic
  * shows, and an answer to a field that logic hides is never read: not an
@@ -144,8 +145,8 @@ export function FormDynamicValues({
   /** Turns raw answers into stored values, as submitting does. */
   coerce: (values: Record<string, FieldValue>) => Record<string, FieldValue>;
   /**
-   * The label of the node the form describes, in place of the codebook's
-   * label rules (`useNodeLabel`). Ignored unless the form describes a node
+   * The label of the node the form describes, in place of its type's Label
+   * (`useNodeLabel`). Ignored unless the form describes a node
    * of the stage's own subject.
    */
   labelNode?: LabelNode;
@@ -299,10 +300,17 @@ export function FormDynamicValues({
     return decided;
   }, [shown, document, answered]);
 
+  // A node the form is adding has the next Node number of its type.
+  const newNodeNumber = useSelector((state: RootState) =>
+    entityId === undefined && formSubject?.entity === 'node'
+      ? getNetworkIndex(state).countOf(formSubject.type) + 1
+      : undefined,
+  );
+
   // The node as it will be saved, which a new one is not yet. It is labelled
-  // by the codebook's rules only when the interface has no label of its own
-  // for it: those rules would otherwise ask for the passphrase, or report a
-  // name unreadable, for a label the form never shows.
+  // by its type's Label only when the interface has no label of its own for
+  // it: the Label would otherwise ask for the passphrase, or report a name
+  // unreadable, for a label the form never shows.
   const liveNode = useMemo((): NcNode | undefined => {
     if (
       labelNode !== undefined ||
@@ -318,7 +326,9 @@ export function FormDynamicValues({
       [entityAttributesProperty]: storableAttributes(shownAttributes),
     };
   }, [labelNode, shownAttributes, formSubject, storedNode, entityId]);
-  const ruleLabel = useNodeLabel(liveNode);
+  const ruleLabel = useNodeLabel(liveNode, {
+    ...(newNodeNumber !== undefined && { nodeNumber: newNodeNumber }),
+  });
   const ownLabel = useMemo(
     () =>
       labelNode === undefined ||
@@ -330,6 +340,22 @@ export function FormDynamicValues({
   );
   const nodeLabel = labelNode === undefined ? ruleLabel : ownLabel;
 
+  // Each entity's type, so that its text shows its type's dynamic
+  // attributes: the ends of an edge are nodes of any type.
+  const fromType = fromNode?.type;
+  const toType = toNode?.type;
+  const types = useMemo(
+    () => ({
+      ...(shownAttributes !== undefined &&
+        role !== undefined &&
+        formSubject != null &&
+        formSubject.entity !== 'ego' && { [role]: formSubject.type }),
+      ...(fromType !== undefined && { edgeFrom: fromType }),
+      ...(toType !== undefined && { edgeTo: toType }),
+    }),
+    [shownAttributes, role, formSubject, fromType, toType],
+  );
+
   const entities = useMemo(
     () => ({
       attributes:
@@ -337,6 +363,11 @@ export function FormDynamicValues({
           ? {}
           : { [role]: shownAttributes },
       ids,
+      types,
+      nodeNumbers:
+        newNodeNumber === undefined || liveNode === undefined
+          ? {}
+          : { node: newNodeNumber },
       labels: {
         ...(nodeLabel !== undefined && { node: nodeLabel }),
         ...(fromLabel !== undefined && { edgeFrom: fromLabel }),
@@ -344,7 +375,18 @@ export function FormDynamicValues({
       },
       participants,
     }),
-    [shownAttributes, role, ids, nodeLabel, fromLabel, toLabel, participants],
+    [
+      shownAttributes,
+      role,
+      ids,
+      types,
+      newNodeNumber,
+      liveNode,
+      nodeLabel,
+      fromLabel,
+      toLabel,
+      participants,
+    ],
   );
 
   return <DynamicValueEntity {...entities}>{children}</DynamicValueEntity>;

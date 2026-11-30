@@ -103,8 +103,8 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
           dataSource: 'jsonRosterBasic',
           cardOptions: {
             additionalProperties: [
-              { label: 'Age', variable: 'age' },
-              { label: 'Location', variable: 'location' },
+              { label: 'Age', variable: ageVar.id },
+              { label: 'Location', variable: locationVar.id },
             ],
           },
         });

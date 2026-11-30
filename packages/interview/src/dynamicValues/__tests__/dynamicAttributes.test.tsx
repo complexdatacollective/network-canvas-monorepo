@@ -2,11 +2,13 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  type AttributeDynamicValueRole,
+  type Codebook,
+  type CodebookDynamicAttributes,
+  CodebookDynamicAttributesSchema,
   type Conditions,
   ConditionsSchema,
   createProtocolObjectId,
-  type DynamicAttributes,
-  DynamicAttributesSchema,
   dynamicValueNameFor,
   type LocaleTag,
   type LocalizationDeclaration,
@@ -14,8 +16,9 @@ import {
   optionCaseKey,
   type Variable,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import { useResolveLocalizedStringIn } from '../../localization/ProtocolLocalizationProvider';
 import { DynamicMarkdown, DynamicTextParts } from '../DynamicText';
@@ -74,98 +77,177 @@ const ID = {
   loose: testId('dynamic loose'),
   loopA: testId('dynamic loop a'),
   loopB: testId('dynamic loop b'),
+  nickname: testId('dynamic nickname'),
 };
+
+const PERSON = testTypeId('person');
+const PARTICIPANT = testId('condition participant');
 
 const ego = (variableId: string) =>
   dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
 
-const DEFINITIONS: DynamicAttributes = DynamicAttributesSchema.parse({
-  [ID.pronoun]: {
-    logic: 'answers',
-    value: ego(GENDER),
-    missing: { en: 'their', es: 'su' },
-    answers: [
-      { answer: optionCaseKey(WOMAN), wording: { en: 'her', es: 'su' } },
-      // No Spanish: falls back to the protocol's default language.
-      { answer: optionCaseKey(MAN), wording: { en: 'his' } },
-    ],
-    other: { en: 'their', es: 'su' },
-  },
-  [ID.children]: {
-    logic: 'number',
-    value: ego(CHILDREN),
-    missing: { en: 'your children', es: 'sus hijos' },
-    wording: {
-      en: '{count, plural, one {# child} other {# children}}',
-      es: '{count, plural, one {# hijo} other {# hijos}}',
+/** The name text gives a dynamic attribute of the entity in `role`. */
+const dynamicOf = (id: string, role: AttributeDynamicValueRole = 'ego') =>
+  dynamicValueNameFor({ kind: 'dynamicAttribute', id, role });
+
+/** The participant's dynamic attributes. */
+const EGO_DEFINITIONS: CodebookDynamicAttributes =
+  CodebookDynamicAttributesSchema.parse({
+    [ID.pronoun]: {
+      name: 'pronoun',
+      logic: 'answers',
+      value: ego(GENDER),
+      missing: { en: 'their', es: 'su' },
+      answers: [
+        { answer: optionCaseKey(WOMAN), wording: { en: 'her', es: 'su' } },
+        // No Spanish: falls back to the protocol's default language.
+        { answer: optionCaseKey(MAN), wording: { en: 'his' } },
+      ],
+      other: { en: 'their', es: 'su' },
     },
-  },
-  [ID.work]: {
-    logic: 'conditions',
-    cases: [{ condition: ADULT, when: 'met', wording: { en: 'your work' } }],
-    otherwise: { en: 'your school' },
-  },
-  [ID.you]: {
-    logic: 'participant',
-    participant: { en: 'you' },
-    otherwise: { en: 'this person' },
-  },
-  // Wording that is bold or italic and shows an attribute.
-  [ID.dear]: {
-    logic: 'conditions',
-    cases: [
-      {
-        condition: ADULT,
-        when: 'met',
-        wording: { en: `**dear** {${ego(NAME)}}` },
+    [ID.children]: {
+      name: 'children wording',
+      logic: 'number',
+      value: ego(CHILDREN),
+      missing: { en: 'your children', es: 'sus hijos' },
+      wording: {
+        en: '{count, plural, one {# child} other {# children}}',
+        es: '{count, plural, one {# hijo} other {# hijos}}',
       },
-    ],
-    otherwise: { en: `*young* {${ego(NAME)}}` },
-  },
-  // Wording that shows another dynamic attribute.
-  [ID.family]: {
-    logic: 'conditions',
-    cases: [
-      {
-        condition: ADULT,
-        when: 'met',
-        wording: {
-          en: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: ID.pronoun })}} family`,
+    },
+    [ID.work]: {
+      name: 'work',
+      logic: 'conditions',
+      cases: [{ condition: ADULT, when: 'met', wording: { en: 'your work' } }],
+      otherwise: { en: 'your school' },
+    },
+    // Wording that is bold or italic and shows an attribute.
+    [ID.dear]: {
+      name: 'dear',
+      logic: 'conditions',
+      cases: [
+        {
+          condition: ADULT,
+          when: 'met',
+          wording: { en: `**dear** {${ego(NAME)}}` },
         },
+      ],
+      otherwise: { en: `*young* {${ego(NAME)}}` },
+    },
+    // Wording that shows another dynamic attribute.
+    [ID.family]: {
+      name: 'family',
+      logic: 'conditions',
+      cases: [
+        {
+          condition: ADULT,
+          when: 'met',
+          wording: { en: `{${dynamicOf(ID.pronoun)}} family` },
+        },
+      ],
+      otherwise: { en: 'the family' },
+    },
+    // Number wording whose versions show an attribute.
+    [ID.kidsOf]: {
+      name: 'kids of',
+      logic: 'number',
+      value: ego(CHILDREN),
+      missing: { en: 'no one' },
+      wording: {
+        en: `{count, plural, one {# child of **{${ego(NAME)}}**} other {# children of {${ego(NAME)}}}}`,
       },
-    ],
-    otherwise: { en: 'the family' },
-  },
-  // Number wording whose versions show an attribute.
-  [ID.kidsOf]: {
-    logic: 'number',
-    value: ego(CHILDREN),
-    missing: { en: 'no one' },
-    wording: {
-      en: `{count, plural, one {# child of **{${ego(NAME)}}**} other {# children of {${ego(NAME)}}}}`,
     },
-  },
-  // Markup that is not closed inside the wording.
-  [ID.loose]: {
-    logic: 'participant',
-    participant: { en: '*you' },
-    otherwise: { en: '*them' },
-  },
-  // Two dynamic attributes whose wording shows each other.
-  [ID.loopA]: {
-    logic: 'participant',
-    participant: { en: 'a' },
-    otherwise: {
-      en: `a {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: ID.loopB })}}`,
+    // Markup that is not closed inside the wording.
+    [ID.loose]: { name: 'loose', logic: 'same', wording: { en: '*you' } },
+    // Two dynamic attributes whose wording shows each other.
+    [ID.loopA]: {
+      name: 'loop a',
+      logic: 'same',
+      wording: { en: `a {${dynamicOf(ID.loopB)}}` },
     },
-  },
-  [ID.loopB]: {
-    logic: 'participant',
-    participant: { en: 'b' },
-    otherwise: {
-      en: `b {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: ID.loopA })}}`,
+    [ID.loopB]: {
+      name: 'loop b',
+      logic: 'same',
+      wording: { en: `b {${dynamicOf(ID.loopA)}}` },
     },
+  });
+
+/** The dynamic attributes of each person. */
+const PERSON_DEFINITIONS: CodebookDynamicAttributes =
+  CodebookDynamicAttributesSchema.parse({
+    [ID.you]: {
+      name: 'you',
+      logic: 'conditions',
+      cases: [{ condition: PARTICIPANT, when: 'met', wording: { en: 'you' } }],
+      otherwise: { en: 'this person' },
+    },
+    // A version the same in every language, showing the person's own name.
+    [ID.nickname]: {
+      name: 'nickname',
+      logic: 'same',
+      wording: {
+        everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}} ⭐`,
+      },
+    },
+  });
+
+const CODEBOOK: Codebook = {
+  ego: {
+    variables: VARIABLES,
+    conditions: CONDITIONS,
+    dynamicAttributes: EGO_DEFINITIONS,
   },
+  node: {
+    [PERSON]: (() => {
+      const person = nodeTypeFixture({ variables: VARIABLES });
+      return {
+        ...person,
+        conditions: {
+          ...person.conditions,
+          ...ConditionsSchema.parse({
+            [PARTICIPANT]: {
+              about: 'node',
+              rules: [
+                {
+                  type: 'participant',
+                  id: testId('rule participant'),
+                  options: { is: true },
+                },
+              ],
+            },
+          }),
+        },
+        dynamicAttributes: PERSON_DEFINITIONS,
+      };
+    })(),
+  },
+};
+
+/**
+ * What text reads where the participant's attributes are `attributes`, and
+ * a person whose own are `person`, in `role`, is on screen.
+ */
+const sourcesWith = ({
+  attributes = {},
+  person,
+  role = 'node',
+  participant,
+}: {
+  attributes?: Record<string, unknown>;
+  person?: Record<string, unknown>;
+  role?: AttributeDynamicValueRole;
+  participant?: boolean;
+}): DynamicValueSources => ({
+  intrinsics: { now: undefined },
+  attributes: {
+    ego: attributes,
+    ...(person !== undefined && { [role]: person }),
+  },
+  types: person === undefined ? {} : { [role]: PERSON },
+  codebook: CODEBOOK,
+  ...(participant !== undefined && { participants: { [role]: participant } }),
+  variablesFor: (asked) =>
+    asked === 'ego' || asked === role ? VARIABLES : undefined,
 });
 
 const LOCALIZATION: LocalizationDeclaration = {
@@ -173,8 +255,7 @@ const LOCALIZATION: LocalizationDeclaration = {
   locales: ['en', 'es'],
 };
 
-const nameOf = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', id });
+const nameOf = (id: string) => dynamicOf(id);
 
 function Shown({
   value,
@@ -215,23 +296,19 @@ const shown = (
   message: Readonly<Record<string, string>>,
   {
     attributes = {},
+    person,
+    role,
     participant,
     locale = 'en',
   }: {
     attributes?: Record<string, unknown>;
+    person?: Record<string, unknown>;
+    role?: AttributeDynamicValueRole;
     participant?: boolean;
     locale?: LocaleTag;
   } = {},
 ): string => {
-  const sources: DynamicValueSources = {
-    intrinsics: { now: undefined },
-    attributes: { ego: attributes },
-    labels: {},
-    conditions: CONDITIONS,
-    dynamicAttributes: DEFINITIONS,
-    ...(participant !== undefined && { participants: { node: participant } }),
-    variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-  };
+  const sources = sourcesWith({ attributes, person, role, participant });
   const { unmount } = render(
     <TestProtocolLocalization localization={LOCALIZATION} locale={locale}>
       <Shown value={message} sources={sources} />
@@ -254,14 +331,7 @@ describe('dynamic attributes in the interview', () => {
           <Drawn
             value={message}
             markdown={markdown}
-            sources={{
-              intrinsics: { now: undefined },
-              attributes: { ego: { [GENDER]: ['woman'] } },
-              labels: {},
-              conditions: CONDITIONS,
-              dynamicAttributes: DEFINITIONS,
-              variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-            }}
+            sources={sourcesWith({ attributes: { [GENDER]: ['woman'] } })}
           />
         </TestProtocolLocalization>,
       );
@@ -328,11 +398,48 @@ describe('dynamic attributes in the interview', () => {
       'Tell us about your school.',
     );
 
-    const you = { en: `Tell us about {${nameOf(ID.you)}}.` };
-    expect(shown(you, { participant: true })).toBe('Tell us about you.');
-    expect(shown(you, { participant: false })).toBe(
+    const you = { en: `Tell us about {${dynamicOf(ID.you, 'node')}}.` };
+    expect(shown(you, { person: {}, participant: true })).toBe(
+      'Tell us about you.',
+    );
+    expect(shown(you, { person: {}, participant: false })).toBe(
       'Tell us about this person.',
     );
+    // Where the interview does not say whether the person is the
+    // participant, the rule "is the participant" is false of them.
+    expect(shown(you, { person: {} })).toBe('Tell us about this person.');
+  });
+
+  it('reads a dynamic attribute on the entity in each role, by that entity’s own answers', () => {
+    const message = {
+      en: `Do {${dynamicOf(ID.nickname, 'dyadSource')}} and {${dynamicOf(ID.nickname, 'dyadTarget')}} know each other?`,
+    };
+    const sources: DynamicValueSources = {
+      ...sourcesWith({}),
+      attributes: {
+        ego: {},
+        dyadSource: { [NAME]: 'Ann' },
+        dyadTarget: { [NAME]: 'Bob' },
+      },
+      types: { dyadSource: PERSON, dyadTarget: PERSON },
+    };
+    render(
+      <TestProtocolLocalization localization={LOCALIZATION}>
+        <Shown value={message} sources={sources} />
+      </TestProtocolLocalization>,
+    );
+    expect(screen.getByTestId('shown')).toHaveTextContent(
+      'Do Ann ⭐ and Bob ⭐ know each other?',
+    );
+  });
+
+  it('shows a dynamic attribute of an entity only where its type is known', () => {
+    const message = { en: `Hello {${dynamicOf(ID.nickname, 'node')}}!` };
+    expect(shown(message, { person: { [NAME]: 'Ann' } })).toBe('Hello Ann ⭐!');
+    // The participant has no such dynamic attribute, nor does a role that
+    // is not on screen.
+    expect(shown({ en: `Hello{${dynamicOf(ID.nickname)}}!` })).toBe('Hello!');
+    expect(shown(message)).toBe('Hello !');
   });
 
   it('shows nothing for a dynamic attribute that the text’s owner does not have', () => {
@@ -344,10 +451,7 @@ describe('dynamic attributes in the interview', () => {
 const drawn = (
   message: Readonly<Record<string, string>>,
   markdown: boolean,
-  {
-    attributes = {},
-    participant,
-  }: { attributes?: Record<string, unknown>; participant?: boolean } = {},
+  { attributes = {} }: { attributes?: Record<string, unknown> } = {},
 ): HTMLElement => {
   // One drawing at a time.
   cleanup();
@@ -356,17 +460,7 @@ const drawn = (
       <Drawn
         value={message}
         markdown={markdown}
-        sources={{
-          intrinsics: { now: undefined },
-          attributes: { ego: attributes },
-          labels: {},
-          conditions: CONDITIONS,
-          dynamicAttributes: DEFINITIONS,
-          ...(participant !== undefined && {
-            participants: { node: participant },
-          }),
-          variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-        }}
+        sources={sourcesWith({ attributes })}
       />
     </TestProtocolLocalization>,
   );
@@ -431,7 +525,7 @@ describe('the wording of a dynamic attribute in the interview', () => {
   it('never reads the markup of the wording with the markup around it', () => {
     // `*you` and the `*` after it would be italics if read as one text.
     const message = { en: `Ask {${nameOf(ID.loose)}} and your* family.` };
-    const element = drawn(message, true, { participant: true });
+    const element = drawn(message, true);
     expect(element).toHaveTextContent('Ask *you and your* family.');
     expect(element.querySelector('em')).toBeNull();
   });
@@ -441,14 +535,7 @@ describe('the wording of a dynamic attribute in the interview', () => {
       const resolveIn = useResolveLocalizedStringIn();
       const resolved = resolveIn(
         { en: `Hello, {${nameOf(ID.dear)}}.` },
-        {
-          intrinsics: { now: undefined },
-          attributes: { ego: { [AGE]: 40, [NAME]: '*Ann*' } },
-          labels: {},
-          conditions: CONDITIONS,
-          dynamicAttributes: DEFINITIONS,
-          variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-        },
+        sourcesWith({ attributes: { [AGE]: 40, [NAME]: '*Ann*' } }),
       );
       return <p data-testid="source">{markdownSource(resolved)}</p>;
     }
@@ -463,8 +550,6 @@ describe('the wording of a dynamic attribute in the interview', () => {
   });
 
   it('shows nothing where wording would show a dynamic attribute already being shown', () => {
-    expect(
-      shown({ en: `Then {${nameOf(ID.loopA)}}.` }, { participant: false }),
-    ).toBe('Then a b.');
+    expect(shown({ en: `Then {${nameOf(ID.loopA)}}.` })).toBe('Then a b.');
   });
 });

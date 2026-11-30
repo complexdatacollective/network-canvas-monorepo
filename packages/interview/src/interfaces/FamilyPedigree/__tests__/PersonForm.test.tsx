@@ -12,8 +12,10 @@ import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import {
   asEntityAttributeReference,
+  type Conditions,
   type FormField,
   printContentDocument,
+  type Stage,
 } from '@codaco/protocol-validation';
 import { formOf } from '@codaco/protocol-validation/testing';
 import {
@@ -25,6 +27,7 @@ import {
 
 import { testId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import * as attributePatch from '../../../forms/formValuesToAttributePatch';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
@@ -85,6 +88,7 @@ beforeAll(() => {
 
 const FORM_ID = 'person-form';
 const NICKNAME = testVariableId('nickname');
+const IS_PARTICIPANT = testId('condition is participant');
 const GENDER = testVariableId('gender');
 
 const nicknameField: FormField = {
@@ -116,6 +120,8 @@ type Setup = {
    * fixture's own text is English, so English is declared too.
    */
   protocolLocale?: string;
+  /** The stage's conditions, which the form's logic can choose by. */
+  conditions?: Conditions;
 };
 
 /** The pedigree's side panel, editing `editing` (or adding a relative of
@@ -135,6 +141,7 @@ function renderPersonForm(
     submitted = Promise.resolve({ success: true }),
     genderIdentityOptions,
     protocolLocale = 'en',
+    conditions,
   }: Setup,
 ) {
   // The researcher's form, if the test asks one, with a document in each
@@ -152,6 +159,13 @@ function renderPersonForm(
                 }
               : { en: formContent },
         };
+  const stage = {
+    id: 'pedigree',
+    type: 'FamilyPedigree',
+    subject: { entity: 'node', type: config.personType },
+    ...(form === undefined ? {} : { form }),
+    ...(conditions === undefined ? {} : { conditions }),
+  } as unknown as Stage;
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -196,13 +210,7 @@ function renderPersonForm(
             },
           },
         },
-        stages: [
-          {
-            id: 'pedigree',
-            type: 'FamilyPedigree',
-            subject: { entity: 'node', type: config.personType },
-          },
-        ],
+        stages: [stage],
       } as never,
     },
     middleware: (getDefault) => getDefault({ serializableCheck: false }),
@@ -233,7 +241,9 @@ function renderPersonForm(
       <PedigreeWordsProvider value={pedigreeWordsIn(protocolLocale)}>
         <Provider store={store}>
           <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <FormStoreProvider>{children}</FormStoreProvider>
+            <StageDynamicValues stage={stage}>
+              <FormStoreProvider>{children}</FormStoreProvider>
+            </StageDynamicValues>
           </CurrentStepProvider>
         </Provider>
       </PedigreeWordsProvider>
@@ -483,12 +493,30 @@ describe('the person form', () => {
       nameValidation: { differentFrom: NICKNAME },
       formFields: [nicknameField],
       // The nickname is asked only of the participant.
+      conditions: {
+        [IS_PARTICIPANT]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: testId('rule is participant'),
+              options: { is: true },
+            },
+          ],
+        },
+      },
       formContent: printContentDocument([
         {
           kind: 'logic',
           logic: {
-            kind: 'participant',
-            participant: [{ kind: 'field', fieldId: nicknameField.id }],
+            kind: 'conditions',
+            versions: [
+              {
+                conditionId: IS_PARTICIPANT,
+                when: 'met',
+                content: [{ kind: 'field', fieldId: nicknameField.id }],
+              },
+            ],
             otherwise: [],
           },
         },

@@ -6,6 +6,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import {
+  defaultNodeLabelParts,
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
@@ -70,7 +71,8 @@ export const editEntityLabels = defineMessages({
  *
  * Seeded with the next colour of the palette, so a second type does not open
  * in the first one's colour, and a node with the shape and icon every
- * interface has always drawn one with.
+ * interface has always drawn one with, and with the default Label (and the
+ * conditions and functions that it reads), which every node type has.
  */
 const DEFAULT_NODE_ICON = 'add-a-person';
 
@@ -91,6 +93,7 @@ export function newEntityDraft(
     color: palette[existingTypes % palette.length] ?? palette[0],
     shape: { default: 'circle' },
     icon: DEFAULT_NODE_ICON,
+    ...defaultNodeLabelParts(),
   };
 }
 

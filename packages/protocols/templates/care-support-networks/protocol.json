@@ -687,6 +687,68 @@
             "name": "layout",
             "type": "layout"
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       }
     }
@@ -827,56 +889,6 @@
       "label": {
         "en": "People who support you"
       },
-      "dynamicAttributes": {
-        "0750891e-d896-5506-9e9f-b21b75f9f4dd": {
-          "logic": "answers",
-          "value": "ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832",
-          "missing": {
-            "en": "your pregnancy or the baby"
-          },
-          "answers": [
-            {
-              "answer": "a1ee563d_2642_56a8_8791_2472c5e95210",
-              "wording": {
-                "en": "your pregnancy"
-              }
-            },
-            {
-              "answer": "21b13eaa_f2f7_5171_a26f_f865f706ccbd",
-              "wording": {
-                "en": "the baby"
-              }
-            }
-          ],
-          "other": {
-            "en": "your pregnancy or the baby"
-          }
-        },
-        "481f0cd7-0d5f-5fb1-a494-0e08984503c0": {
-          "logic": "answers",
-          "value": "ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832",
-          "missing": {
-            "en": "looking after the baby"
-          },
-          "answers": [
-            {
-              "answer": "a1ee563d_2642_56a8_8791_2472c5e95210",
-              "wording": {
-                "en": "getting ready for the baby"
-              }
-            },
-            {
-              "answer": "21b13eaa_f2f7_5171_a26f_f865f706ccbd",
-              "wording": {
-                "en": "looking after the baby"
-              }
-            }
-          ],
-          "other": {
-            "en": "looking after the baby"
-          }
-        }
-      },
       "interviewScript": "Use these prompts in turn. The same person can be named under more than one prompt. Functions that no one is named for are meaningful: they may indicate a support gap to explore with the participant.",
       "panels": [
         {
@@ -921,13 +933,13 @@
         {
           "id": "62530ff9-cccf-5162-b1de-8d6fc4d40755",
           "text": {
-            "en": "Who do you turn to for **information or advice** about {dynamic_0750891e_d896_5506_9e9f_b21b75f9f4dd}?"
+            "en": "{ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832, select, missing {Who do you turn to for **information or advice** about your pregnancy or the baby?} a1ee563d_2642_56a8_8791_2472c5e95210 {Who do you turn to for **information or advice** about your pregnancy?} 21b13eaa_f2f7_5171_a26f_f865f706ccbd {Who do you turn to for **information or advice** about the baby?} other {Who do you turn to for **information or advice** about your pregnancy or the baby?}}"
           }
         },
         {
           "id": "51196c1c-f355-5e0d-9241-bb866ce9ecd8",
           "text": {
-            "en": "Who helps you with **practical tasks or childcare** — things like meals, errands, housework, or {dynamic_481f0cd7_0d5f_5fb1_a494_0e08984503c0}?"
+            "en": "{ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832, select, missing {Who helps you with **practical tasks or childcare** — things like meals, errands, housework, or looking after the baby?} a1ee563d_2642_56a8_8791_2472c5e95210 {Who helps you with **practical tasks or childcare** — things like meals, errands, housework, or getting ready for the baby?} 21b13eaa_f2f7_5171_a26f_f865f706ccbd {Who helps you with **practical tasks or childcare** — things like meals, errands, housework, or looking after the baby?} other {Who helps you with **practical tasks or childcare** — things like meals, errands, housework, or looking after the baby?}}"
           }
         },
         {
@@ -1023,32 +1035,6 @@
       "label": {
         "en": "How much you rely on each person"
       },
-      "dynamicAttributes": {
-        "3d4d1474-bcb1-55c4-9cb3-95e3c93e130a": {
-          "logic": "answers",
-          "value": "ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832",
-          "missing": {
-            "en": "your care and the baby"
-          },
-          "answers": [
-            {
-              "answer": "a1ee563d_2642_56a8_8791_2472c5e95210",
-              "wording": {
-                "en": "your pregnancy"
-              }
-            },
-            {
-              "answer": "21b13eaa_f2f7_5171_a26f_f865f706ccbd",
-              "wording": {
-                "en": "your care and the baby"
-              }
-            }
-          ],
-          "other": {
-            "en": "your care and the baby"
-          }
-        }
-      },
       "subject": {
         "entity": "node",
         "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
@@ -1057,7 +1043,7 @@
         {
           "id": "bcb8bf48-524a-5df1-81dd-21ffff003575",
           "text": {
-            "en": "Thinking about {dynamic_3d4d1474_bcb1_55c4_9cb3_95e3c93e130a}, **how much do you rely on each person** for support overall? Drag each person into the band that fits best."
+            "en": "{ego_a1eb0482_52ed_584a_bb7f_fb00de2fb832, select, missing {Thinking about your care and the baby, **how much do you rely on each person** for support overall? Drag each person into the band that fits best.} a1ee563d_2642_56a8_8791_2472c5e95210 {Thinking about your pregnancy, **how much do you rely on each person** for support overall? Drag each person into the band that fits best.} 21b13eaa_f2f7_5171_a26f_f865f706ccbd {Thinking about your care and the baby, **how much do you rely on each person** for support overall? Drag each person into the band that fits best.} other {Thinking about your care and the baby, **how much do you rely on each person** for support overall? Drag each person into the band that fits best.}}"
           },
           "variable": "9b5bd23d-7323-5177-98d4-7de6202d57e4",
           "color": "ord-color-seq-1"

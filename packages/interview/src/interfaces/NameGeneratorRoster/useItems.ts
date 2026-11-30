@@ -12,12 +12,7 @@ import {
 
 import useExternalData from '../../hooks/useExternalData';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { useStageSubjectName } from '../../hooks/useStageSubjectName';
-import {
-  useResolveLocalizedMessage,
-  useResolveLocalizedString,
-} from '../../localization/ProtocolLocalizationProvider';
-import { useStageWording } from '../../localization/useStageWording';
+import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { getStageCardOptions } from '../../selectors/name-generator';
 import {
   getNetworkNodes,
@@ -25,7 +20,8 @@ import {
 } from '../../selectors/session';
 import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
 import { getEntityAttributes } from '../../utils/networkEntities';
-import { resolveRosterNodeLabel } from '../../utils/resolveRosterNodeLabel';
+import type { OutcomeOf } from '../Anonymisation/decryptionScope';
+import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
 import type { DataCardDetail } from './DataCard';
 import type { NameGeneratorRosterProps } from './helpers';
 
@@ -76,12 +72,11 @@ export type UseItemElement = {
   };
 };
 
+const NO_OUTCOMES: OutcomeOf = () => undefined;
+
 // Returns all nodes associated with external data
 const useItems = (props: NameGeneratorRosterProps) => {
   const resolve = useResolveLocalizedString();
-  const resolveMessage = useResolveLocalizedMessage();
-  const subject = useStageSubjectName();
-  const unnamedLabel = useStageWording(props.stage).text('unnamedLabel');
   const nodeTypeDefinition = useStageSelector(getNodeTypeDefinition);
   const { externalData, status } = useExternalData(
     props.stage.dataSource,
@@ -94,20 +89,14 @@ const useItems = (props: NameGeneratorRosterProps) => {
     (item) => item[entityPrimaryKeyProperty],
   );
 
-  // It is safe to ignore the encryption state here because this is external
-  // data, meaning we do not expect it to be encrypted.
-  // TODO: this must be updated if we want rosters to support encrypted data.
-  const codebookVariables = nodeTypeDefinition?.variables;
+  // A card is labelled by its type's Label, as the node will be once it is
+  // added. An item not added yet is numbered by its place in the roster
+  // list. A data file is never encrypted, so no answer here is decrypted.
+  const labelNode = useNodeLabeller(NO_OUTCOMES);
   const getNodeLabel = useCallback(
-    (node: NcNode, sequentialNumber: number) =>
-      resolveRosterNodeLabel({
-        codebookVariables,
-        node,
-        sequentialNumber,
-        placeholder: (number) =>
-          resolveMessage(unnamedLabel, { count: String(number), subject }).text,
-      }),
-    [codebookVariables, resolveMessage, unnamedLabel, subject],
+    (node: NcNode, position: number) =>
+      labelNode(node, { nodeNumber: position }),
+    [labelNode],
   );
 
   const items = useMemo(() => {

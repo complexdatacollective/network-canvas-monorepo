@@ -84,10 +84,17 @@ const enumerateVariableIdOccurrences = (
   for (const id of Object.keys(protocol.codebook.ego?.variables ?? {}))
     ids.add(id);
 
+  // A column mapping's `column` is a heading of the data file, which may
+  // spell a variable id; its `variable` is the reference.
+  const isMappedColumnHeading = (path: (string | number)[]) =>
+    path.at(-1) === 'column' && path.at(-3) === 'columnMapping';
+
   const found: string[] = [];
   const walk = (value: unknown, path: (string | number)[]) => {
     if (typeof value === 'string') {
-      if (ids.has(value)) found.push(path.join('.'));
+      if (ids.has(value) && !isMappedColumnHeading(path)) {
+        found.push(path.join('.'));
+      }
       return;
     }
     if (Array.isArray(value)) {

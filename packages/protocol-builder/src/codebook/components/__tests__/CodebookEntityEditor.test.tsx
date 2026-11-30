@@ -9,7 +9,10 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -489,13 +492,14 @@ describe('CodebookEntityEditor', () => {
         icon: 'add-a-person',
         shape: { default: 'square' },
       },
-      expected: {
+      // A new node type is given the default Label.
+      expected: withDefaultNodeLabel({
         name: 'NewPerson',
         color: 'node-color-seq-2',
         icon: 'add-a-person',
         shape: { default: 'square' },
         variables: {},
-      },
+      }),
     },
     {
       label: 'edge',

@@ -4,6 +4,7 @@ import { useDragSource } from '@codaco/fresco-ui/dnd/dnd';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import { ConnectedMotionNode } from '../../components/ConnectedNode';
+import { NAMELESS_NODE } from '../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type DrawerNodeProps = {
@@ -32,7 +33,8 @@ export default function DrawerNode({
   const { dragProps } = useDragSource({
     type: itemType,
     metadata: { ...node, nodeId, id: nodeId },
-    announcedName: label,
+    // A person whose label is blank is named in plain words.
+    announcedName: label || NAMELESS_NODE,
     disabled: !draggable,
   });
 

@@ -128,6 +128,10 @@ type StoryOptions = {
   recordsRelationship?: boolean;
 };
 
+/** Whether the person a form describes is the participant. */
+const IS_PARTICIPANT = '3f6b2a1c-5d4e-4c8b-9a7f-2e1d0c9b8a76';
+const IS_PARTICIPANT_RULE = '4a7c3b2d-6e5f-4d9c-8b0a-3f2e1d0c9b87';
+
 /** What only the story's shell takes: how the interview is hosted. */
 type ShellOptions = {
   /** Receives the session each time the interview writes it. */
@@ -205,10 +209,11 @@ export function buildInterview({
   }
   if (withFormFields) {
     stage.addFormField({ component: 'Number', prompt: 'Age' });
-    // The question is worded for the participant when it is about them.
+    // The question is worded for the participant when it is about them
+    // (the condition `IS_PARTICIPANT`, added to the stage below).
     const isParticipant = dynamicValueNameFor({
-      kind: 'participant',
-      role: 'node',
+      kind: 'condition',
+      conditionId: IS_PARTICIPANT,
     });
     stage.addFormField({
       component: 'Boolean',
@@ -276,6 +281,25 @@ export function buildInterview({
   }
   si.addInformationStage({ title: 'Complete', text: 'After the pedigree.' });
   const payload = si.getInterviewPayload({ currentStep: 1 });
+  if (withFormFields) {
+    const pedigree = payload.protocol.stages.find(
+      (candidate) => candidate.type === 'FamilyPedigree',
+    );
+    if (pedigree !== undefined) {
+      pedigree.conditions = {
+        [IS_PARTICIPANT]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: IS_PARTICIPANT_RULE,
+              options: { is: true },
+            },
+          ],
+        },
+      };
+    }
+  }
   const standIns = (family?.people ?? [])
     .filter((person) => person.standIn)
     .map((person) => person.id);

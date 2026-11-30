@@ -307,6 +307,7 @@ export default function DyadCensus(props: DyadCensusProps) {
       dyadSource: fromNode?.[entityPrimaryKeyProperty],
       dyadTarget: toNode?.[entityPrimaryKeyProperty],
     },
+    types: { dyadSource: fromNode?.type, dyadTarget: toNode?.type },
   });
 
   return (

@@ -78,8 +78,8 @@ export default function Pair({
       {labelId && (
         <span id={labelId} className="sr-only">
           {intl.formatList([
-            fromLabel ?? 'First item',
-            toLabel ?? 'second item',
+            fromLabel || 'First item',
+            toLabel || 'second item',
           ])}
         </span>
       )}

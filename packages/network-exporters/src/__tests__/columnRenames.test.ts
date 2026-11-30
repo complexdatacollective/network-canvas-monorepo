@@ -2,6 +2,7 @@ import { DOMParser, type Document, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -36,7 +37,7 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: {
+    [testTypeId('person')]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -64,7 +65,7 @@ const codebook: Codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('knows')]: {

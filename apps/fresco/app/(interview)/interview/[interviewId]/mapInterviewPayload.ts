@@ -6,8 +6,12 @@ import {
 } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
+  type Conditions,
   dynamicAttributeValueNames,
+  dynamicValueNameFor,
   dynamicValueNamesIn,
+  type Functions,
+  functionInputName,
   getLocaleMetadata,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
@@ -103,16 +107,19 @@ export function mapInterviewForViewer(
 /**
  * The ego attributes the finished screen of the finish stage the interview
  * ended on shows in its text, or chooses what it shows by, and no others:
- * each value the text shows, each that its logic blocks read (directly, or
- * through the rules of a condition), and each that a dynamic attribute it
- * shows reads, by its logic or in the wording of its versions. The completed state shows that text whenever the interview is
+ * each value the text shows, each that its logic (logic blocks and inline
+ * logic) reads, directly or through the rules of a condition, each that a
+ * function it shows or compares takes, and each that a dynamic attribute of
+ * the participant (`codebook.ego`) that it shows reads, by its logic, in the
+ * wording of its versions, and through the participant's own conditions and
+ * functions. The completed state shows that text whenever the interview is
  * opened, and without them a value the participant read when they finished
- * would read as missing, and a logic block would show another version. These
- * are answers the protocol chose to use on that screen; every other answer
- * stays on the server, including one only the closing screen before the
- * Finish button uses, which the completed state never renders. A finish
- * stage recorded before finish stages were tracked is not known, so every
- * finish stage's finished screen counts.
+ * would read as missing, and logic would show another version. These are
+ * answers the protocol chose to use on that screen; every other answer stays
+ * on the server, including one only the closing screen before the Finish
+ * button uses, which the completed state never renders. A finish stage
+ * recorded before finish stages were tracked is not known, so every finish
+ * stage's finished screen counts.
  *
  * The completed state's network is otherwise empty, and that is enough for
  * its logic to choose as it did when the participant finished: a condition
@@ -124,6 +131,7 @@ function finishTextEgoAttributes(
   payload: InterviewPayload,
 ): NcNetwork['ego']['attributes'] {
   const { finishStageId, network } = payload.session;
+  const participant = payload.protocol.codebook.ego;
   const kept: NcNetwork['ego']['attributes'] = {};
   const keep = (variableId: string) => {
     // Attribute ids come from the protocol and may name a member every
@@ -136,41 +144,81 @@ function finishTextEgoAttributes(
   for (const stage of payload.protocol.stages) {
     if (stage.type !== 'FinishSession') continue;
     if (finishStageId !== null && stage.id !== finishStageId) continue;
-    const conditions = stage.conditions ?? {};
-    const dynamicAttributes = stage.dynamicAttributes ?? {};
+    // A name is read where it is written: the stage's text names the stage's
+    // conditions and functions, and a dynamic attribute of the participant
+    // names the participant's.
+    const owners: Readonly<
+      Record<'stage' | 'participant', ConditionsAndFunctions>
+    > = {
+      stage: { conditions: stage.conditions, functions: stage.functions },
+      participant: {
+        conditions: participant?.conditions,
+        functions: participant?.functions,
+      },
+    };
     // Every language's version, since the browser picks the language.
-    const names = Object.values(stage.finishedContent).flatMap((message) =>
-      dynamicValueNamesIn(message),
-    );
+    const pending: { name: string; owner: 'stage' | 'participant' }[] =
+      Object.values(stage.finishedContent).flatMap((message) =>
+        dynamicValueNamesIn(message).map((name) => ({
+          name,
+          owner: 'stage' as const,
+        })),
+      );
     const read = new Set<string>();
-    while (names.length > 0) {
-      const name = names.pop();
-      if (name === undefined || read.has(name)) continue;
-      read.add(name);
+    while (pending.length > 0) {
+      const next = pending.pop();
+      if (next === undefined) continue;
+      const { name, owner } = next;
+      if (read.has(`${owner} ${name}`)) continue;
+      read.add(`${owner} ${name}`);
+      const { conditions, functions } = owners[owner];
       const parsed = parseDynamicValueName(name);
       if (parsed?.kind === 'attribute' && parsed.role === 'ego') {
         keep(parsed.variableId);
-      } else if (
-        parsed?.kind === 'condition' &&
-        Object.hasOwn(conditions, parsed.conditionId)
-      ) {
-        for (const rule of conditions[parsed.conditionId]?.rules ?? []) {
+      } else if (parsed?.kind === 'condition') {
+        const condition = ownEntry(conditions, parsed.conditionId);
+        for (const rule of condition?.rules ?? []) {
           if (rule.type === 'ego' && 'attribute' in rule.options) {
             keep(rule.options.attribute);
+          } else if (rule.type === 'function') {
+            pending.push({
+              name: dynamicValueNameFor({
+                kind: 'function',
+                id: rule.options.function,
+              }),
+              owner,
+            });
           }
         }
-      } else if (
-        parsed?.kind === 'dynamicAttribute' &&
-        Object.hasOwn(dynamicAttributes, parsed.id)
-      ) {
+      } else if (parsed?.kind === 'function') {
+        const use = ownEntry(functions, parsed.id);
+        const input = use === undefined ? undefined : functionInputName(use);
+        if (input !== undefined) pending.push({ name: input, owner });
+      } else if (parsed?.kind === 'dynamicAttribute' && parsed.role === 'ego') {
         // What its logic reads, and what the wording of its versions shows,
         // other dynamic attributes included, which are read in turn.
-        names.push(...dynamicAttributeValueNames(dynamicAttributes[parsed.id]));
+        const definition = ownEntry(participant?.dynamicAttributes, parsed.id);
+        for (const shown of dynamicAttributeValueNames(definition)) {
+          pending.push({ name: shown, owner: 'participant' });
+        }
       }
     }
   }
   return kept;
 }
+
+/** The conditions and uses of functions that one owner's text names. */
+type ConditionsAndFunctions = Readonly<{
+  conditions: Conditions | undefined;
+  functions: Functions | undefined;
+}>;
+
+/** The entry `key` of `record`, read as an own property: ids come from text. */
+const ownEntry = <Value>(
+  record: Readonly<Record<string, Value>> | undefined,
+  key: string,
+): Value | undefined =>
+  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 
 export function mapInterviewPayload(
   source: NonNullable<GetInterviewByIdQuery>,

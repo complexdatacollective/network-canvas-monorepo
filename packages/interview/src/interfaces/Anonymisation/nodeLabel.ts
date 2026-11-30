@@ -1,82 +1,158 @@
-import type { Variable } from '@codaco/protocol-validation';
-import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
-
-import { getNodeLabelAttribute } from '../../utils/getNodeLabelAttribute';
 import {
+  type AttributeReading,
+  type ConnectivityIndex,
+  type DynamicValueFormatters,
+  evaluateNodeLabel,
+  type NetworkIndex,
+} from '@codaco/network-query';
+import type { Codebook, LocaleTag } from '@codaco/protocol-validation';
+import {
+  entityAttributesProperty,
+  type NcNode,
+  readOwnProperty,
+} from '@codaco/shared-consts';
+
+import {
+  type EncryptedValue,
   type OutcomeOf,
   readEncryptedAttribute,
   type StoredEncryptedAttribute,
+  type UnreadableReason,
 } from './decryptionScope';
 
-const LOCKED_LABEL = '🔒';
-
 /**
- * What a node is labelled with: the text of the attribute chosen as its label
- * (`undefined` when it has none to show), or that attribute's stored
- * ciphertext.
+ * How screen-reader text names a node whose Label is blank: on its own (an
+ * accessible name), and inside a sentence. Screen-reader text stays English.
  */
-type NodeLabelSource =
-  | { status: 'plain'; text: string | undefined }
-  | StoredEncryptedAttribute;
+export const NAMELESS_NODE = 'Item without a name';
+export const NAMELESS_NODE_IN_SENTENCE = 'this item';
 
-export function readNodeLabelSource(
-  node: NcNode,
-  variables: Record<string, Variable>,
-): NodeLabelSource {
-  const attributes = node[entityAttributesProperty];
-
-  // The variables as this node stores them: one whose value its record says is
-  // encrypted counts as encrypted when choosing the label, as when reading it,
-  // so a name stored encrypted under a variable the codebook no longer
-  // encrypts is still decrypted and shown as the name.
-  const labelVariables = Object.fromEntries(
-    Object.entries(variables).map(([variableId, variable]) => [
-      variableId,
-      !variable.encrypted && readEncryptedAttribute(node, variableId, variables)
-        ? { ...variable, encrypted: true }
-        : variable,
-    ]),
-  );
-  const attribute = getNodeLabelAttribute(labelVariables, attributes);
-  if (!attribute) return { status: 'plain', text: undefined };
-
-  const stored = readEncryptedAttribute(node, attribute, variables);
-  if (stored) return stored;
-
-  // getNodeLabelAttribute only nominates text/number-valued attributes;
-  // anything else (a stale codebook) falls back.
-  const value = attributes[attribute];
-  return {
-    status: 'plain',
-    text:
-      typeof value === 'string' || typeof value === 'number'
-        ? String(value)
-        : undefined,
-  };
-}
-
-type NodeLabelTextOptions = {
-  /** The label a node with no text of its own shows. */
-  unnamed: string;
-  /** The label of an answer that can never be read. */
+/** What a node's Label is read with, besides the node. */
+export type NodeLabelContext = Readonly<{
+  codebook: Codebook | undefined;
+  /** The language the Label is read in. */
+  locale: LocaleTag;
+  /** How values are written; `encryptedValue` gives the lock. */
+  formatters: DynamicValueFormatters;
+  /** What an answer that can never be read shows. */
   unavailable: string;
+  network: NetworkIndex | undefined;
+  connectivity: ConnectivityIndex | undefined;
+  /** The outcome of decrypting each encrypted answer, as far as it is known. */
   outcomeOf: OutcomeOf;
-};
+  /** Today's date, for a Label that shows it. */
+  now: Date;
+}>;
+
+export type NodeLabelOptions = Readonly<{
+  /**
+   * The Node number of a node that is not in the network yet: a roster item,
+   * by its place in the roster list, or a node a form is adding.
+   */
+  nodeNumber?: number;
+  /**
+   * Whether the node is the participant, where an interface says so (the
+   * Family Pedigree). Elsewhere the rule "is the participant" is false of
+   * every node.
+   */
+  participant?: boolean;
+}>;
+
+/** A node's Label as it is shown, with what showing it still needs. */
+export type NodeLabelOutcome = Readonly<{
+  /** The Label as one line of text; empty where it comes out blank. */
+  text: string;
+  /** Whether it shows the answer of an encrypted attribute. */
+  showsEncrypted: boolean;
+  /**
+   * The encrypted answers it shows whose decryption has no outcome yet: it
+   * shows the lock in their place until they are decrypted.
+   */
+  pending: readonly EncryptedValue[];
+  /** Why each encrypted answer it shows that can never be read cannot be. */
+  unreadable: readonly UnreadableReason[];
+}>;
+
+const NO_CODEBOOK: Codebook = {};
 
 /**
- * The label a node shows, read from its `source`: the plaintext of an
- * encrypted answer once it has decrypted readable, and never anything derived
- * from it otherwise, so the lock while it is locked or still decrypting. A
- * node with no text shows `unnamed`.
+ * The Label of `node`, its type's (`evaluateNodeLabel`), as it is shown: an
+ * encrypted answer it shows is its plaintext once it has decrypted readable,
+ * and never anything derived from it otherwise, so the lock while it is
+ * locked or still decrypting, and `unavailable` where it can never be read.
+ * First letters and Initials are taken from the plaintext.
+ *
+ * Which version the Label shows never waits for decryption: an encrypted
+ * answer is an answer. Only the answers the chosen version shows are
+ * decrypted (`pending`).
  */
-export function nodeLabelText(
-  source: NodeLabelSource,
-  { unnamed, unavailable, outcomeOf }: NodeLabelTextOptions,
-): string {
-  if (source.status === 'plain') return source.text ?? unnamed;
-  if (source.status === 'unreadable') return unavailable;
+export function readNodeLabel(
+  node: NcNode,
+  context: NodeLabelContext,
+  { nodeNumber, participant }: NodeLabelOptions = {},
+): NodeLabelOutcome {
+  const codebook = context.codebook ?? NO_CODEBOOK;
+  const definition =
+    codebook.node === undefined
+      ? undefined
+      : readOwnProperty(codebook.node, node.type);
+  const variables = definition?.variables ?? {};
+  const attributes = node[entityAttributesProperty];
+  // Read as `readEncryptedAttribute` reads them: a value stored encrypted
+  // under a variable the codebook no longer encrypts is still decrypted.
+  const stored = new Map<string, StoredEncryptedAttribute>();
+  const readAttribute = (
+    _role: 'node',
+    variableId: string,
+  ): AttributeReading => {
+    const encrypted = readEncryptedAttribute(node, variableId, variables);
+    if (encrypted === undefined) {
+      return { kind: 'value', value: readOwnProperty(attributes, variableId) };
+    }
+    stored.set(variableId, encrypted);
+    if (encrypted.status === 'unreadable') return { kind: 'encrypted' };
+    const outcome = context.outcomeOf(encrypted.value);
+    return {
+      kind: 'encrypted',
+      plaintext: outcome?.readable === true ? outcome.plaintext : undefined,
+    };
+  };
+  const evaluate = (formatters: DynamicValueFormatters) =>
+    evaluateNodeLabel({
+      node,
+      codebook,
+      locale: context.locale,
+      formatters,
+      network: context.network,
+      connectivity: context.connectivity,
+      readAttribute,
+      now: context.now,
+      ...(nodeNumber !== undefined && { nodeNumber }),
+      ...(participant !== undefined && { participant }),
+    });
 
-  const outcome = outcomeOf(source.value);
-  if (!outcome) return LOCKED_LABEL;
-  return outcome.readable ? outcome.plaintext : unavailable;
+  const reading = evaluate(context.formatters);
+  const pending: EncryptedValue[] = [];
+  const unreadable: UnreadableReason[] = [];
+  for (const { variableId } of reading.waitingFor) {
+    const source = stored.get(variableId);
+    if (source === undefined) continue;
+    if (source.status === 'unreadable') {
+      unreadable.push(source.reason);
+      continue;
+    }
+    const outcome = context.outcomeOf(source.value);
+    if (outcome === undefined) pending.push(source.value);
+    else if (!outcome.readable) unreadable.push('decryption-failed');
+  }
+  // An answer that can never be read shows as unavailable rather than
+  // locked, since no passphrase will open it.
+  const text =
+    unreadable.length === 0
+      ? reading.text
+      : evaluate({
+          ...context.formatters,
+          encryptedValue: () => context.unavailable,
+        }).text;
+  return { text, showsEncrypted: reading.showsEncrypted, pending, unreadable };
 }

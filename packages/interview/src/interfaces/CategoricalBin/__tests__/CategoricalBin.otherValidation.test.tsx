@@ -133,6 +133,8 @@ const STAGE_ID = testId('categorical-bin-stage');
 const PROMPT_ID = testId('prompt-1');
 const OTHER_PROMPT_TEXT = 'Please specify the other category';
 const RESERVED_NOTE_VALUE = 'reserved-value';
+// The node has no name, so it is labelled by its number among its type.
+const NODE_LABEL = 'Node 1';
 // Only one categorical option is configured, so the bins array is
 // [category option, other bin] — the other bin is always index 1 here.
 const OTHER_BIN_INDEX = 1;
@@ -616,7 +618,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     expect(getOtherAttribute(store)).toBeUndefined();
     expect(
-      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+      screen.getByRole('button', { name: NODE_LABEL }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Category Other, 0 items' }),
@@ -646,7 +648,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     expect(getOtherAttribute(store)).toBeUndefined();
     expect(
-      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+      screen.getByRole('button', { name: NODE_LABEL }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Category Other, 0 items' }),
@@ -662,7 +664,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+        screen.getByRole('button', { name: NODE_LABEL }),
       ).toBeInTheDocument();
     });
     expect(
@@ -820,13 +822,12 @@ describe('CategoricalBin queued dialog localization', () => {
     );
     await dropNodeIntoOtherBin(getDndStore);
     const dialog = await screen.findByRole('dialog');
-    // The node has no name, so its label is its first text answer.
-    const values = await within(dialog).findAllByText(RESERVED_NOTE_VALUE, {
+    // The node has no name, so its label is its number among its type.
+    const label = await within(dialog).findByText(NODE_LABEL, {
       selector: 'bdi',
     });
-    expect(values).toHaveLength(2);
-    expect(values[0]!.closest('label')).toHaveTextContent(
-      /^Why is reserved-value/,
+    expect(label.closest('label')).toHaveTextContent(
+      /^Why is Node 1 \(reserved-value\) other\?/,
     );
   });
 });

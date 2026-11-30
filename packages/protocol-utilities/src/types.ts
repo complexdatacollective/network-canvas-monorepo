@@ -3,7 +3,6 @@ import type {
   ColorReference,
   ComponentType,
   ConditionRole,
-  DynamicAttributes,
   EdgeColorReference,
   EdgeCountComparison,
   FilterOperator,
@@ -85,6 +84,20 @@ export type ConditionsInput = Record<
             type?: string;
             count: EdgeCountComparison;
             value?: number;
+          };
+        }
+      | {
+          type: 'participant';
+          id: string;
+          options: { is: boolean };
+        }
+      | {
+          type: 'function';
+          id: string;
+          options: {
+            function: string;
+            operator: FilterOperator;
+            value?: string | number | boolean | unknown[];
           };
         }
     )[];
@@ -327,11 +340,19 @@ export type FormDocumentBlocks = Readonly<{
  */
 export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
 
-type PanelEntry = {
+/**
+ * Which columns of a data file a stage or panel stores on the nodes it
+ * creates, and the attribute (by id) each is stored in (see `ColumnMapping`
+ * in `@codaco/protocol-validation`). A column with no entry is not stored.
+ */
+export type ColumnMappingInput = { column: string; variable: string }[];
+
+export type PanelEntry = {
   id: string;
   title: TextInput;
   dataSource: string;
   filter?: FilterInput;
+  columnMapping?: ColumnMappingInput;
 };
 
 /**
@@ -357,8 +378,6 @@ export type StageEntry = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  /** Wording that logic chooses, which the stage's text names, by id. */
-  dynamicAttributes?: DynamicAttributes;
   subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
   form?: FormEntry;
   prompts: PromptEntry[];
@@ -384,6 +403,7 @@ export type StageEntry = {
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  columnMapping?: ColumnMappingInput;
   panelTitle?: TextInput;
   cardOptions?: {
     additionalProperties?: { label: TextInput; variable: string }[];
@@ -630,6 +650,12 @@ export type AddStageInput = {
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  /**
+   * Which columns of the roster's data file are stored, and in which
+   * attribute. Without one, each column whose heading is the name of an
+   * attribute of the stage's node type is stored in it.
+   */
+  columnMapping?: ColumnMappingInput;
   panelTitle?: TextInput;
   cardOptions?: {
     additionalProperties?: { label: TextInput; variable: string }[];

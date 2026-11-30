@@ -137,11 +137,26 @@ function NodePanel(props: NodePanelProps) {
     [disableDragging, nodes],
   );
 
+  // A data file's row is not in the network yet, so its Node number is its
+  // position in the panel's list, as on roster cards.
+  const nodeNumbers = useMemo(
+    () =>
+      new Map(
+        nodes.map((node, index) => [node[entityPrimaryKeyProperty], index + 1]),
+      ),
+    [nodes],
+  );
+
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => (
-      <ExternalNodeItem node={node} itemProps={itemProps} size="sm" />
+      <ExternalNodeItem
+        node={node}
+        itemProps={itemProps}
+        size="sm"
+        nodeNumber={nodeNumbers.get(node[entityPrimaryKeyProperty])}
+      />
     ),
-    [],
+    [nodeNumbers],
   );
 
   return (

@@ -7,22 +7,8 @@ import { coverageDesign } from '../__fixtures__/cases.ts';
 import { preflight } from '../build.ts';
 import { NOW, parseDesign } from './helpers.ts';
 
-/**
- * The interview's rule for a roster heading and for every card, search and
- * sort setting (`getParentKeyByNameValue` in @codaco/interview): the value is
- * read as a variable id of the stage's node type, and failing that as a
- * variable's name. A value that is neither finds no data.
- */
-const resolveVariable = (
-  variables: Readonly<Record<string, { name: string }>>,
-  value: string,
-): string | undefined =>
-  Object.hasOwn(variables, value)
-    ? value
-    : Object.entries(variables).find(([, v]) => v.name === value)?.[0];
-
 describe('a compiled roster stage', () => {
-  it('names columns of its data file that resolve to the subject type’s variables', async () => {
+  it('maps each column of its data file to the subject type’s attribute of that name', async () => {
     const { protocol, assets } = await preflight(parseDesign(coverageDesign), {
       now: NOW,
     });
@@ -38,11 +24,29 @@ describe('a compiled roster stage', () => {
       expect(csv?.mimeType).toBe('text/csv');
       const { columns } = await readRosterCsv(csv?.content ?? '');
 
-      const columnVariables = columns.map((column) =>
-        resolveVariable(variables, column),
-      );
-      expect(columnVariables).not.toContain(undefined);
+      // The interview keeps only the columns that the mapping names, so every
+      // column is mapped, to the attribute that it is named after.
+      const mapping = stage.columnMapping ?? [];
+      expect(mapping.map(({ column }) => column)).toEqual(columns);
+      for (const { column, variable } of mapping) {
+        expect(variables[variable]?.name, column).toBe(column);
+      }
+    }
+  });
 
+  it('names mapped attributes by id in its card, sort and search settings', async () => {
+    const { protocol } = await preflight(parseDesign(coverageDesign), {
+      now: NOW,
+    });
+    const rosters = protocol.stages.flatMap((stage) =>
+      stage.type === 'NameGeneratorRoster' ? [stage] : [],
+    );
+    expect(rosters).not.toHaveLength(0);
+
+    for (const stage of rosters) {
+      const mapped = (stage.columnMapping ?? []).map(
+        ({ variable }) => variable,
+      );
       const settings = [
         ...(stage.cardOptions?.additionalProperties ?? []).map(
           (p) => p.variable,
@@ -54,12 +58,7 @@ describe('a compiled roster stage', () => {
       expect(settings).not.toHaveLength(0);
 
       for (const setting of settings) {
-        expect(columns, `${setting} is a column of the roster`).toContain(
-          setting,
-        );
-        const variable = resolveVariable(variables, setting);
-        expect(variable, `${setting} resolves to a variable`).toBeDefined();
-        expect(columnVariables).toContain(variable);
+        expect(mapped, `${setting} is a mapped attribute`).toContain(setting);
       }
     }
   });

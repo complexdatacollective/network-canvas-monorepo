@@ -2,6 +2,7 @@ import type { DocumentFragment as XmlDomDocumentFragment } from '@xmldom/xmldom'
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
   entityAttributesProperty,
@@ -52,7 +53,7 @@ describe('processAttributes', () => {
       // This test verifies that "male" is NOT matched when only "female" is selected
       const codebook = {
         node: {
-          [testTypeId('person')]: {
+          [testTypeId('person')]: withDefaultNodeLabel({
             name: 'person',
             color: 'color',
             variables: {
@@ -65,7 +66,7 @@ describe('processAttributes', () => {
                 ],
               },
             },
-          },
+          }),
         },
       } as unknown as Codebook;
 
@@ -100,7 +101,7 @@ describe('processAttributes', () => {
       // '10' option, not '1' or '100' via substring matching.
       const codebook = {
         node: {
-          [testTypeId('person')]: {
+          [testTypeId('person')]: withDefaultNodeLabel({
             name: 'person',
             color: 'color',
             variables: {
@@ -114,7 +115,7 @@ describe('processAttributes', () => {
                 ],
               },
             },
-          },
+          }),
         },
       } as unknown as Codebook;
 
@@ -146,7 +147,7 @@ describe('processAttributes', () => {
   describe('encrypted variables', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: {
+        [testTypeId('person')]: withDefaultNodeLabel({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -158,7 +159,7 @@ describe('processAttributes', () => {
             },
             [testVariableId('city-uuid')]: { name: 'city', type: 'text' },
           },
-        },
+        }),
       },
     };
     const ciphertext = [201, 17, 93, 4, 250, 66, 128, 7, 33, 180, 2, 99];

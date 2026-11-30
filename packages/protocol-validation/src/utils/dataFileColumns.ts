@@ -124,7 +124,7 @@ export const readDataFileColumns = async ({
  * interview network. Reads a schema 8 or schema 9 document, which name these
  * in the same places.
  */
-const dataFileAssetIds = (protocol: unknown): string[] => {
+export const dataFileAssetIds = (protocol: unknown): string[] => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
   if (!Array.isArray(stages)) return [];
 

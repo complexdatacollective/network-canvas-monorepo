@@ -1,5 +1,6 @@
 import { getMarkdownAttributeValues } from '@codaco/fresco-ui/RenderMarkdown';
 import {
+  type AttributeReading,
   type DynamicTextPart,
   type DynamicValueFormatters as TextFormatters,
   resolveTextParts,
@@ -24,38 +25,37 @@ export type { DynamicTextPart } from '@codaco/network-query';
  * Everything a stage's text can show at one place in the interview: what
  * logic reads there (`LogicSources`: the values the interview itself knows,
  * the attributes of each entity on screen, with the codebook variables that
- * describe them, the label each node on screen shows, and the conditions the
- * text can choose its wording by), and the dynamic attributes it can show.
- * Text names each of these directly (see `parseDynamicValueName`). Built by
- * `DynamicValueScope`; a role with no attributes or label is not on screen,
- * so a value about it reads as missing.
+ * describe them, its entity type, the label each node on screen shows, and
+ * the conditions and functions the text can read), the codebook, whose
+ * entity types' dynamic attributes text shows, and the network that
+ * functions read. Text names each of these directly (see
+ * `parseDynamicValueName`). Built by `DynamicValueScope`; a role with no
+ * attributes or label is not on screen, so a value about it reads as
+ * missing.
+ *
+ * `readStoredAttribute` is how the interview reads an attribute that may be
+ * stored encrypted, for the entities on screen in these sources: it gives
+ * the plaintext of one that is decrypted already. `withDynamicValueEntities`
+ * binds it to the entities as `readAttribute`.
  */
 export type DynamicValueSources = TextSources &
   Readonly<{
     intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    labels: Readonly<Partial<Record<DynamicValueRole, string>>>;
     variablesFor: (
       role: DynamicValueRole,
     ) => Readonly<Record<string, Variable>> | undefined;
+    readStoredAttribute?: (
+      sources: DynamicValueSources,
+      role: DynamicValueRole,
+      variableId: string,
+    ) => AttributeReading;
   }>;
 
 /**
  * How values are written, in the language the participant reads (see
  * `@codaco/network-query`'s `DynamicValueFormatters`).
- *
- * SHIM(W2-B): what is shown for an encrypted answer and Network Canvas's
- * wording "Node {number}" are optional until the interview supplies them;
- * without them an encrypted answer shows nothing, and neither does the
- * wording.
  */
-export type DynamicValueFormatters = Omit<
-  TextFormatters,
-  'encryptedValue' | 'interfaceText'
-> &
-  Partial<Pick<TextFormatters, 'encryptedValue' | 'interfaceText'>>;
-
-const NOTHING_SHOWN = () => '';
-const NO_INTERFACE_TEXT = () => undefined;
+export type DynamicValueFormatters = TextFormatters;
 
 export type DynamicText = Readonly<{
   parts: readonly DynamicTextPart[];
@@ -105,17 +105,9 @@ export const resolveDynamicText = (
 ): DynamicText | undefined => {
   if (!message.includes('{')) return undefined;
   if (referencesIn(message).length === 0) return undefined;
-  const parts = resolveTextParts(
-    message,
-    locale,
-    sources,
-    {
-      ...formatters,
-      encryptedValue: formatters.encryptedValue ?? NOTHING_SHOWN,
-      interfaceText: formatters.interfaceText ?? NO_INTERFACE_TEXT,
-    },
-    { onUnknownNames: warnOfUnknownNames },
-  );
+  const parts = resolveTextParts(message, locale, sources, formatters, {
+    onUnknownNames: warnOfUnknownNames,
+  });
   return {
     parts,
     text: parts

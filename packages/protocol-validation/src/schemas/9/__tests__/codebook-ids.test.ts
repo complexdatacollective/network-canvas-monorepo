@@ -59,6 +59,23 @@ const stageNamed = (protocol: unknown, id: string) => {
   return stage;
 };
 
+/**
+ * `protocol` with its roster's search, card and sort settings naming the
+ * column `column`, as a roster file whose columns name the attributes of a
+ * protocol whose keys are UUIDs does.
+ */
+const withRosterColumn = <T>(protocol: T, column: string): T => {
+  const roster = stageNamed(protocol, 'roster');
+  roster.searchOptions = { fuzziness: 0.5, matchProperties: [column] };
+  arrayAt(roster, ['cardOptions', 'additionalProperties']).forEach((item) => {
+    if (isRecord(item)) item.variable = column;
+  });
+  arrayAt(roster, ['sortOptions', 'sortableProperties']).forEach((item) => {
+    if (isRecord(item)) item.variable = column;
+  });
+  return protocol;
+};
+
 const stageOfType = (protocol: unknown, type: string) => {
   const stage = arrayAt(protocol, ['stages']).find(
     (candidate) => isRecord(candidate) && candidate.type === type,
@@ -768,9 +785,16 @@ describe('the schema 8 to 9 migration', () => {
     }
   });
 
-  // Given its ids in schema 9's form, which the renaming reads.
+  // Given its ids in schema 9's form, which the renaming reads, and a roster
+  // file whose columns name the attributes by them, so the roster's columns
+  // all match the codebook.
   const schema8WithUuidKeys = () =>
-    asSchema8Protocol(withTestCodebookIds(completeProtocol()));
+    asSchema8Protocol(
+      withRosterColumn(
+        withTestCodebookIds(completeProtocol()),
+        testVariableId('name'),
+      ),
+    );
 
   const heldId = (reference: Reference) => reference.held;
 
@@ -840,7 +864,10 @@ describe('the schema 8 to 9 migration', () => {
   });
 
   it('keeps the UUID keys of a mixed codebook and gives the readable keys new ids', () => {
-    const protocol = completeProtocol();
+    const protocol = withRosterColumn(
+      completeProtocol(),
+      testVariableId('name'),
+    );
     renameCodebookIds(protocol, {
       typeId: (type) => (type === 'person' ? testTypeId(type) : type),
       variableId: (key, owner) =>
@@ -943,7 +970,10 @@ describe('the schema 8 to 9 migration', () => {
   });
 
   it('keeps a UUID that is both a type key and a variable key in both places, which validation accepts', () => {
-    const protocol = withTestCodebookIds(completeProtocol());
+    const protocol = withRosterColumn(
+      withTestCodebookIds(completeProtocol()),
+      testVariableId('name'),
+    );
     const personId = testTypeId('person');
     renameCodebookIds(protocol, {
       typeId: (type, entity) =>

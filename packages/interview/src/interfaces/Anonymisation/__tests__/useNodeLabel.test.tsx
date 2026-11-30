@@ -3,7 +3,11 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
-import type { Variable } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  type Label,
+  type Variable,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -11,6 +15,9 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testVariableId } from '../../../__tests__/testIds';
+import { StageDateContext } from '../../../dynamicValues/stageDate';
+import { deleteNode } from '../../../store/modules/session';
 import { encryptionUnlocked } from '../../../store/modules/ui';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import { installEncryptionKey } from '../unlockEncryption';
@@ -33,7 +40,11 @@ async function lockedStore(nodes: NcNode[]) {
   return createEncryptionStore(nodes);
 }
 
-function renderLabel(store: EncryptionStore, node: NcNode) {
+function renderLabel(
+  store: EncryptionStore,
+  node: NcNode,
+  options?: Parameters<typeof useNodeLabel>[1],
+) {
   const seen: (string | undefined)[] = [];
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
@@ -42,7 +53,7 @@ function renderLabel(store: EncryptionStore, node: NcNode) {
   );
   const rendered = renderHook(
     () => {
-      const label = useNodeLabel(node);
+      const label = useNodeLabel(node, options);
       seen.push(label);
       return label;
     },
@@ -64,6 +75,123 @@ async function installKeyOf(store: EncryptionStore, passphrase: string) {
     installEncryptionKey(store, key);
   });
 }
+
+const LABEL_VARIABLE = testVariableId('label');
+const NOTE_VARIABLE = testVariableId('note');
+
+/** A person's answers, none of them encrypted. */
+const plainVariables: Record<string, Variable> = {
+  [NAME_VARIABLE]: { name: 'name', type: 'text', component: 'Text' },
+  [LABEL_VARIABLE]: { name: 'label', type: 'text', component: 'Text' },
+  [NOTE_VARIABLE]: { name: 'note', type: 'text', component: 'Text' },
+  [AGE_VARIABLE]: { name: 'age', type: 'number', component: 'Number' },
+};
+
+const person = (
+  id: string,
+  attributes: NcNode[typeof entityAttributesProperty],
+): NcNode => ({
+  [entityPrimaryKeyProperty]: id,
+  type: NODE_TYPE,
+  [entityAttributesProperty]: attributes,
+});
+
+describe('useNodeLabel with the default Label', () => {
+  it('shows the name, else the label, else the node’s number among its type', () => {
+    const named = person('a', {
+      [NAME_VARIABLE]: 'Ada',
+      [LABEL_VARIABLE]: 'x',
+    });
+    const labelled = person('b', { [LABEL_VARIABLE]: 'The Boss' });
+    const blank = person('c', { [NAME_VARIABLE]: '   ', [NOTE_VARIABLE]: 'n' });
+    const store = createEncryptionStore(
+      [named, labelled, blank],
+      undefined,
+      plainVariables,
+    );
+
+    expect(renderLabel(store, named).result.current).toBe('Ada');
+    expect(renderLabel(store, labelled).result.current).toBe('The Boss');
+    // A name of only spaces is no answer, and a note is not a name.
+    expect(renderLabel(store, blank).result.current).toBe('Node 3');
+  });
+
+  it('numbers again the nodes after one that is deleted', () => {
+    const first = person('a', {});
+    const second = person('b', {});
+    const store = createEncryptionStore(
+      [first, second],
+      undefined,
+      plainVariables,
+    );
+    const { result } = renderLabel(store, second);
+    expect(result.current).toBe('Node 2');
+
+    act(() => {
+      store.dispatch(deleteNode('a'));
+    });
+    expect(result.current).toBe('Node 1');
+  });
+
+  it('shows nothing for a node whose researcher Label comes out blank', () => {
+    const nickname = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: NOTE_VARIABLE,
+    });
+    const label: Label = {
+      logic: 'same',
+      wording: { everyLanguage: `{${nickname}}` },
+    };
+    const noNote = person('a', { [NAME_VARIABLE]: 'Ada' });
+    const withNote = person('b', { [NOTE_VARIABLE]: 'Bee' });
+    const store = createEncryptionStore(
+      [noNote, withNote],
+      undefined,
+      plainVariables,
+      { personType: { label } },
+    );
+
+    expect(renderLabel(store, noNote).result.current).toBe('');
+    expect(renderLabel(store, withNote).result.current).toBe('Bee');
+  });
+});
+
+describe('useNodeLabel with a Label that shows today’s date', () => {
+  const label: Label = {
+    logic: 'same',
+    wording: { everyLanguage: 'Added {now}' },
+  };
+  const node = person('a', {});
+  const store = () =>
+    createEncryptionStore([node], undefined, plainVariables, {
+      personType: { label },
+    });
+
+  it('shows the date on which the stage was shown, as the stage’s text does', () => {
+    const shown = new Date('2020-03-04T12:00:00Z');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <Provider store={store()}>
+        <TestProtocolLocalization>
+          <StageDateContext.Provider value={shown}>
+            {children}
+          </StageDateContext.Provider>
+        </TestProtocolLocalization>
+      </Provider>
+    );
+    const { result } = renderHook(() => useNodeLabel(node), { wrapper });
+
+    expect(result.current).toBe('Added March 4, 2020');
+  });
+
+  it('shows today’s date outside a stage', () => {
+    const { result } = renderLabel(store(), node);
+
+    expect(result.current).toMatch(
+      new RegExp(`^Added \\S.* ${new Date().getFullYear()}$`),
+    );
+  });
+});
 
 describe('useNodeLabel with encrypted labels', () => {
   it('shows the decrypted label once the key is in force', async () => {
@@ -200,6 +328,41 @@ describe('useNodeLabel with encrypted labels', () => {
     await unlockWith(store, 'pw');
     await waitFor(() => expect(result.current).toBe('Alice'));
     expect(seen).not.toContain('Person');
+  });
+
+  it('takes First letters from the decrypted name, and shows the lock until then', async () => {
+    const firstLetter = testId('function first letter');
+    const findName = testId('function find name');
+    const label: Label = {
+      logic: 'same',
+      wording: {
+        everyLanguage: `{${dynamicValueNameFor({ kind: 'function', id: firstLetter })}}.`,
+      },
+    };
+    const node = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const store = createEncryptionStore([node], undefined, undefined, {
+      personType: {
+        label,
+        functions: {
+          [findName]: {
+            function: 'findAttribute',
+            about: 'node',
+            search: 'name',
+          },
+          [firstLetter]: {
+            function: 'firstLetters',
+            value: dynamicValueNameFor({ kind: 'function', id: findName }),
+            count: 1,
+          },
+        },
+      },
+    });
+
+    const { result, seen } = renderLabel(store, node);
+    expect(result.current).toBe('🔒.');
+    await unlockWith(store, 'pw');
+    await waitFor(() => expect(result.current).toBe('A.'));
+    expect(seen.join(' ')).not.toContain('Alice');
   });
 
   it('never shows an unreadable outcome to an interview that later unlocks with the right key', async () => {

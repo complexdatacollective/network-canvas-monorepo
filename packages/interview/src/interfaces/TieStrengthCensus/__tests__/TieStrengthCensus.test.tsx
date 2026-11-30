@@ -416,7 +416,7 @@ describe('TieStrengthCensus dynamic values', () => {
           },
         })),
       } as StageProps<'TieStrengthCensus'>['stage'],
-      // The second has no name, so it is unnamed.
+      // The second has no name, so it shows its number among its type.
       nodes: [
         { ...first!, [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
         second!,
@@ -425,7 +425,7 @@ describe('TieStrengthCensus dynamic values', () => {
 
     expect(
       await screen.findByRole('option', {
-        name: 'Ada and Unnamed are not close',
+        name: 'Ada and Node 2 are not close',
       }),
     ).toBeInTheDocument();
   });

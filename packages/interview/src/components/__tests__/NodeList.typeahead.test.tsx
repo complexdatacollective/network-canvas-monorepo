@@ -294,7 +294,7 @@ describe('NodeList typeahead text', () => {
     expect(shownAndTypedAhead('bob')).toEqual(both('Bob'));
   });
 
-  it('is "Unnamed" for a node with no name', async () => {
+  it('is the node’s number among its type for a node with no name', async () => {
     const unnamed: NcNode = {
       [entityPrimaryKeyProperty]: 'unnamed',
       type: NODE_TYPE,
@@ -304,6 +304,6 @@ describe('NodeList typeahead text', () => {
     renderList(await lockedStore(nodes), nodes);
     await settle();
 
-    expect(shownAndTypedAhead('unnamed')).toEqual(both('Unnamed'));
+    expect(shownAndTypedAhead('unnamed')).toEqual(both('Node 2'));
   });
 });

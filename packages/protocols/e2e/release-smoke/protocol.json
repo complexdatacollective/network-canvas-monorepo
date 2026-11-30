@@ -94,6 +94,68 @@
             "type": "boolean",
             "component": "Toggle"
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "0122d363-ac28-541e-8362-04c33d8e1c63": {
@@ -216,6 +278,68 @@
                 }
               }
             ]
+          }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
           }
         }
       }
@@ -461,42 +585,6 @@
         "en-US": "Name people",
         "es": "Nombra a personas"
       },
-      "dynamicAttributes": {
-        "5006d663-5677-4945-933c-81fb020af182": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "b7e79bd1-a882-47e9-843e-3a37691d39b8",
-              "when": "met",
-              "wording": {
-                "en-US": "Who are the people you know,",
-                "es": "¿Quiénes son las personas que conoces,"
-              }
-            }
-          ],
-          "otherwise": {
-            "en-US": "Who are the people you know?",
-            "es": "¿Quiénes son las personas que conoces?"
-          }
-        },
-        "b640992c-efe3-4e9a-afa8-439b59aba971": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "b7e79bd1-a882-47e9-843e-3a37691d39b8",
-              "when": "met",
-              "wording": {
-                "en-US": "?",
-                "es": "?"
-              }
-            }
-          ],
-          "otherwise": {
-            "en-US": "",
-            "es": ""
-          }
-        }
-      },
       "conditions": {
         "b7e79bd1-a882-47e9-843e-3a37691d39b8": {
           "rules": [
@@ -532,8 +620,8 @@
         {
           "id": "7784b696-92fe-521f-99d4-842cb0cb9b81",
           "text": {
-            "en-US": "{dynamic_5006d663_5677_4945_933c_81fb020af182} {ego_917f97a5_9d39_5de2_a86b_050e8640c920}{dynamic_b640992c_efe3_4e9a_afa8_439b59aba971}",
-            "es": "{dynamic_5006d663_5677_4945_933c_81fb020af182} {ego_917f97a5_9d39_5de2_a86b_050e8640c920}{dynamic_b640992c_efe3_4e9a_afa8_439b59aba971}"
+            "en-US": "{condition_b7e79bd1_a882_47e9_843e_3a37691d39b8, select, true {Who are the people you know, {ego_917f97a5_9d39_5de2_a86b_050e8640c920}?} other {Who are the people you know?}}",
+            "es": "{condition_b7e79bd1_a882_47e9_843e_3a37691d39b8, select, true {¿Quiénes son las personas que conoces, {ego_917f97a5_9d39_5de2_a86b_050e8640c920}?} other {¿Quiénes son las personas que conoces?}}"
           }
         }
       ],

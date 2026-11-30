@@ -106,7 +106,6 @@
   "interview.runtime.protectedAnswersLocked": "Certaines réponses ici sont protégées par votre phrase secrète. Saisissez votre phrase secrète pour les afficher et les modifier.",
   "interview.runtime.protectedAnswersNotSaved": "Vos réponses n’ont pas été enregistrées. Saisissez votre phrase secrète, puis réessayez.",
   "interview.runtime.taskErrorDescription": "# Une erreur s’est produite\n\nUne erreur s’est produite dans le logiciel d’entretien et cette tâche n’a pas pu être affichée.\n\nCertaines tâches, comme les cartes, nécessitent une connexion Internet : vérifiez votre connexion, puis essayez d’actualiser la page.\n\nSi le problème persiste, contactez l’équipe responsable de l’étude et transmettez-lui les informations de débogage, que vous pouvez copier avec le bouton ci-dessous. Vous pourrez peut-être poursuivre votre entretien en cliquant sur le bouton d’étape suivante.",
-  "interview.runtime.unnamed": "Sans nom",
   "interview.stageWording.bins.unplacedNodesNotice": "Vous devez placer tous les éléments avant de pouvoir continuer.",
   "interview.stageWording.familyPedigree.completeness.itemText.children.listItem": "{isYou, select, true {Ajoutez vos enfants biologiques, ou indiquez que vous n’en avez pas} other {Ajoutez les enfants biologiques de « {name} », ou indiquez qu’il n’y en a pas}}",
   "interview.stageWording.familyPedigree.completeness.itemText.children.noneButton": "{isYou, select, true {Je n’ai pas d’enfant biologique} other {« {name} » n’a pas d’enfant biologique}}",

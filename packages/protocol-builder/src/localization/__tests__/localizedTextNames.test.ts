@@ -175,6 +175,12 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     ['codebook', 'ego', 'variables', EGO_ENERGY],
     scaleVariable('Energy', 'Tired', 'Rested'),
   ],
+  // LEGACY(W3-E): the fixtures no longer set a roster's `unnamedLabel`, which
+  // the schema declares until W3-E removes it.
+  [
+    [...fixtureStage('NameGeneratorRoster'), 'unnamedLabel'],
+    en('Unnamed {count}'),
+  ],
   [
     [...fixtureStage('EgoForm'), 'form', 'fields', 0, 'hint'],
     en('Your first name is enough.'),

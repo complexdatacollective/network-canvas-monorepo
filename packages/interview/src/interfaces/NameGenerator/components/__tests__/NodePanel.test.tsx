@@ -84,21 +84,38 @@ vi.mock('../../../../components/NodeList', () => ({
   default: ({
     items,
     disabledKeys,
+    renderItem,
   }: {
     items: NcNode[];
     disabledKeys?: string[];
+    renderItem?: (
+      node: NcNode,
+      itemProps: { ref: () => undefined },
+    ) => React.ReactNode;
   }) => (
-    <div
-      data-testid="node-list"
-      data-disabled-keys={disabledKeys ? disabledKeys.join(',') : undefined}
-    >
-      {items.length}
-    </div>
+    <>
+      <div
+        data-testid="node-list"
+        data-disabled-keys={disabledKeys ? disabledKeys.join(',') : undefined}
+      >
+        {items.length}
+      </div>
+      {renderItem &&
+        items.map((item) => (
+          <div key={item[entityPrimaryKeyProperty]}>
+            {renderItem(item, { ref: () => undefined })}
+          </div>
+        ))}
+    </>
   ),
 }));
 
 vi.mock('../ExternalNodeItem', () => ({
-  default: () => <div data-testid="external-node-item" />,
+  default: ({ node, nodeNumber }: { node: NcNode; nodeNumber?: number }) => (
+    <div data-testid="external-node-item">
+      {`${node[entityPrimaryKeyProperty]}: ${nodeNumber}`}
+    </div>
+  ),
 }));
 
 import { StageDynamicValues } from '../../../../dynamicValues/DynamicValueScope';
@@ -199,6 +216,23 @@ describe('NodePanel external-data status handling', () => {
     expect(list.textContent).toBe('2');
     expect(screen.queryByText('Loading…')).toBeNull();
     expect(screen.queryByText(/External data could not be loaded/i)).toBeNull();
+  });
+
+  it('numbers each row by its position in the panel', () => {
+    const rows = [makeNode('a'), makeNode('b')];
+    externalDataMock.mockReturnValue({
+      externalData: rows,
+      status: { state: 'ready' },
+    });
+    panelNodesSelector.mockReturnValue(rows);
+
+    renderPanel();
+
+    expect(
+      screen
+        .getAllByTestId('external-node-item')
+        .map((item) => item.textContent),
+    ).toEqual(['a: 1', 'b: 2']);
   });
 });
 

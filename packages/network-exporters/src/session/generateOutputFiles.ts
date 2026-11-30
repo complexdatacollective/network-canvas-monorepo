@@ -42,7 +42,7 @@ type ExportItem = {
   name: string;
   exportFormat: ExportFormat;
   network: ReturnType<typeof partitionByType>[number];
-  codebook: ProtocolExportInput['codebook'];
+  protocol: ProtocolExportInput;
   exportOptions: ExportOptions;
   sessionId: string;
 };
@@ -61,8 +61,9 @@ function buildExportItems(
 
   const pending: (Omit<ExportItem, 'name'> & { prefix: string })[] = [];
   Object.entries(unifiedSessions).forEach(([protocolKey, sessions]) => {
-    const codebook = protocols[protocolKey]?.codebook;
-    invariant(codebook, `No protocol found for key: ${protocolKey}`);
+    const protocol = protocols[protocolKey];
+    invariant(protocol, `No protocol found for key: ${protocolKey}`);
+    const { codebook } = protocol;
 
     sessions.forEach((session) => {
       const prefix = getFilePrefix(session);
@@ -73,7 +74,7 @@ function buildExportItems(
             prefix,
             exportFormat: format,
             network: partitionedNetwork,
-            codebook,
+            protocol,
             exportOptions,
             sessionId: session.sessionVariables[sessionProperty],
           });

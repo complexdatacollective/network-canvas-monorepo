@@ -168,6 +168,68 @@
         "color": "node-color-seq-1",
         "shape": {
           "default": "circle"
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "14a93cae-06c6-4d40-9c19-66c9ac434d34": {
@@ -200,6 +262,68 @@
         "color": "node-color-seq-2",
         "shape": {
           "default": "circle"
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32": {
@@ -267,11 +391,85 @@
                 "negative": false
               }
             ]
+          },
+          "1fa1d09b-2964-5ca5-8bf5-06361de28469": {
+            "name": "country",
+            "type": "text"
+          },
+          "aea43d4f-4170-50ab-99d5-45fb454cf678": {
+            "name": "name",
+            "type": "text"
+          },
+          "6ac7fbc7-e0e9-5873-910d-dfe9917177d5": {
+            "name": "website",
+            "type": "text"
           }
         },
         "color": "node-color-seq-5",
         "shape": {
           "default": "circle"
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "83c596f7-2244-425c-b2ed-4186dbf4c815": {
@@ -280,6 +478,86 @@
         "color": "node-color-seq-7",
         "shape": {
           "default": "circle"
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
+        },
+        "variables": {
+          "aaea6771-82a2-5fb9-87be-ead0fc85998a": {
+            "name": "name",
+            "type": "text"
+          },
+          "8d222a50-e5aa-55f1-8826-215a75f5c1f0": {
+            "name": "first_name",
+            "type": "text"
+          },
+          "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7": {
+            "name": "last_name",
+            "type": "text"
+          },
+          "f2d1248f-89b4-500d-9628-955812bb5ba5": {
+            "name": "first_language",
+            "type": "text"
+          }
         }
       }
     },
@@ -914,6 +1192,24 @@
         "type": "83c596f7-2244-425c-b2ed-4186dbf4c815"
       },
       "dataSource": "86b7feeb-b71a-4c15-8eb4-25a75491d512",
+      "columnMapping": [
+        {
+          "column": "name",
+          "variable": "aaea6771-82a2-5fb9-87be-ead0fc85998a"
+        },
+        {
+          "column": "first_name",
+          "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
+        },
+        {
+          "column": "last_name",
+          "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
+        },
+        {
+          "column": "first_language",
+          "variable": "f2d1248f-89b4-500d-9628-955812bb5ba5"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -921,14 +1217,14 @@
             "label": {
               "en": "First Name"
             },
-            "variable": "first_name"
+            "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
           },
           {
             "id": "60581a85-cdd4-5203-9d50-81860afb4d90",
             "label": {
               "en": "Last Name"
             },
-            "variable": "last_name"
+            "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
           }
         ]
       },
@@ -936,7 +1232,7 @@
         "sortOrder": [
           {
             "id": "65e954d7-2693-54e3-aadf-efcae2e6c9b6",
-            "property": "first_name",
+            "property": "8d222a50-e5aa-55f1-8826-215a75f5c1f0",
             "direction": "asc"
           }
         ],
@@ -946,14 +1242,14 @@
             "label": {
               "en": "First Name"
             },
-            "variable": "first_name"
+            "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
           },
           {
             "id": "e99edd13-00ba-5d8c-9432-86af315e7b73",
             "label": {
               "en": "Last Name"
             },
-            "variable": "last_name"
+            "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
           }
         ]
       },
@@ -977,6 +1273,20 @@
         "type": "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"
       },
       "dataSource": "d94b5dae-4ed5-42bf-9d1c-b6585fbe078d",
+      "columnMapping": [
+        {
+          "column": "country",
+          "variable": "1fa1d09b-2964-5ca5-8bf5-06361de28469"
+        },
+        {
+          "column": "name",
+          "variable": "aea43d4f-4170-50ab-99d5-45fb454cf678"
+        },
+        {
+          "column": "website",
+          "variable": "6ac7fbc7-e0e9-5873-910d-dfe9917177d5"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -984,20 +1294,24 @@
             "label": {
               "en": "Website"
             },
-            "variable": "website"
+            "variable": "6ac7fbc7-e0e9-5873-910d-dfe9917177d5"
           },
           {
             "id": "715c93a4-8a40-5c3f-b752-4421f0a8ae16",
             "label": {
               "en": "Country Code"
             },
-            "variable": "country"
+            "variable": "1fa1d09b-2964-5ca5-8bf5-06361de28469"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.25,
-        "matchProperties": ["website", "country", "name"]
+        "matchProperties": [
+          "6ac7fbc7-e0e9-5873-910d-dfe9917177d5",
+          "1fa1d09b-2964-5ca5-8bf5-06361de28469",
+          "aea43d4f-4170-50ab-99d5-45fb454cf678"
+        ]
       },
       "prompts": [
         {

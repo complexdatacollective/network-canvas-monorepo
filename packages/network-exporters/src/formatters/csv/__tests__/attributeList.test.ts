@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
   entityAttributesProperty,
@@ -87,7 +88,7 @@ describe('attributeListRows', () => {
   it('guards a header that could run as a formula, as it does the answers', () => {
     const codebook = {
       node: {
-        [testTypeId('mock-node-type')]: {
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -98,7 +99,7 @@ describe('attributeListRows', () => {
               type: 'text',
             },
           },
-        },
+        }),
       },
     } satisfies Codebook;
     const network = makeNetwork([
@@ -195,7 +196,7 @@ describe('attributeListRows', () => {
     ({ metadata }) => {
       const codebook = {
         node: {
-          [testTypeId('mock-node-type')]: {
+          [testTypeId('mock-node-type')]: withDefaultNodeLabel({
             name: 'person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -207,7 +208,7 @@ describe('attributeListRows', () => {
               },
               [testVariableId('v-city')]: { name: 'city', type: 'text' },
             },
-          },
+          }),
         },
       } satisfies Codebook;
       const ciphertext = [201, 17, 93, 4, 250, 66, 128, 7, 33, 180, 2, 99];

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+  type NodeDefinition,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
   entityAttributesProperty,
@@ -9,11 +14,13 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
+import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
 import type { ExportOptions } from '../../../options';
 import getDataElementGenerator from '../generateDataElements';
 import getKeyElementGenerator from '../generateKeyElements';
+import { type LabelledProtocol, nodeLabeller } from '../nodeLabel';
 
 const exportOptions: ExportOptions = {
   exportGraphML: true,
@@ -25,85 +32,269 @@ const exportOptions: ExportOptions = {
   },
 };
 
-const codebookWithName = (encrypted: boolean): Codebook => ({
-  node: {
-    [testTypeId('person')]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('name-uuid')]: {
-          name: 'name',
-          type: 'text',
-          encrypted,
-        },
-      },
-    },
-  },
+const PERSON = testTypeId('person');
+const NAME = testVariableId('name-uuid');
+const NICKNAME = testVariableId('nickname-uuid');
+
+const personVariables = (encrypted = false): NodeDefinition['variables'] => ({
+  [NAME]: { name: 'name', type: 'text', encrypted },
+  [NICKNAME]: { name: 'nickname', type: 'text' },
 });
 
-const getNodeLabel = async (
-  node: NodeWithResequencedID,
-  codebook: Codebook,
+const codebookWith = (type: Record<string, unknown>): Codebook =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test codebook whose node type may lack parts a schema 9 codebook requires (a schema 8 type has no Label)
+  ({ node: { [PERSON]: type } }) as unknown as Codebook;
+
+const personCodebook = (
+  partial: Partial<Omit<NodeDefinition, 'label'>> = {},
+  label?: NodeDefinition['label'],
+): Codebook =>
+  codebookWith({
+    ...nodeTypeFixture({ variables: personVariables(), ...partial }),
+    ...(label !== undefined && { label }),
+  });
+
+const node = (
+  id: string,
+  attributes: NodeWithResequencedID[typeof entityAttributesProperty],
+  extra: Partial<NodeWithResequencedID> = {},
+): NodeWithResequencedID => ({
+  [entityPrimaryKeyProperty]: id,
+  [egoProperty]: 'ego-1',
+  [nodeExportIDProperty]: Number(id),
+  type: PERSON,
+  [entityAttributesProperty]: attributes,
+  ...extra,
+});
+
+/** The GraphML label of each of `nodes`, null where a node has none. */
+const labelsOf = async (
+  nodes: NodeWithResequencedID[],
+  protocol: LabelledProtocol,
 ) => {
   const { keyIds } = await getKeyElementGenerator(
-    codebook,
+    protocol.codebook,
     exportOptions,
-  )({ ego: [], node: [node], edge: [] });
+  )({ ego: [], node: nodes, edge: [] });
   const fragment = getDataElementGenerator(
-    codebook,
+    protocol.codebook,
     exportOptions,
     keyIds,
-  )([node]);
-  const [nodeElement] = Array.from(fragment.children);
-  const label = Array.from(
-    nodeElement?.getElementsByTagName('data') ?? [],
-  ).find((element) => element.getAttribute('key') === 'label');
-  return label?.textContent;
+    nodeLabeller(protocol, { nodes, edges: [] }),
+  )(nodes);
+  return Array.from(fragment.children).map((nodeElement) => {
+    const labels = Array.from(nodeElement.getElementsByTagName('data')).filter(
+      (element) => element.getAttribute('key') === 'label',
+    );
+    expect(labels.length).toBeLessThanOrEqual(1);
+    return labels[0]?.textContent ?? null;
+  });
 };
 
 describe('GraphML node labels', () => {
-  it('labels a node "Encrypted" when its name was saved as ciphertext, though the codebook no longer asks for encryption', async () => {
-    const node: NodeWithResequencedID = {
-      [entityPrimaryKeyProperty]: '1',
-      [egoProperty]: 'ego-1',
-      [nodeExportIDProperty]: 1,
-      type: testTypeId('person'),
-      [entityAttributesProperty]: {
-        [testVariableId('name-uuid')]: [12, 34, 56],
-      },
-      [entitySecureAttributesMeta]: {
-        [testVariableId('name-uuid')]: { iv: [1], salt: [2] },
-      },
-    };
+  it("writes the node type's default Label: a name, else 'Node' and the node's number among the nodes of its type", async () => {
+    expect(
+      await labelsOf(
+        [node('1', { [NAME]: 'Alice' }), node('2', {}), node('3', {})],
+        { codebook: personCodebook(), suppliedWording },
+      ),
+    ).toEqual(['Alice', 'Node 2', 'Node 3']);
+  });
 
-    expect(await getNodeLabel(node, codebookWithName(false))).toBe('Encrypted');
+  it('finds the name through an attribute whose name contains "name", and ignores other text attributes', async () => {
+    const codebook = personCodebook({
+      variables: {
+        [NICKNAME]: { name: 'nickname', type: 'text' },
+        [NAME]: { name: 'alter_name', type: 'text' },
+      },
+    });
+    expect(
+      await labelsOf(
+        [
+          node('1', { [NAME]: 'Bea' }),
+          node('2', { [NICKNAME]: 'Bee' }),
+          node('3', {}),
+        ],
+        { codebook, suppliedWording },
+      ),
+    ).toEqual(['Bea', 'Bee', 'Node 3']);
+    expect(
+      await labelsOf([node('1', { [NICKNAME]: 'Bee' })], {
+        codebook: personCodebook({
+          variables: { [NICKNAME]: { name: 'alias', type: 'text' } },
+        }),
+        suppliedWording,
+      }),
+    ).toEqual(['Node 1']);
+  });
+
+  it("writes the Label in the protocol's default language", async () => {
+    const codebook = personCodebook(
+      {},
+      {
+        logic: 'same',
+        wording: {
+          en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+          fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        },
+      },
+    );
+    expect(
+      await labelsOf([node('1', { [NICKNAME]: 'Bee' })], {
+        codebook,
+        localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
+      }),
+    ).toEqual(['Personne Bee']);
+    expect(
+      await labelsOf([node('1', {}), node('2', {})], {
+        codebook: personCodebook(),
+        localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
+        suppliedWording,
+      }),
+    ).toEqual(['Nœud 1', 'Nœud 2']);
+  });
+
+  it("writes the protocol's own wording of 'Node {number}'", async () => {
+    expect(
+      await labelsOf([node('1', {}), node('2', {})], {
+        codebook: personCodebook(),
+        interfaceText: {
+          messages: { nodeNumberLabel: { en: 'Person **{number}**' } },
+        },
+        suppliedWording,
+      }),
+    ).toEqual(['Person 1', 'Person 2']);
+  });
+
+  // As the interview shows a number: in full where the stored value's own
+  // text is, and in scientific notation where that text switches to an
+  // exponent.
+  it('writes a number the Label shows as the interview shows it', async () => {
+    const AGE = testVariableId('age-uuid');
+    const codebook = personCodebook(
+      { variables: { [AGE]: { name: 'age', type: 'number' } } },
+      {
+        logic: 'same',
+        wording: {
+          en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
+        },
+      },
+    );
+    expect(
+      await labelsOf(
+        [
+          node('1', { [AGE]: 1234.5 }),
+          node('2', { [AGE]: 1e-7 }),
+          node('3', { [AGE]: 2.5e21 }),
+        ],
+        { codebook },
+      ),
+    ).toEqual(['1,234.5', '1E-7', '2.5E21']);
+  });
+
+  it('writes no label for a node whose Label comes out blank', async () => {
+    const codebook = personCodebook(
+      {},
+      {
+        logic: 'same',
+        wording: {
+          everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        },
+      },
+    );
+    expect(
+      await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
+        codebook,
+        suppliedWording,
+      }),
+    ).toEqual([null, null]);
+    // Without Network Canvas's wording, the default Label's "Node {number}"
+    // has no words either.
+    expect(
+      await labelsOf([node('1', {})], { codebook: personCodebook() }),
+    ).toEqual([null]);
+  });
+
+  it('labels a node of a schema 8 type, which has no Label, by the default Label', async () => {
+    const codebook = codebookWith({
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: personVariables(),
+    });
+    expect(
+      await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
+        codebook,
+        suppliedWording,
+      }),
+    ).toEqual(['Alice', 'Node 2']);
+  });
+
+  it('labels a node "Encrypted" when the Label shows an encrypted name through Find attribute', async () => {
+    const encrypted = node('1', { [NAME]: [12, 34, 56] });
+    expect(
+      await labelsOf([encrypted], {
+        codebook: personCodebook({ variables: personVariables(true) }),
+        suppliedWording,
+      }),
+    ).toEqual(['Encrypted']);
+  });
+
+  it('labels a node only "Encrypted" when its Label shows an encrypted answer beside others', async () => {
+    const attribute = (variableId: string) =>
+      `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
+    const codebook = personCodebook(
+      { variables: personVariables(true) },
+      {
+        logic: 'same',
+        wording: { everyLanguage: `${attribute(NAME)} ${attribute(NICKNAME)}` },
+      },
+    );
+    expect(
+      await labelsOf(
+        [
+          node('1', { [NAME]: [12, 34, 56], [NICKNAME]: 'Bee' }),
+          node('2', { [NAME]: 'Alice', [NICKNAME]: 'Bee' }),
+        ],
+        { codebook },
+      ),
+    ).toEqual(['Encrypted', 'Alice Bee']);
+  });
+
+  it('labels a node "Encrypted" when its name was saved as ciphertext, though the codebook no longer asks for encryption', async () => {
+    const encrypted = node(
+      '1',
+      { [NAME]: [12, 34, 56] },
+      { [entitySecureAttributesMeta]: { [NAME]: { iv: [1], salt: [2] } } },
+    );
+    expect(
+      await labelsOf([encrypted], {
+        codebook: personCodebook(),
+        suppliedWording,
+      }),
+    ).toEqual(['Encrypted']);
   });
 
   it('labels a node with its name when the name was saved as plaintext, though the codebook now asks for encryption', async () => {
-    const node: NodeWithResequencedID = {
-      [entityPrimaryKeyProperty]: '1',
-      [egoProperty]: 'ego-1',
-      [nodeExportIDProperty]: 1,
-      type: testTypeId('person'),
-      [entityAttributesProperty]: { [testVariableId('name-uuid')]: 'Alice' },
-    };
-
-    expect(await getNodeLabel(node, codebookWithName(true))).toBe('Alice');
+    expect(
+      await labelsOf([node('1', { [NAME]: 'Alice' })], {
+        codebook: personCodebook({ variables: personVariables(true) }),
+        suppliedWording,
+      }),
+    ).toEqual(['Alice']);
   });
 
   it('labels a node with its name when the name is plaintext, though metadata from an encrypted name it replaced was left with it', async () => {
-    const node: NodeWithResequencedID = {
-      [entityPrimaryKeyProperty]: '1',
-      [egoProperty]: 'ego-1',
-      [nodeExportIDProperty]: 1,
-      type: testTypeId('person'),
-      [entityAttributesProperty]: { [testVariableId('name-uuid')]: 'Alice' },
-      [entitySecureAttributesMeta]: {
-        [testVariableId('name-uuid')]: { iv: [1], salt: [2] },
-      },
-    };
-
-    expect(await getNodeLabel(node, codebookWithName(true))).toBe('Alice');
+    const plaintext = node(
+      '1',
+      { [NAME]: 'Alice' },
+      { [entitySecureAttributesMeta]: { [NAME]: { iv: [1], salt: [2] } } },
+    );
+    expect(
+      await labelsOf([plaintext], {
+        codebook: personCodebook({ variables: personVariables(true) }),
+        suppliedWording,
+      }),
+    ).toEqual(['Alice']);
   });
 });

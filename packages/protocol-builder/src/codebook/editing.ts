@@ -1,5 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import {
+  defaultNodeLabelParts,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
   MINIMUM_VARIABLE_OPTIONS,
@@ -545,12 +546,44 @@ const variablesFromDocument = (
   return cloneDocument(variables);
 };
 
+/**
+ * A new node type's document with the default Label, and the conditions and
+ * functions that it reads beside its own, when it has no Label: every node
+ * type has a Label from the moment it is created.
+ *
+ * This is `withDefaultNodeLabel`'s rule (the draft's own conditions and
+ * functions, with the default's written over them), applied in place: the
+ * draft is an unchecked section document whose conditions and functions are
+ * not yet typed as `Conditions` and `Functions`, and `validateEntityDocument`
+ * checks the result.
+ */
+const withDefaultLabelIfMissing = (document: SectionDoc): void => {
+  if (Object.hasOwn(document, 'label')) return;
+  const { label, conditions, functions } = defaultNodeLabelParts();
+  const own = (key: string) => {
+    const value = document[key];
+    return isRecord(value) ? value : {};
+  };
+  defineOwn(document, 'label', cloneValue(label));
+  defineOwn(
+    document,
+    'conditions',
+    cloneValue({ ...own('conditions'), ...conditions }),
+  );
+  defineOwn(
+    document,
+    'functions',
+    cloneValue({ ...own('functions'), ...functions }),
+  );
+};
+
 /** The whole section document a new node, edge or ego type is created from. */
 export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {
   const document = withNormalizedEntityName(cloneDocument(input.draft));
   if (!Object.hasOwn(document, 'variables')) {
     document.variables = Object.create(null);
   }
+  if (input.subject.entity === 'node') withDefaultLabelIfMissing(document);
   validateEntityDocument(input.subject, document);
   return document;
 }

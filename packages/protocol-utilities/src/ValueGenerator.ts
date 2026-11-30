@@ -89,13 +89,6 @@ function fitsLength(value: string, constraints: VariableConstraints): boolean {
   );
 }
 
-function isNameVariable(entry: VariableEntry): boolean {
-  // Mirrors the interview runtime's label resolution (getNodeLabelAttribute):
-  // a variable named "name" — or containing it — is what a node displays, so
-  // it is exactly the set that should draw realistic names.
-  return /name/i.test(entry.name);
-}
-
 function clamp(value: number, min?: number, max?: number): number {
   let result = value;
   if (max !== undefined) result = Math.min(result, max);
@@ -238,8 +231,16 @@ export class ValueGenerator {
     index: number,
     opts?: {
       distinctSeq?: number;
+      /**
+       * Whether the variable is one a node's Label may show (see
+       * `realisticNameVariables`), which draws names rather than words.
+       */
+      realisticName?: boolean;
+      /**
+       * Whether to try a realistic name from the name stream first: the
+       * first draw of such a variable. A redraw walks distinct values.
+       */
       preferRealisticName?: boolean;
-      forceRealisticName?: boolean;
     },
   ): VariableValue | undefined {
     const { entry, constraints } = variable;
@@ -264,7 +265,7 @@ export class ValueGenerator {
           );
         }
 
-        const nameVariable = isNameVariable(entry) || opts?.forceRealisticName;
+        const nameVariable = opts?.realisticName === true;
         let attemptedRealisticName = false;
         if (nameVariable && opts?.preferRealisticName === true) {
           attemptedRealisticName = true;

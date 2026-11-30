@@ -266,7 +266,7 @@ const UuidMismatchStoryWrapper = () => {
 /**
  * Reproduces the preview-export roster bug. The asset is served inline via a
  * `data:` URL whose nodes are keyed by variable UUIDs absent from the codebook,
- * so `getNodeLabelAttribute` returns null.
+ * so the type's default Label finds no name among them.
  *
  * Before the fix, the cards fell back to the content-hash `_uid` and showed an
  * opaque random ID. After the fix, each card shows the first available value
@@ -315,8 +315,8 @@ const readSourceLabels = (sourceListbox: HTMLElement): string[] =>
  * sort, so the roster loads alphabetically with the "Sort by Name" button
  * already active; clicking it toggles to descending and back. Regression
  * guard for the UUID-keyed attribute path in sort rules — if
- * `useExternalData`'s UUID replacer or `getNodeLabelAttribute` codebook
- * lookup ever silently breaks again, the items will not be in alphabetical
+ * `useExternalData`'s UUID replacer or the type's default Label ever
+ * silently breaks again, the items will not be in alphabetical
  * order and this test will fail.
  */
 export const SortInteraction: Story = {

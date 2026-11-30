@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { createDeflateRaw, crc32 } from 'node:zlib';
 
 import {
+  collectDataFileColumns,
   deterministicProtocolObjectId,
   migrateProtocol,
 } from '../../../../packages/protocol-validation/src/index.ts';
@@ -72,8 +73,18 @@ const archiveOf = (document, { withMedia }) => {
 const written = {};
 
 // The healthy protocol the interview lane conducts, upgraded from its schema 8
-// source to schema 9: that lane conducts the current interview.
-const current = migrateProtocol(protocol);
+// source to schema 9: that lane conducts the current interview. The upgrade
+// maps each column of a data file to an attribute, so it is given the files
+// the archive carries.
+const current = migrateProtocol(protocol, undefined, {
+  dataFileColumns: await collectDataFileColumns(protocol, [
+    {
+      id: 'release-test-video',
+      name: protocol.assetManifest['release-test-video'].name,
+      data: new Blob([videoBytes]),
+    },
+  ]),
+});
 written.healthy = await write(
   'fresco-release-test.netcanvas',
   archiveOf(current, { withMedia: true }),

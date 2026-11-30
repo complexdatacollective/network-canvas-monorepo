@@ -106,7 +106,6 @@
   "interview.runtime.protectedAnswersLocked": "Algunas respuestas de aquí están protegidas por tu frase de contraseña. Introduce tu frase de contraseña para verlas y cambiarlas.",
   "interview.runtime.protectedAnswersNotSaved": "Tus respuestas no se han guardado. Introduce tu frase de contraseña y vuelve a intentarlo.",
   "interview.runtime.taskErrorDescription": "# Se produjo un error\n\nSe produjo un error en el programa de la entrevista y no se pudo mostrar esta tarea.\n\nAlgunas tareas, como los mapas, necesitan conexión a internet, así que comprueba tu conexión y después prueba a actualizar la página.\n\nSi el problema persiste, ponte en contacto con la persona que organiza el estudio y envíale la información de diagnóstico, que puedes copiar con el botón de abajo. Quizá puedas continuar la entrevista pulsando el botón para ir al siguiente paso.",
-  "interview.runtime.unnamed": "Sin nombre",
   "interview.stageWording.bins.unplacedNodesNotice": "Debes colocar todos los elementos antes de continuar.",
   "interview.stageWording.familyPedigree.completeness.itemText.children.listItem": "{isYou, select, true {Añade a tus hijos biológicos o indica que no tienes} other {Añade a los hijos biológicos de {name} o indica que no tiene}}",
   "interview.stageWording.familyPedigree.completeness.itemText.children.noneButton": "{isYou, select, true {No tengo hijos biológicos} other {{name} no tiene hijos biológicos}}",

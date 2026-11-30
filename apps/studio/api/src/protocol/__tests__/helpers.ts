@@ -12,7 +12,7 @@ import {
   deterministicEntityTypeId,
   deterministicVariableId,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   forceExpire,
   makeSyncServer,
@@ -215,10 +215,7 @@ export function baseProtocol(): CurrentProtocol {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [BASE_CODEBOOK_IDS.person]: {
-            name: 'Person',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
+          [BASE_CODEBOOK_IDS.person]: nodeTypeFixture({
             variables: {
               [BASE_CODEBOOK_IDS.personName]: {
                 name: 'Name',
@@ -230,7 +227,7 @@ export function baseProtocol(): CurrentProtocol {
                 type: 'layout',
               },
             },
-          },
+          }),
         },
         edge: {
           [BASE_CODEBOOK_IDS.knows]: {

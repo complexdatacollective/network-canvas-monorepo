@@ -25,12 +25,6 @@ export const runtimeMessages = defineMessages({
     description:
       'Instructions in the passphrase dialog and on the passphrase screen, whether the participant is choosing the interview passphrase or entering the one already chosen. It must not suggest that anyone can recover or reset a forgotten passphrase, because no one can.',
   },
-  unnamed: {
-    id: 'interview.runtime.unnamed',
-    defaultMessage: 'Unnamed',
-    description:
-      'Label shown on, and read out for, a person or other item the participant added without giving it a name.',
-  },
   nodeNumberLabel: {
     id: 'interview.runtime.nodeNumberLabel',
     defaultMessage: 'Node {number}',

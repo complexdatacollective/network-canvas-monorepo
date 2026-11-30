@@ -5,6 +5,7 @@ import {
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
+import { defaultNodeLabelParts } from '../default-node-label.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -127,6 +128,34 @@ const formLists = (stage: unknown, rewrite: (text: string) => string) => {
   };
 };
 
+// A schema 8 node type had no Label: the migration gives each the default
+// one, with the conditions and functions that it reads.
+const withoutDefaultLabel = (protocol: Record<string, unknown>) => {
+  const { conditions, functions } = defaultNodeLabelParts();
+  const parts = { conditions, functions };
+  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
+  for (const type of definitionsIn(codebook.node)) {
+    delete type.label;
+    for (const key of ['conditions', 'functions'] as const) {
+      const record = type[key];
+      if (!isRecord(record)) continue;
+      for (const id of Object.keys(parts[key])) delete record[id];
+      if (Object.keys(record).length === 0) delete type[key];
+    }
+  }
+};
+
+// A schema 8 stage named no columns of its data file: the interview kept
+// every one on the nodes it created.
+const withoutColumnMapping = (stage: unknown) => {
+  if (!isRecord(stage)) return;
+  delete stage.columnMapping;
+  if (!Array.isArray(stage.panels)) return;
+  for (const panel of stage.panels) {
+    if (isRecord(panel)) delete panel.columnMapping;
+  }
+};
+
 /**
  * A schema 9 protocol written in English, as schema 8 held it: each localized
  * string is its English text, put through `rewrite` (text with placeholders,
@@ -135,7 +164,8 @@ const formLists = (stage: unknown, rewrite: (text: string) => string) => {
  * explanation's heading is a title of its own, an Information page is a title
  * and a list of items, a form is a list of fields (an Ego Form's heading and
  * text are its introduction panel), and the language
- * chooser and language settings, which schema 8 did not have, are gone.
+ * chooser and language settings, the node types' default Labels and the
+ * stages' column mappings, which schema 8 did not have, are gone.
  */
 export const asSchema8Protocol = (
   protocol: unknown,
@@ -194,7 +224,9 @@ export const asSchema8Protocol = (
     explanationTitle(stage);
     informationItems(stage, rewrite);
     formLists(stage, rewrite);
+    withoutColumnMapping(stage);
   }
+  withoutDefaultLabel(document);
   // Schema 8 has neither stage type: the interview chose no language, and
   // added its own finish screen.
   document.stages = document.stages.filter(

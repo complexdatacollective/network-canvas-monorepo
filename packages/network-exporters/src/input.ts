@@ -1,4 +1,10 @@
-import type { Codebook, FinishOutcome } from '@codaco/protocol-validation';
+import type {
+  Codebook,
+  FinishOutcome,
+  InterfaceText,
+  LocalizationDeclaration,
+  SuppliedWordingCatalogues,
+} from '@codaco/protocol-validation';
 import type {
   NcEdge,
   NcNetwork,
@@ -75,6 +81,25 @@ export type ProtocolExportInput = {
   hash: string;
   name: string;
   codebook: Codebook;
+  /**
+   * The protocol's languages. GraphML labels each node with its Label in the
+   * default language. A schema 8 protocol has none, and is read in English.
+   */
+  localization?: LocalizationDeclaration;
+  /**
+   * The protocol's own wording of Network Canvas's text (`interfaceText`),
+   * which may reword the "Node {number}" of a node type's default Label.
+   */
+  interfaceText?: InterfaceText;
+  /**
+   * Network Canvas's wording in each language it supplies
+   * (`@codaco/interview/supplied-wording`'s catalogues), for the
+   * "Node {number}" of a node type's default Label where the protocol does
+   * not reword it. Catalogues rather than a function, so the input can be
+   * sent to a worker. Without them, a node that the default Label numbers
+   * has no label.
+   */
+  suppliedWording?: SuppliedWordingCatalogues;
 };
 
 export type InterviewExportInput = {

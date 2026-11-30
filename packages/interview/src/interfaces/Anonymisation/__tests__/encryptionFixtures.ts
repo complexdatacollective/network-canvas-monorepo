@@ -4,7 +4,7 @@ import {
   getLocaleMetadata,
   type Variable,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -45,12 +45,10 @@ export const encryptedVariables: Record<string, Variable> = {
   [AGE_VARIABLE]: { name: 'age', type: 'number', component: 'Number' },
 };
 
-const personDefinition = {
+const personDefinition = nodeTypeFixture({
   name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
   variables: encryptedVariables,
-} satisfies NonNullable<Codebook['node']>[string];
+});
 
 /** The id of the session every store made here runs under. */
 const SESSION_ID = 'session-1';
@@ -170,6 +168,8 @@ export const alterFormStages: Stages = [
 
 type EncryptionStoreOptions = {
   edges?: NcEdge[];
+  /** What the person type has over its default definition, such as a Label. */
+  personType?: Partial<NonNullable<Codebook['node']>[string]>;
   edgeTypes?: Codebook['edge'];
   stageMetadata?: StageMetadata;
   /** Receives every session the interview hands the host to persist. */
@@ -186,6 +186,7 @@ export function createEncryptionStore(
   variables: Record<string, Variable> = encryptedVariables,
   {
     edges = [],
+    personType,
     edgeTypes,
     stageMetadata,
     onSync = () => Promise.resolve(),
@@ -216,7 +217,7 @@ export function createEncryptionStore(
       assets: [],
       codebook: {
         node: {
-          [NODE_TYPE]: { ...personDefinition, variables },
+          [NODE_TYPE]: { ...personDefinition, variables, ...personType },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
       },

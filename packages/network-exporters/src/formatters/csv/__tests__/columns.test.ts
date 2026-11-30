@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   caseProperty,
   entityAttributesProperty,
@@ -31,12 +32,12 @@ type Variables = NonNullable<
 
 const personCodebook = (variables: Variables): Codebook => ({
   node: {
-    [testTypeId('person')]: {
+    [testTypeId('person')]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables,
-    },
+    }),
   },
 });
 
@@ -402,7 +403,7 @@ describe('a file with no nodes', () => {
   it('lists the columns of every node type, renamed as each type would be', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: {
+        [testTypeId('person')]: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -410,15 +411,15 @@ describe('a file with no nodes', () => {
             [testVariableId('id')]: { name: 'nodeID', type: 'text' },
             [testVariableId('name')]: { name: 'name', type: 'text' },
           },
-        },
-        [testTypeId('place')]: {
+        }),
+        [testTypeId('place')]: withDefaultNodeLabel({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
           variables: {
             [testVariableId('name')]: { name: 'name', type: 'text' },
           },
-        },
+        }),
       },
     };
     const { headers, rows, warnings } = exportAttributeList(

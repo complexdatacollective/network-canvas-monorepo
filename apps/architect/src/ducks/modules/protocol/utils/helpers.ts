@@ -4,6 +4,7 @@ import {
   type EntityDefinition,
   type NodeColor,
   NodeColorSequence,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 import { normalizeCodebookName } from '@codaco/shared-consts';
 
@@ -30,6 +31,18 @@ const defaultTypeTemplate: Partial<EntityDefinition> = {
   variables: {},
 };
 
+/**
+ * A new node type with the default Label, and the conditions and functions
+ * that it reads, unless the definition brings a Label of its own: every node
+ * type has a Label from the moment it is created.
+ */
+const withNewNodeLabel = <T extends Partial<EntityDefinition>>(
+  definition: T,
+): T =>
+  'label' in definition && definition.label !== undefined
+    ? definition
+    : withDefaultNodeLabel(definition);
+
 // Names are saved normalized (`normalizeCodebookName`), whatever the editor
 // that wrote them let through.
 export const normalizedName = (name: unknown) =>
@@ -42,9 +55,10 @@ export const normalizedName = (name: unknown) =>
  *
  * `existingTypeCount` is the number of types of this entity the codebook holds
  * when the definition is for a type it does not hold yet (a new node type
- * takes the default template, a new connection type takes the next category
- * colour unless it names one; the ego definition takes neither), and
- * `undefined` for a type it already holds: only the name is normalised.
+ * takes the default template and, unless it brings one, the default Label; a
+ * new connection type takes the next category colour unless it names one; the
+ * ego definition takes neither), and `undefined` for a type it already holds:
+ * only the name is normalised.
  */
 export function definitionAsStored<T extends Partial<EntityDefinition>>(
   entity: 'node' | 'edge' | 'ego',
@@ -56,7 +70,9 @@ export function definitionAsStored<T extends Partial<EntityDefinition>>(
     ...normalizedName('name' in definition ? definition.name : undefined),
   };
   if (existingTypeCount === undefined) return named;
-  if (entity === 'node') return { ...defaultTypeTemplate, ...named };
+  if (entity === 'node') {
+    return withNewNodeLabel({ ...defaultTypeTemplate, ...named });
+  }
   if (entity === 'edge' && !('color' in named && named.color)) {
     return { ...named, color: categoryColorAt('edge', existingTypeCount) };
   }

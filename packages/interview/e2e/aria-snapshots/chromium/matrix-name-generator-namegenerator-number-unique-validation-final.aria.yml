@@ -2,8 +2,8 @@
   - status:
     - heading "Who do you know?" [level=2]
   - listbox "Added Nodes":
-    - option "Unnamed"
-    - option "Unnamed"
+    - option "Node 1"
+    - option "Node 2"
   - button "Add a person"
   - navigation:
     - button "Text size"

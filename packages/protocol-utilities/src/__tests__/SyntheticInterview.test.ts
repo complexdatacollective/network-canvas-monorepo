@@ -15,6 +15,7 @@ import {
   CurrentProtocolSchema,
   dynamicMessageParts,
   escapeMessageText,
+  isDefaultNodeLabel,
   type LocalizedString,
   messageText,
 } from '@codaco/protocol-validation';
@@ -215,6 +216,16 @@ describe('SyntheticInterview', () => {
       >;
       expect(nodeType.name).toBe('Organization');
       expect(nodeType.color).toBe('node-color-seq-3');
+    });
+
+    it('labels every node type with the default Label', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+
+      const { node } = si.getProtocol().codebook;
+      expect(isDefaultNodeLabel(node[person.id])).toBe(true);
+      expect(isDefaultNodeLabel(node[place.id])).toBe(true);
     });
 
     it('adds variables to node type', () => {
@@ -859,6 +870,35 @@ describe('SyntheticInterview', () => {
       const panels = stageConfig.panels as { title: LocalizedString }[];
       expect(panels).toHaveLength(1);
       expect(panels[0]!.title).toEqual({ 'en-US': 'Existing' });
+      // Nodes already in the network come from no data file.
+      expect(panels[0]).not.toHaveProperty('columnMapping');
+    });
+
+    it('maps the columns of a panel’s data file to the attributes with their headings as names', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const age = person.addVariable({ name: 'age', type: 'number' });
+      const stage = si.addStage('NameGeneratorQuickAdd', {
+        subject: { entity: 'node', type: person.id },
+      });
+      stage.addPrompt();
+      stage.addPanel({ title: 'Previous contacts', dataSource: 'contacts' });
+      stage.addPanel({
+        title: 'Classmates',
+        dataSource: 'classmates',
+        columnMapping: [{ column: 'Years', variable: age.id }],
+      });
+
+      const panels = (si.getProtocol().stages[0] as Record<string, unknown>)
+        .panels as { columnMapping?: unknown }[];
+      const [name] = si.getVariableIds(person.id);
+      expect(panels.map((panel) => panel.columnMapping)).toEqual([
+        [
+          { column: 'name', variable: name },
+          { column: 'age', variable: age.id },
+        ],
+        [{ column: 'Years', variable: age.id }],
+      ]);
     });
   });
 
@@ -888,6 +928,71 @@ describe('SyntheticInterview', () => {
       expect(stageConfig.cardOptions).toBeDefined();
       expect(stageConfig.sortOptions).toBeDefined();
       expect(stageConfig.searchOptions).toBeDefined();
+    });
+
+    it('maps each column of its data file whose heading is an attribute’s name to that attribute, including attributes added later', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const stage = si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+      });
+      stage.addPrompt();
+      const age = person.addVariable({ name: 'age', type: 'number' });
+
+      const [name] = si.getVariableIds(person.id);
+      expect(
+        (si.getProtocol().stages[0] as Record<string, unknown>).columnMapping,
+      ).toEqual([
+        { column: 'name', variable: name },
+        { column: 'age', variable: age.id },
+      ]);
+    });
+
+    // A data file is stored in the protocol without encryption, so
+    // validation refuses a column mapped to an encrypted attribute.
+    it('leaves encrypted attributes out of the mapping it writes for a data file', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      person.addVariable({ name: 'secret', type: 'text', encrypted: true });
+      si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+      }).addPrompt();
+      const quickAdd = si.addStage('NameGeneratorQuickAdd', {
+        subject: { entity: 'node', type: person.id },
+      });
+      quickAdd.addPrompt();
+      quickAdd.addPanel({ title: 'Contacts', dataSource: 'contacts' });
+
+      const protocol = si.getProtocol();
+      const [roster, panelStage] = protocol.stages as Record<string, unknown>[];
+      const [name] = si.getVariableIds(person.id);
+      const byName = [{ column: 'name', variable: name }];
+      expect(roster!.columnMapping).toEqual(byName);
+      expect(
+        (panelStage!.panels as { columnMapping?: unknown }[])[0]!.columnMapping,
+      ).toEqual(byName);
+
+      const result = await validateSynthetic(protocol);
+      expect(
+        (result.error?.issues ?? []).filter((issue) =>
+          issue.path.includes('columnMapping'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('writes the column mapping it is given', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const [name] = si.getVariableIds(person.id);
+      const mapping = [{ column: 'Full name', variable: name! }];
+      si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+        columnMapping: mapping,
+      }).addPrompt();
+
+      expect(
+        (si.getProtocol().stages[0] as Record<string, unknown>).columnMapping,
+      ).toEqual(mapping);
     });
   });
 
@@ -2848,7 +2953,8 @@ describe('validation rules on generated nodes', () => {
     // Every Storybook story's fixture is a codebook of this shape, so a drift
     // in what it draws rewrites every visual baseline at once. These values are
     // the ones the builder produces with personal names drawn from their own
-    // deterministic stream, pinned so that moving them has to be a deliberate
+    // deterministic stream for the attributes the default Label may show
+    // ("name" and "label"), pinned so that moving them has to be a deliberate
     // act rather than a side effect of a change to the constraint machinery.
     // Date variables are left out: an open date window ends at today, which no
     // fixed expectation survives.
@@ -2900,46 +3006,46 @@ describe('validation rules on generated nodes', () => {
     expect(byName).toEqual([
       {
         name: 'Nikita Crist',
-        label: 'Nikita',
-        age: 61,
-        small: -44,
-        active: true,
+        label: 'Lilliana Wisozk',
+        age: 45,
+        small: 6,
+        active: false,
         rating: 1,
         interests: ['family'],
-        closeness: 0.06,
+        closeness: 0.6,
         position: { x: 0.1, y: 0.1 },
       },
       {
-        name: 'Lilliana Wisozk',
-        label: 'Moises',
-        age: 19,
-        small: 8,
-        active: false,
+        name: 'Collin Leffler',
+        label: 'Lola Hilll',
+        age: 29,
+        small: -44,
+        active: true,
         rating: 2,
         interests: ['work', 'school'],
-        closeness: 0.21,
+        closeness: 0.87,
         position: { x: 0.27, y: 0.33 },
       },
       {
-        name: 'Collin Leffler',
-        label: 'Emelia',
-        age: 56,
-        small: -26,
+        name: 'Ciara Bayer',
+        label: 'Art Schowalter-Haag',
+        age: 61,
+        small: -9,
         active: true,
         rating: 3,
         interests: ['school'],
-        closeness: 0.61,
+        closeness: 0.97,
         position: { x: 0.44000000000000006, y: 0.56 },
       },
       {
-        name: 'Lola Hilll',
-        label: 'Georgianna',
-        age: 51,
-        small: -4,
+        name: 'Janelle Barton',
+        label: 'Major Lockman',
+        age: 78,
+        small: -40,
         active: true,
         rating: 4,
         interests: ['neighborhood', 'family'],
-        closeness: 0.51,
+        closeness: 0.18,
         position: { x: 0.61, y: 0.79 },
       },
     ]);

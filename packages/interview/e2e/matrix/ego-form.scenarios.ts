@@ -5,7 +5,6 @@ import {
 import {
   type ComponentType,
   createConditionId,
-  createDynamicAttributeId,
   createProtocolObjectId,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
@@ -1862,26 +1861,16 @@ export const egoFormScenarios: InterfaceScenarios = {
           component: 'Number',
           prompt: 'How old are you?',
         });
-        // The question is a dynamic attribute: its wording follows the "If".
-        const schoolQuestion = createDynamicAttributeId();
-        stage.stageEntry.dynamicAttributes = {
-          [schoolQuestion]: {
-            logic: 'conditions',
-            cases: [
-              {
-                condition: minor,
-                when: 'met',
-                wording: { 'en-US': 'Which school do you go to?' },
-              },
-            ],
-            otherwise: { 'en-US': 'Where did you go to school?' },
-          },
-        };
+        // The question is inline logic: its wording follows the "If".
+        const minorName = dynamicValueNameFor({
+          kind: 'condition',
+          conditionId: minor,
+        });
         stage.addFormField({
           variable: schoolVar.id,
           component: 'Text',
           prompt: {
-            'en-US': `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: schoolQuestion })}}`,
+            'en-US': `{${minorName}, select, true {Which school do you go to?} other {Where did you go to school?}}`,
           },
         });
         return synth;

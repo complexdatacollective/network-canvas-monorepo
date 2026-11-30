@@ -7,6 +7,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -35,7 +36,7 @@ const codebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: {
+    [testTypeId('person')]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -52,7 +53,7 @@ const codebook: Codebook = {
         },
         [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -265,7 +266,7 @@ const recordedCodebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: {
+    [testTypeId('person')]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -290,8 +291,8 @@ const recordedCodebook: Codebook = {
         },
         [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    },
-    [testTypeId('contact')]: {
+    }),
+    [testTypeId('contact')]: withDefaultNodeLabel({
       name: 'Contact',
       color: 'node-color-seq-2',
       shape: { default: 'circle' },
@@ -302,7 +303,7 @@ const recordedCodebook: Codebook = {
           encrypted: true,
         },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('knows')]: {

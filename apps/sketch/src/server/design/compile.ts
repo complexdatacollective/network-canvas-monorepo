@@ -16,6 +16,7 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type ProtocolObjectId,
   suppliedOptionLabels,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 
@@ -27,6 +28,7 @@ import {
   assignNestedObjectIds,
   assignOptionIds,
   sketchStageId,
+  sketchVariableId,
 } from './objectIds.ts';
 import {
   type NAttribute,
@@ -464,13 +466,14 @@ export const compile = (
                 }),
         });
       }
-      nodes[tk] = {
+      // Every node type has the default Label, which shows the node's name.
+      nodes[tk] = withDefaultNodeLabel({
         name: n.singular,
         icon: ICONS[n.represents],
         color: `node-color-seq-${(i % 8) + 1}`,
         shape: { default: SHAPES[i % 3] },
         variables: vars,
-      };
+      });
       sourceMap.set(`codebook.node.${tk}`, `nodeTypes "${n.id}"`);
     });
     codebook.node = nodes;
@@ -1042,12 +1045,22 @@ export const compile = (
           );
         } else {
           const assetId = `${s.id}_roster`;
-          // The card, sort and search settings name columns of this file,
-          // whose headings are the variables' names: the interview reads a
-          // heading or a setting as a variable id, else as a variable name.
-          // The codebook ids are only given once the protocol is built.
+          // The file's headings are the names of the type's attributes, and
+          // the column mapping stores each column in the attribute of that
+          // name; the interview keeps no other column. It names the
+          // attributes by their keys, which the codebook ids replace once the
+          // protocol is built (`assignCodebookIds`).
           const nameColumn = 'name';
           const cols = [nameColumn, ...s.attributeIds];
+          const columnMapping = cols.map((column) => ({
+            column,
+            variable: key(scope, column),
+          }));
+          // The card, sort and search settings name the mapped attributes by
+          // their ids. The codebook ids do not replace what these settings
+          // name, so they are written with the ids the keys will be given.
+          const idOf = (attributeId: string) =>
+            sketchVariableId(key(scope, attributeId));
           // at least as many rows as the stage requires the participant to pick
           const rowCount = Math.max(12, s.minNodes);
           const rows = Array.from({ length: rowCount }, (_, i) => [
@@ -1088,30 +1101,34 @@ export const compile = (
               type: 'NameGeneratorRoster',
               ...common,
               dataSource: assetId,
+              columnMapping,
               ...(s.attributeIds.length
                 ? {
                     cardOptions: {
                       additionalProperties: s.attributeIds.map((a) => ({
                         id: a,
                         label: localized(attrIn(scope, a)!.label),
-                        variable: a,
+                        variable: idOf(a),
                       })),
                     },
                   }
                 : {}),
               sortOptions: {
                 sortOrder: [
-                  { id: 'name', property: nameColumn, direction: 'asc' },
+                  { id: 'name', property: idOf(nameColumn), direction: 'asc' },
                 ],
                 sortableProperties: [
                   {
                     id: 'name',
                     label: localized('Name'),
-                    variable: nameColumn,
+                    variable: idOf(nameColumn),
                   },
                 ],
               },
-              searchOptions: { fuzziness: 0.5, matchProperties: [nameColumn] },
+              searchOptions: {
+                fuzziness: 0.5,
+                matchProperties: [idOf(nameColumn)],
+              },
             },
             src,
           );

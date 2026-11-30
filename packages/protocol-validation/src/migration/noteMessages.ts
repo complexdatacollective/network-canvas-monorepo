@@ -576,6 +576,20 @@ export const migrationNoteMessages = defineMessages({
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Family Pedigree" is the name Architect gives the interface; use the same name Architect uses for it.',
   },
+  schema9NodeLabels: {
+    id: 'protocolValidation.migrationNotes.schema9.nodeLabels',
+    defaultMessage:
+      'Every node type now has a Label, which names each node of that type wherever the interview shows it. The Label shows the answer to one of the node\'s text attributes whose name contains "name", in capital or lower-case letters. An attribute called just "name" is tried first, then the others in the order of the codebook, and the first one that has an answer is shown. If none has an answer, the Label looks for "label" in the same way. Otherwise, it shows "Node" followed by the node\'s number, such as "Node 3". Earlier versions could show the answer to another attribute instead, so some nodes may now be labelled differently. You can change the Label of each node type in Architect.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Label" is the name Architect gives the dynamic attribute that names each node of a node type; use the same name Architect uses for it. "name", "label" and "Node" are quoted as the interview matches or shows them in English.',
+  },
+  schema9DataFileColumns: {
+    id: 'protocolValidation.migrationNotes.schema9.dataFileColumns',
+    defaultMessage:
+      'Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage\'s node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. For every other column, a new text attribute named after its heading is created, so the nodes keep the values in these columns. If the node type already has an attribute with that name, in capital or lower-case letters, the new attribute\'s name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists no columns, so check the columns of each of these stages in Architect.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Name Generator Roster" is the name Architect gives the interface; use the same name Architect uses for it. A side panel is the list beside a Name Generator stage from which participants add nodes. "age 2" is an example attribute name.',
+  },
 });
 
 // Each descriptor is a whole bullet. Markdown separators are structural:
@@ -708,6 +722,8 @@ const migrationNoteSets: Record<
       migrationNoteMessages.schema9NarrativePresetFilters,
       migrationNoteMessages.schema9RosterPanelTitle,
       migrationNoteMessages.schema9SingleLineText,
+      migrationNoteMessages.schema9NodeLabels,
+      migrationNoteMessages.schema9DataFileColumns,
     ],
   },
 };

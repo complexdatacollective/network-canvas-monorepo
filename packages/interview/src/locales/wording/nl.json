@@ -106,7 +106,6 @@
   "interview.runtime.protectedAnswersLocked": "Sommige antwoorden hier zijn beschermd met je wachtzin. Voer je wachtzin in om ze te bekijken en te wijzigen.",
   "interview.runtime.protectedAnswersNotSaved": "Je antwoorden zijn niet opgeslagen. Voer je wachtzin in en probeer het daarna opnieuw.",
   "interview.runtime.taskErrorDescription": "# Er is een fout opgetreden\n\nEr is een fout opgetreden in de interviewsoftware, waardoor deze taak niet kan worden weergegeven.\n\nSommige taken, zoals kaarten, hebben een internetverbinding nodig. Controleer je verbinding en probeer daarna de pagina te vernieuwen.\n\nBlijft het probleem bestaan, neem dan contact op met de organisator van het onderzoek en stuur de foutopsporingsgegevens, die je met de knop hieronder kunt kopiëren. Mogelijk kun je verder met je interview door op de knop voor de volgende stap te klikken.",
-  "interview.runtime.unnamed": "Zonder naam",
   "interview.stageWording.bins.unplacedNodesNotice": "Je moet alle items plaatsen voordat je verder kunt.",
   "interview.stageWording.familyPedigree.completeness.itemText.children.listItem": "{isYou, select, true {Voeg je biologische kinderen toe, of geef aan dat je die niet hebt} other {Voeg biologische kinderen van {name} toe, of geef aan dat die er niet zijn}}",
   "interview.stageWording.familyPedigree.completeness.itemText.children.noneButton": "{isYou, select, true {Ik heb geen biologische kinderen} other {{name} heeft geen biologische kinderen}}",

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
+  defaultNodeLabelParts,
+  isDefaultNodeLabel,
   isEntityTypeId,
   isVariableId,
 } from '@codaco/protocol-validation';
@@ -12,6 +14,7 @@ import {
   createEdgeAsync,
   createTypeAsync,
   createVariableAsync,
+  updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
@@ -51,9 +54,11 @@ const codebookOf = (store: ReturnType<typeof makeStore>) =>
   getProtocol(store.getState())?.codebook;
 
 // Participants never see a codebook name, so a codebook entry has only its
-// name: nothing writes a label beside it. Its id is a new UUID.
+// name: nothing writes a translated name beside it. A node type's `label` is
+// its Label, the dynamic attribute that labels each node of the type. Its id
+// is a new UUID.
 describe('new codebook entries', () => {
-  it('gives a new node type only its name', async () => {
+  it('gives a new node type its name and the default Label', async () => {
     const store = makeStore();
 
     const { type } = await store
@@ -72,7 +77,33 @@ describe('new codebook entries', () => {
     expect(isEntityTypeId(type)).toBe(true);
     const created = codebookOf(store)?.node?.[type];
     expect(created?.name).toBe('Ami');
-    expect(created).not.toHaveProperty('label');
+    expect(isDefaultNodeLabel(created)).toBe(true);
+  });
+
+  it('keeps a Label that a new node type brings', async () => {
+    const store = makeStore();
+    const label = {
+      logic: 'same' as const,
+      wording: { everyLanguage: '{node_dynamic_x}' },
+    };
+
+    const { type } = await store
+      .dispatch(
+        createTypeAsync({
+          entity: 'node',
+          configuration: {
+            name: 'Ami',
+            color: 'node-color-seq-2',
+            shape: { default: 'circle' },
+            label,
+          },
+        }),
+      )
+      .unwrap();
+
+    const created = codebookOf(store)?.node?.[type];
+    expect(created?.label).toEqual(label);
+    expect(created).not.toHaveProperty('conditions');
   });
 
   it('gives a new edge type only its name', async () => {
@@ -105,5 +136,88 @@ describe('new codebook entries', () => {
     const created = codebookOf(store)?.node?.[PERSON]?.variables?.[variable];
     expect(created?.name).toBe('âge {années}');
     expect(created).not.toHaveProperty('label');
+  });
+});
+
+// A write of a type the codebook holds is the whole type, as Studio and a
+// stage's save store a section: what it carries is stored as it is, and what
+// it leaves out is gone, which is how a save removes the conditions and
+// functions that nothing uses any longer (`withoutUnusedTextDefinitions`).
+describe('a write of a type the codebook holds', () => {
+  const labelledPerson = () => {
+    const { label, conditions, functions } = defaultNodeLabelParts();
+    return {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' as const },
+      variables: {},
+      label,
+      conditions,
+      functions,
+      dynamicAttributes: {
+        [testTypeId('greeting')]: {
+          name: 'Greeting',
+          logic: 'same' as const,
+          wording: { everyLanguage: '{node_label}' },
+        },
+      },
+    };
+  };
+
+  it('stores the Label, dynamic attributes, conditions and functions that it carries', async () => {
+    const store = makeStore();
+    const person = labelledPerson();
+
+    await store
+      .dispatch(
+        updateTypeAsync({
+          entity: 'node',
+          type: PERSON,
+          configuration: { ...person, name: 'Ami' },
+        }),
+      )
+      .unwrap();
+
+    expect(codebookOf(store)?.node?.[PERSON]).toEqual({
+      ...person,
+      name: 'Ami',
+    });
+  });
+
+  it('removes the conditions, functions and dynamic attributes that it leaves out', async () => {
+    const store = makeStore();
+    const { conditions, functions, dynamicAttributes, ...rest } =
+      labelledPerson();
+    await store
+      .dispatch(
+        updateTypeAsync({
+          entity: 'node',
+          type: PERSON,
+          configuration: { ...rest, conditions, functions, dynamicAttributes },
+        }),
+      )
+      .unwrap();
+    // The Label stops reading the default's conditions and functions, so the
+    // save leaves them out.
+    const label = {
+      logic: 'same' as const,
+      wording: { everyLanguage: 'Same for every node' },
+    };
+
+    await store
+      .dispatch(
+        updateTypeAsync({
+          entity: 'node',
+          type: PERSON,
+          configuration: { ...rest, label },
+        }),
+      )
+      .unwrap();
+
+    const written = codebookOf(store)?.node?.[PERSON];
+    expect(written?.label).toEqual(label);
+    expect(written).not.toHaveProperty('conditions');
+    expect(written).not.toHaveProperty('functions');
+    expect(written).not.toHaveProperty('dynamicAttributes');
   });
 });

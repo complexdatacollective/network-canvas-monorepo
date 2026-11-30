@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   ncSourceUUID,
@@ -44,12 +45,12 @@ const getChildElements = (parentEl: Element, elements: LiveNodeList<Element>) =>
 
 const buildXML = async (
   network: Parameters<typeof graphMLGenerator>[0],
-  codebook: Parameters<typeof graphMLGenerator>[1],
+  codebook: Codebook,
   options: Parameters<typeof graphMLGenerator>[2],
 ) => {
   const xmlString = await graphMLGenerator(
     network,
-    codebook,
+    { codebook },
     options,
     () => undefined,
   );
@@ -359,7 +360,7 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('mock-node-type')]: {
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel({
           ...representedNodeType,
           variables: {
             ...representedNodeType.variables,
@@ -384,8 +385,8 @@ describe('buildGraphML', () => {
               ],
             },
           },
-        },
-        [testTypeId('unanswered')]: {
+        }),
+        [testTypeId('unanswered')]: withDefaultNodeLabel({
           name: 'unanswered',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -453,7 +454,7 @@ describe('buildGraphML', () => {
               ],
             },
           },
-        },
+        }),
       },
     };
 
@@ -568,7 +569,7 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('declared-shared-node')]: {
+        [testTypeId('declared-shared-node')]: withDefaultNodeLabel({
           name: 'declared shared node',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -578,7 +579,7 @@ describe('buildGraphML', () => {
               type: 'text',
             },
           },
-        },
+        }),
       },
     };
     const collisionXml = await buildXML(

@@ -107,6 +107,68 @@
             "name": "age",
             "type": "number"
           }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
+          }
         }
       },
       "d2904722-c463-5fe3-8f6d-032114d8ed55": {
@@ -222,6 +284,68 @@
           "c18927a8-2e46-5308-a9fd-19d7ca1fe5a3": {
             "name": "hasConditionX",
             "type": "boolean"
+          }
+        },
+        "label": {
+          "logic": "conditions",
+          "cases": [
+            {
+              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
+              }
+            },
+            {
+              "condition": "b27f13a1-9d95-439c-b264-496862833946",
+              "when": "met",
+              "wording": {
+                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
+              }
+            }
+          ],
+          "otherwise": {
+            "interfaceText": "nodeNumberLabel"
+          }
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "name"
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": "label"
           }
         }
       }
@@ -484,6 +608,16 @@
         "type": "f7a9fa56-4b42-57df-865a-ea1fc6569f42"
       },
       "dataSource": "roster_data",
+      "columnMapping": [
+        {
+          "column": "name",
+          "variable": "7b37ada5-9796-57be-914f-6505c629dfe3"
+        },
+        {
+          "column": "age",
+          "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
+        }
+      ],
       "panelTitle": {
         "en-US": "Available to add"
       },
@@ -494,7 +628,7 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
           }
         ]
       },
@@ -502,7 +636,7 @@
         "sortOrder": [
           {
             "id": "bb944dfa-5ff0-529a-a465-dd339d74a3e3",
-            "property": "age",
+            "property": "fb622478-f9ba-59d7-8b9a-5b8606091fb2",
             "direction": "desc"
           }
         ],
@@ -512,13 +646,16 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.4,
-        "matchProperties": ["name", "age"]
+        "matchProperties": [
+          "7b37ada5-9796-57be-914f-6505c629dfe3",
+          "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
+        ]
       },
       "prompts": [
         {
@@ -531,9 +668,6 @@
       "behaviours": {
         "minNodes": 1,
         "maxNodes": 8
-      },
-      "unnamedLabel": {
-        "en-US": "Unnamed {count}"
       }
     },
     {

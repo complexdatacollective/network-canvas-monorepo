@@ -2,7 +2,6 @@
 
 import { motion } from 'motion/react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
 
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { useDragAndDrop } from '@codaco/fresco-ui/collection/dnd/useDragAndDrop';
@@ -17,10 +16,12 @@ import { useSafeAnimate } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
-import { readNodeLabelSource } from '../interfaces/Anonymisation/nodeLabel';
+import { NAMELESS_NODE } from '../interfaces/Anonymisation/nodeLabel';
 import { useDecryptedOutcomes } from '../interfaces/Anonymisation/useDecryptionScope';
-import { useNodeLabeller } from '../interfaces/Anonymisation/useNodeLabel';
-import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
+import {
+  useNodeLabelEncryption,
+  useNodeLabeller,
+} from '../interfaces/Anonymisation/useNodeLabel';
 import type { DropSound } from '../sounds/InteractionSounds';
 import Node from './ConnectedNode';
 
@@ -165,33 +166,14 @@ const NodeList = memo(
       [],
     );
 
-    const getCodebookVariablesForNodeType = useSelector(
-      makeGetCodebookVariablesForNodeType,
-    );
-
     // Typeahead matches the label each node shows, read by the same function:
     // the plaintext of an encrypted name once it is decrypted, and only the
     // locked or unavailable label otherwise, so typing never finds a node by
     // an answer it hides.
-    const labelSources = useMemo(
-      () =>
-        new Map(
-          displayItems.map((node) => [
-            node,
-            readNodeLabelSource(
-              node,
-              getCodebookVariablesForNodeType(node.type),
-            ),
-          ]),
-        ),
-      [displayItems, getCodebookVariablesForNodeType],
-    );
+    const labelEncryption = useNodeLabelEncryption();
     const encryptedLabels = useMemo(
-      () =>
-        [...labelSources.values()].flatMap((source) =>
-          source.status === 'encrypted' ? [source.value] : [],
-        ),
-      [labelSources],
+      () => displayItems.flatMap((node) => labelEncryption(node)),
+      [displayItems, labelEncryption],
     );
     const labelNode = useNodeLabeller(useDecryptedOutcomes(encryptedLabels));
 
@@ -202,16 +184,20 @@ const NodeList = memo(
       const texts = new Map(
         displayItems.map((node) => [
           node[entityPrimaryKeyProperty],
-          labelNode(node, labelSources.get(node)),
+          labelNode(node),
         ]),
       );
       return {
         textOf: (node: NcNode) =>
           texts.get(node[entityPrimaryKeyProperty]) ?? labelNode(node),
-        // A drag names the person by the label their card shows.
-        ofKey: (key: Key) => texts.get(String(key)),
+        // A drag names the person by the label their card shows, and one
+        // whose label is blank in plain words.
+        ofKey: (key: Key) => {
+          const text = texts.get(String(key));
+          return text === '' ? NAMELESS_NODE : text;
+        },
       };
-    }, [displayItems, labelSources, labelNode]);
+    }, [displayItems, labelNode]);
 
     // Build drag and drop hooks if accepts or onDrop is provided
     const { dragAndDropHooks } = useDragAndDrop<NcNode>({

@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
-  createDynamicAttributeId,
+  createConditionId,
+  createProtocolObjectId,
   dynamicValueNameFor,
   type FramingSetting,
   type PedigreeGenderWords,
@@ -1784,19 +1785,29 @@ function dynamicValuesWordedForParticipant(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({
     askGenderIdentity: false,
   });
-  // The question is a dynamic attribute worded for the participant.
-  const livingQuestion = createDynamicAttributeId();
-  fp.stageEntry.dynamicAttributes = {
-    [livingQuestion]: {
-      logic: 'participant',
-      participant: { 'en-US': 'Are you still living?' },
-      otherwise: { 'en-US': 'Is this person still living?' },
+  // The question is inline logic on a condition that the person is the
+  // participant.
+  const isParticipant = createConditionId();
+  fp.stageEntry.conditions = {
+    [isParticipant]: {
+      about: 'node',
+      rules: [
+        {
+          type: 'participant',
+          id: createProtocolObjectId(),
+          options: { is: true },
+        },
+      ],
     },
   };
+  const isParticipantName = dynamicValueNameFor({
+    kind: 'condition',
+    conditionId: isParticipant,
+  });
   fp.addFormField({
     component: 'Boolean',
     prompt: {
-      'en-US': `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: livingQuestion })}}`,
+      'en-US': `{${isParticipantName}, select, true {Are you still living?} other {Is this person still living?}}`,
     },
   });
   person('ego', { sex: 'female', isEgo: true });

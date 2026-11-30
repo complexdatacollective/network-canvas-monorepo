@@ -1,8 +1,20 @@
+import { configureStore } from '@reduxjs/toolkit';
 import { render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
+
+import type { InterfaceText } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+} from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
+import protocol from '../../store/modules/protocol';
+import session from '../../store/modules/session';
+import ui from '../../store/modules/ui';
 import {
   suppliedInterfaceText,
   TestProtocolLocalization,
@@ -12,19 +24,28 @@ import useItems from './useItems';
 const PERSON_TYPE = testTypeId('person');
 const NAME_VAR = testVariableId('name');
 const sourceNodes = [
-  { _uid: 'unnamed-item', type: PERSON_TYPE, attributes: {} },
   {
-    _uid: 'named-item',
+    [entityPrimaryKeyProperty]: 'first-unnamed-item',
     type: PERSON_TYPE,
-    attributes: { [NAME_VAR]: 'Zoë Álvarez' },
+    [entityAttributesProperty]: {},
+  },
+  {
+    [entityPrimaryKeyProperty]: 'named-item',
+    type: PERSON_TYPE,
+    [entityAttributesProperty]: { [NAME_VAR]: 'Zoë Álvarez' },
+  },
+  {
+    [entityPrimaryKeyProperty]: 'second-unnamed-item',
+    type: PERSON_TYPE,
+    [entityAttributesProperty]: {},
   },
 ];
-const typeDefinition = {
+const typeDefinition = nodeTypeFixture({
   name: 'person_internal',
   variables: {
     [NAME_VAR]: { name: 'name', type: 'text' },
   },
-};
+});
 
 vi.mock('../../hooks/useExternalData', () => ({
   default: () => ({ externalData: sourceNodes, status: { state: 'ready' } }),
@@ -32,7 +53,8 @@ vi.mock('../../hooks/useExternalData', () => ({
 vi.mock('../../hooks/useStageSelector', () => ({
   useStageSelector: (selector: () => unknown) => selector(),
 }));
-vi.mock('../../selectors/session', () => ({
+vi.mock('../../selectors/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../selectors/session')>()),
   getNodeTypeDefinition: () => typeDefinition,
   getNetworkNodes: () => [],
 }));
@@ -68,37 +90,68 @@ function RosterLabels() {
 }
 
 const bilingual = { defaultLocale: 'en', locales: ['en', 'es'] };
-// What every roster shows alike, as the protocol words it.
-const interfaceText = suppliedInterfaceText(bilingual, [
+const supplied = suppliedInterfaceText(bilingual, [
   { type: 'NameGeneratorRoster' },
 ]);
+// The protocol words "Node {number}" in Spanish itself.
+const interfaceText: InterfaceText = {
+  ...supplied,
+  messages: {
+    ...supplied.messages,
+    nodeNumberLabel: { en: 'Node {number}', es: 'Nodo {number}' },
+  },
+};
 
-describe('roster memoized fallback labels', () => {
-  it('words the fallback label in the interview language, and leaves the roster data unchanged', () => {
+const createRosterStore = () =>
+  configureStore({
+    reducer: { session, protocol, ui },
+    preloadedState: {
+      session: {
+        id: 's',
+        promptIndex: 0,
+        network: {
+          nodes: [],
+          edges: [],
+          ego: { [entityAttributesProperty]: {} },
+        },
+      } as never,
+      protocol: {
+        id: 'p',
+        hash: 'h',
+        schemaVersion: 9,
+        localization: bilingual,
+        codebook: { node: { [PERSON_TYPE]: typeDefinition } },
+        stages: [],
+      } as never,
+    },
+    middleware: (getDefault) => getDefault({ serializableCheck: false }),
+  });
+
+describe('roster card labels', () => {
+  it('labels each card by its type’s Label, numbering one without a name by its place in the list, in the interview language', () => {
     const before = structuredClone(sourceNodes);
+    const store = createRosterStore();
     const tree = (locale: string) => (
-      <InterviewI18nProvider>
-        <TestProtocolLocalization
-          localization={bilingual}
-          locale={locale}
-          interfaceText={interfaceText}
-        >
-          <RosterLabels />
-        </TestProtocolLocalization>
-      </InterviewI18nProvider>
+      <Provider store={store}>
+        <InterviewI18nProvider>
+          <TestProtocolLocalization
+            localization={bilingual}
+            locale={locale}
+            interfaceText={interfaceText}
+          >
+            <RosterLabels />
+          </TestProtocolLocalization>
+        </InterviewI18nProvider>
+      </Provider>
     );
+    const labels = () =>
+      screen.getAllByRole('listitem').map((item) => item.textContent);
     const { rerender } = render(tree('en'));
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent),
-    ).toEqual(['Unnamed 1', 'Zoë Álvarez']);
+    expect(labels()).toEqual(['Node 1', 'Zoë Álvarez', 'Node 3']);
     rerender(tree('es'));
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent),
-    ).toEqual(['Sin nombre 1', 'Zoë Álvarez']);
+    expect(labels()).toEqual(['Nodo 1', 'Zoë Álvarez', 'Nodo 3']);
     expect(sourceNodes).toEqual(before);
     rerender(tree('en'));
-    expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent),
-    ).toEqual(['Unnamed 1', 'Zoë Álvarez']);
+    expect(labels()).toEqual(['Node 1', 'Zoë Álvarez', 'Node 3']);
   });
 });
