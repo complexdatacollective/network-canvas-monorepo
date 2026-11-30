@@ -2,23 +2,23 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { nodeLayout } from '../nodeLayout.tsx';
+import { sociogramLayout } from '../sections/SociogramLayoutSection.tsx';
 
-const NodeLayout = nodeLayout();
+const Layout = sociogramLayout();
 
 const openLayout = () => ({
   stageId: 'sociogram-1' as const,
-  sections: <NodeLayout />,
+  sections: <Layout />,
 });
 
-describe('how a canvas arranges its nodes when the stage opens', () => {
+describe('how a sociogram arranges its nodes when the stage opens', () => {
   it('saves the layout the stage opened with, unchanged', async () => {
     const harness = renderStageEditor(openLayout());
 
     // Everything else about a sociogram belongs to sections this mount does
     // not include.
     await harness.roundTrip({
-      unowned: ['subject', 'layout', 'prompts', 'background', 'tooltips'],
+      unowned: ['subject', 'prompts', 'background', 'tooltips'],
     });
   });
 

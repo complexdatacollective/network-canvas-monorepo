@@ -52,7 +52,7 @@ describe('the warning about a Sociogram layout with no positions', () => {
       sociogramHolding(CONNECT_PROMPT, { layout: LAYOUT, behaviours: {} }),
     );
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(
       screen.getByText('Link the people who know each other'),
     ).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('the warning about a Sociogram layout with no positions', () => {
       sections: sociogramSections,
     });
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
   });
 
@@ -102,7 +102,7 @@ describe('the warning about a Sociogram layout with no positions', () => {
       sociogramHolding(LAYOUT_PROMPT, { layout: UNPLACED, behaviours: {} }),
     );
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
 
     const prompt = await openPrompt(harness);

@@ -42,13 +42,13 @@ describe('the canvas sections, read in Spanish', () => {
     // halfway.
     // The layout section comes first and has no Spanish wording yet, so only
     // the sections after it are read here.
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(
       harness
         .outline()
         .map((section) => section.title)
         .slice(1),
-    ).toEqual(['Conjunto de preguntas', 'Disposición de nodos', 'Fondo']);
+    ).toEqual(['Conjunto de preguntas', 'Fondo']);
     expect(
       screen.getByRole('spinbutton', {
         name: 'Número de círculos concéntricos',

@@ -24,8 +24,10 @@ and stages with several node types.
   and can reverse the direction of a directed edge.
 - In Architect, an edge type can be made directed and can list its allowed
   connections, in the **Direction and connections** section of the edge type
-  editor. The codebook lists layouts, and the Sociogram, Narrative, Network
-  Composer and census editors accept several node types. Architect warns when
+  editor. The codebook lists layouts and shows each edge type's direction and
+  allowed connections. The Sociogram, Narrative, Network Composer and census
+  editors accept several node types, and a Sociogram's layout and layout mode
+  are set in one **Layout** section. Architect warns when
   a Sociogram's first task needs nodes that no earlier stage has placed, and
   when a stage shows positions from a layout in which no stage places some of
   its nodes.

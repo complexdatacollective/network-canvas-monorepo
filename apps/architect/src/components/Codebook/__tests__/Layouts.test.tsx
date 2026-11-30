@@ -105,7 +105,7 @@ const typeEntry = (heading: string) => {
 
 const personEntry = () => typeEntry('person node type');
 
-const LAYOUTS_ROW = 'Layouts that have positions for this type:';
+const LAYOUTS_ROW = 'Layouts';
 
 /** The element an in-page link points at, if it is on the page. */
 const linkTarget = (link: HTMLElement) =>
@@ -135,14 +135,14 @@ describe('the layouts on the Codebook page', () => {
     renderCodebook();
 
     const closeness = layoutEntry('closenessLayout');
-    expect(listed(closeness, 'Stages that place nodes in it:')).toEqual([
+    expect(listed(closeness, 'Stages that place nodes in it')).toEqual([
       'Sociogram',
       'Network Composer',
     ]);
-    expect(listed(closeness, 'Stages that show its positions:')).toEqual([
+    expect(listed(closeness, 'Stages that show its positions')).toEqual([
       'Narrative',
     ]);
-    expect(listed(closeness, 'Node types that have positions in it:')).toEqual([
+    expect(listed(closeness, 'Node types that have positions in it')).toEqual([
       'person',
       'venue',
     ]);
@@ -157,24 +157,24 @@ describe('the layouts on the Codebook page', () => {
     );
 
     const shared = layoutEntry('people_and_venues');
-    expect(listed(shared, 'Stages that place nodes in it:')).toEqual([
+    expect(listed(shared, 'Stages that place nodes in it')).toEqual([
       'Sociogram with people and venues',
     ]);
-    expect(listed(shared, 'Stages that show its positions:')).toEqual([
+    expect(listed(shared, 'Stages that show its positions')).toEqual([
       'Narrative with people and venues',
     ]);
-    expect(listed(shared, 'Node types that have positions in it:')).toEqual([
+    expect(listed(shared, 'Node types that have positions in it')).toEqual([
       'person',
       'venue',
     ]);
 
     // A layout that is only read has no node types with positions in it.
     const shownOnly = layoutEntry(SHOWN_ONLY_LAYOUT.name);
-    expect(listed(shownOnly, 'Stages that show its positions:')).toEqual([
+    expect(listed(shownOnly, 'Stages that show its positions')).toEqual([
       'Narrative',
     ]);
     expect(
-      within(shownOnly).queryByText('Node types that have positions in it:'),
+      within(shownOnly).queryByText('Node types that have positions in it'),
     ).not.toBeInTheDocument();
   });
 
@@ -278,7 +278,7 @@ describe('the layouts on the Codebook page', () => {
     renderCodebook(protocol);
 
     const named = layoutEntry('manualLayout');
-    expect(listed(named, 'Stages with rules that name it:')).toEqual([
+    expect(listed(named, 'Stages with rules that name it')).toEqual([
       'Sociogram',
     ]);
     expect(within(named).queryByText('not in use')).not.toBeInTheDocument();
@@ -304,9 +304,10 @@ describe('the layouts on the Codebook page', () => {
     renderCodebook();
 
     const entry = personEntry();
-    expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout', 'people_and_venues'],
-    );
+    expect(listed(entry, LAYOUTS_ROW)).toEqual([
+      'closenessLayout',
+      'people_and_venues',
+    ]);
     const link = within(entry).getByRole('link', { name: 'closenessLayout' });
     expect(link).toHaveAttribute(
       'href',
@@ -395,9 +396,10 @@ describe('the layouts on the Codebook page', () => {
     search('person');
 
     const entry = personEntry();
-    expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout', 'people_and_venues'],
-    );
+    expect(listed(entry, LAYOUTS_ROW)).toEqual([
+      'closenessLayout',
+      'people_and_venues',
+    ]);
     expectEveryLayoutLinkToResolve();
     for (const name of ['closenessLayout', 'people_and_venues']) {
       expect(
@@ -413,9 +415,10 @@ describe('the layouts on the Codebook page', () => {
 
     // The person type stays listed for its unused attributes.
     const entry = personEntry();
-    expect(listed(entry, 'Layouts that have positions for this type:')).toEqual(
-      ['closenessLayout', 'people_and_venues'],
-    );
+    expect(listed(entry, LAYOUTS_ROW)).toEqual([
+      'closenessLayout',
+      'people_and_venues',
+    ]);
     expectEveryLayoutLinkToResolve();
     for (const name of ['closenessLayout', 'people_and_venues']) {
       expect(

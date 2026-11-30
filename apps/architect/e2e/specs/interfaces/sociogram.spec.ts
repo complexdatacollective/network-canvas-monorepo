@@ -109,7 +109,7 @@ test('creates a valid Sociogram stage from scratch', async ({
   await editor.setStageName('Draw Your Network');
 
   // `sociogramStageEditor` is [stage heading, subject picker, layout,
-  // prompts, background, node layout, skip logic, interviewer guidance]. The
+  // prompts, background, skip logic, interviewer guidance]. The
   // subject picker is the shared one every stage uses, shown as a tick box
   // per node type because a Sociogram can show several, with a stage filter
   // offered alongside it. `selectOrCreateNodeType` ticks an existing type or

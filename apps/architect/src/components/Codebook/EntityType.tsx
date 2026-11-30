@@ -26,6 +26,7 @@ import { getProtocol } from '~/selectors/protocol';
 import scrollTo from '~/utils/scrollTo';
 
 import { layoutAnchorId } from './codebookLinks';
+import { DetailList, DetailRow } from './DetailList';
 import { edgeTypeConnections } from './edgeTypeConnections';
 import EntityIcon from './EntityIcon';
 import { filterEntityType, layoutMatchesFilter } from './filterEntityType';
@@ -74,13 +75,13 @@ const messages = defineMessages({
     id: 'architect.codebook.entityType.notInUse',
     defaultMessage: 'not in use',
     description:
-      'Warning badge on a node type or edge type section of the Codebook page, shown when no stage uses the type.',
+      'Warning badge after the "Used in" label on a node type or edge type section of the Codebook page, shown instead of the list of stages when no stage uses the type.',
   },
   usedIn: {
     id: 'architect.codebook.entityType.usedIn',
-    defaultMessage: 'used in:',
+    defaultMessage: 'Used in',
     description:
-      'Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type.',
+      'Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon.',
   },
   editEntity: {
     id: 'architect.codebook.entityType.editEntity',
@@ -103,9 +104,9 @@ const messages = defineMessages({
   },
   layouts: {
     id: 'architect.codebook.entityType.layouts',
-    defaultMessage: 'Layouts that have positions for this type:',
+    defaultMessage: 'Layouts',
     description:
-      'Label before the list of layouts on a node type section of the Codebook page of Architect. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol.',
+      'Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol.',
   },
   addAttribute: {
     id: 'architect.codebook.entityType.addAttribute',
@@ -286,33 +287,12 @@ const EntityType = ({
   if (!visible) {
     return null;
   }
-  const stages = usage.map(({ id, label }, index) => {
-    // If there is no id, don't create a link. This is the case for
-    // usages that are only present as validation options. Include the index
-    // in the key since validation labels can repeat (e.g. "unknown").
-    if (!id) {
-      return (
-        <Badge
-          key={`validation-${index}-${label}`}
-          className="wrap-break-word [--badge-color:var(--surface-3)]"
-        >
-          {label}
-        </Badge>
-      );
-    }
-    return (
-      <Link key={id} href={`/protocol/stage/${id}`}>
-        <Badge className="wrap-break-word [--badge-color:var(--surface-3)]">
-          {label}
-        </Badge>
-      </Link>
-    );
-  });
+  const stageBadgeClass = 'wrap-break-word [--badge-color:var(--surface-3)]';
   return (
     <Section
       title={intl.formatMessage(messages.type, { name: name, entity: entity })}
     >
-      <div className="flex items-center gap-5">
+      <div className="flex flex-wrap items-center gap-5">
         <div className="flex shrink-0 basis-19 items-center justify-center">
           <EntityIcon
             color={color}
@@ -322,96 +302,99 @@ const EntityType = ({
             size="small"
           />
         </div>
-        <div className="min-w-0 flex-1">
-          {!inUse && (
-            <Badge tone="warning" className="wrap-break-word">
-              {intl.formatMessage(messages.notInUse)}
-            </Badge>
-          )}
-          {inUse && (
-            <div className="flex flex-wrap items-center gap-1">
-              <span>{intl.formatMessage(messages.usedIn)}</span>
-              {stages}
-            </div>
-          )}
-          {layouts.length > 0 && (
-            <dl className="mt-2 flex min-w-0 flex-wrap items-center gap-1">
-              <dt>{intl.formatMessage(messages.layouts)}</dt>
-              <dd className="max-w-full min-w-0">
+        <DetailList className="flex-[1_1_16rem]">
+          {(!inUse || usage.length > 0) && (
+            <DetailRow label={intl.formatMessage(messages.usedIn)}>
+              {inUse ? (
                 <ul className="flex flex-wrap items-center gap-1">
-                  {layouts.map(({ id, layoutName, listed }) => {
-                    const badge = (
-                      <Badge
-                        dir="auto"
-                        className="text-match-parent max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]"
-                      >
-                        {layoutName}
-                      </Badge>
-                    );
-                    return (
-                      <li key={id} className="max-w-full min-w-0">
-                        {listed ? (
-                          <a
-                            href={`#${layoutAnchorId(id)}`}
-                            aria-label={layoutName}
-                            className="max-w-full min-w-0"
-                            onClick={followLayoutLink}
-                          >
-                            {badge}
-                          </a>
-                        ) : (
-                          badge
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </dd>
-            </dl>
-          )}
-          {connections && (
-            <dl className="mt-2 grid min-w-0 grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1">
-              <dt>{connections.directionLabel}</dt>
-              <dd>{connections.direction}</dd>
-              <dt>{connections.connectionsLabel}</dt>
-              <dd className="min-w-0">
-                <ul>
-                  {connections.connections.map(({ key, words }) => (
-                    <li key={key} className="wrap-break-word">
-                      {words}
+                  {usage.map(({ id, label }, index) => (
+                    // Usages that are only present as validation options
+                    // have no stage to link to, and their labels can repeat
+                    // (e.g. "unknown"), so the index is part of the key.
+                    <li key={id ?? `validation-${index}-${label}`}>
+                      {id ? (
+                        <Link href={`/protocol/stage/${id}`}>
+                          <Badge className={stageBadgeClass}>{label}</Badge>
+                        </Link>
+                      ) : (
+                        <Badge className={stageBadgeClass}>{label}</Badge>
+                      )}
                     </li>
                   ))}
                 </ul>
-              </dd>
-            </dl>
+              ) : (
+                <Badge tone="warning" className="wrap-break-word">
+                  {intl.formatMessage(messages.notInUse)}
+                </Badge>
+              )}
+            </DetailRow>
           )}
-        </div>
-        <Button
-          onClick={handleEdit}
-          color="primary"
-          disabled={readOnly}
-          className="shrink-0"
-        >
-          {intl.formatMessage(messages.editEntity)}
-        </Button>
-        <span
-          title={
-            inUse
-              ? intl.formatMessage(messages.inUseInStageSRemove, {
-                  value1: usage.length,
-                })
-              : intl.formatMessage(messages.deleteEntity)
-          }
-          className="inline-block shrink-0"
-        >
-          <Button
-            color="destructive"
-            onClick={handleDelete}
-            disabled={inUse || readOnly}
-          >
-            {intl.formatMessage(messages.deleteEntity)}
+          {layouts.length > 0 && (
+            <DetailRow label={intl.formatMessage(messages.layouts)}>
+              <ul className="flex flex-wrap items-center gap-1">
+                {layouts.map(({ id, layoutName, listed }) => {
+                  const badge = (
+                    <Badge
+                      dir="auto"
+                      className="text-match-parent max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]"
+                    >
+                      {layoutName}
+                    </Badge>
+                  );
+                  return (
+                    <li key={id} className="max-w-full min-w-0">
+                      {listed ? (
+                        <a
+                          href={`#${layoutAnchorId(id)}`}
+                          aria-label={layoutName}
+                          className="max-w-full min-w-0"
+                          onClick={followLayoutLink}
+                        >
+                          {badge}
+                        </a>
+                      ) : (
+                        badge
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </DetailRow>
+          )}
+          {connections && (
+            <>
+              <DetailRow label={connections.directionLabel}>
+                {connections.direction}
+              </DetailRow>
+              <DetailRow label={connections.connectionsLabel}>
+                {connections.connections}
+              </DetailRow>
+            </>
+          )}
+        </DetailList>
+        <div className="ms-auto flex shrink-0 gap-2">
+          <Button onClick={handleEdit} color="primary" disabled={readOnly}>
+            {intl.formatMessage(messages.editEntity)}
           </Button>
-        </span>
+          <span
+            title={
+              inUse
+                ? intl.formatMessage(messages.inUseInStageSRemove, {
+                    value1: usage.length,
+                  })
+                : intl.formatMessage(messages.deleteEntity)
+            }
+            className="inline-block"
+          >
+            <Button
+              color="destructive"
+              onClick={handleDelete}
+              disabled={inUse || readOnly}
+            >
+              {intl.formatMessage(messages.deleteEntity)}
+            </Button>
+          </span>
+        </div>
       </div>
       <div className="mt-5">
         <div className="flex justify-end">

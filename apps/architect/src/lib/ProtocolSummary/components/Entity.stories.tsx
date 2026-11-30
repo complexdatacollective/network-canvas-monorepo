@@ -105,9 +105,11 @@ export const DirectedEdgeTypeWithAllowedConnections: Story = {
     await expect(rowCells(canvasElement, 'Direction')).toHaveTextContent(
       'Directed',
     );
-    const connections = [
-      ...rowCells(canvasElement, 'Allowed connections').children,
-    ].map((connection) => connection.textContent);
+    // Each connection prints as two node type badges joined by an arrow;
+    // screen readers read the sentence instead.
+    const connections = within(rowCells(canvasElement, 'Allowed connections'))
+      .getAllByText(/ to /)
+      .map((connection) => connection.textContent);
     await expect(connections).toEqual(['Person to Person', 'Person to Venue']);
   },
 };

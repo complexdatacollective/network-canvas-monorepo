@@ -9,18 +9,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
  * "Manual mode" needs the sentence under it in front of them.
  */
 export const canvasBehavioursMessages = defineMessages({
-  nodeLayoutTitle: {
-    id: 'protocolBuilder.networkCanvas.nodeLayoutTitle',
-    defaultMessage: 'Node layout',
-    description:
-      'Heading of the section deciding how a canvas arranges its nodes when the stage opens. Also names the section in the editor outline and to assistive technology.',
-  },
-  nodeLayoutDescription: {
-    id: 'protocolBuilder.networkCanvas.nodeLayoutDescription',
-    defaultMessage: 'Choose how nodes are arranged when this stage opens.',
-    description:
-      'Description of the node-layout section. A stage is one step of an interview.',
-  },
   layoutModeLabel: {
     id: 'protocolBuilder.networkCanvas.layoutModeLabel',
     defaultMessage: 'Layout mode',
@@ -57,6 +45,6 @@ export const canvasBehavioursMessages = defineMessages({
     defaultMessage:
       'Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. During a positioning task, they can also move nodes while the simulation is paused.',
     description:
-      "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A positioning task is the Sociogram prompt task in which participants place and move nodes; in other tasks nodes cannot be moved. It appears under the Automatic mode card in the Node layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A positioning task is the Sociogram prompt task in which participants place and move nodes; in other tasks nodes cannot be moved. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
 });

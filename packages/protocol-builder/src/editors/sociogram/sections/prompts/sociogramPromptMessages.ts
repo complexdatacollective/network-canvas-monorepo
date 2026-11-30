@@ -176,9 +176,9 @@ export const sociogramPromptMessages = defineMessages({
   firstUseDescription: {
     id: 'protocolBuilder.networkCanvas.firstUseDescription',
     defaultMessage:
-      'No earlier stage places nodes in this layout, and the first prompt of this stage is not a positioning task. Nodes that are not placed cannot be highlighted or connected. Make the first prompt a positioning task, or choose Automatic mode under Node layout.',
+      'No earlier stage places nodes in this layout, and the first prompt of this stage is not a positioning task. Nodes that are not placed cannot be highlighted or connected. Make the first prompt a positioning task, or choose Automatic mode under Layout.',
     description:
-      "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. A positioning task is the prompt task in which participants place nodes. Automatic mode is a choice in the Node layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. A positioning task is the prompt task in which participants place nodes. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
   promptCreateEdgeLabel: {
     id: 'protocolBuilder.networkCanvas.promptCreateEdgeLabel',

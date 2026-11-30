@@ -93,11 +93,10 @@ describe('the tasks a sociogram sets', () => {
   it('lists what the stage already holds', async () => {
     const harness = renderStageEditor(openEditor());
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(harness.outline().map((section) => section.title)).toEqual([
       'Layout',
       'Prompt collection',
-      'Node layout',
       'Background',
     ]);
     expect(
@@ -305,7 +304,7 @@ describe('the warning about a first prompt that places no nodes', () => {
     );
 
     expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
-    expect(harness.outline()).toHaveLength(4);
+    expect(harness.outline()).toHaveLength(3);
   });
 
   it('no first-use alert when automatic layout is on', async () => {
@@ -316,7 +315,7 @@ describe('the warning about a first prompt that places no nodes', () => {
       }),
     );
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(
       screen.getByText('Link the people who know each other'),
     ).toBeInTheDocument();
@@ -331,7 +330,7 @@ describe('the warning about a first prompt that places no nodes', () => {
       ),
     );
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
   });
 
@@ -343,7 +342,7 @@ describe('the warning about a first prompt that places no nodes', () => {
       }),
     );
 
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(
       screen.getByText('Link the people who know each other'),
     ).toBeInTheDocument();
@@ -357,12 +356,12 @@ describe('the warning about a first prompt that places no nodes', () => {
         behaviours: {},
       }),
     );
-    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout')),
+      await waitFor(() => attributeField('Layout attribute')),
       'unused_canvas',
     );
 
@@ -713,13 +712,13 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout')),
+      await waitFor(() => attributeField('Layout attribute')),
       'second_canvas',
     );
 
     await waitFor(() =>
       expect(
-        within(attributeField('Layout')).getByText('second_canvas'),
+        within(attributeField('Layout attribute')).getByText('second_canvas'),
       ).toBeInTheDocument(),
     );
 

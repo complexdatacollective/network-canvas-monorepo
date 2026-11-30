@@ -1,5 +1,4 @@
 import { background } from '../../sections/background/background.tsx';
-import { nodeLayout } from '../../sections/canvas-behaviours/nodeLayout.tsx';
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
@@ -12,9 +11,9 @@ import { sociogramLayout } from './sections/SociogramLayoutSection.tsx';
  *
  * A sociogram sets a series of tasks — place these people, connect the ones
  * who know each other, mark the ones you are closest to — all in the one
- * layout the stage names, so the prompts are the substance of the stage and come before the decisions about the canvas
- * they are performed on: what is drawn behind the nodes, and how the nodes are
- * arranged when the stage opens.
+ * layout the stage names, so the prompts are the substance of the stage. The layout section, which also
+ * decides how the nodes are arranged when the stage opens, comes first, and
+ * the background drawn behind the nodes comes after the prompts.
  *
  * `behaviours.automaticLayout` is the only behaviour a sociogram has. Whether
  * nodes can be moved follows from each prompt's task: only a positioning task
@@ -25,7 +24,6 @@ export const sociogramStageEditor = defineStageEditor('Sociogram', [
   sociogramLayout(),
   sociogramPrompts(),
   background(),
-  nodeLayout(),
   skipLogic(),
   interviewerGuidance(),
 ]);

@@ -147,10 +147,10 @@ export const UsedLayout: Story = {
   play: async ({ canvasElement }) => {
     const closeness = within(entry(canvasElement, 'Closeness'));
     await expect(
-      closeness.getByText('Stages that place nodes in it:'),
+      closeness.getByText('Stages that place nodes in it'),
     ).toBeVisible();
     await expect(
-      closeness.getByText('Stages that show its positions:'),
+      closeness.getByText('Stages that show its positions'),
     ).toBeVisible();
     await expect(closeness.getByRole('link', { name: 'Person' })).toBeVisible();
     await expect(
@@ -165,10 +165,10 @@ export const ReadOnlyLayout: Story = {
   play: async ({ canvasElement }) => {
     const seating = within(entry(canvasElement, 'Seating'));
     await expect(
-      seating.getByText('Stages that show its positions:'),
+      seating.getByText('Stages that show its positions'),
     ).toBeVisible();
     await expect(
-      seating.queryByText('Node types that have positions in it:'),
+      seating.queryByText('Node types that have positions in it'),
     ).not.toBeInTheDocument();
   },
 };
@@ -179,7 +179,7 @@ export const NamedOnlyByARule: Story = {
   play: async ({ canvasElement }) => {
     const checked = within(entry(canvasElement, 'Checked'));
     await expect(
-      checked.getByText('Stages with rules that name it:'),
+      checked.getByText('Stages with rules that name it'),
     ).toBeVisible();
     await expect(checked.queryByText('not in use')).not.toBeInTheDocument();
     await expect(

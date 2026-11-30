@@ -15,6 +15,10 @@
     "defaultMessage": "Choose a node type",
     "description": "Placeholder of a node type picker in the Allowed connections list of the edge type editor, read by the researcher who designs the protocol and shown until they choose a node type."
   },
+  "protocolBuilder.allowedConnections.connectionNoun": {
+    "defaultMessage": "connection",
+    "description": "Noun for one row of the Allowed connections list of the edge type editor. Interpolated mid-sentence into things said about a row, so it is lower case and singular."
+  },
   "protocolBuilder.allowedConnections.from": {
     "defaultMessage": "From",
     "description": "Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type start at a node of the type chosen here."
@@ -26,6 +30,10 @@
   "protocolBuilder.allowedConnections.none": {
     "defaultMessage": "No connections are listed, so edges of this type may connect nodes of any types.",
     "description": "Shown in place of the Allowed connections list of the edge type editor when it has no rows. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.allowedConnections.remove": {
+    "defaultMessage": "Remove connection",
+    "description": "Accessible name of the button that removes one row from the Allowed connections list of the edge type editor. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.allowedConnections.repeated": {
     "defaultMessage": "{directed, select, true {This connection is already listed.} other {This connection is already listed. For an undirected edge type, the order of the two node types does not matter.}}",
@@ -3995,6 +4003,10 @@
     "defaultMessage": "Start with automatic layout switched on",
     "description": "Label of the switch deciding whether a network composer opens with its automatic layout running. The participant can switch it the other way during the interview."
   },
+  "protocolBuilder.networkCanvas.backgroundCirclesHint": {
+    "defaultMessage": "How many rings to draw behind the nodes. Enter 0 for a background with no rings.",
+    "description": "Guidance beside the number-of-circles box in the Background section of a Sociogram stage in Architect, read by the researcher. The rings are drawn one inside another behind the nodes; zero is allowed."
+  },
   "protocolBuilder.networkCanvas.backgroundCirclesLabel": {
     "defaultMessage": "Number of concentric circles",
     "description": "Label of the box holding how many rings are drawn behind the nodes."
@@ -4304,8 +4316,8 @@
     "description": "Label of the group of settings the chosen input control takes — the two ends of a scale, the window a date must fall in."
   },
   "protocolBuilder.networkCanvas.firstUseDescription": {
-    "defaultMessage": "No earlier stage places nodes in this layout, and the first prompt of this stage is not a positioning task. Nodes that are not placed cannot be highlighted or connected. Make the first prompt a positioning task, or choose Automatic mode under Node layout.",
-    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. A positioning task is the prompt task in which participants place nodes. Automatic mode is a choice in the Node layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "defaultMessage": "No earlier stage places nodes in this layout, and the first prompt of this stage is not a positioning task. Nodes that are not placed cannot be highlighted or connected. Make the first prompt a positioning task, or choose Automatic mode under Layout.",
+    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. A positioning task is the prompt task in which participants place nodes. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.firstUseTitle": {
     "defaultMessage": "Nodes are not placed before this task",
@@ -4429,7 +4441,7 @@
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticDescription": {
     "defaultMessage": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. During a positioning task, they can also move nodes while the simulation is paused.",
-    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A positioning task is the Sociogram prompt task in which participants place and move nodes; in other tasks nodes cannot be moved. It appears under the Automatic mode card in the Node layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A positioning task is the Sociogram prompt task in which participants place and move nodes; in other tasks nodes cannot be moved. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticLabel": {
     "defaultMessage": "Automatic mode",
@@ -4470,14 +4482,6 @@
   "protocolBuilder.networkCanvas.nodeFormFieldsHint": {
     "defaultMessage": "The participant answers these in the panel that opens when they select a node. Drag to reorder them.",
     "description": "Guidance under the list of questions asked about each node of a network composer."
-  },
-  "protocolBuilder.networkCanvas.nodeLayoutDescription": {
-    "defaultMessage": "Choose how nodes are arranged when this stage opens.",
-    "description": "Description of the node-layout section. A stage is one step of an interview."
-  },
-  "protocolBuilder.networkCanvas.nodeLayoutTitle": {
-    "defaultMessage": "Node layout",
-    "description": "Heading of the section deciding how a canvas arranges its nodes when the stage opens. Also names the section in the editor outline and to assistive technology."
   },
   "protocolBuilder.networkCanvas.nodePositionsSectionDescription": {
     "defaultMessage": "Stores each node's position on the canvas in a layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
@@ -8280,16 +8284,20 @@
     "description": "Refusal shown under an attribute control when the attribute it holds still exists but has been given a different type, so the interface can no longer write or read it. attributeName is the codebook name of the attribute, which is not translated."
   },
   "protocolBuilder.sociogram.layoutDescription": {
+    "defaultMessage": "Choose where this stage stores node positions, and how nodes are arranged when this stage opens.",
+    "description": "Description of the sociogram stage section choosing its layout and its layout mode. A stage is one step of an interview. A layout is a named set of node positions in the codebook."
+  },
+  "protocolBuilder.sociogram.layoutHint": {
     "defaultMessage": "Stores each node's position on the canvas. Every prompt of this stage uses this layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
-    "description": "Description of the sociogram stage section choosing its layout. A prompt is one task of the stage. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next."
+    "description": "Guidance under the layout control of the sociogram stage. A prompt is one task of the stage. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next."
   },
   "protocolBuilder.sociogram.layoutLabel": {
-    "defaultMessage": "Layout",
+    "defaultMessage": "Layout attribute",
     "description": "Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in."
   },
   "protocolBuilder.sociogram.layoutTitle": {
     "defaultMessage": "Layout",
-    "description": "Heading of the sociogram stage section choosing the layout that stores where the participant places each node. A layout is a named set of positions in the codebook."
+    "description": "Heading of the sociogram stage section choosing the layout that stores where the participant places each node, and how the stage arranges nodes when it opens. A layout is a named set of positions in the codebook. Also names the section in the editor outline and to assistive technology."
   },
   "protocolBuilder.sortOptions.attributeColumn": {
     "defaultMessage": "Attribute",

@@ -1,24 +1,28 @@
+import { Minus, MoveRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import { Badge } from '@codaco/fresco-ui/Badge';
 import type { Codebook } from '@codaco/protocol-validation';
 import {
   getEndpointRules,
   isDirectedEdgeType,
 } from '@codaco/protocol-validation/edge-type-rules';
+import { cx } from '~/utils/cva';
+import { resolveProtocolColor } from '~/utils/resolveProtocolColor';
 
 const messages = defineMessages({
   directedType: {
     id: 'architect.codebook.edgeType.directedType',
     defaultMessage: 'Directed',
     description:
-      'Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook. Read by the researcher.',
+      'Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher.',
   },
   undirectedType: {
     id: 'architect.codebook.edgeType.undirectedType',
     defaultMessage: 'Undirected',
     description:
-      'Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook. Read by the researcher.',
+      'Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher.',
   },
   direction: {
     id: 'architect.codebook.edgeType.direction',
@@ -42,25 +46,67 @@ const messages = defineMessages({
     id: 'architect.codebook.edgeType.directedRule',
     defaultMessage: '{source} to {target}',
     description:
-      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second. Read by the researcher.',
+      'One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example "Person to Organisation": edges of this type go from a node of the first type to a node of the second. Read by the researcher.',
   },
   undirectedRule: {
     id: 'architect.codebook.edgeType.undirectedRule',
     defaultMessage: 'between {first} and {second}',
     description:
-      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example "between Person and Organisation". Read by the researcher.',
+      'One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example "between Person and Organisation". Read by the researcher.',
   },
 });
 
-const typeName = (codebook: Codebook, typeId: string): ReactNode => (
-  <span dir="auto" className="text-match-parent">
-    {codebook.node?.[typeId]?.name ?? typeId}
-  </span>
-);
+/**
+ * An arrow for a directed edge type, turned round in right-to-left layouts;
+ * a plain line for an undirected one, whose edges go neither way.
+ */
+const DirectionGlyph = ({
+  directed,
+  className,
+}: {
+  directed: boolean;
+  className?: string;
+}) =>
+  directed ? (
+    <MoveRight
+      aria-hidden
+      className={cx('size-4 shrink-0 rtl:-scale-x-100', className)}
+    />
+  ) : (
+    <Minus aria-hidden className={cx('size-4 shrink-0', className)} />
+  );
+
+const NodeTypeBadge = ({
+  codebook,
+  typeId,
+}: {
+  codebook: Codebook;
+  typeId: string;
+}) => {
+  const nodeType = codebook.node?.[typeId];
+  return (
+    <Badge
+      dir="auto"
+      className="text-match-parent max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]"
+      icon={
+        nodeType && (
+          <span
+            aria-hidden
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: resolveProtocolColor(nodeType.color) }}
+          />
+        )
+      }
+    >
+      {nodeType?.name ?? typeId}
+    </Badge>
+  );
+};
 
 /**
- * How an edge type's direction and allowed connections read, for the Codebook
- * page and the printable codebook to lay out each in its own way.
+ * An edge type's direction and allowed connections, drawn the same way on the
+ * Codebook page and in the printable codebook. Each consumer places the labels
+ * and values in its own layout.
  */
 export const edgeTypeConnections = (
   codebook: Codebook,
@@ -68,32 +114,62 @@ export const edgeTypeConnections = (
   intl: IntlShape,
 ): Readonly<{
   directionLabel: string;
-  direction: string;
+  direction: ReactNode;
   connectionsLabel: string;
-  connections: { key: string; words: ReactNode }[];
+  connections: ReactNode;
 }> => {
   const directed = isDirectedEdgeType(codebook, edgeTypeId);
   const rules = getEndpointRules(codebook, edgeTypeId) ?? [];
+  const nameOf = (typeId: string) => codebook.node?.[typeId]?.name ?? typeId;
   return {
     directionLabel: intl.formatMessage(messages.direction),
-    direction: intl.formatMessage(
-      directed ? messages.directedType : messages.undirectedType,
+    direction: (
+      // Inline rather than flex, so that the row lines up on the word's
+      // baseline instead of the bottom of the icon.
+      <span>
+        <DirectionGlyph
+          directed={directed}
+          className="me-1.5 inline-block align-[-0.2em]"
+        />
+        {intl.formatMessage(
+          directed ? messages.directedType : messages.undirectedType,
+        )}
+      </span>
     ),
     connectionsLabel: intl.formatMessage(messages.allowedConnections),
     connections:
-      rules.length === 0
-        ? [{ key: 'any', words: intl.formatMessage(messages.anyConnection) }]
-        : rules.map(({ sourceType, targetType }) => ({
-            key: `${sourceType}\u0000${targetType}`,
-            words: directed
-              ? intl.formatMessage(messages.directedRule, {
-                  source: typeName(codebook, sourceType),
-                  target: typeName(codebook, targetType),
-                })
-              : intl.formatMessage(messages.undirectedRule, {
-                  first: typeName(codebook, sourceType),
-                  second: typeName(codebook, targetType),
-                }),
-          })),
+      rules.length === 0 ? (
+        intl.formatMessage(messages.anyConnection)
+      ) : (
+        // `p-0!` because the printable codebook's tables pad every list in a
+        // cell, which would set this one apart from the text beside it.
+        <ul className="flex flex-col gap-1 p-0!">
+          {rules.map(({ sourceType, targetType }) => (
+            <li key={`${sourceType}\u0000${targetType}`}>
+              <span className="sr-only">
+                {directed
+                  ? intl.formatMessage(messages.directedRule, {
+                      source: nameOf(sourceType),
+                      target: nameOf(targetType),
+                    })
+                  : intl.formatMessage(messages.undirectedRule, {
+                      first: nameOf(sourceType),
+                      second: nameOf(targetType),
+                    })}
+              </span>
+              <span
+                aria-hidden
+                className="flex min-w-0 flex-wrap items-center gap-1.5"
+              >
+                <NodeTypeBadge codebook={codebook} typeId={sourceType} />
+                <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+                  <DirectionGlyph directed={directed} />
+                  <NodeTypeBadge codebook={codebook} typeId={targetType} />
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ),
   };
 };

@@ -52,7 +52,6 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
       'Layout',
       'Prompt collection',
       'Background',
-      'Node layout',
       'Skip logic',
       'Interviewer guidance',
     ],

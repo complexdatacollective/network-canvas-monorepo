@@ -4,7 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
 import { expect, within } from 'storybook/test';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -15,6 +19,9 @@ const PERSON = testTypeId('person');
 const VENUE = testTypeId('venue');
 const ADVICE = testTypeId('advice');
 const KNOWS = testTypeId('knows');
+const VISITS = testTypeId('visits');
+const CLOSENESS = testVariableId('closeness-layout');
+const SOCIOGRAM = testId('sociogram');
 
 const protocol: CurrentProtocol = {
   name: 'Edge types',
@@ -45,9 +52,31 @@ const protocol: CurrentProtocol = {
         ],
       },
       [KNOWS]: { name: 'Knows', color: 'edge-color-seq-2' },
+      [VISITS]: {
+        name: 'Visits',
+        color: 'edge-color-seq-3',
+        endpointRules: [{ sourceType: PERSON, targetType: VENUE }],
+      },
     },
+    layouts: { [CLOSENESS]: { name: 'Closeness' } },
   },
-  stages: [],
+  stages: [
+    {
+      id: SOCIOGRAM,
+      type: 'Sociogram',
+      label: { en: 'Place your contacts' },
+      subject: { entity: 'node', types: [PERSON] },
+      layout: CLOSENESS,
+      background: { concentricCircles: 4, skewedTowardCenter: true },
+      prompts: [
+        {
+          id: testId('sociogram-prompt'),
+          task: 'layout',
+          text: { en: 'Place them' },
+        },
+      ],
+    },
+  ],
 };
 
 const createStoryStore = () => {
@@ -69,7 +98,8 @@ const meta = {
     (Story) => (
       <Provider store={createStoryStore()}>
         <QueryClientProvider client={new QueryClient()}>
-          <div className="max-w-3xl">
+          {/* As wide as the Codebook page. */}
+          <div className="max-w-6xl">
             <Story />
           </div>
         </QueryClientProvider>
@@ -92,16 +122,30 @@ const definitionOf = (canvasElement: HTMLElement, term: string) => {
   return definition;
 };
 
+/**
+ * The sentences that screen readers read for an edge type's allowed
+ * connections. The page shows each one as two node type badges joined by an
+ * arrow or a line, which screen readers skip.
+ */
+const spokenConnections = (canvasElement: HTMLElement) =>
+  within(definitionOf(canvasElement, 'Allowed connections'))
+    .getAllByText(/^(.+ to .+|between .+ and .+)$/)
+    .map((sentence) => sentence.textContent);
+
+const usage = [
+  { id: testId('edge-creation'), label: 'Sociogram Edge Creation' },
+  { id: testId('nomination'), label: 'Sociogram Attribute Nomination' },
+  { id: testId('narrative'), label: 'Narrative Interface' },
+];
+
 /** A directed edge type lists each allowed connection from source to target. */
 export const DirectedEdgeTypeWithAllowedConnections: Story = {
+  args: { usage: usage.slice(0, 1) },
   play: async ({ canvasElement }) => {
     await expect(definitionOf(canvasElement, 'Direction')).toHaveTextContent(
       'Directed',
     );
-    const connections = within(
-      definitionOf(canvasElement, 'Allowed connections'),
-    ).getAllByRole('listitem');
-    await expect(connections.map((item) => item.textContent)).toEqual([
+    await expect(spokenConnections(canvasElement)).toEqual([
       'Person to Person',
       'Person to Venue',
     ]);
@@ -110,8 +154,11 @@ export const DirectedEdgeTypeWithAllowedConnections: Story = {
 
 /** An undirected edge type with no rules may connect any two node types. */
 export const UndirectedEdgeTypeWithoutRules: Story = {
-  args: { type: KNOWS },
+  args: { type: KNOWS, usage },
   play: async ({ canvasElement }) => {
+    await expect(definitionOf(canvasElement, 'Used in')).toHaveTextContent(
+      'Sociogram Edge Creation',
+    );
     await expect(definitionOf(canvasElement, 'Direction')).toHaveTextContent(
       'Undirected',
     );
@@ -121,17 +168,49 @@ export const UndirectedEdgeTypeWithoutRules: Story = {
   },
 };
 
-/** A node type has no Direction or Allowed connections rows. */
-export const NodeTypeHasNoConnections: Story = {
-  args: { entity: 'node', type: PERSON },
+/** An undirected edge type with one rule reads "between" the two types. */
+export const UndirectedEdgeTypeWithOneRule: Story = {
+  args: { type: VISITS, usage: usage.slice(2) },
+  play: async ({ canvasElement }) => {
+    await expect(definitionOf(canvasElement, 'Direction')).toHaveTextContent(
+      'Undirected',
+    );
+    await expect(spokenConnections(canvasElement)).toEqual([
+      'between Person and Venue',
+    ]);
+  },
+};
+
+/** A node type lists its layouts and has no Direction or Allowed connections rows. */
+export const NodeTypeWithLayouts: Story = {
+  args: {
+    entity: 'node',
+    type: PERSON,
+    usage: [{ id: SOCIOGRAM, label: 'Place your contacts' }],
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
       canvas.getByRole('heading', { name: 'Person node type' }),
     ).toBeVisible();
+    await expect(
+      within(definitionOf(canvasElement, 'Layouts')).getByRole('link', {
+        name: 'Closeness',
+      }),
+    ).toBeVisible();
     await expect(canvas.queryByText('Direction')).not.toBeInTheDocument();
     await expect(
       canvas.queryByText('Allowed connections'),
     ).not.toBeInTheDocument();
+  },
+};
+
+/** A type that no stage uses says so where its stages would be listed. */
+export const UnusedType: Story = {
+  args: { entity: 'node', type: VENUE, inUse: false },
+  play: async ({ canvasElement }) => {
+    await expect(definitionOf(canvasElement, 'Used in')).toHaveTextContent(
+      'not in use',
+    );
   },
 };

@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+
 import type { ConnectionRow } from '../codebook/edgeTypeDraft.ts';
 import AllowedConnectionsField from './AllowedConnectionsField.tsx';
 
@@ -27,23 +29,23 @@ function Control({
   const [value, setValue] = useState(initialValue);
 
   return (
-    <div className="max-w-2xl p-6">
-      <AllowedConnectionsField
-        id="allowed-connections"
-        name="connections"
-        aria-label="Allowed connections"
-        isDirected={isDirected}
-        nodeTypes={NODE_TYPES}
-        showIncomplete={showIncomplete}
-        value={value}
-        onChange={(next) => setValue(next ?? [])}
-      />
-      <output data-testid="reported-connections">
-        {value
-          .map((row) => `${row.sourceType || '?'}-${row.targetType || '?'}`)
-          .join(', ')}
-      </output>
-    </div>
+    <DialogProvider>
+      <div className="max-w-2xl p-6">
+        <AllowedConnectionsField
+          name="connections"
+          isDirected={isDirected}
+          nodeTypes={NODE_TYPES}
+          showIncomplete={showIncomplete}
+          value={value}
+          onChange={(next) => setValue(next ?? [])}
+        />
+        <output data-testid="reported-connections">
+          {value
+            .map((row) => `${row.sourceType || '?'}-${row.targetType || '?'}`)
+            .join(', ')}
+        </output>
+      </div>
+    </DialogProvider>
   );
 }
 
@@ -113,9 +115,11 @@ export const Directed: Story = {
       canvas.queryByText('This connection is already listed.'),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Remove connection 1' }),
-    );
+    const [firstRemove] = canvas.getAllByRole('button', {
+      name: 'Remove connection',
+    });
+    if (!firstRemove) throw new Error('No Remove connection button');
+    await userEvent.click(firstRemove);
     await expect(reported(canvasElement)).toBe('place-person');
   },
 };
@@ -138,6 +142,26 @@ export const UndirectedRepeat: Story = {
     ).toBeVisible();
     const repeated = canvas.getAllByRole('combobox', { name: 'Between' })[1];
     await expect(repeated).toHaveAttribute('aria-invalid', 'true');
+  },
+};
+
+/** An undirected edge type with distinct rows, none of them marked. */
+export const Undirected: Story = {
+  args: {
+    isDirected: false,
+    initialValue: [
+      { sourceType: 'person', targetType: 'place' },
+      { sourceType: 'group', targetType: 'group' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getAllByRole('combobox', { name: 'Between' }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.queryByText(/This connection is already listed/),
+    ).not.toBeInTheDocument();
   },
 };
 

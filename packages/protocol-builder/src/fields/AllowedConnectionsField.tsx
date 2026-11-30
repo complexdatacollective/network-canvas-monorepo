@@ -1,18 +1,29 @@
-import { Plus, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
-import { v4 as uuid } from 'uuid';
+import { Trash2 } from 'lucide-react';
+import { createContext, useContext, useMemo } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessage, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button, IconButton } from '@codaco/fresco-ui/Button';
-import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
+import { IconButton } from '@codaco/fresco-ui/Button';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import ArrayField, {
+  type ArrayFieldItemProps,
+  type ArrayFieldProps,
+} from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 
 import {
   type ConnectionRow,
   incompleteConnectionRows,
   repeatedConnectionRows,
 } from '../codebook/edgeTypeDraft.ts';
+
+const connectionNoun = defineMessage({
+  id: 'protocolBuilder.allowedConnections.connectionNoun',
+  defaultMessage: 'connection',
+  description:
+    'Noun for one row of the Allowed connections list of the edge type editor. Interpolated mid-sentence into things said about a row, so it is lower case and singular.',
+});
 
 const messages = defineMessages({
   from: {
@@ -51,6 +62,12 @@ const messages = defineMessages({
     description:
       'Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol.',
   },
+  remove: {
+    id: 'protocolBuilder.allowedConnections.remove',
+    defaultMessage: 'Remove connection',
+    description:
+      'Accessible name of the button that removes one row from the Allowed connections list of the edge type editor. Read by the researcher who designs the protocol.',
+  },
   none: {
     id: 'protocolBuilder.allowedConnections.none',
     defaultMessage:
@@ -75,90 +92,70 @@ const messages = defineMessages({
 
 export type ConnectionNodeType = Readonly<{ id: string; name: string }>;
 
-type AllowedConnectionsFieldProps = CreateFormFieldProps<
-  ConnectionRow[],
-  'div',
-  {
-    /** Whether the edge type is directed, which decides how a row reads. */
-    isDirected: boolean;
-    /** The node types a connection can name, in codebook order. */
-    nodeTypes: readonly ConnectionNodeType[];
-    /** Marks rows with an empty picker, once a save has been refused for them. */
-    showIncomplete?: boolean;
-  }
->;
+type End = 'source' | 'target';
 
-/**
- * The pairs of node types an edge type's edges may connect, as rows of two
- * node type pickers. A row that repeats an earlier one is marked as it is
- * made, so the researcher sees it before saving.
- */
-export default function AllowedConnectionsField({
-  value,
-  onChange,
-  isDirected,
-  nodeTypes,
-  showIncomplete = false,
+type ConnectionsContextValue = {
+  isDirected: boolean;
+  options: { value: string; label: string }[];
+  /** Positions of rows that repeat an earlier row. */
+  repeated: ReadonlySet<number>;
+  /** Positions of rows with an empty picker, once a save has been refused. */
+  incomplete: ReadonlySet<number>;
+  /** Where a refused save sends focus: the first picker that needs changing. */
+  focusTarget: Readonly<{ index: number; end: End }> | undefined;
+};
+
+const ConnectionsContext = createContext<ConnectionsContextValue | null>(null);
+
+const useConnectionsContext = () => {
+  const context = useContext(ConnectionsContext);
+  if (!context) {
+    throw new Error('Connection rows must be rendered inside the list.');
+  }
+  return context;
+};
+
+const NO_ROWS: ConnectionRow[] = [];
+
+const newConnectionRow = (): ConnectionRow => ({
+  sourceType: '',
+  targetType: '',
+});
+
+/** One pair of node type pickers, with the button that removes it. */
+function Connection({
+  item,
+  index,
+  committedIndex,
+  onUpdate,
+  onDelete,
+  deleteTriggerRef,
   disabled,
   readOnly,
-  id,
-  'name': _name,
-  'aria-describedby': describedBy,
-  'aria-invalid': _invalid,
-  'aria-required': _required,
-  ...rest
-}: AllowedConnectionsFieldProps) {
+}: ArrayFieldItemProps<ConnectionRow>) {
   const intl = useAppIntl();
-  const baseId = useId();
-  const rows = value ?? [];
-  const repeated = repeatedConnectionRows(rows, isDirected);
-  const incomplete = showIncomplete
-    ? incompleteConnectionRows(rows)
-    : new Set<number>();
-  const options = nodeTypes.map((type) => ({
-    value: type.id,
-    label: type.name,
-  }));
-  const locked = disabled === true || readOnly === true;
-  // A key for each row, kept beside the rows: two rows may name the same
-  // pair, so a row's content cannot be its key. A list replaced from outside
-  // (merged rows when the type stops being directed) starts its keys afresh.
-  const [keys, setKeys] = useState<readonly string[]>(() =>
-    rows.map(() => uuid()),
-  );
-  if (keys.length !== rows.length) setKeys(rows.map(() => uuid()));
+  const { isDirected, options, repeated, incomplete, focusTarget } =
+    useConnectionsContext();
+  const position = committedIndex ?? index;
+  const locked = disabled || readOnly;
+  const isRepeated = repeated.has(position);
+  const isIncomplete = incomplete.has(position);
+  const source = item.sourceType ?? '';
+  const target = item.targetType ?? '';
+  const issue = isRepeated
+    ? intl.formatMessage(messages.repeated, { directed: String(isDirected) })
+    : isIncomplete
+      ? intl.formatMessage(messages.incomplete)
+      : undefined;
+  // The message sits under the picker that takes focus, so it is read there.
+  const issueEnd: End =
+    focusTarget?.index === position ? focusTarget.end : 'source';
 
-  const replaceRow = (index: number, row: ConnectionRow) =>
-    onChange?.(rows.map((current, at) => (at === index ? row : current)));
-
-  /*
-    Where a refused save sends focus: the first picker that needs changing.
-    For a row still missing a node type that is the empty picker; for a row
-    that repeats an earlier one, its first picker.
-  */
-  const firstIssue = rows.findIndex(
-    (_row, index) => repeated.has(index) || incomplete.has(index),
-  );
-  const focusTarget = (() => {
-    const row = rows[firstIssue];
-    if (row === undefined) return undefined;
-    return incomplete.has(firstIssue) && row.sourceType !== ''
-      ? `${baseId}-${firstIssue}-target`
-      : `${baseId}-${firstIssue}-source`;
-  })();
-
-  const picker = (
-    row: ConnectionRow,
-    index: number,
-    end: 'source' | 'target',
-  ) => {
-    const rowId = `${baseId}-${index}`;
-    const pickerId = `${rowId}-${end}`;
-    const chosen = end === 'source' ? row.sourceType : row.targetType;
+  const picker = (end: End) => {
+    const chosen = end === 'source' ? source : target;
     // A repeated row is wrong as a pair; an incomplete one only where a
     // node type is still to be chosen.
-    const invalid =
-      repeated.has(index) || (incomplete.has(index) && chosen === '');
+    const invalid = isRepeated || (isIncomplete && chosen === '');
     const label = isDirected
       ? end === 'source'
         ? messages.from
@@ -167,21 +164,23 @@ export default function AllowedConnectionsField({
         ? messages.between
         : messages.and;
     return (
-      <div className="flex min-w-40 flex-1 flex-col gap-1">
-        <label htmlFor={pickerId}>{intl.formatMessage(label)}</label>
-        <NativeSelectField
-          id={pickerId}
+      <div className="min-w-40 flex-1">
+        <UnconnectedField
+          name={`connections[${position}].${end}Type`}
+          label={intl.formatMessage(label)}
+          component={NativeSelectField}
           options={options}
           placeholder={intl.formatMessage(messages.chooseNodeType)}
           value={chosen}
           disabled={locked}
           aria-invalid={invalid}
-          aria-describedby={invalid ? `${rowId}-issue` : undefined}
-          {...(focusTarget === pickerId
+          errors={issue !== undefined && issueEnd === end ? [issue] : undefined}
+          showErrors
+          {...(focusTarget?.index === position && focusTarget.end === end
             ? { 'data-field-focus-target': '' }
             : {})}
           onChange={(next) =>
-            replaceRow(index, { ...row, [`${end}Type`]: String(next ?? '') })
+            onUpdate?.({ [`${end}Type`]: String(next ?? '') })
           }
         />
       </div>
@@ -189,73 +188,108 @@ export default function AllowedConnectionsField({
   };
 
   return (
-    <div {...rest} id={id} aria-describedby={describedBy}>
-      {rows.length === 0 ? (
-        <p className="mb-4">{intl.formatMessage(messages.none)}</p>
-      ) : (
-        <ul className="mb-4 flex flex-col gap-3">
-          {rows.map((row, index) => {
-            const rowId = `${baseId}-${index}`;
-            const issue = repeated.has(index)
-              ? intl.formatMessage(messages.repeated, {
-                  directed: String(isDirected),
-                })
-              : incomplete.has(index)
-                ? intl.formatMessage(messages.incomplete)
-                : undefined;
-            return (
-              <li
-                key={keys[index] ?? index}
-                className="flex flex-col gap-1 rounded border-2 p-3"
-              >
-                {/*
-                  The two pickers wrap within their own group, so the remove
-                  button stays on the row's first line, beside what it removes.
-                */}
-                <div className="flex items-start gap-3">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
-                    {picker(row, index, 'source')}
-                    {picker(row, index, 'target')}
-                  </div>
-                  <IconButton
-                    icon={<Trash2 aria-hidden="true" />}
-                    color="destructive"
-                    variant="text"
-                    className="shrink-0"
-                    disabled={locked}
-                    aria-label={`Remove connection ${index + 1}`}
-                    lang="en"
-                    onClick={() => {
-                      setKeys(keys.filter((_key, at) => at !== index));
-                      onChange?.(rows.filter((_row, at) => at !== index));
-                    }}
-                  />
-                </div>
-                {issue !== undefined && (
-                  <p
-                    id={`${rowId}-issue`}
-                    className="text-destructive-ink text-sm"
-                  >
-                    {issue}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <Button
-        type="button"
-        size="sm"
-        icon={<Plus aria-hidden="true" />}
+    <Surface className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+      <div className="flex flex-wrap gap-x-4">
+        {picker('source')}
+        {picker('target')}
+      </div>
+      <IconButton
+        ref={deleteTriggerRef}
+        icon={<Trash2 />}
+        aria-label={intl.formatMessage(messages.remove)}
+        color="destructive"
         disabled={locked}
-        onClick={() => {
-          setKeys([...keys, uuid()]);
-          onChange?.([...rows, { sourceType: '', targetType: '' }]);
-        }}
-      >
-        {intl.formatMessage(messages.add)}
-      </Button>
-    </div>
+        onClick={onDelete}
+      />
+    </Surface>
+  );
+}
+
+type AllowedConnectionsFieldProps = Omit<
+  ArrayFieldProps<ConnectionRow>,
+  | 'addButtonLabel'
+  | 'confirmDelete'
+  | 'emptyStateMessage'
+  | 'getId'
+  | 'immediateAdd'
+  | 'itemClasses'
+  | 'itemComponent'
+  | 'itemLabel'
+  | 'itemTemplate'
+  | 'onOperation'
+  | 'sortable'
+> & {
+  /** Whether the edge type is directed, which decides how a row reads. */
+  isDirected: boolean;
+  /** The node types a connection can name, in codebook order. */
+  nodeTypes: readonly ConnectionNodeType[];
+  /** Marks rows with an empty picker, once a save has been refused for them. */
+  showIncomplete?: boolean;
+};
+
+/**
+ * The pairs of node types an edge type's edges may connect, as rows of two
+ * node type pickers. A row that repeats an earlier one is marked as it is
+ * made, so the researcher sees it before saving.
+ *
+ * A stored row is `{ sourceType, targetType }` and nothing more, because the
+ * protocol schema is strict, so rows carry no id here: the list keeps its own
+ * internal ids and strips them from every value it reports.
+ */
+export default function AllowedConnectionsField({
+  value = NO_ROWS,
+  isDirected,
+  nodeTypes,
+  showIncomplete = false,
+  ...arrayFieldProps
+}: AllowedConnectionsFieldProps) {
+  const intl = useAppIntl();
+  const rows = Array.isArray(value) ? value : NO_ROWS;
+
+  const context = useMemo<ConnectionsContextValue>(() => {
+    const repeated = repeatedConnectionRows(rows, isDirected);
+    const incomplete = showIncomplete
+      ? incompleteConnectionRows(rows)
+      : new Set<number>();
+    const firstIssue = rows.findIndex(
+      (_row, index) => repeated.has(index) || incomplete.has(index),
+    );
+    const row = rows[firstIssue];
+    return {
+      isDirected,
+      options: nodeTypes.map((type) => ({ value: type.id, label: type.name })),
+      repeated,
+      incomplete,
+      // For a row still missing a node type that is the empty picker; for a
+      // row that repeats an earlier one, its first picker.
+      focusTarget:
+        row === undefined
+          ? undefined
+          : {
+              index: firstIssue,
+              end:
+                incomplete.has(firstIssue) && row.sourceType !== ''
+                  ? 'target'
+                  : 'source',
+            },
+    };
+  }, [isDirected, nodeTypes, rows, showIncomplete]);
+
+  return (
+    <ConnectionsContext value={context}>
+      <ArrayField<ConnectionRow>
+        {...arrayFieldProps}
+        value={value}
+        itemComponent={Connection}
+        itemTemplate={newConnectionRow}
+        // The row renders its own Surface, so the list's wrapper stays bare.
+        itemClasses="p-0! shadow-none bg-transparent"
+        itemLabel={connectionNoun}
+        addButtonLabel={intl.formatMessage(messages.add)}
+        emptyStateMessage={intl.formatMessage(messages.none)}
+        immediateAdd
+        confirmDelete={false}
+      />
+    </ConnectionsContext>
   );
 }

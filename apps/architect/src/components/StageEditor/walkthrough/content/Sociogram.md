@@ -59,6 +59,16 @@ A **layout** is a named set of node positions in the codebook. The stage saves t
 
 Pick an existing layout, or type a new name in the picker to create one.
 
+## Choose how nodes are first arranged
+
+<!-- section: sociogram-layout -->
+<!-- scene: sociogram-layout-mode -->
+<!-- field: behaviours.automaticLayout -->
+
+In **Manual mode**, nodes that have not been placed yet wait in a bucket at the bottom of the screen. The participant drags each node onto the canvas, and can drag a node back to the bucket to remove it from the canvas.
+
+In **Automatic mode**, Network Canvas arranges the nodes for the participant when the stage opens by simulating attraction and repulsion. The participant can pause the simulation. During a positioning task, they can also move nodes while the simulation is paused.
+
 ## Write the prompts
 
 <!-- section: prompts -->
@@ -87,16 +97,6 @@ If the edge type that a connect task creates is directed, the order of the taps 
 If the edge type has rules about which node types it can connect, the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. The **Created edge type** picker offers only edge types that can connect at least one pair of the stage's node types.
 
 <!-- include: background -->
-
-## Choose how nodes are first arranged
-
-<!-- section: node-layout -->
-<!-- scene: sociogram-layout-mode -->
-<!-- field: behaviours.automaticLayout -->
-
-In **Manual mode**, nodes that have not been placed yet wait in a bucket at the bottom of the screen. The participant drags each node onto the canvas, and can drag a node back to the bucket to remove it from the canvas.
-
-In **Automatic mode**, Network Canvas arranges the nodes for the participant when the stage opens by simulating attraction and repulsion. The participant can pause the simulation. During a positioning task, they can also move nodes while the simulation is paused.
 
 <!-- include: skip-logic -->
 

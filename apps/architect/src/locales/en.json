@@ -429,11 +429,11 @@
   },
   "architect.codebook.edgeType.directedRule": {
     "defaultMessage": "{source} to {target}",
-    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second. Read by the researcher."
+    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second. Read by the researcher."
   },
   "architect.codebook.edgeType.directedType": {
     "defaultMessage": "Directed",
-    "description": "Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook. Read by the researcher."
+    "description": "Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher."
   },
   "architect.codebook.edgeType.direction": {
     "defaultMessage": "Direction",
@@ -441,11 +441,11 @@
   },
   "architect.codebook.edgeType.undirectedRule": {
     "defaultMessage": "between {first} and {second}",
-    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. first and second are node type names typed by the researcher, for example \"between Person and Organisation\". Read by the researcher."
+    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example \"between Person and Organisation\". Read by the researcher."
   },
   "architect.codebook.edgeType.undirectedType": {
     "defaultMessage": "Undirected",
-    "description": "Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook. Read by the researcher."
+    "description": "Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher."
   },
   "architect.codebook.egoType.addAttribute": {
     "defaultMessage": "Add attribute",
@@ -492,12 +492,12 @@
     "description": "Tooltip on the disabled Delete button of a node type or edge type that stages use. value1 is the number of stages using the type; the researcher must remove those uses before deleting."
   },
   "architect.codebook.entityType.layouts": {
-    "defaultMessage": "Layouts that have positions for this type:",
-    "description": "Label before the list of layouts on a node type section of the Codebook page of Architect. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol."
+    "defaultMessage": "Layouts",
+    "description": "Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol."
   },
   "architect.codebook.entityType.notInUse": {
     "defaultMessage": "not in use",
-    "description": "Warning badge on a node type or edge type section of the Codebook page, shown when no stage uses the type."
+    "description": "Warning badge after the \"Used in\" label on a node type or edge type section of the Codebook page, shown instead of the list of stages when no stage uses the type."
   },
   "architect.codebook.entityType.oK": {
     "defaultMessage": "OK",
@@ -512,8 +512,8 @@
     "description": "Heading of one node type or edge type section on the Codebook page. name is the type name, for example Person; entity is node, edge or ego, selecting the word before type."
   },
   "architect.codebook.entityType.usedIn": {
-    "defaultMessage": "used in:",
-    "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type."
+    "defaultMessage": "Used in",
+    "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon."
   },
   "architect.codebook.error.attributeInUse": {
     "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under \"Used In\" first.",
@@ -588,28 +588,28 @@
     "description": "Heading of the section of the Codebook page in Architect that lists the layouts of the protocol. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. count is the number of layouts. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.namedByRules": {
-    "defaultMessage": "Stages with rules that name it:",
-    "description": "Label before the list of stages on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol."
+    "defaultMessage": "Stages with rules that name it",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.noLayoutsYet": {
     "defaultMessage": "No layouts yet. A layout is created when you choose a new layout on a Sociogram or a Network Composer.",
     "description": "Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.nodeTypes": {
-    "defaultMessage": "Node types that have positions in it:",
-    "description": "Label before the list of node types on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol."
+    "defaultMessage": "Node types that have positions in it",
+    "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.notInUse": {
     "defaultMessage": "not in use",
     "description": "Warning badge on the entry for a layout on the Codebook page of Architect, shown when no stage and no rule uses the layout. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.readBy": {
-    "defaultMessage": "Stages that show its positions:",
-    "description": "Label before the list of stages on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
+    "defaultMessage": "Stages that show its positions",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.setBy": {
-    "defaultMessage": "Stages that place nodes in it:",
-    "description": "Label before the list of stages on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol."
+    "defaultMessage": "Stages that place nodes in it",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol."
   },
   "architect.codebook.unusedVariablesAlert.notReferencedAnywhereInYour": {
     "defaultMessage": "{count, plural, one {This attribute is not referenced anywhere in your protocol and is tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find it, then reference it in a stage or delete it.} other {These attributes are not referenced anywhere in your protocol and are tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find them, then reference them in a stage or delete them.}}",

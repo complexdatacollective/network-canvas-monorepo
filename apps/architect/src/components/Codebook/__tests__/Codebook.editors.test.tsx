@@ -215,28 +215,25 @@ describe('the codebook’s editors', () => {
     };
     const professional = entry('professional');
     expect(within(professional).getByText('Directed')).toBeInTheDocument();
-    expect(
-      within(professional)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(expect.arrayContaining(['person to venue', 'person to person']));
+    // Each rule is drawn as two badges joined by an arrow or a line, which
+    // screen readers skip in favour of the rule read as a sentence.
+    expect(within(professional).getByText('person to venue')).toHaveClass(
+      'sr-only',
+    );
+    expect(within(professional).getByText('person to person')).toHaveClass(
+      'sr-only',
+    );
 
     const friend = entry('friend');
     expect(within(friend).getByText('Undirected')).toBeInTheDocument();
     expect(
-      within(friend)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toContain('between person and venue');
+      within(friend).getByText('between person and venue'),
+    ).toBeInTheDocument();
 
     // The development protocol's own rule.
     const visits = entry('visits');
     expect(within(visits).getByText('Directed')).toBeInTheDocument();
-    expect(
-      within(visits)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toContain('person to venue');
+    expect(within(visits).getByText('person to venue')).toBeInTheDocument();
 
     const familyEdge = entry('family_edge');
     expect(within(familyEdge).getByText('Undirected')).toBeInTheDocument();

@@ -20,6 +20,7 @@ import { deleteLayoutAsync } from '~/ducks/modules/protocol/codebook';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
 import { codebookHref, layoutAnchorId } from './codebookLinks';
+import { DetailList, DetailRow } from './DetailList';
 import { layoutMatchesFilter } from './filterEntityType';
 import { type LayoutWithUsage, makeGetLayoutsWithUsage } from './helpers';
 
@@ -51,27 +52,27 @@ const messages = defineMessages({
   },
   setBy: {
     id: 'architect.codebook.layouts.setBy',
-    defaultMessage: 'Stages that place nodes in it:',
+    defaultMessage: 'Stages that place nodes in it',
     description:
-      'Label before the list of stages on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol.',
   },
   readBy: {
     id: 'architect.codebook.layouts.readBy',
-    defaultMessage: 'Stages that show its positions:',
+    defaultMessage: 'Stages that show its positions',
     description:
-      'Label before the list of stages on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
   },
   nodeTypes: {
     id: 'architect.codebook.layouts.nodeTypes',
-    defaultMessage: 'Node types that have positions in it:',
+    defaultMessage: 'Node types that have positions in it',
     description:
-      'Label before the list of node types on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol.',
+      'Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol.',
   },
   namedByRules: {
     id: 'architect.codebook.layouts.namedByRules',
-    defaultMessage: 'Stages with rules that name it:',
+    defaultMessage: 'Stages with rules that name it',
     description:
-      'Label before the list of stages on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol.',
   },
   inUse: {
     id: 'architect.codebook.layouts.inUse',
@@ -106,12 +107,9 @@ const UsageRow = ({ label, children }: UsageRowProps) => {
   const intl = useAppIntl();
   if (children.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <dt>{intl.formatMessage(label)}</dt>
-      <dd>
-        <ul className="flex flex-wrap items-center gap-1">{children}</ul>
-      </dd>
-    </div>
+    <DetailRow label={intl.formatMessage(label)}>
+      <ul className="flex flex-wrap items-center gap-1">{children}</ul>
+    </DetailRow>
   );
 };
 
@@ -174,14 +172,14 @@ const LayoutEntry = ({ layout, focusAfterDelete }: LayoutEntryProps) => {
         name: <bdi>{layout.name}</bdi>,
       })}
     >
-      <div className="flex items-start gap-5">
-        <div className="flex flex-1 flex-col gap-2">
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-3">
           {!layout.inUse && (
             <Badge tone="warning" className="self-start wrap-break-word">
               {intl.formatMessage(messages.notInUse)}
             </Badge>
           )}
-          <dl className="flex flex-col gap-2">
+          <DetailList>
             <UsageRow label={messages.setBy}>
               {stageItems(layout.setBy)}
             </UsageRow>
@@ -205,7 +203,7 @@ const LayoutEntry = ({ layout, focusAfterDelete }: LayoutEntryProps) => {
             <UsageRow label={messages.namedByRules}>
               {stageItems(layout.namedByRules)}
             </UsageRow>
-          </dl>
+          </DetailList>
           {layout.inUse && (
             <Paragraph emphasis="muted" margin="none">
               {intl.formatMessage(messages.inUse)}
@@ -217,6 +215,7 @@ const LayoutEntry = ({ layout, focusAfterDelete }: LayoutEntryProps) => {
             color="destructive"
             onClick={handleDelete}
             disabled={readOnly}
+            className="ms-auto"
           >
             {intl.formatMessage(messages.deleteLayout)}
           </Button>

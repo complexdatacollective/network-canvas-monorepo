@@ -77,14 +77,7 @@ const Entity = ({ type, entity, label, variables }: EntityProps) => {
     ...(connections
       ? [
           [connections.directionLabel, connections.direction],
-          [
-            connections.connectionsLabel,
-            connections.connections.map(({ key, words }) => (
-              <div key={key} className="wrap-break-word">
-                {words}
-              </div>
-            )),
-          ],
+          [connections.connectionsLabel, connections.connections],
         ]
       : []),
   ];
