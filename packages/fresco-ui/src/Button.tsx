@@ -287,9 +287,8 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
  * leaves nothing to outrank.
  *
  * It also leaves a call site's own selected treatment unopposed, which a
- * higher-specificity override would trample: `PresetSwitcher` deliberately
- * tints its open trigger `aria-expanded:bg-selected/15` instead of taking the
- * full-strength fill, and that trigger sits open for a whole stage.
+ * higher-specificity override would trample: a call site that tints its open
+ * state `aria-expanded:bg-selected/15` keeps the tint while hovered.
  *
  * `"mixed"` and `"false"` are not selected, matching the `aria-pressed:` and
  * `aria-expanded:` variants, which compile to `[aria-…="true"]`. A control

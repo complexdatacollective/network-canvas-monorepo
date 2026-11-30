@@ -337,7 +337,11 @@ function CompletenessTracker({
                           {itemText}
                         </button>
                         {noneAnswer && (
-                          <Button size="sm" onClick={() => answer(item)}>
+                          <Button
+                            size="sm"
+                            color="primary"
+                            onClick={() => answer(item)}
+                          >
                             {showPiped(piped(noneAnswer, values))}
                           </Button>
                         )}

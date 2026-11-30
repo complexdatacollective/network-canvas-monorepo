@@ -270,9 +270,8 @@ describe('Button', () => {
     );
   });
 
-  // `PresetSwitcher` tints its open trigger instead of taking the full-strength
-  // fill, and that trigger sits open for a whole stage — so a researcher hovers
-  // it constantly. Any fix that outranked the hover with a higher-specificity
+  // A call site may tint its open state instead of taking the full-strength
+  // fill. Any fix that outranked the hover with a higher-specificity
   // `hover:aria-expanded:bg-selected` would blow the tint back to full.
   it('leaves a call site quieter selected treatment unopposed on hover', () => {
     render(

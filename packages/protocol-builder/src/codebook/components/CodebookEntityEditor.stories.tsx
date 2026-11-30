@@ -142,8 +142,12 @@ export const ExistingNode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const cancel = buttonPaint(canvas.getByRole('button', { name: 'Cancel' }));
-    await expect(cancel.colour).toBe(cancel.token('neutral'));
+    const cancelButton = canvas.getByRole('button', { name: 'Cancel' });
+    const cancel = buttonPaint(cancelButton);
+    // A default button writes in the text colour of the footer it sits in.
+    await expect(getComputedStyle(cancelButton).color).toBe(
+      getComputedStyle(cancelButton.parentElement ?? canvasElement).color,
+    );
     await expect(cancel.background).not.toBe(TRANSPARENT);
     await expect(cancel.borderWidth).toBe('0px');
 
