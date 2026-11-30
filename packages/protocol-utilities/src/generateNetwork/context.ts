@@ -50,9 +50,10 @@ export type NetworkDraft = {
   /** Stage metadata keyed by stage index. */
   stageMetadata: Record<string, unknown>;
   /**
-   * What each Sociogram's connect and highlight tasks wrote, keyed by stage
-   * id, so that an in-progress Sociogram can undo its own writes on the nodes
-   * it leaves unplaced without touching what other stages wrote.
+   * What each Sociogram's prompts wrote by connecting and highlighting nodes,
+   * keyed by stage id, so that an in-progress Sociogram can undo its own
+   * writes on the nodes it leaves unplaced without touching what other stages
+   * wrote.
    */
   sociogramWrites: Map<string, SociogramWrites>;
 };

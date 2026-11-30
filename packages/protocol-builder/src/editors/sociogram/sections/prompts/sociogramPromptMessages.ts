@@ -103,82 +103,62 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Shown in place of the sort-rules list while the prompt sorts by nothing in particular, saying what happens instead.',
   },
-  taskTitle: {
-    id: 'protocolBuilder.networkCanvas.taskTitle',
-    defaultMessage: 'Task',
+  tapActionTitle: {
+    id: 'protocolBuilder.networkCanvas.tapActionTitle',
+    defaultMessage: 'Tapping nodes',
     description:
-      "Heading of the group inside the sociogram prompt dialog that chooses what the participant does while this prompt is shown. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Heading of the group inside the sociogram prompt dialog that chooses what happens when the participant taps a node while this prompt is shown. Participants can always drag nodes to position them, whatever is chosen here. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskDescription: {
-    id: 'protocolBuilder.networkCanvas.taskDescription',
+  tapActionDescription: {
+    id: 'protocolBuilder.networkCanvas.tapActionDescription',
     defaultMessage:
-      'Choose what participants do on the canvas while this prompt is shown. Nodes can be moved only in a positioning task.',
+      'Participants can always drag nodes to position them. Tapping a node can also highlight it or connect it to another node.',
     description:
-      "Description of the task group in the sociogram prompt dialog. The canvas is the area on which the participant places nodes. A positioning task is the first of the three choices offered. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Description of the tapping-nodes group in the sociogram prompt dialog. To highlight a node is to mark it by setting a true-or-false attribute; to connect two nodes is to create an edge between them. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskLabel: {
-    id: 'protocolBuilder.networkCanvas.taskLabel',
-    defaultMessage: 'Task type',
+  tapActionLabel: {
+    id: 'protocolBuilder.networkCanvas.tapActionLabel',
+    defaultMessage: 'What tapping a node does',
     description:
-      "Label of the control that chooses one of the three tasks a sociogram prompt can set: positioning nodes, highlighting nodes, or connecting nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Label of the control that chooses what happens when the participant taps a node during a sociogram prompt: nothing, highlighting the node, or connecting it to another node. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskRequired: {
-    id: 'protocolBuilder.networkCanvas.taskRequired',
-    defaultMessage: 'Choose the task that this prompt sets.',
+  tapActionNoneLabel: {
+    id: 'protocolBuilder.networkCanvas.tapActionNoneLabel',
+    defaultMessage: 'Nothing',
     description:
-      "Refusal shown under the task control when the researcher saves a sociogram prompt without choosing a task. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Name of the choice in which tapping a node does nothing, so the participant only drags nodes to position them. The sentence under it is tapActionNoneDescription. It is the first option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskLayoutLabel: {
-    id: 'protocolBuilder.networkCanvas.taskLayoutLabel',
-    defaultMessage: 'Position nodes',
+  tapActionNoneDescription: {
+    id: 'protocolBuilder.networkCanvas.tapActionNoneDescription',
+    defaultMessage: 'Participants only position nodes.',
     description:
-      "Name of the sociogram task in which the participant places nodes on the canvas and moves them. The sentence under it is taskLayoutDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what the participant does when tapping a node does nothing: they only drag nodes to position them on the canvas. It is the sentence under the Nothing option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskLayoutDescription: {
-    id: 'protocolBuilder.networkCanvas.taskLayoutDescription',
-    defaultMessage:
-      'Participants drag nodes onto the canvas and move them. Positions are stored in the layout of this stage.',
-    description:
-      "Says what the participant does in the positioning task. A layout is a named set of node positions in the codebook; the stage chooses one. It is the sentence under the Position nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
-  },
-  taskHighlightLabel: {
-    id: 'protocolBuilder.networkCanvas.taskHighlightLabel',
+  tapActionHighlightLabel: {
+    id: 'protocolBuilder.networkCanvas.tapActionHighlightLabel',
     defaultMessage: 'Highlight nodes',
     description:
-      "Name of the sociogram task in which tapping a node turns a true-or-false attribute on and off. The sentence under it is taskHighlightDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Name of the choice in which tapping a node turns a true-or-false attribute on and off. The sentence under it is tapActionHighlightDescription. It is an option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskHighlightDescription: {
-    id: 'protocolBuilder.networkCanvas.taskHighlightDescription',
+  tapActionHighlightDescription: {
+    id: 'protocolBuilder.networkCanvas.tapActionHighlightDescription',
     defaultMessage:
       'Participants tap a node to set a Boolean attribute to true or false.',
     description:
-      "Says what the participant does in the highlighting task. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Highlight nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what tapping a node does when the prompt highlights nodes. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Highlight nodes option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskConnectLabel: {
-    id: 'protocolBuilder.networkCanvas.taskConnectLabel',
+  tapActionConnectLabel: {
+    id: 'protocolBuilder.networkCanvas.tapActionConnectLabel',
     defaultMessage: 'Connect nodes',
     description:
-      "Name of the sociogram task in which the participant taps two nodes to create an edge between them. The sentence under it is taskConnectDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Name of the choice in which the participant taps two nodes to create an edge between them. The sentence under it is tapActionConnectDescription. It is an option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskConnectDescription: {
-    id: 'protocolBuilder.networkCanvas.taskConnectDescription',
+  tapActionConnectDescription: {
+    id: 'protocolBuilder.networkCanvas.tapActionConnectDescription',
     defaultMessage:
       'Participants tap two nodes to create or remove an edge between them.',
     description:
-      "Says what the participant does in the connecting task. An edge is a connection between two nodes. It is the sentence under the Connect nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
-  },
-  firstUseTitle: {
-    id: 'protocolBuilder.networkCanvas.firstUseTitle',
-    defaultMessage: 'Nodes are not placed before this task',
-    description:
-      "Title of the warning in the prompts section of a sociogram stage. It is shown when this stage is the first in the interview to use its layout, and its first prompt is not a positioning task. It appears in Architect's stage editor, and the researcher reads it.",
-  },
-  firstUseDescription: {
-    id: 'protocolBuilder.networkCanvas.firstUseDescription',
-    defaultMessage:
-      'No earlier stage places nodes in this layout, and the first prompt of this stage is not a positioning task. Nodes that are not placed cannot be highlighted or connected. Make the first prompt a positioning task, or choose Automatic mode under Layout.',
-    description:
-      "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. A positioning task is the prompt task in which participants place nodes. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what tapping nodes does when the prompt connects nodes. An edge is a connection between two nodes. It is the sentence under the Connect nodes option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
   promptCreateEdgeLabel: {
     id: 'protocolBuilder.networkCanvas.promptCreateEdgeLabel',

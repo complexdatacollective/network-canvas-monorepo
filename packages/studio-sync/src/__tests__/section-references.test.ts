@@ -601,10 +601,9 @@ describe('deleting what the only entry of a required list names', () => {
     layout: LAYOUT,
     background: { concentricCircles: 4 },
     prompts: [
-      { id: crypto.randomUUID(), task: 'layout', text: { en: 'Place them' } },
+      { id: crypto.randomUUID(), text: { en: 'Place them' } },
       {
         id: crypto.randomUUID(),
-        task: 'highlight',
         text: { en: 'Who is close?' },
         highlight: [{ id: crypto.randomUUID(), type: PERSON, variable: CLOSE }],
       },

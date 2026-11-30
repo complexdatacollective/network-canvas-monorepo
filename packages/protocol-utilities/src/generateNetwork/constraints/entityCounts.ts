@@ -854,9 +854,8 @@ export function worstCaseEntityCounts(
       if (nodeTypes === undefined) continue;
       if (!createsEdges(config.sociogramEdgeProbability)) continue;
       for (const prompt of stage.prompts) {
-        if (prompt.task === 'connect') {
-          pairsWith(prompt.edges.create, nodeTypes, stageIndex);
-        }
+        const edgeType = prompt.edges?.create;
+        if (edgeType !== undefined) pairsWith(edgeType, nodeTypes, stageIndex);
       }
       continue;
     }

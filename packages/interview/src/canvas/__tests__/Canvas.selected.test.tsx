@@ -13,6 +13,7 @@ import {
 type ReceivedProps = {
   selected?: boolean;
   highlighted?: boolean;
+  dimmed?: boolean;
   disabled?: boolean;
   onSelect?: unknown;
   style?: React.CSSProperties;
@@ -120,9 +121,11 @@ describe('Canvas node toggle wiring', () => {
     ).toBe(false);
   });
 
-  it('disables only the nodes isNodeDisabled names', () => {
-    expect(renderCanvas({ isNodeDisabled: () => true })?.disabled).toBe(true);
-    expect(renderCanvas({ isNodeDisabled: () => false })?.disabled).toBe(false);
+  it('dims only the nodes isNodeDimmed names, without disabling them', () => {
+    const dimmed = renderCanvas({ isNodeDimmed: () => true });
+    expect(dimmed?.dimmed).toBe(true);
+    expect(dimmed?.disabled).toBe(false);
+    expect(renderCanvas({ isNodeDimmed: () => false })?.dimmed).toBe(false);
   });
 
   it('wires activation whenever the prompt has a toggle', () => {

@@ -205,13 +205,9 @@ function nodeWritesOnExisting(stage: Stage): ExistingNodeWrite[] {
   switch (stage.type) {
     case 'Sociogram':
       return stage.prompts.flatMap((prompt) =>
-        prompt.task === 'highlight'
-          ? prompt.highlight
-              .filter(
-                ({ type, variable }) => Boolean(type) && Boolean(variable),
-              )
-              .map(({ type, variable }) => ({ type, variable }))
-          : [],
+        (prompt.highlight ?? [])
+          .filter(({ type, variable }) => Boolean(type) && Boolean(variable))
+          .map(({ type, variable }) => ({ type, variable })),
       );
     case 'OrdinalBin':
     case 'CategoricalBin':

@@ -11,7 +11,6 @@
   "prompts": [
     {
       "id": "id-3",
-      "task": "layout",
       "text": {
         "en-US": "Place them"
       }
@@ -22,7 +21,6 @@
         "display": ["id-4"]
       },
       "id": "id-5",
-      "task": "connect",
       "text": {
         "en-US": "Who asks whom for advice?"
       }

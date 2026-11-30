@@ -25,8 +25,7 @@ const stageHasNoWork = (
     case 'Sociogram':
       return stage.prompts.some(
         (prompt) =>
-          prompt.task === 'connect' &&
-          prompt.edges.create === edgeType &&
+          prompt.edges?.create === edgeType &&
           hasNoPair(codebook, edgeType, nodeTypes),
       );
     case 'DyadCensus':
@@ -73,7 +72,7 @@ const stageHasNoWork = (
 
 /**
  * The stages that would be left with nothing to do if `codebook` held the
- * edge type `edgeType` as it does: a Sociogram connect task, a census prompt
+ * edge type `edgeType` as it does: a Sociogram prompt that creates edges, a census prompt
  * or a Network Composer edge entry whose edge type allows no pair among the
  * stage's node types, and a Family Pedigree whose edge type does not allow its
  * node type at both ends. In stage order.

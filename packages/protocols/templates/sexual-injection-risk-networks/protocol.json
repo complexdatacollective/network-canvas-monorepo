@@ -661,7 +661,6 @@
       "prompts": [
         {
           "id": "5174bbe3-136f-5969-93f6-f4e3a7499ad2",
-          "task": "connect",
           "text": {
             "en": "The people you mentioned are arranged for you automatically below. Please draw a line between any two who **know each other**, as far as you are aware. This helps us understand how the partners in your network are connected."
           },

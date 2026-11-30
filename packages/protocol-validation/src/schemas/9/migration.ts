@@ -646,17 +646,16 @@ const nodeSubjectsToTypeLists = (protocol: unknown) => {
 };
 
 /**
- * Each Sociogram prompt becomes one task. A prompt that created edges becomes
- * a connect task, keeping the edges it drew; else one that let participants
- * highlight becomes a highlight task with one entry for the stage's node
- * type; any other becomes a layout task. A highlight participants could not
- * change only coloured nodes, which schema 9 does not do, so it is removed.
- * Nothing is added: a stage whose prompts all connect or highlight has no
- * prompt where nodes are placed. The Sociogram's `allowRepositioning` and
- * `freeDraw`, which the interview ignored, are removed. Reads the schema 8
- * `subject.type`.
+ * Every schema 9 Sociogram prompt lets participants position nodes, so the
+ * schema 8 prompt's choice to forbid it has no equivalent. A prompt that
+ * created edges keeps `edges.create` and the edges it drew; else one that let
+ * participants highlight gets one highlight entry for the stage's node type;
+ * any other gets neither. A highlight participants could not change only
+ * coloured nodes, which schema 9 does not do, so it is removed. The
+ * Sociogram's `allowRepositioning` and `freeDraw`, which the interview
+ * ignored, are removed. Reads the schema 8 `subject.type`.
  */
-const sociogramPromptsToTasks = (protocol: unknown) => {
+const sociogramPromptInteractions = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
   if (!Array.isArray(stages)) return;
   for (const stage of stages) {
@@ -671,10 +670,7 @@ const sociogramPromptsToTasks = (protocol: unknown) => {
       if (!isRecord(prompt)) continue;
       const { highlight, edges } = prompt;
       delete prompt.highlight;
-      if (isRecord(edges) && typeof edges.create === 'string') {
-        prompt.task = 'connect';
-        continue;
-      }
+      if (isRecord(edges) && typeof edges.create === 'string') continue;
       if (isRecord(edges)) delete edges.create;
       if (
         isRecord(highlight) &&
@@ -682,7 +678,6 @@ const sociogramPromptsToTasks = (protocol: unknown) => {
         typeof highlight.variable === 'string' &&
         typeof nodeType === 'string'
       ) {
-        prompt.task = 'highlight';
         prompt.highlight = [
           {
             id: createProtocolObjectId(),
@@ -690,9 +685,7 @@ const sociogramPromptsToTasks = (protocol: unknown) => {
             variable: highlight.variable,
           },
         ];
-        continue;
       }
-      prompt.task = 'layout';
     }
   }
 };
@@ -1369,7 +1362,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   splitSociogramsByLayout(migrated);
   moveLayoutVariablesToLayouts(migrated);
   removeEgoAndEdgeLayoutVariables(migrated);
-  sociogramPromptsToTasks(migrated);
+  sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
   oneToManySortRulesGainNodeType(migrated);
   // After the legend labels are added and repaired.
@@ -1460,9 +1453,8 @@ const migrationV8toV9 = createMigration({
 - A Sociogram stage now places its nodes in one layout, which every prompt on the stage uses. A Sociogram whose prompts used different layout attributes is split into consecutive stages, one for each run of prompts that use the same layout attribute. Each new stage has the name and settings of the original, and skip logic that jumped to the original stage now jumps to the first of them.
 - Layouts are no longer attributes of a node type. Each layout attribute becomes a layout with the same name, which any stage that places nodes can use for nodes of every type. Positions already recorded are kept. Where several node types shared one layout attribute, it becomes one layout. Where the name of a layout would be the same as the name of another layout or of a node attribute, or would give an export column the same name as one of theirs, the name of the node type is added to it, followed by a number if that name is also taken.
 - Layout attributes of edge types and of the ego are removed, because only nodes can have positions and no stage could record one. Skip logic and filter rules that used these attributes are removed too.
-- Each prompt of a Sociogram stage is now one task: positioning nodes, highlighting nodes, or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. Participants can move nodes only during a positioning task. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.
-- A Sociogram stage whose prompts all connect or highlight nodes, and that does not lay nodes out automatically, now has no prompt where participants place nodes, so participants can highlight or connect only the nodes that already have a position. The other nodes stay in the drawer and cannot be used. Architect shows a warning on such a stage when no earlier stage uses its layout. Add a positioning prompt at the start of the stage if participants should place the nodes there.
-- A highlight on a Narrative preset can now show only a Boolean attribute, as a highlighting task on a Sociogram does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.
+- Participants can now place and move nodes during every prompt of a Sociogram stage, including a prompt that did not let them move nodes before. A prompt can also let participants highlight nodes or connect them, but not both. A prompt that let participants create edges or highlight nodes still lets them do so. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.
+- A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
   migrate: migrateDocument,
 });

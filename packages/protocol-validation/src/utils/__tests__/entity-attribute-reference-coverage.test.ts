@@ -51,7 +51,7 @@ const countTagged = (
 // roster's data source), and the roster's three data-source column fields
 // (cardOptions.additionalProperties[].variable,
 // sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]).
-// It counts the Sociogram highlight task's per-type entry `variable`
+// It counts the Sociogram prompt highlight's per-type entry `variable`
 // (`highlightAttributeSchema`, the boolean a tap writes for that node type).
 // The per-prompt Sociogram highlight it replaced is no longer counted: that
 // was one tag instance, the `variable` of `sociogramHighlightSchema`'s loose

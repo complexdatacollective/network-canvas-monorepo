@@ -14,8 +14,8 @@ type Protocol = ReturnType<typeof completeProtocol>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// The complete protocol, with each of its Sociogram's prompts a connect task
-// creating `knows` edges, so that every stage type that draws, creates or asks
+// The complete protocol, with each of its Sociogram's prompts creating
+// `knows` edges, so that every stage type that draws, creates or asks
 // about edges names an edge type.
 const baseProtocol = () => {
   const protocol = completeProtocol();
@@ -26,7 +26,6 @@ const baseProtocol = () => {
     if (!Array.isArray(prompts)) continue;
     for (const prompt of prompts) {
       if (!isRecord(prompt)) continue;
-      prompt.task = 'connect';
       prompt.edges = { create: 'knows' };
       delete prompt.highlight;
     }

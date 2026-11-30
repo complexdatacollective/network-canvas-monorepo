@@ -1252,7 +1252,6 @@
           "text": {
             "en": "Tap your **favourite** places."
           },
-          "task": "highlight",
           "highlight": [
             {
               "id": "b9a18a11-f512-563d-a51f-569b0003df41",
@@ -1357,7 +1356,6 @@
           "text": {
             "en": "Arrange your classmates."
           },
-          "task": "layout",
           "edges": {
             "display": [
               "0019a3dd-a3f9-5329-8011-285e565a09eb",

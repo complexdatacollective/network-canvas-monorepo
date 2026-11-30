@@ -25,7 +25,7 @@ type Stage = Json & {
   id: string;
   type: string;
   panels?: { dataSource: string }[];
-  prompts?: { text: LocalizedText }[];
+  prompts?: { text: LocalizedText; edges?: { create?: string } }[];
   filter?: { rules: { options: Json }[] };
   skipLogic?: {
     action: string;
@@ -2203,8 +2203,8 @@ describe('instrument attributes', () => {
     if (reordered.type !== 'Sociogram') throw new Error('m1 is not a map');
     expect(reordered.behaviours).toEqual({ automaticLayout: false });
     expect(
-      (reordered.prompts ?? []).map((p) => ('task' in p ? p.task : undefined)),
-    ).toEqual(['layout', 'connect']);
+      (reordered.prompts ?? []).map((p) => p.edges?.create !== undefined),
+    ).toEqual([false, true]);
 
     const placedFirst = await build(
       design({
@@ -2226,7 +2226,7 @@ describe('instrument attributes', () => {
         stages: [ng(), map('m1', [connectPrompt])],
       }),
     );
-    // nobody would be on the map for the connect prompt
+    // without a position prompt, the map is laid out automatically
     expect(stageById(connectOnly.stages, 'm1').behaviours).toEqual({
       automaticLayout: true,
     });

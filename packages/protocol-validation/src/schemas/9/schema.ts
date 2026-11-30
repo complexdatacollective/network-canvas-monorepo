@@ -1522,16 +1522,15 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       });
     }
 
-    // 3d. Sociogram highlight tasks: each entry is about one of the stage's
+    // 3d. Sociogram highlights: each entry is about one of the stage's
     // node types, and a prompt has at most one entry per type. The
     // attribute's existence and boolean type are checked through its
     // reference, against the entry's own type.
     if (stage.type === 'Sociogram') {
       const nodeTypes = getStageNodeTypes(stage);
       stage.prompts.forEach((prompt, promptIndex) => {
-        if (prompt.task !== 'highlight') return;
         const seen = new Set<string>();
-        prompt.highlight.forEach((entry, entryIndex) => {
+        prompt.highlight?.forEach((entry, entryIndex) => {
           const typeName = entityTypeName(
             protocol.codebook,
             'node',
@@ -1577,8 +1576,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         }
       });
       stage.prompts.forEach((prompt, promptIndex) => {
-        if (prompt.task !== 'connect') return;
-        const edgeType = prompt.edges.create;
+        const edgeType = prompt.edges?.create;
+        if (edgeType === undefined) return;
         if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
         if (edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)) {
           return;

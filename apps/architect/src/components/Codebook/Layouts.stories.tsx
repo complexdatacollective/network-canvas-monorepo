@@ -61,7 +61,6 @@ const protocol: CurrentProtocol = {
       prompts: [
         {
           id: testId('sociogram-prompt'),
-          task: 'layout',
           text: label('Place them'),
         },
       ],

@@ -43,6 +43,11 @@ type CanvasNodeProps = {
   selected?: boolean;
   linking?: boolean;
   highlighted?: boolean;
+  /**
+   * A dimmed node cannot be activated, but it can still be moved: activation
+   * is unwired, as when `onSelect` is omitted.
+   */
+  dimmed?: boolean;
   disabled?: boolean;
   allowRepositioning?: boolean;
   simulation?: {
@@ -66,6 +71,7 @@ export default function CanvasNode({
   selected = false,
   linking = false,
   highlighted = false,
+  dimmed = false,
   disabled = false,
   allowRepositioning = true,
   simulation = null,
@@ -134,7 +140,7 @@ export default function CanvasNode({
       highlighted={highlighted}
       disabled={disabled}
       size="sm"
-      onClick={onSelect ? handleClick : undefined}
+      onClick={onSelect && !dimmed ? handleClick : undefined}
       // Declaring drag handlers makes Node the drag's gesture owner — cursor,
       // pointer capture, data-node-dragging, and never-also-a-tap all follow.
       {...(canReposition ? dragHandlers : null)}
@@ -146,7 +152,12 @@ export default function CanvasNode({
       onPointerDown={stopPropagation}
       // While dragged, lift the node above overlapping drop targets
       // (the unplaced-node drawer sits at z-10).
-      className={cx('absolute outline-offset-8!', isDragging && 'z-20')}
+      className={cx(
+        'absolute outline-offset-8!',
+        dimmed && 'saturate-50',
+        isDragging && 'z-20',
+      )}
+      data-node-dimmed={dimmed || undefined}
       style={{
         left: `${position.x * 100}%`,
         top: `${position.y * 100}%`,

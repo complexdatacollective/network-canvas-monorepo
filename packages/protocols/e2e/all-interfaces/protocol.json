@@ -584,7 +584,6 @@
       "prompts": [
         {
           "id": "e47e83ec-1a8f-5330-a0e2-0e3360c2e4a6",
-          "task": "connect",
           "text": {
             "en-US": "Place the people who know each other close together"
           },
@@ -595,7 +594,6 @@
         },
         {
           "id": "c6915d43-dcfe-5f94-9a4c-fe9fbb8146b1",
-          "task": "highlight",
           "text": {
             "en-US": "Highlight the people you feel closest to"
           },

@@ -579,23 +579,16 @@ export const migrationNoteMessages = defineMessages({
   schema9SociogramTasks: {
     id: 'protocolValidation.migrationNotes.schema9.sociogramTasks',
     defaultMessage:
-      'Each prompt of a Sociogram stage is now one task: positioning nodes, highlighting nodes, or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. Participants can move nodes only during a positioning task. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.',
+      'Participants can now place and move nodes during every prompt of a Sociogram stage, including a prompt that did not let them move nodes before. A prompt can also let participants highlight nodes or connect them, but not both. A prompt that let participants create edges or highlight nodes still lets them do so. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.',
     description:
-      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A prompt is one instruction shown on the stage. A node is a person or thing shown as a circle on the canvas; an edge is a line connecting two nodes. To highlight a node is to mark it by tapping it. A prompt can be one of three kinds of task, which Architect names Position nodes, Highlight nodes and Connect nodes; a positioning task is one whose task is Position nodes.',
-  },
-  schema9SociogramWithoutPlacing: {
-    id: 'protocolValidation.migrationNotes.schema9.sociogramWithoutPlacing',
-    defaultMessage:
-      'A Sociogram stage whose prompts all connect or highlight nodes, and that does not lay nodes out automatically, now has no prompt where participants place nodes, so participants can highlight or connect only the nodes that already have a position. The other nodes stay in the drawer and cannot be used. Architect shows a warning on such a stage when no earlier stage uses its layout. Add a positioning prompt at the start of the stage if participants should place the nodes there.',
-    description:
-      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A prompt is one instruction shown on the stage. To place a node is to drag it onto the canvas, which gives it a position. Laying nodes out automatically is a Sociogram setting that positions nodes without the participant. A layout is the set of positions that nodes are placed at on a canvas. A positioning prompt is a prompt whose task is Position nodes, the name Architect gives that task. The drawer is the tray at the edge of the canvas that holds the nodes not yet placed.',
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A prompt is one instruction shown on the stage. A node is a person or thing shown as a circle on the canvas; an edge is a line connecting two nodes. To place a node is to drag it onto the canvas, which gives it a position. To highlight a node is to mark it by tapping it; to connect two nodes is to tap one and then the other, which creates an edge between them.',
   },
   schema9NarrativeBooleanHighlights: {
     id: 'protocolValidation.migrationNotes.schema9.narrativeBooleanHighlights',
     defaultMessage:
-      'A highlight on a Narrative preset can now show only a Boolean attribute, as a highlighting task on a Sociogram does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.',
+      'A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.',
     description:
-      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Narrative" and "Sociogram" are the names Architect gives the interfaces; use the same names Architect uses for them. A preset is one of the saved views of a Narrative stage. A highlight marks the nodes whose attribute is true, and has a label that participants read. A Boolean attribute is an attribute whose answer is true or false. A highlighting task is a Sociogram prompt whose task is Highlight nodes, the name Architect gives that task.',
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Narrative" and "Sociogram" are the names Architect gives the interfaces; use the same names Architect uses for them. A preset is one of the saved views of a Narrative stage. A highlight marks the nodes whose attribute is true, and has a label that participants read. A Boolean attribute is an attribute whose answer is true or false. A Sociogram prompt can let participants highlight nodes by tapping them, which marks the nodes whose attribute is true.',
   },
   schema9SingleLineText: {
     id: 'protocolValidation.migrationNotes.schema9.singleLineText',
@@ -745,7 +738,6 @@ const migrationNoteSets: Record<
       migrationNoteMessages.schema9LayoutsLeaveNodeTypes,
       migrationNoteMessages.schema9EgoAndEdgeLayouts,
       migrationNoteMessages.schema9SociogramTasks,
-      migrationNoteMessages.schema9SociogramWithoutPlacing,
       migrationNoteMessages.schema9NarrativeBooleanHighlights,
       migrationNoteMessages.schema9SingleLineText,
     ],

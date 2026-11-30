@@ -86,13 +86,12 @@ const rowLabelled = (canvasElement: HTMLElement, rowLabel: string) =>
   rowValue(within(canvasElement).getByText(rowLabel).closest('tr'));
 
 /**
- * A positioning task on a stage with several node types: each sort rule
- * names its node type, and the types are listed in the order they are handed
- * to participants.
+ * A prompt that only positions nodes, on a stage with several node types:
+ * each sort rule names its node type, and the types are listed in the order
+ * they are handed to participants.
  */
-export const LayoutTask: Story = {
+export const PositionOnly: Story = {
   args: {
-    task: 'layout',
     sortOrder: [
       { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
       { id: 's2', type: PLACE, property: VISITED, direction: 'desc' },
@@ -100,8 +99,8 @@ export const LayoutTask: Story = {
     nodeTypeOrder: [PLACE, PERSON],
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
-      'Position nodes',
+    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
+      'Nothing',
     );
     const rules = within(
       rowLabelled(canvasElement, 'Sort by property'),
@@ -120,18 +119,17 @@ export const LayoutTask: Story = {
   },
 };
 
-/** A highlighting task prints one row for each node type it marks. */
-export const HighlightTaskForEachNodeType: Story = {
+/** A highlight prompt prints one row for each node type it marks. */
+export const HighlightForEachNodeType: Story = {
   args: {
     text: { en: 'Who are you close to, and where have you been?' },
-    task: 'highlight',
     highlight: [
       { id: 'h1', type: PERSON, variable: CLOSE },
       { id: 'h2', type: PLACE, variable: VISITED },
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
+    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
       'Highlight nodes',
     );
     const rows = within(canvasElement)
@@ -143,15 +141,14 @@ export const HighlightTaskForEachNodeType: Story = {
   },
 };
 
-/** A connecting task names the edge type it creates. */
-export const ConnectTaskOnADirectedEdgeType: Story = {
+/** A prompt that connects nodes names the edge type it creates. */
+export const ConnectOnADirectedEdgeType: Story = {
   args: {
     text: { en: 'Who asks whom for advice?' },
-    task: 'connect',
     edges: { create: ADVICE },
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
+    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
       'Connect nodes',
     );
     await expect(

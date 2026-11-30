@@ -679,7 +679,6 @@
       "prompts": [
         {
           "id": "de2c09da-e341-5b02-b058-a029b659a3b8",
-          "task": "layout",
           "text": {
             "en": "Put the things that matter **most** to you in the middle."
           },
@@ -689,7 +688,6 @@
         },
         {
           "id": "d68ec0c3-0264-533d-9709-b59676488e28",
-          "task": "connect",
           "text": {
             "en": "Now tap two things to join them up if they **go together**."
           },
@@ -768,7 +766,6 @@
       "prompts": [
         {
           "id": "e2f9ef3e-a9ca-5dc1-84f5-95ab0c4a5d7d",
-          "task": "layout",
           "text": {
             "en": "Put the things that matter **most** to you in the middle."
           },
@@ -778,7 +775,6 @@
         },
         {
           "id": "ca59c43b-a6b5-54a6-bc61-6e53b00dda3b",
-          "task": "connect",
           "text": {
             "en": "Now tap two things to join them up if they **go together**."
           },

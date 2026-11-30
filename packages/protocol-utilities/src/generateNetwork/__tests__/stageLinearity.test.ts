@@ -134,13 +134,10 @@ describe('stage-linear node writes', () => {
       label: 'Highlight people',
       subject: { entity: 'node', types: ['person'] },
       layout: 'map',
-      // A highlight task writes only on placed nodes, so a layout task comes
-      // first.
       prompts: [
-        { id: 'place', task: 'layout', text: 'Place people' },
+        { id: 'place', text: 'Place people' },
         {
           id: 'highlight',
-          task: 'highlight',
           text: 'Highlight people',
           highlight: [{ id: 'entry', type: 'person', variable: 'highlighted' }],
         },

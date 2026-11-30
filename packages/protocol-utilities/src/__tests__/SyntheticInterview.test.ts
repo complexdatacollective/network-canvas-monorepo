@@ -535,7 +535,7 @@ describe('SyntheticInterview', () => {
   });
 
   describe('Sociogram', () => {
-    it('creates a layout, a connect and a highlight prompt', () => {
+    it('creates a positioning, a connect and a highlight prompt', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('Sociogram');
       stage.addPrompt({ text: 'Place people' });
@@ -545,21 +545,18 @@ describe('SyntheticInterview', () => {
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       const prompts = stageConfig.prompts as {
-        task: string;
         text: LocalizedString;
         edges?: { create: string; display: string[] };
         highlight?: { id: string; type: string; variable: string }[];
       }[];
-      expect(prompts.map(({ task }) => task)).toEqual([
-        'layout',
-        'connect',
-        'highlight',
-      ]);
+      for (const prompt of prompts) expect(prompt).not.toHaveProperty('task');
 
-      const [layout, connect, highlight] = prompts;
-      expect(layout?.text).toEqual({ 'en-US': 'Place people' });
-      expect(layout).not.toHaveProperty('edges');
-      expect(layout).not.toHaveProperty('highlight');
+      const [position, connect, highlight] = prompts;
+      expect(position?.text).toEqual({ 'en-US': 'Place people' });
+      expect(position).not.toHaveProperty('edges');
+      expect(position).not.toHaveProperty('highlight');
+      expect(connect).not.toHaveProperty('highlight');
+      expect(highlight).not.toHaveProperty('edges');
       const nodeVariableType = (variable: unknown) =>
         subjectVariableType(protocol.codebook.node, stageConfig, variable);
       expect(protocol.codebook.layouts?.[String(stageConfig.layout)]).toEqual({
@@ -573,6 +570,17 @@ describe('SyntheticInterview', () => {
         (stageConfig.subject as { types: string[] }).types[0],
       );
       expect(nodeVariableType(entry?.variable)).toBe('boolean');
+    });
+
+    it('refuses a prompt that both connects and highlights', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('Sociogram');
+      expect(() =>
+        stage.addPrompt({
+          edges: { create: true },
+          highlight: [{ variable: true }],
+        }),
+      ).toThrow('A Sociogram prompt can highlight nodes or connect them');
     });
 
     it('creates Sociogram with background options', () => {

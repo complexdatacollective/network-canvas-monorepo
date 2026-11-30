@@ -10,7 +10,6 @@ import {
 } from '../../../../../testing/attributePicker.ts';
 import { enIntl, readMessage } from '../../../../../testing/i18n.ts';
 import {
-  fixtureLayoutId,
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
@@ -21,6 +20,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../../testing/testId.ts';
+import { writeInto } from '../../../../__tests__/writeInto.ts';
 import { sociogramPromptMessages } from '../sociogramPromptMessages.ts';
 import {
   collectInAForm,
@@ -53,8 +53,8 @@ const sortPropertyOptions = (prompt: ReturnType<typeof within>): string[] =>
     .map((option) => option.value)
     .filter((value) => value !== '');
 
-/** Chooses the task that a prompt sets. */
-const chooseTask = async (
+/** Chooses what tapping a node does during a prompt. */
+const chooseTapAction = async (
   harness: ReturnType<typeof renderStageEditor>,
   prompt: ReturnType<typeof within>,
   name: RegExp,
@@ -89,7 +89,7 @@ const fixturePromptId = (): unknown => {
     : undefined;
 };
 
-describe('the tasks a sociogram sets', () => {
+describe('the prompts a sociogram sets', () => {
   it('lists what the stage already holds', async () => {
     const harness = renderStageEditor(openEditor());
 
@@ -104,30 +104,75 @@ describe('the tasks a sociogram sets', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers the three tasks', async () => {
+  it('offers three choices for what tapping a node does', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
     const options = within(
-      prompt.getByRole('listbox', { name: 'Task type' }),
+      prompt.getByRole('listbox', { name: 'What tapping a node does' }),
     ).getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
-      expect.stringContaining('Position nodes'),
+      expect.stringContaining('Nothing'),
       expect.stringContaining('Highlight nodes'),
       expect.stringContaining('Connect nodes'),
     ]);
-    // The fixture's first prompt is a connect task.
+    // The fixture's first prompt connects nodes.
     expect(
       prompt.getByRole('option', { name: /Connect nodes/ }),
     ).toHaveAttribute('aria-selected', 'true');
   });
 
-  it("switching task drops the other task's fields", async () => {
+  it('shows a saved prompt that only positions nodes as tapping doing nothing', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({
+        id: testId('sociogram-prompt-1'),
+        text: { 'en-US': 'Place the people you know' },
+      }),
+    );
+
+    const prompt = await openPrompt(harness);
+    expect(prompt.getByRole('option', { name: /Nothing/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('starts a new prompt with tapping doing nothing, and saves no choice', async () => {
     const harness = renderStageEditor(openEditor());
 
-    // The connect task becomes a highlight task: its created edge type goes.
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    const prompt = within(await screen.findByRole('dialog'));
+    expect(
+      await prompt.findByRole('option', { name: /Nothing/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await writeInto(
+      harness,
+      prompt.getByRole('textbox', { name: 'Prompt text' }),
+      'Place everyone you know',
+    );
+    await harness.user.click(prompt.getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const added = promptsOf((await harness.submit())?.stageDocument ?? {}).at(
+      -1,
+    );
+    expect(added).toEqual({
+      id: expect.any(String),
+      text: expect.anything(),
+    });
+  });
+
+  it('switching what tapping does drops the fields of the other choice', async () => {
+    const harness = renderStageEditor(openEditor());
+
+    // The prompt that connects nodes now highlights them: its created edge
+    // type goes.
     let prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Highlight nodes/);
+    await chooseTapAction(harness, prompt, /Highlight nodes/);
     await chooseAttributeById(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -135,9 +180,10 @@ describe('the tasks a sociogram sets', () => {
     );
     await saveDialog(harness, prompt);
 
-    // The highlight task becomes a layout task: its highlight entry goes.
+    // The prompt that highlights nodes now does nothing on a tap: its
+    // highlight entry goes.
     prompt = await openPrompt(harness, 1);
-    await chooseTask(harness, prompt, /Position nodes/);
+    await chooseTapAction(harness, prompt, /Nothing/);
     await saveDialog(harness, prompt);
 
     const [first, second] = promptsOf(
@@ -145,38 +191,37 @@ describe('the tasks a sociogram sets', () => {
     );
     expect(first).toEqual({
       id: fixturePromptId(),
-      task: 'highlight',
       text: { 'en-US': 'Place the people who know each other close together' },
       edges: { display: [KNOWS] },
       highlight: [
         { id: expect.any(String), type: PERSON, variable: HIGHLIGHTED },
       ],
     });
-    expect(second).toMatchObject({ task: 'layout' });
+    expect(second).not.toHaveProperty('tapAction');
     expect(second).not.toHaveProperty('highlight');
     expect(second?.edges).toEqual({ display: [KNOWS] });
   });
 
   it.each([
     [
-      'a connect task without a kind of connection',
+      'a prompt that connects nodes without a kind of connection',
       1,
       /Connect nodes/,
       sociogramPromptMessages.promptCreateEdgeRequired,
     ],
     [
-      'a highlight task without an attribute',
+      'a prompt that highlights nodes without an attribute',
       0,
       /Highlight nodes/,
       sociogramPromptMessages.promptHighlightRequired,
     ],
   ] as const)(
     'refuses %s and keeps the prompt it had',
-    async (_name, index, task, refusal) => {
+    async (_name, index, tapAction, refusal) => {
       const harness = renderStageEditor(openEditor());
 
       const prompt = await openPrompt(harness, index);
-      await chooseTask(harness, prompt, task);
+      await chooseTapAction(harness, prompt, tapAction);
       await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
 
       expect(
@@ -215,7 +260,7 @@ describe('the tasks a sociogram sets', () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness, 1);
-    await chooseTask(harness, prompt, /Connect nodes/);
+    await chooseTapAction(harness, prompt, /Connect nodes/);
     await harness.user.click(
       await prompt.findByRole('radio', { name: /family_edge/ }),
     );
@@ -231,7 +276,7 @@ describe('the tasks a sociogram sets', () => {
 });
 
 /**
- * Tapping a node in a highlight task WRITES the attribute it marks, without
+ * Tapping a node during a highlight prompt WRITES the attribute it marks, without
  * the codebook's validation rules running, so a prompt may not mark one that a
  * form collects.
  *
@@ -245,7 +290,7 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Highlight nodes/);
+    await chooseTapAction(harness, prompt, /Highlight nodes/);
     await chooseAttributeById(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -280,134 +325,6 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
 });
 
 /**
- * No stage before this one places nodes in its layout, so a first prompt that
- * is not a positioning task meets only unplaced nodes, which it cannot use.
- */
-describe('the warning about a first prompt that places no nodes', () => {
-  const FRESH_LAYOUT = testId('fresh-layout');
-  const WARNING_TITLE = enIntl.formatMessage(
-    sociogramPromptMessages.firstUseTitle,
-  );
-  const CONNECT_PROMPT = {
-    id: testId('sociogram-prompt-1'),
-    task: 'connect',
-    text: { 'en-US': 'Link the people who know each other' },
-    edges: { create: KNOWS, display: [KNOWS] },
-  };
-
-  it('first-use alert appears when the first prompt is not a layout task', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(CONNECT_PROMPT, {
-        layout: FRESH_LAYOUT,
-        behaviours: {},
-      }),
-    );
-
-    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
-    expect(harness.outline()).toHaveLength(3);
-  });
-
-  it('no first-use alert when automatic layout is on', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(CONNECT_PROMPT, {
-        layout: FRESH_LAYOUT,
-        behaviours: { automaticLayout: true },
-      }),
-    );
-
-    await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(
-      screen.getByText('Link the people who know each other'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
-  });
-
-  it('no first-use alert when the first prompt is a layout task', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(
-        { ...CONNECT_PROMPT, task: 'layout', edges: { display: [KNOWS] } },
-        { layout: FRESH_LAYOUT, behaviours: {} },
-      ),
-    );
-
-    await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
-  });
-
-  it('no first-use alert when an earlier stage places nodes in the layout', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(CONNECT_PROMPT, {
-        layout: fixtureLayoutId('layout'),
-        behaviours: {},
-      }),
-    );
-
-    await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(
-      screen.getByText('Link the people who know each other'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
-  });
-
-  it('warns as soon as a saved stage is given a layout no earlier stage uses', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(CONNECT_PROMPT, {
-        layout: fixtureLayoutId('layout'),
-        behaviours: {},
-      }),
-    );
-    await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
-
-    await inventAttribute(
-      harness.user,
-      await waitFor(() => attributeField('Layout attribute')),
-      'unused_canvas',
-    );
-
-    // Judged on the unsaved layout, not on the one the stage was saved with.
-    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
-  });
-
-  it('judges a new stage at the position it is being created at', async () => {
-    renderStageEditor({
-      create: {
-        type: 'Sociogram',
-        position: 0,
-        fields: {
-          subject: { entity: 'node', types: [PERSON] },
-          background: { concentricCircles: 4 },
-          behaviours: {},
-          layout: fixtureLayoutId('layout'),
-          prompts: [CONNECT_PROMPT],
-        },
-      },
-      sections: sociogramSections,
-    });
-
-    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
-  });
-
-  it('warns as soon as the first prompt is changed to a connect task', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(
-        { ...CONNECT_PROMPT, task: 'layout', edges: { display: [KNOWS] } },
-        { layout: FRESH_LAYOUT, behaviours: {} },
-      ),
-    );
-
-    const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Connect nodes/);
-    await harness.user.click(
-      await prompt.findByRole('radio', { name: /knows/ }),
-    );
-    await saveDialog(harness, prompt);
-
-    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
-  });
-});
-
-/**
  * A prompt naming an edge type this protocol does not define.
  *
  * A collaborator deleted the type, or the stage was authored against a
@@ -423,7 +340,6 @@ describe('a connection type this protocol does not define', () => {
 
   const DISPLAYING_A_LOST_TYPE = {
     id: testId('sociogram-prompt-1'),
-    task: 'layout',
     text: { 'en-US': 'Place the people who know each other close together' },
     edges: { display: [KNOWS, LOST_EDGE] },
   };
@@ -546,7 +462,6 @@ describe('a connection type this protocol does not define', () => {
 describe('a prompt that draws a connection it does not show', () => {
   const COLLECTS_WITHOUT_SHOWING = {
     id: testId('sociogram-prompt-1'),
-    task: 'connect',
     text: { 'en-US': 'Place the people who know each other close together' },
     edges: { create: KNOWS, display: [] },
   };
@@ -610,17 +525,16 @@ describe('a prompt that draws a connection it does not show', () => {
 });
 
 /**
- * A layout or highlight task's edges setting only displays edges, and the
- * schema refuses one that displays none. A connect task that creates edges
- * without showing any keeps its empty display, so changing its task must not
- * carry that empty display over.
+ * The edges setting of a prompt that does not connect nodes only displays
+ * edges, and the schema refuses one that displays none. A prompt that
+ * creates edges without showing any keeps its empty display, so changing what
+ * tapping does must not carry that empty display over.
  */
-describe('a connect task that shows no connection, changed to another task', () => {
+describe('a prompt that connects nodes without showing the connection, changed to do nothing on a tap', () => {
   it('saves the prompt without an edges setting', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('sociogram-prompt-1'),
-        task: 'connect',
         text: {
           'en-US': 'Place the people who know each other close together',
         },
@@ -629,11 +543,11 @@ describe('a connect task that shows no connection, changed to another task', () 
     );
 
     const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Position nodes/);
+    await chooseTapAction(harness, prompt, /Nothing/);
     await saveDialog(harness, prompt);
 
     const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
-    expect(first).toMatchObject({ task: 'layout' });
+    expect(first).not.toHaveProperty('tapAction');
     expect(first).not.toHaveProperty('edges');
   });
 });
@@ -644,19 +558,18 @@ describe('a prompt opened and cancelled untouched', () => {
   const FRIEND = testTypeId('friend');
 
   const promptSetting = (
-    task: Record<string, unknown>,
+    shape: Record<string, unknown>,
   ): Record<string, unknown> => ({
     id: testId('sociogram-prompt-1'),
     text: 'Place the people who know each other close together',
-    ...task,
+    ...shape,
   });
 
   it.each([
-    ['a positioning task', { task: 'layout' }],
+    ['a prompt that only positions nodes', {}],
     [
-      'a highlight task',
+      'a prompt that highlights nodes',
       {
-        task: 'highlight',
         highlight: [
           {
             id: testId('highlight-entry'),
@@ -667,11 +580,11 @@ describe('a prompt opened and cancelled untouched', () => {
       },
     ],
     [
-      'a connect task',
-      { task: 'connect', edges: { create: FRIEND, display: [FRIEND] } },
+      'a prompt that connects nodes',
+      { edges: { create: FRIEND, display: [FRIEND] } },
     ],
-  ])('closes without asking, for %s', async (_name, task) => {
-    const harness = renderStageEditor(sociogramHolding(promptSetting(task)));
+  ])('closes without asking, for %s', async (_name, shape) => {
+    const harness = renderStageEditor(sociogramHolding(promptSetting(shape)));
 
     const prompt = await openPrompt(harness);
     await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
@@ -685,12 +598,10 @@ describe('a prompt opened and cancelled untouched', () => {
   // The guard that the cases above expect silence from does speak: without
   // this, a Cancel that never consulted it would pass them all.
   it('asks once the researcher has changed something', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(promptSetting({ task: 'layout' })),
-    );
+    const harness = renderStageEditor(sociogramHolding(promptSetting({})));
 
     const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Connect nodes/);
+    await chooseTapAction(harness, prompt, /Connect nodes/);
     await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByText(DISCARD_TITLE)).toBeInTheDocument();
@@ -762,7 +673,7 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Highlight nodes/);
+    await chooseTapAction(harness, prompt, /Highlight nodes/);
     await inventAttribute(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -817,7 +728,6 @@ describe('a connections list with nothing in it', () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('sociogram-prompt-1'),
-        task: 'layout',
         text: {
           'en-US': 'Place the people who know each other close together',
         },
@@ -859,7 +769,6 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
   const NICKNAME = testVariableId('nickname');
   const SORTED_PROMPT = {
     id: testId('sociogram-prompt-1'),
-    task: 'layout',
     text: { 'en-US': 'Place the people who know each other close together' },
     sortOrder: [
       {
@@ -1006,7 +915,6 @@ describe('a sociogram that shows several node types', () => {
 
   const HIGHLIGHT_PROMPT = {
     id: testId('several-highlight'),
-    task: 'highlight',
     text: { 'en-US': 'Tap the people you trust' },
     highlight: [
       { id: testId('highlight-person'), type: PERSON, variable: HIGHLIGHTED },
@@ -1015,7 +923,6 @@ describe('a sociogram that shows several node types', () => {
 
   const SORTED_PROMPT = {
     id: testId('several-sorted'),
-    task: 'layout',
     text: { 'en-US': 'Place everyone' },
     sortOrder: [
       {
@@ -1142,11 +1049,11 @@ describe('a sociogram that shows several node types', () => {
     expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(prompt);
   });
 
-  it('refuses a highlight task that marks no node type', async () => {
+  it('refuses a highlight prompt that marks no node type', async () => {
     const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
 
     const prompt = await openPrompt(harness);
-    await chooseTask(harness, prompt, /Highlight nodes/u);
+    await chooseTapAction(harness, prompt, /Highlight nodes/u);
     // Each type's picker is optional on its own.
     await promptAttributeField('Boolean attribute for family member');
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
@@ -1263,7 +1170,6 @@ describe('a sociogram that shows several node types', () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('connect'),
-        task: 'connect',
         text: { 'en-US': 'Who knows whom?' },
         edges: { create: KNOWS, display: [KNOWS] },
       }),
@@ -1291,7 +1197,6 @@ describe('a sociogram that shows several node types', () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('connect'),
-        task: 'connect',
         text: { 'en-US': 'Who knows whom?' },
         edges: { create: FAMILY_EDGE, display: [FAMILY_EDGE] },
       }),

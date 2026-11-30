@@ -52,7 +52,7 @@ describe('the exclusive-variant containers of a stage document', () => {
    *   analog scale's `parameters` carry its localized end labels, and every
    *   other control's are an open record.
    *
-   * A sociogram prompt is a choice of task too, but it lives at `prompts.*`,
+   * A categorical bin's prompt is a choice too, but it lives at `prompts.*`,
    * the one path the stage types disagree about (below).
    */
   it('is every choice between object shapes the stage schemas declare', () => {
@@ -214,7 +214,8 @@ describe('the jointly constrained containers of a stage document', () => {
    *
    * - `prompts.*` is the one this exists for. A sociogram prompt's `edges`
    *   says which edges to draw and which the participant may create, and an
-   *   `edges` setting neither has no effect, so the schema refuses it. It is
+   *   `edges` setting neither has no effect, so the schema refuses it; nor
+   *   may a prompt both create edges and highlight nodes. It is
    *   also the path `AMBIGUOUS_VARIANT_CONTAINERS` reports, and this is the
    *   only rule that reaches a categorical bin's prompt.
    * - `behaviours` is the name generators': a node-count window whose
@@ -251,31 +252,31 @@ describe('the jointly constrained containers of a stage document', () => {
    * What the rule is FOR, said by the schema: a prompt row assembled out of
    * two edits each side was entitled to make, which neither of them held.
    */
-  it('refuses a sociogram prompt assembled from two tasks', () => {
+  it('refuses a sociogram prompt assembled to both highlight and connect nodes', () => {
     const prompt = (fields: Record<string, unknown>) => ({
       id: testId('p1'),
       text: localized('Who do you know?'),
       ...fields,
     });
 
-    // A layout task given the edge type a collaborator's connect task creates.
+    const highlight = [
+      { id: testId('highlight'), type: 'person', variable: 'close' },
+    ];
+    // A highlighting prompt given the edge type a collaborator's prompt creates.
     expect(
       schemaRefusesContainer(
         ['prompts', '*'],
-        prompt({ task: 'layout', edges: { create: 'knows' } }),
+        prompt({ highlight, edges: { create: 'knows' } }),
       ),
     ).toBe(true);
     // Each side's own prompt, which is what makes the one above an invention.
     expect(
-      schemaRefusesContainer(
-        ['prompts', '*'],
-        prompt({ task: 'layout', edges: { display: ['knows'] } }),
-      ),
+      schemaRefusesContainer(['prompts', '*'], prompt({ highlight })),
     ).toBe(false);
     expect(
       schemaRefusesContainer(
         ['prompts', '*'],
-        prompt({ task: 'connect', edges: { create: 'knows' } }),
+        prompt({ edges: { create: 'knows' } }),
       ),
     ).toBe(false);
   });

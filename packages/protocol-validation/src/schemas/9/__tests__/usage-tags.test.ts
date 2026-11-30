@@ -148,7 +148,7 @@ describe('attribute-writer usage tags', () => {
     expect(kind?.usage).toBe('unvalidatedAttribute');
   });
 
-  // A Sociogram highlight task is how the participant sets the attribute, so
+  // A Sociogram prompt's highlight is how the participant sets the attribute, so
   // each of its entries writes the variable it names.
   it('tags a Sociogram highlight entry variable as written', () => {
     const protocol = {
@@ -164,7 +164,6 @@ describe('attribute-writer usage tags', () => {
           prompts: [
             {
               id: 'p1',
-              task: 'highlight',
               text: localized('Tap them'),
               highlight: [{ id: 'h1', type: 'person', variable: 'strength' }],
             },

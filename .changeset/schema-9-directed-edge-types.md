@@ -24,13 +24,15 @@ layouts, and stages that show several node types.
   Census accept several node types; other stages accept one. A Network
   Composer has no subject, and lists the node types that participants can add
   in `nodes` entries.
-- Each Sociogram prompt has one task (`layout`, `highlight` or `connect`).
-  Highlight attributes and sort rules name their node type, and a new
+- Every Sociogram prompt lets participants position nodes, and can also let
+  them highlight nodes (`highlight`) or connect them (`edges.create`), but
+  not both. Highlight attributes and sort rules name their node type, and a new
   `nodeTypeOrder` sets the order of node types. A One-to-Many Dyad Census
   prompt on a directed type can set `focalRole: 'target'`.
 - Migration from schema 8 turns subjects into one-element lists, layout
-  variables into layouts, Sociogram prompts into tasks (splitting a Sociogram
-  whose prompts used different layout variables into consecutive stages), and
+  variables into layouts, a Sociogram prompt's edge creation or highlighting
+  into `edges.create` or `highlight` (splitting a Sociogram whose prompts used
+  different layout variables into consecutive stages), and
   a Network Composer's node type into its first node entry. Edge types stay
   undirected with no allowed connections. A layout whose name, or whose
   `_x`/`_y` export columns, would clash with another layout or a node

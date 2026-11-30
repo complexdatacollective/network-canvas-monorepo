@@ -1006,7 +1006,6 @@
       "prompts": [
         {
           "id": "a0a18e74-99cb-4491-b0ef-9ae5654ed1c8",
-          "task": "layout",
           "text": {
             "en": "Drag each person onto the circles. Place the people you **rely on most** closest to the centre."
           }

@@ -229,10 +229,10 @@ test('shows two node types the protocol already has', async ({
   });
 });
 
-// On a stage that shows two node types, a highlight task has one Boolean
+// On a stage that shows two node types, a highlight prompt has one Boolean
 // attribute picker for each type, and the saved prompt has one highlight
 // entry per type, each naming its own type's attribute.
-test('saves a highlight task with an attribute for each node type', async ({
+test('saves a highlight prompt with an attribute for each node type', async ({
   architectPage,
   seed,
 }) => {
@@ -251,7 +251,7 @@ test('saves a highlight task with an attribute for each node type', async ({
   await addSociogramPrompt(editor, { text: 'Place them' });
   await addSociogramPrompt(editor, {
     text: 'Who stands out?',
-    task: {
+    tapAction: {
       kind: 'highlight',
       variableNames: ['highlighted', 'hasConditionX'],
     },
@@ -264,8 +264,8 @@ test('saves a highlight task with an attribute for each node type', async ({
   );
   if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
   const highlightPrompt = stage.prompts[1];
-  if (highlightPrompt?.task !== 'highlight') {
-    throw new Error('the second prompt is not a highlight task');
+  if (highlightPrompt?.highlight === undefined) {
+    throw new Error('the second prompt does not highlight nodes');
   }
   expect(
     highlightPrompt.highlight.map(({ type, variable }) => ({ type, variable })),
@@ -284,13 +284,13 @@ test('saves a highlight task with an attribute for each node type', async ({
   );
 });
 
-// A connect task on the fixture's directed edge type (`asks_for_advice`,
-// allowed from person to person and from person to family member) saves the
-// type it creates, and the type is displayed too. The "Created edge type"
+// A prompt that connects nodes with the fixture's directed edge type
+// (`asks_for_advice`, allowed from person to person and from person to family
+// member) saves the type it creates, and the type is displayed too. The "Created edge type"
 // control offers only the types whose allowed connections permit a pair of
 // the stage's node types, so `lives_with` (family member to family member
 // only) is not offered on a stage that shows people.
-test('saves a connect task on a directed edge type', async ({
+test('saves a prompt that connects nodes with a directed edge type', async ({
   architectPage,
   seed,
 }) => {
@@ -307,7 +307,7 @@ test('saves a connect task on a directed edge type', async ({
   await addSociogramPrompt(editor, { text: 'Place them' });
   await addSociogramPrompt(editor, {
     text: 'Who asks whom for advice?',
-    task: {
+    tapAction: {
       kind: 'connect',
       edgeName: 'asks_for_advice',
       offeredEdgeNames: ['family_edge', 'knows', 'asks_for_advice'],
@@ -321,8 +321,8 @@ test('saves a connect task on a directed edge type', async ({
   );
   if (stage.type !== 'Sociogram') throw new Error('expected a Sociogram');
   const connectPrompt = stage.prompts[1];
-  if (connectPrompt?.task !== 'connect') {
-    throw new Error('the second prompt is not a connect task');
+  if (connectPrompt?.edges?.create === undefined) {
+    throw new Error('the second prompt does not connect nodes');
   }
   expect(connectPrompt.edges).toEqual({ create: advice, display: [advice] });
   expect(await stageSnapshotJson(stage)).toMatchSnapshot(

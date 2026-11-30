@@ -1,4 +1,3 @@
-import { getStageLayoutUses } from '@codaco/protocol-validation';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -93,24 +92,18 @@ export function handleSociogram(
   draft: NetworkDraft,
   stage: StageOfType<'Sociogram'>,
 ): void {
-  // Nodes are placed only on a stage that lays them out: a layout task or the
-  // automatic layout. Otherwise the stage shows the positions an earlier
-  // stage gave them.
-  const laysOutNodes = getStageLayoutUses(stage).some(
-    ({ access }) => access === 'sets',
-  );
-  if (laysOutNodes) {
-    for (const type of getStageNodeTypes(stage) ?? []) {
-      writeLayoutPositions(
-        ctx,
-        getStageFilteredNodes(ctx, draft, stage, type),
-        stage.layout,
-      );
-    }
+  // Every prompt lets participants position nodes, and the automatic layout
+  // positions them too, so every Sociogram places its nodes in its layout.
+  for (const type of getStageNodeTypes(stage) ?? []) {
+    writeLayoutPositions(
+      ctx,
+      getStageFilteredNodes(ctx, draft, stage, type),
+      stage.layout,
+    );
   }
 
-  // Outside a layout task only placed nodes can be tapped, so a connect or
-  // highlight task acts on the nodes that have a position in the layout.
+  // Only placed nodes can be tapped, so highlighting and connecting act on
+  // the nodes that have a position in the layout.
   const isPlaced = (node: NcNode) =>
     node[entityAttributesProperty][stage.layout] != null;
 
@@ -124,11 +117,12 @@ export function handleSociogram(
   draft.sociogramWrites.set(stage.id, writes);
 
   for (const prompt of stage.prompts) {
-    if (prompt.task === 'connect') {
+    const createdEdgeType = prompt.edges?.create;
+    if (createdEdgeType !== undefined) {
       const { created } = createEdgesForPairs(
         ctx,
         subjectNodes,
-        prompt.edges.create,
+        createdEdgeType,
         ctx.valueGen.randomFloat(
           ctx.config.sociogramEdgeProbability.min,
           ctx.config.sociogramEdgeProbability.max,
@@ -141,12 +135,10 @@ export function handleSociogram(
       draft.edges.push(...createdEdges);
       writes.edges.push(...createdEdges);
     }
-    if (prompt.task !== 'highlight') continue;
-
     // Tapping a node toggles the attribute its type's highlight entry names,
     // so the synthetic walk settles each entry's attribute on the nodes of
     // that entry's type.
-    for (const entry of prompt.highlight) {
+    for (const entry of prompt.highlight ?? []) {
       const nodes = getStageFilteredNodes(ctx, draft, stage, entry.type).filter(
         isPlaced,
       );

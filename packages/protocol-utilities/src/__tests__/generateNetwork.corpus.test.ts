@@ -142,9 +142,9 @@ type CorpusShape = {
   /** How many prompts of the census name the edge type, each reusing the last's edges. */
   censusPrompts: number;
   /**
-   * Who joins the people: the censuses, or a Sociogram connect task whose edge
-   * type is directed, which joins each ordered pair and so builds both edges
-   * of a reciprocal pair.
+   * Who joins the people: the censuses, or a Sociogram connect prompt whose
+   * edge type is directed, which joins each ordered pair and so builds both
+   * edges of a reciprocal pair.
    */
   pairing: 'census' | 'directedSociogram';
   /**
@@ -704,7 +704,7 @@ function pairCount(nodeCount: number): number {
  * type, and one per ordered pair for a directed one, because each direction of
  * a pair is its own edge. A census asks about each ordered pair of a directed
  * type on its own, and the Sociogram's automatic layout places everyone, so
- * its connect task reaches every ordered pair. Only the pairs the endpoint rules
+ * its connect prompt reaches every ordered pair. Only the pairs the endpoint rules
  * allow count: a rule from people to places allows one direction of a directed
  * pair, and either order of an undirected one.
  */
@@ -901,7 +901,6 @@ function stagesFor(shape: CorpusShape): Stage[] {
       prompts: [
         {
           id: 's1',
-          task: 'connect',
           text: 'Who links to whom?',
           edges: { create: 'link' },
         },

@@ -118,7 +118,6 @@ const sociogram = {
     {
       id: testId('socio-p1'),
       text: { en: 'Place the people' },
-      task: 'layout',
       edges: { display: [KNOWS] },
     },
   ],

@@ -1216,7 +1216,6 @@
       "prompts": [
         {
           "id": "c471379a-3b92-50dd-9f89-67fc1889c5c5",
-          "task": "connect",
           "text": {
             "en": "Connect any of these people who **know one another**."
           },
@@ -1227,7 +1226,6 @@
         },
         {
           "id": "6ceeaaea-65ec-519b-aa57-f430a8dbbdc4",
-          "task": "highlight",
           "text": {
             "en": "Who do you **share health or genetic information** with?"
           },
@@ -1244,7 +1242,6 @@
         },
         {
           "id": "0f9b0974-cdb5-524b-aef5-8b56f4952927",
-          "task": "highlight",
           "text": {
             "en": "Who gives you **practical help** — a lift to an appointment, a meal, looking after the children?"
           },
@@ -1261,7 +1258,6 @@
         },
         {
           "id": "3449d339-d70e-5e52-bf28-4d438bf52ad0",
-          "task": "highlight",
           "text": {
             "en": "Who do you **share your feelings** with about all of this?"
           },
@@ -1278,7 +1274,6 @@
         },
         {
           "id": "3b2ae83b-faa8-53a1-95e9-341b1802e91f",
-          "task": "highlight",
           "text": {
             "en": "Who do you share a **spiritual or religious connection** with?"
           },
@@ -1330,7 +1325,6 @@
       "prompts": [
         {
           "id": "ba904edc-da2e-5212-b0a0-99adbb51f6e8",
-          "task": "highlight",
           "text": {
             "en": "Who in your family **looks for information** about this condition — reads about it, asks questions, or keeps track of what is known?"
           },
@@ -1347,7 +1341,6 @@
         },
         {
           "id": "612421c7-70a1-5bc0-804f-a1b73074d4ea",
-          "task": "highlight",
           "text": {
             "en": "Who in your family **helps people talk** about it and passes news on?"
           },
@@ -1364,7 +1357,6 @@
         },
         {
           "id": "7a07dd97-d91d-5b11-bd10-7b0f708999f9",
-          "task": "highlight",
           "text": {
             "en": "Who in your family finds it **hard to talk** about it, or would rather not know?"
           },

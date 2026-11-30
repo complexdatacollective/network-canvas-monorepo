@@ -333,7 +333,6 @@ describe('worstCaseEntityCounts', () => {
       prompts: [
         {
           id: 'p1',
-          task: 'connect',
           text: 'Who knows who?',
           edges: { create: 'knows' },
         },
@@ -363,7 +362,6 @@ describe('worstCaseEntityCounts', () => {
       prompts: [
         {
           id: testId('prompt-sociogram'),
-          task: 'connect',
           text: en('Who knows who?'),
           edges: { create: 'knows' },
         },

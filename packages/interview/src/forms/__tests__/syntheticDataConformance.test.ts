@@ -1049,17 +1049,15 @@ const stages = [
     // at some seeds (weakness 1 in the review), which leaves `unique` on an
     // edge variable with no peer to collide with.
     prompts: [
-      { id: 'p3-place', text: { en: 'Place people' }, task: 'layout' },
+      { id: 'p3-place', text: { en: 'Place people' } },
       {
         id: 'p3',
         text: { en: 'Connect people' },
-        task: 'connect',
         edges: { create: FRIEND },
       },
       {
         id: 'p3b',
         text: { en: 'Connect people again' },
-        task: 'connect',
         edges: { create: FRIEND },
       },
     ],
@@ -2180,7 +2178,6 @@ const ruledStages = [
       {
         id: 'rs1',
         text: { en: 'Who visits where?' },
-        task: 'connect',
         edges: { create: VISITS },
       },
     ],

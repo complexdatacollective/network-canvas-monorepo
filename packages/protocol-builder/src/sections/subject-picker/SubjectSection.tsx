@@ -444,8 +444,8 @@ export default function SubjectSection({
     [discardsConfiguration, intl],
   );
   // Refused when a prompt could no longer do its task without the type:
-  // pruning would leave a highlight task marking nothing, or a connect task
-  // whose edge type joins none of the types left.
+  // pruning would leave a highlight prompt marking nothing, or a prompt that
+  // connects nodes with an edge type that joins none of the types left.
   const protocolContext = useProtocolContext();
   const refuseRemoval = useCallback(
     (typeId: string, remaining: readonly string[]) => {

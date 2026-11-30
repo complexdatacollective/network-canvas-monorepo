@@ -615,23 +615,25 @@ export const UnplaceNodes: Story = {
   },
 };
 
-const buildTasks = (task: 'layout' | 'highlight' | 'connect') => () => {
+type TapAction = 'none' | 'highlight' | 'connect';
+
+const buildTapAction = (tapAction: TapAction) => () => {
   const { si, layoutVar, highlightVar, et } = createSociogramInterview(15);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('Sociogram', {
     layout: layoutVar.id,
     initialNodes: { count: 5 },
   });
-  if (task === 'layout') {
+  if (tapAction === 'none') {
     stage.addPrompt({ text: 'Place the people you know.' });
   }
-  if (task === 'highlight') {
+  if (tapAction === 'highlight') {
     stage.addPrompt({
       text: 'Tap your close friends.',
       highlight: [{ variable: highlightVar.id }],
     });
   }
-  if (task === 'connect') {
+  if (tapAction === 'connect') {
     stage.addPrompt({
       text: 'Link people who know each other.',
       edges: { create: et.id, display: [et.id] },
@@ -668,38 +670,48 @@ const sociogramParts = async (canvasElement: HTMLElement) =>
     return { placed, unplaced };
   });
 
-const buildLayoutTask = buildTasks('layout');
-const buildHighlightTask = buildTasks('highlight');
-const buildConnectTask = buildTasks('connect');
+// Every prompt lets people be placed and moved: those in the drawer can be
+// dragged onto the canvas, and placed people can be dragged or moved with the
+// arrow keys.
+async function expectPositioning(canvasElement: HTMLElement) {
+  const { placed, unplaced } = await sociogramParts(canvasElement);
+  for (const node of unplaced) await expect(node).toBeEnabled();
+  for (const node of placed) {
+    await expect(node).toBeEnabled();
+    await expect(node.style.cursor).toBe('grab');
+  }
+  const [first] = placed;
+  const left = first!.style.left;
+  first!.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  await waitFor(() => expect(first!.style.left).not.toBe(left));
+  return { placed, unplaced };
+}
 
-// In a layout task people in the drawer can be dragged onto the canvas, and
-// placed people can be moved.
-export const LayoutTask: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildLayoutTask} />,
+const buildPositionOnly = buildTapAction('none');
+const buildHighlightPrompt = buildTapAction('highlight');
+const buildConnectPrompt = buildTapAction('connect');
+
+// A prompt that only positions people: tapping a person does nothing.
+export const PositionOnly: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildPositionOnly} />,
   play: async ({ canvasElement }) => {
-    const { placed, unplaced } = await sociogramParts(canvasElement);
-    for (const node of unplaced) await expect(node).toBeEnabled();
-    for (const node of placed) {
-      await expect(node).toBeEnabled();
-      await expect(node.style.cursor).toBe('grab');
-    }
+    const { placed } = await expectPositioning(canvasElement);
     const [first] = placed;
-    const left = first!.style.left;
-    first!.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await waitFor(() => expect(first!.style.left).not.toBe(left));
+    await expect(first).not.toHaveAttribute('aria-pressed');
+    await userEvent.click(first!);
+    await expect(first).not.toHaveAttribute('data-node-highlighted');
+    await expect(first).not.toHaveAttribute('data-node-linking');
   },
 };
 
-// In a highlight task a tap toggles the highlight. Nobody can be moved, and
-// people still in the drawer are dimmed.
-export const HighlightTask: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildHighlightTask} />,
+// A highlight prompt: people can still be positioned, and a tap toggles the
+// highlight.
+export const HighlightPrompt: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildHighlightPrompt} />,
   play: async ({ canvasElement }) => {
-    const { placed, unplaced } = await sociogramParts(canvasElement);
-    for (const node of unplaced) await expect(node).toBeDisabled();
+    const { placed } = await expectPositioning(canvasElement);
     const [first] = placed;
-    await expect(first!.style.cursor).not.toBe('grab');
     await expect(first).not.toHaveAttribute('data-node-highlighted');
     await userEvent.click(first!);
     await waitFor(() =>
@@ -712,15 +724,13 @@ export const HighlightTask: Story = {
   },
 };
 
-// In a connect task tapping two people links them. Nobody can be moved, and
-// people still in the drawer are dimmed.
-export const ConnectTask: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildConnectTask} />,
+// A connect prompt: people can still be positioned, and tapping two people
+// links them.
+export const ConnectPrompt: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildConnectPrompt} />,
   play: async ({ canvasElement }) => {
-    const { placed, unplaced } = await sociogramParts(canvasElement);
-    for (const node of unplaced) await expect(node).toBeDisabled();
+    const { placed } = await expectPositioning(canvasElement);
     const [first, second] = placed;
-    await expect(first!.style.cursor).not.toBe('grab');
     await expect(canvasElement.querySelectorAll('[data-edge-id]').length).toBe(
       0,
     );
@@ -929,17 +939,26 @@ const buildDirected = (reciprocal: boolean) => () => {
 const buildDirectedConnect = buildDirected(false);
 const buildReciprocalEdges = buildDirected(true);
 
-// A directed connect task: tapping Alex then Blake adds Alex to Blake, tapping
-// Blake then Alex adds the opposite edge, drawn on the same line with an
-// arrowhead at each end, and tapping Alex then Blake again removes the first.
-// The library can be a target but never a source, so it starts disabled.
+// A directed connect prompt: tapping Alex then Blake adds Alex to Blake,
+// tapping Blake then Alex adds the opposite edge, drawn on the same line with
+// an arrowhead at each end, and tapping Alex then Blake again removes the
+// first. The library can be a target but never a source, so it starts dimmed:
+// tapping it does nothing, but it can still be moved.
 export const DirectedConnect: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildDirectedConnect} />,
   play: async ({ canvasElement }) => {
     const alex = await canvasButton(canvasElement, 'Alex');
     const blake = await canvasButton(canvasElement, 'Blake');
     const library = await canvasButton(canvasElement, 'Library');
-    await expect(library).toBeDisabled();
+    await expect(library).toHaveAttribute('data-node-dimmed', 'true');
+    await expect(library).toBeEnabled();
+    await expect(library.style.cursor).toBe('grab');
+    await userEvent.click(library);
+    await expect(library).not.toHaveAttribute('data-node-linking');
+    const libraryLeft = library.style.left;
+    library.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(library.style.left).not.toBe(libraryLeft));
 
     await tapPair(alex, blake);
     await waitFor(() => {
@@ -960,7 +979,9 @@ export const DirectedConnect: Story = {
     });
 
     await userEvent.click(alex);
-    await waitFor(() => expect(library).toBeEnabled());
+    await waitFor(() =>
+      expect(library).not.toHaveAttribute('data-node-dimmed'),
+    );
   },
 };
 

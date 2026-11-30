@@ -497,7 +497,7 @@ We will add a prompt for the stage that reads, "Please position the people you h
 
 <AppOnly app="current">
 
-Set the prompt's **Task** to **Position nodes**, so that the participant can drag the nodes onto the canvas.
+The participant can drag nodes onto the canvas on every prompt. Leave the prompt's **Tapping nodes** setting at **Nothing**, so that this prompt only asks the participant to position the nodes.
 
 The stage stores the X/Y coordinates of the nodes in a [layout](/en/design-protocols/key-concepts/codebook#layouts), which you choose in the **Layout** section of the stage editor. Every prompt on the stage uses the same layout, so the nodes stay where the participant put them from one prompt to the next. Later stages that use the same layout show the nodes in the same positions. In this example, type "sociogram_layout" in the layout picker to create a new layout for this stage.
 
@@ -534,7 +534,7 @@ in its <AppOnly app="current">layout</AppOnly><AppOnly app="classic">layout vari
 
 <AppOnly app="current">
 
-In the **Layout** section, type "quadrant_layout" in the layout picker to create a new layout for this stage, so that the positions from the first Sociogram are not replaced. We add a prompt with the text "Please position the people you have named in the boxes according to which group you feel they most belong to." and set its **Task** to **Position nodes**. We save the stage and move on to the next.
+In the **Layout** section, type "quadrant_layout" in the layout picker to create a new layout for this stage, so that the positions from the first Sociogram are not replaced. We add a prompt with the text "Please position the people you have named in the boxes according to which group you feel they most belong to." and leave its **Tapping nodes** setting at **Nothing**. We save the stage and move on to the next.
 
 </AppOnly>
 
@@ -550,7 +550,7 @@ We will create another Sociogram stage to experiment with creating edges. For th
 
 <AppOnly app="current">
 
-In the **Layout** section, we choose the "sociogram_layout" layout that we already created, so the nodes appear where the participant placed them on the first Sociogram. We create our first prompt, "Please connect any two people who might spend time together without you being there", and set its **Task** to **Connect nodes**.
+In the **Layout** section, we choose the "sociogram_layout" layout that we already created, so the nodes appear where the participant placed them on the first Sociogram. We create our first prompt, "Please connect any two people who might spend time together without you being there", and choose **Connect nodes** in its **Tapping nodes** setting.
 
 </AppOnly>
 
@@ -637,7 +637,7 @@ To do this, select "Know" and "Conflict" under "Display edges of the following t
 
 <AppOnly app="current">
 
-To make the prompt toggle an attribute, set its **Task** to **Highlight nodes**, and then create (or select) a boolean variable to be assigned in the box that appears below. If the stage showed several node types, you would choose a variable for each type.
+To make the prompt toggle an attribute, choose **Highlight nodes** in its **Tapping nodes** setting, and then create (or select) a boolean variable to be assigned in the box that appears below. If the stage showed several node types, you would choose a variable for each type.
 
 </AppOnly>
 

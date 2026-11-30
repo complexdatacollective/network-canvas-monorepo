@@ -63,16 +63,14 @@ const composerEdgeLabels = (stage: unknown) => {
   }
 };
 
-// A schema 8 Sociogram prompt had no task: a connect task created edges, a
-// highlight task let participants highlight its one entry's attribute, and a
-// layout task did neither.
-const sociogramPromptTasks = (stage: unknown) => {
+// A schema 8 Sociogram prompt let participants highlight one attribute,
+// named by the highlight setting instead of by a list of entries.
+const sociogramPromptHighlights = (stage: unknown) => {
   if (!isRecord(stage) || stage.type !== 'Sociogram') return;
   if (!Array.isArray(stage.prompts)) return;
   for (const prompt of stage.prompts) {
     if (!isRecord(prompt)) continue;
-    const { task, highlight } = prompt;
-    delete prompt.task;
+    const { highlight } = prompt;
     // A schema 8 Sociogram sorted its one node type, so its rules named none
     // and it had no node type order.
     delete prompt.nodeTypeOrder;
@@ -81,8 +79,8 @@ const sociogramPromptTasks = (stage: unknown) => {
         if (isRecord(rule)) delete rule.type;
       }
     }
-    if (task !== 'highlight') continue;
-    const [entry] = Array.isArray(highlight) ? highlight : [];
+    if (!Array.isArray(highlight)) continue;
+    const [entry] = highlight;
     prompt.highlight = {
       allowHighlighting: true,
       variable: isRecord(entry) ? entry.variable : undefined,
@@ -245,8 +243,8 @@ const informationItems = (
  * names its one node type as `subject.type`, each layout is a node attribute
 of type `layout` named by the stages that use it (a Sociogram that used
 several layouts stays split), an Anonymisation
- * explanation's heading is a title of its own, a Sociogram prompt has no
- * task (a highlight task allows highlighting its one entry's attribute) and
+ * explanation's heading is a title of its own, a Sociogram prompt's
+ * highlight setting names one attribute instead of a list of entries and
  * its sort rules name no node type, an Information page is a title
  * and a list of items, and the language
  * chooser and language settings, which schema 8 did not have, are gone.
@@ -302,7 +300,7 @@ export const asSchema8Protocol = (
   }
   for (const stage of document.stages) {
     composerNodeEntry(stage);
-    sociogramPromptTasks(stage);
+    sociogramPromptHighlights(stage);
     oneToManySortRules(stage);
     layoutVariables(stage, document.codebook);
     legendIds(stage);

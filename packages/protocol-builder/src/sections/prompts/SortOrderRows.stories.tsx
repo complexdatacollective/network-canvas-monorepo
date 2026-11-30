@@ -32,7 +32,6 @@ const meta = {
         prompts: [
           {
             id: testId('typed-sort-prompt'),
-            task: 'layout',
             text: { 'en-US': 'Place everyone.' },
             sortOrder: [
               {

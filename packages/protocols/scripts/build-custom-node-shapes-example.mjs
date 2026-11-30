@@ -156,13 +156,11 @@ function sociogram({ name, type, edge, label }) {
     prompts: [
       {
         id: objectId(`${name}/place`),
-        task: 'layout',
         text: en('Put the things that matter **most** to you in the middle.'),
         edges: { display: [edge] },
       },
       {
         id: objectId(`${name}/prompt`),
-        task: 'connect',
         text: en('Now tap two things to join them up if they **go together**.'),
         edges: { create: edge, display: [edge] },
       },

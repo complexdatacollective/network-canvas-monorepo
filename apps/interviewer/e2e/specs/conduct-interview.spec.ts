@@ -432,7 +432,7 @@ test.describe('conducting an interview', () => {
     // Both alters are now placed; the drawer reports zero unplaced.
     await expect(page.getByText(/^0 unplaced$/)).toBeVisible();
 
-    // Edges are created on the stage's second prompt, a connect task.
+    // Edges are created on the stage's second prompt, which connects nodes.
     await interviewNav.nextPrompt('Link people who know each other.');
 
     await expect.poll(() => getEdgeCount(page)).toBe(0);

@@ -361,10 +361,9 @@ describe('generateNetwork', () => {
       subject: { entity: 'node', types: ['node-type-1'] },
       layout: 'var-layout',
       prompts: [
-        { id: 'prompt-place', task: 'layout', text: 'Place people' },
+        { id: 'prompt-place', text: 'Place people' },
         {
           id: 'prompt-highlight',
-          task: 'highlight',
           text: 'Who supports you?',
           highlight: [
             { id: 'entry', type: 'node-type-1', variable: 'highlighted' },
@@ -387,7 +386,7 @@ describe('generateNetwork', () => {
     }
   });
 
-  it("highlight tasks write only their entry's variable", () => {
+  it("highlight prompts write only their entry's variable", () => {
     const codebook = makeCodebook({
       node: {
         'node-type-1': {
@@ -422,10 +421,9 @@ describe('generateNetwork', () => {
       subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
       layout: 'var-layout',
       prompts: [
-        { id: 'prompt-place', task: 'layout', text: 'Place everyone' },
+        { id: 'prompt-place', text: 'Place everyone' },
         {
           id: 'prompt-highlight',
-          task: 'highlight',
           text: 'Tap who you trust and where you have been',
           highlight: [
             { id: 'entry-1', type: 'node-type-1', variable: 'trusted' },
@@ -918,9 +916,7 @@ describe('generateNetwork', () => {
           type: 'Sociogram',
           subject: { entity: 'node', types: ['node-type-1'] },
           layout: 'var-layout',
-          prompts: [
-            { id: 'prompt-soc', task: 'layout', text: en('Place people') },
-          ],
+          prompts: [{ id: 'prompt-soc', text: en('Place people') }],
         } as Stage,
       ];
 
@@ -1429,7 +1425,6 @@ describe('generateNetwork', () => {
           prompts: [
             {
               id: 'prompt-soc',
-              task: 'connect',
               text: 'Connect people',
               edges: { create: 'edge-type-1' },
             },
@@ -1816,9 +1811,7 @@ describe('generateNetwork layouts', () => {
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
-        prompts: [
-          { id: 'prompt-soc', task: 'layout', text: en('Place everyone') },
-        ],
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
       } as Stage,
     ];
 
@@ -1854,9 +1847,7 @@ describe('generateNetwork layouts', () => {
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
-        prompts: [
-          { id: 'prompt-soc', task: 'layout', text: en('Place everyone') },
-        ],
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
       } as Stage,
     ];
 
@@ -1905,9 +1896,7 @@ describe('generateNetwork layouts', () => {
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
-        prompts: [
-          { id: 'prompt-soc', task: 'layout', text: en('Place everyone') },
-        ],
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
       } as Stage,
     ];
 
@@ -1983,20 +1972,17 @@ describe('Sociogram placement', () => {
       prompts: [{ id: `${id}-prompt`, text: en('Add people') }],
       behaviours: { minNodes: count, maxNodes: count },
     });
-  const layoutPrompt = (id: string) => ({
+  const positionPrompt = (id: string) => ({
     id,
-    task: 'layout',
     text: en('Place people'),
   });
   const connectPrompt = (id: string) => ({
     id,
-    task: 'connect',
     text: en('Link people'),
     edges: { create: 'edge-type-1' },
   });
   const highlightPrompt = (id: string) => ({
     id,
-    task: 'highlight',
     text: en('Tap people you are close to'),
     highlight: [
       { id: `${id}-entry`, type: 'node-type-1', variable: 'var-close' },
@@ -2042,15 +2028,14 @@ describe('Sociogram placement', () => {
   const uidsOf = (nodes: NcNode[]) =>
     new Set(nodes.map((node) => node[entityPrimaryKeyProperty]));
 
-  it('a connect-only Sociogram laid out by hand places nobody and connects nobody', () => {
+  it('a connect-only Sociogram laid out by hand places everyone and connects them', () => {
     const network = generate([
       generator('people', 4),
       sociogram('links', [connectPrompt('link')]),
     ]);
 
-    expect(network.nodes).toHaveLength(4);
-    expect(network.nodes.filter(isPlaced)).toEqual([]);
-    expect(network.edges).toEqual([]);
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
   });
 
   it('a connect-only Sociogram with automatic layout places everyone and connects them', () => {
@@ -2063,47 +2048,26 @@ describe('Sociogram placement', () => {
     expect(network.edges).toHaveLength(6);
   });
 
-  it('connect and highlight tasks act only on the nodes an earlier stage placed', () => {
-    const stagesWith = (prompts: Record<string, unknown>[]) => [
+  it('prompts that connect and highlight also place the nodes no earlier stage placed', () => {
+    const network = generate([
       generator('first', 2),
-      sociogram('place', [layoutPrompt('place-prompt')]),
+      sociogram('place', [positionPrompt('place-prompt')]),
       generator('second', 2),
-      sociogram('links', prompts),
-    ];
-    const network = generate(
-      stagesWith([connectPrompt('link'), highlightPrompt('close')]),
-    );
-    // The same interview without the highlight task: every draw before it is
-    // the same, so the unplaced nodes carry the values they were created with.
-    const withoutHighlight = generate(stagesWith([connectPrompt('link')]));
+      sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
+    ]);
 
-    const placed = uidsOf(network.nodes.filter(isPlaced));
-    expect(placed.size).toBe(2);
-    expect(network.edges).toHaveLength(1);
-    for (const edge of network.edges) {
-      expect(placed.has(edge.from)).toBe(true);
-      expect(placed.has(edge.to)).toBe(true);
-    }
-    // Node ids are not seeded, so the unplaced nodes are compared in order.
-    const closeOf = (nodes: NcNode[]) =>
-      nodes
-        .filter((node) => !isPlaced(node))
-        .map((node) => node[entityAttributesProperty]['var-close']);
-    const created = closeOf(withoutHighlight.nodes);
-    // At this seed an unplaced node was created not close, so a highlight
-    // written on it would show.
-    expect(created).toContain(false);
-    expect(closeOf(network.nodes)).toEqual(created);
-    for (const node of network.nodes.filter(isPlaced)) {
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+    for (const node of network.nodes) {
       expect(node[entityAttributesProperty]['var-close']).toBe(true);
     }
   });
 
-  it('an in-progress Sociogram that only connects and highlights keeps every earlier position', () => {
+  it('an in-progress Sociogram that connects and highlights after an earlier stage placed everyone keeps every position', () => {
     const network = generate(
       [
         generator('people', 4),
-        sociogram('place', [layoutPrompt('place-prompt')]),
+        sociogram('place', [positionPrompt('place-prompt')]),
         sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
       ],
       2,
@@ -2113,29 +2077,19 @@ describe('Sociogram placement', () => {
     expect(network.edges).toHaveLength(6);
   });
 
-  it('an in-progress Sociogram that places nodes leaves no edge or highlight of its own on a node it left unplaced', () => {
+  it('an in-progress Sociogram that connects and highlights leaves no edge or highlight of its own on a node it left unplaced', () => {
     const network = generate(
       [
         generator('people', 4),
-        sociogram('links', [
-          layoutPrompt('place-prompt'),
-          connectPrompt('link'),
-          highlightPrompt('close'),
-        ]),
+        sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
       ],
       1,
     );
 
-    // The same interview without the highlight task: the unplaced nodes keep
+    // The same interview without the highlight prompt: the unplaced nodes keep
     // the values they were created with.
     const withoutHighlight = generate(
-      [
-        generator('people', 4),
-        sociogram('links', [
-          layoutPrompt('place-prompt'),
-          connectPrompt('link'),
-        ]),
-      ],
+      [generator('people', 4), sociogram('links', [connectPrompt('link')])],
       1,
     );
 
@@ -2172,7 +2126,10 @@ describe('Sociogram placement', () => {
           },
         ],
       }),
-      sociogram('links', [layoutPrompt('place-prompt'), connectPrompt('link')]),
+      sociogram('links', [
+        positionPrompt('place-prompt'),
+        connectPrompt('link'),
+      ]),
     ];
     // The Sociogram connects nobody, so every edge is the census's.
     const { network, stageMetadata } = run(stages, 2, { min: 0, max: 0 });
@@ -2212,13 +2169,13 @@ describe('Sociogram placement', () => {
         generator('others', 2),
         sociogram(
           'first',
-          [layoutPrompt('first-place'), highlightPrompt('first-close')],
+          [positionPrompt('first-place'), highlightPrompt('first-close')],
           undefined,
           'layout-a',
         ),
         sociogram(
           'second',
-          [layoutPrompt('second-place'), highlightPrompt('second-close')],
+          [positionPrompt('second-place'), highlightPrompt('second-close')],
           undefined,
           'layout-b',
         ),
@@ -2238,7 +2195,7 @@ describe('Sociogram placement', () => {
         generator('people', 4),
         sociogram(
           'links',
-          [layoutPrompt('place-prompt'), connectPrompt('link')],
+          [positionPrompt('place-prompt'), connectPrompt('link')],
           {
             automaticLayout: true,
           },
@@ -2255,8 +2212,8 @@ describe('Sociogram placement', () => {
     const network = generate(
       [
         generator('people', 4),
-        sociogram('first', [layoutPrompt('first-prompt')]),
-        sociogram('again', [layoutPrompt('again-prompt')]),
+        sociogram('first', [positionPrompt('first-prompt')]),
+        sociogram('again', [positionPrompt('again-prompt')]),
       ],
       2,
     );
@@ -2306,7 +2263,6 @@ describe('a Sociogram showing several node types', () => {
     prompts: [
       {
         id: testId('prompt-soc'),
-        task: 'connect',
         text: en('Who goes where?'),
         edges: { create: 'edge-type-1' },
       },

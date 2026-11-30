@@ -453,9 +453,7 @@ describe('stage filters on a Sociogram showing two node types', () => {
           layout: LAYOUT,
           background: { concentricCircles: 3 },
           filter: { join: 'AND', rules: [rule] },
-          prompts: [
-            { id: testId('place'), task: 'layout', text: { en: 'Place' } },
-          ],
+          prompts: [{ id: testId('place'), text: { en: 'Place' } }],
         },
       ] satisfies CurrentProtocol['stages'],
     };

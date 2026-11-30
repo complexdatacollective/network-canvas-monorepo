@@ -2914,7 +2914,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
       ],
     });
 
-  it('maps create to connect, allowHighlighting to highlight and the rest to layout', () => {
+  it('keeps create, turns allowHighlighting into a highlight entry and gives the rest neither', () => {
     const migrated = migrateReadable(
       withSociogramPrompts(
         [
@@ -2940,21 +2940,21 @@ describe('Migrating layouts from schema 8 to 9', () => {
 
     const [map] = sociogramsOf(migrated);
     expect(map?.behaviours).toEqual({ automaticLayout: false });
-    expect(map?.prompts.map(({ task }) => task)).toEqual([
-      'layout',
-      'connect',
-      'highlight',
-      'layout',
-      'connect',
-    ]);
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('task');
+    }
+    expect(map?.prompts[0]).not.toHaveProperty('highlight');
+    expect(map?.prompts[0]).not.toHaveProperty('edges');
+    expect(map?.prompts[1]).not.toHaveProperty('highlight');
     expect(map?.prompts[1]).toMatchObject({
       edges: { create: 'knows', display: ['knows'] },
     });
-    const highlight = map?.prompts[2];
-    expect(highlight?.task === 'highlight' && highlight.highlight).toEqual([
+    expect(map?.prompts[2]?.highlight).toEqual([
       { id: expect.stringMatching(UUID), type: 'person', variable: 'close' },
     ]);
     expect(map?.prompts[3]).toMatchObject({ edges: { display: ['knows'] } });
+    expect(map?.prompts[3]?.edges).not.toHaveProperty('create');
+    expect(map?.prompts[3]).not.toHaveProperty('highlight');
     // A display-only highlight on a prompt that creates edges is dropped.
     expect(map?.prompts[4]).toMatchObject({ edges: { create: 'knows' } });
     expect(map?.prompts[4]).not.toHaveProperty('highlight');
@@ -2970,18 +2970,20 @@ describe('Migrating layouts from schema 8 to 9', () => {
 
     const [map] = sociogramsOf(migrated);
     expect(map?.prompts).toHaveLength(1);
-    expect(map?.prompts[0]?.task).toBe('layout');
     expect(map?.prompts[0]).not.toHaveProperty('highlight');
+    expect(map?.prompts[0]).not.toHaveProperty('edges');
   });
 
-  it('adds no layout task', () => {
+  it('adds no prompt', () => {
     const migrated = migrateReadable(
       withSociogramPrompts([{ edges: { create: 'knows' } }]),
       9,
     );
 
     const [map] = sociogramsOf(migrated);
-    expect(map?.prompts.map(({ task }) => task)).toEqual(['connect']);
+    expect(map?.prompts).toEqual([
+      expect.objectContaining({ edges: { create: 'knows' } }),
+    ]);
   });
 
   it("Sociogram sort rules gain the stage's node type and no nodeTypeOrder", () => {
@@ -3088,7 +3090,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
     }
   });
 
-  it('a rule naming a layout variable stays valid when the migrated Sociogram has no layout task', () => {
+  it('a rule naming a layout variable stays valid when the migrated Sociogram only connects nodes', () => {
     const migrated = migrateReadable(
       withSociogramPrompts([{ edges: { create: 'knows' } }], {}, [
         nameGenerator('later', 'person', {

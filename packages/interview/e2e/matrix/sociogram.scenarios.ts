@@ -13,7 +13,11 @@ import {
 
 import { expect } from '../fixtures/matrix-test.js';
 import { expectResponsiveCanvasBackgroundImage } from '../helpers/canvas-background-image.js';
-import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
+import type {
+  InterfaceScenarios,
+  ScenarioContext,
+  ScenarioDefinition,
+} from './types.js';
 
 const BACKGROUND_IMAGE_FIXTURE = path.resolve(
   import.meta.dirname,
@@ -431,7 +435,7 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'manual-drag-place-and-reposition',
-    covers: ['layout', 'prompts[].task'],
+    covers: ['layout', 'positions-on-every-prompt'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -449,7 +453,7 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
         [nameVar.id]: 'Bea',
         [layoutVar.id]: null,
       });
-      stage.addPrompt({ task: 'layout' });
+      stage.addPrompt();
       return synth;
     },
     run: async ({ page, protocol, interview }) => {
@@ -470,7 +474,7 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
       expect(bea!.x).toBeCloseTo(0.7, 1);
       expect(bea!.y).toBeCloseTo(0.3, 1);
 
-      // In a layout task dragging an already-placed node repositions it.
+      // Dragging an already-placed node repositions it.
       const canvas = page.locator('[data-zone-id="sociogram-canvas"]');
       const ashNode = sociogramNode(page, 'Ash');
       const drawer = page.getByLabel('Drawer', { exact: true });
@@ -785,7 +789,7 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'automatic-layout-node-drag',
-    covers: ['behaviours.automaticLayout', 'prompts[].task'],
+    covers: ['behaviours.automaticLayout', 'positions-on-every-prompt'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -806,12 +810,10 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
         });
       });
       stage.addPrompt({
-        task: 'layout',
         text: 'Move people where you like.',
         edges: { display: [friendshipType.id] },
       });
       stage.addPrompt({
-        task: 'connect',
         text: 'Link people who know each other.',
         edges: { create: friendshipType.id, display: [friendshipType.id] },
       });
@@ -842,15 +844,14 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
         nodeAttribute(state, nameVarId, 'Ash', layoutVarId),
       );
       expect(after).not.toBeNull();
-      // In a layout task the dragged position is persisted
-      // (handleNodeDragEnd) even though the simulation owns positions — Ash
-      // moved from its settled grid cell.
+      // The dragged position is persisted (handleNodeDragEnd) even though
+      // the simulation owns positions — Ash moved from its settled grid cell.
       expect(
         Math.abs(after!.x - before!.x) + Math.abs(after!.y - before!.y),
       ).toBeGreaterThan(0.05);
 
-      // In the connect task nobody can be moved: a drag leaves Ash exactly
-      // where it was before the drag, the mirror of the layout task above.
+      // A prompt that connects nodes still lets them be moved: a drag moves
+      // Ash again.
       await interview.nextButton.click();
       await expect(
         page.getByText('Link people who know each other.'),
@@ -871,7 +872,7 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
       expect(
         Math.abs(afterConnect!.x - beforeConnectDrag!.x) +
           Math.abs(afterConnect!.y - beforeConnectDrag!.y),
-      ).toBeLessThan(0.001);
+      ).toBeGreaterThan(0.05);
     },
   };
 }
@@ -883,11 +884,7 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
   let workTypeId = '';
   return {
     id: 'edges-full-matrix',
-    covers: [
-      'prompts[].task',
-      'prompts[].edges.create',
-      'prompts[].edges.display',
-    ],
+    covers: ['prompts[].edges.create', 'prompts[].edges.display'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -915,23 +912,20 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
 
       // prompt0: create + display the same type.
       stage.addPrompt({
-        task: 'connect',
         text: 'Connect friends.',
         edges: {
           create: friendshipType.id,
           display: [friendshipType.id],
         },
       });
-      // prompt1: a layout task that displays both existing edge types.
+      // prompt1: a prompt that only displays both existing edge types.
       stage.addPrompt({
-        task: 'layout',
         text: 'Review all relationships.',
         edges: { display: [friendshipType.id, workType.id] },
       });
       // prompt2: create work edges with an explicitly EMPTY display — proves
       // edges.create is not auto-added to edges.display at runtime.
       stage.addPrompt({
-        task: 'connect',
         text: 'Connect colleagues.',
         edges: { create: workType.id, display: [] },
       });
@@ -1021,11 +1015,7 @@ function buildHighlightToggle(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'highlight-toggle',
-    covers: [
-      'prompts[].task',
-      'prompts[].highlight[].type',
-      'prompts[].highlight[].variable',
-    ],
+    covers: ['prompts[].highlight[].type', 'prompts[].highlight[].variable'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -1050,7 +1040,6 @@ function buildHighlightToggle(): ScenarioDefinition {
         [closeFriendVar.id]: false,
       });
       stage.addPrompt({
-        task: 'highlight',
         text: 'Mark your close friends.',
         highlight: [{ type: personType.id, variable: closeFriendVar.id }],
       });
@@ -1080,7 +1069,7 @@ function buildHighlightToggle(): ScenarioDefinition {
         false,
       );
 
-      // A highlight task creates no edges, so linking never engages.
+      // A highlight prompt creates no edges, so linking never engages.
       await expect(stage.sociogram.getNode('Ash')).not.toHaveAttribute(
         'data-node-linking',
       );
@@ -1091,14 +1080,17 @@ function buildHighlightToggle(): ScenarioDefinition {
   };
 }
 
-// --- the three tasks ------------------------------------------------------
+// --- what tapping does ----------------------------------------------------
+
+/** What tapping a node does on a prompt. */
+type TapAction = 'nothing' | 'highlight' | 'connect';
 
 /**
  * Ash and Bea placed, Cy still in the drawer; Ash is marked as a close friend.
- * The stage has one prompt of the given task.
+ * The stage has one prompt, on which tapping does `tapAction`.
  */
-function buildTaskStage(
-  task: 'layout' | 'highlight' | 'connect',
+function buildTapStage(
+  tapAction: TapAction,
   ids: { nameVarId: string; layoutVarId: string; closeFriendVarId: string },
 ): SyntheticInterview {
   const synth = new SyntheticInterview();
@@ -1130,19 +1122,17 @@ function buildTaskStage(
     [layoutVar.id]: null,
     [closeFriendVar.id]: false,
   });
-  if (task === 'layout') {
-    stage.addPrompt({ task: 'layout', text: 'Place everyone.' });
+  if (tapAction === 'nothing') {
+    stage.addPrompt({ text: 'Place everyone.' });
   }
-  if (task === 'highlight') {
+  if (tapAction === 'highlight') {
     stage.addPrompt({
-      task: 'highlight',
       text: 'Mark your close friends.',
       highlight: [{ variable: closeFriendVar.id }],
     });
   }
-  if (task === 'connect') {
+  if (tapAction === 'connect') {
     stage.addPrompt({
-      task: 'connect',
       text: 'Link people who know each other.',
       edges: { create: friendshipType.id, display: [friendshipType.id] },
     });
@@ -1150,30 +1140,40 @@ function buildTaskStage(
   return synth;
 }
 
-function buildTaskLayout(): ScenarioDefinition {
+/** Drags Bea to the bottom of the canvas and waits for the move to be stored. */
+async function dragBeaDown(
+  page: Page,
+  protocol: ScenarioContext['protocol'],
+  interviewId: string,
+  ids: { nameVarId: string; layoutVarId: string },
+): Promise<void> {
+  await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.8 });
+  await expect
+    .poll(async () => {
+      const state = await protocol.getNetworkState(interviewId);
+      const bea = asPoint(
+        nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId),
+      );
+      return bea ? Math.abs(bea.y - 0.8) < 0.1 : false;
+    })
+    .toBe(true);
+}
+
+function buildTapNothing(): ScenarioDefinition {
   const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
   return {
-    id: 'task-layout',
-    covers: ['prompts[].task'],
+    id: 'tap-nothing',
+    covers: ['positions-on-every-prompt'],
     seedNetwork: true,
-    build: () => buildTaskStage('layout', ids),
+    build: () => buildTapStage('nothing', ids),
     run: async ({ page, protocol, interview, stage }) => {
-      // A highlight is drawn only during a highlight task.
+      // A highlight is drawn only on a prompt that highlights.
       expect(await stage.sociogram.isNodeHighlighted('Ash')).toBe(false);
       await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
 
-      await dragNodeToCanvasPosition(page, 'Ash', { x: 0.5, y: 0.7 });
-      await expect
-        .poll(async () => {
-          const state = await protocol.getNetworkState(interview.interviewId);
-          const ash = asPoint(
-            nodeAttribute(state, ids.nameVarId, 'Ash', ids.layoutVarId),
-          );
-          return ash ? Math.abs(ash.y - 0.7) < 0.1 : false;
-        })
-        .toBe(true);
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
 
-      // Tapping toggles nothing in a layout task.
+      // Tapping toggles nothing on a prompt that only positions nodes.
       await stage.sociogram.clickNode('Bea');
       await expect(stage.sociogram.getNode('Bea')).not.toHaveAttribute(
         'data-node-linking',
@@ -1186,72 +1186,60 @@ function buildTaskLayout(): ScenarioDefinition {
   };
 }
 
-function buildTaskHighlight(): ScenarioDefinition {
+function buildTapHighlight(): ScenarioDefinition {
   const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
   return {
-    id: 'task-highlight',
-    covers: ['prompts[].task', 'prompts[].highlight[].variable'],
+    id: 'tap-highlight',
+    covers: ['positions-on-every-prompt', 'prompts[].highlight[].variable'],
     seedNetwork: true,
-    build: () => buildTaskStage('highlight', ids),
+    build: () => buildTapStage('highlight', ids),
     run: async ({ page, protocol, interview, stage }) => {
       await expect
         .poll(() => stage.sociogram.isNodeHighlighted('Ash'))
         .toBe(true);
+      await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
 
-      // Nobody can be moved in a highlight task.
-      await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.8 });
-      let state = await protocol.getNetworkState(interview.interviewId);
-      expect(
-        asPoint(nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId)),
-      ).toEqual({ x: 0.7, y: 0.3 });
+      // A highlight prompt still lets people be moved, and a drag is never
+      // also a tap.
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
+      expect(await stage.sociogram.isNodeHighlighted('Bea')).toBe(false);
 
-      // The drag ended as a tap, or no tap at all; either way one tap now
-      // decides Bea's highlight.
-      const beaBefore = await stage.sociogram.isNodeHighlighted('Bea');
       await stage.sociogram.clickNode('Bea');
       await expect
         .poll(() => stage.sociogram.isNodeHighlighted('Bea'))
-        .toBe(!beaBefore);
-      state = await protocol.getNetworkState(interview.interviewId);
+        .toBe(true);
+      const state = await protocol.getNetworkState(interview.interviewId);
       expect(
         nodeAttribute(state, ids.nameVarId, 'Bea', ids.closeFriendVarId),
-      ).toBe(!beaBefore);
+      ).toBe(true);
     },
   };
 }
 
-function buildTaskConnect(): ScenarioDefinition {
+function buildTapConnect(): ScenarioDefinition {
   const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
   return {
-    id: 'task-connect',
-    covers: ['prompts[].task', 'prompts[].edges.create'],
+    id: 'tap-connect',
+    covers: ['positions-on-every-prompt', 'prompts[].edges.create'],
     seedNetwork: true,
-    build: () => buildTaskStage('connect', ids),
+    build: () => buildTapStage('connect', ids),
     run: async ({ page, protocol, interview, stage }) => {
-      // A highlight is drawn only during a highlight task.
+      // A highlight is drawn only on a prompt that highlights.
       expect(await stage.sociogram.isNodeHighlighted('Ash')).toBe(false);
+      await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
 
-      // Nobody can be moved in a connect task.
-      await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.8 });
-      let state = await protocol.getNetworkState(interview.interviewId);
-      expect(
-        asPoint(nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId)),
-      ).toEqual({ x: 0.7, y: 0.3 });
-      // A drag that does not move a node may end as a tap; clear any pending
-      // source before linking.
-      if (
-        (await stage.sociogram
-          .getNode('Bea')
-          .getAttribute('data-node-linking')) === 'true'
-      ) {
-        await stage.sociogram.clickNode('Bea');
-      }
+      // A connect prompt still lets people be moved, and a drag is never
+      // also a tap, so it chooses no source.
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
+      await expect(stage.sociogram.getNode('Bea')).not.toHaveAttribute(
+        'data-node-linking',
+      );
 
       await stage.sociogram.connectNodes('Ash', 'Bea');
       expect(await stage.sociogram.getEdgeCount()).toBe(1);
-      state = await protocol.getNetworkState(interview.interviewId);
+      const state = await protocol.getNetworkState(interview.interviewId);
       expect(state?.edges).toHaveLength(1);
-      // Tapping writes no highlight in a connect task.
+      // Tapping writes no highlight on a connect prompt.
       expect(
         nodeAttribute(state, ids.nameVarId, 'Bea', ids.closeFriendVarId),
       ).toBe(false);
@@ -1259,18 +1247,22 @@ function buildTaskConnect(): ScenarioDefinition {
   };
 }
 
-// --- unplaced-nodes-disabled-outside-layout -------------------------------
+// --- unplaced-nodes-enabled-on-every-prompt -------------------------------
 
-function buildUnplacedNodesDisabledOutsideLayout(): ScenarioDefinition {
+function buildUnplacedNodesEnabledOnEveryPrompt(): ScenarioDefinition {
+  let nameVarId = '';
+  let layoutVarId = '';
   return {
-    id: 'unplaced-nodes-disabled-outside-layout',
-    covers: ['prompts[].task'],
+    id: 'unplaced-nodes-enabled-on-every-prompt',
+    covers: ['positions-on-every-prompt'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
+      nameVarId = nameVar.id;
       const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+      layoutVarId = layoutVar.id;
       const closeFriendVar = personType.addVariable({
         type: 'boolean',
         name: 'closeFriend',
@@ -1281,8 +1273,6 @@ function buildUnplacedNodesDisabledOutsideLayout(): ScenarioDefinition {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.4, y: 0.4 },
       });
-      // A second placed node gives Ash someone to connect to: a connect task
-      // offers as a source only a node with a target it can tap.
       synth.addManualNode(stage.id, personType.id, 'cy', {
         [nameVar.id]: 'Cy',
         [layoutVar.id]: { x: 0.6, y: 0.6 },
@@ -1291,36 +1281,49 @@ function buildUnplacedNodesDisabledOutsideLayout(): ScenarioDefinition {
         [nameVar.id]: 'Bea',
         [layoutVar.id]: null,
       });
-      stage.addPrompt({ task: 'layout', text: 'Place everyone.' });
+      stage.addPrompt({ text: 'Place everyone.' });
       stage.addPrompt({
-        task: 'highlight',
         text: 'Mark your close friends.',
         highlight: [{ variable: closeFriendVar.id }],
       });
       stage.addPrompt({
-        task: 'connect',
         text: 'Link people who know each other.',
         edges: { create: friendshipType.id },
       });
       return synth;
     },
-    run: async ({ page, interview, stage }) => {
+    run: async ({ page, protocol, interview, stage }) => {
       const bea = stage.sociogram.getNode('Bea');
       const ash = stage.sociogram.getNode('Ash');
 
       await expect(bea).toBeEnabled();
 
       await interview.nextButton.click();
-      await expect(bea).toBeDisabled();
+      await expect(
+        page.getByText('Mark your close friends.', { exact: true }),
+      ).toBeVisible();
+      await expect(bea).toBeEnabled();
       await expect(ash).toBeEnabled();
 
       await interview.nextButton.click();
-      await expect(bea).toBeDisabled();
-      await expect(ash).toBeEnabled();
-      // The drawer stays visible so the gap is evident.
       await expect(
-        page.getByRole('button', { name: /^1 unplaced\b/ }),
+        page.getByText('Link people who know each other.', { exact: true }),
       ).toBeVisible();
+      await expect(bea).toBeEnabled();
+      await expect(ash).toBeEnabled();
+
+      // A person in the drawer can be placed on a prompt that connects.
+      await dragNodeToCanvasPosition(page, 'Bea', { x: 0.7, y: 0.3 });
+      await expect(
+        page.getByRole('button', { name: /^0 unplaced\b/ }),
+      ).toBeVisible();
+      const state = await protocol.getNetworkState(interview.interviewId);
+      const placed = asPoint(
+        nodeAttribute(state, nameVarId, 'Bea', layoutVarId),
+      );
+      expect(placed).not.toBeNull();
+      expect(placed!.x).toBeCloseTo(0.7, 1);
+      expect(placed!.y).toBeCloseTo(0.3, 1);
     },
   };
 }
@@ -1578,7 +1581,6 @@ function buildTwoTypeConnectStage(
     [layoutVar.id]: { x: 0.5, y: 0.75 },
   });
   stage.addPrompt({
-    task: 'connect',
     text: 'Tap someone, then who or where they go to.',
     edges: { create: goesTo.id, display: [goesTo.id] },
   });
@@ -1675,16 +1677,14 @@ function buildSeveralNodeTypes(): ScenarioDefinition {
       });
       // Each type has its own highlight variable.
       stage.addPrompt({
-        task: 'highlight',
         text: 'Tap the people you trust and the places you like best.',
         highlight: [
           { type: personType.id, variable: trusted.id },
           { type: venueType.id, variable: favourite.id },
         ],
       });
-      // Only people are highlighted here, so the venue is disabled.
+      // Only people are highlighted here, so the venue is dimmed.
       stage.addPrompt({
-        task: 'highlight',
         text: 'Tap the people you trust.',
         highlight: [{ type: personType.id, variable: trusted.id }],
       });
@@ -1717,8 +1717,13 @@ function buildSeveralNodeTypes(): ScenarioDefinition {
       await expect(
         page.getByText('Tap the people you trust.', { exact: true }),
       ).toBeVisible();
-      await expect(sociogramNode(page, 'Cafe')).toBeDisabled();
-      await expect(sociogramNode(page, 'Ash')).toBeEnabled();
+      await expect(sociogramNode(page, 'Cafe')).toHaveAttribute(
+        'data-node-dimmed',
+        'true',
+      );
+      await expect(sociogramNode(page, 'Ash')).not.toHaveAttribute(
+        'data-node-dimmed',
+      );
     },
   };
 }
@@ -1757,12 +1762,12 @@ function buildDirectedConnectReverse(): ScenarioDefinition {
   };
 }
 
-// --- endpoint-rules-disable ------------------------------------------------
+// --- endpoint-rules-dim ----------------------------------------------------
 
-function buildEndpointRulesDisable(): ScenarioDefinition {
+function buildEndpointRulesDim(): ScenarioDefinition {
   const ids: { nameVarIds: string[] } = { nameVarIds: [] };
   return {
-    id: 'endpoint-rules-disable',
+    id: 'endpoint-rules-dim',
     covers: ['codebook.edge=endpoint-rules'],
     seedNetwork: true,
     // People go to venues, and nothing else.
@@ -1771,16 +1776,37 @@ function buildEndpointRulesDisable(): ScenarioDefinition {
         { sourceType: person, targetType: venue },
       ]),
     run: async ({ page, protocol, interview }) => {
-      // A venue cannot be a source, so it is disabled before the first tap.
-      await expect(sociogramNode(page, 'Cafe')).toBeDisabled();
-      await expect(sociogramNode(page, 'Ash')).toBeEnabled();
+      const cafe = sociogramNode(page, 'Cafe');
+      // A venue cannot be a source, so it is dimmed before the first tap:
+      // tapping it chooses nothing, but it can still be moved.
+      await expect(cafe).toHaveAttribute('data-node-dimmed', 'true');
+      await expect(sociogramNode(page, 'Ash')).not.toHaveAttribute(
+        'data-node-dimmed',
+      );
+      await cafe.click();
+      await expect(cafe).not.toHaveAttribute('data-node-linking');
+      await dragNodeToCanvasPosition(page, 'Cafe', { x: 0.5, y: 0.6 });
+      await expect
+        .poll(async () => {
+          const box = await cafe.boundingBox();
+          const canvasBox = await page
+            .locator('[data-zone-id="sociogram-canvas"]')
+            .boundingBox();
+          if (!box || !canvasBox) return false;
+          const y = (box.y + box.height / 2 - canvasBox.y) / canvasBox.height;
+          return Math.abs(y - 0.6) < 0.1;
+        })
+        .toBe(true);
 
       // After Ash is tapped, another person is not a valid target.
       const ash = sociogramNode(page, 'Ash');
       await ash.click();
       await expect(ash).toHaveAttribute('data-node-linking', 'true');
-      await expect(sociogramNode(page, 'Bea')).toBeDisabled();
-      await expect(sociogramNode(page, 'Cafe')).toBeEnabled();
+      await expect(sociogramNode(page, 'Bea')).toHaveAttribute(
+        'data-node-dimmed',
+        'true',
+      );
+      await expect(cafe).not.toHaveAttribute('data-node-dimmed');
       await sociogramNode(page, 'Cafe').click();
 
       await expect
@@ -1883,16 +1909,16 @@ export const sociogramScenarios: InterfaceScenarios = {
     buildAutomaticLayoutNodeDrag(),
     buildEdgesFullMatrix(),
     buildHighlightToggle(),
-    buildTaskLayout(),
-    buildTaskHighlight(),
-    buildTaskConnect(),
-    buildUnplacedNodesDisabledOutsideLayout(),
+    buildTapNothing(),
+    buildTapHighlight(),
+    buildTapConnect(),
+    buildUnplacedNodesEnabledOnEveryPrompt(),
     buildMultiPromptNavigationAndCollapse(),
     buildSortOrderDrawer(),
     buildSubjectFiltersToNodeType(),
     buildSeveralNodeTypes(),
     buildDirectedConnectReverse(),
-    buildEndpointRulesDisable(),
+    buildEndpointRulesDim(),
     buildSortByNodeType(),
   ],
 };

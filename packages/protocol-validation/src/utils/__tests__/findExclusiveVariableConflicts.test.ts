@@ -116,9 +116,9 @@ describe('findExclusiveVariableConflicts', () => {
     expect(result.success ? null : result.error.issues).toBeNull();
   });
 
-  // A Sociogram highlight task lets the participant turn the attribute on and
+  // A Sociogram prompt's highlight lets the participant turn the attribute on and
   // off, so on the pedigree's own participant marker it is a second writer.
-  it('reports a sociogram highlight task on an interface-owned variable', () => {
+  it('reports a sociogram prompt highlight on an interface-owned variable', () => {
     const protocol = protocolWith([
       familyPedigree(),
       {
@@ -131,7 +131,6 @@ describe('findExclusiveVariableConflicts', () => {
         prompts: [
           {
             id: 'p1',
-            task: 'highlight',
             text: localized('Place your family'),
             highlight: [{ id: 'h1', type: 'family_member', variable: 'isEgo' }],
           },

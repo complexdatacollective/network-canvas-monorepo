@@ -3517,7 +3517,6 @@ describe('Migration V7 to V8', () => {
       const stage = parsed.stages[0];
       if (stage && 'prompts' in stage) {
         expect(stage.prompts[0]).toMatchObject({
-          task: 'highlight',
           highlight: [{ type: 'person', variable: 'isClose' }],
         });
       }
@@ -3531,8 +3530,8 @@ describe('Migration V7 to V8', () => {
       const parsed = V8OutputSchema.parse(migratedRaw);
       const stage = parsed.stages[0];
       if (stage && 'prompts' in stage) {
-        expect(stage.prompts[0]).toMatchObject({ task: 'layout' });
         expect(stage.prompts[0]).not.toHaveProperty('highlight');
+        expect(stage.prompts[0]).not.toHaveProperty('edges');
       }
     });
 

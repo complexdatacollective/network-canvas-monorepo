@@ -18,7 +18,6 @@ const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
   prompts: [
     {
       id: testId('stageWrites/prompt-highlight'),
-      task: 'highlight',
       text: { 'en-US': 'Who and where matters most?' },
       highlight: [
         {

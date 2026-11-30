@@ -157,14 +157,12 @@
       "prompts": [
         {
           "id": "de58b685-0327-46d5-a6d8-86ebf4a85bcd",
-          "task": "layout",
           "text": {
             "en-US": "Drag to place people."
           }
         },
         {
           "id": "309d8350-43f5-5b9f-b3d5-d98252e52da5",
-          "task": "connect",
           "text": {
             "en-US": "Link people who know each other."
           },

@@ -730,14 +730,12 @@
       "prompts": [
         {
           "id": "c4f27325-fce0-4393-ac02-c2cb53889ddb",
-          "task": "layout",
           "text": {
             "en": "Drag each person onto the circles. Place people who **spend time together** close to each other."
           }
         },
         {
           "id": "4ccc09f2-3cc2-4948-b697-628de67b176c",
-          "task": "connect",
           "text": {
             "en": "Draw a line between any two people who **know each other**."
           },

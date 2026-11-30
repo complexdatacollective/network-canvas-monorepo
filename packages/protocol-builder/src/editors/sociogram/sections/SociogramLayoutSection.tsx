@@ -4,14 +4,10 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import LayoutModeField from '../../../fields/LayoutModeField.tsx';
 import LayoutPickerField from '../../../fields/LayoutPickerField.tsx';
-import UnreachableLayoutAlert, {
-  useUnreachableLayoutTypes,
-} from '../../../fields/UnreachableLayoutAlert.tsx';
 import { REQUIRED } from '../../../form/requiredField.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { canvasBehavioursMessages } from '../../../sections/canvas-behaviours/canvasBehavioursMessages.ts';
 import type { StageSection } from '../../defineStageEditor.tsx';
-import { useDraftSociogram } from './useDraftSociogram.ts';
 
 const LAYOUT_FIELD = 'layout';
 const AUTOMATIC_LAYOUT_FIELD = 'behaviours.automaticLayout';
@@ -39,16 +35,14 @@ const messages = defineMessages({
   hint: {
     id: 'protocolBuilder.sociogram.layoutHint',
     defaultMessage:
-      "Stores each node's position on the canvas. Every prompt of this stage uses this layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
+      "Stores each node's position on the canvas. Every prompt of this stage uses this layout. Choosing the same layout in other stages keeps the positions as the participant moves from one stage to the next.",
     description:
-      'Guidance under the layout control of the sociogram stage. A prompt is one task of the stage. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next.',
+      'Guidance under the layout control of the sociogram stage. A prompt is one question that the stage asks the participant. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next.',
   },
 });
 
 function SociogramLayoutSection() {
   const intl = useAppIntl();
-  const draft = useDraftSociogram();
-  const unreachable = useUnreachableLayoutTypes(draft);
 
   return (
     <BuilderSection
@@ -63,12 +57,6 @@ function SociogramLayoutSection() {
         hint={intl.formatMessage(messages.hint)}
         required={REQUIRED}
       />
-      {draft?.type === 'Sociogram' && (
-        <UnreachableLayoutAlert
-          layoutId={draft.layout}
-          nodeTypes={unreachable}
-        />
-      )}
       <Field<typeof LayoutModeField>
         name={AUTOMATIC_LAYOUT_FIELD}
         component={LayoutModeField}

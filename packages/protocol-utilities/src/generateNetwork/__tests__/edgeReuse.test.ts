@@ -87,10 +87,9 @@ function sociogram(id: string): Stage {
     subject: { entity: 'node', types: ['person'] },
     layout: 'layout-1',
     prompts: [
-      { id: 'p0', task: 'layout', text: 'Place them' },
+      { id: 'p0', text: 'Place them' },
       {
         id: 'p1',
-        task: 'connect',
         text: 'Who knows who?',
         edges: { create: 'knows' },
       },

@@ -35,7 +35,7 @@ const issuesOf = (sociogram: Record<string, unknown>) => {
 const prompt = (fields: Record<string, unknown>) => ({
   prompts: [
     {
-      id: testId('task'),
+      id: testId('prompt'),
       text: localized('Who do you trust?'),
       ...fields,
     },
@@ -48,26 +48,31 @@ const entry = (type: string, variable: string) => ({
   variable,
 });
 
-describe('Sociogram prompt tasks', () => {
-  it('accepts one prompt of each task', () => {
+const neitherMessage =
+  'The edges setting of a prompt must create edges or list at least one edge type to display. To create and display no edges, remove the edges setting.';
+
+describe('Sociogram prompts', () => {
+  it('accepts prompts that only position, highlight or connect nodes', () => {
     expect(
       issuesOf({
         prompts: [
           {
-            id: testId('layout'),
-            task: 'layout',
+            id: testId('position'),
             text: localized('Place people'),
+          },
+          {
+            id: testId('display'),
+            text: localized('Place people near the people they know'),
             edges: { display: ['knows'] },
           },
           {
             id: testId('highlight'),
-            task: 'highlight',
             text: localized('Tap the people you trust'),
             highlight: [entry('person', 'trusted')],
+            edges: { display: ['knows'] },
           },
           {
             id: testId('connect'),
-            task: 'connect',
             text: localized('Link people who know each other'),
             edges: { create: 'knows', display: ['knows'] },
           },
@@ -76,75 +81,76 @@ describe('Sociogram prompt tasks', () => {
     ).toEqual([]);
   });
 
-  it('rejects a prompt without a task', () => {
-    expect(issuesOf(prompt({}))).toEqual([
-      { path: 'stages.1.prompts.0.task', code: 'invalid_union' },
-    ]);
-  });
-
-  it('rejects a highlight task without entries', () => {
-    expect(issuesOf(prompt({ task: 'highlight', highlight: [] }))).toEqual([
-      { path: 'stages.1.prompts.0.highlight', code: 'too_small' },
-    ]);
-    expect(issuesOf(prompt({ task: 'highlight' }))).toEqual([
-      { path: 'stages.1.prompts.0.highlight', code: 'invalid_type' },
-    ]);
-  });
-
-  it('rejects a connect task without edges.create', () => {
-    expect(
-      issuesOf(prompt({ task: 'connect', edges: { display: ['knows'] } })),
-    ).toEqual([
-      { path: 'stages.1.prompts.0.edges.create', code: 'invalid_type' },
-    ]);
-  });
-
-  it('rejects edges.create on a layout task', () => {
+  it('rejects a prompt that both highlights and connects nodes', () => {
     expect(
       issuesOf(
         prompt({
-          task: 'layout',
-          edges: { create: 'knows', display: ['knows'] },
+          highlight: [entry('person', 'trusted')],
+          edges: { create: 'knows' },
         }),
       ),
     ).toEqual([
       {
-        path: 'stages.1.prompts.0.edges',
-        code: 'unrecognized_keys',
-        keys: ['create'],
+        path: 'stages.1.prompts.0.highlight',
+        code: 'custom',
+        message:
+          'A prompt can let participants highlight nodes or connect them, but not both.',
       },
     ]);
   });
 
-  it('rejects an edges setting that displays no edge type on a layout or highlight task', () => {
-    const message =
-      'The edges setting of a layout or highlight task must list at least one edge type to display. To display no edges, remove the edges setting.';
-    const tasks = [
-      { task: 'layout' },
-      { task: 'highlight', highlight: [entry('person', 'trusted')] },
-    ];
-    for (const task of tasks) {
+  it('accepts a prompt that highlights nodes and displays edges', () => {
+    expect(
+      issuesOf(
+        prompt({
+          highlight: [entry('person', 'trusted')],
+          edges: { display: ['knows'] },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects a highlight without entries', () => {
+    expect(issuesOf(prompt({ highlight: [] }))).toEqual([
+      { path: 'stages.1.prompts.0.highlight', code: 'too_small' },
+    ]);
+  });
+
+  it('rejects an edges setting that neither creates nor displays edges', () => {
+    for (const fields of [{}, { highlight: [entry('person', 'trusted')] }]) {
       for (const edges of [{}, { display: [] }]) {
-        expect(issuesOf(prompt({ ...task, edges })), task.task).toEqual([
-          { path: 'stages.1.prompts.0.edges.display', code: 'custom', message },
+        expect(issuesOf(prompt({ ...fields, edges }))).toEqual([
+          {
+            path: 'stages.1.prompts.0.edges.display',
+            code: 'custom',
+            message: neitherMessage,
+          },
         ]);
       }
     }
   });
 
-  it('accepts a connect task that displays no edge type', () => {
+  it('accepts an edges setting that creates edges and displays none', () => {
+    expect(issuesOf(prompt({ edges: { create: 'knows' } }))).toEqual([]);
     expect(
-      issuesOf(
-        prompt({ task: 'connect', edges: { create: 'knows', display: [] } }),
-      ),
+      issuesOf(prompt({ edges: { create: 'knows', display: [] } })),
     ).toEqual([]);
+  });
+
+  it('rejects a task field', () => {
+    expect(issuesOf(prompt({ task: 'layout' }))).toEqual([
+      {
+        path: 'stages.1.prompts.0',
+        code: 'unrecognized_keys',
+        keys: ['task'],
+      },
+    ]);
   });
 
   it('rejects a highlight entry for a type not on the stage', () => {
     expect(
       issuesOf(
         prompt({
-          task: 'highlight',
           highlight: [entry('colleague', 'colleagueName')],
         }),
       ),
@@ -160,7 +166,6 @@ describe('Sociogram prompt tasks', () => {
     expect(
       issuesOf(
         prompt({
-          task: 'highlight',
           highlight: [
             entry('person', 'trusted'),
             { ...entry('person', 'trusted'), id: testId('second') },
@@ -177,9 +182,7 @@ describe('Sociogram prompt tasks', () => {
   });
 
   it('rejects a non-boolean highlight variable', () => {
-    const issues = issuesOf(
-      prompt({ task: 'highlight', highlight: [entry('person', 'age')] }),
-    );
+    const issues = issuesOf(prompt({ highlight: [entry('person', 'age')] }));
     expect(issues.map(({ path }) => path)).toEqual([
       'stages.1.prompts.0.highlight.0.variable',
     ]);

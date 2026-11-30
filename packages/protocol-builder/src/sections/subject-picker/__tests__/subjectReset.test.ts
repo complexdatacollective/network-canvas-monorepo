@@ -135,35 +135,35 @@ describe('fitting prompts to the node types a stage shows', () => {
   it('takes a removed type out of a longer order and keeps the rest', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ task: 'layout', nodeTypeOrder: [C, B, A] }],
+        [{ id: 'prompt-1', nodeTypeOrder: [C, B, A] }],
         [B],
       ),
-    ).toEqual([{ task: 'layout', nodeTypeOrder: [C, A] }]);
+    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [C, A] }]);
   });
 
   it('puts an added type at the end of an order', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ task: 'layout', nodeTypeOrder: [B, A] }],
+        [{ id: 'prompt-1', nodeTypeOrder: [B, A] }],
         [],
         [C],
       ),
-    ).toEqual([{ task: 'layout', nodeTypeOrder: [B, A, C] }]);
+    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [B, A, C] }]);
   });
 
   it('keeps an order that names two types after one goes and another comes', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ task: 'layout', nodeTypeOrder: [B, A] }],
+        [{ id: 'prompt-1', nodeTypeOrder: [B, A] }],
         [B],
         [C],
       ),
-    ).toEqual([{ task: 'layout', nodeTypeOrder: [A, C] }]);
+    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [A, C] }]);
   });
 
   it('writes nothing when adding a type to prompts that have no order', () => {
     expect(
-      fitPromptsToNodeTypes([{ task: 'layout' }], [], [C]),
+      fitPromptsToNodeTypes([{ id: 'prompt-1' }], [], [C]),
     ).toBeUndefined();
   });
 });
@@ -179,8 +179,8 @@ describe('the prompts that need a node type', () => {
     expect(
       promptsNeedingNodeType(
         [
-          { task: 'highlight', highlight: [{ type: A }, { type: B }] },
-          { task: 'highlight', highlight: [{ type: A }] },
+          { highlight: [{ type: A }, { type: B }] },
+          { highlight: [{ type: A }] },
         ],
         A,
         [B],
@@ -192,10 +192,7 @@ describe('the prompts that need a node type', () => {
   it('names a connect prompt whose edge type joins none of the types left', () => {
     expect(
       promptsNeedingNodeType(
-        [
-          { task: 'connect', edges: { create: 'knows' } },
-          { task: 'layout', edges: { display: ['knows'] } },
-        ],
+        [{ edges: { create: 'knows' } }, { edges: { display: ['knows'] } }],
         A,
         [B],
         allowsOnly([A, B]),
@@ -206,10 +203,7 @@ describe('the prompts that need a node type', () => {
   it('names no connect prompt whose edge type still joins the types left', () => {
     expect(
       promptsNeedingNodeType(
-        [
-          { task: 'connect', edges: { create: 'knows' } },
-          { task: 'connect', edges: { create: 'likes' } },
-        ],
+        [{ edges: { create: 'knows' } }, { edges: { create: 'likes' } }],
         A,
         [B],
         (edgeType, types) => edgeType === 'knows' && types.includes(B),

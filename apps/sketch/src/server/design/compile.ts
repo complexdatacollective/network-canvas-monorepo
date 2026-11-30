@@ -1114,7 +1114,7 @@ export const compile = (
         break;
       }
       case 'sociogram': {
-        // A connect or highlight task can only use people already on the map.
+        // Only people already on the map can be connected or highlighted.
         // A map with a position prompt stays manual, so that the positions
         // record where the participant put people, and its position prompts
         // are moved first. A map without one is laid out automatically.
@@ -1127,11 +1127,7 @@ export const compile = (
         ];
         const prompts = ordered.map(({ p, i }) => {
           const id = `p${i + 1}`;
-          const out: Json = {
-            id,
-            text: prompt(s.id, i, p.text),
-            task: p.task === 'position' ? 'layout' : p.task,
-          };
+          const out: Json = { id, text: prompt(s.id, i, p.text) };
           if (p.task === 'connect') {
             const ek = relKey.get(p.relationshipId)!;
             created(ek, s.nodeTypeId);

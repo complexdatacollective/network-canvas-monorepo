@@ -269,7 +269,7 @@ export const highlightInASociogram = (
   // cannot watch its own claim arrive — a picker goes on offering the value it
   // is holding, whatever the filters say — can watch a second one instead.
   const marking = prompts.findIndex(
-    (prompt) => isRecord(prompt) && prompt.task === 'highlight',
+    (prompt) => isRecord(prompt) && Array.isArray(prompt.highlight),
   );
   const held = prompts[marking];
   if (!isRecord(held)) {

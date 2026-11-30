@@ -10,9 +10,10 @@ import { chooseOrCreateAttribute } from './variables.js';
 // section chooses it once for every prompt (`chooseStageLayout`). Four
 // sections:
 // - "Participant prompt" holds the rich-text field "Prompt text" (`text`).
-// - "Task" holds one choice, "Task type" (`task`), between "Position nodes"
-//   (the default), "Highlight nodes" and "Connect nodes". Choosing "Connect
-//   nodes" reveals the edge-type radiogroup "Created edge type"
+// - "Tapping nodes" holds one choice, "What tapping a node does"
+//   (`tapAction`), between "Nothing" (the default), "Highlight nodes" and
+//   "Connect nodes". Participants can drag nodes to position them whatever is
+//   chosen. Choosing "Connect nodes" reveals the edge-type radiogroup "Created edge type"
 //   (`edges.create`), which offers only edge types whose allowed connections
 //   permit a pair of the stage's node types. Choosing "Highlight nodes"
 //   reveals one Boolean attribute picker for each node type the stage shows:
@@ -21,7 +22,7 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   stage with one type the picker is required; with several, each is
 //   optional and a type left empty is not highlighted. Each picker's create
 //   row makes a `boolean` attribute of its own type. The saved prompt keeps
-//   only its own task's fields.
+//   only the fields of the chosen action, and has no field for the choice.
 // - "Unplaced nodes" holds the sort rules for each node type and, on a stage
 //   with several node types, the "Order of node types" field
 //   (`nodeTypeOrder`). This page object leaves both at their defaults.
@@ -31,8 +32,8 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   already satisfied — hence the guarded check rather than a blind one.
 export type SociogramPromptSpec = {
   text: string;
-  /** Left out, the prompt keeps the default task: positioning nodes. */
-  task?:
+  /** Left out, tapping a node keeps the default: it does nothing. */
+  tapAction?:
     | {
         kind: 'connect';
         edgeName: string;
@@ -48,7 +49,7 @@ export type SociogramPromptSpec = {
         /**
          * The Boolean attribute to highlight for each node type the stage
          * shows, in the stage's order of types. `undefined` leaves that type
-         * out of the task, which only a stage with several types allows.
+         * unhighlighted, which only a stage with several types allows.
          */
         variableNames: readonly (string | undefined)[];
       };
@@ -66,13 +67,14 @@ export async function addSociogramPrompt(
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichTextMarkdown('Prompt text', spec.text);
 
-    const task = spec.task;
-    if (task) {
-      const taskType = editor
-        .field('task')
-        .getByRole('listbox', { name: 'Task type', exact: true });
-      if (task.kind === 'connect') {
-        if (task.createNewEdgeType) {
+    const tapAction = spec.tapAction;
+    if (tapAction) {
+      const tapChoice = editor.field('tapAction').getByRole('listbox', {
+        name: 'What tapping a node does',
+        exact: true,
+      });
+      if (tapAction.kind === 'connect') {
+        if (tapAction.createNewEdgeType) {
           // The prompt dialog's "Created edge type" control is
           // `EntityTypePickerField`, which chooses among the edge types the
           // codebook already has and offers no way to add one — the "Create a
@@ -80,32 +82,32 @@ export async function addSociogramPrompt(
           // and a sociogram's subject is a node. An edge type this prompt is
           // to draw has to exist before the prompt is written.
           throw new Error(
-            `Cannot create the edge type "${task.edgeName}" from a sociogram prompt: the prompt's connection-type picker only chooses existing types. Create it first (a stage whose subject is an edge, or the codebook screen).`,
+            `Cannot create the edge type "${tapAction.edgeName}" from a sociogram prompt: the prompt's connection-type picker only chooses existing types. Create it first (a stage whose subject is an edge, or the codebook screen).`,
           );
         }
-        await taskType.getByRole('option', { name: /^Connect nodes/ }).click();
+        await tapChoice.getByRole('option', { name: /^Connect nodes/ }).click();
         const created = editor.field('edges.create');
-        if (task.offeredEdgeNames) {
-          for (const name of task.offeredEdgeNames) {
+        if (tapAction.offeredEdgeNames) {
+          for (const name of tapAction.offeredEdgeNames) {
             await expect(
               created.getByRole('radio', { name, exact: true }),
             ).toHaveCount(1);
           }
           await expect(created.getByRole('radio')).toHaveCount(
-            task.offeredEdgeNames.length,
+            tapAction.offeredEdgeNames.length,
           );
         }
         await created
-          .getByRole('radio', { name: task.edgeName, exact: true })
+          .getByRole('radio', { name: tapAction.edgeName, exact: true })
           // The chip's own label: the radio inside it is `sr-only`, which is
           // not something a researcher can click.
           .locator('xpath=ancestor::label[1]')
           .click();
       } else {
-        await taskType
+        await tapChoice
           .getByRole('option', { name: /^Highlight nodes/ })
           .click();
-        for (const [index, variableName] of task.variableNames.entries()) {
+        for (const [index, variableName] of tapAction.variableNames.entries()) {
           if (variableName === undefined) continue;
           // Boolean, so this create row writes the attribute too.
           await chooseOrCreateAttribute(

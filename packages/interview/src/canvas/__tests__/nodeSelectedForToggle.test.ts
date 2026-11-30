@@ -26,8 +26,9 @@ describe('nodeSelectedForToggle', () => {
   });
 
   it('reports nothing on when activation toggles nothing', () => {
-    // In a layout task activating a node toggles nothing, so the canvas
-    // unwires activation entirely and no toggle is announced.
+    // On a prompt that only positions nodes, activating a node toggles
+    // nothing, so the canvas unwires activation entirely and no toggle is
+    // announced.
     expect(nodeSelectedForToggle(null, state({ highlighted: true }))).toBe(
       false,
     );

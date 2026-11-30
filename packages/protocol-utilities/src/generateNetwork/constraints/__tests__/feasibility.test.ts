@@ -2505,7 +2505,7 @@ describe('a codebook scope no stage names', () => {
       type: 'Sociogram',
       label: 'Place them',
       subject: { entity: 'node', types: ['artefact'] },
-      prompts: [{ id: 'p1', task: 'layout', text: 'Place them' }],
+      prompts: [{ id: 'p1', text: 'Place them' }],
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(
@@ -2747,7 +2747,6 @@ describe('a codebook scope only a content stage names', () => {
       prompts: [
         {
           id: 'p1',
-          task: 'connect',
           text: 'Draw ties',
           edges: { create: 'kin' },
         },

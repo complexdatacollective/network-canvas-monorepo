@@ -71,13 +71,11 @@ const stage: Stage = {
   prompts: [
     {
       id: testId('follow'),
-      task: 'connect',
       text: { en: 'Who follows whom?' },
       edges: { create: FOLLOWS, display: [FOLLOWS] },
     },
     {
       id: testId('trust'),
-      task: 'highlight',
       text: { en: 'Tap the people you trust' },
       highlight: [
         {
@@ -225,6 +223,18 @@ function renderSociogram({
 
 const nodeNamed = (name: string) => screen.findByRole('button', { name });
 
+// A dimmed node cannot be tapped, but it is never disabled: it can still be
+// moved.
+function expectDimmed(node: HTMLElement) {
+  expect(node).toHaveAttribute('data-node-dimmed', 'true');
+  expect(node).toBeEnabled();
+}
+
+function expectTappable(node: HTMLElement) {
+  expect(node).not.toHaveAttribute('data-node-dimmed');
+  expect(node).toBeEnabled();
+}
+
 // Taps `first` and then `second`, waiting for `first` to be the pending
 // source in between.
 async function connect(first: string, second: string) {
@@ -254,15 +264,15 @@ describe('Sociogram with a directed edge type', () => {
     await waitFor(() => expect(edges()).toEqual(['alex>casey', 'casey>alex']));
   });
 
-  it('a node that cannot be a source is disabled before the first tap', async () => {
+  it('a node that cannot be a source is dimmed before the first tap', async () => {
     renderSociogram({
       endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
     });
-    expect(await nodeNamed('Park')).toBeDisabled();
-    expect(await nodeNamed('Alex')).toBeEnabled();
+    expectDimmed(await nodeNamed('Park'));
+    expectTappable(await nodeNamed('Alex'));
   });
 
-  it('an invalid target is disabled after the first tap', async () => {
+  it('an invalid target is dimmed after the first tap', async () => {
     const { edges } = renderSociogram({
       endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
     });
@@ -270,10 +280,10 @@ describe('Sociogram with a directed edge type', () => {
     fireEvent.click(alex);
     await waitFor(() => expect(alex).toHaveAttribute('data-node-linking'));
 
-    // The chosen source stays enabled, so tapping it again cancels.
-    expect(alex).toBeEnabled();
-    expect(await nodeNamed('Casey')).toBeDisabled();
-    expect(await nodeNamed('Park')).toBeEnabled();
+    // The chosen source is not dimmed, so tapping it again cancels.
+    expectTappable(alex);
+    expectDimmed(await nodeNamed('Casey'));
+    expectTappable(await nodeNamed('Park'));
     fireEvent.click(await nodeNamed('Park'));
     await waitFor(() => expect(edges()).toEqual(['alex>park']));
   });
@@ -290,25 +300,25 @@ describe('Sociogram with a directed edge type', () => {
     expect(edges()).toEqual([]);
   });
 
-  it('a node whose only permitted target is itself is disabled before the first tap', async () => {
+  it('a node whose only permitted target is itself is dimmed before the first tap', async () => {
     renderSociogram({
       endpointRules: [{ sourceType: PLACE, targetType: PLACE }],
     });
-    expect(await nodeNamed('Park')).toBeDisabled();
+    expectDimmed(await nodeNamed('Park'));
   });
 
-  it('a node whose only permitted targets are in the drawer is disabled before the first tap', async () => {
+  it('a node whose only permitted targets are in the drawer is dimmed before the first tap', async () => {
     renderSociogram({
       endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
       unplaced: ['park'],
     });
-    expect(await nodeNamed('Alex')).toBeDisabled();
-    expect(await nodeNamed('Casey')).toBeDisabled();
+    expectDimmed(await nodeNamed('Alex'));
+    expectDimmed(await nodeNamed('Casey'));
   });
 
-  it('a node of a type with no highlight entry is disabled in a highlight task', async () => {
+  it('a node of a type with no highlight entry is dimmed on a highlight prompt', async () => {
     renderSociogram({ promptIndex: 1 });
-    expect(await nodeNamed('Park')).toBeDisabled();
-    expect(await nodeNamed('Alex')).toBeEnabled();
+    expectDimmed(await nodeNamed('Park'));
+    expectTappable(await nodeNamed('Alex'));
   });
 });

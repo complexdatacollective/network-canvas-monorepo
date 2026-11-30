@@ -94,8 +94,8 @@ const index = [
   { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
 ];
 
-describe('Protocol Summary Sociogram task', () => {
-  it('prints the task and each highlight entry', () => {
+describe('Protocol Summary Sociogram tapping', () => {
+  it('prints what tapping does and each highlight entry', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <SummaryContext.Provider
@@ -103,7 +103,7 @@ describe('Protocol Summary Sociogram task', () => {
         >
           <Prompt
             text={{ en: 'Who are you close to?' }}
-            task="highlight"
+            stageType="Sociogram"
             highlight={[
               { id: 'h1', type: PERSON, variable: CLOSE },
               { id: 'h2', type: PLACE, variable: VISITED },
@@ -113,8 +113,8 @@ describe('Protocol Summary Sociogram task', () => {
       </QueryClientProvider>,
     );
 
-    const taskRow = screen.getByText('Task').closest('tr');
-    expect(taskRow).toHaveTextContent('Highlight nodes');
+    const tapRow = screen.getByText('Tapping nodes').closest('tr');
+    expect(tapRow).toHaveTextContent('Highlight nodes');
     const highlightRows = screen
       .getAllByText('Highlight attribute')
       .map((label) => label.closest('tr'));
@@ -128,13 +128,29 @@ describe('Protocol Summary Sociogram task', () => {
   });
 
   it.each([
-    ['layout', 'Position nodes'],
-    ['connect', 'Connect nodes'],
-  ])('names the %s task', (task, label) => {
-    render(<Prompt text={{ en: 'Who do you know?' }} task={task} />);
+    ['only positions nodes', {}, 'Nothing'],
+    ['connects nodes', { edges: { create: 'knows' } }, 'Connect nodes'],
+  ])('says what tapping does on a prompt that %s', (_name, shape, label) => {
+    render(
+      <Prompt
+        text={{ en: 'Who do you know?' }}
+        stageType="Sociogram"
+        {...shape}
+      />,
+    );
 
-    expect(screen.getByText('Task').closest('tr')).toHaveTextContent(label);
+    expect(screen.getByText('Tapping nodes').closest('tr')).toHaveTextContent(
+      label,
+    );
     expect(screen.queryByText('Highlight attribute')).not.toBeInTheDocument();
+  });
+
+  it('says nothing about tapping on a prompt of another stage type', () => {
+    render(
+      <Prompt text={{ en: 'Who do you know?' }} stageType="NameGenerator" />,
+    );
+
+    expect(screen.queryByText('Tapping nodes')).not.toBeInTheDocument();
   });
 });
 
@@ -153,7 +169,6 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
         >
           <Prompt
             text={{ en: 'Place everyone' }}
-            task="layout"
             sortOrder={[
               { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
               { id: 's2', type: PLACE, property: VISITED, direction: 'desc' },

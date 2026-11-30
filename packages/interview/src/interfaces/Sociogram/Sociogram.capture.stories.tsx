@@ -23,7 +23,6 @@ const build = () => {
     initialNodes: { count: 9 },
   });
   stage.addPrompt({
-    task: 'connect',
     text: 'Tap a person, then someone they go to for advice.',
     edges: { create: et.id, display: [et.id] },
   });

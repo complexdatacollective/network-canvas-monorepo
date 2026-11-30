@@ -957,7 +957,6 @@
       "prompts": [
         {
           "id": "58ea759c-a97f-52d8-9f9e-e5096230c108",
-          "task": "connect",
           "text": {
             "en": "The people and services you mentioned are arranged for you below. Draw a line between any **two people who know each other**."
           },
@@ -968,7 +967,6 @@
         },
         {
           "id": "b08ede12-fff0-5506-9942-8eae8cf38bce",
-          "task": "highlight",
           "text": {
             "en": "Now tap anyone who is **close to, or regularly in touch with, the person who harmed you**."
           },
@@ -985,7 +983,6 @@
         },
         {
           "id": "97d42946-20fc-41ef-a6b3-8ddb40f6b23c",
-          "task": "connect",
           "text": {
             "en": "Did any of these people **help you find, or get in touch with, a service**? For example, they may have told you about it, given you the number, or gone with you. Tap the person, then tap the service. Continue if nobody did."
           },

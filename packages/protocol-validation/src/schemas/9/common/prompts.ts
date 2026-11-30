@@ -76,7 +76,7 @@ export const nameGeneratorPromptSchema = promptSchema.extend({
 /**
  * One row of a highlight: the node type it is about and the boolean attribute
  * of that type it shows. `writes` says whether the stage lets the participant
- * set the attribute by tapping a node (a Sociogram highlight task) or only
+ * set the attribute by tapping a node (a Sociogram prompt's highlight) or only
  * shows it, so a display stays out of the writers that the variable role and
  * exclusive-slot rules compare.
  */
@@ -91,18 +91,6 @@ export const highlightAttributeSchema = ({ writes }: { writes: boolean }) =>
     }),
   });
 
-const displayedEdgeTypes = z.array(entityTypeReference({ entity: 'edge' }));
-
-// A layout or highlight task's edges object only displays edges, so one that
-// lists no edge type to display does nothing.
-const displayedEdges = z
-  .strictObject({ display: displayedEdgeTypes.optional() })
-  .refine((edges) => edges.display !== undefined && edges.display.length > 0, {
-    message:
-      'The edges setting of a layout or highlight task must list at least one edge type to display. To display no edges, remove the edges setting.',
-    path: ['display'],
-  });
-
 // The bucket of unplaced nodes is grouped by node type, in `nodeTypeOrder`
 // or else subject order, and each group is sorted by its type's rules.
 const sociogramPromptBase = promptSchema.extend({
@@ -110,29 +98,45 @@ const sociogramPromptBase = promptSchema.extend({
   nodeTypeOrder: NodeTypeOrderSchema.optional(),
 });
 
-// Each Sociogram prompt is one task. In a layout task the participant places
-// and moves nodes; in a highlight task tapping a node toggles the boolean
-// attribute its type's entry names; in a connect task tapping two nodes
-// creates or removes an edge of `edges.create`. Nodes cannot be moved outside
-// a layout task.
-export const sociogramPromptSchema = z.discriminatedUnion('task', [
-  sociogramPromptBase.extend({
-    task: z.literal('layout'),
-    edges: displayedEdges.optional(),
-  }),
-  sociogramPromptBase.extend({
-    task: z.literal('highlight'),
-    highlight: z.array(highlightAttributeSchema({ writes: true })).min(1),
-    edges: displayedEdges.optional(),
-  }),
-  sociogramPromptBase.extend({
-    task: z.literal('connect'),
-    edges: z.strictObject({
-      create: entityTypeReference({ entity: 'edge' }),
-      display: displayedEdgeTypes.optional(),
-    }),
-  }),
-]);
+// Every Sociogram prompt lets the participant place and move nodes. With
+// `highlight`, tapping a node also toggles the boolean attribute its type's
+// entry names; with `edges.create`, tapping two nodes creates or removes an
+// edge of that type. Tapping can do only one of the two.
+export const sociogramPromptSchema = sociogramPromptBase
+  .extend({
+    highlight: z
+      .array(highlightAttributeSchema({ writes: true }))
+      .min(1)
+      .optional(),
+    edges: z
+      .strictObject({
+        create: entityTypeReference({ entity: 'edge' }).optional(),
+        display: z.array(entityTypeReference({ entity: 'edge' })).optional(),
+      })
+      .optional(),
+  })
+  .superRefine((prompt, ctx) => {
+    if (prompt.highlight !== undefined && prompt.edges?.create !== undefined) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'A prompt can let participants highlight nodes or connect them, but not both.',
+        path: ['highlight'],
+      });
+    }
+    if (
+      prompt.edges !== undefined &&
+      prompt.edges.create === undefined &&
+      (prompt.edges.display === undefined || prompt.edges.display.length === 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'The edges setting of a prompt must create edges or list at least one edge type to display. To create and display no edges, remove the edges setting.',
+        path: ['edges', 'display'],
+      });
+    }
+  });
 
 export const dyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),

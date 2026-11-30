@@ -1090,7 +1090,6 @@ describe('the node types a Sociogram shows', () => {
   it('adding a type keeps the prompts', async () => {
     const prompt = {
       id: testId('layout-prompt'),
-      task: 'layout',
       text: en('Place everyone'),
       sortOrder: [personRule],
     };
@@ -1124,7 +1123,6 @@ describe('the node types a Sociogram shows', () => {
         [
           {
             id: testId('highlight-prompt'),
-            task: 'highlight',
             text: en('Tap everyone you trust'),
             highlight: [
               personEntry,
@@ -1169,7 +1167,6 @@ describe('the node types a Sociogram shows', () => {
     expect(saved.prompts).toEqual([
       {
         id: testId('highlight-prompt'),
-        task: 'highlight',
         text: en('Tap everyone you trust'),
         highlight: [personEntry],
         sortOrder: [personRule],
@@ -1184,7 +1181,6 @@ describe('the node types a Sociogram shows', () => {
         [
           {
             id: testId('layout-prompt'),
-            task: 'layout',
             text: en('Place everyone'),
             nodeTypeOrder: [FAMILY_MEMBER, PERSON],
           },
@@ -1217,7 +1213,6 @@ describe('the node types a Sociogram shows', () => {
     expect(saved.prompts).toEqual([
       {
         id: testId('layout-prompt'),
-        task: 'layout',
         text: en('Place everyone'),
         nodeTypeOrder: [FAMILY_MEMBER, PERSON, PLACE],
       },
@@ -1228,12 +1223,10 @@ describe('the node types a Sociogram shows', () => {
     const prompts = [
       {
         id: testId('layout-prompt'),
-        task: 'layout',
         text: en('Place everyone'),
       },
       {
         id: testId('highlight-prompt'),
-        task: 'highlight',
         text: en('Tap everyone you trust'),
         highlight: [personEntry],
       },
@@ -1269,7 +1262,6 @@ describe('the node types a Sociogram shows', () => {
     const prompts = [
       {
         id: testId('connect-prompt'),
-        task: 'connect',
         text: en('Who knows whom?'),
         edges: { create: KNOWS, display: [KNOWS] },
       },
@@ -1305,7 +1297,6 @@ describe('the node types a Sociogram shows', () => {
 
   const layoutPrompt = {
     id: testId('layout-prompt'),
-    task: 'layout',
     text: en('Place everyone'),
     sortOrder: [personRule],
   };
@@ -1314,7 +1305,6 @@ describe('the node types a Sociogram shows', () => {
     const prompts = [
       {
         id: testId('highlight-prompt'),
-        task: 'highlight',
         text: en('Tap everyone you trust'),
         highlight: [
           personEntry,
@@ -1463,7 +1453,6 @@ describe('the node types a Sociogram shows', () => {
     const prompts = [
       {
         id: testId('connect-prompt'),
-        task: 'connect',
         text: en('Who knows whom?'),
         edges: { create: KNOWS, display: [KNOWS] },
       },
@@ -1495,7 +1484,6 @@ describe('the node types a Sociogram shows', () => {
   it('removing a type the prompts say nothing about asks nothing', async () => {
     const prompt = {
       id: testId('layout-prompt'),
-      task: 'layout',
       text: en('Place everyone'),
       sortOrder: [personRule],
     };

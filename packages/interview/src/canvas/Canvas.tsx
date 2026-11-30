@@ -63,16 +63,14 @@ type CanvasProps = {
    * node whose type has no entry is never highlighted.
    */
   highlightAttributes?: Readonly<Record<string, string>>;
-  /** A disabled node is dimmed and can be neither moved nor activated. */
-  isNodeDisabled?: (node: NcNode) => boolean;
+  /** A dimmed node cannot be activated, but it can still be moved. */
+  isNodeDimmed?: (node: NcNode) => boolean;
   onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
   /** Which interaction, if any, makes a node a toggle for this prompt. */
   nodeToggle?: NodeToggle;
   onNodeDragEnd?: CanvasNodeDragEnd;
   /** Places a node dropped from outside; says whether it took it. */
   onDrop?: (nodeId: string, position: { x: number; y: number }) => DropOutcome;
-  /** False refuses nodes dropped from outside the canvas. */
-  allowDrop?: boolean;
   allowRepositioning?: boolean;
   disabled?: boolean;
   simulation?: {
@@ -96,12 +94,11 @@ export default function Canvas({
   store,
   selectedNodeId,
   highlightAttributes,
-  isNodeDisabled,
+  isNodeDimmed,
   onNodeSelect,
   nodeToggle = null,
   onNodeDragEnd,
   onDrop,
-  allowDrop = true,
   allowRepositioning = true,
   disabled = false,
   simulation = null,
@@ -168,7 +165,7 @@ export default function Canvas({
     dropFeedback: 'drop-node' satisfies DropSound,
     onDrop: handleDrop,
     focusBehaviorOnDrop: 'follow-item',
-    disabled: disabled || !allowDrop,
+    disabled,
   });
 
   // Extract the stable ref function to avoid recreating merged ref on every render
@@ -218,7 +215,6 @@ export default function Canvas({
           highlightAttribute === undefined
             ? false
             : !!node[entityAttributesProperty][highlightAttribute];
-        const nodeDisabled = disabled || (isNodeDisabled?.(node) ?? false);
         return (
           <CanvasNode
             key={nodeId}
@@ -236,7 +232,8 @@ export default function Canvas({
             })}
             linking={selectedNodeId === nodeId}
             highlighted={highlighted}
-            disabled={nodeDisabled}
+            dimmed={isNodeDimmed?.(node) ?? false}
+            disabled={disabled}
             allowRepositioning={allowRepositioning}
             simulation={simulation}
             dragItemType={nodeDragItemType}

@@ -44,8 +44,8 @@ export const VARIANT_ROW_SEGMENT = '*';
  * whole-list `set` — but the merge that replays such a `set` re-seats the row
  * on the one the session holds LEAF by leaf, so that a collaborator's edit to
  * another property of the same row survives. That is the same granularity, and
- * it makes the same hybrid: a sociogram prompt with one researcher's task and
- * the other's task settings. So a path may run through a list, naming its
+ * it makes the same hybrid: a sociogram prompt that highlights nodes for one
+ * researcher and connects them for the other. So a path may run through a list, naming its
  * rows with `VARIANT_ROW_SEGMENT`.
  */
 
@@ -308,11 +308,11 @@ export const isExclusiveVariantContainer = (path: readonly string[]): boolean =>
  * that a value assembled out of members each side is entitled to can still be
  * one the schema refuses.
  *
- * A sociogram prompt row is the shape this exists for: its task decides which
- * other members it may hold. The researcher switches a prompt to a layout task
+ * A sociogram prompt row is the shape this exists for: it may highlight nodes
+ * or create edges, but not both. The researcher makes a prompt highlight nodes
  * while a collaborator sets the edge type it creates, and a merge that goes
- * leaf by leaf answers with a layout task that creates edges — a prompt
- * NEITHER of them held. The exclusive-variant answer cannot be used there,
+ * leaf by leaf answers with a prompt that does both — a prompt NEITHER of them
+ * held. The exclusive-variant answer cannot be used there,
  * because a name generator's prompt row is at the same path and keeping both
  * people's work on it is the reason the merge goes leaf by leaf in the first
  * place. So the container is assembled as it always was and then PUT TO the

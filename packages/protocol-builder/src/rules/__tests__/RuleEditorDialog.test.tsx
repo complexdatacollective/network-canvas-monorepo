@@ -1706,7 +1706,6 @@ describe('a layout in the node attribute picker', () => {
               {
                 id: testId('prompt'),
                 text: { en: 'Place people' },
-                task: 'layout',
               },
             ],
           },

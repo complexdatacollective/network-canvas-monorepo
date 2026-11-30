@@ -64,19 +64,19 @@ const Sociogram = (stageProps: SociogramProps) => {
 
   const interfaceRef = useRef<HTMLDivElement>(null);
 
-  // Each prompt is one task. Nodes are placed and moved only in a layout task;
-  // a highlight task toggles the attribute named for each node's type, and a
-  // connect task creates edges of one type.
-  const isLayoutTask = prompt.task === 'layout';
-  const createEdge = prompt.task === 'connect' ? prompt.edges.create : null;
+  // Every prompt lets nodes be placed and moved. Tapping a node can also
+  // toggle the attribute a prompt's highlight names for its type, or connect
+  // it to another node with an edge of the type the prompt creates.
+  const createEdge = prompt.edges?.create ?? null;
+  const highlight = prompt.highlight;
   const highlightAttributes = useMemo(
     () =>
-      prompt.task === 'highlight'
-        ? Object.fromEntries(
-            prompt.highlight.map(({ type, variable }) => [type, variable]),
-          )
-        : undefined,
-    [prompt],
+      highlight === undefined
+        ? undefined
+        : Object.fromEntries(
+            highlight.map(({ type, variable }) => [type, variable]),
+          ),
+    [highlight],
   );
 
   // Display Properties
@@ -179,20 +179,12 @@ const Sociogram = (stageProps: SociogramProps) => {
     store.getState().selectNode(null);
   }, [promptId, store]);
 
-  // Outside a layout task, a node that has no position cannot be operated:
-  // it stays in the drawer, dimmed, so the gap is evident. In a highlight task
-  // so is a node whose type the prompt does not highlight, and in a connect
-  // task a node the edge type cannot join to the selected source (or, before
-  // a source is chosen, cannot start from).
-  const isNodeDisabled = useCallback(
+  // A node that tapping cannot use in this prompt is dimmed: in a highlight
+  // prompt one whose type the prompt does not highlight, and in a connect
+  // prompt one the edge type cannot join to the selected source (or, before a
+  // source is chosen, cannot start from). It can still be moved.
+  const isNodeDimmed = useCallback(
     (node: NcNode) => {
-      if (isLayoutTask) return false;
-      if (
-        layoutMode === 'MANUAL' &&
-        node[entityAttributesProperty][layoutId] == null
-      ) {
-        return true;
-      }
       if (highlightAttributes !== undefined) {
         return !Object.hasOwn(highlightAttributes, node.type);
       }
@@ -211,9 +203,6 @@ const Sociogram = (stageProps: SociogramProps) => {
       });
     },
     [
-      isLayoutTask,
-      layoutMode,
-      layoutId,
       highlightAttributes,
       createEdge,
       selectedNodeId,
@@ -423,7 +412,7 @@ const Sociogram = (stageProps: SociogramProps) => {
         store={store}
         selectedNodeId={createEdge === null ? null : selectedNodeId}
         highlightAttributes={highlightAttributes}
-        isNodeDisabled={isNodeDisabled}
+        isNodeDimmed={isNodeDimmed}
         onNodeSelect={handleNodeSelect}
         // Mirrors handleNodeSelect's own branching, so what is announced as a
         // toggle is exactly what activation operates on.
@@ -436,24 +425,17 @@ const Sociogram = (stageProps: SociogramProps) => {
         }
         onNodeDragEnd={handleNodeDragEnd}
         onDrop={handleDrop}
-        allowDrop={isLayoutTask}
-        allowRepositioning={isLayoutTask}
         simulation={simulationHandlers}
         nodeDragItemType={
-          layoutMode === 'MANUAL' && isLayoutTask
-            ? PLACED_NODE_ITEM_TYPE
-            : undefined
+          layoutMode === 'MANUAL' ? PLACED_NODE_ITEM_TYPE : undefined
         }
-        onNodeRemove={
-          layoutMode === 'MANUAL' && isLayoutTask ? handleUnplaceNode : null
-        }
+        onNodeRemove={layoutMode === 'MANUAL' ? handleUnplaceNode : null}
       />
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
           floating
-          dropTarget={isLayoutTask ? drawerDropTarget : undefined}
-          isNodeDisabled={isLayoutTask ? undefined : isNodeDisabled}
+          dropTarget={drawerDropTarget}
         />
       )}
       <CollapsablePrompts dragConstraints={interfaceRef}>

@@ -35,12 +35,14 @@ describe('the protocol reference', () => {
   });
 
   // packages/protocol-validation/src/schemas/9/common/prompts.ts
-  // (sociogramPromptSchema): a Sociogram prompt is a discriminated union on
-  // "task", and highlight rows name their node type.
-  it('describes Sociogram prompts as tasks with typed highlight rows', () => {
-    expect(PROTOCOL_REFERENCE).toContain('"task": "layout"');
-    expect(PROTOCOL_REFERENCE).toContain('"task": "highlight"');
-    expect(PROTOCOL_REFERENCE).toContain('"task": "connect"');
+  // (sociogramPromptSchema): every Sociogram prompt positions nodes, and may
+  // either highlight them or connect them; highlight rows name their node type.
+  it('describes Sociogram prompts without tasks, with typed highlight rows', () => {
+    expect(PROTOCOL_REFERENCE).not.toMatch(/"task": "/u);
+    expect(PROTOCOL_REFERENCE).toContain('has no "task" field');
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A prompt can have "highlight" or "edges.create", but not both.',
+    );
     expect(PROTOCOL_REFERENCE).toContain(
       '"highlight": [{ "id", "type": <nodeTypeId>',
     );

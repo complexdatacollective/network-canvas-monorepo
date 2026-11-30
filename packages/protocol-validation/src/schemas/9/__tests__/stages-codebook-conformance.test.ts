@@ -37,7 +37,6 @@ describe('Sociogram background', () => {
       prompts: [
         {
           id: testId('p1'),
-          task: 'layout',
           text: localized('Position'),
         },
       ],

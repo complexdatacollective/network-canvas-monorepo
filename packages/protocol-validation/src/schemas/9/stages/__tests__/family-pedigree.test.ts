@@ -967,7 +967,7 @@ describe('the Family Pedigree edge type', () => {
   it('every other stage type accepts a directed edge type', () => {
     // Every stage of the complete protocol that draws, creates or asks
     // about edges names `knows`, apart from the Family Pedigree; its
-    // Sociogram prompts become connect tasks so that it does too.
+    // Sociogram prompts create `knows` edges so that it does too.
     const protocol = completeProtocol();
     const stages: unknown[] = protocol.stages;
     for (const stage of stages) {
@@ -987,7 +987,6 @@ describe('the Family Pedigree edge type', () => {
               ...Object.fromEntries(
                 Object.entries(prompt).filter(([key]) => key !== 'highlight'),
               ),
-              task: 'connect',
               edges: { create: 'knows' },
             }
           : prompt,

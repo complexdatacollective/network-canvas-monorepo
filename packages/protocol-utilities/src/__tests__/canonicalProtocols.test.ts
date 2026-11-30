@@ -82,11 +82,8 @@ const sociogramsOf = (protocol: CurrentProtocol) =>
 const layoutsPlacing = (protocol: CurrentProtocol, types: readonly string[]) =>
   new Set(
     sociogramsOf(protocol)
-      .filter(
-        (stage) =>
-          types.every((type) => stage.subject.types.includes(type)) &&
-          (stage.behaviours?.automaticLayout === true ||
-            stage.prompts.some((prompt) => prompt.task === 'layout')),
+      .filter((stage) =>
+        types.every((type) => stage.subject.types.includes(type)),
       )
       .map((stage) => stage.layout),
   );
@@ -109,10 +106,7 @@ const DEVELOPMENT_FEATURES: Record<
           isDirected(protocol, edgeType) &&
           hasEndpointRules(protocol, edgeType) &&
           sociogramsOf(protocol).some((stage) =>
-            stage.prompts.some(
-              (prompt) =>
-                prompt.task === 'connect' && prompt.edges.create === edgeType,
-            ),
+            stage.prompts.some((prompt) => prompt.edges?.create === edgeType),
           ) &&
           protocol.stages.some(
             (stage) =>
@@ -122,22 +116,25 @@ const DEVELOPMENT_FEATURES: Record<
               ),
           ),
       ),
-  'a Sociogram over several node types with layout, highlight (one entry per type) and connect prompts':
+  'a Sociogram over several node types with a prompt that only positions nodes, a highlight prompt (one entry per type) and a connect prompt':
     (protocol) =>
       sociogramsOf(protocol).some((stage) => {
         const { types } = stage.subject;
         if (types.length < 2) return false;
-        const tasks = new Set(stage.prompts.map((prompt) => prompt.task));
-        const highlightsEveryType = stage.prompts.some(
+        const onlyPositions = stage.prompts.some(
           (prompt) =>
-            prompt.task === 'highlight' &&
-            types.every((type) =>
-              prompt.highlight.some((entry) => entry.type === type),
-            ),
+            prompt.highlight === undefined &&
+            prompt.edges?.create === undefined,
         );
-        return (
-          tasks.has('layout') && tasks.has('connect') && highlightsEveryType
+        const connects = stage.prompts.some(
+          (prompt) => prompt.edges?.create !== undefined,
         );
+        const highlightsEveryType = stage.prompts.some((prompt) =>
+          types.every((type) =>
+            (prompt.highlight ?? []).some((entry) => entry.type === type),
+          ),
+        );
+        return onlyPositions && connects && highlightsEveryType;
       }),
   'a Dyad Census prompt on a directed edge type': hasDirectedDyadCensus,
   'a One-to-Many Dyad Census prompt on a directed edge type with focalRole "target"':

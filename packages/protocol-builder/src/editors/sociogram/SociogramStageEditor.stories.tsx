@@ -75,11 +75,12 @@ export const Editing: Story = {
 };
 
 /**
- * Choosing what a prompt asks the participant to do. Each task shows only its
- * own settings: highlighting asks for the attribute it marks, and connecting
- * asks for the kind of connection it creates.
+ * Choosing what tapping a node does during a prompt. Each choice shows only
+ * its own settings: highlighting asks for the attribute it marks, connecting
+ * asks for the kind of connection it creates, and doing nothing asks for
+ * neither.
  */
-export const ChoosingATask: Story = {
+export const ChoosingWhatTappingDoes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
@@ -107,16 +108,22 @@ export const ChoosingATask: Story = {
       await expect(dialog.getByText('Created edge type')).toBeVisible();
     });
     await expect(dialog.queryByText('Boolean attribute')).toBeNull();
+
+    await userEvent.click(dialog.getByRole('option', { name: /Nothing/u }));
+    await waitFor(async () => {
+      await expect(dialog.queryByText('Created edge type')).toBeNull();
+    });
+    await expect(dialog.queryByText('Boolean attribute')).toBeNull();
   },
 };
 
 /**
  * A stage that is the first to use its layout, in Manual mode, whose first
- * prompt connects nodes. No node is on the canvas when that prompt opens, so
- * the prompts section warns. Automatic mode places the nodes itself, and the
- * warning goes.
+ * prompt connects nodes. The participant can place nodes during that prompt,
+ * so the stage needs no earlier prompt that only positions nodes, and saves
+ * as it is.
  */
-export const FirstPromptIsNotAPositioningTask: Story = {
+export const FirstPromptConnectsNodes: Story = {
   args: {
     stageId: testId('first-use-sociogram'),
     // A layout of its own, which no earlier stage of the fixture uses.
@@ -132,7 +139,6 @@ export const FirstPromptIsNotAPositioningTask: Story = {
         prompts: [
           {
             id: testId('first-use-prompt'),
-            task: 'connect',
             text: { 'en-US': 'Link the people who know each other.' },
             edges: {
               create: fixtureTypeId('edge', 'knows'),
@@ -148,22 +154,19 @@ export const FirstPromptIsNotAPositioningTask: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByText('Nodes are not placed before this task'),
+      await canvas.findByText(/Link the people who know each other/u),
     ).toBeVisible();
-    // The stage names a layout the codebook has, so the warning is the only
-    // thing wrong with it.
+    // The stage names a layout the codebook has, so nothing is wrong with it.
     await expect(canvas.getAllByText(/who_knows_whom/u).length).toBeGreaterThan(
       0,
     );
     await expect(canvas.queryByText(/not in the codebook/u)).toBeNull();
 
-    await userEvent.click(
-      canvas.getByRole('option', { name: /^Automatic mode/u }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
     await waitFor(async () => {
       await expect(
-        canvas.queryByText('Nodes are not placed before this task'),
-      ).toBeNull();
+        canvas.getByRole('status', { name: 'Save status' }),
+      ).toHaveTextContent('Saved “Who knows whom”.');
     });
   },
 };
@@ -187,7 +190,6 @@ export const SeveralNodeTypes: Story = {
         prompts: [
           {
             id: testId('several-types-prompt'),
-            task: 'highlight',
             text: { 'en-US': 'Tap everyone you trust.' },
             highlight: [
               {

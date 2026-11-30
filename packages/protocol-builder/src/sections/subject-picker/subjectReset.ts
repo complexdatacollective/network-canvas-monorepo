@@ -273,9 +273,9 @@ export const promptsDescribeNodeType = (
 
 /**
  * The prompts, by position from 1, that removing `type` would leave unable to
- * do their task: a highlight task that highlights only that type, and a
- * connect task or census prompt whose edge type cannot join any pair of the
- * `remaining` types.
+ * do their task: a prompt that highlights only that type, and a prompt that
+ * connects nodes, or a census prompt, whose edge type cannot join any pair of
+ * the `remaining` types.
  * Pruning cannot repair either, so the removal is refused until the
  * researcher changes those prompts.
  */
@@ -295,7 +295,6 @@ export function promptsNeedingNodeType(
     if (!isRecord(prompt)) return;
     const rows = prompt.highlight;
     if (
-      prompt.task === 'highlight' &&
       Array.isArray(rows) &&
       rows.length > 0 &&
       rows.every((row) => isAboutOneOf(row, [type]))
@@ -303,12 +302,9 @@ export function promptsNeedingNodeType(
       highlight.push(index + 1);
     }
     const edges = prompt.edges;
-    // A Sociogram's connect task names its edge type under `edges`; a census
-    // prompt names it as `createEdge`.
-    const create =
-      prompt.task === 'connect' && isRecord(edges)
-        ? edges.create
-        : prompt.createEdge;
+    // A Sociogram prompt that connects nodes names its edge type under
+    // `edges`; a census prompt names it as `createEdge`.
+    const create = isRecord(edges) ? edges.create : prompt.createEdge;
     if (
       typeof create === 'string' &&
       remaining.length > 0 &&

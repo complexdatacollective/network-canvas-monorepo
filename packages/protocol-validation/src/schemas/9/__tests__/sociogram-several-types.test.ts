@@ -52,7 +52,6 @@ const issuesOf = (prompts: Fields[], knows: Fields = {}) => {
         prompts: prompts.map((fields, index) => ({
           id: testId(`prompt ${index}`),
           text: localized(`Prompt ${index}`),
-          task: 'layout',
           ...fields,
         })),
       },
@@ -75,7 +74,7 @@ const sortRule = (type: string, property: string) => ({
 });
 
 describe('a Sociogram showing several node types', () => {
-  it('accepts a prompt of each task about both types', () => {
+  it('accepts a prompt of each kind about both types', () => {
     expect(
       issuesOf([
         {
@@ -83,13 +82,12 @@ describe('a Sociogram showing several node types', () => {
           nodeTypeOrder: ['colleague', 'person'],
         },
         {
-          task: 'highlight',
           highlight: [
             highlightEntry('person', 'trusted'),
             highlightEntry('colleague', 'mentor'),
           ],
         },
-        { task: 'connect', edges: { create: 'knows' } },
+        { edges: { create: 'knows' } },
       ]),
     ).toEqual([]);
   });
@@ -99,9 +97,7 @@ describe('a Sociogram showing several node types', () => {
       highlightEntry('person', 'no-such-person-variable'),
       highlightEntry('colleague', 'no-such-colleague-variable'),
     ];
-    const paths = issuesOf([{ task: 'highlight', highlight: entries }]).map(
-      ({ path }) => path,
-    );
+    const paths = issuesOf([{ highlight: entries }]).map(({ path }) => path);
     expect(paths).toEqual(
       expect.arrayContaining([
         'stages.1.prompts.0.highlight.0.variable',
@@ -112,7 +108,6 @@ describe('a Sociogram showing several node types', () => {
     // is unknown there too.
     const crossed = issuesOf([
       {
-        task: 'highlight',
         highlight: [
           highlightEntry('person', 'mentor'),
           highlightEntry('colleague', 'trusted'),
@@ -162,8 +157,8 @@ describe('a Sociogram showing several node types', () => {
     expect(issuesOf([{ nodeTypeOrder: ['person', 'colleague'] }])).toEqual([]);
   });
 
-  it('rejects a connect task whose edge type allows no pair among the stage types', () => {
-    const connect = [{ task: 'connect', edges: { create: 'knows' } }];
+  it('rejects a prompt whose created edge type allows no pair among the stage types', () => {
+    const connect = [{ edges: { create: 'knows' } }];
     const issue = {
       path: 'stages.1.prompts.0.edges.create',
       code: 'custom',

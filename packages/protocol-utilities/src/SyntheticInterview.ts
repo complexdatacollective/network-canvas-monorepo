@@ -821,11 +821,7 @@ export class SyntheticInterview {
    * The layouts a node of `nodeType` is given a position in: those a
    * Sociogram or Network Composer names for the type, and those a Narrative
    * preset shows it in. A synthetic network stands for an interview whose
-   * earlier stages all ran, so a Narrative shows its nodes placed. A
-   * Sociogram that only reads its layout (connect or highlight tasks under a
-   * manual layout) also gets its nodes placed, so that a fixture for those
-   * tasks has nodes the participant can tap; `generateNetwork`, which
-   * simulates the interview itself, leaves such nodes unplaced.
+   * earlier stages all ran, so a Narrative shows its nodes placed.
    */
   private layoutsOfNodeType(nodeType: string): string[] {
     return [
@@ -1796,6 +1792,13 @@ export class SyntheticInterview {
     opts: AddPromptInput | undefined,
     entry: StageEntry,
   ): SociogramPromptEntry {
+    const createsEdges =
+      opts?.edges?.create !== undefined && opts.edges.create !== false;
+    if (createsEdges && opts?.highlight !== undefined) {
+      throw new Error(
+        'A Sociogram prompt can highlight nodes or connect them, but not both',
+      );
+    }
     const promptId = this.nextObjectId('prompt');
     const [nodeTypeId] = nodeTypesOf(entry.subject);
     if (nodeTypeId === undefined) {
@@ -1834,18 +1837,9 @@ export class SyntheticInterview {
       };
     });
 
-    const task =
-      opts?.task ??
-      (edges?.create !== undefined
-        ? 'connect'
-        : highlight !== undefined
-          ? 'highlight'
-          : 'layout');
-
     return {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('Sociogram'),
-      task,
       ...(opts?.sortOrder
         ? {
             sortOrder: typedSortRules(opts.sortOrder, nodeTypeId),
@@ -1853,7 +1847,7 @@ export class SyntheticInterview {
         : {}),
       ...(opts?.nodeTypeOrder ? { nodeTypeOrder: opts.nodeTypeOrder } : {}),
       ...(edges ? { edges } : {}),
-      ...(task === 'highlight' && highlight ? { highlight } : {}),
+      ...(highlight ? { highlight } : {}),
     };
   }
 

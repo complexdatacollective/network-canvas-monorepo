@@ -17,7 +17,6 @@ import {
   getLayoutUsage,
   getNodeTypesWithLayout,
   getStageLayoutUses,
-  isFirstStageUsingLayout,
 } from '../layoutUsage.ts';
 import { createBaseProtocol, localized } from '../test-utils.ts';
 
@@ -353,7 +352,7 @@ describe('layout usage', () => {
     );
   });
 
-  describe('a Sociogram by its tasks', () => {
+  describe('a Sociogram', () => {
     const sociogramOf = (
       protocol: ReturnType<typeof protocolWithNarrative>,
     ) => {
@@ -368,21 +367,20 @@ describe('layout usage', () => {
       prompts: [
         {
           id: testId('connect'),
-          task: 'connect',
           text: localized('Link people who know each other'),
           edges: { create: 'knows' },
         },
       ],
     });
 
-    it('a Sociogram with only connect tasks reads its layout', () => {
+    it('sets its layout when its prompts only connect nodes', () => {
       const stage = connectOnly(sociogramOf(protocolWithNarrative()));
       expect(getStageLayoutUses(stage).map(({ access }) => access)).toEqual([
-        'reads',
+        'sets',
       ]);
     });
 
-    it('automatic layout makes it set', () => {
+    it('sets its layout when it lays nodes out automatically', () => {
       const stage = connectOnly(sociogramOf(protocolWithNarrative()));
       expect(
         getStageLayoutUses({
@@ -390,30 +388,6 @@ describe('layout usage', () => {
           behaviours: { automaticLayout: true },
         }).map(({ access }) => access),
       ).toEqual(['sets']);
-    });
-
-    it('isFirstStageUsingLayout is false once an earlier stage names the layout', () => {
-      const protocol = protocolWithNarrative();
-      const sociogram = sociogramOf(protocol);
-      const later = { ...connectOnly(sociogram), id: testId('later') };
-      const stages = [...protocol.stages, later];
-      const withLater = { ...protocol, stages };
-
-      expect(
-        isFirstStageUsingLayout(withLater, sociogram.id, sociogram.layout),
-      ).toBe(true);
-      expect(
-        isFirstStageUsingLayout(withLater, later.id, sociogram.layout),
-      ).toBe(false);
-      // A stage that does not name the layout is never the first to use it,
-      // even when no stage before it names the layout either.
-      expect(
-        isFirstStageUsingLayout(
-          withLater,
-          later.id,
-          layoutKeyNamed(protocol, 'unused'),
-        ),
-      ).toBe(false);
     });
   });
 });

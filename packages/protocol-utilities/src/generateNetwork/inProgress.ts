@@ -61,14 +61,10 @@ function getInProgressClearing(
   }
   if (stage.type === 'Sociogram') {
     const layout: string | undefined = stage.layout;
-    // Only a stage where the participant places nodes by hand leaves some in
-    // the drawer, and only nodes of the types no earlier stage placed in the
-    // same layout.
-    const prompts = stage.prompts ?? [];
-    const placesByHand =
-      stage.behaviours?.automaticLayout !== true &&
-      prompts.some((prompt) => prompt.task === 'layout');
-    if (!placesByHand) return nothingToClear;
+    // Only a stage where the participant places nodes by hand (every prompt
+    // in manual mode) leaves some in the drawer, and only nodes of the types
+    // no earlier stage placed in the same layout.
+    if (stage.behaviours?.automaticLayout === true) return nothingToClear;
     const placedEarlier = new Set(
       earlierStages.flatMap((earlier) =>
         getStageLayoutUses(earlier)
@@ -122,16 +118,16 @@ export function markStageInProgress(
     }
   }
   if (stage.type === 'Sociogram') {
-    undoSociogramTasksOnUnplaced(draft, stage, cleared);
+    undoSociogramWritesOnUnplaced(draft, stage, cleared);
   }
 }
 
 /**
  * A node returned to the drawer cannot have been connected or highlighted by
- * the stage's later tasks, which act only on placed nodes, so the stage's own
+ * the stage's prompts, which act only on placed nodes, so the stage's own
  * writes on it are undone. What other stages wrote stays.
  */
-function undoSociogramTasksOnUnplaced(
+function undoSociogramWritesOnUnplaced(
   draft: NetworkDraft,
   stage: Extract<Stage, { type: 'Sociogram' }>,
   unplaced: readonly NetworkDraft['nodes'][number][],

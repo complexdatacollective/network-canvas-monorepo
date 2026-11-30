@@ -88,7 +88,6 @@ export const AddingAType: Story = {
       [
         {
           id: testId('subject-story-prompt'),
-          task: 'layout',
           text: { 'en-US': 'Place everyone.' },
           sortOrder: [personSort],
         },
@@ -126,7 +125,6 @@ export const RemovingATypeThePromptsDescribe: Story = {
       [
         {
           id: testId('subject-story-prompt'),
-          task: 'layout',
           text: { 'en-US': 'Place everyone.' },
           sortOrder: [personSort, familySort],
           nodeTypeOrder: [FAMILY_MEMBER, PERSON],
@@ -175,7 +173,6 @@ export const RemovingATypeNoPromptMentions: Story = {
       [
         {
           id: testId('subject-story-prompt'),
-          task: 'layout',
           text: { 'en-US': 'Place everyone.' },
           sortOrder: [personSort],
         },
@@ -209,7 +206,6 @@ export const RemovalRefused: Story = {
       [
         {
           id: testId('subject-story-prompt'),
-          task: 'highlight',
           text: { 'en-US': 'Tap everyone you trust.' },
           highlight: [
             {
@@ -256,7 +252,6 @@ export const RemovingTheLastType: Story = {
       [
         {
           id: testId('subject-story-prompt'),
-          task: 'layout',
           text: { 'en-US': 'Place everyone.' },
           sortOrder: [personSort],
         },

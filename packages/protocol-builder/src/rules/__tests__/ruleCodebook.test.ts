@@ -601,7 +601,6 @@ describe('reading the codebook for a rule', () => {
         prompts: [
           {
             id: testId('prompt'),
-            task: 'layout',
             text: { en: 'Place people' },
           },
         ],

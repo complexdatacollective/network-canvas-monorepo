@@ -327,8 +327,8 @@ try {
           ['Casey', { x: 0.5, y: 0.65 }],
         ])
           await placeNode(page, name, target);
-        // People are placed in the first prompt's layout task and linked in
-        // the second prompt's connect task.
+        // People are placed on the first prompt and linked on the second,
+        // which connects nodes.
         await page.getByTestId('next-button').click();
         await page
           .getByText(/link people who know each other/)

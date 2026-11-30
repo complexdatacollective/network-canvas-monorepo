@@ -462,7 +462,7 @@ class SociogramFixture {
 
   /**
    * Toggle highlighting on a node by clicking it.
-   * Use in a highlight task.
+   * Use on a highlight prompt.
    */
   async toggleHighlight(label: string): Promise<void> {
     await this.clickNode(label);

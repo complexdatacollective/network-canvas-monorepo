@@ -1143,15 +1143,13 @@
           "id": "605ac758-f0a7-587c-917f-2321e18ee287",
           "text": {
             "en": "Place the people you are **closest to** nearest the centre."
-          },
-          "task": "layout"
+          }
         },
         {
           "id": "40244c3a-8f1e-582f-91e9-3e93f802dcc1",
           "text": {
             "en": "Draw a line between any two people who **know each other**."
           },
-          "task": "connect",
           "edges": {
             "create": "1701f5b2-eae8-53df-ad7d-dd9dc66a8ead",
             "display": ["1701f5b2-eae8-53df-ad7d-dd9dc66a8ead"]
@@ -1162,7 +1160,6 @@
           "text": {
             "en": "Tap everyone you **usually drink alcohol with**."
           },
-          "task": "highlight",
           "edges": {
             "display": ["1701f5b2-eae8-53df-ad7d-dd9dc66a8ead"]
           },

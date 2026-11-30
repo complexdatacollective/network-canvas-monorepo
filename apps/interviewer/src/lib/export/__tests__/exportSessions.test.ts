@@ -361,7 +361,7 @@ describe('runExport via the export worker', () => {
               label: 'Sociogram',
               subject: { entity: 'node', types: ['person'] },
               layout: 'map',
-              prompts: [{ id: 'place', text: 'Place people', task: 'layout' }],
+              prompts: [{ id: 'place', text: 'Place people' }],
             },
             {
               id: 'narrative',

@@ -506,7 +506,6 @@ export {
   getLayoutUsage,
   getNodeTypesWithLayout,
   getStageLayoutUses,
-  isFirstStageUsingLayout,
 } from './utils/layoutUsage.ts';
 export { findStagesWithoutEligibleWork } from './utils/edgeTypeStageWork.ts';
 export {

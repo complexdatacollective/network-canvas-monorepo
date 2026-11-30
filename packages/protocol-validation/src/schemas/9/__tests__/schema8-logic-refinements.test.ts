@@ -294,7 +294,6 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             prompts: [
               {
                 id: 'p1',
-                task: 'highlight',
                 text: localized('Highlight'),
                 highlight: [{ id: 'h1', type: 'person', variable: 'age' }],
               },
@@ -345,7 +344,6 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             prompts: [
               {
                 id: 'p1',
-                task: 'highlight',
                 text: localized('Highlight'),
                 highlight: [{ id: 'h1', type: 'person', variable: 'flagged' }],
               },
@@ -372,9 +370,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             subject: { entity: 'node', types: ['person'] },
             layout,
             background: { concentricCircles: 4 },
-            prompts: [
-              { id: 'p1', task: 'layout', text: localized('Position') },
-            ],
+            prompts: [{ id: 'p1', text: localized('Position') }],
           },
         ],
       };

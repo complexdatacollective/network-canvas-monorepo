@@ -113,7 +113,6 @@ const STAGE_SCENARIOS: Readonly<
           {
             id: testId('prompt-1'),
             text: 'Place the people you know',
-            task: 'layout',
           },
         ],
         background: { image: holding ?? '' },
@@ -159,7 +158,6 @@ const STAGE_SCENARIOS: Readonly<
           {
             id: testId('prompt-1'),
             text: 'Place the people you know',
-            task: 'layout',
           },
         ],
         background: { image: holding ?? '' },
@@ -187,7 +185,6 @@ const STAGE_SCENARIOS: Readonly<
           {
             id: testId('prompt-1'),
             text: 'Place the people you know',
-            task: 'layout',
           },
         ],
         background: { image: holding ?? '' },

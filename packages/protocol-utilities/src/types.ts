@@ -179,7 +179,6 @@ export type NameGeneratorPromptEntry = {
 export type SociogramPromptEntry = {
   id: string;
   text: TextInput;
-  task: 'layout' | 'highlight' | 'connect';
   sortOrder?: NodeTypeSortRule[];
   nodeTypeOrder?: string[];
   edges?: {
@@ -742,9 +741,7 @@ export type AddPromptInput = {
   sortOrder?: (SortRule & { type?: string })[];
   // A Sociogram prompt's order of node types in its bucket.
   nodeTypeOrder?: string[];
-  // A Sociogram prompt's task. Without one, a prompt that creates edges
-  // connects, one with highlight entries highlights, and any other places.
-  task?: 'layout' | 'highlight' | 'connect';
+  // A Sociogram prompt may create edges or highlight nodes, but not both.
   edges?: {
     create?: boolean | string;
     display?: string[];

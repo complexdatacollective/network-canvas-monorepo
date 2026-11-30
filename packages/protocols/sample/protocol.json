@@ -1108,7 +1108,6 @@
       "prompts": [
         {
           "id": "788a8dcb-f2fb-4ec5-8a3f-304a4e575752",
-          "task": "layout",
           "text": {
             "en": "Please position the people you have named amongst the concentric circles. Place people who know each other together, and put people you are closer to towards the center of the circles."
           }
@@ -1132,7 +1131,6 @@
       "prompts": [
         {
           "id": "53b81a21-402c-443f-9421-4ca752d8fa0a",
-          "task": "layout",
           "text": {
             "en": "Please position the people you have named in the boxes according to which group you feel they most belong to"
           }
@@ -1167,7 +1165,6 @@
       "prompts": [
         {
           "id": "ebbdc24d-51d4-4790-bf45-76493ae41d63",
-          "task": "connect",
           "text": {
             "en": "Please connect any two people who might spend time together without you being there"
           },
@@ -1178,7 +1175,6 @@
         },
         {
           "id": "47a9bfde-fd5c-4fb2-a8fe-c79744b0589a",
-          "task": "connect",
           "text": {
             "en": "Please connect any two people who have conflict, or who don't get on well with each other"
           },
@@ -1294,7 +1290,6 @@
       "prompts": [
         {
           "id": "1c3c6dee-7e69-43d7-a4d0-ec99e3a42072",
-          "task": "highlight",
           "text": {
             "en": "Tap each person, clinic or health care provider that you would trust for advice about your health."
           },
@@ -1439,7 +1434,6 @@
       "prompts": [
         {
           "id": "1acac0d9-0ef6-4792-acb2-ba5e1dcc7b39",
-          "task": "highlight",
           "text": {
             "en": "Please select anyone who you have asked for advice within the previous 6 months"
           },
@@ -1459,7 +1453,6 @@
         },
         {
           "id": "ec442369-54a0-4306-8387-1cc612a5f778",
-          "task": "highlight",
           "text": {
             "en": "Please select anyone who has supported you financially within the previous 6 months"
           },
