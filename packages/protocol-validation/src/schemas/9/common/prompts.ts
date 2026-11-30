@@ -98,12 +98,15 @@ const sociogramPromptBase = promptSchema.extend({
   nodeTypeOrder: NodeTypeOrderSchema.optional(),
 });
 
-// Every Sociogram prompt lets the participant place and move nodes. With
-// `highlight`, tapping a node also toggles the boolean attribute its type's
-// entry names; with `edges.create`, tapping two nodes creates or removes an
-// edge of that type. Tapping can do only one of the two.
+// A Sociogram prompt sets one task. Without `highlight` or `edges.create`
+// the participant positions nodes. With `highlight`, tapping a node toggles
+// the boolean attribute its type's entry names; with `edges.create`, tapping
+// two nodes creates or removes an edge of that type. A prompt cannot do both.
+// The participant can also place and move nodes in a highlight or connect
+// task unless `allowPositioning` is false.
 export const sociogramPromptSchema = sociogramPromptBase
   .extend({
+    allowPositioning: z.boolean().optional(),
     highlight: z
       .array(highlightAttributeSchema({ writes: true }))
       .min(1)
@@ -122,6 +125,18 @@ export const sociogramPromptSchema = sociogramPromptBase
         message:
           'A prompt can let participants highlight nodes or connect them, but not both.',
         path: ['highlight'],
+      });
+    }
+    if (
+      prompt.allowPositioning === false &&
+      prompt.highlight === undefined &&
+      prompt.edges?.create === undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'A prompt that does not let participants position nodes must let them highlight nodes or connect them.',
+        path: ['allowPositioning'],
       });
     }
     if (

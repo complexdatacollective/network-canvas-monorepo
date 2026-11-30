@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../__tests__/finishStage.ts';
 import {
   testId,
+  testVariableId,
   withTestCodebookIds,
   withTestIds,
 } from '../../__tests__/testIds.ts';
 import { completeProtocol } from '../../schemas/9/__tests__/complete-localized-protocol.ts';
+import { asEntityAttributeReference } from '../../schemas/9/entity-attribute-reference.ts';
 import { ProtocolSchemaV9 } from '../../schemas/9/schema.ts';
 import { getStageNodeTypes } from '../../schemas/9/stage-capabilities.ts';
 import type { Stage } from '../../schemas/9/stages/index.ts';
@@ -16,6 +18,7 @@ import {
   getLayoutsOfNodeType,
   getLayoutUsage,
   getNodeTypesWithLayout,
+  firstPromptStartsWithUnplacedNodes,
   getStageLayoutUses,
 } from '../layoutUsage.ts';
 import { createBaseProtocol, localized } from '../test-utils.ts';
@@ -352,7 +355,7 @@ describe('layout usage', () => {
     );
   });
 
-  describe('a Sociogram', () => {
+  describe('a Sociogram by whether its prompts let participants position nodes', () => {
     const sociogramOf = (
       protocol: ReturnType<typeof protocolWithNarrative>,
     ) => {
@@ -360,8 +363,9 @@ describe('layout usage', () => {
       if (stage?.type !== 'Sociogram') throw new Error('No Sociogram');
       return stage;
     };
-    const connectOnly = (
+    const connecting = (
       stage: ReturnType<typeof sociogramOf>,
+      allowPositioning?: false,
     ): ReturnType<typeof sociogramOf> => ({
       ...stage,
       prompts: [
@@ -369,25 +373,211 @@ describe('layout usage', () => {
           id: testId('connect'),
           text: localized('Link people who know each other'),
           edges: { create: 'knows' },
+          ...(allowPositioning === undefined ? {} : { allowPositioning }),
         },
       ],
     });
 
-    it('sets its layout when its prompts only connect nodes', () => {
-      const stage = connectOnly(sociogramOf(protocolWithNarrative()));
+    it('sets its layout when its prompts connect nodes and let participants position them', () => {
+      const stage = connecting(sociogramOf(protocolWithNarrative()));
       expect(getStageLayoutUses(stage).map(({ access }) => access)).toEqual([
         'sets',
       ]);
     });
 
+    it('reads its layout when no prompt lets participants position nodes', () => {
+      const stage = connecting(sociogramOf(protocolWithNarrative()), false);
+      expect(getStageLayoutUses(stage).map(({ access }) => access)).toEqual([
+        'reads',
+      ]);
+    });
+
+    it('sets its layout when one of its prompts lets participants position nodes', () => {
+      const stage = connecting(sociogramOf(protocolWithNarrative()), false);
+      expect(
+        getStageLayoutUses({
+          ...stage,
+          prompts: [
+            ...stage.prompts,
+            { id: testId('position'), text: localized('Place people') },
+          ],
+        }).map(({ access }) => access),
+      ).toEqual(['sets']);
+    });
+
     it('sets its layout when it lays nodes out automatically', () => {
-      const stage = connectOnly(sociogramOf(protocolWithNarrative()));
+      const stage = connecting(sociogramOf(protocolWithNarrative()), false);
       expect(
         getStageLayoutUses({
           ...stage,
           behaviours: { automaticLayout: true },
         }).map(({ access }) => access),
       ).toEqual(['sets']);
+    });
+
+    it('a Sociogram that only reads its layout places no node type in it', () => {
+      const protocol = protocolWithNarrative();
+      const sociogram = sociogramOf(protocol);
+      const readOnly = connecting(sociogram, false);
+      const stages = protocol.stages.map((stage) =>
+        stage.id === sociogram.id ? readOnly : stage,
+      );
+
+      expect(
+        getNodeTypesWithLayout({ ...protocol, stages }, sociogram.layout),
+      ).toEqual([]);
+      expect(
+        findUnreachableLayoutReads({ ...protocol, stages }),
+      ).toContainEqual({
+        stageId: sociogram.id,
+        layoutId: sociogram.layout,
+        nodeTypes: getStageNodeTypes(sociogram),
+      });
+    });
+  });
+
+  describe('firstPromptStartsWithUnplacedNodes', () => {
+    const sociogramOf = (
+      protocol: ReturnType<typeof protocolWithNarrative>,
+    ) => {
+      const stage = protocol.stages.find(({ type }) => type === 'Sociogram');
+      if (stage?.type !== 'Sociogram') throw new Error('No Sociogram');
+      return stage;
+    };
+    const narrativeOf = (
+      protocol: ReturnType<typeof protocolWithNarrative>,
+    ) => {
+      const stage = protocol.stages.find(({ type }) => type === 'Narrative');
+      if (stage?.type !== 'Narrative') throw new Error('No Narrative');
+      return stage;
+    };
+    // A manual Sociogram added at the end of the interview, whose first
+    // prompt highlights nodes and does not let participants position them.
+    const highlightingStage = (
+      protocol: ReturnType<typeof protocolWithNarrative>,
+      fields: { layout: string; nodeType: string },
+    ): ReturnType<typeof sociogramOf> => ({
+      ...sociogramOf(protocol),
+      id: testId('highlighting'),
+      subject: { entity: 'node', types: [fields.nodeType] },
+      layout: fields.layout,
+      behaviours: {},
+      prompts: [
+        {
+          id: testId('highlight'),
+          text: localized('Tap the people who give you advice'),
+          highlight: [
+            {
+              id: testId('highlight-entry'),
+              type: fields.nodeType,
+              variable: asEntityAttributeReference(testVariableId('advice')),
+            },
+          ],
+          allowPositioning: false,
+        },
+      ],
+    });
+
+    it('is true when an earlier Narrative only reads the layout', () => {
+      const protocol = protocolWithNarrative();
+      const person = nodeTypeKeyNamed(protocol, 'Person');
+      const layout = layoutKeyNamed(protocol, 'unused');
+      const narrative = narrativeOf(protocol);
+      const reader = {
+        ...narrative,
+        id: testId('reader'),
+        subject: { entity: 'node' as const, types: [person] },
+        presets: narrative.presets.map((preset) => ({ ...preset, layout })),
+      };
+      const stage = highlightingStage(protocol, { layout, nodeType: person });
+      const stages = [...protocol.stages, reader, stage];
+
+      expect(
+        firstPromptStartsWithUnplacedNodes({ ...protocol, stages }, stage.id),
+      ).toBe(true);
+    });
+
+    it('is true when an earlier Sociogram places only another node type in the layout', () => {
+      const protocol = protocolWithNarrative();
+      const sociogram = sociogramOf(protocol);
+      const stage = highlightingStage(protocol, {
+        layout: sociogram.layout,
+        nodeType: nodeTypeKeyNamed(protocol, 'Colleague'),
+      });
+      const stages = [...protocol.stages, stage];
+
+      expect(getNodeTypesWithLayout(protocol, sociogram.layout)).toEqual([
+        nodeTypeKeyNamed(protocol, 'Person'),
+      ]);
+      expect(
+        firstPromptStartsWithUnplacedNodes({ ...protocol, stages }, stage.id),
+      ).toBe(true);
+    });
+
+    it('is false when an earlier stage places the same node type in the layout', () => {
+      const protocol = protocolWithNarrative();
+      const sociogram = sociogramOf(protocol);
+      const stage = highlightingStage(protocol, {
+        layout: sociogram.layout,
+        nodeType: nodeTypeKeyNamed(protocol, 'Person'),
+      });
+
+      expect(
+        firstPromptStartsWithUnplacedNodes(
+          { ...protocol, stages: [...protocol.stages, stage] },
+          stage.id,
+        ),
+      ).toBe(false);
+      // A stage that places the nodes only after this one does not count.
+      expect(
+        firstPromptStartsWithUnplacedNodes(
+          { ...protocol, stages: [stage, ...protocol.stages] },
+          stage.id,
+        ),
+      ).toBe(true);
+    });
+
+    it('is false in Automatic mode', () => {
+      const protocol = protocolWithNarrative();
+      const stage = highlightingStage(protocol, {
+        layout: layoutKeyNamed(protocol, 'unused'),
+        nodeType: nodeTypeKeyNamed(protocol, 'Person'),
+      });
+      const automatic = { ...stage, behaviours: { automaticLayout: true } };
+
+      expect(
+        firstPromptStartsWithUnplacedNodes(
+          { ...protocol, stages: [...protocol.stages, stage] },
+          stage.id,
+        ),
+      ).toBe(true);
+      expect(
+        firstPromptStartsWithUnplacedNodes(
+          { ...protocol, stages: [...protocol.stages, automatic] },
+          automatic.id,
+        ),
+      ).toBe(false);
+    });
+
+    it('is false when the first prompt lets participants position nodes', () => {
+      const protocol = protocolWithNarrative();
+      const stage = highlightingStage(protocol, {
+        layout: layoutKeyNamed(protocol, 'unused'),
+        nodeType: nodeTypeKeyNamed(protocol, 'Person'),
+      });
+      const positioning = {
+        ...stage,
+        prompts: stage.prompts.map(
+          ({ allowPositioning: _allowPositioning, ...prompt }) => prompt,
+        ),
+      };
+
+      expect(
+        firstPromptStartsWithUnplacedNodes(
+          { ...protocol, stages: [...protocol.stages, positioning] },
+          positioning.id,
+        ),
+      ).toBe(false);
     });
   });
 });

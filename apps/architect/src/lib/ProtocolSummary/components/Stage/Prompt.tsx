@@ -56,29 +56,41 @@ const extraMessages = defineMessages({
     description:
       "Row label in a prompt's table in the printable protocol summary; its value is the edge variable that records the strength of a connection.",
   },
-  tapAction: {
-    id: 'architect.summary.prompt.tapAction',
-    defaultMessage: 'Tapping nodes',
+  task: {
+    id: 'architect.summary.prompt.task',
+    defaultMessage: 'Task',
     description:
-      "Row label in a Sociogram prompt's table in the printable protocol summary; its value says what happens when participants tap a node: nothing, highlighting the node, or connecting it to another node. Participants can always drag nodes to position them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Row label in a Sociogram prompt's table in the printable protocol summary; its value is the task the prompt sets participants: positioning, highlighting or connecting nodes. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
   },
-  tapActionNone: {
-    id: 'architect.summary.prompt.tapActionNone',
-    defaultMessage: 'Nothing',
+  taskLayout: {
+    id: 'architect.summary.prompt.taskLayout',
+    defaultMessage: 'Position nodes',
     description:
-      "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: tapping a node does nothing, so participants only drag nodes to position them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants drag nodes to place them on the canvas. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
   },
-  tapActionHighlight: {
-    id: 'architect.summary.prompt.tapActionHighlight',
+  taskHighlight: {
+    id: 'architect.summary.prompt.taskHighlight',
     defaultMessage: 'Highlight nodes',
     description:
-      "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
   },
-  tapActionConnect: {
-    id: 'architect.summary.prompt.tapActionConnect',
+  taskConnect: {
+    id: 'architect.summary.prompt.taskConnect',
     defaultMessage: 'Connect nodes',
     description:
-      "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+  },
+  allowPositioning: {
+    id: 'architect.summary.prompt.allowPositioning',
+    defaultMessage: 'Participants can also position nodes',
+    description:
+      'Row label in the table of a Sociogram prompt that highlights or connects nodes, in the printable protocol summary; its value is Yes or No, saying whether participants can also drag nodes onto the canvas and move them while the prompt is shown. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.',
+  },
+  allowPositioningValue: {
+    id: 'architect.summary.prompt.allowPositioningValue',
+    defaultMessage: '{allowed, select, true {Yes} other {No}}',
+    description:
+      "Value of the Participants can also position nodes row in a Sociogram prompt's table in the printable protocol summary. allowed is true when participants can drag nodes onto the canvas and move them while the prompt is shown, and false otherwise.",
   },
   highlightattribute: {
     id: 'architect.summary.prompt.highlightattribute',
@@ -353,26 +365,37 @@ const focalRoleRows = (
       ]
     : [];
 
-/** What tapping a node does during a Sociogram prompt. */
-const tapActionRows = (
+/**
+ * The task that a Sociogram prompt sets, derived from its shape, and for a
+ * highlight or connect task whether participants can also position nodes.
+ */
+const taskRows = (
   stageType: string | undefined,
-  edges: unknown,
-  highlight: unknown,
+  prompt: Record<string, unknown>,
   intl: IntlShape,
 ): ReactNode[][] => {
   if (stageType !== 'Sociogram') return [];
-  const connects =
-    typeof edges === 'object' &&
-    edges !== null &&
-    'create' in edges &&
-    typeof edges.create === 'string';
-  const message = connects
-    ? extraMessages.tapActionConnect
-    : Array.isArray(highlight) && highlight.length > 0
-      ? extraMessages.tapActionHighlight
-      : extraMessages.tapActionNone;
+  const { edges, highlight } = prompt;
+  const connects = isRecord(edges) && typeof edges.create === 'string';
+  const highlights = Array.isArray(highlight) && highlight.length > 0;
+  const task = connects
+    ? extraMessages.taskConnect
+    : highlights
+      ? extraMessages.taskHighlight
+      : extraMessages.taskLayout;
+  const taskRow = [
+    intl.formatMessage(extraMessages.task),
+    intl.formatMessage(task),
+  ];
+  if (!connects && !highlights) return [taskRow];
   return [
-    [intl.formatMessage(extraMessages.tapAction), intl.formatMessage(message)],
+    taskRow,
+    [
+      intl.formatMessage(extraMessages.allowPositioning),
+      intl.formatMessage(extraMessages.allowPositioningValue, {
+        allowed: String(prompt.allowPositioning !== false),
+      }),
+    ],
   ];
 };
 
@@ -421,7 +444,7 @@ const Prompt = ({
     protocol: { codebook },
   } = useContext(SummaryContext);
   const attributeRows = [
-    ...tapActionRows(stageType, prompt.edges, prompt.highlight, intl),
+    ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
     ...focalRoleRows(stageType, prompt, codebook, intl),
     ...highlightRows(prompt.highlight, intl),

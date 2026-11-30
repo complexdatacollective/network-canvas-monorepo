@@ -43,8 +43,8 @@ export const canvasBehavioursMessages = defineMessages({
   layoutModeAutomaticDescription: {
     id: 'protocolBuilder.networkCanvas.layoutModeAutomaticDescription',
     defaultMessage:
-      'Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation, and reposition nodes by hand while it is paused.',
+      'Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. While it is paused, they can also move nodes during any prompt that lets them position nodes.',
     description:
-      "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A prompt lets the participant position nodes in the Position nodes task, and in the other tasks unless the researcher turns that off. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
 });

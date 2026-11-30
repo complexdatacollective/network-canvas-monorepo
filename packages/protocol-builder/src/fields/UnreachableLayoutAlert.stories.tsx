@@ -25,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Shown under the layout chosen for a stage that only shows positions, such as a Narrative preset, when no stage places nodes of some of its node types in that layout. Those nodes are shown there only if a roster gives them positions. The protocol is still valid, so this is a warning.',
+          'Shown under the layout chosen for a stage that shows positions without placing nodes, when no stage places nodes of some of its node types in that layout. Such a stage is a Narrative preset, or a Sociogram in Manual mode whose prompts do not let participants position nodes. Those nodes are shown there only if a roster gives them positions. The protocol is still valid, so this is a warning. The remedy that it suggests depends on the type of the stage.',
       },
     },
   },
@@ -33,7 +33,11 @@ const meta = {
     stageId: fixtureStageId('narrative-1'),
     sectionTitle: 'Layout',
     children: (
-      <UnreachableLayoutAlert layoutId={LAYOUT} nodeTypes={[FAMILY_MEMBER]} />
+      <UnreachableLayoutAlert
+        layoutId={LAYOUT}
+        nodeTypes={[FAMILY_MEMBER]}
+        stageType="Narrative"
+      />
     ),
   },
   tags: ['autodocs'],
@@ -63,6 +67,7 @@ export const SeveralNodeTypes: Story = {
       <UnreachableLayoutAlert
         layoutId={LAYOUT}
         nodeTypes={[PERSON, FAMILY_MEMBER]}
+        stageType="Narrative"
       />
     ),
   },
@@ -78,10 +83,44 @@ export const SeveralNodeTypes: Story = {
   },
 };
 
+/**
+ * A Sociogram in Manual mode whose prompts do not let participants position
+ * nodes. It can place the nodes itself, so the remedy names its own prompts
+ * and Automatic mode.
+ */
+export const Sociogram: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    children: (
+      <UnreachableLayoutAlert
+        layoutId={LAYOUT}
+        nodeTypes={[FAMILY_MEMBER]}
+        stageType="Sociogram"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(TITLE)).toBeVisible();
+    await expect(
+      canvas.getByText(
+        'No stage places family member nodes in the layout “layout”, so they are shown here only if a roster gives them positions in this layout. Let participants position nodes during a prompt of this stage, choose Automatic mode under Layout mode, or add an earlier stage that places them in this layout.',
+      ),
+    ).toBeVisible();
+  },
+};
+
 /** Every node type has a position in the layout: nothing is shown. */
 export const NothingToReport: Story = {
   args: {
-    children: <UnreachableLayoutAlert layoutId={LAYOUT} nodeTypes={[]} />,
+    children: (
+      <UnreachableLayoutAlert
+        layoutId={LAYOUT}
+        nodeTypes={[]}
+        stageType="Narrative"
+      />
+    ),
   },
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();

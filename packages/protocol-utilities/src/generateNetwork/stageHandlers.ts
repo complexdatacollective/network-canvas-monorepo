@@ -1,3 +1,4 @@
+import { getStageLayoutUses } from '@codaco/protocol-validation';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -92,14 +93,20 @@ export function handleSociogram(
   draft: NetworkDraft,
   stage: StageOfType<'Sociogram'>,
 ): void {
-  // Every prompt lets participants position nodes, and the automatic layout
-  // positions them too, so every Sociogram places its nodes in its layout.
-  for (const type of getStageNodeTypes(stage) ?? []) {
-    writeLayoutPositions(
-      ctx,
-      getStageFilteredNodes(ctx, draft, stage, type),
-      stage.layout,
-    );
+  // Nodes are placed only on a stage that lays them out: a prompt that lets
+  // participants position nodes, or the automatic layout. Otherwise the stage
+  // shows the positions an earlier stage gave them.
+  const laysOutNodes = getStageLayoutUses(stage).some(
+    ({ access }) => access === 'sets',
+  );
+  if (laysOutNodes) {
+    for (const type of getStageNodeTypes(stage) ?? []) {
+      writeLayoutPositions(
+        ctx,
+        getStageFilteredNodes(ctx, draft, stage, type),
+        stage.layout,
+      );
+    }
   }
 
   // Only placed nodes can be tapped, so highlighting and connecting act on

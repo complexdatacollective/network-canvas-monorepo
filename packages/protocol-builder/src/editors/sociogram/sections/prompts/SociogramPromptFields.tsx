@@ -8,6 +8,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import RichSelectGroupField, {
   type RichSelectOption,
 } from '@codaco/fresco-ui/form/fields/RichSelectGroup';
+import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
@@ -67,12 +68,18 @@ export const NODE_TYPE_ORDER_FIELD = 'nodeTypeOrder';
 const DISPLAY_EDGES_FIELD = 'edges.display';
 const CREATE_EDGE_FIELD = 'edges.create';
 /**
- * What tapping a node does during this prompt, held only in the dialog. The
- * saved prompt has no such field: `SociogramPromptsSection` reads it from the
- * prompt's `highlight` and `edges.create` when the dialog opens, and keeps
- * only the fields of the chosen action when the row is saved.
+ * The task this prompt sets, held only in the dialog. The saved prompt has no
+ * such field: `SociogramPromptsSection` reads it from the prompt's
+ * `highlight` and `edges.create` when the dialog opens, and keeps only the
+ * fields of the chosen task when the row is saved.
  */
-export const TAP_ACTION_FIELD = 'tapAction';
+export const TASK_FIELD = 'task';
+/**
+ * Whether a highlight or connect task also lets the participant position
+ * nodes. The saved prompt keeps it only when it is off, as
+ * `allowPositioning: false`.
+ */
+export const ALLOW_POSITIONING_FIELD = 'allowPositioning';
 /**
  * The attribute a highlight prompt marks, held in the dialog under its own name.
  * The saved prompt keeps it in a highlight entry, which
@@ -104,14 +111,17 @@ const VariablePicker = VariablePickerField as ComponentType<
 >;
 const EntityTypePicker = EntityTypePickerField;
 
-export const TAP_NONE = 'none';
-export const TAP_HIGHLIGHT = 'highlight';
-export const TAP_CONNECT = 'connect';
+export const TASK_LAYOUT = 'layout';
+export const TASK_HIGHLIGHT = 'highlight';
+export const TASK_CONNECT = 'connect';
 
-type TapAction = typeof TAP_NONE | typeof TAP_HIGHLIGHT | typeof TAP_CONNECT;
+type SociogramTask =
+  | typeof TASK_LAYOUT
+  | typeof TASK_HIGHLIGHT
+  | typeof TASK_CONNECT;
 
-const asTapAction = (value: unknown): TapAction | undefined =>
-  value === TAP_NONE || value === TAP_HIGHLIGHT || value === TAP_CONNECT
+const asTask = (value: unknown): SociogramTask | undefined =>
+  value === TASK_LAYOUT || value === TASK_HIGHLIGHT || value === TASK_CONNECT
     ? value
     : undefined;
 
@@ -190,7 +200,7 @@ function HighlightField({ item, index, nodeType, several }: PerTypeProps) {
       {/*
         The picker cannot be emptied once an attribute is chosen, and on a
         stage that shows several types an empty picker is how a type is left
-        unhighlighted.
+        out of the task.
       */}
       {several && nodeType !== undefined && chosen !== undefined && (
         <Button
@@ -261,13 +271,14 @@ function TypeSortRows({ item, index, nodeType, several }: PerTypeProps) {
 }
 
 /**
- * One prompt this sociogram sets, and everything the canvas does while it is
- * on screen.
+ * One task this sociogram sets, and everything the canvas does while it is on
+ * screen.
  *
- * Participants can always drag nodes to position them. Tapping a node can
- * also do one of two things: mark it (highlight) or, with a second tap,
- * connect it to another node (connect). The attributes and edge types the
- * prompt names are read from the protocol
+ * A prompt is one of three tasks: the participant places nodes (layout), taps
+ * nodes to mark them (highlight), or taps two nodes to connect them (connect).
+ * A highlight or connect task also lets the participant place nodes unless
+ * the researcher turns that off. The attributes and edge types the task names
+ * are read from the protocol
  * here, so a collaborator's change to the codebook changes what this dialog
  * offers. On a stage that shows several node types, the highlight attribute
  * and the sort rules are set for each type, and the order the types are
@@ -316,16 +327,17 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
     asNestedIdList(item.edges, 'display'),
   );
   const committedCreate = asNestedText(item.edges, 'create');
-  const committedTapAction = asTapAction(item[TAP_ACTION_FIELD]) ?? TAP_NONE;
+  const committedTask = asTask(item[TASK_FIELD]) ?? TASK_LAYOUT;
+  const committedAllowPositioning = item[ALLOW_POSITIONING_FIELD] !== false;
 
   const live = useFormValue([
-    TAP_ACTION_FIELD,
+    TASK_FIELD,
     CREATE_EDGE_FIELD,
     DISPLAY_EDGES_FIELD,
   ] as const);
-  const tapAction = asTapAction(live[TAP_ACTION_FIELD]) ?? committedTapAction;
+  const task = asTask(live[TASK_FIELD]) ?? committedTask;
   const createdEdge =
-    tapAction === TAP_CONNECT ? asText(live[CREATE_EDGE_FIELD]) : undefined;
+    task === TASK_CONNECT ? asText(live[CREATE_EDGE_FIELD]) : undefined;
   const displayedEdges = useMemo(
     () =>
       Array.isArray(live[DISPLAY_EDGES_FIELD])
@@ -413,22 +425,22 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
   // Held for as long as the reader's language does not change: the control's
   // options are part of what it registers with, and a fresh array every render
   // re-registers it.
-  const tapActionOptions = useMemo<RichSelectOption[]>(
+  const taskOptions = useMemo<RichSelectOption[]>(
     () => [
       {
-        value: TAP_NONE,
-        label: intl.formatMessage(messages.tapActionNoneLabel),
-        description: intl.formatMessage(messages.tapActionNoneDescription),
+        value: TASK_LAYOUT,
+        label: intl.formatMessage(messages.taskLayoutLabel),
+        description: intl.formatMessage(messages.taskLayoutDescription),
       },
       {
-        value: TAP_HIGHLIGHT,
-        label: intl.formatMessage(messages.tapActionHighlightLabel),
-        description: intl.formatMessage(messages.tapActionHighlightDescription),
+        value: TASK_HIGHLIGHT,
+        label: intl.formatMessage(messages.taskHighlightLabel),
+        description: intl.formatMessage(messages.taskHighlightDescription),
       },
       {
-        value: TAP_CONNECT,
-        label: intl.formatMessage(messages.tapActionConnectLabel),
-        description: intl.formatMessage(messages.tapActionConnectDescription),
+        value: TASK_CONNECT,
+        label: intl.formatMessage(messages.taskConnectLabel),
+        description: intl.formatMessage(messages.taskConnectDescription),
       },
     ],
     [intl],
@@ -453,17 +465,18 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
       </Section>
 
       <Section
-        title={intl.formatMessage(messages.tapActionTitle)}
-        description={intl.formatMessage(messages.tapActionDescription)}
+        title={intl.formatMessage(messages.taskTitle)}
+        description={intl.formatMessage(messages.taskDescription)}
       >
         <Field<typeof RichSelectGroupField>
-          name={TAP_ACTION_FIELD}
-          label={intl.formatMessage(messages.tapActionLabel)}
+          name={TASK_FIELD}
+          label={intl.formatMessage(messages.taskLabel)}
           component={RichSelectGroupField}
-          options={tapActionOptions}
-          initialValue={committedTapAction}
+          options={taskOptions}
+          initialValue={committedTask}
+          required={intl.formatMessage(messages.taskRequired)}
         />
-        {tapAction === TAP_CONNECT && (
+        {task === TASK_CONNECT && (
           <Field<typeof EntityTypePicker>
             name={CREATE_EDGE_FIELD}
             label={intl.formatMessage(messages.promptCreateEdgeLabel)}
@@ -476,7 +489,7 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
             required={intl.formatMessage(messages.promptCreateEdgeRequired)}
           />
         )}
-        {tapAction === TAP_HIGHLIGHT &&
+        {task === TASK_HIGHLIGHT &&
           perType.map((nodeType, index) => (
             <HighlightField
               key={nodeType?.id ?? index}
@@ -486,6 +499,16 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
               several={several}
             />
           ))}
+        {task !== TASK_LAYOUT && (
+          <Field<typeof ToggleField>
+            name={ALLOW_POSITIONING_FIELD}
+            component={ToggleField}
+            label={intl.formatMessage(messages.taskAllowPositioningLabel)}
+            hint={intl.formatMessage(messages.taskAllowPositioningHint)}
+            inline
+            initialValue={committedAllowPositioning}
+          />
+        )}
       </Section>
 
       <Section

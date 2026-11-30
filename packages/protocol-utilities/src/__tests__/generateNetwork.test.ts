@@ -2048,6 +2048,59 @@ describe('Sociogram placement', () => {
     expect(network.edges).toHaveLength(6);
   });
 
+  it('a Sociogram laid out by hand whose prompts do not allow positioning places nobody and connects nobody', () => {
+    const network = generate([
+      generator('people', 4),
+      sociogram('links', [
+        { ...connectPrompt('link'), allowPositioning: false },
+        { ...highlightPrompt('close'), allowPositioning: false },
+      ]),
+    ]);
+
+    expect(network.nodes).toHaveLength(4);
+    expect(network.nodes.filter(isPlaced)).toEqual([]);
+    expect(network.edges).toEqual([]);
+  });
+
+  it('a Sociogram places everyone when one of its prompts allows positioning or its layout is automatic', () => {
+    const fixed = { ...connectPrompt('link'), allowPositioning: false };
+    for (const [prompts, behaviours] of [
+      [[fixed, highlightPrompt('close')], undefined],
+      [[fixed], { automaticLayout: true }],
+    ] as const) {
+      const network = generate([
+        generator('people', 4),
+        sociogram('links', [...prompts], behaviours),
+      ]);
+
+      expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+      expect(network.edges).toHaveLength(6);
+    }
+  });
+
+  it('prompts that do not allow positioning connect and highlight only the nodes an earlier stage placed', () => {
+    const network = generate([
+      generator('first', 2),
+      sociogram('place', [positionPrompt('place-prompt')]),
+      generator('second', 2),
+      sociogram('links', [
+        { ...connectPrompt('link'), allowPositioning: false },
+        { ...highlightPrompt('close'), allowPositioning: false },
+      ]),
+    ]);
+
+    const placed = uidsOf(network.nodes.filter(isPlaced));
+    expect(placed.size).toBe(2);
+    expect(network.edges).toHaveLength(1);
+    for (const edge of network.edges) {
+      expect(placed.has(edge.from)).toBe(true);
+      expect(placed.has(edge.to)).toBe(true);
+    }
+    for (const node of network.nodes.filter(isPlaced)) {
+      expect(node[entityAttributesProperty]['var-close']).toBe(true);
+    }
+  });
+
   it('prompts that connect and highlight also place the nodes no earlier stage placed', () => {
     const network = generate([
       generator('first', 2),

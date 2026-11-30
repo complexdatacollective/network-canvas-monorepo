@@ -137,6 +137,49 @@ describe('Sociogram prompts', () => {
     ).toEqual([]);
   });
 
+  it('accepts allowPositioning false on a prompt that highlights nodes', () => {
+    expect(
+      issuesOf(
+        prompt({
+          allowPositioning: false,
+          highlight: [entry('person', 'trusted')],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('accepts allowPositioning false on a prompt that connects nodes', () => {
+    expect(
+      issuesOf(prompt({ allowPositioning: false, edges: { create: 'knows' } })),
+    ).toEqual([]);
+  });
+
+  it('rejects allowPositioning false on a prompt that neither highlights nor connects nodes', () => {
+    for (const fields of [{}, { edges: { display: ['knows'] } }]) {
+      expect(issuesOf(prompt({ ...fields, allowPositioning: false }))).toEqual([
+        {
+          path: 'stages.1.prompts.0.allowPositioning',
+          code: 'custom',
+          message:
+            'A prompt that does not let participants position nodes must let them highlight nodes or connect them.',
+        },
+      ]);
+    }
+  });
+
+  it('accepts allowPositioning true or absent on any prompt', () => {
+    for (const fields of [
+      {},
+      { highlight: [entry('person', 'trusted')] },
+      { edges: { create: 'knows' } },
+    ]) {
+      expect(issuesOf(prompt(fields))).toEqual([]);
+      expect(issuesOf(prompt({ ...fields, allowPositioning: true }))).toEqual(
+        [],
+      );
+    }
+  });
+
   it('rejects a task field', () => {
     expect(issuesOf(prompt({ task: 'layout' }))).toEqual([
       {

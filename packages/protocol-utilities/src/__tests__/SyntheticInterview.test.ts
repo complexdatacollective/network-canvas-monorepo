@@ -25,6 +25,7 @@ import {
   type NcNetwork,
 } from '@codaco/shared-consts';
 
+import { generateNetwork } from '../generateNetwork.ts';
 import { SyntheticDataConstraintError } from '../generateNetwork/constraints/error.ts';
 import {
   DEFAULT_SYNTHETIC_SEED,
@@ -581,6 +582,86 @@ describe('SyntheticInterview', () => {
           highlight: [{ variable: true }],
         }),
       ).toThrow('A Sociogram prompt can highlight nodes or connect them');
+    });
+
+    it.each([
+      ['no create and no display', {}],
+      ['create turned off', { create: false }],
+      ['an empty display list', { display: [] }],
+    ])(
+      'leaves out an edges setting with %s, so the protocol is valid',
+      async (_description, edges) => {
+        const si = new SyntheticInterview();
+        const stage = si.addStage('Sociogram');
+        stage.addPrompt({ edges });
+
+        const protocol = si.getProtocol();
+        const [sociogram] = protocol.stages;
+        expect(sociogram?.type).toBe('Sociogram');
+        if (sociogram?.type !== 'Sociogram') return;
+        expect(sociogram.prompts[0]).not.toHaveProperty('edges');
+        const result = await validateSynthetic(protocol);
+        expect(result.error?.issues ?? []).toEqual([]);
+      },
+    );
+
+    it('writes allowPositioning only when it is false, and positions follow it', () => {
+      const si = new SyntheticInterview();
+      const names = si.addStage('NameGenerator', {
+        form: { fields: [{ component: 'Text' }] },
+        behaviours: { minNodes: 3, maxNodes: 3 },
+      });
+      names.addPrompt({ text: 'Name three people' });
+      const fixed = si.addStage('Sociogram', {
+        layout: si.addLayout({ name: 'fixed' }).id,
+      });
+      fixed.addPrompt({ highlight: [{}], allowPositioning: false });
+      fixed.addPrompt({ edges: { create: true }, allowPositioning: false });
+      const mixed = si.addStage('Sociogram', {
+        layout: si.addLayout({ name: 'mixed' }).id,
+      });
+      mixed.addPrompt({ edges: { create: true }, allowPositioning: false });
+      mixed.addPrompt({ highlight: [{}], allowPositioning: true });
+      mixed.addPrompt({});
+
+      const protocol = expectValid(si);
+      const [fixedStage, mixedStage] = protocol.stages.filter(
+        (stage) => stage.type === 'Sociogram',
+      );
+      if (
+        fixedStage?.type !== 'Sociogram' ||
+        mixedStage?.type !== 'Sociogram'
+      ) {
+        throw new Error('Expected two Sociogram stages');
+      }
+      expect(
+        fixedStage.prompts.map((prompt) => prompt.allowPositioning),
+      ).toEqual([false, false]);
+      expect(mixedStage.prompts[0]?.allowPositioning).toBe(false);
+      expect(mixedStage.prompts[1]).not.toHaveProperty('allowPositioning');
+      expect(mixedStage.prompts[2]).not.toHaveProperty('allowPositioning');
+
+      // Only the stage with a prompt that allows positioning places nodes,
+      // unless the layout is automatic.
+      const positionedIn = (
+        stages: typeof protocol.stages,
+        layout: string,
+      ): number =>
+        generateNetwork({
+          codebook: protocol.codebook,
+          stages,
+          seed: 1,
+        }).network.nodes.filter(
+          (node) => node[entityAttributesProperty][layout] != null,
+        ).length;
+      expect(positionedIn(protocol.stages, fixedStage.layout)).toBe(0);
+      expect(positionedIn(protocol.stages, mixedStage.layout)).toBe(3);
+      const automatic = protocol.stages.map((stage) =>
+        stage === fixedStage
+          ? { ...fixedStage, behaviours: { automaticLayout: true } }
+          : stage,
+      );
+      expect(positionedIn(automatic, fixedStage.layout)).toBe(3);
     });
 
     it('creates Sociogram with background options', () => {

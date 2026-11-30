@@ -4,10 +4,14 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import LayoutModeField from '../../../fields/LayoutModeField.tsx';
 import LayoutPickerField from '../../../fields/LayoutPickerField.tsx';
+import UnreachableLayoutAlert, {
+  useUnreachableLayoutTypes,
+} from '../../../fields/UnreachableLayoutAlert.tsx';
 import { REQUIRED } from '../../../form/requiredField.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { canvasBehavioursMessages } from '../../../sections/canvas-behaviours/canvasBehavioursMessages.ts';
 import type { StageSection } from '../../defineStageEditor.tsx';
+import { useDraftSociogram } from './useDraftSociogram.ts';
 
 const LAYOUT_FIELD = 'layout';
 const AUTOMATIC_LAYOUT_FIELD = 'behaviours.automaticLayout';
@@ -43,6 +47,8 @@ const messages = defineMessages({
 
 function SociogramLayoutSection() {
   const intl = useAppIntl();
+  const draft = useDraftSociogram();
+  const unreachable = useUnreachableLayoutTypes(draft);
 
   return (
     <BuilderSection
@@ -57,6 +63,13 @@ function SociogramLayoutSection() {
         hint={intl.formatMessage(messages.hint)}
         required={REQUIRED}
       />
+      {draft?.type === 'Sociogram' && (
+        <UnreachableLayoutAlert
+          layoutId={draft.layout}
+          nodeTypes={unreachable}
+          stageType="Sociogram"
+        />
+      )}
       <Field<typeof LayoutModeField>
         name={AUTOMATIC_LAYOUT_FIELD}
         component={LayoutModeField}

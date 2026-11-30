@@ -224,7 +224,7 @@ function renderSociogram({
 const nodeNamed = (name: string) => screen.findByRole('button', { name });
 
 // A dimmed node cannot be tapped, but it is never disabled: it can still be
-// moved.
+// moved while the prompt allows positioning.
 function expectDimmed(node: HTMLElement) {
   expect(node).toHaveAttribute('data-node-dimmed', 'true');
   expect(node).toBeEnabled();
@@ -316,7 +316,7 @@ describe('Sociogram with a directed edge type', () => {
     expectDimmed(await nodeNamed('Casey'));
   });
 
-  it('a node of a type with no highlight entry is dimmed on a highlight prompt', async () => {
+  it('a node of a type with no highlight entry is dimmed in a highlight task', async () => {
     renderSociogram({ promptIndex: 1 });
     expectDimmed(await nodeNamed('Park'));
     expectTappable(await nodeNamed('Alex'));

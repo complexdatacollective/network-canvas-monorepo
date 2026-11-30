@@ -821,7 +821,12 @@ export class SyntheticInterview {
    * The layouts a node of `nodeType` is given a position in: those a
    * Sociogram or Network Composer names for the type, and those a Narrative
    * preset shows it in. A synthetic network stands for an interview whose
-   * earlier stages all ran, so a Narrative shows its nodes placed.
+   * earlier stages all ran, so a Narrative shows its nodes placed. A
+   * Sociogram that only reads its layout (prompts that do not allow
+   * positioning, under a manual layout) also gets its nodes placed, so that a
+   * fixture for those prompts has nodes the participant can tap;
+   * `generateNetwork`, which simulates the interview itself, leaves such
+   * nodes unplaced.
    */
   private layoutsOfNodeType(nodeType: string): string[] {
     return [
@@ -1815,10 +1820,14 @@ export class SyntheticInterview {
       } else if (typeof opts.edges.create === 'string') {
         createEdgeType = opts.edges.create;
       }
-      edges = {
-        ...(createEdgeType === undefined ? {} : { create: createEdgeType }),
-        display: opts.edges.display ?? (createEdgeType ? [createEdgeType] : []),
-      };
+      const display =
+        opts.edges.display ?? (createEdgeType ? [createEdgeType] : []);
+      if (createEdgeType !== undefined || display.length > 0) {
+        edges = {
+          ...(createEdgeType === undefined ? {} : { create: createEdgeType }),
+          display,
+        };
+      }
     }
 
     const highlight = opts?.highlight?.map((highlightEntry) => {
@@ -1848,6 +1857,7 @@ export class SyntheticInterview {
       ...(opts?.nodeTypeOrder ? { nodeTypeOrder: opts.nodeTypeOrder } : {}),
       ...(edges ? { edges } : {}),
       ...(highlight ? { highlight } : {}),
+      ...(opts?.allowPositioning === false ? { allowPositioning: false } : {}),
     };
   }
 

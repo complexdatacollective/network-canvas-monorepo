@@ -44,10 +44,13 @@ type CanvasNodeProps = {
   linking?: boolean;
   highlighted?: boolean;
   /**
-   * A dimmed node cannot be activated, but it can still be moved: activation
-   * is unwired, as when `onSelect` is omitted.
+   * A dimmed node cannot be activated: activation is unwired, as when
+   * `onSelect` is omitted. `allowRepositioning` decides whether it can be
+   * moved.
    */
   dimmed?: boolean;
+  /** The element that explains, while the node is dimmed, why it cannot be selected. */
+  dimmedDescriptionId?: string;
   disabled?: boolean;
   allowRepositioning?: boolean;
   simulation?: {
@@ -72,6 +75,7 @@ export default function CanvasNode({
   linking = false,
   highlighted = false,
   dimmed = false,
+  dimmedDescriptionId,
   disabled = false,
   allowRepositioning = true,
   simulation = null,
@@ -158,6 +162,7 @@ export default function CanvasNode({
         isDragging && 'z-20',
       )}
       data-node-dimmed={dimmed || undefined}
+      aria-describedby={dimmed ? dimmedDescriptionId : undefined}
       style={{
         left: `${position.x * 100}%`,
         top: `${position.y * 100}%`,

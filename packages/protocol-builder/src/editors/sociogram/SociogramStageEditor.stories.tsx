@@ -75,12 +75,13 @@ export const Editing: Story = {
 };
 
 /**
- * Choosing what tapping a node does during a prompt. Each choice shows only
- * its own settings: highlighting asks for the attribute it marks, connecting
- * asks for the kind of connection it creates, and doing nothing asks for
- * neither.
+ * Choosing what a prompt asks the participant to do. Each task shows only its
+ * own settings: highlighting asks for the attribute it marks, connecting
+ * asks for the kind of connection it creates, and positioning asks for
+ * neither. Highlighting and connecting also offer a switch, on by default,
+ * that lets the participant position nodes during the task.
  */
-export const ChoosingWhatTappingDoes: Story = {
+export const ChoosingATask: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
@@ -100,6 +101,11 @@ export const ChoosingWhatTappingDoes: Story = {
       await expect(dialog.getByText('Boolean attribute')).toBeVisible();
     });
     await expect(dialog.queryByText('Created edge type')).toBeNull();
+    await expect(
+      dialog.getByRole('switch', {
+        name: 'Participants can also position nodes',
+      }),
+    ).toBeChecked();
 
     await userEvent.click(
       dialog.getByRole('option', { name: /Connect nodes/u }),
@@ -108,20 +114,33 @@ export const ChoosingWhatTappingDoes: Story = {
       await expect(dialog.getByText('Created edge type')).toBeVisible();
     });
     await expect(dialog.queryByText('Boolean attribute')).toBeNull();
+    await expect(
+      dialog.getByRole('switch', {
+        name: 'Participants can also position nodes',
+      }),
+    ).toBeChecked();
 
-    await userEvent.click(dialog.getByRole('option', { name: /Nothing/u }));
+    await userEvent.click(
+      dialog.getByRole('option', { name: /Position nodes/u }),
+    );
     await waitFor(async () => {
       await expect(dialog.queryByText('Created edge type')).toBeNull();
     });
     await expect(dialog.queryByText('Boolean attribute')).toBeNull();
+    // A positioning task always lets the participant position nodes.
+    await expect(
+      dialog.queryByRole('switch', {
+        name: 'Participants can also position nodes',
+      }),
+    ).toBeNull();
   },
 };
 
 /**
  * A stage that is the first to use its layout, in Manual mode, whose first
- * prompt connects nodes. The participant can place nodes during that prompt,
- * so the stage needs no earlier prompt that only positions nodes, and saves
- * as it is.
+ * prompt connects nodes and lets the participant position them. The
+ * participant can place nodes during that prompt, so the stage needs no
+ * earlier positioning task, and saves as it is.
  */
 export const FirstPromptConnectsNodes: Story = {
   args: {
@@ -167,6 +186,58 @@ export const FirstPromptConnectsNodes: Story = {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
       ).toHaveTextContent('Saved “Who knows whom”.');
+    });
+  },
+};
+
+/**
+ * A stage that is the first to use its layout, in Manual mode, whose first
+ * prompt connects nodes and does not let the participant position them. No
+ * node is on the canvas when that prompt opens, so the prompts section warns.
+ * Automatic mode places the nodes itself, and the warning goes.
+ */
+export const FirstPromptDoesNotPositionNodes: Story = {
+  args: {
+    stageId: testId('first-use-sociogram'),
+    // A layout of its own, which no earlier stage of the fixture uses.
+    layouts: { [testId('who-knows-whom')]: { name: 'who_knows_whom' } },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'Who knows whom' },
+        subject: { entity: 'node', types: [PERSON] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: {},
+        layout: testId('who-knows-whom'),
+        prompts: [
+          {
+            id: testId('first-use-prompt'),
+            text: { 'en-US': 'Link the people who know each other.' },
+            allowPositioning: false,
+            edges: {
+              create: fixtureTypeId('edge', 'knows'),
+              display: [fixtureTypeId('edge', 'knows')],
+            },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByText('Nodes are not placed before this task'),
+    ).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('option', { name: /^Automatic mode/u }),
+    );
+    await waitFor(async () => {
+      await expect(
+        canvas.queryByText('Nodes are not placed before this task'),
+      ).toBeNull();
     });
   },
 };

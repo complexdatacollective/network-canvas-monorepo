@@ -502,6 +502,7 @@ export { readRosterCsv } from './utils/readRosterCsv.ts';
 export {
   findRulesNamingLayout,
   findUnreachableLayoutReads,
+  firstPromptStartsWithUnplacedNodes,
   getLayoutsOfNodeType,
   getLayoutUsage,
   getNodeTypesWithLayout,

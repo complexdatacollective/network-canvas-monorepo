@@ -6,6 +6,7 @@ import {
   type RefCallback,
   useCallback,
   useEffect,
+  useId,
   useRef,
 } from 'react';
 
@@ -25,6 +26,10 @@ import CanvasNode, { type NodeActivationDetails } from './CanvasNode';
 import EdgeLayer from './EdgeLayer';
 import type { CanvasNodeDragEnd } from './useCanvasDrag';
 import type { CanvasStoreApi } from './useCanvasStore';
+
+// Interview chrome is English only, as the interview has no runtime catalog
+// for it, so the description is marked lang="en" rather than translated.
+const NOT_SELECTABLE = 'You cannot select this for the current question.';
 
 /** Which interaction, if any, makes a node a toggle for the current prompt. */
 export type NodeToggle = 'edge' | 'highlight' | null;
@@ -63,7 +68,7 @@ type CanvasProps = {
    * node whose type has no entry is never highlighted.
    */
   highlightAttributes?: Readonly<Record<string, string>>;
-  /** A dimmed node cannot be activated, but it can still be moved. */
+  /** A dimmed node cannot be activated; `allowRepositioning` decides whether it can be moved. */
   isNodeDimmed?: (node: NcNode) => boolean;
   onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
   /** Which interaction, if any, makes a node a toggle for this prompt. */
@@ -71,6 +76,8 @@ type CanvasProps = {
   onNodeDragEnd?: CanvasNodeDragEnd;
   /** Places a node dropped from outside; says whether it took it. */
   onDrop?: (nodeId: string, position: { x: number; y: number }) => DropOutcome;
+  /** False refuses nodes dropped from outside the canvas. */
+  allowDrop?: boolean;
   allowRepositioning?: boolean;
   disabled?: boolean;
   simulation?: {
@@ -99,6 +106,7 @@ export default function Canvas({
   nodeToggle = null,
   onNodeDragEnd,
   onDrop,
+  allowDrop = true,
   allowRepositioning = true,
   disabled = false,
   simulation = null,
@@ -108,6 +116,7 @@ export default function Canvas({
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const dndStore = useDndStoreApi();
+  const dimmedDescriptionId = useId();
 
   // Track canvas dimensions so the store can compute boundary margins
   useEffect(() => {
@@ -165,7 +174,7 @@ export default function Canvas({
     dropFeedback: 'drop-node' satisfies DropSound,
     onDrop: handleDrop,
     focusBehaviorOnDrop: 'follow-item',
-    disabled,
+    disabled: disabled || !allowDrop,
   });
 
   // Extract the stable ref function to avoid recreating merged ref on every render
@@ -233,6 +242,7 @@ export default function Canvas({
             linking={selectedNodeId === nodeId}
             highlighted={highlighted}
             dimmed={isNodeDimmed?.(node) ?? false}
+            dimmedDescriptionId={dimmedDescriptionId}
             disabled={disabled}
             allowRepositioning={allowRepositioning}
             simulation={simulation}
@@ -242,6 +252,12 @@ export default function Canvas({
           />
         );
       })}
+
+      {isNodeDimmed && (
+        <span id={dimmedDescriptionId} hidden lang="en">
+          {NOT_SELECTABLE}
+        </span>
+      )}
 
       {/* Foreground (annotations/drawing) */}
       {foreground}

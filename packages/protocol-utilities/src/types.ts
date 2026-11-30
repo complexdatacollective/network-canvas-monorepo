@@ -186,6 +186,7 @@ export type SociogramPromptEntry = {
     display?: string[];
   };
   highlight?: { id: string; type: string; variable: string }[];
+  allowPositioning?: false;
 };
 
 type SortRule = {
@@ -749,6 +750,9 @@ export type AddPromptInput = {
   // One entry per node type; `type` is the stage's node type when omitted,
   // and a missing or `true` variable is a new boolean attribute.
   highlight?: { type?: string; variable?: string | boolean }[];
+  // A Sociogram prompt that highlights or connects nodes lets participants
+  // position nodes unless this is false. Only false is written.
+  allowPositioning?: boolean;
 };
 
 export type AddDyadCensusPromptInput = {

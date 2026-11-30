@@ -2986,6 +2986,119 @@ describe('Migrating layouts from schema 8 to 9', () => {
     ]);
   });
 
+  it('keeps create and display and drops the highlight when a prompt also let participants highlight', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        {
+          edges: { create: 'knows', display: ['knows'] },
+          highlight: { allowHighlighting: true, variable: 'close' },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts[0]?.edges).toEqual({
+      create: 'knows',
+      display: ['knows'],
+    });
+    expect(map?.prompts[0]).not.toHaveProperty('highlight');
+  });
+
+  it.each([
+    ['no edge types', {}],
+    ['an empty display list', { display: [] }],
+  ])(
+    'removes an edges setting with %s and no create',
+    (_description, edges) => {
+      const migrated = migrateReadable(withSociogramPrompts([{ edges }]), 9);
+
+      const [map] = sociogramsOf(migrated);
+      expect(map?.prompts).toHaveLength(1);
+      expect(map?.prompts[0]).not.toHaveProperty('edges');
+    },
+  );
+
+  it('keeps allowPositioning false on a prompt that highlights or connects nodes', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          highlight: { allowHighlighting: true, variable: 'close' },
+        },
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          edges: { create: 'knows', display: ['knows'] },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts[0]).toMatchObject({
+      allowPositioning: false,
+      highlight: [{ type: 'person', variable: 'close' }],
+    });
+    expect(map?.prompts[1]).toMatchObject({
+      allowPositioning: false,
+      edges: { create: 'knows', display: ['knows'] },
+    });
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('layout');
+    }
+  });
+
+  it('drops allowPositioning false from a prompt that only showed the network, and says so in the notes', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        { layout: { layoutVariable: 'spot', allowPositioning: false } },
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          edges: { display: ['knows'] },
+          highlight: { allowHighlighting: false, variable: 'close' },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts).toHaveLength(2);
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('allowPositioning');
+      expect(prompt).not.toHaveProperty('highlight');
+    }
+    expect(map?.prompts[1]).toMatchObject({ edges: { display: ['knows'] } });
+    expect(migrationV8toV9.notes).toContain(
+      'A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it.',
+    );
+  });
+
+  it.each([
+    ['true', { layoutVariable: 'spot', allowPositioning: true }],
+    ['absent', { layoutVariable: 'spot' }],
+  ])(
+    'leaves no allowPositioning when the schema 8 setting is %s',
+    (_description, layout) => {
+      const migrated = migrateReadable(
+        withSociogramPrompts([
+          { layout },
+          {
+            layout,
+            highlight: { allowHighlighting: true, variable: 'close' },
+          },
+          { layout, edges: { create: 'knows' } },
+        ]),
+        9,
+      );
+
+      const [map] = sociogramsOf(migrated);
+      expect(map?.prompts).toHaveLength(3);
+      for (const prompt of map?.prompts ?? []) {
+        expect(prompt).not.toHaveProperty('allowPositioning');
+      }
+    },
+  );
+
   it("Sociogram sort rules gain the stage's node type and no nodeTypeOrder", () => {
     const migrated = migrateReadable(
       withSociogramPrompts([

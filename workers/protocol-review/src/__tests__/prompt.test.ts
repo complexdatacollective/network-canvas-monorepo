@@ -35,13 +35,20 @@ describe('the protocol reference', () => {
   });
 
   // packages/protocol-validation/src/schemas/9/common/prompts.ts
-  // (sociogramPromptSchema): every Sociogram prompt positions nodes, and may
-  // either highlight them or connect them; highlight rows name their node type.
-  it('describes Sociogram prompts without tasks, with typed highlight rows', () => {
+  // (sociogramPromptSchema): a Sociogram prompt's task follows from its
+  // fields, a highlight or connect task may turn positioning off, and
+  // highlight rows name their node type.
+  it('describes Sociogram tasks without a task field, with allowPositioning and typed highlight rows', () => {
     expect(PROTOCOL_REFERENCE).not.toMatch(/"task": "/u);
     expect(PROTOCOL_REFERENCE).toContain('has no "task" field');
     expect(PROTOCOL_REFERENCE).toContain(
       'A prompt can have "highlight" or "edges.create", but not both.',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'during a highlight or connect task unless the prompt has "allowPositioning": false',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'never put "allowPositioning": false on a position task',
     );
     expect(PROTOCOL_REFERENCE).toContain(
       '"highlight": [{ "id", "type": <nodeTypeId>',

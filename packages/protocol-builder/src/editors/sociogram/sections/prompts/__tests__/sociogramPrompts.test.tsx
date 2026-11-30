@@ -10,6 +10,7 @@ import {
 } from '../../../../../testing/attributePicker.ts';
 import { enIntl, readMessage } from '../../../../../testing/i18n.ts';
 import {
+  fixtureLayoutId,
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
@@ -53,14 +54,16 @@ const sortPropertyOptions = (prompt: ReturnType<typeof within>): string[] =>
     .map((option) => option.value)
     .filter((value) => value !== '');
 
-/** Chooses what tapping a node does during a prompt. */
-const chooseTapAction = async (
+/** Chooses the task that a prompt sets. */
+const chooseTask = async (
   harness: ReturnType<typeof renderStageEditor>,
   prompt: ReturnType<typeof within>,
   name: RegExp,
 ): Promise<void> => {
   await harness.user.click(await prompt.findByRole('option', { name }));
 };
+
+const POSITIONING_SWITCH = 'Participants can also position nodes';
 
 const saveDialog = async (
   harness: ReturnType<typeof renderStageEditor>,
@@ -89,7 +92,7 @@ const fixturePromptId = (): unknown => {
     : undefined;
 };
 
-describe('the prompts a sociogram sets', () => {
+describe('the tasks a sociogram sets', () => {
   it('lists what the stage already holds', async () => {
     const harness = renderStageEditor(openEditor());
 
@@ -104,25 +107,25 @@ describe('the prompts a sociogram sets', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers three choices for what tapping a node does', async () => {
+  it('offers the three tasks', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
     const options = within(
-      prompt.getByRole('listbox', { name: 'What tapping a node does' }),
+      prompt.getByRole('listbox', { name: 'Task type' }),
     ).getAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
-      expect.stringContaining('Nothing'),
+      expect.stringContaining('Position nodes'),
       expect.stringContaining('Highlight nodes'),
       expect.stringContaining('Connect nodes'),
     ]);
-    // The fixture's first prompt connects nodes.
+    // The fixture's first prompt is a connect task.
     expect(
       prompt.getByRole('option', { name: /Connect nodes/ }),
     ).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('shows a saved prompt that only positions nodes as tapping doing nothing', async () => {
+  it('opens a saved prompt that neither highlights nor connects nodes as a positioning task', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('sociogram-prompt-1'),
@@ -131,13 +134,16 @@ describe('the prompts a sociogram sets', () => {
     );
 
     const prompt = await openPrompt(harness);
-    expect(prompt.getByRole('option', { name: /Nothing/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(
+      prompt.getByRole('option', { name: /Position nodes/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    // A positioning task always lets the participant position nodes.
+    expect(
+      prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+    ).not.toBeInTheDocument();
   });
 
-  it('starts a new prompt with tapping doing nothing, and saves no choice', async () => {
+  it('starts a new prompt as a positioning task, and saves no task', async () => {
     const harness = renderStageEditor(openEditor());
 
     await harness.user.click(
@@ -145,7 +151,7 @@ describe('the prompts a sociogram sets', () => {
     );
     const prompt = within(await screen.findByRole('dialog'));
     expect(
-      await prompt.findByRole('option', { name: /Nothing/ }),
+      await prompt.findByRole('option', { name: /Position nodes/ }),
     ).toHaveAttribute('aria-selected', 'true');
     await writeInto(
       harness,
@@ -166,13 +172,12 @@ describe('the prompts a sociogram sets', () => {
     });
   });
 
-  it('switching what tapping does drops the fields of the other choice', async () => {
+  it("switching task drops the other task's fields", async () => {
     const harness = renderStageEditor(openEditor());
 
-    // The prompt that connects nodes now highlights them: its created edge
-    // type goes.
+    // The connect task becomes a highlight task: its created edge type goes.
     let prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Highlight nodes/);
+    await chooseTask(harness, prompt, /Highlight nodes/);
     await chooseAttributeById(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -180,10 +185,10 @@ describe('the prompts a sociogram sets', () => {
     );
     await saveDialog(harness, prompt);
 
-    // The prompt that highlights nodes now does nothing on a tap: its
-    // highlight entry goes.
+    // The highlight task becomes a positioning task: its highlight entry
+    // goes.
     prompt = await openPrompt(harness, 1);
-    await chooseTapAction(harness, prompt, /Nothing/);
+    await chooseTask(harness, prompt, /Position nodes/);
     await saveDialog(harness, prompt);
 
     const [first, second] = promptsOf(
@@ -197,31 +202,31 @@ describe('the prompts a sociogram sets', () => {
         { id: expect.any(String), type: PERSON, variable: HIGHLIGHTED },
       ],
     });
-    expect(second).not.toHaveProperty('tapAction');
+    expect(second).not.toHaveProperty('task');
     expect(second).not.toHaveProperty('highlight');
     expect(second?.edges).toEqual({ display: [KNOWS] });
   });
 
   it.each([
     [
-      'a prompt that connects nodes without a kind of connection',
+      'a connect task without a kind of connection',
       1,
       /Connect nodes/,
       sociogramPromptMessages.promptCreateEdgeRequired,
     ],
     [
-      'a prompt that highlights nodes without an attribute',
+      'a highlight task without an attribute',
       0,
       /Highlight nodes/,
       sociogramPromptMessages.promptHighlightRequired,
     ],
   ] as const)(
     'refuses %s and keeps the prompt it had',
-    async (_name, index, tapAction, refusal) => {
+    async (_name, index, task, refusal) => {
       const harness = renderStageEditor(openEditor());
 
       const prompt = await openPrompt(harness, index);
-      await chooseTapAction(harness, prompt, tapAction);
+      await chooseTask(harness, prompt, task);
       await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
 
       expect(
@@ -260,7 +265,7 @@ describe('the prompts a sociogram sets', () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness, 1);
-    await chooseTapAction(harness, prompt, /Connect nodes/);
+    await chooseTask(harness, prompt, /Connect nodes/);
     await harness.user.click(
       await prompt.findByRole('radio', { name: /family_edge/ }),
     );
@@ -276,7 +281,7 @@ describe('the prompts a sociogram sets', () => {
 });
 
 /**
- * Tapping a node during a highlight prompt WRITES the attribute it marks, without
+ * Tapping a node in a highlight task WRITES the attribute it marks, without
  * the codebook's validation rules running, so a prompt may not mark one that a
  * form collects.
  *
@@ -290,7 +295,7 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Highlight nodes/);
+    await chooseTask(harness, prompt, /Highlight nodes/);
     await chooseAttributeById(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -525,12 +530,12 @@ describe('a prompt that draws a connection it does not show', () => {
 });
 
 /**
- * The edges setting of a prompt that does not connect nodes only displays
- * edges, and the schema refuses one that displays none. A prompt that
- * creates edges without showing any keeps its empty display, so changing what
- * tapping does must not carry that empty display over.
+ * A positioning or highlight task's edges setting only displays edges, and the
+ * schema refuses one that displays none. A connect task that creates edges
+ * without showing any keeps its empty display, so changing its task must not
+ * carry that empty display over.
  */
-describe('a prompt that connects nodes without showing the connection, changed to do nothing on a tap', () => {
+describe('a connect task that shows no connection, changed to another task', () => {
   it('saves the prompt without an edges setting', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
@@ -543,12 +548,246 @@ describe('a prompt that connects nodes without showing the connection, changed t
     );
 
     const prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Nothing/);
+    await chooseTask(harness, prompt, /Position nodes/);
     await saveDialog(harness, prompt);
 
     const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
-    expect(first).not.toHaveProperty('tapAction');
+    expect(first).not.toHaveProperty('task');
     expect(first).not.toHaveProperty('edges');
+  });
+});
+
+/**
+ * A highlight or connect task also lets the participant position nodes unless
+ * the researcher turns that off. The saved prompt says so only when it is
+ * off, and a positioning task never says so.
+ */
+describe('letting participants position nodes during a highlight or connect task', () => {
+  const CONNECT_PROMPT = {
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Link the people who know each other' },
+    edges: { create: KNOWS, display: [KNOWS] },
+  };
+
+  it.each([
+    ['highlight', /Highlight nodes/],
+    ['connect', /Connect nodes/],
+  ] as const)(
+    'offers the switch, turned on, for a %s task',
+    async (_name, task) => {
+      const harness = renderStageEditor(
+        sociogramHolding({
+          id: testId('sociogram-prompt-1'),
+          text: { 'en-US': 'Place the people you know' },
+        }),
+      );
+
+      const prompt = await openPrompt(harness);
+      expect(
+        prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+      ).not.toBeInTheDocument();
+      await chooseTask(harness, prompt, task);
+      expect(
+        await prompt.findByRole('switch', { name: POSITIONING_SWITCH }),
+      ).toBeChecked();
+    },
+  );
+
+  it('saves nothing about positioning while the switch is on', async () => {
+    const harness = renderStageEditor(sociogramHolding(CONNECT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    ).toBeChecked();
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual(CONNECT_PROMPT);
+  });
+
+  it('saves allowPositioning: false when the switch is turned off', async () => {
+    const harness = renderStageEditor(sociogramHolding(CONNECT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual({ ...CONNECT_PROMPT, allowPositioning: false });
+  });
+
+  it('opens a prompt that does not let participants position nodes with the switch off', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({ ...CONNECT_PROMPT, allowPositioning: false }),
+    );
+
+    const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    ).not.toBeChecked();
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual(CONNECT_PROMPT);
+  });
+
+  it('drops the setting when the task becomes a positioning task', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({ ...CONNECT_PROMPT, allowPositioning: false }),
+    );
+
+    const prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Position nodes/);
+    await waitFor(() =>
+      expect(
+        prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+      ).not.toBeInTheDocument(),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).not.toHaveProperty('allowPositioning');
+    expect(first).not.toHaveProperty('task');
+    expect(first?.edges).toEqual({ display: [KNOWS] });
+  });
+});
+
+/**
+ * No stage before this one places nodes in its layout, so a first prompt that
+ * does not let participants position nodes meets only unplaced nodes, which
+ * it cannot use.
+ */
+describe('the warning about a first prompt that places no nodes', () => {
+  const FRESH_LAYOUT = testId('fresh-layout');
+  const WARNING_TITLE = enIntl.formatMessage(
+    sociogramPromptMessages.firstUseTitle,
+  );
+  const CONNECT_PROMPT = {
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Link the people who know each other' },
+    edges: { create: KNOWS, display: [KNOWS] },
+  };
+  const FIXED_CONNECT_PROMPT = { ...CONNECT_PROMPT, allowPositioning: false };
+
+  it('appears when the first prompt does not let participants position nodes', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+    expect(harness.outline()).toHaveLength(3);
+  });
+
+  it('does not appear when automatic layout is on', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: { automaticLayout: true },
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not appear when the first prompt connects nodes and lets participants position them', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not appear when an earlier stage places nodes in the layout', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: fixtureLayoutId('layout'),
+        behaviours: {},
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('appears as soon as a saved stage is given a layout no earlier stage uses', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: fixtureLayoutId('layout'),
+        behaviours: {},
+      }),
+    );
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+
+    await inventAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Layout attribute')),
+      'unused_canvas',
+    );
+
+    // Judged on the unsaved layout, not on the one the stage was saved with.
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+  });
+
+  it('judges a new stage at the position it is being created at', async () => {
+    renderStageEditor({
+      create: {
+        type: 'Sociogram',
+        position: 0,
+        fields: {
+          subject: { entity: 'node', types: [PERSON] },
+          background: { concentricCircles: 4 },
+          behaviours: {},
+          layout: fixtureLayoutId('layout'),
+          prompts: [FIXED_CONNECT_PROMPT],
+        },
+      },
+      sections: sociogramSections,
+    });
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+  });
+
+  it('appears as soon as the first prompt stops letting participants position nodes', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
   });
 });
 
@@ -566,9 +805,9 @@ describe('a prompt opened and cancelled untouched', () => {
   });
 
   it.each([
-    ['a prompt that only positions nodes', {}],
+    ['a positioning task', {}],
     [
-      'a prompt that highlights nodes',
+      'a highlight task',
       {
         highlight: [
           {
@@ -579,9 +818,13 @@ describe('a prompt opened and cancelled untouched', () => {
         ],
       },
     ],
+    ['a connect task', { edges: { create: FRIEND, display: [FRIEND] } }],
     [
-      'a prompt that connects nodes',
-      { edges: { create: FRIEND, display: [FRIEND] } },
+      'a connect task that does not let participants position nodes',
+      {
+        allowPositioning: false,
+        edges: { create: FRIEND, display: [FRIEND] },
+      },
     ],
   ])('closes without asking, for %s', async (_name, shape) => {
     const harness = renderStageEditor(sociogramHolding(promptSetting(shape)));
@@ -601,7 +844,7 @@ describe('a prompt opened and cancelled untouched', () => {
     const harness = renderStageEditor(sociogramHolding(promptSetting({})));
 
     const prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Connect nodes/);
+    await chooseTask(harness, prompt, /Connect nodes/);
     await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByText(DISCARD_TITLE)).toBeInTheDocument();
@@ -673,7 +916,7 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Highlight nodes/);
+    await chooseTask(harness, prompt, /Highlight nodes/);
     await inventAttribute(
       harness.user,
       await promptAttributeField('Boolean attribute'),
@@ -1053,7 +1296,7 @@ describe('a sociogram that shows several node types', () => {
     const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
 
     const prompt = await openPrompt(harness);
-    await chooseTapAction(harness, prompt, /Highlight nodes/u);
+    await chooseTask(harness, prompt, /Highlight nodes/u);
     // Each type's picker is optional on its own.
     await promptAttributeField('Boolean attribute for family member');
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));

@@ -23,7 +23,7 @@ In a schema 9 protocol, a Sociogram can show nodes of more than one type on the 
 
 ## Configuring
 
-A Sociogram is built from one or more [prompts](/en/design-protocols/key-concepts/prompts). Each prompt asks the participant to do something on the canvas, such as placing nodes, drawing a particular kind of tie or marking an attribute, and the participant moves through the prompts in turn. A few settings are shared by the whole stage (the background and the positioning mode); the rest are configured per prompt.
+A Sociogram is built from one or more [prompts](/en/design-protocols/key-concepts/prompts). Each prompt sets a task on the canvas, such as placing nodes, drawing a particular kind of tie or marking an attribute, and the participant moves through the prompts in turn. A few settings are shared by the whole stage (the background and the positioning mode); the rest are configured per prompt.
 
 <AppOnly app="current">
 
@@ -35,15 +35,17 @@ Pick an existing layout, or type a new name in the picker to create one. To coll
 
 Positions are stored as normalized coordinates that a [responsive SVG background](/en/design-protocols/tutorials/responsive-svg-backgrounds#classify-nodes-from-their-coordinates) can turn into meaningful regions during analysis.
 
-### Tapping nodes
+### Prompt tasks
 
-Every prompt lets the participant position nodes. In manual mode, the participant can drag nodes from the bucket onto the canvas, move them, and drag them back to the bucket on any prompt. In the **Tapping nodes** setting of each prompt, you choose what happens when the participant taps a node:
+Each prompt has a **Task**, which is one of the following:
 
-- **Nothing**: the participant only positions nodes.
+- **Position nodes**: the participant drags nodes onto the canvas and moves them. In manual mode, they can also drag nodes back to the bucket. This is the task of a new prompt.
 - **Highlight nodes**: the participant taps nodes to set a boolean attribute to true or false.
 - **Connect nodes**: the participant taps two nodes to create an edge of the type that you choose in **Created edge type**.
 
-A prompt can let the participant highlight nodes or connect them, but not both. Only nodes that are already on the canvas can be highlighted or connected. Nodes that are still in the bucket can be placed on any prompt, and can be tapped once they are on the canvas.
+During a highlight or connect task, the participant can also position nodes in the same way as during a positioning task. To prevent this, turn off **Participants can also position nodes** on the prompt. Placed nodes then cannot be moved during the prompt, and nodes that are still in the bucket cannot be placed.
+
+Only nodes that are already on the canvas can be highlighted or connected. If the stage is the first to use its layout, is in manual mode, and its first prompt does not let the participant position nodes, Architect shows the alert "Nodes are not placed before this task".
 
 </AppOnly>
 
@@ -102,9 +104,9 @@ Independently, a prompt can **display** one or more edge types, which is useful 
 
 On a **Highlight nodes** prompt, tapping a node switches a boolean attribute between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute, such as whether each alter belongs to a group, directly on the canvas.
 
-When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt cannot be tapped during that prompt, but the participant can still move them.
+When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt cannot be tapped during that prompt. The participant can still move them, unless the prompt turns off **Participants can also position nodes**.
 
-A schema 9 Sociogram highlights nodes only on prompts that let the participant highlight them. To show an attribute during discussion, use a [Narrative](/en/design-protocols/interface-documentation/narrative) stage.
+A schema 9 Sociogram no longer highlights nodes on prompts of the other two tasks. To show an attribute during discussion, use a [Narrative](/en/design-protocols/interface-documentation/narrative) stage.
 
 </AppOnly>
 

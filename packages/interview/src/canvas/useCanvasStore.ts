@@ -75,6 +75,18 @@ const clampPosition = (
   };
 };
 
+// A selection outlives only the nodes still on the canvas: a source chosen
+// for a connection and then returned to the drawer, or removed, would
+// otherwise stay chosen while it cannot be seen, and the next tap would
+// connect to it.
+const keptSelection = (
+  selectedNodeId: string | null,
+  onCanvas: { has: (nodeId: string) => boolean },
+) =>
+  selectedNodeId !== null && onCanvas.has(selectedNodeId)
+    ? selectedNodeId
+    : null;
+
 export const createCanvasStore = () =>
   createStore<CanvasStore>()(
     subscribeWithSelector((set, get) => ({
@@ -146,7 +158,10 @@ export const createCanvasStore = () =>
             );
           }
         }
-        set({ positions: next });
+        set((state) => ({
+          positions: next,
+          selectedNodeId: keptSelection(state.selectedNodeId, next),
+        }));
       },
 
       // Only add positions for new nodes and remove stale ones.
@@ -182,7 +197,10 @@ export const createCanvasStore = () =>
             }
           }
 
-          return { positions: next };
+          return {
+            positions: next,
+            selectedNodeId: keptSelection(state.selectedNodeId, currentNodeIds),
+          };
         });
       },
 

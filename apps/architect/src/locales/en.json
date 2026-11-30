@@ -3919,6 +3919,14 @@
     "defaultMessage": "{name} Protocol Summary (Created {date})",
     "description": "File name suggested when the protocol summary is saved as a PDF. name is the protocol name; date is the current date and time with punctuation replaced by hyphens. The extension is added separately."
   },
+  "architect.summary.prompt.allowPositioning": {
+    "defaultMessage": "Participants can also position nodes",
+    "description": "Row label in the table of a Sociogram prompt that highlights or connects nodes, in the printable protocol summary; its value is Yes or No, saying whether participants can also drag nodes onto the canvas and move them while the prompt is shown. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.allowPositioningValue": {
+    "defaultMessage": "{allowed, select, true {Yes} other {No}}",
+    "description": "Value of the Participants can also position nodes row in a Sociogram prompt's table in the printable protocol summary. allowed is true when participants can drag nodes onto the canvas and move them while the prompt is shown, and false otherwise."
+  },
   "architect.summary.prompt.ascending": {
     "defaultMessage": "ascending",
     "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after a property: items are sorted from lowest to highest."
@@ -3995,21 +4003,21 @@
     "defaultMessage": "Sort by property",
     "description": "Row label in a prompt's table in the printable protocol summary; its value lists the properties used to sort the nodes shown to participants."
   },
-  "architect.summary.prompt.tapAction": {
-    "defaultMessage": "Tapping nodes",
-    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value says what happens when participants tap a node: nothing, highlighting the node, or connecting it to another node. Participants can always drag nodes to position them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  "architect.summary.prompt.task": {
+    "defaultMessage": "Task",
+    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value is the task the prompt sets participants: positioning, highlighting or connecting nodes. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
-  "architect.summary.prompt.tapActionConnect": {
+  "architect.summary.prompt.taskConnect": {
     "defaultMessage": "Connect nodes",
-    "description": "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
-  "architect.summary.prompt.tapActionHighlight": {
+  "architect.summary.prompt.taskHighlight": {
     "defaultMessage": "Highlight nodes",
-    "description": "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
-  "architect.summary.prompt.tapActionNone": {
-    "defaultMessage": "Nothing",
-    "description": "Value of the Tapping nodes row in a Sociogram prompt's table in the printable protocol summary: tapping a node does nothing, so participants only drag nodes to position them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  "architect.summary.prompt.taskLayout": {
+    "defaultMessage": "Position nodes",
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants drag nodes to place them on the canvas. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
   "architect.summary.scaffolding.enabled": {
     "defaultMessage": "{enabled, select, true {Yes} other {No}}",

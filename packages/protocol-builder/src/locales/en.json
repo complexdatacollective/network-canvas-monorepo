@@ -4311,6 +4311,14 @@
     "defaultMessage": "What this field accepts",
     "description": "Label of the group of settings the chosen input control takes — the two ends of a scale, the window a date must fall in."
   },
+  "protocolBuilder.networkCanvas.firstUseDescription": {
+    "defaultMessage": "Some of the nodes that this stage shows are not placed in this layout by any earlier stage, and the first prompt of this stage does not let participants position nodes. Nodes that are not placed cannot be highlighted or connected. Let participants position nodes during the first prompt, or choose Automatic mode under Layout.",
+    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch \"Participants can also position nodes\" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.firstUseTitle": {
+    "defaultMessage": "Nodes are not placed before this task",
+    "description": "Title of the warning in the prompts section of a sociogram stage. It is shown when some of the node types of this stage are not placed in its layout by any earlier stage in the interview, the stage does not place nodes automatically, and its first prompt does not let participants position nodes. It appears in Architect's stage editor, and the researcher reads it."
+  },
   "protocolBuilder.networkCanvas.formFieldAddTitle": {
     "defaultMessage": "Add a form field",
     "description": "Title of the dialog a researcher fills in for a NEW field of a network composer form."
@@ -4428,8 +4436,8 @@
     "description": "Label of the control choosing which codebook attribute the participant groups nodes by on a composer canvas."
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticDescription": {
-    "defaultMessage": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation, and reposition nodes by hand while it is paused.",
-    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "defaultMessage": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. While it is paused, they can also move nodes during any prompt that lets them position nodes.",
+    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A prompt lets the participant position nodes in the Position nodes task, and in the other tasks unless the researcher turns that off. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticLabel": {
     "defaultMessage": "Automatic mode",
@@ -4879,41 +4887,53 @@
     "defaultMessage": "The “{attributeName}” attribute cannot be asked for with this input control. Choose another control, or record this field in a different attribute.",
     "description": "Refusal shown when a network composer form field is saved with an input control that cannot collect the kind of answer its attribute holds — because a collaborator changed that attribute while this field was open. attributeName is the researcher-facing name of the codebook attribute. Both ways out are offered because an attribute can be changed to a kind no control at all can ask for."
   },
-  "protocolBuilder.networkCanvas.tapActionConnectDescription": {
+  "protocolBuilder.networkCanvas.taskAllowPositioningHint": {
+    "defaultMessage": "Participants can drag nodes onto the canvas and move them while this prompt is shown.",
+    "description": "Guidance under the switch that lets the participant position nodes during a highlighting or connecting task of a sociogram prompt. The canvas is the area on which the participant places nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskAllowPositioningLabel": {
+    "defaultMessage": "Participants can also position nodes",
+    "description": "Label of the switch shown under the Highlight nodes and Connect nodes tasks of a sociogram prompt. When it is on, the participant can also drag nodes onto the canvas and move them during that task; when it is off, they can only tap nodes. It is on by default. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskConnectDescription": {
     "defaultMessage": "Participants tap two nodes to create or remove an edge between them.",
-    "description": "Says what tapping nodes does when the prompt connects nodes. An edge is a connection between two nodes. It is the sentence under the Connect nodes option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Says what the participant does in the connecting task. An edge is a connection between two nodes. It is the sentence under the Connect nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionConnectLabel": {
+  "protocolBuilder.networkCanvas.taskConnectLabel": {
     "defaultMessage": "Connect nodes",
-    "description": "Name of the choice in which the participant taps two nodes to create an edge between them. The sentence under it is tapActionConnectDescription. It is an option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Name of the sociogram task in which the participant taps two nodes to create an edge between them. The sentence under it is taskConnectDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionDescription": {
-    "defaultMessage": "Participants can always drag nodes to position them. Tapping a node can also highlight it or connect it to another node.",
-    "description": "Description of the tapping-nodes group in the sociogram prompt dialog. To highlight a node is to mark it by setting a true-or-false attribute; to connect two nodes is to create an edge between them. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  "protocolBuilder.networkCanvas.taskDescription": {
+    "defaultMessage": "Choose what participants do on the canvas while this prompt is shown.",
+    "description": "Description of the task group in the sociogram prompt dialog. The canvas is the area on which the participant places nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionHighlightDescription": {
+  "protocolBuilder.networkCanvas.taskHighlightDescription": {
     "defaultMessage": "Participants tap a node to set a Boolean attribute to true or false.",
-    "description": "Says what tapping a node does when the prompt highlights nodes. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Highlight nodes option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Says what the participant does in the highlighting task. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Highlight nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionHighlightLabel": {
+  "protocolBuilder.networkCanvas.taskHighlightLabel": {
     "defaultMessage": "Highlight nodes",
-    "description": "Name of the choice in which tapping a node turns a true-or-false attribute on and off. The sentence under it is tapActionHighlightDescription. It is an option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Name of the sociogram task in which tapping a node turns a true-or-false attribute on and off. The sentence under it is taskHighlightDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionLabel": {
-    "defaultMessage": "What tapping a node does",
-    "description": "Label of the control that chooses what happens when the participant taps a node during a sociogram prompt: nothing, highlighting the node, or connecting it to another node. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  "protocolBuilder.networkCanvas.taskLabel": {
+    "defaultMessage": "Task type",
+    "description": "Label of the control that chooses one of the three tasks a sociogram prompt can set: positioning nodes, highlighting nodes, or connecting nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionNoneDescription": {
-    "defaultMessage": "Participants only position nodes.",
-    "description": "Says what the participant does when tapping a node does nothing: they only drag nodes to position them on the canvas. It is the sentence under the Nothing option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  "protocolBuilder.networkCanvas.taskLayoutDescription": {
+    "defaultMessage": "Participants drag nodes onto the canvas and move them. Positions are stored in the layout of this stage.",
+    "description": "Says what the participant does in the positioning task. A layout is a named set of node positions in the codebook; the stage chooses one. It is the sentence under the Position nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionNoneLabel": {
-    "defaultMessage": "Nothing",
-    "description": "Name of the choice in which tapping a node does nothing, so the participant only drags nodes to position them. The sentence under it is tapActionNoneDescription. It is the first option of the tapping-nodes control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  "protocolBuilder.networkCanvas.taskLayoutLabel": {
+    "defaultMessage": "Position nodes",
+    "description": "Name of the sociogram task in which the participant places nodes on the canvas and moves them. The sentence under it is taskLayoutDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapActionTitle": {
-    "defaultMessage": "Tapping nodes",
-    "description": "Heading of the group inside the sociogram prompt dialog that chooses what happens when the participant taps a node while this prompt is shown. Participants can always drag nodes to position them, whatever is chosen here. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  "protocolBuilder.networkCanvas.taskRequired": {
+    "defaultMessage": "Choose the task that this prompt sets.",
+    "description": "Refusal shown under the task control when the researcher saves a sociogram prompt without choosing a task. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskTitle": {
+    "defaultMessage": "Task",
+    "description": "Heading of the group inside the sociogram prompt dialog that chooses what the participant does while this prompt is shown. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.tickListEmptyState": {
     "defaultMessage": "Nothing to choose from yet. Create what this list offers in the codebook first.",
@@ -8597,11 +8617,15 @@
   },
   "protocolBuilder.unreachableLayout.description": {
     "defaultMessage": "No stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}} in the layout “{layout}”, so they are shown here only if a roster gives them positions in this layout. Add a Sociogram or a Network Composer that places them in this layout, or choose another layout.",
-    "description": "Text of the warning in the stage editor of Architect, read by the researcher, shown when no stage places some of the node types of a stage that only shows positions in the layout chosen for it. nodeTypes is the list of those node type names, already joined; count is how many there are; layout is the name of the layout. A Sociogram and a Network Composer are stage types in which participants place nodes. A roster is a data file of nodes that can give them positions."
+    "description": "Text of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a preset of a Narrative stage when some of the node types of that Narrative stage are not placed in the layout by any stage. nodeTypes is the list of those node type names, already joined; count is how many there are; layout is the name of the layout. A Sociogram and a Network Composer are stage types in which participants place nodes. A roster is a data file of nodes that can give them positions."
+  },
+  "protocolBuilder.unreachableLayout.sociogramDescription": {
+    "defaultMessage": "No stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}} in the layout “{layout}”, so they are shown here only if a roster gives them positions in this layout. Let participants position nodes during a prompt of this stage, choose Automatic mode under Layout mode, or add an earlier stage that places them in this layout.",
+    "description": "Text of the warning in the Layout section of a Sociogram stage in the stage editor of Architect, read by the researcher. It is shown when the stage is in Manual mode, none of its prompts lets participants position nodes, and some of the node types of this stage are not placed in the layout chosen for it by any stage. nodeTypes is the list of those node type names, already joined; count is how many there are; layout is the name of the layout. To position nodes is to drag them onto the canvas and move them. Automatic mode is a choice of the Layout mode control under this warning, which places nodes without the participant. A roster is a data file of nodes that can give them positions."
   },
   "protocolBuilder.unreachableLayout.title": {
     "defaultMessage": "No stage places some nodes in this layout",
-    "description": "Title of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a stage that only shows positions (a Narrative preset, for example). It says that no stage places nodes of some node types in that layout, so those nodes have positions there only if a roster supplies them."
+    "description": "Title of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a stage that shows positions without placing nodes: a Narrative preset, or a Sociogram stage in Manual mode whose prompts do not let participants position nodes. It says that no stage places nodes of some node types in that layout, so those nodes have positions there only if a roster supplies them."
   },
   "protocolBuilder.variableParameters.afterHint": {
     "defaultMessage": "How far forward from the anchor the participant can choose. Left empty, {days, number} days.",

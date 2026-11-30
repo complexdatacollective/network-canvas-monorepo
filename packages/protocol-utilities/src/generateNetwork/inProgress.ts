@@ -61,10 +61,13 @@ function getInProgressClearing(
   }
   if (stage.type === 'Sociogram') {
     const layout: string | undefined = stage.layout;
-    // Only a stage where the participant places nodes by hand (every prompt
-    // in manual mode) leaves some in the drawer, and only nodes of the types
-    // no earlier stage placed in the same layout.
-    if (stage.behaviours?.automaticLayout === true) return nothingToClear;
+    // Only a stage where the participant places nodes by hand leaves some in
+    // the drawer, and only nodes of the types no earlier stage placed in the
+    // same layout.
+    const placesByHand =
+      stage.behaviours?.automaticLayout !== true &&
+      stage.prompts.some((prompt) => prompt.allowPositioning !== false);
+    if (!placesByHand) return nothingToClear;
     const placedEarlier = new Set(
       earlierStages.flatMap((earlier) =>
         getStageLayoutUses(earlier)

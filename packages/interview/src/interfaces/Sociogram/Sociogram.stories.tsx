@@ -615,43 +615,51 @@ export const UnplaceNodes: Story = {
   },
 };
 
-type TapAction = 'none' | 'highlight' | 'connect';
+type Task = 'layout' | 'highlight' | 'connect';
 
-const buildTapAction = (tapAction: TapAction) => () => {
-  const { si, layoutVar, highlightVar, et } = createSociogramInterview(15);
-  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('Sociogram', {
-    layout: layoutVar.id,
-    initialNodes: { count: 5 },
-  });
-  if (tapAction === 'none') {
-    stage.addPrompt({ text: 'Place the people you know.' });
-  }
-  if (tapAction === 'highlight') {
-    stage.addPrompt({
-      text: 'Tap your close friends.',
-      highlight: [{ variable: highlightVar.id }],
+const buildTask =
+  (task: Task, { allowPositioning = true } = {}) =>
+  () => {
+    const { si, layoutVar, highlightVar, et } = createSociogramInterview(15);
+    si.addInformationStage({
+      title: 'Welcome',
+      text: 'Before the main stage.',
     });
-  }
-  if (tapAction === 'connect') {
-    stage.addPrompt({
-      text: 'Link people who know each other.',
-      edges: { create: et.id, display: [et.id] },
+    const stage = si.addStage('Sociogram', {
+      layout: layoutVar.id,
+      initialNodes: { count: 5 },
     });
-  }
-  for (let i = 0; i < 5; i++) {
-    si.setNodeAttribute(i, highlightVar.id, false);
-  }
-  // Two people are still in the drawer.
-  for (let i = 3; i < 5; i++) {
-    si.unsetNodeAttribute(i, layoutVar.id);
-  }
-  si.addInformationStage({
-    title: 'Complete',
-    text: 'After the main stage.',
-  });
-  return si;
-};
+    const positioning = allowPositioning ? {} : { allowPositioning: false };
+    if (task === 'layout') {
+      stage.addPrompt({ text: 'Place the people you know.' });
+    }
+    if (task === 'highlight') {
+      stage.addPrompt({
+        text: 'Tap your close friends.',
+        highlight: [{ variable: highlightVar.id }],
+        ...positioning,
+      });
+    }
+    if (task === 'connect') {
+      stage.addPrompt({
+        text: 'Link people who know each other.',
+        edges: { create: et.id, display: [et.id] },
+        ...positioning,
+      });
+    }
+    for (let i = 0; i < 5; i++) {
+      si.setNodeAttribute(i, highlightVar.id, false);
+    }
+    // Two people are still in the drawer.
+    for (let i = 3; i < 5; i++) {
+      si.unsetNodeAttribute(i, layoutVar.id);
+    }
+    si.addInformationStage({
+      title: 'Complete',
+      text: 'After the main stage.',
+    });
+    return si;
+  };
 
 const sociogramParts = async (canvasElement: HTMLElement) =>
   waitFor(() => {
@@ -670,9 +678,9 @@ const sociogramParts = async (canvasElement: HTMLElement) =>
     return { placed, unplaced };
   });
 
-// Every prompt lets people be placed and moved: those in the drawer can be
-// dragged onto the canvas, and placed people can be dragged or moved with the
-// arrow keys.
+// Every task lets people be placed and moved unless the prompt turns
+// positioning off: those in the drawer can be dragged onto the canvas, and
+// placed people can be dragged or moved with the arrow keys.
 async function expectPositioning(canvasElement: HTMLElement) {
   const { placed, unplaced } = await sociogramParts(canvasElement);
   for (const node of unplaced) await expect(node).toBeEnabled();
@@ -688,13 +696,17 @@ async function expectPositioning(canvasElement: HTMLElement) {
   return { placed, unplaced };
 }
 
-const buildPositionOnly = buildTapAction('none');
-const buildHighlightPrompt = buildTapAction('highlight');
-const buildConnectPrompt = buildTapAction('connect');
+const buildLayoutTask = buildTask('layout');
+const buildHighlightTask = buildTask('highlight');
+const buildConnectTask = buildTask('connect');
+const buildHighlightTaskWithoutPositioning = buildTask('highlight', {
+  allowPositioning: false,
+});
 
-// A prompt that only positions people: tapping a person does nothing.
-export const PositionOnly: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildPositionOnly} />,
+// In a layout task people can be positioned, and tapping a person does
+// nothing.
+export const LayoutTask: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildLayoutTask} />,
   play: async ({ canvasElement }) => {
     const { placed } = await expectPositioning(canvasElement);
     const [first] = placed;
@@ -705,10 +717,10 @@ export const PositionOnly: Story = {
   },
 };
 
-// A highlight prompt: people can still be positioned, and a tap toggles the
+// In a highlight task people can also be positioned, and a tap toggles the
 // highlight.
-export const HighlightPrompt: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildHighlightPrompt} />,
+export const HighlightTask: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildHighlightTask} />,
   play: async ({ canvasElement }) => {
     const { placed } = await expectPositioning(canvasElement);
     const [first] = placed;
@@ -724,10 +736,10 @@ export const HighlightPrompt: Story = {
   },
 };
 
-// A connect prompt: people can still be positioned, and tapping two people
+// In a connect task people can also be positioned, and tapping two people
 // links them.
-export const ConnectPrompt: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildConnectPrompt} />,
+export const ConnectTask: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildConnectTask} />,
   play: async ({ canvasElement }) => {
     const { placed } = await expectPositioning(canvasElement);
     const [first, second] = placed;
@@ -739,6 +751,29 @@ export const ConnectPrompt: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-edge-id]').length).toBe(1),
     );
+  },
+};
+
+// A highlight task whose prompt turns positioning off: a tap still toggles
+// the highlight, but nobody can be moved, and the people still in the drawer
+// are dimmed.
+export const HighlightTaskWithoutPositioning: Story = {
+  render: () => (
+    <SociogramStoryWrapper buildFn={buildHighlightTaskWithoutPositioning} />
+  ),
+  play: async ({ canvasElement }) => {
+    const { placed, unplaced } = await sociogramParts(canvasElement);
+    for (const node of unplaced) await expect(node).toBeDisabled();
+    const [first] = placed;
+    await expect(first!.style.cursor).not.toBe('grab');
+    const left = first!.style.left;
+    first!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.click(first!);
+    await waitFor(() =>
+      expect(first).toHaveAttribute('data-node-highlighted', 'true'),
+    );
+    await expect(first!.style.left).toBe(left);
   },
 };
 

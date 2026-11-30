@@ -398,7 +398,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'behaviours.automaticLayout',
     'prompts[].id',
     'prompts[].text',
-    'positions-on-every-prompt',
+    'prompts[].allowPositioning',
     'layout',
     'prompts[].sortOrder',
     'prompts[].sortOrder[].type',

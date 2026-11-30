@@ -94,8 +94,8 @@ const index = [
   { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
 ];
 
-describe('Protocol Summary Sociogram tapping', () => {
-  it('prints what tapping does and each highlight entry', () => {
+describe('Protocol Summary Sociogram task', () => {
+  it('prints the highlight task and each highlight entry', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <SummaryContext.Provider
@@ -113,8 +113,8 @@ describe('Protocol Summary Sociogram tapping', () => {
       </QueryClientProvider>,
     );
 
-    const tapRow = screen.getByText('Tapping nodes').closest('tr');
-    expect(tapRow).toHaveTextContent('Highlight nodes');
+    const taskRow = screen.getByText('Task').closest('tr');
+    expect(taskRow).toHaveTextContent('Highlight nodes');
     const highlightRows = screen
       .getAllByText('Highlight attribute')
       .map((label) => label.closest('tr'));
@@ -128,9 +128,9 @@ describe('Protocol Summary Sociogram tapping', () => {
   });
 
   it.each([
-    ['only positions nodes', {}, 'Nothing'],
+    ['positions nodes', {}, 'Position nodes'],
     ['connects nodes', { edges: { create: 'knows' } }, 'Connect nodes'],
-  ])('says what tapping does on a prompt that %s', (_name, shape, label) => {
+  ])('prints the task of a prompt that %s', (_name, shape, label) => {
     render(
       <Prompt
         text={{ en: 'Who do you know?' }}
@@ -139,18 +139,46 @@ describe('Protocol Summary Sociogram tapping', () => {
       />,
     );
 
-    expect(screen.getByText('Tapping nodes').closest('tr')).toHaveTextContent(
-      label,
-    );
+    expect(screen.getByText('Task').closest('tr')).toHaveTextContent(label);
     expect(screen.queryByText('Highlight attribute')).not.toBeInTheDocument();
   });
 
-  it('says nothing about tapping on a prompt of another stage type', () => {
+  it.each([
+    ['allows it by default', {}, 'Yes'],
+    ['turns it off', { allowPositioning: false }, 'No'],
+  ])(
+    'says whether participants can position nodes during a connect task that %s',
+    (_name, setting, value) => {
+      render(
+        <Prompt
+          text={{ en: 'Who do you know?' }}
+          stageType="Sociogram"
+          edges={{ create: 'knows' }}
+          {...setting}
+        />,
+      );
+
+      const row = screen
+        .getByText('Participants can also position nodes')
+        .closest('tr');
+      expect(row).toHaveTextContent(value);
+    },
+  );
+
+  it('says nothing more about positioning during a positioning task', () => {
+    render(<Prompt text={{ en: 'Who do you know?' }} stageType="Sociogram" />);
+
+    expect(
+      screen.queryByText('Participants can also position nodes'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('prints no task on a prompt of another stage type', () => {
     render(
       <Prompt text={{ en: 'Who do you know?' }} stageType="NameGenerator" />,
     );
 
-    expect(screen.queryByText('Tapping nodes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Task')).not.toBeInTheDocument();
   });
 });
 

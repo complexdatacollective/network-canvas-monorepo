@@ -15,9 +15,11 @@ import { sociogramLayout } from './sections/SociogramLayoutSection.tsx';
  * decides how the nodes are arranged when the stage opens, comes first, and
  * the background drawn behind the nodes comes after the prompts.
  *
- * `behaviours.automaticLayout` is the only behaviour a sociogram has. Every
- * prompt lets the participant place and move nodes; a prompt may also let
- * them highlight nodes or connect them, but not both.
+ * `behaviours.automaticLayout` is the only behaviour a sociogram has. Each
+ * prompt sets one task: positioning, highlighting or connecting nodes. A
+ * positioning task always lets the participant place and move nodes; a
+ * highlight or connect task lets them too unless its `allowPositioning` is
+ * false.
  */
 export const sociogramStageEditor = defineStageEditor('Sociogram', [
   subjectPicker({ entity: 'node', filter: true }),

@@ -12,8 +12,9 @@ export const canvasBehavioursSchema = z
   })
   .optional();
 
-// The Sociogram's behaviours. Participants move nodes on every prompt, and a
-// Sociogram offers no free drawing, so automatic layout is the only one.
+// The Sociogram's behaviours. Whether participants move nodes is set per
+// prompt (`allowPositioning`), and a Sociogram offers no free drawing, so
+// automatic layout is the only one.
 export const sociogramBehavioursSchema = z
   .strictObject({
     automaticLayout: z.boolean().optional(),

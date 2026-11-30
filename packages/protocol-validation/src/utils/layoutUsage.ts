@@ -28,12 +28,27 @@ type LayoutUsage = {
 /**
  * The layouts a stage names, and whether it sets each (participants or the
  * automatic layout place nodes in it) or only reads it (shows positions
- * another stage set). A Sociogram and a Network Composer always set their
- * layout; a Narrative preset reads.
+ * another stage set). A Sociogram sets its layout when it lays nodes out
+ * automatically or some prompt lets participants position nodes, and
+ * otherwise reads it; a Network Composer always sets it; a Narrative preset
+ * reads.
  */
 export const getStageLayoutUses = (stage: Stage): StageLayoutUse[] => {
   const nodeTypes = getStageNodeTypes(stage);
-  if (stage.type === 'Sociogram' || stage.type === 'NetworkComposer') {
+  if (stage.type === 'Sociogram') {
+    const sets =
+      stage.behaviours?.automaticLayout === true ||
+      stage.prompts.some((prompt) => prompt.allowPositioning !== false);
+    return [
+      {
+        layoutId: stage.layout,
+        access: sets ? 'sets' : 'reads',
+        nodeTypes,
+        stageId: stage.id,
+      },
+    ];
+  }
+  if (stage.type === 'NetworkComposer') {
     return [
       { layoutId: stage.layout, access: 'sets', nodeTypes, stageId: stage.id },
     ];
@@ -137,6 +152,37 @@ export const findUnreachableLayoutReads = (
       ];
     }),
   );
+};
+
+/**
+ * Whether the first prompt of the Sociogram `stageId` starts with nodes that
+ * are not placed and cannot be placed: the stage is in Manual mode, its first
+ * prompt does not let participants position nodes, and some node type of the
+ * stage is placed in its layout by no earlier stage. A stage that only reads
+ * the layout places nothing, and a stage that sets it places only its own
+ * node types.
+ */
+export const firstPromptStartsWithUnplacedNodes = (
+  protocol: LayoutProtocol,
+  stageId: string,
+): boolean => {
+  const index = protocol.stages.findIndex(({ id }) => id === stageId);
+  const stage = protocol.stages[index];
+  if (
+    stage?.type !== 'Sociogram' ||
+    stage.behaviours?.automaticLayout === true ||
+    stage.prompts[0]?.allowPositioning !== false
+  ) {
+    return false;
+  }
+  const placed = new Set(
+    protocol.stages
+      .slice(0, index)
+      .flatMap(getStageLayoutUses)
+      .filter((use) => use.access === 'sets' && use.layoutId === stage.layout)
+      .flatMap((use) => use.nodeTypes),
+  );
+  return getStageNodeTypes(stage).some((type) => !placed.has(type));
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

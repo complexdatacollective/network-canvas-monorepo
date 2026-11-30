@@ -67,23 +67,23 @@ Pick an existing layout, or type a new name in the picker to create one.
 
 In **Manual mode**, nodes that have not been placed yet wait in a bucket at the bottom of the screen. The participant drags each node onto the canvas, and can drag a node back to the bucket to remove it from the canvas.
 
-In **Automatic mode**, Network Canvas arranges the nodes for the participant when the stage opens by simulating attraction and repulsion. The participant can pause the simulation, and can move nodes while it is paused.
+In **Automatic mode**, Network Canvas arranges the nodes for the participant when the stage opens by simulating attraction and repulsion. The participant can pause the simulation. While it is paused, they can also move nodes during any prompt that lets them position nodes.
 
 ## Write the prompts
 
 <!-- section: prompts -->
 
-During every prompt, the participant can drag nodes to position them. Under **Tapping nodes**, choose what tapping a node also does during the prompt:
+Each prompt sets one task:
 
-- **Nothing**: the participant only positions nodes. This is the default.
+- **Position nodes**: the participant drags nodes onto the canvas and moves them. This is the default.
 - **Highlight nodes**: the participant taps nodes to set a Boolean attribute to true or false.
 - **Connect nodes**: the participant taps two nodes to create an edge of the type you choose.
 
-A prompt can let the participant highlight nodes or connect them, but not both.
+During a highlight or connect task, the participant can also drag nodes onto the canvas and move them. To prevent this, turn off **Participants can also position nodes**.
 
 When the stage shows several node types, you set the highlight attribute for each type separately. Nodes of a type with no highlight attribute cannot be tapped during that prompt. Each type also has its own sort rules, which set the order of its unplaced nodes, and you can set the order in which the types are listed.
 
-The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be highlighted or connected, and the participant can place nodes during any prompt.
+The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be highlighted or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, Architect shows a warning in this section.
 
 Every prompt uses the stage's layout, so positions carry over from one prompt to the next. To show nodes in a different arrangement, add another Sociogram stage that uses a different layout.
 
@@ -94,7 +94,7 @@ Read more about [prompts](https://documentation.networkcanvas.com/design-protoco
 <!-- section: prompts -->
 <!-- scene: sociogram-directed -->
 
-If the edge type that a prompt creates is directed, the order of the taps matters. Tapping one node and then another creates an edge from the first node to the second, and the canvas draws an arrowhead at the second node. Tapping the same two nodes in the same order again removes the edge. Tapping them in the opposite order creates the edge in the other direction.
+If the edge type that a connect task creates is directed, the order of the taps matters. Tapping one node and then another creates an edge from the first node to the second, and the canvas draws an arrowhead at the second node. Tapping the same two nodes in the same order again removes the edge. Tapping them in the opposite order creates the edge in the other direction.
 
 If the edge type has rules about which node types it can connect, the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. The **Created edge type** picker offers only edge types that can connect at least one pair of the stage's node types.
 

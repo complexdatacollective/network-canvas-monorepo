@@ -86,11 +86,11 @@ const rowLabelled = (canvasElement: HTMLElement, rowLabel: string) =>
   rowValue(within(canvasElement).getByText(rowLabel).closest('tr'));
 
 /**
- * A prompt that only positions nodes, on a stage with several node types:
- * each sort rule names its node type, and the types are listed in the order
- * they are handed to participants.
+ * A positioning task on a stage with several node types: each sort rule
+ * names its node type, and the types are listed in the order they are handed
+ * to participants.
  */
-export const PositionOnly: Story = {
+export const LayoutTask: Story = {
   args: {
     sortOrder: [
       { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
@@ -99,9 +99,12 @@ export const PositionOnly: Story = {
     nodeTypeOrder: [PLACE, PERSON],
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
-      'Nothing',
+    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
+      'Position nodes',
     );
+    await expect(
+      within(canvasElement).queryByText('Participants can also position nodes'),
+    ).not.toBeInTheDocument();
     const rules = within(
       rowLabelled(canvasElement, 'Sort by property'),
     ).getAllByRole('listitem');
@@ -119,8 +122,11 @@ export const PositionOnly: Story = {
   },
 };
 
-/** A highlight prompt prints one row for each node type it marks. */
-export const HighlightForEachNodeType: Story = {
+/**
+ * A highlighting task prints one row for each node type it marks, and says
+ * that participants can also position nodes.
+ */
+export const HighlightTaskForEachNodeType: Story = {
   args: {
     text: { en: 'Who are you close to, and where have you been?' },
     highlight: [
@@ -129,9 +135,12 @@ export const HighlightForEachNodeType: Story = {
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
+    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
       'Highlight nodes',
     );
+    await expect(
+      rowLabelled(canvasElement, 'Participants can also position nodes'),
+    ).toHaveTextContent('Yes');
     const rows = within(canvasElement)
       .getAllByText('Highlight attribute')
       .map((rowLabel) => rowValue(rowLabel.closest('tr')));
@@ -141,16 +150,23 @@ export const HighlightForEachNodeType: Story = {
   },
 };
 
-/** A prompt that connects nodes names the edge type it creates. */
-export const ConnectOnADirectedEdgeType: Story = {
+/**
+ * A connecting task names the edge type it creates, and says when
+ * participants cannot also position nodes.
+ */
+export const ConnectTaskOnADirectedEdgeType: Story = {
   args: {
     text: { en: 'Who asks whom for advice?' },
     edges: { create: ADVICE },
+    allowPositioning: false,
   },
   play: async ({ canvasElement }) => {
-    await expect(rowLabelled(canvasElement, 'Tapping nodes')).toHaveTextContent(
+    await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
       'Connect nodes',
     );
+    await expect(
+      rowLabelled(canvasElement, 'Participants can also position nodes'),
+    ).toHaveTextContent('No');
     await expect(
       within(rowLabelled(canvasElement, 'Creates edge')).getByRole('link', {
         name: /Asks for advice/,

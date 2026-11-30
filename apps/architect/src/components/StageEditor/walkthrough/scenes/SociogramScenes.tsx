@@ -312,9 +312,9 @@ function placed(
 }
 
 /**
- * Shows a sociogram with two prompts. In the first, which only positions
- * nodes, the participant drags three alters from the drawer onto the
- * concentric circles. The second prompt connects nodes: the participant taps
+ * Shows a sociogram with two prompts. In the first, a positioning task, the
+ * participant drags three alters from the drawer onto the concentric circles.
+ * The prompt then moves on to a connect task, in which the participant taps
  * one node and then another to draw an edge between them.
  */
 export const SociogramIntroScene = defineScene(5.4, ({ t }) => {
@@ -573,10 +573,10 @@ export const SociogramLayoutModeScene = defineScene(6.2, ({ t }) => {
 });
 
 /**
- * Shows a prompt that connects nodes with a directed edge type. The
- * participant taps Sam and then Ana, which draws an edge from Sam to Ana with
- * an arrowhead at Ana. Tapping Ana and then Sam adds the edge in the other
- * direction, so the line gains a second arrowhead at Sam.
+ * Shows a connect task whose edge type is directed. The participant taps Sam
+ * and then Ana, which draws an edge from Sam to Ana with an arrowhead at Ana.
+ * Tapping Ana and then Sam adds the edge in the other direction, so the line
+ * gains a second arrowhead at Sam.
  */
 export const SociogramDirectedScene = defineScene(5, ({ t }) => {
   const sam: Point = [CANVAS.x - 90, CANVAS.y - 20];

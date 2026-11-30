@@ -64,9 +64,12 @@ const Sociogram = (stageProps: SociogramProps) => {
 
   const interfaceRef = useRef<HTMLDivElement>(null);
 
-  // Every prompt lets nodes be placed and moved. Tapping a node can also
-  // toggle the attribute a prompt's highlight names for its type, or connect
-  // it to another node with an edge of the type the prompt creates.
+  // Each prompt is one task, derived from its shape: a connect task creates
+  // edges of one type, a highlight task toggles the attribute named for each
+  // node's type, and any other prompt is a layout task. Nodes can be
+  // placed, moved and unplaced in every task unless a highlight or connect
+  // prompt turns positioning off.
+  const allowPositioning = prompt.allowPositioning !== false;
   const createEdge = prompt.edges?.create ?? null;
   const highlight = prompt.highlight;
   const highlightAttributes = useMemo(
@@ -179,10 +182,11 @@ const Sociogram = (stageProps: SociogramProps) => {
     store.getState().selectNode(null);
   }, [promptId, store]);
 
-  // A node that tapping cannot use in this prompt is dimmed: in a highlight
-  // prompt one whose type the prompt does not highlight, and in a connect
-  // prompt one the edge type cannot join to the selected source (or, before a
-  // source is chosen, cannot start from). It can still be moved.
+  // A node that this task cannot use is dimmed: in a highlight task one whose
+  // type the prompt does not highlight, and in a connect task one the edge
+  // type cannot join to the selected source (or, before a source is chosen,
+  // cannot start from). It can still be moved if the prompt allows
+  // positioning.
   const isNodeDimmed = useCallback(
     (node: NcNode) => {
       if (highlightAttributes !== undefined) {
@@ -425,17 +429,24 @@ const Sociogram = (stageProps: SociogramProps) => {
         }
         onNodeDragEnd={handleNodeDragEnd}
         onDrop={handleDrop}
+        allowDrop={allowPositioning}
+        allowRepositioning={allowPositioning}
         simulation={simulationHandlers}
         nodeDragItemType={
-          layoutMode === 'MANUAL' ? PLACED_NODE_ITEM_TYPE : undefined
+          layoutMode === 'MANUAL' && allowPositioning
+            ? PLACED_NODE_ITEM_TYPE
+            : undefined
         }
-        onNodeRemove={layoutMode === 'MANUAL' ? handleUnplaceNode : null}
+        onNodeRemove={
+          layoutMode === 'MANUAL' && allowPositioning ? handleUnplaceNode : null
+        }
       />
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
           floating
-          dropTarget={drawerDropTarget}
+          dropTarget={allowPositioning ? drawerDropTarget : undefined}
+          nodesDisabled={!allowPositioning}
         />
       )}
       <CollapsablePrompts dragConstraints={interfaceRef}>

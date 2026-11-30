@@ -632,7 +632,11 @@ function PresetLayoutAdvisory({ presetId }: Readonly<{ presetId: unknown }>) {
     isProtocolObjectId(presetId) ? presetId : undefined,
   );
   return layout === undefined ? null : (
-    <UnreachableLayoutAlert layoutId={layout} nodeTypes={unreachable} />
+    <UnreachableLayoutAlert
+      layoutId={layout}
+      nodeTypes={unreachable}
+      stageType="Narrative"
+    />
   );
 }
 
