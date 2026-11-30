@@ -148,7 +148,10 @@ function CollectionItemComponent<T>({
         'ref': combinedRef,
         'tabIndex': itemProps.tabIndex,
         'role': 'option',
-        'aria-selected': isSelected || undefined,
+        // An option that can be selected always states whether it is, so a
+        // screen reader can say "not selected". A collection with no
+        // selection says nothing.
+        'aria-selected': itemProps['aria-selected'],
         'aria-disabled': isDisabled || undefined,
         'data-collection-item': true,
         'data-selected': isSelected || undefined,

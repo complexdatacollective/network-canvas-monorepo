@@ -145,8 +145,9 @@ describe('useDragAndDrop', () => {
     );
 
     await user.keyboard('{Enter}');
-    expect(screen.getByRole('option', { name: 'Apple' })).not.toHaveAttribute(
+    expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
       'aria-selected',
+      'false',
     );
   });
 });

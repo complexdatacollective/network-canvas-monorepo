@@ -527,6 +527,30 @@ export default function Node(props: UINodeProps) {
   // this the label would trail the node and outlast the drop.
   const withdrawLabel = useCallback(() => setLabelRevealed(false), []);
 
+  // Escape closes a revealed label and goes no further, so that nothing else
+  // acts on it: a Collection around the node would otherwise also clear its
+  // selection. With focus on the node, the tooltip does this once the node's
+  // own key handlers have run. A label revealed by a hold can be open while
+  // focus is somewhere else, such as on another node (pressing a button does
+  // not focus it in Safari), so that key is caught here on its way down.
+  useEffect(() => {
+    if (!labelRevealed) return undefined;
+    const closeLabel = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.defaultPrevented) return;
+      const { target } = event;
+      if (target instanceof window.Node && scope.current?.contains(target)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      setLabelRevealed(false);
+    };
+    document.addEventListener('keydown', closeLabel, { capture: true });
+    return () =>
+      document.removeEventListener('keydown', closeLabel, { capture: true });
+  }, [labelRevealed, scope]);
+
   const {
     onPointerDown: startGesture,
     shouldSuppressClick,

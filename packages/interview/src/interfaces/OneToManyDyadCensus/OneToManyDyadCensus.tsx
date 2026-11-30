@@ -3,7 +3,7 @@
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { ItemProps } from '@codaco/fresco-ui/collection/types';
+import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import type { SortRule } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -27,7 +27,7 @@ import {
   getNetworkEdges,
   getNetworkNodesForType,
 } from '../../selectors/session';
-import { edgeExists, toggleEdge } from '../../store/modules/session';
+import { addEdge, deleteEdge, edgeExists } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
@@ -165,20 +165,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     return () => clearTimeout(timer);
   }, [isTransitioning]);
 
-  const handleNodeClick = useCallback(
-    (sourceNode: NcNode, target: NcNode) => () => {
-      const edgeAction = toggleEdge({
-        from: sourceNode[entityPrimaryKeyProperty],
-        to: target[entityPrimaryKeyProperty],
-        type: createEdge,
-        currentStep: stageStep,
-      });
-
-      void dispatch(edgeAction);
-    },
-    [createEdge, dispatch, stageStep],
-  );
-
   const filteredTargets = useMemo(() => {
     if (!removeAfterConsideration || !focalPeople) return sortedTargets;
     const considered = new Set(
@@ -191,31 +177,72 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     );
   }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
 
+  // The list's selection: the people listed who are connected to the focal
+  // person.
+  const connectedTargets = useMemo(
+    () =>
+      new Set(
+        source
+          ? filteredTargets
+              .filter((node) =>
+                edgeExists(
+                  edges,
+                  node[entityPrimaryKeyProperty],
+                  source[entityPrimaryKeyProperty],
+                  createEdge,
+                ),
+              )
+              .map((node) => node[entityPrimaryKeyProperty])
+          : [],
+      ),
+    [filteredTargets, edges, source, createEdge],
+  );
+
+  // Connects each person listed who is newly selected, and disconnects each
+  // one who is no longer selected. Only the people listed are compared: people
+  // already considered are not listed, and selecting everyone or clearing the
+  // selection must leave their connections alone. The comparison is made with
+  // the connections stored when the change arrives, so a person who is already
+  // connected is never connected a second time.
+  const handleSelectionChange = useCallback(
+    (keys: Set<Key>) => {
+      if (!source) return;
+      const from = source[entityPrimaryKeyProperty];
+      dispatch((dispatchEdge, getState) => {
+        const stored = getState().session.network.edges;
+        for (const target of filteredTargets) {
+          const to = target[entityPrimaryKeyProperty];
+          const existingEdge = edgeExists(stored, from, to, createEdge);
+          if (keys.has(to) && !existingEdge) {
+            void dispatchEdge(
+              addEdge({ from, to, type: createEdge, currentStep: stageStep }),
+            );
+          } else if (!keys.has(to) && existingEdge) {
+            dispatchEdge(deleteEdge(existingEdge));
+          }
+        }
+      });
+    },
+    [source, filteredTargets, createEdge, stageStep, dispatch],
+  );
+
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => {
       if (!source) return null;
-      const selected = !!edgeExists(
-        edges,
-        node[entityPrimaryKeyProperty],
-        source[entityPrimaryKeyProperty],
-        createEdge,
-      );
       return (
         <ConnectedMotionNode
           {...itemProps}
-          // A connected person is announced as selected: an option cannot
-          // announce `aria-pressed`.
-          aria-selected={selected}
           nodeId={node[entityPrimaryKeyProperty]}
           type={node.type}
           size="sm"
-          selected={selected}
-          onClick={handleNodeClick(source, node)}
+          // Read from the stored connections rather than the list, so the ring
+          // never waits for the list's selection to catch up with them.
+          selected={connectedTargets.has(node[entityPrimaryKeyProperty])}
           layoutId={node[entityPrimaryKeyProperty]}
         />
       );
     },
-    [edges, source, createEdge, handleNodeClick],
+    [connectedTargets, source],
   );
 
   // The prompt asks about the focal node, so it can name it. It keeps naming
@@ -259,7 +286,9 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           id="dyad-census-targets"
           items={filteredTargets}
           renderItem={renderItem}
-          selectionMode="none"
+          selectionMode="multiple"
+          selectedKeys={connectedTargets}
+          onSelectionChange={handleSelectionChange}
           layoutGroupId={null}
           animationKey={promptIndex}
           aria-label="Target nodes"

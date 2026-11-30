@@ -62,6 +62,11 @@ const stage = {
   ],
 };
 
+const stageWith = (removeAfterConsideration: boolean) => ({
+  ...stage,
+  behaviours: { removeAfterConsideration },
+});
+
 const codebook = {
   node: {
     [NODE_TYPE]: {
@@ -101,8 +106,9 @@ afterAll(() => {
 
 const NODE_NAMES = ['Alice', 'Bob', 'Carol'];
 
-const makeNodes = () =>
-  NODE_NAMES.map((name, index) => ({
+// Each person's id is `n` and their place in the list of names, from 1.
+const makeNodes = (names: string[]) =>
+  names.map((name, index) => ({
     [entityPrimaryKeyProperty]: `n${index + 1}`,
     type: NODE_TYPE,
     [entityAttributesProperty]: { [NAME_VAR]: name },
@@ -116,11 +122,18 @@ type RenderOptions = {
    * list shows their place in it, which shares their layout id.
    */
   showList?: boolean;
+  /** The people in the network, in the order they were added. */
+  names?: string[];
+  removeAfterConsideration?: boolean;
 };
 
 function renderInterface(
   edges: NcEdge[] = [],
-  { showList = false }: RenderOptions = {},
+  {
+    showList = false,
+    names = NODE_NAMES,
+    removeAfterConsideration = false,
+  }: RenderOptions = {},
 ) {
   const store = configureStore({
     reducer: { session, protocol, ui },
@@ -129,7 +142,7 @@ function renderInterface(
         id: 's',
         promptIndex: 0,
         network: {
-          nodes: makeNodes(),
+          nodes: makeNodes(names),
           edges,
           ego: { [entityAttributesProperty]: {} },
         },
@@ -140,7 +153,7 @@ function renderInterface(
         schemaVersion: 9,
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook,
-        stages: [stage],
+        stages: [stageWith(removeAfterConsideration)],
       } as never,
     },
     middleware: (g) => g({ serializableCheck: false }),
@@ -155,7 +168,9 @@ function renderInterface(
   };
 
   const props: StageProps<'OneToManyDyadCensus'> = {
-    stage: stage as StageProps<'OneToManyDyadCensus'>['stage'],
+    stage: stageWith(
+      removeAfterConsideration,
+    ) as StageProps<'OneToManyDyadCensus'>['stage'],
     getNavigationHelpers: () => ({
       moveForward: vi.fn(),
       moveBackward: vi.fn(),
@@ -284,6 +299,14 @@ const POINTER_CAPTURE = [
   'releasePointerCapture',
 ] as const;
 
+const at = (clientX: number) => ({
+  pointerId: 1,
+  pointerType: 'mouse',
+  button: 0,
+  clientX,
+  clientY: 100,
+});
+
 describe('OneToManyDyadCensus target people', () => {
   beforeEach(() => {
     Object.defineProperty(document, 'elementsFromPoint', {
@@ -303,14 +326,6 @@ describe('OneToManyDyadCensus target people', () => {
     for (const method of POINTER_CAPTURE) {
       Reflect.deleteProperty(Element.prototype, method);
     }
-  });
-
-  const at = (clientX: number) => ({
-    pointerId: 1,
-    pointerType: 'mouse',
-    button: 0,
-    clientX,
-    clientY: 100,
   });
 
   it('stay in the list when pressed and moved, and a tap still connects them to the focal person', async () => {
@@ -399,5 +414,308 @@ describe('OneToManyDyadCensus target people', () => {
     }
 
     expect(counts).toEqual([1, 0, 1, 0]);
+  });
+});
+
+const FOUR_NAMES = ['Alice', 'Bob', 'Carol', 'Dave'];
+
+const connection = (id: string, from: string, to: string) =>
+  ({
+    [entityPrimaryKeyProperty]: id,
+    type: EDGE_TYPE,
+    from,
+    to,
+    [entityAttributesProperty]: {},
+  }) as unknown as NcEdge;
+
+/**
+ * Every stored connection as the ids of the two people it joins, in either
+ * direction, so a connection stored twice appears twice.
+ */
+const byText = (a: string, b: string) => a.localeCompare(b);
+
+const pairsIn = (store: ReturnType<typeof renderInterface>['store']) =>
+  store
+    .getState()
+    .session.network.edges.map(({ from, to }) =>
+      [from, to].toSorted(byText).join('-'),
+    )
+    .toSorted(byText);
+
+// jsdom draws nothing, so no label is ever too long for its node. Here Bob's
+// label measures as clipped, so focus or a hold reveals it in full, and every
+// other label fits.
+const CLIPPED_LABEL_METRICS = {
+  clientWidth: 80,
+  scrollWidth: 80,
+  clientHeight: 20,
+  scrollHeight: 200,
+} as const;
+const FITTING_LABEL_METRICS = {
+  clientWidth: 80,
+  scrollWidth: 80,
+  clientHeight: 20,
+  scrollHeight: 20,
+} as const;
+
+const getRevealedLabel = () =>
+  document.querySelector('[data-base-ui-portal] [data-open][role="tooltip"]');
+
+describe('OneToManyDyadCensus selecting the people listed', () => {
+  // The tap and range tests press people with the pointer; see the stubs in
+  // 'OneToManyDyadCensus target people'.
+  beforeEach(() => {
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: () => [],
+    });
+    for (const method of POINTER_CAPTURE) {
+      Object.defineProperty(Element.prototype, method, {
+        configurable: true,
+        value: () => false,
+      });
+    }
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementsFromPoint');
+    for (const method of POINTER_CAPTURE) {
+      Reflect.deleteProperty(Element.prototype, method);
+    }
+  });
+
+  const focusPerson = async (name: string) => {
+    const person = await screen.findByRole('option', { name });
+    act(() => person.focus());
+    return person;
+  };
+
+  it.each(['Control', 'Meta'])(
+    'are all connected by %s+A, and nobody already connected is connected again',
+    async (modifier) => {
+      const { store, getFocalLabel } = renderInterface(
+        [connection('e1', 'n1', 'n2')],
+        { showList: true, names: FOUR_NAMES },
+      );
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+      await focusPerson('Bob');
+
+      await userEvent.setup().keyboard(`{${modifier}>}a{/${modifier}}`);
+
+      await waitFor(() =>
+        expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3', 'n1-n4']),
+      );
+    },
+  );
+
+  it('are all disconnected by Escape, which leaves every other connection alone', async () => {
+    const { store, getFocalLabel } = renderInterface(
+      [
+        connection('e1', 'n1', 'n2'),
+        // Stored the other way round, from Carol to Alice.
+        connection('e2', 'n3', 'n1'),
+        // Bob and Carol, which does not involve Alice.
+        connection('e3', 'n2', 'n3'),
+      ],
+      { showList: true },
+    );
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    await focusPerson('Bob');
+
+    await userEvent.setup().keyboard('{Escape}');
+
+    expect(pairsIn(store)).toEqual(['n2-n3']);
+  });
+
+  it('leave connections to people already considered alone, when all are selected and when all are cleared', async () => {
+    // Alice was considered first, and connected to Bob. Once Bob is the focal
+    // person, she is no longer listed.
+    const { store, getFocalLabel, navigate } = renderInterface(
+      [connection('e1', 'n1', 'n2')],
+      { showList: true, names: FOUR_NAMES, removeAfterConsideration: true },
+    );
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    await navigate('forwards');
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: 'Alice' })).toBeNull(),
+    );
+    await screen.findByRole('option', { name: 'Dave' });
+    await focusPerson('Carol');
+    const user = userEvent.setup();
+
+    await user.keyboard('{Control>}a{/Control}');
+    await waitFor(() =>
+      expect(pairsIn(store)).toEqual(['n1-n2', 'n2-n3', 'n2-n4']),
+    );
+
+    await user.keyboard('{Escape}');
+    expect(pairsIn(store)).toEqual(['n1-n2']);
+  });
+
+  it.each(['Enter', ' '])(
+    'are connected once by %j held down, which repeats its keydown',
+    async (key) => {
+      const { store, getFocalLabel } = renderInterface([], { showList: true });
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+      const bob = await focusPerson('Bob');
+      // Each keydown is its own event, as it is in a browser.
+      const keyDown = async (init: { repeat?: boolean } = {}) => {
+        await act(async () => {
+          fireEvent.keyDown(bob, { key, ...init });
+        });
+      };
+
+      await keyDown();
+      await keyDown({ repeat: true });
+      await act(async () => {
+        fireEvent.keyUp(bob, { key });
+      });
+
+      expect(pairsIn(store)).toEqual(['n1-n2']);
+    },
+  );
+
+  it('are connected as a range by a tap with Shift held', async () => {
+    const { store, getFocalLabel } = renderInterface([], {
+      showList: true,
+      names: FOUR_NAMES,
+    });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const tap = async (name: string, init: { shiftKey?: boolean } = {}) => {
+      const person = screen.getByRole('option', { name });
+      await act(async () => {
+        fireEvent.pointerDown(person, { ...at(100), ...init });
+        fireEvent.pointerUp(person, { ...at(100), ...init });
+        fireEvent.click(person, init);
+      });
+    };
+    await screen.findByRole('option', { name: 'Dave' });
+
+    await tap('Bob');
+    await tap('Dave', { shiftKey: true });
+
+    await waitFor(() =>
+      expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3', 'n1-n4']),
+    );
+  });
+
+  it('are announced as selected together, in a list that allows several to be selected', async () => {
+    const { getFocalLabel } = renderInterface(
+      [connection('e1', 'n1', 'n2'), connection('e2', 'n1', 'n3')],
+      { showList: true },
+    );
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    await screen.findByRole('option', { name: 'Carol' });
+
+    expect(
+      screen.getByRole('listbox', { name: 'Target nodes' }),
+    ).toHaveAttribute('aria-multiselectable', 'true');
+    expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('option', { name: 'Carol' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('are announced as not selected when they are not connected', async () => {
+    const { getFocalLabel } = renderInterface([], { showList: true });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+
+    expect(await screen.findByRole('option', { name: 'Bob' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+  });
+
+  it('are disconnected by a tap when already connected, and connected once by the next tap', async () => {
+    const { store, getFocalLabel } = renderInterface(
+      [connection('e1', 'n1', 'n2')],
+      { showList: true },
+    );
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    await screen.findByRole('option', { name: 'Bob' });
+    const tapBob = async () => {
+      const bob = screen.getByRole('option', { name: 'Bob' });
+      await act(async () => {
+        fireEvent.pointerDown(bob, at(100));
+        fireEvent.pointerUp(bob, at(100));
+        fireEvent.click(bob);
+      });
+    };
+
+    await tapBob();
+    expect(pairsIn(store)).toEqual([]);
+
+    await tapBob();
+    await waitFor(() => expect(pairsIn(store)).toEqual(['n1-n2']));
+  });
+
+  describe('with a label too long for its node', () => {
+    beforeEach(() => {
+      for (const metric of Object.keys(CLIPPED_LABEL_METRICS)) {
+        const key = metric as keyof typeof CLIPPED_LABEL_METRICS;
+        Object.defineProperty(HTMLSpanElement.prototype, metric, {
+          configurable: true,
+          get(this: HTMLSpanElement) {
+            return this.textContent?.includes('Bob')
+              ? CLIPPED_LABEL_METRICS[key]
+              : FITTING_LABEL_METRICS[key];
+          },
+        });
+      }
+    });
+
+    afterEach(() => {
+      for (const metric of Object.keys(CLIPPED_LABEL_METRICS)) {
+        Reflect.deleteProperty(HTMLSpanElement.prototype, metric);
+      }
+    });
+
+    it('keeps every connection when Escape closes the revealed label, and clears them on the next Escape', async () => {
+      const { store, getFocalLabel } = renderInterface(
+        [connection('e1', 'n1', 'n2'), connection('e2', 'n1', 'n3')],
+        { showList: true },
+      );
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+      await focusPerson('Bob');
+      await waitFor(() => expect(getRevealedLabel()).toHaveTextContent('Bob'));
+      const user = userEvent.setup();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(getRevealedLabel()).toBeNull());
+      expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3']);
+
+      await user.keyboard('{Escape}');
+      expect(pairsIn(store)).toEqual([]);
+    });
+
+    it('keeps every connection when Escape closes a label revealed by a hold while another person has focus', async () => {
+      const { store, getFocalLabel } = renderInterface(
+        [connection('e1', 'n1', 'n2'), connection('e2', 'n1', 'n3')],
+        { showList: true },
+      );
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+      await focusPerson('Carol');
+      // Pressing a button does not focus it in every browser (Safari, and
+      // Firefox on macOS), so focus stays with Carol.
+      const bob = screen.getByRole('option', { name: 'Bob' });
+      fireEvent.pointerDown(bob, at(100));
+      // The label is revealed once the press has been held long enough.
+      await waitFor(() => expect(getRevealedLabel()).toHaveTextContent('Bob'), {
+        timeout: 2000,
+      });
+      expect(screen.getByRole('option', { name: 'Carol' })).toHaveFocus();
+      const user = userEvent.setup();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(getRevealedLabel()).toBeNull());
+      expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3']);
+
+      await user.keyboard('{Escape}');
+      expect(pairsIn(store)).toEqual([]);
+    });
   });
 });
