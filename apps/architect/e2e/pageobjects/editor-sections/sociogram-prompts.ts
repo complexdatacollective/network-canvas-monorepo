@@ -13,8 +13,8 @@ import { chooseOrCreateAttribute } from './variables.js';
 // - "Task" holds one choice, "Task type" (`task`), between "Position nodes"
 //   (the default), "Highlight nodes" and "Connect nodes". The task is not
 //   saved: the prompt's `highlight` or `edges.create` says which it is.
-//   "Highlight nodes" and "Connect nodes" also show the switch "Participants
-//   can also position nodes" (`allowPositioning`), which is on by default and
+//   "Highlight nodes" and "Connect nodes" also show the switch "Allow
+//   positioning" (`allowPositioning`), which is on by default and
 //   saved only when it is off. This page object leaves it on. Choosing "Connect
 //   nodes" reveals the edge-type radiogroup "Created edge type"
 //   (`edges.create`), which offers only edge types whose allowed connections

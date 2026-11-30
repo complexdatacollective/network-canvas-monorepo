@@ -103,7 +103,7 @@ export const LayoutTask: Story = {
       'Position nodes',
     );
     await expect(
-      within(canvasElement).queryByText('Participants can also position nodes'),
+      within(canvasElement).queryByText('Allow positioning'),
     ).not.toBeInTheDocument();
     const rules = within(
       rowLabelled(canvasElement, 'Sort by property'),
@@ -139,7 +139,7 @@ export const HighlightTaskForEachNodeType: Story = {
       'Highlight nodes',
     );
     await expect(
-      rowLabelled(canvasElement, 'Participants can also position nodes'),
+      rowLabelled(canvasElement, 'Allow positioning'),
     ).toHaveTextContent('Yes');
     const rows = within(canvasElement)
       .getAllByText('Highlight attribute')
@@ -165,7 +165,7 @@ export const ConnectTaskOnADirectedEdgeType: Story = {
       'Connect nodes',
     );
     await expect(
-      rowLabelled(canvasElement, 'Participants can also position nodes'),
+      rowLabelled(canvasElement, 'Allow positioning'),
     ).toHaveTextContent('No');
     await expect(
       within(rowLabelled(canvasElement, 'Creates edge')).getByRole('link', {

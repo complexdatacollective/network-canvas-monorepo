@@ -30,8 +30,8 @@ and stages with several node types.
   allowed connections. The Sociogram, Narrative, Network Composer and census
   editors accept several node types, and a Sociogram's layout and layout mode
   are set in one **Layout** section. Each Sociogram prompt has a **Task**
-  setting. For a highlight or connect task, **Participants can also position
-  nodes** controls whether participants can also move nodes. Architect warns
+  setting. For a highlight or connect task, **Allow positioning** controls
+  whether participants can also move nodes. Architect warns
   when a Sociogram's first prompt needs nodes that no earlier stage has
   placed, and when a stage shows positions from a layout in which no stage
   places some of its nodes.

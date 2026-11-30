@@ -63,7 +63,7 @@ const chooseTask = async (
   await harness.user.click(await prompt.findByRole('option', { name }));
 };
 
-const POSITIONING_SWITCH = 'Participants can also position nodes';
+const POSITIONING_SWITCH = 'Allow positioning';
 
 const saveDialog = async (
   harness: ReturnType<typeof renderStageEditor>,

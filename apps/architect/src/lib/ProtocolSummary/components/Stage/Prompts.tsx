@@ -2,7 +2,6 @@
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import type { LocalizedString } from '@codaco/protocol-validation';
 
 import Prompt from './Prompt';
@@ -35,13 +34,9 @@ const Prompts = ({ prompts = null, stageType }: PromptsProps) => {
 
   return (
     <SectionFrame title={intl.formatMessage(messages.prompts)}>
-      <UnorderedList>
-        {prompts.map((prompt) => (
-          <li className="my-5" key={prompt.id}>
-            <Prompt {...prompt} stageType={stageType} />
-          </li>
-        ))}
-      </UnorderedList>
+      {prompts.map((prompt) => (
+        <Prompt key={prompt.id} {...prompt} stageType={stageType} />
+      ))}
     </SectionFrame>
   );
 };

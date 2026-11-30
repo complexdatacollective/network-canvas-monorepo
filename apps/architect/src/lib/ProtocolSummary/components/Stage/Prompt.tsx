@@ -82,7 +82,7 @@ const extraMessages = defineMessages({
   },
   allowPositioning: {
     id: 'architect.summary.prompt.allowPositioning',
-    defaultMessage: 'Participants can also position nodes',
+    defaultMessage: 'Allow positioning',
     description:
       'Row label in the table of a Sociogram prompt that highlights or connects nodes, in the printable protocol summary; its value is Yes or No, saying whether participants can also drag nodes onto the canvas and move them while the prompt is shown. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.',
   },
@@ -90,7 +90,7 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.allowPositioningValue',
     defaultMessage: '{allowed, select, true {Yes} other {No}}',
     description:
-      "Value of the Participants can also position nodes row in a Sociogram prompt's table in the printable protocol summary. allowed is true when participants can drag nodes onto the canvas and move them while the prompt is shown, and false otherwise.",
+      "Value of the Allow positioning row in a Sociogram prompt's table in the printable protocol summary. allowed is true when participants can drag nodes onto the canvas and move them while the prompt is shown, and false otherwise.",
   },
   highlightattribute: {
     id: 'architect.summary.prompt.highlightattribute',
@@ -444,6 +444,10 @@ const Prompt = ({
     protocol: { codebook },
   } = useContext(SummaryContext);
   const attributeRows = [
+    [
+      intl.formatMessage(summaryMessages.prompt),
+      <SummaryMarkdown key="prompt-text" value={text} />,
+    ],
     ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
     ...focalRoleRows(stageType, prompt, codebook, intl),
@@ -459,8 +463,7 @@ const Prompt = ({
 
   return (
     <div className="break-inside-avoid">
-      <SummaryMarkdown value={text} />
-      {attributeRows.length > 0 && <MiniTable rotated rows={attributeRows} />}
+      <MiniTable rotated rows={attributeRows} />
       {additionalAttributes.length > 0 && (
         <MiniTable
           rows={[

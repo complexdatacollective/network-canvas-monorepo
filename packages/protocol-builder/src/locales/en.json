@@ -4313,7 +4313,7 @@
   },
   "protocolBuilder.networkCanvas.firstUseDescription": {
     "defaultMessage": "Some of the nodes that this stage shows are not placed in this layout by any earlier stage, and the first prompt of this stage does not let participants position nodes. Nodes that are not placed cannot be highlighted or connected. Let participants position nodes during the first prompt, or choose Automatic mode under Layout.",
-    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch \"Participants can also position nodes\" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch \"Allow positioning\" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.firstUseTitle": {
     "defaultMessage": "Nodes are not placed before this task",
@@ -4892,7 +4892,7 @@
     "description": "Guidance under the switch that lets the participant position nodes during a highlighting or connecting task of a sociogram prompt. The canvas is the area on which the participant places nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.taskAllowPositioningLabel": {
-    "defaultMessage": "Participants can also position nodes",
+    "defaultMessage": "Allow positioning",
     "description": "Label of the switch shown under the Highlight nodes and Connect nodes tasks of a sociogram prompt. When it is on, the participant can also drag nodes onto the canvas and move them during that task; when it is off, they can only tap nodes. It is on by default. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.taskConnectDescription": {

@@ -79,7 +79,7 @@ Each prompt sets one task:
 - **Highlight nodes**: the participant taps nodes to set a Boolean attribute to true or false.
 - **Connect nodes**: the participant taps two nodes to create an edge of the type you choose.
 
-During a highlight or connect task, the participant can also drag nodes onto the canvas and move them. To prevent this, turn off **Participants can also position nodes**.
+During a highlight or connect task, the participant can also drag nodes onto the canvas and move them. To prevent this, turn off **Allow positioning**.
 
 When the stage shows several node types, you set the highlight attribute for each type separately. Nodes of a type with no highlight attribute cannot be tapped during that prompt. Each type also has its own sort rules, which set the order of its unplaced nodes, and you can set the order in which the types are listed.
 

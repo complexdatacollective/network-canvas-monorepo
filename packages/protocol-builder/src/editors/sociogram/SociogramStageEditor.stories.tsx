@@ -103,7 +103,7 @@ export const ChoosingATask: Story = {
     await expect(dialog.queryByText('Created edge type')).toBeNull();
     await expect(
       dialog.getByRole('switch', {
-        name: 'Participants can also position nodes',
+        name: 'Allow positioning',
       }),
     ).toBeChecked();
 
@@ -116,7 +116,7 @@ export const ChoosingATask: Story = {
     await expect(dialog.queryByText('Boolean attribute')).toBeNull();
     await expect(
       dialog.getByRole('switch', {
-        name: 'Participants can also position nodes',
+        name: 'Allow positioning',
       }),
     ).toBeChecked();
 
@@ -130,7 +130,7 @@ export const ChoosingATask: Story = {
     // A positioning task always lets the participant position nodes.
     await expect(
       dialog.queryByRole('switch', {
-        name: 'Participants can also position nodes',
+        name: 'Allow positioning',
       }),
     ).toBeNull();
   },

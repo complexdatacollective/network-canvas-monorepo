@@ -158,9 +158,7 @@ describe('Protocol Summary Sociogram task', () => {
         />,
       );
 
-      const row = screen
-        .getByText('Participants can also position nodes')
-        .closest('tr');
+      const row = screen.getByText('Allow positioning').closest('tr');
       expect(row).toHaveTextContent(value);
     },
   );
@@ -168,9 +166,7 @@ describe('Protocol Summary Sociogram task', () => {
   it('says nothing more about positioning during a positioning task', () => {
     render(<Prompt text={{ en: 'Who do you know?' }} stageType="Sociogram" />);
 
-    expect(
-      screen.queryByText('Participants can also position nodes'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Allow positioning')).not.toBeInTheDocument();
   });
 
   it('prints no task on a prompt of another stage type', () => {
@@ -337,5 +333,21 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
       expect.stringContaining('Person'),
       expect.stringContaining('Place'),
     ]);
+  });
+});
+
+describe('Protocol Summary prompt text', () => {
+  it('prints the text as the first row of the prompt table', () => {
+    renderPrompt([{ property: 'name', direction: 'asc' }]);
+
+    const row = rowLabelled('Prompt');
+    expect(row).toHaveTextContent('Who do you know?');
+    expect(row.parentElement?.firstElementChild).toBe(row);
+  });
+
+  it('prints the text in a table when the prompt has no other settings', () => {
+    renderPrompt(undefined);
+
+    expect(rowLabelled('Prompt')).toHaveTextContent('Who do you know?');
   });
 });

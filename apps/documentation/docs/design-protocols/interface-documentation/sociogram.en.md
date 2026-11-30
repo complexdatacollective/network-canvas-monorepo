@@ -43,7 +43,7 @@ Each prompt has a **Task**, which is one of the following:
 - **Highlight nodes**: the participant taps nodes to set a boolean attribute to true or false.
 - **Connect nodes**: the participant taps two nodes to create an edge of the type that you choose in **Created edge type**.
 
-During a highlight or connect task, the participant can also position nodes in the same way as during a positioning task. To prevent this, turn off **Participants can also position nodes** on the prompt. Placed nodes then cannot be moved during the prompt, and nodes that are still in the bucket cannot be placed.
+During a highlight or connect task, the participant can also position nodes in the same way as during a positioning task. To prevent this, turn off **Allow positioning** on the prompt. Placed nodes then cannot be moved during the prompt, and nodes that are still in the bucket cannot be placed.
 
 Only nodes that are already on the canvas can be highlighted or connected. If the stage is the first to use its layout, is in manual mode, and its first prompt does not let the participant position nodes, Architect shows the alert "Nodes are not placed before this task".
 
@@ -104,7 +104,7 @@ Independently, a prompt can **display** one or more edge types, which is useful 
 
 On a **Highlight nodes** prompt, tapping a node switches a boolean attribute between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute, such as whether each alter belongs to a group, directly on the canvas.
 
-When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt cannot be tapped during that prompt. The participant can still move them, unless the prompt turns off **Participants can also position nodes**.
+When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt cannot be tapped during that prompt. The participant can still move them, unless the prompt turns off **Allow positioning**.
 
 A schema 9 Sociogram no longer highlights nodes on prompts of the other two tasks. To show an attribute during discussion, use a [Narrative](/en/design-protocols/interface-documentation/narrative) stage.
 
