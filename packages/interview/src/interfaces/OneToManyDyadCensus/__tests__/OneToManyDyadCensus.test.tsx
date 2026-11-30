@@ -1,9 +1,24 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, waitFor } from '@testing-library/react';
-import { act, type ReactNode } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { motion } from 'motion/react';
+import { act, type ReactNode, useEffect } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
+import {
+  DndStoreProvider,
+  useDndStoreApi,
+} from '@codaco/fresco-ui/dnd/DndStoreProvider';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -67,6 +82,22 @@ const codebook = {
   ego: { variables: {} },
 };
 
+// jsdom has neither observer; the list of people uses them.
+class StubObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', StubObserver);
+  vi.stubGlobal('IntersectionObserver', StubObserver);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
 const NODE_NAMES = ['Alice', 'Bob', 'Carol'];
 
 const makeNodes = () =>
@@ -76,7 +107,33 @@ const makeNodes = () =>
     [entityAttributesProperty]: { [NAME_VAR]: name },
   }));
 
-function renderInterface(edges: NcEdge[] = []) {
+/** Calls `onDragStart` each time the drag and drop store starts a drag. */
+function DragStartListener({ onDragStart }: { onDragStart: () => void }) {
+  const dndStore = useDndStoreApi();
+  useEffect(
+    () =>
+      dndStore.subscribe((state, previous) => {
+        if (state.isDragging && !previous.isDragging) onDragStart();
+      }),
+    [dndStore, onDragStart],
+  );
+  return null;
+}
+
+type RenderOptions = {
+  /**
+   * Plays the entrance the Shell gives every stage, which the list of people
+   * waits for before it shows them. The navigation tests leave it off: in
+   * jsdom, a focal person who is leaving never finishes leaving while the
+   * list shows their place in it, which shares their layout id.
+   */
+  showList?: boolean;
+};
+
+function renderInterface(
+  edges: NcEdge[] = [],
+  { showList = false }: RenderOptions = {},
+) {
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -116,13 +173,27 @@ function renderInterface(edges: NcEdge[] = []) {
     }),
   };
 
+  // Called each time a drag starts: the moment a person leaves the list to
+  // follow the pointer.
+  const onDragStart = vi.fn();
+
+  // The Shell puts its drag and drop store around every stage.
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
         <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-          <StageMetadataContext.Provider value={registerBeforeNext}>
-            {children}
-          </StageMetadataContext.Provider>
+          <DndStoreProvider>
+            <DragStartListener onDragStart={onDragStart} />
+            <StageMetadataContext.Provider value={registerBeforeNext}>
+              {showList ? (
+                <motion.div initial="initial" animate="animate">
+                  {children}
+                </motion.div>
+              ) : (
+                children
+              )}
+            </StageMetadataContext.Provider>
+          </DndStoreProvider>
         </CurrentStepProvider>
       </Provider>
     );
@@ -155,7 +226,7 @@ function renderInterface(edges: NcEdge[] = []) {
     return allowed;
   };
 
-  return { store, container, getFocalLabel, navigate };
+  return { store, container, getFocalLabel, navigate, onDragStart };
 }
 
 describe('OneToManyDyadCensus backward navigation across prompts', () => {
@@ -208,5 +279,131 @@ describe('OneToManyDyadCensus backward navigation across prompts', () => {
     expect(
       store.getState().session.network.edges[0]?.[entityPrimaryKeyProperty],
     ).toBe('e1');
+  });
+});
+
+// jsdom has no pointer capture, and no layout to say what is under the
+// pointer. A drag uses both.
+const POINTER_CAPTURE = [
+  'setPointerCapture',
+  'hasPointerCapture',
+  'releasePointerCapture',
+] as const;
+
+describe('OneToManyDyadCensus target people', () => {
+  beforeEach(() => {
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: () => [],
+    });
+    for (const method of POINTER_CAPTURE) {
+      Object.defineProperty(Element.prototype, method, {
+        configurable: true,
+        value: () => false,
+      });
+    }
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementsFromPoint');
+    for (const method of POINTER_CAPTURE) {
+      Reflect.deleteProperty(Element.prototype, method);
+    }
+  });
+
+  const at = (clientX: number) => ({
+    pointerId: 1,
+    pointerType: 'mouse',
+    button: 0,
+    clientX,
+    clientY: 100,
+  });
+
+  it('stay in the list when pressed and moved', async () => {
+    const { store, getFocalLabel, onDragStart } = renderInterface([], {
+      showList: true,
+    });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const bob = await screen.findByRole('option', { name: 'Bob' });
+
+    // Press Bob and move the pointer well past the drag distance.
+    await act(async () => {
+      fireEvent.pointerDown(bob, at(100));
+    });
+    await act(async () => {
+      fireEvent.pointerMove(bob, at(160));
+    });
+
+    try {
+      // Nothing was picked up: no drag started, and Bob is still in his place
+      // in the list rather than hidden there while a copy follows the pointer.
+      expect(onDragStart).not.toHaveBeenCalled();
+      expect(bob).toBeVisible();
+    } finally {
+      // Release the pointer even if a drag did start, so that the drag ends
+      // here and does not swallow a click in the next test.
+      await act(async () => {
+        fireEvent.pointerUp(bob, at(160));
+      });
+    }
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(store.getState().session.network.edges).toEqual([]);
+  });
+
+  it('are connected to the focal person by a tap, and disconnected by a second tap', async () => {
+    const { store, getFocalLabel } = renderInterface([], { showList: true });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    await screen.findByRole('option', { name: 'Bob' });
+    const connections = () =>
+      store
+        .getState()
+        .session.network.edges.map(({ from, to }) => ({ from, to }));
+
+    const tap = async () => {
+      const target = screen.getByRole('option', { name: 'Bob' });
+      await act(async () => {
+        fireEvent.pointerDown(target, at(100));
+        fireEvent.pointerUp(target, at(100));
+        fireEvent.click(target);
+      });
+    };
+    await tap();
+    expect(connections()).toEqual([{ from: 'n1', to: 'n2' }]);
+    await tap();
+    expect(connections()).toEqual([]);
+  });
+
+  it('cannot be picked up from the keyboard', async () => {
+    const { getFocalLabel, onDragStart } = renderInterface([], {
+      showList: true,
+    });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const bob = await screen.findByRole('option', { name: 'Bob' });
+
+    // The two keys that pick an item up in a list whose people can be dragged.
+    act(() => bob.focus());
+    fireEvent.keyDown(bob, { key: 'd', ctrlKey: true });
+    fireEvent.keyDown(bob, { key: ' ', altKey: true });
+
+    expect(onDragStart).not.toHaveBeenCalled();
+  });
+
+  it('are connected or disconnected once by each press of Enter or Space', async () => {
+    const { store, getFocalLabel } = renderInterface([], { showList: true });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const bob = await screen.findByRole('option', { name: 'Bob' });
+    const user = userEvent.setup();
+    const connectionCount = () => store.getState().session.network.edges.length;
+
+    // Each key activates the person's button once. A list whose people could
+    // be dragged also clicked them on Enter, so one press activated them twice.
+    act(() => bob.focus());
+    const counts: number[] = [];
+    for (const key of ['{Enter}', '{Enter}', ' ', ' ']) {
+      await user.keyboard(key);
+      counts.push(connectionCount());
+    }
+
+    expect(counts).toEqual([1, 0, 1, 0]);
   });
 });
