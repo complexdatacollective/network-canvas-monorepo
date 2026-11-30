@@ -459,7 +459,6 @@ const LanguageRow = ({
             render={
               <IconButton
                 variant="text"
-                color="dynamic"
                 aria-label={intl.formatMessage(messages.editTranslations, {
                   language,
                 })}
@@ -479,7 +478,6 @@ const LanguageRow = ({
             <IconButton
               ref={changeButtonRef}
               variant="text"
-              color="dynamic"
               aria-label={intl.formatMessage(messages.changeLanguage, {
                 language,
               })}
@@ -501,7 +499,6 @@ const LanguageRow = ({
             <IconButton
               ref={removeButtonRef}
               variant="text"
-              color="dynamic"
               aria-label={`Remove ${language}`}
               lang="en"
               aria-disabled={removalBlockedReason !== null || undefined}

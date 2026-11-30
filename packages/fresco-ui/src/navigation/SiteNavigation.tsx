@@ -1151,7 +1151,6 @@ export default function SiteNavigation({
             aria-expanded={open}
             onClick={() => setOpen((current) => !current)}
             variant="text"
-            color="dynamic"
             size="lg"
             className="text-text border-transparent"
           />

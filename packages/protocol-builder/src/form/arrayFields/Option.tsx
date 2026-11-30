@@ -284,7 +284,6 @@ export default function Option({
             icon={<Pencil />}
             aria-label={`Edit option ${index + 1}`}
             lang="en"
-            color="dynamic"
             disabled={interactionDisabled}
             onClick={onEdit}
           />

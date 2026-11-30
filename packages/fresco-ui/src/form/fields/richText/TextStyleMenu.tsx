@@ -55,7 +55,7 @@ const TEXT_STYLE_SAMPLES: Readonly<Record<TextStyle, string>> = {
 // As wide whichever it names, so the controls after it stay where they are.
 const triggerStyles = buttonVariants({
   size: 'sm',
-  color: 'dynamic',
+  color: 'default',
   variant: 'text',
   textStyle: 'default',
   className: 'h-10 w-36 gap-1 px-3 text-sm [&>.lucide]:size-4',

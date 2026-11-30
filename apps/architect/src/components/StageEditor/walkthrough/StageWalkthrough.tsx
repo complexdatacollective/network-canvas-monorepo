@@ -318,7 +318,6 @@ function WalkthroughCard({
                     <IconButton
                       size="sm"
                       variant="text"
-                      color="dynamic"
                       icon={<Minus />}
                       title={intl.formatMessage(messages.collapse)}
                       aria-label={intl.formatMessage(messages.collapse)}

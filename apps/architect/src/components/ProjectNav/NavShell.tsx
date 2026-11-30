@@ -140,7 +140,6 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
         <IconButton
           size="sm"
           variant="text"
-          color="dynamic"
           onClick={() => setMenuOpen(true)}
           aria-label="Open menu"
           lang="en"

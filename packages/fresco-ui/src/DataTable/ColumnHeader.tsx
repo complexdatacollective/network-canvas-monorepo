@@ -192,7 +192,6 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
               // `aria-expanded` already carries the open/closed half.
               selected={isActive}
               variant="text"
-              color="dynamic"
               iconPosition="right"
               icon={
                 icons.length > 0 ? (
@@ -268,12 +267,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
                 data={data}
               />
               <div className="flex justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="text"
-                  color="dynamic"
-                  onClick={handleClearFilter}
-                >
+                <Button size="sm" variant="text" onClick={handleClearFilter}>
                   {intl.formatMessage(messages.clearFilter)}
                 </Button>
                 <Button size="sm" color="primary" onClick={handleApplyFilter}>

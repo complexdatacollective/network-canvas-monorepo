@@ -4,7 +4,6 @@ export const BUTTON_VARIANTS = ['default', 'text', 'dashed'] as const;
 
 export const BUTTON_COLORS = [
   'default',
-  'dynamic',
   'primary',
   'secondary',
   'warning',
@@ -22,5 +21,4 @@ export const ICON_BUTTON_COLORS = [
   'destructive',
   'success',
   'accent',
-  'dynamic',
 ] as const;
