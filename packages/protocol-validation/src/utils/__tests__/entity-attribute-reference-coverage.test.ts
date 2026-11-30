@@ -50,9 +50,11 @@ const countTagged = (
 // stage-level sort rule `property` (DataSourceSortOrderSchema, a column of the
 // roster's data source), and the roster's three data-source column fields
 // (cardOptions.additionalProperties[].variable,
-// sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]).
+// sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]),
+// plus the column mapping's `variable` (ColumnMappingSchema, shared by
+// NameGeneratorRoster stages and data-file panels, so counted once).
 // The value is verified against the runtime count computed below.
-const EXPECTED_TAGGED_FIELD_COUNT = 42;
+const EXPECTED_TAGGED_FIELD_COUNT = 43;
 
 // Every slot an interface owns outright, and every slot whose OPTION SET it
 // owns, and every slot whose option LIST a stage manages. All drive

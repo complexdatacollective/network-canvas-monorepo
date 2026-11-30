@@ -5,6 +5,7 @@ import {
   testVariableId,
   withTestIds,
 } from '../../../__tests__/testIds.ts';
+import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { collectLocalizedStringsFromSchema } from '../../../utils/collectLocalizedStrings.ts';
 import { ConditionSchema } from '../conditions.ts';
 import {
@@ -177,17 +178,26 @@ describe('NodeLabelSchema', () => {
   });
 
   // A label chooses between versions by its dynamic attributes.
-  it('refuses a label that chooses between versions inside it', () => {
+  it('accepts a label that chooses between versions inside it with inline logic', () => {
+    expect(
+      NodeLabelSchema.safeParse({
+        text: {
+          en: `{${KIND}, select, missing {} ${HOSPITAL} {🏥 } other {}}{node_label}`,
+        },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('refuses a label that chooses between versions inside it in a way that is not inline logic', () => {
     const result = NodeLabelSchema.safeParse({
       text: {
-        en: `{${KIND}, select, missing {} ${HOSPITAL} {🏥 } other {}}{node_label}`,
+        en: `{${KIND}, select, ${HOSPITAL} {🏥 } other {}}{node_label}`,
       },
     });
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ['text', 'en'],
-        message:
-          'This wording chooses between versions inside a sentence. Use a dynamic attribute instead.',
+        message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
       }),
     ]);
   });

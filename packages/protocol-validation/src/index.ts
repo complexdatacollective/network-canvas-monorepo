@@ -124,9 +124,13 @@ export {
   type ContentNode,
   type ContentNodes,
   fieldIdsIn,
+  type InlineContent,
+  type InlineLogic,
+  type InlineNode,
   logicBlocksIn,
   printContentDocument,
   readContentDocument,
+  readInlineLogic,
 } from './localization/contentDocument.ts';
 export {
   fieldBlockMarkdown,
@@ -293,6 +297,7 @@ export {
   DYNAMIC_VALUE_ROLES,
   DYNAMIC_VALUE_VARIABLE_TYPES,
   type AttributeDynamicValueRole,
+  codebookDefinitionValueContext,
   type DynamicValueForm,
   type DynamicValueName,
   type DynamicValueReference,
@@ -322,11 +327,18 @@ export {
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
-// Dynamic attributes: values whose wording logic chooses, declared beside a
-// stage's or a node label's conditions.
+// Dynamic attributes: values of a codebook entity type whose wording logic
+// chooses, among them every node type's Label; and, LEGACY(W3-E), a stage's
+// own.
 export {
+  type CodebookDynamicAttribute,
+  type CodebookDynamicAttributes,
+  CodebookDynamicAttributeSchema,
+  CodebookDynamicAttributesSchema,
+  codebookDefinitionsOf,
   createDynamicAttributeId,
   type DynamicAttribute,
+  type DynamicAttributeOwner,
   type DynamicAttributes,
   DynamicAttributeSchema,
   DynamicAttributesSchema,
@@ -337,12 +349,48 @@ export {
   dynamicAttributeValueNames,
   dynamicAttributeVersions,
   dynamicAttributeWordingNames,
+  type EveryLanguageWording,
+  type EveryLanguageWordingDescriptor,
+  getEveryLanguageWordingDescriptor,
+  hasWords,
+  type InterfaceTextWording,
+  isEveryLanguageWording,
+  isInterfaceTextWording,
+  type Label,
+  LABEL_DEFINITION_KEY,
+  LabelSchema,
   logicOfDynamicAttribute,
   NUMBER_WORDING_ARGUMENTS,
   NUMBER_WORDING_COUNT,
   readDynamicAttributeLogic,
+  type StoredDynamicAttribute,
   valueNamesReadThrough,
+  type VersionWording,
+  versionWordingMessages,
+  VersionWordingSchema,
 } from './schemas/9/dynamic-attributes.ts';
+// Functions: calculations that Network Canvas provides, each use stored by
+// id beside its owner's conditions.
+export {
+  createFunctionId,
+  FUNCTION_KINDS,
+  FUNCTION_RESULT_TYPES,
+  type FunctionKind,
+  functionInputName,
+  type FunctionNodeRole,
+  FunctionNodeRoleSchema,
+  type Functions,
+  FunctionsSchema,
+  type FunctionUse,
+  FunctionUseSchema,
+} from './schemas/9/functions.ts';
+// The Label that every node type starts with.
+export {
+  type DefaultNodeLabelParts,
+  defaultNodeLabelParts,
+  isDefaultNodeLabel,
+  withDefaultNodeLabel,
+} from './schemas/9/default-node-label.ts';
 // One line of markdown, with values between its pieces, as the words it
 // shows.
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
@@ -370,9 +418,14 @@ export {
   EdgeCountComparisons,
   edgeCountNeedsValue,
   type EdgeCountRule,
+  type FunctionRule,
+  FunctionRuleSchema,
   isEdgeCountRule,
+  type ParticipantRule,
+  ParticipantRuleSchema,
 } from './schemas/9/conditions.ts';
-// A node type's own label: its schema, and what it can show.
+// LEGACY(W3-E): a node type's own label (`dynamicLabel`): its schema, and
+// what it can show.
 export {
   findNodeLabelProblems,
   type NodeLabel,
@@ -587,6 +640,20 @@ export {
   freshenProtocolFragmentIds,
 } from './utils/freshenProtocolFragmentIds.ts';
 export { readRosterCsv } from './utils/readRosterCsv.ts';
+// The columns of a roster's or a panel's data file, and the mapping from
+// those columns to the attributes of the stage's node type.
+export {
+  type ColumnMapping,
+  ColumnMappingSchema,
+  findColumnMappingProblems,
+} from './schemas/9/common/data-file-columns.ts';
+export {
+  collectDataFileColumns,
+  DataFileColumnsError,
+  dataFileKindOf,
+  matchColumnsToVariables,
+  readDataFileColumns,
+} from './utils/dataFileColumns.ts';
 export {
   findRosterCharacterProblems,
   type RosterCharacterProblem,

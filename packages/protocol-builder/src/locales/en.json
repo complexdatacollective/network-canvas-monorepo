@@ -3139,6 +3139,10 @@
     "defaultMessage": "Names of the people",
     "description": "Name of the placeholder, inserted into a message, that shows the names of several people."
   },
+  "protocolBuilder.localizedMessage.placeholderNodeNumber": {
+    "defaultMessage": "Node number",
+    "description": "Name of the placeholder, inserted into the wording that names a node that has no other label, that shows the number of the node, such as the 3 in “Node 3”."
+  },
   "protocolBuilder.localizedMessage.placeholderOwner": {
     "defaultMessage": "Name of the person they belong to",
     "description": "Name of the placeholder, inserted into a message, that shows the name of the person a relative belongs to, as in “Sam’s aunt”."

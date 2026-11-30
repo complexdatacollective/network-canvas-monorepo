@@ -9,7 +9,13 @@ import {
   type EdgeColorReference,
   type NodeColorReference,
 } from '../color-reference.ts';
+import { ConditionsSchema } from '../conditions.ts';
+import {
+  CodebookDynamicAttributesSchema,
+  LabelSchema,
+} from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
+import { FunctionsSchema } from '../functions.ts';
 import { NodeLabelSchema } from '../node-label.ts';
 import {
   EdgeVariablesSchema,
@@ -151,6 +157,19 @@ const ShapeSchema = z.strictObject({
   dynamic: ShapeMappingSchema.optional(),
 });
 
+/**
+ * What an entity type's dynamic attributes read besides its attributes, by
+ * id: the conditions their logic chooses a version by (see `conditions.ts`)
+ * and the uses of functions they show or compare (see `functions.ts`). Each
+ * is about the entity itself, named by its role (`node`, `edge`, `ego`).
+ */
+const entityDefinitions = {
+  /** The entity type's dynamic attributes other than a Label, by id. */
+  dynamicAttributes: CodebookDynamicAttributesSchema.optional(),
+  conditions: ConditionsSchema.optional(),
+  functions: FunctionsSchema.optional(),
+};
+
 const NodeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   icon: z.string().optional(),
@@ -159,9 +178,13 @@ const NodeDefinitionSchema = z.strictObject({
   customShapes: CustomShapesSchema.optional(),
   shape: ShapeSchema,
   /**
-   * How nodes of this type are labelled, when the type says so itself;
-   * absent, the interview chooses each node's label by its own rules.
+   * The Label: the dynamic attribute that labels each node of this type,
+   * wherever the interview shows it. Written when the type is created
+   * (`withDefaultNodeLabel`), and never removed. W3-E makes it required.
    */
+  label: LabelSchema.optional(),
+  ...entityDefinitions,
+  // LEGACY(W3-E): the Label replaces it.
   dynamicLabel: NodeLabelSchema.optional(),
 });
 
@@ -174,6 +197,7 @@ const EdgeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   color: EdgeColorReferenceSchema.optional(),
   variables: EdgeVariablesSchema.optional(),
+  ...entityDefinitions,
 });
 
 export { EdgeDefinitionSchema };
@@ -181,6 +205,7 @@ export type EdgeDefinition = z.infer<typeof EdgeDefinitionSchema>;
 
 const EgoDefinitionSchema = z.strictObject({
   variables: EgoVariablesSchema.optional(),
+  ...entityDefinitions,
 });
 
 export { EgoDefinitionSchema };

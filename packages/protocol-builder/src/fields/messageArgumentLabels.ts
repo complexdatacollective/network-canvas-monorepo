@@ -477,6 +477,12 @@ const messages = defineMessages({
     description:
       'Name of the placeholder, inserted into a message, that shows a number, such as how many people or answers it is about.',
   },
+  placeholderNodeNumber: {
+    id: 'protocolBuilder.localizedMessage.placeholderNodeNumber',
+    defaultMessage: 'Node number',
+    description:
+      'Name of the placeholder, inserted into the wording that names a node that has no other label, that shows the number of the node, such as the 3 in “Node 3”.',
+  },
   placeholderMin: {
     id: 'protocolBuilder.localizedMessage.placeholderMin',
     defaultMessage: 'Minimum',
@@ -828,6 +834,7 @@ export function messageArgumentLabels(intl: IntlShape): MessageArgumentLabels {
       name: text(messages.name),
       missing: text(messages.missing),
       count: text(messages.placeholderCount),
+      number: text(messages.placeholderNodeNumber),
       min: text(messages.placeholderMin),
       max: text(messages.placeholderMax),
       first: text(messages.placeholderFirst),

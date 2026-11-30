@@ -1,0 +1,635 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '../../../__tests__/testIds.ts';
+import { formOf } from '../../../testing/fixtures.ts';
+import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
+import { dynamicValueNameFor } from '../dynamic-value-names.ts';
+import {
+  KNOWS,
+  PERSON,
+  problemsOf,
+  protocolWithDefinitions,
+} from './codebookFixtures.ts';
+
+const FUNCTION = testId('function');
+const OTHER_FUNCTION = testId('other-function');
+const DYNAMIC = testId('dynamic');
+const CONDITION = testId('condition');
+
+const functionName = (id: string) =>
+  dynamicValueNameFor({ kind: 'function', id });
+const nodeValue = (variable: string) =>
+  dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: testVariableId(variable),
+  });
+const egoValue = (variable: string) =>
+  dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'ego',
+    variableId: testVariableId(variable),
+  });
+
+/** A dynamic attribute of the person type that shows `wording`. */
+const showing = (wording: string, name = 'Nickname') => ({
+  [DYNAMIC]: { name, logic: 'same', wording: { en: wording } },
+});
+
+const at = (...path: (string | number)[]) => path.join('.');
+
+describe('the functions of a node type', () => {
+  it('accepts the default Label and its functions', () => {
+    expect(problemsOf(protocolWithDefinitions())).toEqual([]);
+  });
+
+  it('refuses Find attribute and Node number about a node other than the node itself', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            functions: {
+              [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+            },
+            dynamicAttributes: showing(`{${functionName(FUNCTION)}}`),
+          },
+        }),
+      ),
+    ).toContainEqual({
+      path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'about'),
+      message:
+        'In a node type’s Label and dynamic attributes, the "Node number" function must be about the node that they describe.',
+    });
+  });
+
+  it.each([
+    ['a text attribute', nodeValue('name')],
+    ['the Label', dynamicValueNameFor({ kind: 'label', role: 'node' })],
+    [
+      'a dynamic attribute',
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'node',
+        id: DYNAMIC,
+      }),
+    ],
+    ['a function whose result is text', functionName(OTHER_FUNCTION)],
+  ])('lets First letters read %s', (_, value) => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            functions: {
+              [FUNCTION]: { function: 'firstLetters', value, count: 1 },
+              [OTHER_FUNCTION]: {
+                function: 'findAttribute',
+                about: 'node',
+                search: 'name',
+              },
+            },
+            dynamicAttributes: showing('Pal'),
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a number attribute',
+      nodeValue('age'),
+      'The "Initials" function can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+    ],
+    [
+      'a function whose result is a number',
+      functionName(OTHER_FUNCTION),
+      'The "Initials" function can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+    ],
+    [
+      'an attribute of the participant',
+      egoValue('egoName'),
+      'The "Initials" function can only read a value of the node that this node type’s Label and dynamic attributes describe.',
+    ],
+    [
+      'an attribute that does not exist',
+      nodeValue('gone'),
+      'The "Initials" function reads an attribute that no longer exists.',
+    ],
+    [
+      'a dynamic attribute that does not exist',
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'node',
+        id: testId('gone'),
+      }),
+      'The "Initials" function reads a dynamic attribute that no longer exists.',
+    ],
+    [
+      'a function that does not exist',
+      functionName(testId('gone')),
+      'The "Initials" function reads a function that no longer exists.',
+    ],
+  ])('refuses Initials of %s', (_, value, message) => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            functions: {
+              [FUNCTION]: { function: 'initials', value },
+              [OTHER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
+        message,
+      },
+    ]);
+  });
+
+  it('refuses functions that read each other', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            functions: {
+              [FUNCTION]: {
+                function: 'initials',
+                value: functionName(OTHER_FUNCTION),
+              },
+              [OTHER_FUNCTION]: {
+                function: 'initials',
+                value: functionName(FUNCTION),
+              },
+            },
+          },
+        }),
+      ).map(({ path }) => path),
+    ).toEqual([
+      at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
+      at('codebook', 'node', PERSON, 'functions', OTHER_FUNCTION, 'value'),
+    ]);
+  });
+
+  it('refuses a function that reads a dynamic attribute that shows the function', () => {
+    const problems = problemsOf(
+      protocolWithDefinitions({
+        person: {
+          functions: {
+            [FUNCTION]: {
+              function: 'initials',
+              value: dynamicValueNameFor({
+                kind: 'dynamicAttribute',
+                role: 'node',
+                id: DYNAMIC,
+              }),
+            },
+          },
+          dynamicAttributes: showing(`Dr {${functionName(FUNCTION)}}`),
+        },
+      }),
+    );
+    expect(problems).toContainEqual({
+      path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
+      message:
+        'A function cannot read its own result, either directly or through other functions or dynamic attributes.',
+    });
+    // The dynamic attribute shows itself through the function.
+    expect(problems).toContainEqual({
+      path: at(
+        'codebook',
+        'node',
+        PERSON,
+        'dynamicAttributes',
+        DYNAMIC,
+        'wording',
+        'en',
+      ),
+      message:
+        'A dynamic attribute cannot show itself. Remove it from the wording of its own version.',
+    });
+  });
+
+  it('refuses Number of nodes of a node type that does not exist', () => {
+    const problems = problemsOf(
+      protocolWithDefinitions({
+        person: {
+          functions: {
+            [FUNCTION]: {
+              function: 'numberOfNodes',
+              nodeType: testTypeId('gone'),
+            },
+          },
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      {
+        path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'nodeType'),
+        message:
+          'The "Number of nodes" function counts the nodes of a node type that no longer exists.',
+      },
+    ]);
+  });
+});
+
+describe('the functions of an edge type and of the participant', () => {
+  it('refuses a function about a node', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          knows: {
+            functions: {
+              [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            },
+          },
+          ego: {
+            functions: {
+              [FUNCTION]: {
+                function: 'findAttribute',
+                about: 'node',
+                search: 'name',
+              },
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
+        message:
+          'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+      },
+      {
+        path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
+        message:
+          'The "Find attribute" function is about a node, so the participant’s dynamic attributes cannot use it.',
+      },
+    ]);
+  });
+
+  it('accepts Initials of the participant’s own text attribute, and Number of nodes', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          ego: {
+            functions: {
+              [FUNCTION]: { function: 'initials', value: egoValue('egoName') },
+              [OTHER_FUNCTION]: {
+                function: 'numberOfNodes',
+                nodeType: testTypeId('person'),
+              },
+            },
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('the functions of a stage', () => {
+  const FIELD = testId('field-name');
+  /** The base protocol's Name Generator, whose form's question is `prompt`. */
+  const nameGenerator = (
+    prompt: string,
+    extra: Readonly<Record<string, unknown>>,
+  ) => {
+    const [stage] = createBaseProtocol().stages;
+    return {
+      ...stage,
+      form: {
+        title: localized('Add person'),
+        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
+      },
+      ...extra,
+    };
+  };
+
+  it('accepts a function that its text shows where the node that it is about is on screen', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
+              functions: {
+                [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a function about a node that the text does not refer to', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
+              functions: {
+                [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        path: 'stages.0.form.fields.0.prompt.en',
+        message: expect.stringContaining('the first node of the pair'),
+      }),
+    ]);
+  });
+
+  it('reports a function that reads a value of a node the stage does not show only where its text shows it', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            {
+              id: testId('information'),
+              type: 'Information',
+              label: localized('Welcome'),
+              functions: {
+                [FUNCTION]: { function: 'initials', value: nodeValue('name') },
+              },
+              content: localized(`Hello {${functionName(FUNCTION)}}`),
+            },
+            ...createBaseProtocol().stages,
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: 'stages.0.content.en',
+        message: expect.stringContaining('the node this stage is about'),
+      },
+    ]);
+  });
+
+  it('refuses text that shows a function the stage does not have', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {}),
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: 'stages.0.form.fields.0.prompt.en',
+        message: 'This wording refers to a function that no longer exists.',
+      },
+    ]);
+  });
+});
+
+describe('rules that compare a function', () => {
+  const ruleOn = (functionId: string, operator: string, value?: unknown) => ({
+    about: 'node',
+    rules: [
+      {
+        type: 'function',
+        id: testId('rule'),
+        options: {
+          function: functionId,
+          operator,
+          ...(value === undefined ? {} : { value }),
+        },
+      },
+    ],
+  });
+  /** A Label whose one condition is `condition`. */
+  const labelChoosingBy = (
+    condition: unknown,
+    functions: Readonly<Record<string, unknown>>,
+  ) => ({
+    label: {
+      logic: 'conditions',
+      cases: [{ condition: CONDITION, when: 'met', wording: { en: 'Big' } }],
+      otherwise: { en: 'Small' },
+    },
+    conditions: { [CONDITION]: condition },
+    functions,
+  });
+  const RULE = at(
+    'codebook',
+    'node',
+    PERSON,
+    'conditions',
+    CONDITION,
+    'rules',
+    0,
+    'options',
+  );
+
+  it('accepts an operator of the function’s result type, with a value of that type', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: labelChoosingBy(ruleOn(FUNCTION, 'GREATER_THAN', 3), {
+            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+          }),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a rule on a function that the owner does not have', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: labelChoosingBy(ruleOn(testId('gone'), 'EXISTS'), {}),
+        }),
+      ),
+    ).toEqual([
+      {
+        path: `${RULE}.function`,
+        message: 'This rule uses a function that no longer exists.',
+      },
+    ]);
+  });
+
+  it('refuses an operator that cannot compare the function’s result', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: labelChoosingBy(ruleOn(FUNCTION, 'GREATER_THAN', 3), {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: 'name',
+            },
+          }),
+        }),
+      ),
+    ).toEqual([
+      {
+        path: `${RULE}.operator`,
+        message:
+          'Operator "GREATER_THAN" cannot compare the result of the "Find attribute" function, which is text. Valid operators: EXISTS, NOT_EXISTS, EXACTLY, NOT, CONTAINS, DOES_NOT_CONTAIN',
+      },
+    ]);
+  });
+
+  it('refuses a value that the operator cannot compare with the result', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: labelChoosingBy(ruleOn(FUNCTION, 'EXACTLY', 'three'), {
+            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+          }),
+        }),
+      ),
+    ).toEqual([
+      {
+        path: `${RULE}.value`,
+        message:
+          'Operator "EXACTLY" compares the result of the "Node number" function with a number, so its value must be a number.',
+      },
+    ]);
+  });
+
+  it('refuses a rule on a function that reads a Label or a dynamic attribute, at any depth', () => {
+    const readsLabel = {
+      [FUNCTION]: {
+        function: 'initials',
+        value: functionName(OTHER_FUNCTION),
+      },
+      [OTHER_FUNCTION]: {
+        function: 'firstLetters',
+        value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+        count: 2,
+      },
+    };
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: labelChoosingBy(ruleOn(FUNCTION, 'EXISTS'), readsLabel),
+        }),
+      ),
+    ).toContainEqual({
+      path: `${RULE}.function`,
+      message:
+        'Rules cannot read a dynamic attribute or a Label, so this rule cannot use the "Initials" function, which reads one.',
+    });
+  });
+});
+
+describe('rules that ask whether a node is the participant', () => {
+  const participantRule = {
+    about: 'node',
+    rules: [{ type: 'participant', id: testId('rule'), options: { is: true } }],
+  };
+  const REFUSAL =
+    'Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.';
+
+  it('is accepted in a node type’s definitions', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            label: {
+              logic: 'conditions',
+              cases: [
+                { condition: CONDITION, when: 'met', wording: { en: 'You' } },
+              ],
+              otherwise: { en: 'Them' },
+            },
+            conditions: { [CONDITION]: participantRule },
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('is refused on a stage other than a Family Pedigree', () => {
+    const [nameGenerator, ...rest] = createBaseProtocol().stages;
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            { ...nameGenerator, conditions: { [CONDITION]: participantRule } },
+            ...rest,
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at('stages', 0, 'conditions', CONDITION, 'rules', 0, 'type'),
+        message: REFUSAL,
+      },
+    ]);
+  });
+
+  it('is refused in an edge type’s definitions', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          knows: {
+            conditions: {
+              [CONDITION]: { ...participantRule, about: 'edge' },
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at(
+          'codebook',
+          'edge',
+          KNOWS,
+          'conditions',
+          CONDITION,
+          'rules',
+          0,
+          'type',
+        ),
+        message: REFUSAL,
+      },
+    ]);
+  });
+});
+
+describe('the conditions of a node type', () => {
+  it('are about the node itself', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            conditions: {
+              [CONDITION]: {
+                about: 'dyadSource',
+                rules: [
+                  {
+                    type: 'node',
+                    id: testId('rule'),
+                    options: {
+                      type: 'person',
+                      attribute: 'name',
+                      operator: 'EXISTS',
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at('codebook', 'node', PERSON, 'conditions', CONDITION, 'about'),
+        message:
+          'This condition must be about the node that the Label or dynamic attribute describes.',
+      },
+    ]);
+  });
+});

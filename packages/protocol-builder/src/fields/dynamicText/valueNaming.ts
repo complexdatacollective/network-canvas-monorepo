@@ -455,6 +455,10 @@ export const namingFor = (
           ? intl.formatMessage(valueNamingMessages.showsNothing)
           : { text: shown, dir: 'auto' };
       }
+      // SHIM(W1-A): a function is named as a name that refers to nothing,
+      // until the editor names functions.
+      case 'function':
+        return { text: name, dir: 'auto' };
       case 'attribute': {
         const variableName = variableOfParsed(parsed)?.name;
         return typeof variableName === 'string' && variableName !== ''
@@ -548,6 +552,8 @@ export const namingFor = (
               ),
             };
       }
+      // SHIM(W1-A): the editor shows no function yet.
+      case 'function':
       case undefined:
       default:
         return { ...shown, missing: true };

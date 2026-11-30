@@ -3,6 +3,7 @@ import {
   type ConditionRule,
   type DynamicValueRole,
   type EdgeCountRule,
+  type Functions,
   isEdgeCountRule,
 } from '@codaco/protocol-validation';
 import {
@@ -10,23 +11,10 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { type ConnectivityIndex, EMPTY_CONNECTIVITY } from './connectivity.ts';
+import { EMPTY_CONNECTIVITY } from './connectivity.ts';
+import { functionReads } from './functions.ts';
 import predicate from './predicate.ts';
-
-/**
- * What a condition is asked of, where its text is shown: the attributes of
- * each entity on screen by role (the participant's under `ego`), the id of
- * each one that is saved in the network, the node type the node roles are
- * of, and how the network's nodes are connected.
- */
-export type ConditionSubjects = Readonly<{
-  attributes: Readonly<
-    Partial<Record<DynamicValueRole, Readonly<Record<string, unknown>>>>
-  >;
-  entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>> | undefined;
-  nodeType?: string | undefined;
-  connectivity?: ConnectivityIndex | undefined;
-}>;
+import type { DynamicValueReading, LogicSources } from './sources.ts';
 
 const compareCount = (
   rule: EdgeCountRule,
@@ -64,15 +52,50 @@ const compareCount = (
   }
 };
 
+/**
+ * Whether a function's result matches a rule's comparison: "has an answer"
+ * and "has no answer" by whether it is missing (an encrypted answer is one,
+ * even before it is decrypted), and any other comparison as `predicate`
+ * makes it, with a missing result compared as no value.
+ */
+const resultMatches = (
+  result: DynamicValueReading,
+  operator: string,
+  other: unknown,
+): boolean => {
+  if (operator === 'EXISTS') return !result.missing;
+  if (operator === 'NOT_EXISTS') return result.missing;
+  return predicate(operator)({
+    value: result.missing ? undefined : result.value,
+    other,
+  });
+};
+
 const ruleHolds = (
   rule: ConditionRule,
   about: DynamicValueRole | undefined,
-  subjects: ConditionSubjects,
+  sources: LogicSources,
+  functionResult: (functionId: string) => DynamicValueReading,
 ): boolean => {
-  const connectivity = subjects.connectivity ?? EMPTY_CONNECTIVITY;
+  // A function says itself which node it is read on.
+  if (rule.type === 'function') {
+    return resultMatches(
+      functionResult(rule.options.function),
+      rule.options.operator,
+      rule.options.value,
+    );
+  }
+  if (rule.type === 'participant') {
+    // Only where the interview says whether a node is the participant is
+    // either answer true.
+    return (
+      about !== undefined && sources.participants?.[about] === rule.options.is
+    );
+  }
+  const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
   if (rule.type === 'ego') {
     if (isEdgeCountRule(rule) || !('attribute' in rule.options)) return false;
-    const ego = subjects.attributes.ego;
+    const ego = sources.attributes.ego;
     return predicate(rule.options.operator)({
       value:
         ego === undefined
@@ -82,10 +105,10 @@ const ruleHolds = (
     });
   }
   if (about === undefined) return false;
-  const attributes = subjects.attributes[about];
+  const attributes = sources.attributes[about];
   // Nothing of this role is on screen, so nothing is true of it.
   if (attributes === undefined) return false;
-  const id = subjects.entityIds?.[about];
+  const id = sources.entityIds?.[about];
 
   if (isEdgeCountRule(rule)) {
     if (about === 'edge') return false;
@@ -93,9 +116,9 @@ const ruleHolds = (
     // A node not saved yet has no edges.
     const own = id === undefined ? 0 : connectivity.degree(id, edgeType);
     return compareCount(rule, own, () =>
-      subjects.nodeType === undefined
+      sources.nodeType === undefined
         ? { min: 0, max: 0 }
-        : connectivity.extremes(subjects.nodeType, edgeType),
+        : connectivity.extremes(sources.nodeType, edgeType),
     );
   }
 
@@ -142,21 +165,68 @@ const ruleHolds = (
 };
 
 /**
- * Whether `condition` is met by what its text is shown with. Each comparison
- * is the one skip logic and filters make (`predicate`).
+ * Whether `condition` is met by what its text is shown with, reading the
+ * result of a function that a rule compares with `functionResult`. Each
+ * comparison is the one skip logic and filters make (`predicate`). Read
+ * through `conditionHolds`, which reads functions as logic does.
  */
-export const conditionHolds = (
+export const conditionHoldsWith = (
   condition: Condition,
-  subjects: ConditionSubjects,
+  sources: LogicSources,
+  functionResult: (functionId: string) => DynamicValueReading,
 ): boolean => {
   const holds = (rule: ConditionRule) =>
-    ruleHolds(rule, condition.about, subjects);
+    ruleHolds(rule, condition.about, sources, functionResult);
   return condition.join === 'AND'
     ? condition.rules.every(holds)
     : condition.rules.some(holds);
 };
 
-/** Whether a condition asks about edges, and so follows the network. */
-export const conditionReadsNetwork = (condition: Condition): boolean =>
-  condition.about !== 'edge' &&
-  condition.rules.some((rule) => rule.type === 'edge');
+/** What a condition reads of the network besides its own entity's answers. */
+export type ConditionReads = Readonly<{
+  /** Whether it asks about edges. */
+  edges: boolean;
+  /** Whether it reads a node's position among the nodes of its type. */
+  nodeOrder: boolean;
+  /** Whether it reads how many nodes of a type there are. */
+  counts: boolean;
+}>;
+
+/**
+ * What `condition` reads of the network: the edges its edge rules ask about,
+ * and the node order and counts that the functions its function rules
+ * compare read (`functionReads`), through `functions`, its owner's. Without
+ * `functions`, a function rule is taken to read both.
+ */
+export const conditionReads = (
+  condition: Condition,
+  functions?: Functions,
+): ConditionReads => {
+  let nodeOrder = false;
+  let counts = false;
+  for (const rule of condition.rules) {
+    if (rule.type !== 'function') continue;
+    const reads =
+      functions === undefined
+        ? { nodeOrder: true, counts: true }
+        : functionReads(rule.options.function, functions);
+    nodeOrder ||= reads.nodeOrder;
+    counts ||= reads.counts;
+  }
+  return {
+    edges:
+      condition.about !== 'edge' &&
+      condition.rules.some((rule) => rule.type === 'edge'),
+    nodeOrder,
+    counts,
+  };
+};
+
+/**
+ * Whether a condition reads the network (`conditionReads`): its edges, or
+ * the order or number of its nodes.
+ */
+export const conditionReadsNetwork = (condition: Condition): boolean => {
+  const { edges, nodeOrder, counts } = conditionReads(condition);
+  return edges || nodeOrder || counts;
+};

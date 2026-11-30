@@ -1249,10 +1249,6 @@
       "error": {
         "en-US": "An error occurred.",
         "es": "Se ha producido un error."
-      },
-      "unnamed": {
-        "en-US": "Unnamed",
-        "es": "Sin nombre"
       }
     },
     "search": {

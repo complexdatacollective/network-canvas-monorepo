@@ -1,16 +1,17 @@
 import { toPairs } from 'es-toolkit/compat';
 import { useContext } from 'react';
 
-import type { LocalizedString, Variable } from '@codaco/protocol-validation';
+import type { Variable } from '@codaco/protocol-validation';
 
 import Entity from './Entity';
 import SummaryContext from './SummaryContext';
 
+// SHIM(W1-A): a node type's `label` is now its Label, a dynamic attribute,
+// which the summary does not print; no type had a `label` before.
 type NodeOrEdgeType = {
   color?: string;
   icon?: string;
   name: string;
-  label?: LocalizedString;
   variables?: Record<string, Variable>;
 };
 
@@ -31,22 +32,10 @@ const Codebook = () => {
         <Entity entity="ego" variables={codebook.ego.variables} />
       )}
       {nodes.map(([id, node]) => (
-        <Entity
-          key={id}
-          entity="node"
-          type={id}
-          label={node.label}
-          variables={node.variables}
-        />
+        <Entity key={id} entity="node" type={id} variables={node.variables} />
       ))}
       {edges.map(([id, edge]) => (
-        <Entity
-          key={id}
-          entity="edge"
-          type={id}
-          label={edge.label}
-          variables={edge.variables}
-        />
+        <Entity key={id} entity="edge" type={id} variables={edge.variables} />
       ))}
     </div>
   );

@@ -1,73 +1,82 @@
 import {
-  type Conditions,
-  type DynamicValueRole,
-  type IntrinsicDynamicValue,
+  type Condition,
+  type FunctionUse,
   type LocaleTag,
   type LogicInputs,
   type LogicValue,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
-  type Variable,
 } from '@codaco/protocol-validation';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
-import { type ConditionSubjects, conditionHolds } from './conditions.ts';
+import { conditionHoldsWith } from './conditions.ts';
+import { functionResult } from './functions.ts';
+import {
+  type DynamicValueReading,
+  type LogicSources,
+  MISSING,
+  readAttributeOf,
+} from './sources.ts';
 
 /**
- * What logic can read at one place in an interview, or about one synthetic
- * participant: the attributes of each entity on screen by role, with the
- * codebook variables that describe them, the values that the interview itself
- * knows, the label of each node on screen, and the conditions that logic can
- * choose by, with what they are asked of (see `ConditionSubjects`).
- *
- * A role with no attributes or label is not on screen, so a value about it
- * reads as missing; so does anything that a caller does not supply.
+ * The conditions and functions being read, from the outermost in, as
+ * `condition:<id>` and `function:<id>`: one that reads itself again, directly
+ * or through others, would never finish, so there it reads as missing (a
+ * condition as not met). Validation refuses such logic.
  */
-export type LogicSources = ConditionSubjects &
-  Readonly<{
-    intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    labels?: Readonly<Partial<Record<DynamicValueRole, string>>>;
-    /**
-     * Whether each node on screen that may be the participant is (see
-     * `node_isParticipant`); a role without an entry reads as missing.
-     */
-    participants?: Readonly<Partial<Record<DynamicValueRole, boolean>>>;
-    /** The conditions that logic can choose by, by id. */
-    conditions?: Conditions | undefined;
-    /**
-     * Conditions already judged, by id, for a caller that judges them itself
-     * (a node's label, which follows each one closely). A condition without
-     * an entry is judged from `conditions`.
-     */
-    conditionFacts?: Readonly<Record<string, boolean>>;
-    variablesFor?: (
-      role: DynamicValueRole,
-    ) => Readonly<Record<string, Variable>> | undefined;
-  }>;
+type Reading = ReadonlySet<string>;
 
-/**
- * A value as it is read: missing, or present, with the raw value and what it
- * is (the codebook variable of an attribute; the intrinsic of a value that
- * the interview knows).
- */
-export type DynamicValueReading =
-  | Readonly<{ missing: true }>
-  | Readonly<{
-      missing: false;
-      value: unknown;
-      variable?: Variable;
-      intrinsic?: IntrinsicDynamicValue;
-    }>;
+const NOTHING_READING: Reading = new Set();
 
-const MISSING: DynamicValueReading = { missing: true };
+const readingAlso = (reading: Reading, key: string): Reading =>
+  new Set([...reading, key]);
 
-/**
- * Whether a condition is met: as judged by the caller, else as its rules find
- * what `sources` describes. Undefined for a condition that is not declared.
- */
-export const conditionMet = (
+/** A value named by text that logic can read, as `readDynamicValue` reads it. */
+type LogicPath = Exclude<ParsedDynamicValuePath, { kind: 'dynamicAttribute' }>;
+
+/** The value `name` stands for, as logic reads it. */
+const readNamed = (
+  name: string,
+  sources: LogicSources,
+  reading: Reading,
+): DynamicValueReading => {
+  const parsed = parseDynamicValueName(name);
+  return parsed === undefined || parsed.kind === 'dynamicAttribute'
+    ? MISSING
+    : readValue(parsed, sources, reading);
+};
+
+const evaluate = (
+  functionId: string,
+  sources: LogicSources,
+  reading: Reading,
+): DynamicValueReading => {
+  const key = `function:${functionId}`;
+  if (reading.has(key)) return MISSING;
+  const use =
+    sources.functions === undefined
+      ? undefined
+      : readOwnProperty(sources.functions, functionId);
+  if (use === undefined) return MISSING;
+  const inner = readingAlso(reading, key);
+  return functionResult(use, sources, (name) =>
+    readNamed(name, sources, inner),
+  );
+};
+
+const holds = (
+  condition: Condition,
+  sources: LogicSources,
+  reading: Reading,
+): boolean =>
+  conditionHoldsWith(condition, sources, (functionId) =>
+    evaluate(functionId, sources, reading),
+  );
+
+const met = (
   conditionId: string,
   sources: LogicSources,
+  reading: Reading,
 ): boolean | undefined => {
   const judged =
     sources.conditionFacts === undefined
@@ -78,22 +87,16 @@ export const conditionMet = (
     sources.conditions === undefined
       ? undefined
       : readOwnProperty(sources.conditions, conditionId);
-  return condition === undefined
-    ? undefined
-    : conditionHolds(condition, sources);
+  if (condition === undefined) return undefined;
+  const key = `condition:${conditionId}`;
+  if (reading.has(key)) return false;
+  return holds(condition, sources, readingAlso(reading, key));
 };
 
-/**
- * The value that a name stands for, in `sources`. A value is missing when it
- * is unanswered (`isUnanswered`: null, undefined, text of only spaces, NaN and
- * an empty list; 0 and false are answers), when it is about a role that is not
- * on screen, and when it names a condition that is not declared. A dynamic
- * attribute is wording, which only text shows; read it where its wording is
- * known.
- */
-export const readDynamicValue = (
-  parsed: Exclude<ParsedDynamicValuePath, { kind: 'dynamicAttribute' }>,
+const readValue = (
+  parsed: LogicPath,
   sources: LogicSources,
+  reading: Reading,
 ): DynamicValueReading => {
   switch (parsed.kind) {
     case 'intrinsic': {
@@ -103,44 +106,79 @@ export const readDynamicValue = (
         : { missing: false, value, intrinsic: parsed.name };
     }
     case 'label': {
-      // A node on screen always has a label, and its text is shown as the
-      // node shows it, even when that is only spaces.
-      const label = sources.labels?.[parsed.role];
+      // A label that the host shows in place of the codebook Label; else,
+      // LEGACY(W3-E), the label that the host worked out. A node on screen
+      // always has one, shown as the node shows it, even when that is only
+      // spaces.
+      const label =
+        sources.labelOverrides?.[parsed.role] ?? sources.labels?.[parsed.role];
       return label === undefined ? MISSING : { missing: false, value: label };
     }
     case 'participant': {
+      // LEGACY(W3-E): the rule "is the participant" replaces it.
       const isParticipant = sources.participants?.[parsed.role];
       return isParticipant === undefined
         ? MISSING
         : { missing: false, value: isParticipant };
     }
     case 'condition': {
-      const met = conditionMet(parsed.conditionId, sources);
-      return met === undefined ? MISSING : { missing: false, value: met };
+      const isMet = met(parsed.conditionId, sources, reading);
+      return isMet === undefined ? MISSING : { missing: false, value: isMet };
     }
+    case 'function':
+      return evaluate(parsed.id, sources, reading);
     case 'attribute':
-    default: {
-      // An entity's attributes can be keyed by a roster column's heading as
-      // well as by variable ids, so only an own value counts.
-      const attributes = sources.attributes[parsed.role];
-      const value =
-        attributes === undefined
-          ? undefined
-          : readOwnProperty(attributes, parsed.variableId);
-      if (isUnanswered(value)) return MISSING;
-      const variables = sources.variablesFor?.(parsed.role);
-      const variable =
-        variables === undefined
-          ? undefined
-          : readOwnProperty(variables, parsed.variableId);
-      return {
-        missing: false,
-        value,
-        ...(variable !== undefined && { variable }),
-      };
-    }
+    default:
+      return readAttributeOf(sources, parsed.role, parsed.variableId);
   }
 };
+
+/**
+ * Whether a condition is met: as judged by the caller, else as its rules find
+ * what `sources` describes. Undefined for a condition that is not declared.
+ */
+export const conditionMet = (
+  conditionId: string,
+  sources: LogicSources,
+): boolean | undefined => met(conditionId, sources, NOTHING_READING);
+
+/**
+ * Whether `condition` is met by what its text is shown with. Each comparison
+ * is the one skip logic and filters make (`predicate`); a function rule
+ * compares the function's result as `evaluateFunction` gives it, and a
+ * participant rule asks `participants`.
+ */
+export const conditionHolds = (
+  condition: Condition,
+  sources: LogicSources,
+): boolean => holds(condition, sources, NOTHING_READING);
+
+/**
+ * What a use of a function gives where `sources` describes what is on
+ * screen, reading the value that it takes as logic reads it
+ * (`readDynamicValue`; see `functionResult`).
+ */
+export const evaluateFunction = (
+  use: FunctionUse,
+  sources: LogicSources,
+): DynamicValueReading =>
+  functionResult(use, sources, (name) =>
+    readNamed(name, sources, NOTHING_READING),
+  );
+
+/**
+ * The value that a name stands for, in `sources`. A value is missing when it
+ * is unanswered (`isUnanswered`: null, undefined, text of only spaces, NaN and
+ * an empty list; 0 and false are answers), when it is about a role that is not
+ * on screen, and when it names a condition or a function that is not
+ * declared. An encrypted attribute is an answer, even before it is decrypted.
+ * A dynamic attribute is wording, which only text shows, and rules never
+ * read; read it where its wording is known.
+ */
+export const readDynamicValue = (
+  parsed: LogicPath,
+  sources: LogicSources,
+): DynamicValueReading => readValue(parsed, sources, NOTHING_READING);
 
 /**
  * What logic reads in `sources` (a logic block's or a dynamic attribute's):
@@ -155,12 +193,8 @@ export const logicInputsFor = (
 ): LogicInputs => ({
   conditionMet: (conditionId) => conditionMet(conditionId, sources),
   valueOf: (name): LogicValue => {
-    const parsed = parseDynamicValueName(name);
-    if (parsed === undefined || parsed.kind === 'dynamicAttribute') {
-      return MISSING;
-    }
-    const read = readDynamicValue(parsed, sources);
-    if (read.missing) return MISSING;
+    const read = readNamed(name, sources, NOTHING_READING);
+    if (read.missing) return { missing: true };
     const { variable } = read;
     return {
       missing: false,

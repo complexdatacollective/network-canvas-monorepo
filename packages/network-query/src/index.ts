@@ -1,6 +1,6 @@
 export {
-  conditionHolds,
-  type ConditionSubjects,
+  type ConditionReads,
+  conditionReads,
   conditionReadsNetwork,
 } from './conditions.ts';
 export {
@@ -8,6 +8,15 @@ export {
   type ConnectivityIndex,
   EMPTY_CONNECTIVITY,
 } from './connectivity.ts';
+export {
+  type DynamicTextPart,
+  type DynamicValueFormatters,
+  encryptionOf,
+  type ResolveTextOptions,
+  resolveTextParts,
+  type TextSources,
+  type ValueFormat,
+} from './entityText.ts';
 export { default as filter } from './filter.ts';
 export {
   type FormDocumentReading,
@@ -16,12 +25,26 @@ export {
   type ShownFormFields,
 } from './formShownFields.ts';
 export {
+  findAttributeCandidates,
+  type FunctionReads,
+  functionReads,
+} from './functions.ts';
+export {
+  attributesLabelMayShow,
+  evaluateNodeLabel,
+  type LabelPlan,
+  labelPlan,
+  type NodeLabelInput,
+  type NodeLabelReading,
+} from './label.ts';
+export {
+  conditionHolds,
   conditionMet,
-  type DynamicValueReading,
+  evaluateFunction,
   logicInputsFor,
-  type LogicSources,
   readDynamicValue,
 } from './logicInputs.ts';
+export { createNetworkIndex, type NetworkIndex } from './networkIndex.ts';
 export {
   countOperators,
   default as predicate,
@@ -33,3 +56,10 @@ export {
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
 } from './skipLogic.ts';
+export {
+  type AttributeReading,
+  type ConditionSubjects,
+  type DynamicValueReading,
+  type EncryptedReading,
+  type LogicSources,
+} from './sources.ts';

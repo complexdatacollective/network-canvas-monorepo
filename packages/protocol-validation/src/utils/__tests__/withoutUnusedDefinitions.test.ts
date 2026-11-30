@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '../../__tests__/testIds.ts';
 import { fieldBlockMarkdown } from '../../localization/fieldBlock.ts';
+import {
+  defaultNodeLabelParts,
+  isDefaultNodeLabel,
+} from '../../schemas/9/default-node-label.ts';
 import { findDynamicAttributeProblems } from '../../schemas/9/dynamic-attribute-validation.ts';
 import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
+import { nodeTypeFixture } from '../../testing/fixtures.ts';
 import { collectLocalizedStrings } from '../collectLocalizedStrings.ts';
 import { ownerOfTextPath, textOwnersOf } from '../textOwners.ts';
 import { withoutUnusedTextDefinitions } from '../withoutUnusedDefinitions.ts';
@@ -400,7 +406,7 @@ describe('withoutUnusedTextDefinitions: the order of a save', () => {
 });
 
 describe('the owners of text', () => {
-  it('lists each stage and each node type with a label of its own', () => {
+  it('lists each stage, each node type, each edge type and the participant', () => {
     expect(
       textOwnersOf({
         stages: [{}, {}],
@@ -409,11 +415,18 @@ describe('the owners of text', () => {
             person: { dynamicLabel: { text: { en: 'P' } } },
             place: {},
           },
+          edge: { knows: {} },
+          ego: {},
         },
       }),
     ).toEqual([
       ['stages', 0],
       ['stages', 1],
+      ['codebook', 'node', 'person'],
+      ['codebook', 'node', 'place'],
+      ['codebook', 'edge', 'knows'],
+      ['codebook', 'ego'],
+      // LEGACY(W3-E)
       ['codebook', 'node', 'person', 'dynamicLabel'],
     ]);
   });
@@ -429,5 +442,151 @@ describe('the owners of text', () => {
     expect(
       ownerOfTextPath(['codebook', 'node', 'person', 'variables', 'v']),
     ).toBeUndefined();
+  });
+
+  it('finds the codebook entity type that owns a definition', () => {
+    expect(
+      ownerOfTextPath(['codebook', 'node', 'person', 'label', 'otherwise']),
+    ).toEqual(['codebook', 'node', 'person']);
+    expect(
+      ownerOfTextPath([
+        'codebook',
+        'edge',
+        'knows',
+        'dynamicAttributes',
+        'd',
+        'wording',
+        'en',
+      ]),
+    ).toEqual(['codebook', 'edge', 'knows']);
+    expect(ownerOfTextPath(['codebook', 'ego', 'functions', 'f'])).toEqual([
+      'codebook',
+      'ego',
+    ]);
+    // Only a node type has a Label.
+    expect(
+      ownerOfTextPath(['codebook', 'edge', 'knows', 'label']),
+    ).toBeUndefined();
+  });
+});
+
+describe('withoutUnusedTextDefinitions: functions', () => {
+  const USED_FUNCTION = testId('function-used');
+  const INPUT_FUNCTION = testId('function-input');
+  const RULE_FUNCTION = testId('function-rule');
+  const UNUSED_FUNCTION = testId('function-unused');
+  const RULE_CONDITION = testId('condition-rule');
+  const showing = (id: string) =>
+    `{${dynamicValueNameFor({ kind: 'function', id })}}`;
+  const functions = {
+    [USED_FUNCTION]: {
+      function: 'initials',
+      value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+    },
+    [INPUT_FUNCTION]: { function: 'findAttribute', about: 'node', search: 'x' },
+    [RULE_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+  };
+  const conditions = {
+    [RULE_CONDITION]: {
+      about: 'node',
+      rules: [
+        {
+          type: 'function',
+          id: testId('rule'),
+          options: { function: RULE_FUNCTION, operator: 'EXISTS' },
+        },
+      ],
+    },
+  };
+
+  it('keeps the functions that a stage’s text shows, that they read, and that its rules compare, and drops the rest', () => {
+    const stage = egoForm(
+      {
+        en: `${showing(USED_FUNCTION)} {${dynamicValueNameFor({
+          kind: 'condition',
+          conditionId: RULE_CONDITION,
+        })}, select, true {a} other {b}}`,
+      },
+      { functions, conditions },
+    );
+    const { [UNUSED_FUNCTION]: _unused, ...kept } = functions;
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
+      ...stage,
+      functions: kept,
+    });
+  });
+
+  it('drops a function that only an unused condition compares, with the condition', () => {
+    const stage = egoForm({ en: 'Hello' }, { functions, conditions });
+    const { functions: _f, conditions: _c, ...rest } = stage;
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual(rest);
+  });
+});
+
+describe('withoutUnusedTextDefinitions: codebook entity types', () => {
+  it('never drops the default Label, or the conditions and functions that it reads', () => {
+    const node = nodeTypeFixture();
+    const saved = withoutUnusedTextDefinitions(node, ENGLISH);
+    expect(saved).toEqual(node);
+    expect(isDefaultNodeLabel(saved)).toBe(true);
+  });
+
+  it('keeps every dynamic attribute, and drops the conditions and functions that no definition reads', () => {
+    const UNREAD = testId('condition-unread');
+    const UNREAD_FUNCTION = testId('function-unread');
+    const DYNAMIC = testId('dynamic-unshown');
+    const node = nodeTypeFixture({
+      dynamicAttributes: {
+        [DYNAMIC]: {
+          name: 'Nickname',
+          logic: 'same',
+          wording: { en: 'Pal' },
+        },
+      },
+    });
+    const withUnread = {
+      ...node,
+      conditions: { ...node.conditions, [UNREAD]: RULES },
+      functions: {
+        ...node.functions,
+        [UNREAD_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+      },
+    };
+    expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
+    expect(Object.keys(defaultNodeLabelParts().functions)).toEqual(
+      Object.keys(node.functions),
+    );
+  });
+
+  it('keeps the participant’s conditions and functions that its dynamic attributes read', () => {
+    const CONDITION = testId('ego-condition');
+    const FUNCTION = testId('ego-function');
+    const ego = {
+      dynamicAttributes: {
+        [testId('ego-dynamic')]: {
+          name: 'Greeting',
+          logic: 'conditions',
+          cases: [
+            {
+              condition: CONDITION,
+              when: 'met',
+              wording: {
+                everyLanguage: `{${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}`,
+              },
+            },
+          ],
+          otherwise: { en: 'Hello' },
+        },
+      },
+      conditions: { [CONDITION]: RULES },
+      functions: {
+        [FUNCTION]: {
+          function: 'numberOfNodes',
+          nodeType: 'person',
+        },
+      },
+    };
+    expect(withoutUnusedTextDefinitions(ego, ENGLISH)).toEqual(ego);
   });
 });

@@ -6,6 +6,13 @@
  */
 
 import { fieldBlockMarkdown } from '../localization/fieldBlock.ts';
+import type { NodeDefinition } from '../schemas/9/codebook/definitions.ts';
+import {
+  type DefaultNodeLabelParts,
+  withDefaultNodeLabel,
+} from '../schemas/9/default-node-label.ts';
+
+export { withDefaultNodeLabel } from '../schemas/9/default-node-label.ts';
 
 /** The id of a field, read leniently: a field without one is not placed. */
 const fieldIdOf = (field: object): string | undefined => {
@@ -36,3 +43,20 @@ export const formOf = <Field extends object>(
   },
   fields: [...fields],
 });
+
+/**
+ * A node type for a test: `partial` over a type called "Person", drawn as a
+ * circle in the first node colour, with the default Label and the conditions
+ * and functions that it reads (`withDefaultNodeLabel`).
+ */
+export const nodeTypeFixture = (
+  // The fixture's Label is always the default; a test that needs another
+  // writes it over the fixture.
+  partial: Partial<Omit<NodeDefinition, 'label'>> = {},
+): NodeDefinition & DefaultNodeLabelParts =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    ...partial,
+  });

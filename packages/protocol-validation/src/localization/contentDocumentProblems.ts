@@ -2,6 +2,7 @@ import {
   type ContentDocumentProblemKind,
   fieldIdsIn,
   readContentDocument,
+  readInlineLogic,
 } from './contentDocument.ts';
 import { messageStructure } from './messageStructure.ts';
 
@@ -20,9 +21,9 @@ export const CONTENT_DOCUMENT_PROBLEMS: Readonly<
   Record<Exclude<ContentDocumentProblemKind, 'unreadable'>, string>
 > & { fieldNotAllowedHere: string } = {
   inlineChoice:
-    'This wording chooses between versions inside a sentence. Use a dynamic attribute instead.',
+    'This wording contains inline logic that Network Canvas cannot read. Inline logic chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural, and none of its versions can contain a line break.',
   unrecognisedLogic:
-    'This wording chooses between versions in a way that is not a logic block. Use a logic block or a dynamic attribute instead.',
+    'This wording chooses between versions in a way that is not a logic block. A logic block chooses its version by conditions, by each answer of an attribute, or by whether a number is singular or plural.',
   fieldNotOwnParagraph:
     'A field in this form is not a paragraph of its own. Put the field on its own, outside any heading, link or quotation, with a blank line before and after it.',
   fieldInList:
@@ -49,11 +50,12 @@ const FIELD_PROBLEMS: ReadonlySet<ContentDocumentProblemKind> =
 /**
  * Why a translation of a text with this shape cannot be read as the
  * document that it must be, or undefined when it can:
- * - in one-line or plain text, any choice between versions is inside a
- *   sentence (`inlineChoice`): only markdown of several lines has logic
- *   blocks;
- * - in markdown of several lines, a choice that is not a logic block, and a
- *   field that is not a block of its own, or that the text cannot contain.
+ * - in one-line or plain text, a choice between versions that is not inline
+ *   logic (`inlineChoice`, see `readInlineLogic`): only markdown of several
+ *   lines has logic blocks;
+ * - in markdown of several lines, a choice that is neither a logic block nor
+ *   inline logic, and a field that is not a block of its own, or that the
+ *   text cannot contain.
  *
  * A message that cannot be parsed is the syntax check's to report.
  */
@@ -65,7 +67,9 @@ export const findContentDocumentTextProblem = (
   if (shape.format !== 'markdown' || shape.lines !== 'multiple') {
     const structure = messageStructure(message);
     return 'nodes' in structure &&
-      structure.nodes.some((node) => node.kind === 'switch')
+      structure.nodes.some(
+        (node) => node.kind === 'switch' && readInlineLogic(node) === undefined,
+      )
       ? CONTENT_DOCUMENT_PROBLEMS.inlineChoice
       : undefined;
   }

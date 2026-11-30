@@ -403,6 +403,10 @@
     "defaultMessage": "Nothing matched your search term.",
     "description": "Empty result after searching the interview screen list."
   },
+  "interview.runtime.nodeNumberLabel": {
+    "defaultMessage": "Node {number}",
+    "description": "Label shown on, and read out for, a person or other item that has no name. {number} is its position among the items of the same type, in the order in which they were added."
+  },
   "interview.runtime.outsideCurrentPath": {
     "defaultMessage": "Outside current path",
     "description": "Status on a screen outside the currently selected interview path."

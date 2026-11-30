@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
+import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import { VersionedProtocolSchema } from '../../index.ts';
@@ -456,13 +457,11 @@ describe('versions of text of several lines', () => {
     ).toEqual([]);
   });
 
+  // Plain text has only inline logic, and a version of inline logic is one
+  // line.
   it('are refused in plain text, which has no logic blocks', () => {
     expect(issuesOf(stageTextOf('plain'), { en: VERSIONS })).toEqual([
-      {
-        message:
-          'This wording chooses between versions inside a sentence. Use a dynamic attribute instead.',
-        path: ['en'],
-      },
+      { message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice, path: ['en'] },
     ]);
   });
 });

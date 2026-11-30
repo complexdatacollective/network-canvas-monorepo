@@ -4,6 +4,8 @@ import {
   TYPE,
 } from '@formatjs/icu-messageformat-parser';
 
+import { BOOLEAN_CASES } from '../schemas/9/dynamic-value-names.ts';
+
 /**
  * A message as an editor holds it: runs of text, the values it shows, and
  * switches that choose a version of the text by a value. Text is held as the
@@ -227,3 +229,137 @@ const printNodes = (
 /** The message `nodes` describe, with its text quoted for ICU. */
 export const printMessageStructure = (nodes: readonly MessageNode[]): string =>
   printNodes(nodes, false, '');
+
+/** A version that a select gives in one message and not in another. */
+export type MissingSelectVersion = Readonly<{
+  /** The name that the select chooses its version by. */
+  argument: string;
+  /** The case key of the version. */
+  key: string;
+}>;
+
+/** What the selects of a message give: case keys by name, and If chains. */
+type SelectsOfMessage = Readonly<{
+  /** The case keys that the selects on each name give, at any depth. */
+  keys: Map<string, Set<string>>;
+  /**
+   * The names of each If chain: a select on a yes/no value whose `other`
+   * version is only another such select (else if), and so on.
+   */
+  chains: Set<string>[];
+}>;
+
+/**
+ * Whether `node` is a select on a yes/no value (a condition, a yes/no
+ * attribute, or whether a node is the participant), whose versions are If…
+ * (`true`), If not… (`false`) and Otherwise (`other`).
+ */
+const isYesNoSelect = (node: MessageNode | undefined): node is MessageSwitch =>
+  node?.kind === 'switch' &&
+  node.type === 'select' &&
+  node.versions.every(
+    ({ key }) => key === 'other' || BOOLEAN_CASES.includes(key),
+  );
+
+/** The select that is the whole of `version`, an else if, if there is one. */
+const elseIfOf = (
+  version: MessageVersion | undefined,
+): MessageSwitch | undefined => {
+  if (version?.nodes.length !== 1) return undefined;
+  const [only] = version.nodes;
+  return isYesNoSelect(only) ? only : undefined;
+};
+
+const selectsIn = (
+  nodes: readonly MessageNode[],
+  found: SelectsOfMessage = { keys: new Map(), chains: [] },
+  chain?: Set<string>,
+): SelectsOfMessage => {
+  for (const node of nodes) {
+    if (node.kind !== 'switch') continue;
+    if (node.type === 'select') {
+      const given = found.keys.get(node.argument) ?? new Set<string>();
+      for (const version of node.versions) given.add(version.key);
+      found.keys.set(node.argument, given);
+    }
+    let links: Set<string> | undefined;
+    if (isYesNoSelect(node)) {
+      links = chain ?? new Set<string>();
+      if (chain === undefined) found.chains.push(links);
+      links.add(node.argument);
+    }
+    const otherwise = node.versions.find(({ key }) => key === 'other');
+    for (const version of node.versions) {
+      selectsIn(
+        version.nodes,
+        found,
+        version === otherwise && elseIfOf(version) !== undefined
+          ? links
+          : undefined,
+      );
+    }
+  }
+  return found;
+};
+
+/** The If… or If not… key that a select's versions give, if only one. */
+const onlyYesNoKey = (keys: ReadonlySet<string>): string | undefined => {
+  const given = BOOLEAN_CASES.filter((key) => keys.has(key));
+  return given.length === 1 ? given[0] : undefined;
+};
+
+/**
+ * The versions that the logic of `source` gives and the logic of
+ * `translation` lacks:
+ * - for each name that a select in both messages chooses by, each case key
+ *   that a select on it in `source` gives and none in `translation` does. An
+ *   If… that the translation writes as If not… on the same value (or the
+ *   reverse) lacks nothing;
+ * - for each If chain of `source` that shares a value with an If chain of
+ *   `translation`, each value of the source's chain that the translation
+ *   does not choose by: a version that the source's logic gained (else if),
+ *   with the source's key on it.
+ *
+ * Each language's text may branch where its own grammar needs to, so a name
+ * that only `source` chooses by, outside such a chain, is not compared, and
+ * neither are plural categories, which differ between languages. A message
+ * that cannot be read lacks nothing.
+ */
+export const missingSelectVersions = (
+  source: string,
+  translation: string,
+): readonly MissingSelectVersion[] => {
+  if (!source.includes('{') || !translation.includes('{')) return [];
+  const sourceStructure = messageStructure(source);
+  const translationStructure = messageStructure(translation);
+  if (!('nodes' in sourceStructure) || !('nodes' in translationStructure)) {
+    return [];
+  }
+  const given = selectsIn(translationStructure.nodes);
+  const wanted = selectsIn(sourceStructure.nodes);
+  const missing: MissingSelectVersion[] = [];
+  for (const [argument, keys] of wanted.keys) {
+    const translated = given.keys.get(argument);
+    if (translated === undefined) {
+      const inSharedChain = wanted.chains.some(
+        (chain) =>
+          chain.has(argument) &&
+          given.chains.some((other) =>
+            [...other].some((name) => chain.has(name)),
+          ),
+      );
+      const key = BOOLEAN_CASES.find((candidate) => keys.has(candidate));
+      if (inSharedChain && key !== undefined) missing.push({ argument, key });
+      continue;
+    }
+    const inverted =
+      onlyYesNoKey(keys) !== undefined &&
+      onlyYesNoKey(translated) !== undefined;
+    for (const key of keys) {
+      if (translated.has(key)) continue;
+      if (inverted && BOOLEAN_CASES.includes(key)) continue;
+      missing.push({ argument, key });
+    }
+  }
+  return missing;
+};

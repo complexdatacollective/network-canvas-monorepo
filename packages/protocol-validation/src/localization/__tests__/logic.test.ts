@@ -5,6 +5,7 @@ import {
   type DynamicAttribute,
   dynamicAttributeOfLogic,
   dynamicAttributeVersions,
+  type Label,
   logicOfDynamicAttribute,
   readDynamicAttributeLogic,
 } from '../../schemas/9/dynamic-attributes.ts';
@@ -141,6 +142,12 @@ describe('logicVersions', () => {
     ]);
   });
 
+  it('lists the one version of logic that is the same for every entity', () => {
+    expect(attributeVersions({ logic: 'same', wording: en('always') })).toEqual(
+      [['same', undefined, 'always']],
+    );
+  });
+
   it('lists the participant’s version, then anyone else’s', () => {
     expect(
       blockVersions(`{${PARTICIPANT}, select, true {You.} other {Them.}}`),
@@ -212,6 +219,14 @@ describe('logicReads', () => {
     ).toEqual(expected);
   });
 
+  it('reads nothing for logic that is the same for every entity', () => {
+    expect(logicReads({ kind: 'same', version: 'always' })).toEqual({
+      conditionIds: [],
+      values: [],
+    });
+    expect(logicValueNames({ kind: 'same', version: 'always' })).toEqual([]);
+  });
+
   it('reads whether the node is the participant', () => {
     expect(
       logicReads({
@@ -273,14 +288,57 @@ describe('the logic of a stored dynamic attribute', () => {
       wording: en('{count, plural, other {#}}'),
     },
     { logic: 'participant', participant: en('a'), otherwise: en('b') },
+    { logic: 'same', wording: en('a') },
+  ];
+
+  // A Label's versions may be written in each language, once for every
+  // language, or as Network Canvas's wording.
+  const labels: readonly Label[] = [
+    { logic: 'same', wording: { everyLanguage: `{${KIND}} 🌟` } },
+    {
+      logic: 'conditions',
+      cases: [
+        {
+          condition: CONDITION_A,
+          when: 'met',
+          wording: { everyLanguage: `{${KIND}}` },
+        },
+      ],
+      otherwise: { interfaceText: 'nodeNumberLabel' },
+    },
+    {
+      logic: 'number',
+      value: COUNT,
+      missing: en(''),
+      wording: { everyLanguage: '{count, plural, other {#}}' },
+    },
   ];
 
   it('is stored again as the same definition', () => {
-    for (const definition of definitions) {
+    for (const definition of [...definitions, ...labels]) {
       expect(
         dynamicAttributeOfLogic(logicOfDynamicAttribute(definition)),
       ).toEqual(definition);
     }
+  });
+
+  it('gives each version of a Label its wording in whichever form it is written', () => {
+    expect(
+      dynamicAttributeVersions(labels[1]!).map(({ role, wording }) => [
+        role,
+        wording,
+      ]),
+    ).toEqual([
+      ['condition', { everyLanguage: `{${KIND}}` }],
+      ['otherwise', { interfaceText: 'nodeNumberLabel' }],
+    ]);
+    expect(dynamicAttributeVersions(labels[0]!)).toEqual([
+      {
+        path: ['wording'],
+        role: 'same',
+        wording: { everyLanguage: `{${KIND}} 🌟` },
+      },
+    ]);
   });
 
   it('places each version at the path of its wording, and a condition or answer at the path of its key', () => {
@@ -321,6 +379,10 @@ describe('the logic of a stored dynamic attribute', () => {
       ],
       otherwise: 7,
     });
+    // A codebook dynamic attribute's name is not part of its logic.
+    expect(
+      readDynamicAttributeLogic({ name: 'Nickname', logic: 'same' }),
+    ).toEqual({ kind: 'same', version: undefined });
     expect(readDynamicAttributeLogic({ logic: 'unknown' })).toBeUndefined();
     expect(readDynamicAttributeLogic('pronoun')).toBeUndefined();
   });

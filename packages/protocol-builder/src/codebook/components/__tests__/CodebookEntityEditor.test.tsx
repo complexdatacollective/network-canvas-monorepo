@@ -880,7 +880,7 @@ describe('a node type’s Dynamic label', () => {
 
     expect(
       await screen.findByText(
-        /^Dynamic attribute “Close.*”, version “Otherwise”: This wording chooses between versions inside a sentence/,
+        /^Dynamic attribute “Close.*”, version “Otherwise”: This wording contains inline logic that Network Canvas cannot read/,
       ),
     ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();

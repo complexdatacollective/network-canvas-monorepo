@@ -70,7 +70,14 @@ const resolveNodeLabel = ({
   resolve: ResolveText;
 }): string => {
   const sources: DynamicValueSources = {
-    intrinsics: { now: undefined },
+    intrinsics: {
+      now: undefined,
+      // SHIM(W1-A): the interview attributes are not supplied yet, and so show
+      // nothing.
+      protocolName: undefined,
+      interviewLanguage: undefined,
+      interviewId: undefined,
+    },
     attributes: { node: attributes },
     labels: { node: defaultLabel },
     conditionFacts: nodeFactsOf(plan, signature),

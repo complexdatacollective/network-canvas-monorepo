@@ -10,7 +10,9 @@ import {
   suppliedInterfaceText,
   withInterfaceText,
 } from '../../../__tests__/suppliedWording.ts';
+import { testId } from '../../../__tests__/testIds.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
+import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
   INTERFACE_TEXT_MESSAGES,
   InterfaceTextSchema,
@@ -54,11 +56,7 @@ describe('the interface text a protocol shows', () => {
       en: 'Exit interview',
       fr: expect.any(String),
     });
-    expect(Object.keys(text.messages ?? {})).toEqual([
-      'stageError',
-      'error',
-      'unnamed',
-    ]);
+    expect(Object.keys(text.messages ?? {})).toEqual(['stageError', 'error']);
     expect(text.interviewer?.exitReview).toEqual({
       en: 'Exit review',
       fr: 'Quitter la consultation',
@@ -407,6 +405,64 @@ describe('the interface text a protocol shows', () => {
     ).toBe(false);
     expect(holdsNotice({ type: 'Information' })).toBe(false);
     expect(holdsNotice({ type: 'Sociogram' })).toBe(false);
+  });
+
+  it('contains the wording for a node’s number while a Label or a dynamic attribute shows it', () => {
+    const showsNodeNumber = (codebook: unknown) =>
+      interfaceTextAsShown(protocolWith({ codebook })).messages
+        ?.nodeNumberLabel !== undefined;
+    const person = { name: 'Person' };
+    const nodeNumber = { interfaceText: 'nodeNumberLabel' };
+
+    // Every node type's default Label shows it when no name is found.
+    expect(
+      showsNodeNumber({ node: { person: withDefaultNodeLabel(person) } }),
+    ).toBe(true);
+    expect(
+      interfaceTextAsShown(
+        protocolWith({
+          codebook: { node: { person: withDefaultNodeLabel(person) } },
+        }),
+      ).messages?.nodeNumberLabel,
+    ).toEqual({ en: 'Node {number}' });
+    expect(
+      showsNodeNumber({
+        node: {
+          person: {
+            ...person,
+            label: { logic: 'same', wording: { en: 'A' } },
+            dynamicAttributes: {
+              [testId('dynamicAttribute')]: {
+                name: 'Tie',
+                logic: 'same',
+                wording: nodeNumber,
+              },
+            },
+          },
+        },
+      }),
+    ).toBe(true);
+    // A Label of the researcher's own that never shows it.
+    expect(
+      showsNodeNumber({
+        node: {
+          person: { ...person, label: { logic: 'same', wording: { en: 'A' } } },
+        },
+      }),
+    ).toBe(false);
+    expect(showsNodeNumber({ node: { person } })).toBe(false);
+  });
+
+  it('no longer holds a name for someone left unnamed', () => {
+    expect(
+      parseIssues(
+        InterfaceTextSchema.safeParse({
+          messages: { unnamed: { en: 'Unnamed' } },
+        }),
+      ),
+    ).toEqual([
+      { path: 'messages', code: 'unrecognized_keys', keys: ['unnamed'] },
+    ]);
   });
 
   it('holds what only some stages of a kind show while one is configured to', () => {

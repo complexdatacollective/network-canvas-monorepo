@@ -12,8 +12,10 @@ import {
   logicBlocksIn,
   printContentDocument,
   readContentDocument,
+  readInlineLogic,
 } from '../contentDocument.ts';
 import { fieldBlockMarkdown } from '../fieldBlock.ts';
+import { messageStructure } from '../messageStructure.ts';
 
 const FIELD_1 = testId('field-1');
 const FIELD_2 = testId('field-2');
@@ -256,16 +258,27 @@ describe('readContentDocument', () => {
       expect(problemKinds('Hello {')).toEqual(['unreadable']);
     });
 
-    it('reports a choice inside a sentence, and keeps it in the markdown', () => {
+    it('reads inline logic inside a sentence, and keeps it in the markdown', () => {
       const message = `Hello {${A}, select, true {friend} other {there}}.`;
+      const { nodes, problems } = readContentDocument(message);
+      expect(problems).toEqual([]);
+      expect(nodes.map(({ kind }) => kind)).toEqual(['markdown']);
+      expect(printContentDocument(nodes)).toBe(message);
+    });
+
+    it('reports a choice inside a sentence that is not inline logic, and keeps it in the markdown', () => {
+      const message = `Hello {${A}, select, yes {friend} other {there}}.`;
       const { nodes, problems } = readContentDocument(message);
       expect(problems.map(({ kind }) => kind)).toEqual(['inlineChoice']);
       expect(printContentDocument(nodes)).toBe(message);
     });
 
-    it('reports an indented choice, which markdown would read as part of a list or as code', () => {
+    it('reads an indented choice, which markdown would read as part of a list or as code, as inline logic', () => {
       expect(
         problemKinds(`- Item\n\n    {${A}, select, true {x} other {y}}`),
+      ).toEqual([]);
+      expect(
+        problemKinds(`- Item\n\n    {${A}, select, yes {x} other {y}}`),
       ).toContain('inlineChoice');
     });
 
@@ -316,9 +329,14 @@ describe('readContentDocument', () => {
     it('reports a problem inside a version at its version', () => {
       expect(
         readContentDocument(
-          `{${A}, select, true {Hi {${B}, select, true {x} other {y}}} other {}}`,
+          `{${A}, select, true {Hi {${B}, select, yes {x} other {y}}} other {}}`,
         ).problems,
       ).toEqual([{ kind: 'inlineChoice', at: ['true'] }]);
+      expect(
+        readContentDocument(
+          `{${A}, select, true {Hi {${B}, select, true {x} other {y}}} other {}}`,
+        ).problems,
+      ).toEqual([]);
     });
 
     it.each([
@@ -461,5 +479,120 @@ describe('printContentDocument', () => {
       // A heading's `#` is text, not the count, so it is quoted in a plural.
       `{${COUNT}, select, missing {} other {{${COUNT}, plural, one {'#' thing} other {}}}}`,
     );
+  });
+});
+
+/** The inline logic of the first switch of a one-line message. */
+const inlineLogicOf = (message: string) => {
+  const structure = messageStructure(message);
+  const [node] = 'nodes' in structure ? structure.nodes : [];
+  if (node?.kind !== 'switch') throw new Error('No switch');
+  return readInlineLogic(node);
+};
+
+describe('readInlineLogic', () => {
+  it('reads a condition, with "else if" through a further condition in its other version', () => {
+    expect(
+      inlineLogicOf(
+        `{${A}, select, true {Are you} other {{${B}, select, false {Is {${NAME}}} other {Is this person}}}}`,
+      ),
+    ).toEqual({
+      kind: 'conditions',
+      versions: [
+        {
+          conditionId: CONDITION_A,
+          when: 'met',
+          content: [{ kind: 'text', text: 'Are you' }],
+        },
+        {
+          conditionId: CONDITION_B,
+          when: 'notMet',
+          content: [
+            { kind: 'text', text: 'Is ' },
+            { kind: 'argument', name: NAME },
+          ],
+        },
+      ],
+      otherwise: [{ kind: 'text', text: 'Is this person' }],
+    });
+  });
+
+  it('reads each answer of an attribute, with a version for no answer and one for any other', () => {
+    expect(
+      inlineLogicOf(
+        `{${KIND}, select, missing {them} ${FRIEND} {your **friend**} other {your relative}}`,
+      ),
+    ).toEqual({
+      kind: 'answers',
+      value: KIND,
+      missing: [{ kind: 'text', text: 'them' }],
+      versions: [
+        {
+          caseKey: FRIEND,
+          content: [{ kind: 'text', text: 'your **friend**' }],
+        },
+      ],
+      other: [{ kind: 'text', text: 'your relative' }],
+    });
+  });
+
+  it('reads a number, its "#" as the value', () => {
+    expect(
+      inlineLogicOf(
+        `{${COUNT}, select, missing {your children} other {{${COUNT}, plural, one {your child} other {your # children}}}}`,
+      ),
+    ).toEqual({
+      kind: 'number',
+      value: COUNT,
+      missing: [{ kind: 'text', text: 'your children' }],
+      counted: {
+        by: 'category',
+        versions: [
+          { category: 'one', content: [{ kind: 'text', text: 'your child' }] },
+        ],
+        other: [
+          { kind: 'text', text: 'your ' },
+          { kind: 'argument', name: COUNT },
+          { kind: 'text', text: ' children' },
+        ],
+      },
+    });
+  });
+
+  it('reads inline logic inside a version as inline logic', () => {
+    const logic = inlineLogicOf(
+      `{${A}, select, true {Hi {${KIND}, select, missing {you} other {there}}} other {Hello}}`,
+    );
+    expect(
+      logic?.kind === 'conditions' && logic.versions[0]?.content[1]?.kind,
+    ).toBe('inlineLogic');
+  });
+
+  it.each([
+    ['a line break in a version', `{${A}, select, true {Hi\nthere} other {y}}`],
+    [
+      'a line break in a version of logic inside a version',
+      `{${A}, select, true {{${B}, select, true {x\ny} other {z}}} other {y}}`,
+    ],
+    ['a condition without true or false', `{${A}, select, yes {x} other {y}}`],
+    [
+      'an attribute without a version for no answer',
+      `{${KIND}, select, ${FRIEND} {x} other {y}}`,
+    ],
+    ['a plural that is not inside a select', `{${COUNT}, plural, other {#}}`],
+    [
+      'a dynamic attribute, which has no answers',
+      `{${DYNAMIC}, select, missing {x} other {y}}`,
+    ],
+    [
+      'whether the node is the participant, which the rule replaces',
+      `{${PARTICIPANT}, select, true {x} other {y}}`,
+    ],
+    [
+      'logic inside a version that is not inline logic',
+      `{${A}, select, true {{${B}, select, yes {x} other {z}}} other {y}}`,
+    ],
+  ])('is not inline logic: %s', (_, message) => {
+    expect(inlineLogicOf(message)).toBeUndefined();
   });
 });

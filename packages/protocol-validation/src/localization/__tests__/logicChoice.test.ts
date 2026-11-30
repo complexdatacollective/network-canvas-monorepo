@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { testId, testVariableId } from '../../__tests__/testIds.ts';
 import {
   type DynamicAttribute,
+  type Label,
   logicOfDynamicAttribute,
 } from '../../schemas/9/dynamic-attributes.ts';
 import {
@@ -298,6 +299,42 @@ describe('chooseVersion: dynamic attributes', () => {
     expect(chooseFor(definition, inputs({}))).toEqual({
       kind: 'version',
       content: en('your children'),
+    });
+  });
+
+  it('always chooses the one version of logic that is the same for every entity', () => {
+    const definition: Label = {
+      logic: 'same',
+      wording: { everyLanguage: `{${KIND}}` },
+    };
+    for (const given of [
+      inputs({}),
+      inputs({ met: [CONDITION_A, CONDITION_B] }),
+      inputs({ values: { [PARTICIPANT]: { missing: false, value: true } } }),
+    ]) {
+      expect(chooseVersion(logicOfDynamicAttribute(definition), given)).toEqual(
+        { kind: 'version', content: { everyLanguage: `{${KIND}}` } },
+      );
+    }
+  });
+
+  it('chooses Network Canvas’s wording as any other version', () => {
+    const definition: Label = {
+      logic: 'conditions',
+      cases: [
+        {
+          condition: CONDITION_A,
+          when: 'met',
+          wording: { everyLanguage: `{${KIND}}` },
+        },
+      ],
+      otherwise: { interfaceText: 'nodeNumberLabel' },
+    };
+    expect(
+      chooseVersion(logicOfDynamicAttribute(definition), inputs({})),
+    ).toEqual({
+      kind: 'version',
+      content: { interfaceText: 'nodeNumberLabel' },
     });
   });
 

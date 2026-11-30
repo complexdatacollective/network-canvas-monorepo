@@ -5,7 +5,12 @@ import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
+import { logicVersions } from '../../localization/logic.ts';
 import type { MessageArguments } from '../../localization/messageArguments.ts';
+import {
+  isInterfaceTextWording,
+  readDynamicAttributeLogic,
+} from './dynamic-attributes.ts';
 import {
   BUTTONS_INTERFACE_TEXT,
   CATEGORICAL_BIN_INTERFACE_TEXT,
@@ -427,16 +432,47 @@ const showsAFile = (stage: Readonly<Record<string, unknown>>) =>
   );
 
 /**
- * Which messages the protocol shows: the errors any interview may show and
- * the name of someone left unnamed, the notice that a file could not be
- * shown on an Information stage that shows one, and the loading notice and
- * the external data error on a stage that loads people from a file.
+ * Whether a version of a codebook entity type's Label or dynamic attributes
+ * shows Network Canvas's wording for a node's number (`nodeNumberLabel`), as
+ * every node type's default Label does.
+ */
+const showsNodeNumberLabel = (protocol: ProtocolDocument): boolean => {
+  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
+  const entities = [
+    ...recordsIn(codebook.node),
+    ...recordsIn(codebook.edge),
+    ...(isRecord(codebook.ego) ? [codebook.ego] : []),
+  ];
+  return entities
+    .flatMap((entity) => [
+      entity.label,
+      ...(isRecord(entity.dynamicAttributes)
+        ? Object.values(entity.dynamicAttributes)
+        : []),
+    ])
+    .some((definition) => {
+      const logic = readDynamicAttributeLogic(definition);
+      return (
+        logic !== undefined &&
+        logicVersions(logic).some(({ content }) =>
+          isInterfaceTextWording(content),
+        )
+      );
+    });
+};
+
+/**
+ * Which messages the protocol shows: the errors any interview may show, the
+ * wording for a node's number where a node type's Label shows it, the notice
+ * that a file could not be shown on an Information stage that shows one, and
+ * the loading notice and the external data error on a stage that loads
+ * people from a file.
  */
 const messagesUsed = (protocol: ProtocolDocument): ReadonlySet<string> =>
   new Set([
     'stageError',
     'error',
-    'unnamed',
+    ...(showsNodeNumberLabel(protocol) ? ['nodeNumberLabel'] : []),
     ...(hasStage(protocol, showsAFile) ? ['itemUnavailable'] : []),
     ...(hasStage(protocol, showsExternalData)
       ? ['loading', 'externalDataError']

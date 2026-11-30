@@ -154,7 +154,11 @@ export const dynamicValueChoices = (
     (Object.keys(INTRINSIC_DYNAMIC_VALUES) as IntrinsicDynamicValue[])
       // A node type's own label shows none of them.
       .filter(
-        (name) => available({ kind: 'intrinsic', name }).status === 'available',
+        (name) =>
+          // SHIM(W1-A): the editor offers only today's date until it names
+          // the interview attributes.
+          name === 'now' &&
+          available({ kind: 'intrinsic', name }).status === 'available',
       )
       .map((name): DynamicValueChoice => ({
         name: dynamicValueNameFor({ kind: 'intrinsic', name }),

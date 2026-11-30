@@ -93,14 +93,14 @@ describe('getLocalizationCoverage()', () => {
     const coverage = getLocalizationCoverage(stateWith(trilingual()));
 
     // The attribute's one answer option, the stage's label and its title,
-    // and the twenty-two words the interview itself shows (its navigation,
+    // and the twenty-one words the interview itself shows (its navigation,
     // buttons and interviewer controls among them), which Network Canvas
     // supplies in all three languages.
-    expect(coverage.total).toBe(25);
+    expect(coverage.total).toBe(24);
     expect(coverage.locales).toEqual([
-      { locale: 'en', isDefault: true, total: 25, translated: 25, missing: 0 },
-      { locale: 'fr', isDefault: false, total: 25, translated: 24, missing: 1 },
-      { locale: 'de', isDefault: false, total: 25, translated: 23, missing: 2 },
+      { locale: 'en', isDefault: true, total: 24, translated: 24, missing: 0 },
+      { locale: 'fr', isDefault: false, total: 24, translated: 23, missing: 1 },
+      { locale: 'de', isDefault: false, total: 24, translated: 22, missing: 2 },
     ]);
   });
 

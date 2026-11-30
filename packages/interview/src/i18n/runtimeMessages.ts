@@ -31,6 +31,12 @@ export const runtimeMessages = defineMessages({
     description:
       'Label shown on, and read out for, a person or other item the participant added without giving it a name.',
   },
+  nodeNumberLabel: {
+    id: 'interview.runtime.nodeNumberLabel',
+    defaultMessage: 'Node {number}',
+    description:
+      'Label shown on, and read out for, a person or other item that has no name. {number} is its position among the items of the same type, in the order in which they were added.',
+  },
   connection: {
     id: 'interview.runtime.connection',
     defaultMessage: 'Connection',

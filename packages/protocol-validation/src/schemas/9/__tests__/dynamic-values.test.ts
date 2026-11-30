@@ -8,20 +8,27 @@ import {
   testVariableId,
   withTestIds,
 } from '../../../__tests__/testIds.ts';
+import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
 import type { MessageArguments } from '../../../localization/messageArguments.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
+import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
   dynamicValueContextFor,
   stageDynamicValueContext,
 } from '../dynamic-value-validation.ts';
 import {
   type AttributeDynamicValueRole,
+  codebookDefinitionValueContext,
   dynamicValueArgumentsAt,
   dynamicValueNameFor,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
+  dynamicValueStatus,
   type LabelledDynamicValueRole,
   optionCaseKey,
+  type ParsedDynamicValuePath,
 } from '../dynamic-values.ts';
 import {
   getLocalizedStringDescriptor,
@@ -761,18 +768,26 @@ describe('dynamic values in stage text', () => {
         ]);
       });
 
-      it('refuses a choice inside a sentence', () => {
+      it('accepts inline logic inside a sentence', () => {
         const protocol = editing('dyadCensus', (stage) => {
           (stage.prompts as Stage[])[0]!.text = {
             en: `Do they know {${FIRST_LABEL}, select, missing {} other {{${FIRST_LABEL}}}}?`,
           };
         });
-        expect(issuesOf(protocol)).toEqual([
+        expect(issuesOf(protocol)).toEqual([]);
+      });
+
+      it('refuses inline logic with a line break in a version', () => {
+        const protocol = editing('dyadCensus', (stage) => {
+          (stage.prompts as Stage[])[0]!.text = {
+            en: `Do they know {${FIRST_LABEL}, select, missing {} other {each\nother}}?`,
+          };
+        });
+        expect(issuesOf(protocol)).toContainEqual(
           expect.objectContaining({
-            message:
-              'This wording chooses between versions inside a sentence. Use a dynamic attribute instead.',
+            message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
           }),
-        ]);
+        );
       });
     });
 
@@ -966,17 +981,16 @@ describe('dynamic values in stage text', () => {
     });
 
     it('still checks each translation on its own', () => {
-      // A choice of versions inside a sentence.
+      // Inline logic with a line break in a version.
       expect(
         contentIssues({
           en: guarded(EGO_NAME),
-          fr: `Parlez-nous {${EGO_NAME}, select, missing {d’eux} other {de {${EGO_NAME}}}}.`,
+          fr: `Parlez-nous {${EGO_NAME}, select, missing {d’eux} other {de\n{${EGO_NAME}}}}.`,
         }),
       ).toEqual([
         expect.objectContaining({
           path: expect.stringMatching(/content\.fr$/),
-          message:
-            'This wording chooses between versions inside a sentence. Use a dynamic attribute instead.',
+          message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
         }),
       ]);
       // A name that refers to nothing.
@@ -1083,11 +1097,25 @@ describe('dynamic values in stage text', () => {
     // variant, so a site the complete protocol happens not to fill (a hint,
     // a scale's labels) is inventoried too.
     const allSites = schemaDynamicValueSites();
-    // The sites outside stages are a node type's own label, which shows
-    // values about the node it is on, and the wording of its dynamic
-    // attributes (`findNodeLabelProblems`).
+    // The sites outside stages are the wording of the versions of each
+    // codebook entity type's dynamic attributes and of a node type's Label,
+    // which show values about the entity they are on; and, LEGACY(W3-E), a
+    // node type's own label and the wording of its dynamic attributes
+    // (`findNodeLabelProblems`).
     const sites = allSites.filter((site) => site.startsWith('stages '));
+    const versions = (base: string) =>
+      [
+        'answers.#.wording',
+        'cases.#.wording',
+        'missing',
+        'other',
+        'otherwise',
+        'wording',
+      ].map((place) => `${base}.${place} dynamicAttribute`);
     expect(allSites.filter((site) => !site.startsWith('stages '))).toEqual([
+      ...versions('codebook.edge.*.dynamicAttributes.*'),
+      ...versions('codebook.ego.dynamicAttributes.*'),
+      ...versions('codebook.node.*.dynamicAttributes.*'),
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.answers.#.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.cases.#.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.missing dynamicAttribute',
@@ -1096,6 +1124,7 @@ describe('dynamic values in stage text', () => {
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.participant dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.text nodeLabel',
+      ...versions('codebook.node.*.label'),
     ]);
     const inventory = sites.map((site) => site.slice('stages '.length));
     // What the walk of a document tags is a part of that inventory.
@@ -1204,3 +1233,377 @@ const schemaDynamicValueSites = (): string[] => {
   visit(ProtocolSchemaV9, [], undefined, new Set());
   return [...found].toSorted();
 };
+
+describe('what the definitions of a codebook entity type can show', () => {
+  const PERSON = testTypeId('person');
+  const KNOWS = testTypeId('knows');
+  const NICKNAME_ID = testVariableId('nickname');
+  const AGE = testVariableId('age');
+  const PRONOUN = testId('pronoun');
+  const NODE_NUMBER = testId('node-number');
+  const PAIR_NUMBER = testId('pair-number');
+  const INITIALS = testId('initials');
+  const EGO_INITIALS = testId('ego-initials');
+  const CHAINED = testId('chained');
+  const COUNT_PEOPLE = testId('count-people');
+
+  const codebook = {
+    node: {
+      [PERSON]: withDefaultNodeLabel({
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: { [NICKNAME_ID]: { name: 'Nickname', type: 'text' } },
+        dynamicAttributes: {
+          [PRONOUN]: {
+            name: 'Pronoun',
+            logic: 'same',
+            wording: { en: 'they' },
+          },
+        },
+        functions: {
+          [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
+          [PAIR_NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+          [INITIALS]: {
+            function: 'initials',
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: NICKNAME_ID,
+            }),
+          },
+          [EGO_INITIALS]: {
+            function: 'initials',
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: AGE,
+            }),
+          },
+          [CHAINED]: {
+            function: 'firstLetters',
+            value: dynamicValueNameFor({ kind: 'function', id: EGO_INITIALS }),
+            count: 1,
+          },
+          [COUNT_PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+        },
+      }),
+    },
+    edge: { [KNOWS]: { name: 'Knows' } },
+    ego: { variables: { [AGE]: { name: 'Age', type: 'number' } } },
+  };
+  const context = codebookDefinitionValueContext({
+    codebook,
+    entity: 'node',
+    type: PERSON,
+  });
+  const statusOf = (
+    value: ParsedDynamicValuePath,
+    at: DynamicValueSiteContext = context,
+    caseKeys: readonly string[] = [],
+  ) => dynamicValueStatus(value, at, caseKeys);
+
+  it('is about the node that the definition is on, which may be the participant', () => {
+    expect([...context.roles]).toEqual(['node']);
+    expect([...(context.participantRoles ?? [])]).toEqual(['node']);
+    expect(context.entityTypeOf?.('node')).toBe(PERSON);
+    expect(
+      statusOf({ kind: 'attribute', role: 'node', variableId: NICKNAME_ID }),
+    ).toMatchObject({
+      status: 'available',
+      argument: {
+        description: 'the "Nickname" attribute of the node that it is about',
+      },
+    });
+    expect(statusOf({ kind: 'label', role: 'node' }).status).toBe('available');
+  });
+
+  it('shows nothing about the participant, and of what the interview knows only today’s date', () => {
+    expect(
+      statusOf({ kind: 'attribute', role: 'ego', variableId: AGE }),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'cannot use an attribute of the participant, because the wording does not refer to the participant',
+    });
+    expect(statusOf({ kind: 'intrinsic', name: 'now' }).status).toBe(
+      'available',
+    );
+    expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
+      status: 'unavailable',
+      problem:
+        'cannot use the protocol’s name: of what is known about the interview, a dynamic attribute can show only today’s date',
+    });
+    expect(statusOf({ kind: 'intrinsic', name: 'interviewId' }).status).toBe(
+      'unavailable',
+    );
+  });
+
+  it('shows the node type’s own dynamic attributes by name, and none that it lacks', () => {
+    expect(
+      statusOf({ kind: 'dynamicAttribute', role: 'node', id: PRONOUN }),
+    ).toEqual({
+      status: 'available',
+      argument: {
+        description:
+          'the "Pronoun" dynamic attribute of the node that it is about',
+        cases: [],
+        numeric: false,
+        optional: true,
+      },
+    });
+    expect(
+      statusOf({ kind: 'dynamicAttribute', role: 'node', id: testId('gone') }),
+    ).toEqual({
+      status: 'unknown',
+      problem: 'refers to a dynamic attribute that no longer exists',
+    });
+    expect(
+      statusOf({ kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN })
+        .status,
+    ).toBe('unavailable');
+    // A dynamic attribute cannot choose between versions.
+    expect(
+      statusOf(
+        { kind: 'dynamicAttribute', role: 'node', id: PRONOUN },
+        context,
+        ['true'],
+      ).status,
+    ).toBe('unknown');
+  });
+
+  it('shows the node type’s own functions: numbers, and text that may be missing', () => {
+    expect(statusOf({ kind: 'function', id: NODE_NUMBER })).toEqual({
+      status: 'available',
+      argument: {
+        description: 'the "Node number" function',
+        cases: [],
+        numeric: true,
+        optional: false,
+      },
+    });
+    expect(statusOf({ kind: 'function', id: COUNT_PEOPLE })).toMatchObject({
+      status: 'available',
+      argument: { numeric: true, optional: false },
+    });
+    expect(statusOf({ kind: 'function', id: INITIALS })).toMatchObject({
+      status: 'available',
+      argument: {
+        description: 'the "Initials" function',
+        numeric: false,
+        optional: true,
+      },
+    });
+    expect(statusOf({ kind: 'function', id: testId('gone') })).toEqual({
+      status: 'unknown',
+      problem: 'refers to a function that no longer exists',
+    });
+  });
+
+  it('refuses a function about a node, or reading a value, that the definition does not refer to', () => {
+    expect(statusOf({ kind: 'function', id: PAIR_NUMBER })).toEqual({
+      status: 'unavailable',
+      problem:
+        'has a function that is about the first node of the pair, which this wording does not refer to',
+    });
+    expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
+      status: 'unavailable',
+      problem:
+        'has a function that cannot use an attribute of the participant, because the wording does not refer to the participant',
+    });
+    // Through any number of other functions.
+    expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
+      'unavailable',
+    );
+  });
+
+  it('reads an edge type’s and the participant’s own definitions by their roles', () => {
+    const edge = codebookDefinitionValueContext({
+      codebook,
+      entity: 'edge',
+      type: KNOWS,
+    });
+    expect([...edge.roles]).toEqual(['edge']);
+    expect([...(edge.participantRoles ?? [])]).toEqual([]);
+    const ego = codebookDefinitionValueContext({ codebook, entity: 'ego' });
+    expect(
+      dynamicValueStatus(
+        { kind: 'attribute', role: 'ego', variableId: AGE },
+        ego,
+      ),
+    ).toMatchObject({
+      status: 'available',
+      argument: { description: 'the "Age" attribute of the participant' },
+    });
+    expect(ego.entityTypeOf?.('ego')).toBeUndefined();
+  });
+});
+
+describe('what a stage’s text can show of entities’ dynamic attributes and functions', () => {
+  const FIND_NAME = testId('find-name');
+  const context: DynamicValueSiteContext = {
+    roles: new Set<DynamicValueRole>(['ego', 'dyadSource', 'dyadTarget']),
+    variablesFor: () => ({}),
+    functions: {
+      [FIND_NAME]: {
+        function: 'findAttribute',
+        about: 'dyadTarget',
+        search: 'name',
+      },
+    },
+    dynamicAttributesFor: (role) =>
+      role === 'dyadSource' || role === 'dyadTarget'
+        ? { [testId('pronoun')]: { name: 'Pronoun' } }
+        : undefined,
+  };
+
+  it('shows a dynamic attribute of either node of a pair, but of no node that it does not refer to', () => {
+    expect(
+      dynamicValueStatus(
+        { kind: 'dynamicAttribute', role: 'dyadTarget', id: testId('pronoun') },
+        context,
+      ),
+    ).toMatchObject({
+      status: 'available',
+      argument: {
+        description:
+          'the "Pronoun" dynamic attribute of the second node of the pair',
+      },
+    });
+    expect(
+      dynamicValueStatus(
+        { kind: 'dynamicAttribute', role: 'node', id: testId('pronoun') },
+        context,
+      ),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'cannot use a dynamic attribute of the node this stage is about, because the wording does not refer to that node',
+    });
+  });
+
+  it('shows a function read on a node of the pair, and every interview attribute', () => {
+    expect(
+      dynamicValueStatus({ kind: 'function', id: FIND_NAME }, context),
+    ).toMatchObject({
+      status: 'available',
+      argument: {
+        description: 'the "Find attribute" function',
+        optional: true,
+      },
+    });
+    for (const name of [
+      'now',
+      'protocolName',
+      'interviewLanguage',
+      'interviewId',
+    ] as const) {
+      expect(
+        dynamicValueStatus({ kind: 'intrinsic', name }, context).status,
+      ).toBe('available');
+    }
+    expect(
+      dynamicValueStatus({ kind: 'intrinsic', name: 'interviewId' }, context),
+    ).toMatchObject({
+      argument: { description: 'the interview’s ID', optional: true },
+    });
+  });
+
+  it('counts a node’s number as missing where that node may have nothing on screen', () => {
+    const NUMBER = testId('number');
+    const COUNT = testId('count');
+    const placing: DynamicValueSiteContext = {
+      roles: new Set<DynamicValueRole>(['ego', 'node']),
+      absentRoles: new Set<DynamicValueRole>(['node']),
+      variablesFor: () => ({}),
+      functions: {
+        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+        [COUNT]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+      },
+    };
+    expect(
+      dynamicValueStatus({ kind: 'function', id: NUMBER }, placing),
+    ).toMatchObject({
+      status: 'available',
+      argument: { numeric: true, optional: true },
+    });
+    // A count is always there.
+    expect(
+      dynamicValueStatus({ kind: 'function', id: COUNT }, placing),
+    ).toMatchObject({
+      status: 'available',
+      argument: { numeric: true, optional: false },
+    });
+  });
+
+  it('refuses a logic block whose function rules read a node that the wording does not refer to', () => {
+    const ABOUT_SOURCE = testId('about-source');
+    const ABOUT_TARGET = testId('about-target');
+    const CHAINED = testId('chained-letters');
+    const SOURCE_RULES = testId('source-rules');
+    const TARGET_RULES = testId('target-rules');
+    const CHAINED_RULES = testId('chained-rules');
+    const functionRule = (functionId: string) => ({
+      type: 'function',
+      id: testId(`rule-${functionId}`),
+      options: { function: functionId, operator: 'EXISTS' },
+    });
+    const conditions = new Map([
+      [SOURCE_RULES, { functions: [ABOUT_SOURCE] }],
+      [TARGET_RULES, { functions: [ABOUT_TARGET] }],
+      [CHAINED_RULES, { functions: [CHAINED] }],
+    ]);
+    // Read from stored conditions, which need no `about` of their own.
+    const stored = codebookDefinitionValueContext({
+      codebook: {
+        node: {
+          [testTypeId('person')]: {
+            conditions: {
+              [SOURCE_RULES]: { rules: [functionRule(ABOUT_SOURCE)] },
+            },
+          },
+        },
+      },
+      entity: 'node',
+      type: testTypeId('person'),
+    }).conditions;
+    expect(stored?.get(SOURCE_RULES)).toEqual({ functions: [ABOUT_SOURCE] });
+    const at: DynamicValueSiteContext = {
+      roles: new Set<DynamicValueRole>(['ego', 'dyadTarget']),
+      variablesFor: () => ({}),
+      functions: {
+        [ABOUT_SOURCE]: {
+          function: 'findAttribute',
+          about: 'dyadSource',
+          search: 'name',
+        },
+        [ABOUT_TARGET]: {
+          function: 'findAttribute',
+          about: 'dyadTarget',
+          search: 'name',
+        },
+        [CHAINED]: {
+          function: 'firstLetters',
+          value: dynamicValueNameFor({ kind: 'function', id: ABOUT_SOURCE }),
+          count: 1,
+        },
+      },
+      conditions,
+    };
+    expect(
+      dynamicValueStatus({ kind: 'condition', conditionId: SOURCE_RULES }, at),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'has a logic block whose rules use a function that is about the first node of the pair, which this wording does not refer to',
+    });
+    expect(
+      dynamicValueStatus({ kind: 'condition', conditionId: CHAINED_RULES }, at)
+        .status,
+    ).toBe('unavailable');
+    expect(
+      dynamicValueStatus({ kind: 'condition', conditionId: TARGET_RULES }, at)
+        .status,
+    ).toBe('available');
+  });
+});

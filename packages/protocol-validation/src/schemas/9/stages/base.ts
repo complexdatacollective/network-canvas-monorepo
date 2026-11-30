@@ -7,6 +7,7 @@ import {
 import { SkipLogicSchema } from '../common/index.ts';
 import { ConditionsSchema } from '../conditions.ts';
 import { DynamicAttributesSchema } from '../dynamic-attributes.ts';
+import { FunctionsSchema } from '../functions.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
@@ -64,7 +65,11 @@ export const baseStageSchema = z.strictObject({
   // `conditions.ts`); text names one by `condition_<id>` (see
   // `dynamic-values.ts`).
   conditions: ConditionsSchema.optional(),
-  // The dynamic attributes the stage's text shows (see
-  // `dynamic-attributes.ts`); text names one by `dynamic_<id>`.
+  // The uses of functions the stage's text shows and its conditions compare
+  // (see `functions.ts`); text names one by `function_<id>`.
+  functions: FunctionsSchema.optional(),
+  // LEGACY(W3-E): the stage's own dynamic attributes (see
+  // `dynamic-attributes.ts`); text names one by `dynamic_<id>`. Dynamic
+  // attributes belong to codebook entity types.
   dynamicAttributes: DynamicAttributesSchema.optional(),
 });

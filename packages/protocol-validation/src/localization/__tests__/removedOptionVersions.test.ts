@@ -207,4 +207,39 @@ describe('withoutRemovedOptionVersions', () => {
     // A copy: the protocol it was given is left as it was.
     expect(stage.dynamicAttributes[attributeId]?.answers).toHaveLength(2);
   });
+
+  it('removes the answers of a node type’s dynamic attribute for a deleted option', () => {
+    const attributeId = testId('closeness wording');
+    const definition = {
+      logic: 'answers',
+      value: NODE_CLOSE,
+      missing: { en: 'someone' },
+      answers: [{ answer: near, wording: { en: 'someone close' } }],
+      other: { en: 'someone' },
+    };
+    const protocol = protocolWith([]);
+    const person = protocol.codebook.node[PERSON];
+    const withDefinition = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          [PERSON]: {
+            ...person,
+            dynamicAttributes: { [attributeId]: definition },
+          },
+        },
+      },
+    };
+
+    const pruned = withoutRemovedOptionVersions(withDefinition, CLOSE_ID, [
+      NEAR,
+    ]);
+
+    expect(
+      pruned.codebook.node[PERSON]?.dynamicAttributes[attributeId],
+    ).toEqual({ ...definition, answers: [] });
+    // A copy: the protocol it was given is left as it was.
+    expect(definition.answers).toHaveLength(1);
+  });
 });

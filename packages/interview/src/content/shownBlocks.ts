@@ -14,7 +14,14 @@ import type { DynamicValueSources } from '../dynamicValues/resolveDynamicText';
 
 /** What text reads outside a stage: no values, and no conditions met. */
 export const NO_SOURCES: DynamicValueSources = {
-  intrinsics: { now: undefined },
+  intrinsics: {
+    now: undefined,
+    // SHIM(W1-A): the interview attributes are not supplied yet, and so show
+    // nothing.
+    protocolName: undefined,
+    interviewLanguage: undefined,
+    interviewId: undefined,
+  },
   attributes: {},
   labels: {},
   variablesFor: () => undefined,

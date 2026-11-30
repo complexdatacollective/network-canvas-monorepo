@@ -90,11 +90,21 @@ describe('logic blocks in text of several lines', () => {
     expect(problemsOf(pageWith(`Hello {${NAME}}.`))).toEqual([]);
   });
 
-  it('refuses a choice of versions inside a sentence', () => {
+  it('accepts inline logic inside a sentence', () => {
     expect(
       problemsOf(
         pageWith(
           `Hello {${ANSWERED}, select, true {again} other {there}}, welcome.`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a choice of versions inside a sentence that is not inline logic', () => {
+    expect(
+      problemsOf(
+        pageWith(
+          `Hello {${ANSWERED}, select, yes {again} other {there}}, welcome.`,
         ),
       ),
     ).toEqual([
@@ -132,14 +142,28 @@ describe('logic blocks in text of several lines', () => {
     expect(problems[0]?.path).toBe(CONTENT);
   });
 
-  it('refuses a choice in text of one line, which has no logic blocks', () => {
+  it.each([
+    [
+      'accepts inline logic in text of one line, which has no logic blocks',
+      `{${ANSWERED}, select, true {Their name?} other {Name?}}`,
+      [],
+    ],
+    [
+      'refuses a choice in text of one line that is not inline logic',
+      `{${ANSWERED}, select, yes {Their name?} other {Name?}}`,
+      [
+        {
+          path: 'stages.0.form.fields.0.prompt.en',
+          message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
+        },
+      ],
+    ],
+  ])('%s', (_, prompt, expected) => {
     const base = createBaseProtocol();
     const [nameGenerator] = base.stages;
     const field = nameGenerator?.form?.fields[0];
     if (field === undefined) throw new Error('No form field');
-    field.prompt = localized(
-      `{${ANSWERED}, select, true {Their name?} other {Name?}}`,
-    );
+    field.prompt = localized(prompt);
     expect(
       problemsOf(
         withFinishStage(
@@ -149,11 +173,6 @@ describe('logic blocks in text of several lines', () => {
           }),
         ),
       ),
-    ).toEqual([
-      {
-        path: 'stages.0.form.fields.0.prompt.en',
-        message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
-      },
-    ]);
+    ).toEqual(expected);
   });
 });

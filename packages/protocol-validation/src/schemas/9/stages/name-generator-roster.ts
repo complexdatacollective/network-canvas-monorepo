@@ -6,6 +6,7 @@ import {
 } from '../../../localization/messageArguments.ts';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import { assetReference } from '../asset-reference.ts';
+import { ColumnMappingSchema } from '../common/data-file-columns.ts';
 import {
   NodeStageSubjectSchema,
   nameGeneratorPromptSchema,
@@ -26,6 +27,8 @@ import {
   nameGeneratorBehavioursSchema,
 } from './name-generator.ts';
 
+// LEGACY(W3-E): card, sort and search become checked references to mapped
+// attributes once every stage has a `columnMapping`.
 /**
  * A roster column name. The roster is an external data source, so this is NOT
  * guaranteed to be a codebook variable — but in a Network Canvas-format roster
@@ -51,6 +54,7 @@ const rosterColumnReference = () =>
     dataSourceColumn: true,
   });
 
+// LEGACY(W3-E): removed with `unnamedLabel`; the node type's Label replaces it.
 /**
  * What the label of an item with no name may use: the number that tells it
  * from other unnamed items, which it must show, and the name of the stage's
@@ -77,6 +81,7 @@ const rosterWording = {
   allAddedNotice: localizedMessage(nonBlankText(), {
     arguments: SUBJECT_ARGUMENTS,
   }).optional(),
+  // LEGACY(W3-E)
   unnamedLabel: localizedMessage(nonBlankText(), {
     arguments: UNNAMED_LABEL_ARGUMENTS,
   }).optional(),
@@ -87,6 +92,9 @@ export const nameGeneratorRosterStage = withUniqueObjectIds(
     type: z.literal('NameGeneratorRoster'),
     subject: NodeStageSubjectSchema,
     dataSource: assetReference(),
+    // The columns of the data file that are stored on the nodes it creates,
+    // and the attribute of the stage's node type that each is stored in.
+    columnMapping: ColumnMappingSchema.optional(),
     // The heading above the people the participant can add. The roster IS the
     // panel, so it is named for what it heads rather than as the stage's title.
     panelTitle: localizedString(

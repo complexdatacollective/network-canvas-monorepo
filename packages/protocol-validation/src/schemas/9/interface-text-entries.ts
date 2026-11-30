@@ -188,9 +188,12 @@ export const MESSAGES_INTERFACE_TEXT = {
     ids: ['common.loading'],
     wording: 'interview.interfaceText.messages.loading',
   },
-  unnamed: {
-    ids: ['interview.runtime.unnamed'],
-    wording: 'interview.runtime.unnamed',
+  // The Otherwise version of a node type's default Label ("Node 3"), with
+  // the number of the node among the nodes of its type.
+  nodeNumberLabel: {
+    ids: ['interview.runtime.nodeNumberLabel'],
+    wording: 'interview.runtime.nodeNumberLabel',
+    arguments: { number: { kind: 'text', required: EVERY_VERSION } },
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 

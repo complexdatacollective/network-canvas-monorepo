@@ -261,59 +261,59 @@ export const participantBranches = (): LogicBranch[] => [
 
 /** What a logic block's node records about `logic` (its `meta`). */
 export const metaOfLogic = (logic: ContentLogic): LogicBlockMeta => {
-  switch (logic.kind) {
-    case 'answers':
-    case 'number':
-      return { kind: logic.kind, value: logic.value };
-    case 'conditions':
-      return { kind: 'conditions' };
-    case 'participant':
-    default:
-      return { kind: 'participant' };
+  // SHIM(W1-A): read as a chain rather than a switch, because `Logic` gained
+  // the `same` kind of a dynamic attribute, which a logic block never has.
+  if (logic.kind === 'answers' || logic.kind === 'number') {
+    return { kind: logic.kind, value: logic.value };
   }
+  if (logic.kind === 'conditions') return { kind: 'conditions' };
+  return { kind: 'participant' };
 };
 
 /** Each branch of `logic`, with the content it shows. */
 export const branchesOfLogic = (
   logic: ContentLogic,
 ): readonly (LogicBranch & Readonly<{ content: ContentNodes }>)[] => {
-  switch (logic.kind) {
-    case 'conditions':
-      return [
-        ...logic.versions.map(({ conditionId, when, content }) => ({
-          key: conditionVersionKey(conditionId),
-          meta: { conditionId, when },
-          content,
-        })),
-        { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
-      ];
-    case 'answers':
-      return [
-        { key: MISSING_VERSION, meta: null, content: logic.missing },
-        ...logic.versions.map(({ caseKey, content }) => ({
-          key: caseKey,
-          meta: null,
-          content,
-        })),
-        { key: OTHERWISE_VERSION, meta: null, content: logic.other },
-      ];
-    case 'number':
-      return [
-        { key: MISSING_VERSION, meta: null, content: logic.missing },
-        ...logic.counted.versions.map(({ category, content }) => ({
-          key: category,
-          meta: null,
-          content,
-        })),
-        { key: 'other', meta: null, content: logic.counted.other },
-      ];
-    case 'participant':
-    default:
-      return [
+  // SHIM(W1-A): read as a chain rather than a switch, because `Logic` gained
+  // the `same` kind of a dynamic attribute, which a logic block never has.
+  if (logic.kind === 'conditions') {
+    return [
+      ...logic.versions.map(({ conditionId, when, content }) => ({
+        key: conditionVersionKey(conditionId),
+        meta: { conditionId, when },
+        content,
+      })),
+      { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
+    ];
+  }
+  if (logic.kind === 'answers') {
+    return [
+      { key: MISSING_VERSION, meta: null, content: logic.missing },
+      ...logic.versions.map(({ caseKey, content }) => ({
+        key: caseKey,
+        meta: null,
+        content,
+      })),
+      { key: OTHERWISE_VERSION, meta: null, content: logic.other },
+    ];
+  }
+  if (logic.kind === 'number') {
+    return [
+      { key: MISSING_VERSION, meta: null, content: logic.missing },
+      ...logic.counted.versions.map(({ category, content }) => ({
+        key: category,
+        meta: null,
+        content,
+      })),
+      { key: 'other', meta: null, content: logic.counted.other },
+    ];
+  }
+  return 'participant' in logic
+    ? [
         { key: PARTICIPANT_VERSION, meta: null, content: logic.participant },
         { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
-      ];
-  }
+      ]
+    : [];
 };
 
 type BranchContent = Readonly<{

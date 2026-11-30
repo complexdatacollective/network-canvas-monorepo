@@ -399,7 +399,8 @@ describe('v8 to v9 localization migration', () => {
     // its text to wrap. The migration writes none of the wording Network
     // Canvas supplies (the interview shows it), so those texts are not
     // wrapped either. Nor does schema 8 have a node type's own label, or
-    // dynamic attributes.
+    // dynamic attributes, and the default Label that a node type is given
+    // has no translated wording.
     const missed = [...declarations]
       .filter(([declaration]) => !wrapped.has(declaration))
       .map(([, where]) => where)
@@ -407,6 +408,7 @@ describe('v8 to v9 localization migration', () => {
         (where) =>
           !where.includes('[type=LanguageChooser]') &&
           !where.endsWith('.dynamicLabel.text') &&
+          !where.startsWith('protocol.codebook.node{}.label.') &&
           !where.includes('.dynamicAttributes{}') &&
           !isSuppliedDeclaration(where),
       );

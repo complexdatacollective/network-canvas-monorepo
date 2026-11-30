@@ -42,11 +42,13 @@ export type ContentNodes = readonly ContentNode[];
 
 export type ContentNode =
   /**
-   * Whole markdown blocks: text and the values it shows. A `#` in a version
-   * of a number block is read as the value the block is on, which is the
-   * number it shows (`withCountAsValue`). Only text with a problem
-   * (`inlineChoice`, `unrecognisedLogic`) keeps a switch here, so that it is
-   * not lost, and with it any `#` of a plural inside that switch.
+   * Whole markdown blocks: text, the values it shows, and its inline logic.
+   * A `#` in a version of a number block is read as the value the block is
+   * on, which is the number it shows (`withCountAsValue`). A switch that is
+   * not a whole block is kept here as it is written: inline logic, whose
+   * versions `readInlineLogic` reads, or, in text with a problem
+   * (`inlineChoice`, `unrecognisedLogic`), a switch that is kept so that it
+   * is not lost, with any `#` of a plural inside it.
    */
   | Readonly<{ kind: 'markdown'; nodes: readonly MessageNode[] }>
   | Readonly<{ kind: 'field'; fieldId: string }>
@@ -64,7 +66,10 @@ export type ContentLogic = Logic<
 export type ContentDocumentProblemKind =
   /** The text is not a message that can be read (bad ICU syntax). */
   | 'unreadable'
-  /** A choice of versions inside a sentence: not a whole block. */
+  /**
+   * A choice of versions inside a line that is not inline logic (see
+   * `readInlineLogic`).
+   */
   | 'inlineChoice'
   /** A whole-block choice that is not one of the logic block shapes. */
   | 'unrecognisedLogic'
@@ -294,11 +299,6 @@ const hasExactKeys = (node: MessageSwitch, keys: readonly string[]) =>
   node.versions.length === keys.length &&
   keys.every((key) => versionOf(node, key) !== undefined);
 
-type Reader = (
-  nodes: readonly MessageNode[],
-  at: readonly string[],
-) => ContentNodes;
-
 /**
  * A plural version's nodes with each `#` of that plural read as the value
  * the plural is on: `#` shows the number, and a version of a number block
@@ -316,15 +316,37 @@ const withCountAsValue = (
     node.kind === 'count' ? { kind: 'argument', name: argument } : node,
   );
 
+/** How the versions of a switch are read, as a logic block or inline logic. */
+type LogicReading<C> = Readonly<{
+  /** The content of a version, from its message nodes. */
+  read: (nodes: readonly MessageNode[], at: readonly string[]) => C;
+  /**
+   * The `conditions` logic that a version's content is, when it is that and
+   * nothing else: an `other` version that is the next version ("else if").
+   */
+  nestedConditions: (
+    content: C,
+  ) => Extract<SwitchLogic<C>, { kind: 'conditions' }> | undefined;
+  /** LEGACY(W3-E): whether the `participant` kind is read (blocks only). */
+  participant: boolean;
+}>;
+
+/** Logic whose versions are `C`, as a switch writes it. */
+type SwitchLogic<C> = Logic<C, NumberVersionsByCategory<C>>;
+
 /**
- * The logic block a whole-block switch is, or undefined when its shape is
- * none of the four.
+ * The logic a switch is, or undefined when its shape is none of the kinds:
+ * `{condition_<id>, select, true {…} other {…}}` (`false` for "If not", and
+ * an `other` that is one further such switch for "else if");
+ * `{<value>, select, missing {…} <case key> {…} other {…}}` for each answer;
+ * `{<value>, select, missing {…} other {{<value>, plural, …}}}` for a
+ * number.
  */
-const logicOf = (
+const logicOf = <C>(
   node: MessageSwitch,
   at: readonly string[],
-  read: Reader,
-): ContentLogic | undefined => {
+  { read, nestedConditions, participant }: LogicReading<C>,
+): SwitchLogic<C> | undefined => {
   if (node.type !== 'select') return undefined;
   const parsed = parseDynamicValueName(node.argument);
   const readVersion = (key: string) =>
@@ -337,31 +359,30 @@ const logicOf = (
         ? ('notMet' as const)
         : undefined;
     if (when === undefined) return undefined;
-    const first: ConditionVersion<ContentNodes> = {
+    const first: ConditionVersion<C> = {
       conditionId: parsed.conditionId,
       when,
       content: readVersion(when === 'met' ? TRUE_CASE : FALSE_CASE),
     };
     const otherwise = readVersion(OTHER_CASE);
-    // An `other` that is one further `conditions` block is its next
+    // An `other` that is one further `conditions` switch is its next
     // version ("else if"), as the editor shows it.
-    const [only, ...rest] = otherwise;
-    if (
-      only?.kind === 'logic' &&
-      only.logic.kind === 'conditions' &&
-      rest.length === 0
-    ) {
+    const nested = nestedConditions(otherwise);
+    if (nested !== undefined) {
       return {
         kind: 'conditions',
-        versions: [first, ...only.logic.versions],
-        otherwise: only.logic.otherwise,
+        versions: [first, ...nested.versions],
+        otherwise: nested.otherwise,
       };
     }
     return { kind: 'conditions', versions: [first], otherwise };
   }
 
+  // LEGACY(W3-E): the rule "is the participant" replaces it.
   if (node.argument === PARTICIPANT_NAME) {
-    if (!hasExactKeys(node, [TRUE_CASE, OTHER_CASE])) return undefined;
+    if (!participant || !hasExactKeys(node, [TRUE_CASE, OTHER_CASE])) {
+      return undefined;
+    }
     return {
       kind: 'participant',
       participant: readVersion(TRUE_CASE),
@@ -370,7 +391,7 @@ const logicOf = (
   }
 
   // A dynamic attribute has neither answers nor a number, and is never
-  // missing: a block that chose by one would always show the same version.
+  // missing: logic that chose by one would always show the same version.
   if (
     parsed?.kind === 'dynamicAttribute' ||
     versionOf(node, MISSING_CASE) === undefined ||
@@ -431,6 +452,87 @@ const logicOf = (
   };
 };
 
+/** The `conditions` logic block that a document is, when it is only that. */
+const nestedConditionsBlock = (
+  content: ContentNodes,
+): Extract<ContentLogic, { kind: 'conditions' }> | undefined => {
+  const [only, ...rest] = content;
+  return only?.kind === 'logic' &&
+    only.logic.kind === 'conditions' &&
+    rest.length === 0
+    ? only.logic
+    : undefined;
+};
+
+/**
+ * One node of the content of a version of inline logic: text and the values
+ * it shows, as a message has them (a `#` of a number's version is read as
+ * the value, as in a logic block), or further inline logic.
+ */
+export type InlineNode =
+  | Exclude<MessageNode, MessageSwitch>
+  | Readonly<{ kind: 'inlineLogic'; logic: InlineLogic }>;
+
+/** The content of a version of inline logic: part of one line. */
+export type InlineContent = readonly InlineNode[];
+
+/**
+ * Inline logic: logic within one line of text, or within a paragraph, whose
+ * versions are parts of that line (see `Logic`). It is written as a switch
+ * inside the line, in the shapes that a logic block has (see `logicOf`),
+ * and is the same choice as a logic block, made inside a sentence. A
+ * version cannot contain a line break, and so no block.
+ */
+export type InlineLogic = SwitchLogic<InlineContent>;
+
+/** The `conditions` inline logic that content is, when it is only that. */
+const nestedInlineConditions = (
+  content: InlineContent,
+): Extract<InlineLogic, { kind: 'conditions' }> | undefined => {
+  const [only, ...rest] = content;
+  return only?.kind === 'inlineLogic' &&
+    only.logic.kind === 'conditions' &&
+    rest.length === 0
+    ? only.logic
+    : undefined;
+};
+
+const LINE_BREAK = /[\r\n]/;
+
+/**
+ * The inline logic that a switch inside a line is, or undefined when it is
+ * not inline logic: a switch of none of the shapes of logic (see `logicOf`),
+ * or one with a version, at any depth, that contains a line break or a
+ * switch that is not inline logic either. The switch is the stored form;
+ * this is what an editor shows of it and what validation reads.
+ */
+export const readInlineLogic = (
+  node: MessageSwitch,
+): InlineLogic | undefined => {
+  let readable = true;
+  const reading: LogicReading<InlineContent> = {
+    read: (nodes) =>
+      nodes.flatMap((inner): InlineNode[] => {
+        if (inner.kind === 'switch') {
+          const logic = logicOf(inner, [], reading);
+          if (logic === undefined) {
+            readable = false;
+            return [];
+          }
+          return [{ kind: 'inlineLogic', logic }];
+        }
+        if (inner.kind === 'text' && LINE_BREAK.test(inner.text)) {
+          readable = false;
+        }
+        return [inner];
+      }),
+    nestedConditions: nestedInlineConditions,
+    participant: false,
+  };
+  const logic = logicOf(node, [], reading);
+  return readable ? logic : undefined;
+};
+
 /**
  * Whether the switch at `index` of `nodes` is a whole block: the text since
  * the last switch is blank or ends with a blank line, and the text up to the
@@ -464,7 +566,11 @@ const readLevel = (
   at: readonly string[],
   problems: ContentDocumentProblem[],
 ): ContentNodes => {
-  const read: Reader = (inner, innerAt) => readLevel(inner, innerAt, problems);
+  const reading: LogicReading<ContentNodes> = {
+    read: (inner, innerAt) => readLevel(inner, innerAt, problems),
+    nestedConditions: nestedConditionsBlock,
+    participant: true,
+  };
   const blocks: ContentNode[] = [];
   let run: Run = [];
   const endRun = () => {
@@ -477,11 +583,14 @@ const readLevel = (
       return;
     }
     if (!standsAsBlock(nodes, index)) {
-      problems.push({ kind: 'inlineChoice', at });
+      // Inline logic stays in its line, as it is written.
+      if (readInlineLogic(node) === undefined) {
+        problems.push({ kind: 'inlineChoice', at });
+      }
       run.push(node);
       return;
     }
-    const logic = logicOf(node, at, read);
+    const logic = logicOf(node, at, reading);
     if (logic === undefined) {
       problems.push({ kind: 'unrecognisedLogic', at });
       endRun();
@@ -533,6 +642,9 @@ const version = (key: string, nodes: ContentNodes): MessageVersion => ({
  */
 const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
   switch (logic.kind) {
+    // No switch reads as `same`; written, it is its one version.
+    case 'same':
+      return documentNodes(logic.version);
     case 'conditions': {
       const [first, ...rest] = logic.versions;
       if (first === undefined) return documentNodes(logic.otherwise);

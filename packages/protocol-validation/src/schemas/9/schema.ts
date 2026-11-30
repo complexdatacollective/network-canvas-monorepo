@@ -24,14 +24,26 @@ import {
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
-import { type Conditions, isEdgeCountRule } from './conditions.ts';
+import { findColumnMappingProblems } from './common/data-file-columns.ts';
+import {
+  type Conditions,
+  type FunctionRule,
+  isEdgeCountRule,
+} from './conditions.ts';
 import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts';
 import { findDynamicValueProblems } from './dynamic-value-validation.ts';
 import {
+  FilterOperandKinds,
   OperatorsByVariableType,
   TypeLevelOperators,
 } from './filters/index.ts';
 import { findFormDocumentProblems } from './form-document-validation.ts';
+import {
+  describeFunction,
+  findFunctionProblems,
+  functionReadsDynamicAttribute,
+} from './function-validation.ts';
+import { FUNCTION_RESULT_TYPES, type Functions } from './functions.ts';
 import { findNodeLabelProblems } from './node-label.ts';
 
 // Re-export all the split schemas
@@ -198,20 +210,104 @@ const validateFilterRules = (
 };
 
 /**
+ * The problems with a rule that compares the result of a function (see
+ * `FunctionRuleSchema`), at `rulePath`: the function is one of the owner's
+ * (`functions`), the operator compares a result of its type, the value is
+ * one that the operator compares with, and the function reads no dynamic
+ * attribute or Label, which a rule cannot read.
+ */
+const validateFunctionRule = (
+  rule: FunctionRule,
+  rulePath: (string | number)[],
+  functions: Functions,
+  addIssue: IssueReporter,
+) => {
+  const optionsPath = [...rulePath, 'options'];
+  const { function: functionId, operator, value } = rule.options;
+  const use = Object.hasOwn(functions, functionId)
+    ? functions[functionId]
+    : undefined;
+  if (use === undefined) {
+    addIssue({
+      message: 'This rule uses a function that no longer exists.',
+      path: [...optionsPath, 'function'],
+    });
+    return;
+  }
+  if (functionReadsDynamicAttribute(functionId, functions)) {
+    addIssue({
+      message: `Rules cannot read a dynamic attribute or a Label, so this rule cannot use ${describeFunction(use)}, which reads one.`,
+      path: [...optionsPath, 'function'],
+    });
+    return;
+  }
+  const resultType = FUNCTION_RESULT_TYPES[use.function];
+  const validOperators = OperatorsByVariableType[resultType] ?? [];
+  if (!validOperators.includes(operator)) {
+    addIssue({
+      message: `Operator "${operator}" cannot compare the result of ${describeFunction(use)}, which is ${resultType === 'number' ? 'a number' : 'text'}. Valid operators: ${validOperators.join(', ')}`,
+      path: [...optionsPath, 'operator'],
+    });
+    return;
+  }
+  if (value === undefined) return;
+  const kind = FilterOperandKinds[operator];
+  const expected =
+    kind === 'none'
+      ? undefined
+      : kind === 'string' || (kind === 'attribute' && resultType === 'text')
+        ? 'string'
+        : 'number';
+  if (expected !== undefined && typeof value !== expected) {
+    addIssue({
+      message: `Operator "${operator}" compares the result of ${describeFunction(use)} with ${expected === 'string' ? 'text' : 'a number'}, so its value must be ${expected === 'string' ? 'text' : 'a number'}.`,
+      path: [...optionsPath, 'value'],
+    });
+  }
+};
+
+/**
+ * Who declares a set of conditions, which decides what their rules may ask:
+ * - `stage`, a stage, whose rules are asked of its subject (`subject`) and
+ *   of the participant. A participant rule needs a node that may be the
+ *   participant: only a Family Pedigree's person form shows one.
+ * - `codebook`, a codebook entity type, whose rules are asked of the entity
+ *   itself (`subject`, absent for the participant, whose conditions have
+ *   only participant rules). A node type's may ask whether the node is the
+ *   participant.
+ */
+type ConditionsOwner =
+  | Readonly<{
+      kind: 'stage';
+      stageType: string;
+      subject: { entity: 'node' | 'edge'; type: string } | undefined;
+    }>
+  | Readonly<{
+      kind: 'codebook';
+      subject: { entity: 'node' | 'edge'; type: string } | undefined;
+    }>;
+
+/**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
- * codebook and the entity (`subject`) their node and edge rules are asked
- * of. A node rule is about a node of the subject's type; an edge rule asks
- * about that node's edges, or, where the subject is an edge, about that
- * edge itself; a rule that counts edges needs a node to count for.
+ * codebook, the entity (`owner.subject`) their node and edge rules are asked
+ * of, and the owner's `functions`. A node rule is about a node of the
+ * subject's type; an edge rule asks about that node's edges, or, where the
+ * subject is an edge, about that edge itself; a rule that counts edges needs
+ * a node to count for. A function rule compares one of the owner's
+ * functions; a participant rule asks about a node that may be the
+ * participant. A codebook entity type's conditions are about the entity
+ * itself.
  */
 const validateConditions = (
   conditions: Conditions | undefined,
   basePath: (string | number)[],
   codebook: Codebook,
-  subject: { entity: 'node' | 'edge'; type: string } | undefined,
+  owner: ConditionsOwner,
   { allowEgoRules }: { allowEgoRules: boolean },
   addIssue: IssueReporter,
+  functions: Functions = {},
 ) => {
+  const { subject } = owner;
   for (const [conditionId, condition] of Object.entries(conditions ?? {})) {
     const conditionPath = [...basePath, conditionId];
     const rulesPath = [...conditionPath, 'rules'];
@@ -228,8 +324,42 @@ const validateConditions = (
       });
       continue;
     }
+    // A codebook entity type's definitions read only the entity itself.
+    if (
+      owner.kind === 'codebook' &&
+      condition.about !== undefined &&
+      condition.about !== 'node' &&
+      condition.about !== 'edge'
+    ) {
+      addIssue({
+        message:
+          'This condition must be about the node that the Label or dynamic attribute describes.',
+        path: [...conditionPath, 'about'],
+      });
+      continue;
+    }
     condition.rules.forEach((rule, ruleIndex) => {
       const rulePath = [...rulesPath, ruleIndex];
+      if (rule.type === 'function') {
+        validateFunctionRule(rule, rulePath, functions, addIssue);
+        return;
+      }
+      if (rule.type === 'participant') {
+        const mayBeParticipant =
+          condition.about !== undefined &&
+          condition.about !== 'edge' &&
+          (owner.kind === 'codebook'
+            ? subject?.entity === 'node'
+            : owner.stageType === 'FamilyPedigree');
+        if (!mayBeParticipant) {
+          addIssue({
+            message:
+              'Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.',
+            path: [...rulePath, 'type'],
+          });
+        }
+        return;
+      }
       if (isEdgeCountRule(rule)) {
         if (aboutEdge) {
           addIssue({
@@ -810,8 +940,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The dynamic attributes of the stages and node type labels: used, and
-  // reading values and conditions that exist.
+  // The dynamic attributes of the codebook entity types (a node type's Label
+  // among them) and, LEGACY(W3-E), of the stages and node type labels:
+  // reading values, conditions and functions that exist, worded in each
+  // language in which they are shown, and never showing themselves.
   for (const problem of findDynamicAttributeProblems(
     {
       codebook: protocol.codebook,
@@ -833,39 +965,97 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   }
 
   // The values each node type's label shows, checked as a stage's text is.
+  // LEGACY(W3-E): the Label replaces `dynamicLabel`.
   for (const problem of findNodeLabelProblems(protocol, localizedStrings)) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The rules of the conditions text chooses its wording by: a node type
-  // label's are asked of a node of that type and never of the participant
-  // (a label is drawn on every stage); a stage's are asked of its subject
-  // and of the participant.
+  // The uses of functions of the stages and codebook entity types: each one
+  // usable by its owner, reading text that it can read, and never itself.
+  for (const problem of findFunctionProblems({
+    codebook: protocol.codebook,
+    stages: protocol.stages,
+  })) {
+    ctx.addIssue({ code: 'custom' as const, ...problem });
+  }
+
+  // The column mappings of the stages and panels that add nodes from a data
+  // file, as far as they need the codebook.
+  for (const problem of findColumnMappingProblems({
+    codebook: protocol.codebook,
+    stages: protocol.stages,
+  })) {
+    ctx.addIssue({ code: 'custom' as const, ...problem });
+  }
+
+  // The rules of the conditions text chooses its wording by. A codebook
+  // entity type's are asked of the entity itself, and never of the
+  // participant unless the entity is the participant: its definitions are
+  // shown on every stage. A stage's are asked of its subject and of the
+  // participant.
   const reportIssue: IssueReporter = (issue) =>
     ctx.addIssue({ code: 'custom' as const, ...issue });
   for (const [nodeType, definition] of Object.entries(
     protocol.codebook.node ?? {},
   )) {
     validateConditions(
+      definition.conditions,
+      ['codebook', 'node', nodeType, 'conditions'],
+      protocol.codebook,
+      { kind: 'codebook', subject: { entity: 'node', type: nodeType } },
+      { allowEgoRules: false },
+      reportIssue,
+      definition.functions,
+    );
+    // LEGACY(W3-E): a node type's own label.
+    validateConditions(
       definition.dynamicLabel?.conditions,
       ['codebook', 'node', nodeType, 'dynamicLabel', 'conditions'],
       protocol.codebook,
-      { entity: 'node', type: nodeType },
+      { kind: 'codebook', subject: { entity: 'node', type: nodeType } },
       { allowEgoRules: false },
       reportIssue,
     );
   }
+  for (const [edgeType, definition] of Object.entries(
+    protocol.codebook.edge ?? {},
+  )) {
+    validateConditions(
+      definition.conditions,
+      ['codebook', 'edge', edgeType, 'conditions'],
+      protocol.codebook,
+      { kind: 'codebook', subject: { entity: 'edge', type: edgeType } },
+      { allowEgoRules: false },
+      reportIssue,
+      definition.functions,
+    );
+  }
+  validateConditions(
+    protocol.codebook.ego?.conditions,
+    ['codebook', 'ego', 'conditions'],
+    protocol.codebook,
+    { kind: 'codebook', subject: undefined },
+    { allowEgoRules: true },
+    reportIssue,
+    protocol.codebook.ego?.functions,
+  );
   protocol.stages.forEach((stage, stageIndex) => {
     const subject = 'subject' in stage ? stage.subject : undefined;
     validateConditions(
       stage.conditions,
       ['stages', stageIndex, 'conditions'],
       protocol.codebook,
-      subject === undefined
-        ? undefined
-        : { entity: subject.entity, type: subject.type },
+      {
+        kind: 'stage',
+        stageType: stage.type,
+        subject:
+          subject === undefined
+            ? undefined
+            : { entity: subject.entity, type: subject.type },
+      },
       { allowEgoRules: true },
       reportIssue,
+      stage.functions,
     );
   });
 

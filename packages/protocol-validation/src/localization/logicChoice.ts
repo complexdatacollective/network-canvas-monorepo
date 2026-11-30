@@ -23,7 +23,11 @@ export type LogicValue =
 
 /** What the interview, or a preview, knows when logic chooses a version. */
 export type LogicInputs = Readonly<{
-  /** Whether a condition is met; undefined is read as not met. */
+  /**
+   * Whether a condition is met; undefined is read as not met. The caller
+   * asks every rule, including those that compare a function's result and
+   * those that ask whether a node is the participant.
+   */
   conditionMet: (conditionId: string) => boolean | undefined;
   /** A value by its name: `<role>_<variable id>`, `node_isParticipant`. */
   valueOf: (name: string) => LogicValue;
@@ -31,6 +35,7 @@ export type LogicInputs = Readonly<{
   locale: LocaleTag;
 }>;
 
+// LEGACY(W3-E): the participant kind of logic.
 const PARTICIPANT_NAME = dynamicValueNameFor({
   kind: 'participant',
   role: 'node',
@@ -77,6 +82,7 @@ export type LogicChoice<T> =
 
 /**
  * The version of `logic` that is shown:
+ * - `same`: its one version;
  * - `conditions`: the first version whose condition result matches its
  *   `when`, else `otherwise`;
  * - `answers`: `missing` when the value is missing; else the version for the
@@ -87,8 +93,8 @@ export type LogicChoice<T> =
  *   versions by plural category, the version for the number's category in
  *   the text's language, else `other`; for one plural message, that message
  *   with the number (`counted`);
- * - `participant`: `participant` when the node is the participant, else
- *   `otherwise`.
+ * - `participant` (LEGACY(W3-E)): `participant` when the node is the
+ *   participant, else `otherwise`.
  */
 export const chooseVersion = <T>(
   logic: Logic<T>,
@@ -99,6 +105,8 @@ export const chooseVersion = <T>(
     content,
   });
   switch (logic.kind) {
+    case 'same':
+      return version(logic.version);
     case 'conditions':
       return version(
         logic.versions.find(({ conditionId, when }) =>

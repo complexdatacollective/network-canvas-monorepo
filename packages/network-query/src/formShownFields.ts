@@ -8,7 +8,8 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
-import { logicInputsFor, type LogicSources } from './logicInputs.ts';
+import { logicInputsFor } from './logicInputs.ts';
+import type { LogicSources } from './sources.ts';
 
 /** Marks a reading as made by `formDocumentReading`, its one constructor. */
 const READ_BY_CONSTRUCTOR = Symbol('formDocumentReading');

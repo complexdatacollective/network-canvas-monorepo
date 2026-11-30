@@ -111,7 +111,14 @@ export function StageDynamicValues({
   const sources = useMemo((): DynamicValueSources | null => {
     if (stage === undefined) return null;
     const variables = subjectVariables(codebook, stage);
-    const intrinsics: Record<IntrinsicDynamicValue, unknown> = { now };
+    const intrinsics: Record<IntrinsicDynamicValue, unknown> = {
+      now,
+      // SHIM(W1-A): the interview attributes are not supplied yet, and so
+      // show nothing.
+      protocolName: undefined,
+      interviewLanguage: undefined,
+      interviewId: undefined,
+    };
     const subject = 'subject' in stage ? stage.subject : undefined;
     return {
       intrinsics,

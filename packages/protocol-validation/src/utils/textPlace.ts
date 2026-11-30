@@ -1,4 +1,9 @@
-import { ownerOfTextPath, type TextOwnerPath } from './textOwners.ts';
+import { LABEL_DEFINITION_KEY } from '../schemas/9/dynamic-attributes.ts';
+import {
+  codebookOwnerOf,
+  ownerOfTextPath,
+  type TextOwnerPath,
+} from './textOwners.ts';
 
 type Path = readonly (string | number)[];
 
@@ -20,10 +25,12 @@ type PlaceOwner = TextOwnerPath | readonly [];
  * - `formFieldText`: the question (`prompt`) or the hint of the field at
  *   `index` of the form at `form` (`…form.fields.<index>.prompt|hint`).
  * - `dynamicAttributeWording`: the wording of a version of the dynamic
- *   attribute `id` of the owner (`<owner>.dynamicAttributes.<id>.<version>`);
- *   `version` is the path of the wording in the dynamic attribute, such as
- *   `['cases', 0, 'wording']`, `['otherwise']` or, for a number, the one
- *   plural message `['wording']` (see `dynamicAttributeVersions`).
+ *   attribute `id` of the owner (`<owner>.dynamicAttributes.<id>.<version>`),
+ *   or of a node type's Label (`codebook.node.<type>.label.<version>`, whose
+ *   `id` is `LABEL_DEFINITION_KEY`); `version` is the path of the wording in
+ *   the dynamic attribute, such as `['cases', 0, 'wording']`, `['otherwise']`
+ *   or, for a number, the one plural message `['wording']` (see
+ *   `dynamicAttributeVersions`).
  * - `text`: any other string. `owner` is undefined for a string that no
  *   owner's conditions or dynamic attributes can reach, such as an option's
  *   label.
@@ -68,6 +75,21 @@ export const textPlaceOf = (
   const within = path.slice(owner.length);
 
   const [first, id, ...version] = within;
+  // A node type's Label, a dynamic attribute of the type.
+  if (
+    first === LABEL_DEFINITION_KEY &&
+    codebookOwnerOf(owner)?.entity === 'node'
+  ) {
+    const labelVersion = within.slice(1);
+    return labelVersion.length > 0
+      ? {
+          kind: 'dynamicAttributeWording',
+          owner,
+          id: LABEL_DEFINITION_KEY,
+          version: labelVersion,
+        }
+      : { kind: 'text', owner };
+  }
   if (first === 'dynamicAttributes' && typeof id === 'string') {
     return version.length > 0
       ? { kind: 'dynamicAttributeWording', owner, id, version }

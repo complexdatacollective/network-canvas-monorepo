@@ -7,19 +7,46 @@ import {
   collectLocalizedStrings,
   type LocalizedStringHit,
 } from '../utils/collectLocalizedStrings.ts';
+import { codebookOwnerOf } from '../utils/textOwners.ts';
 import { isOwnTextOf, textPlaceOf } from '../utils/textPlace.ts';
-import { localesShowingDynamicAttribute } from './dynamicAttributeLocales.ts';
+import {
+  localesShowingCodebookDynamicAttribute,
+  localesShowingDynamicAttribute,
+} from './dynamicAttributeLocales.ts';
 import { localesPlacingFieldText } from './formFieldLocales.ts';
 import type { LocaleTag } from './localeTag.ts';
+import {
+  type MissingSelectVersion,
+  missingSelectVersions,
+} from './messageStructure.ts';
 import { resolveLocalizedString } from './resolveLocalizedString.ts';
 
-export type ProtocolLocalizationWarning = Readonly<{
-  code: 'missing-translation';
-  path: readonly (string | number)[];
-  locale: LocaleTag;
-  isDefaultLocale: boolean;
-  fallbackLocale: LocaleTag;
-}>;
+/**
+ * What a language lacks of a participant-facing string:
+ * - `missing-translation`: any translation at all, so a participant who
+ *   selected it is shown `fallbackLocale`'s;
+ * - `missing-version`: versions of logic that the default language's text
+ *   gives and this language's text, which chooses by the same value, does
+ *   not (`missingSelectVersions`). Its text is shown, without them, and
+ *   needs translating again.
+ */
+export type ProtocolLocalizationWarning =
+  | Readonly<{
+      code: 'missing-translation';
+      path: readonly (string | number)[];
+      locale: LocaleTag;
+      isDefaultLocale: boolean;
+      fallbackLocale: LocaleTag;
+    }>
+  | Readonly<{
+      code: 'missing-version';
+      path: readonly (string | number)[];
+      locale: LocaleTag;
+      isDefaultLocale: false;
+      /** The language whose text is shown: this one. */
+      fallbackLocale: LocaleTag;
+      versions: readonly MissingSelectVersion[];
+    }>;
 
 type Path = readonly (string | number)[];
 
@@ -54,6 +81,16 @@ const expectedLocalesFrom = (
       protocol.localization.locales
     );
   }
+  const codebookOwner = codebookOwnerOf(place.owner);
+  if (codebookOwner !== undefined) {
+    return localesShowingCodebookDynamicAttribute(
+      protocol,
+      { ...codebookOwner, id: place.id },
+      hits(),
+      protocol.localization,
+    );
+  }
+  // LEGACY(W3-E): a stage's own dynamic attribute, or a node type label's.
   const ownTexts = hits().filter((hit) =>
     isOwnTextOf(textPlaceOf(hit.path), place.owner),
   );
@@ -76,9 +113,12 @@ const expectedLocalesFrom = (
  * translation table shows the string as not used in any other language.
  * - A form field's question and hint: the languages whose form document
  *   places the field (`localesPlacingFieldText`).
- * - A dynamic attribute's wording: the languages in which a text of its
- *   owner (its stage, or its node label) shows it, as a participant reading
- *   each language sees the text (`localesShowingDynamicAttribute`).
+ * - A node type's Label: every language of the protocol.
+ * - A codebook entity type's other dynamic attributes: the languages in
+ *   which a text shows it, as a participant reading each language sees the
+ *   text (`localesShowingCodebookDynamicAttribute`). LEGACY(W3-E): a stage's
+ *   own, those in which a text of the stage shows it
+ *   (`localesShowingDynamicAttribute`).
  * - Every other string: all of the protocol's languages.
  */
 export const expectedLocalesOf = (
@@ -90,7 +130,9 @@ export const expectedLocalesOf = (
 /**
  * Every declared language each participant-facing string lacks, with the
  * language a participant who selected it sees instead when their browser lists
- * no other language that has the string. Missing translations never make a
+ * no other language that has the string; and every language whose logic
+ * lacks versions that the default language's logic gives
+ * (`missing-version`). Missing translations never make a
  * protocol invalid, so this is separate from `validateProtocol`. A string is
  * expected only in the languages that `expectedLocalesOf` gives: a form field
  * that a language's form does not place lacks nothing in that language.
@@ -126,13 +168,44 @@ export function analyzeProtocolLocalization(
     ) {
       return [];
     }
-    return missing.map((locale): ProtocolLocalizationWarning => ({
-      code: 'missing-translation',
-      path: hit.path,
-      locale,
-      isDefaultLocale: locale === localization.defaultLocale,
-      fallbackLocale: resolveLocalizedString(hit.value, localization, [locale])
-        .locale,
-    }));
+    const missingTranslations = missing.map(
+      (locale): ProtocolLocalizationWarning => ({
+        code: 'missing-translation',
+        path: hit.path,
+        locale,
+        isDefaultLocale: locale === localization.defaultLocale,
+        fallbackLocale: resolveLocalizedString(hit.value, localization, [
+          locale,
+        ]).locale,
+      }),
+    );
+    // Logic is only in text that shows values.
+    const source = hit.value[localization.defaultLocale];
+    const missingVersions =
+      hit.dynamicValues === undefined || source === undefined
+        ? []
+        : expected.flatMap((locale): ProtocolLocalizationWarning[] => {
+            const translation = hit.value[locale];
+            if (
+              locale === localization.defaultLocale ||
+              translation === undefined
+            ) {
+              return [];
+            }
+            const versions = missingSelectVersions(source, translation);
+            return versions.length === 0
+              ? []
+              : [
+                  {
+                    code: 'missing-version',
+                    path: hit.path,
+                    locale,
+                    isDefaultLocale: false,
+                    fallbackLocale: locale,
+                    versions,
+                  },
+                ];
+          });
+    return [...missingTranslations, ...missingVersions];
   });
 }

@@ -623,16 +623,22 @@ describe('declared text shapes', () => {
 });
 
 describe('codebook labels', () => {
-  // Participants never read a type's or an attribute's name, so neither has a
-  // label beside it.
-  it.each([[[...person, 'label']], [[...personVariable('name'), 'label']]])(
-    'refuses a label at %j',
-    (path) => {
-      expect(failurePaths(withValueAt(path, 'Full name'))).toContain(
-        pathKey(path.slice(0, -1)),
-      );
-    },
-  );
+  // Participants never read an attribute's name, so it has no label beside it.
+  it('refuses a label beside an attribute', () => {
+    const path = [...personVariable('name'), 'label'];
+    expect(failurePaths(withValueAt(path, 'Full name'))).toContain(
+      pathKey(path.slice(0, -1)),
+    );
+  });
+
+  // A node type's `label` is its Label, the dynamic attribute that names each
+  // node, not a translation of the type's name.
+  it('refuses a node type label that is not a Label', () => {
+    const path = [...person, 'label'];
+    expect(failurePaths(withValueAt(path, 'Full name'))).toContain(
+      pathKey(path),
+    );
+  });
 });
 
 describe('Network Composer scale end labels', () => {

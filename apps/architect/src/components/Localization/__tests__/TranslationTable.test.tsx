@@ -194,7 +194,6 @@ describe('TranslationTable', () => {
       'Buttons › Copied message',
       'Messages › Screen error message',
       'Messages › Error message',
-      'Messages › Unnamed label',
       'Search › Search field',
       'Search › No results message',
     ]);
@@ -453,14 +452,14 @@ describe('TranslationTable', () => {
     });
 
     await user.type(search, 'bienvenida');
-    expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 1 of 26 strings');
     expect(rowHeaders().map((header) => header.textContent)).toEqual([
       'Stage name',
     ]);
 
     await user.clear(search);
     await user.type(search, 'thanks');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
 
     await user.clear(search);
     await user.type(search, 'nothing like this');
@@ -473,11 +472,11 @@ describe('TranslationTable', () => {
     const { user } = renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
     await user.selectOptions(filterMenu(), 'Missing in any shown language');
 
     // Neither stage's name or content is translated into every language.
-    expect(shownCount()).toHaveTextContent('Showing 5 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 5 of 26 strings');
     expect(rowHeaders().map((header) => header.textContent)).toEqual([
       'Stage name',
       'Content',
@@ -500,7 +499,7 @@ describe('TranslationTable', () => {
     expect(window.location.search).toBe('?missing=any');
 
     await user.selectOptions(filterMenu(), 'All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
     expect(window.location.search).toBe('');
   });
 
@@ -509,7 +508,7 @@ describe('TranslationTable', () => {
 
     await user.selectOptions(filterMenu(), 'Missing Spanish');
 
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Welcome' }),
@@ -531,7 +530,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('Missing Spanish');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
   });
 
   it('opens on one language beside the default language when a link asks for it', () => {
@@ -590,7 +589,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
   });
 
   it('shows the column of the language whose gaps it lists', async () => {

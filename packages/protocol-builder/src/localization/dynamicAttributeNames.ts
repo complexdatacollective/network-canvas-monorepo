@@ -192,6 +192,8 @@ const versionLabelOf = (
       return intl.formatMessage(versionLabelMessages.otherAnswer);
     case 'participant':
       return intl.formatMessage(participantVersionMessages.aboutParticipant);
+    // SHIM(W1-A): a stage's dynamic attribute has no `same` version yet.
+    case 'same':
     case 'number':
     default:
       return intl.formatMessage(dynamicAttributeNameMessages.numberWording);

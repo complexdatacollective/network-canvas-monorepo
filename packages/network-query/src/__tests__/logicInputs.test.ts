@@ -8,11 +8,8 @@ import {
   type Variable,
 } from '@codaco/protocol-validation';
 
-import {
-  conditionMet,
-  logicInputsFor,
-  type LogicSources,
-} from '../logicInputs.ts';
+import { conditionMet, logicInputsFor } from '../logicInputs.ts';
+import type { LogicSources } from '../sources.ts';
 
 const AGE = '3377af3f-3c79-4a4e-9a6b-1d2c3e4f5a6b';
 const KIND = '5b2f9c1e-7d4a-4e3b-8c2d-9f0a1b2c3d4e';
@@ -128,6 +125,19 @@ describe('logicInputsFor', () => {
       ),
     ).toEqual({ missing: true });
     expect(inputs.valueOf('now')).toEqual({ missing: true });
+  });
+
+  it('reads a node’s label as the host overrides it, else as the host worked it out', () => {
+    const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
+    const read = (extra: Partial<LogicSources>) =>
+      logicInputsFor({ ...sources({}), ...extra }, 'en').valueOf(nodeLabel);
+    expect(
+      read({ labelOverrides: { node: 'You' }, labels: { node: 'Ada' } }),
+    ).toEqual({ missing: false, value: 'You' });
+    expect(read({ labels: { node: 'Ada' } })).toEqual({
+      missing: false,
+      value: 'Ada',
+    });
   });
 
   it('judges a condition by its rules, unless the caller has judged it', () => {

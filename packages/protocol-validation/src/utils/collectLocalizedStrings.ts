@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import type { MessageArguments } from '../localization/messageArguments.ts';
+import {
+  isEveryLanguageWording,
+  isInterfaceTextWording,
+} from '../schemas/9/dynamic-attributes.ts';
 import type { DynamicValueSite } from '../schemas/9/dynamic-values.ts';
 import {
   getLocalizedStringDescriptor,
@@ -226,6 +230,16 @@ const walk = (
 
   const descriptor = getLocalizedStringDescriptor(node);
   if (descriptor) {
+    // A version of a dynamic attribute may be written in a form other than
+    // a translation in each language (see `VersionWording`): once for every
+    // language, which has no words to translate, or as Network Canvas's
+    // interface text. Neither is a localized string.
+    if (
+      descriptor.dynamicValues === 'dynamicAttribute' &&
+      (isEveryLanguageWording(value) || isInterfaceTextWording(value))
+    ) {
+      return [];
+    }
     return [
       {
         path,
