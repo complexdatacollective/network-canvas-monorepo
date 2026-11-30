@@ -5,7 +5,8 @@
     - button "Person 3"
     - button "Person 4"
     - button "Person 5"
-  - button "0 unplaced Expand drawer" [disabled]
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
   - button "Hide instructions" [expanded]
   - status:
     - heading "Now mark close friends." [level=4]

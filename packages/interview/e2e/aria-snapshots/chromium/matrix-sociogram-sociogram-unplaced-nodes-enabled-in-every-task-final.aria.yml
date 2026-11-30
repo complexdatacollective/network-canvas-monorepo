@@ -1,0 +1,17 @@
+- main:
+  - application "Placement area":
+    - button "Ash"
+    - button "Cy"
+    - button "Bea"
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
+  - button "Hide instructions" [expanded]
+  - status:
+    - heading "Link people who know each other." [level=4]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

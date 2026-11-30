@@ -1,8 +1,9 @@
 - main:
   - application "Placement area":
     - button "Ash" [pressed]
-    - button "Cafe" [disabled]
-  - button "0 unplaced Expand drawer" [disabled]
+    - button "Cafe"
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
   - button "Hide instructions" [expanded]
   - status:
     - heading "Tap the people you trust." [level=4]

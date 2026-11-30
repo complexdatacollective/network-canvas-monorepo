@@ -3,7 +3,7 @@
     - button "Ash" [pressed]
     - button "Bea" [pressed]
   - button "1 unplaced Collapse drawer" [expanded]
-  - button "Cy" [disabled]
+  - button "Cy"
   - button "Hide instructions" [expanded]
   - status:
     - heading "Mark your close friends." [level=4]

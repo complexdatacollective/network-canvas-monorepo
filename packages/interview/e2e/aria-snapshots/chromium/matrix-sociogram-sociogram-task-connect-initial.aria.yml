@@ -3,7 +3,7 @@
     - button "Ash"
     - button "Bea"
   - button "1 unplaced Collapse drawer" [expanded]
-  - button "Cy" [disabled]
+  - button "Cy"
   - button "Hide instructions" [expanded]
   - status:
     - heading "Link people who know each other." [level=4]

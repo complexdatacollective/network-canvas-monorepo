@@ -3,7 +3,8 @@
     - button "Ash"
     - button "Bea"
     - button "Cafe"
-  - button "0 unplaced Expand drawer" [disabled]
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
   - button "Hide instructions" [expanded]
   - status:
     - heading "Tap someone, then who or where they go to." [level=4]

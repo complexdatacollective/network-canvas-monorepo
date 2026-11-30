@@ -1145,21 +1145,25 @@ function buildTaskStage(
   return synth;
 }
 
-/** Drags Bea to the bottom of the canvas and waits for the move to be stored. */
+/**
+ * Drags Bea lower on the canvas and waits for the move to be stored. The
+ * target stays above the drawer: the drawer is a drop target whenever
+ * positioning is allowed, so a drop on it would unplace Bea.
+ */
 async function dragBeaDown(
   page: Page,
   protocol: ScenarioContext['protocol'],
   interviewId: string,
   ids: { nameVarId: string; layoutVarId: string },
 ): Promise<void> {
-  await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.8 });
+  await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.6 });
   await expect
     .poll(async () => {
       const state = await protocol.getNetworkState(interviewId);
       const bea = asPoint(
         nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId),
       );
-      return bea ? Math.abs(bea.y - 0.8) < 0.1 : false;
+      return bea ? Math.abs(bea.y - 0.6) < 0.1 : false;
     })
     .toBe(true);
 }
