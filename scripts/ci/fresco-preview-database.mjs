@@ -25,8 +25,10 @@ const NETLIFY_API = 'https://api.netlify.com/api/v1';
 const OPERATION_POLL_MS = 2000;
 const OPERATION_TIMEOUT_MS = 5 * 60 * 1000;
 
+const PREVIEW_PREFIX = 'preview/';
+
 export function previewBranchName(gitBranch) {
-  return `preview/${gitBranch}`;
+  return `${PREVIEW_PREFIX}${gitBranch}`;
 }
 
 /**
@@ -248,7 +250,10 @@ export function createNetlify({ token, siteId, fetchImpl = fetch }) {
 export function createGitHub({ token, repository, fetchImpl = fetch }) {
   const owner = repository.split('/')[0];
   return {
-    /** Open pull requests from `head`, other than pull request `exclude`. */
+    /**
+     * Open pull requests from `head`, other than pull request `exclude`, or
+     * all of them when `exclude` is not given.
+     */
     async otherOpenPullRequests(head, exclude) {
       const query = new URLSearchParams({
         state: 'open',
@@ -305,9 +310,47 @@ function sharedWarning(name, head, others) {
   );
 }
 
+/**
+ * Teardown keeps a preview that other previews are copied from, so when the
+ * last of those is deleted, the preview it was copied from may be one whose
+ * pull request has already closed. Delete each such preview, working up the
+ * stack, until one is still needed: it is not a preview, another preview is
+ * copied from it, or its git branch is the head of an open pull request.
+ */
+async function deleteUnneededAncestors({
+  neon,
+  netlify,
+  github,
+  parentId,
+  log,
+}) {
+  let id = parentId;
+  while (id) {
+    const branches = await neon.listBranches();
+    const branch = branches.find((candidate) => candidate.id === id);
+    if (!branch || branch.default || !branch.name.startsWith(PREVIEW_PREFIX)) {
+      return;
+    }
+    if (branches.some((candidate) => candidate.parent_id === branch.id)) return;
+    const gitBranch = branch.name.slice(PREVIEW_PREFIX.length);
+    if ((await github.otherOpenPullRequests(gitBranch)).length > 0) return;
+
+    for (const key of [...DATABASE_KEYS, PREVIEW_DATABASE_KEY]) {
+      await netlify.deleteBranchValues({ key, gitBranch });
+    }
+    await neon.deleteBranch(branch.id);
+    log(
+      `Deleted ${branch.name}: no open pull request uses ${gitBranch}, and ` +
+        `no preview is copied from it now.`,
+    );
+    id = branch.parent_id;
+  }
+}
+
 export async function provision({
   neon,
   netlify,
+  github,
   head,
   base,
   otherPullRequests = [],
@@ -328,7 +371,7 @@ export async function provision({
     // A pull request retargeted onto such a base still has the database it
     // copied from its old one; left in place, its marker would keep the
     // preview building against that copy.
-    if (plan.existing) await teardown({ neon, netlify, head, log });
+    if (plan.existing) await teardown({ neon, netlify, github, head, log });
     return { action: plan.action, name: plan.name, parent: null, build: false };
   }
 
@@ -336,6 +379,14 @@ export async function provision({
   if (plan.action === 'recreate') {
     log(`Replacing ${plan.name}: its pull request now targets ${base}.`);
     await neon.deleteBranch(plan.existing.id);
+    // The old base's preview may have been kept only for this copy.
+    await deleteUnneededAncestors({
+      neon,
+      netlify,
+      github,
+      parentId: plan.existing.parent_id,
+      log,
+    });
   }
   if (plan.action !== 'keep') {
     log(`Creating ${plan.name} from ${plan.parent.name}.`);
@@ -393,6 +444,7 @@ export async function provision({
 export async function teardown({
   neon,
   netlify,
+  github,
   head,
   otherPullRequests = [],
   log,
@@ -416,12 +468,19 @@ export async function teardown({
       `::warning::Keeping ${plan.name}: ` +
         `${plan.children.map((child) => child.name).join(', ')} ` +
         `${plan.children.length === 1 ? 'is' : 'are'} copied from it. ` +
-        `Delete it in Neon once those pull requests close.`,
+        `It is deleted when the last of those previews is deleted.`,
     );
     return { deleted: false, name: plan.name };
   }
   await neon.deleteBranch(plan.branch.id);
   log(`Deleted ${plan.name}.`);
+  await deleteUnneededAncestors({
+    neon,
+    netlify,
+    github,
+    parentId: plan.branch.parent_id,
+    log,
+  });
   return { deleted: true, name: plan.name };
 }
 
@@ -450,13 +509,21 @@ export async function syncPullRequest({
   // go on backing its preview.
   if (!(await isAffected(pr.baseSha, pr.headSha))) {
     log(`#${pr.number} does not change Fresco.`);
-    await teardown({ neon, netlify, head: pr.head, otherPullRequests, log });
+    await teardown({
+      neon,
+      netlify,
+      github,
+      head: pr.head,
+      otherPullRequests,
+      log,
+    });
     return { action: 'unaffected', name: previewBranchName(pr.head) };
   }
 
   const result = await provision({
     neon,
     netlify,
+    github,
     head: pr.head,
     base: pr.base,
     otherPullRequests,
@@ -583,6 +650,7 @@ async function runCli() {
     const result = await teardown({
       neon,
       netlify,
+      github,
       head: pr.head,
       otherPullRequests: await github.otherOpenPullRequests(pr.head, pr.number),
       log: logToConsole,
