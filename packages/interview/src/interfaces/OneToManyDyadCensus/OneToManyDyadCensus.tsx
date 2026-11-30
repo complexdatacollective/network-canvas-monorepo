@@ -203,6 +203,9 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
       return (
         <ConnectedMotionNode
           {...itemProps}
+          // A connected person is announced as selected: an option cannot
+          // announce `aria-pressed`.
+          aria-selected={selected}
           nodeId={node[entityPrimaryKeyProperty]}
           type={node.type}
           size="sm"

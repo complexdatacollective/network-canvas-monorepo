@@ -344,6 +344,7 @@ describe('OneToManyDyadCensus target people', () => {
     expect(connections()).toEqual([]);
 
     // A tap connects Bob to Alice, and a second tap removes the connection.
+    // Bob is announced as selected while he is connected.
     const tap = async () => {
       const target = screen.getByRole('option', { name: 'Bob' });
       await act(async () => {
@@ -354,8 +355,16 @@ describe('OneToManyDyadCensus target people', () => {
     };
     await tap();
     expect(connections()).toEqual([{ from: 'n1', to: 'n2' }]);
+    expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await tap();
     expect(connections()).toEqual([]);
+    expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
   });
 
   it('cannot be picked up from the keyboard', async () => {
