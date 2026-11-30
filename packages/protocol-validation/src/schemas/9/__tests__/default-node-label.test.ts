@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import { testId } from '../../../__tests__/testIds.ts';
-import { logicVersions } from '../../../localization/logic.ts';
+import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import { dynamicValueNamesIn } from '../../../localization/dynamicValueMessages.ts';
 import { nodeTypeFixture } from '../../../testing/fixtures.ts';
+import validateProtocol from '../../../validation/validate-protocol.ts';
+import { findBuiltInWordingProblems } from '../built-in-wording.ts';
 import { NodeDefinitionSchema } from '../codebook/definitions.ts';
 import {
-  defaultNodeLabelParts,
+  customNodeLabelFromDefault,
+  DEFAULT_NODE_LABEL,
+  defaultNodeLabelMessage,
+  defaultNodeLabelText,
+  defaultNodeLabelValueNames,
   isDefaultNodeLabel,
+  nodeLabelDefinition,
   withDefaultNodeLabel,
 } from '../default-node-label.ts';
+import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import {
-  dynamicAttributeValueNames,
-  readDynamicAttributeLogic,
-} from '../dynamic-attributes.ts';
-import { parseDynamicValueName } from '../dynamic-value-names.ts';
+  PERSON,
+  problemsOf,
+  protocolWithDefinitions,
+} from './codebookFixtures.ts';
 
-const PERSON = {
+const PERSON_TYPE = {
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' },
@@ -23,100 +31,38 @@ const PERSON = {
 
 const OWN_CONDITION = testId('own-condition');
 const OWN_FUNCTION = testId('own-function');
+const NICKNAME = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: testVariableId('nickname'),
+});
 
-describe('the default Label', () => {
-  it('is a node type definition that the schema accepts', () => {
-    const definition = withDefaultNodeLabel(PERSON);
+/** The wording of the default Label, as the interview's catalogue words it. */
+const DEFAULT_WORDING =
+  '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}';
+const FRENCH_WORDING =
+  '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}';
+const MESSAGE_ID = 'interview.runtime.defaultNodeLabel';
+
+/** Network Canvas's catalogues, for a test: English and French. */
+const CATALOGUES = {
+  en: { [MESSAGE_ID]: DEFAULT_WORDING },
+  fr: { [MESSAGE_ID]: FRENCH_WORDING },
+};
+
+const { argumentNames } = DEFAULT_NODE_LABEL;
+
+describe('withDefaultNodeLabel', () => {
+  it('gives a node type the default Label, which stores nothing else', () => {
+    const definition = withDefaultNodeLabel(PERSON_TYPE);
+    expect(definition).toEqual({ ...PERSON_TYPE, label: 'default' });
     expect(NodeDefinitionSchema.parse(definition)).toEqual(definition);
   });
 
-  it('shows Find attribute (name), then Find attribute (label), then Network Canvas’s wording for the node’s number', () => {
-    const { label, conditions, functions } = defaultNodeLabelParts();
-    if (label.logic !== 'conditions') throw new Error('Not a conditions logic');
-    const [first, second] = label.cases.map(({ condition, when, wording }) => {
-      const rule = conditions[condition]?.rules[0];
-      const shown =
-        'everyLanguage' in wording
-          ? parseDynamicValueName(wording.everyLanguage.slice(1, -1))
-          : undefined;
-      return {
-        when,
-        rule:
-          rule?.type === 'function'
-            ? {
-                operator: rule.options.operator,
-                function: functions[rule.options.function],
-              }
-            : undefined,
-        shows: shown?.kind === 'function' ? functions[shown.id] : undefined,
-        sameFunction:
-          shown?.kind === 'function' &&
-          rule?.type === 'function' &&
-          shown.id === rule.options.function,
-      };
-    });
-    const find = (search: string) => ({
-      function: 'findAttribute',
-      about: 'node',
-      search,
-    });
-    expect(first).toEqual({
-      when: 'met',
-      rule: { operator: 'EXISTS', function: find('name') },
-      shows: find('name'),
-      sameFunction: true,
-    });
-    expect(second).toEqual({
-      when: 'met',
-      rule: { operator: 'EXISTS', function: find('label') },
-      shows: find('label'),
-      sameFunction: true,
-    });
-    expect(label.otherwise).toEqual({ interfaceText: 'nodeNumberLabel' });
-  });
-
-  it('names only its own conditions and functions', () => {
-    const { label, conditions, functions } = defaultNodeLabelParts();
-    const logic = readDynamicAttributeLogic(label);
-    expect(logic).toBeDefined();
-    const conditionIds =
-      logic?.kind === 'conditions'
-        ? logic.versions.map(({ conditionId }) => conditionId)
-        : [];
-    expect(conditionIds.toSorted()).toEqual(Object.keys(conditions).toSorted());
-    const named = dynamicAttributeValueNames(label).map(parseDynamicValueName);
-    const functionIds = new Set([
-      ...named.flatMap((name) => (name?.kind === 'function' ? [name.id] : [])),
-      ...Object.values(conditions).flatMap((condition) =>
-        condition.rules.flatMap((rule) =>
-          rule.type === 'function' ? [rule.options.function] : [],
-        ),
-      ),
-    ]);
-    expect([...functionIds].toSorted()).toEqual(
-      Object.keys(functions).toSorted(),
-    );
-    // It shows nothing else: no attribute, and no other dynamic attribute.
-    expect(
-      named.filter(
-        (name) => name?.kind !== 'function' && name?.kind !== 'condition',
-      ),
-    ).toEqual([]);
-    expect(logic === undefined ? [] : logicVersions(logic)).toHaveLength(3);
-  });
-
-  it('is newly made each time, so that changing one changes no other', () => {
-    const first = defaultNodeLabelParts();
-    const second = defaultNodeLabelParts();
-    expect(first).toEqual(second);
-    expect(first.label).not.toBe(second.label);
-    expect(first.conditions).not.toBe(second.conditions);
-  });
-
-  it('keeps a node type’s own conditions and functions, and replaces its Label', () => {
-    const definition = withDefaultNodeLabel({
-      ...PERSON,
-      label: { logic: 'same', wording: { en: 'Someone' } },
+  it('replaces a Label of the node type’s own, and keeps everything else', () => {
+    const own = {
+      ...PERSON_TYPE,
+      label: { en: `{${NICKNAME}}` },
       conditions: {
         [OWN_CONDITION]: {
           rules: [
@@ -131,121 +77,343 @@ describe('the default Label', () => {
       functions: {
         [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
       },
-    });
-    const parts = defaultNodeLabelParts();
-    expect(definition.label).toEqual(parts.label);
-    expect(Object.keys(definition.conditions).toSorted()).toEqual(
-      [OWN_CONDITION, ...Object.keys(parts.conditions)].toSorted(),
-    );
-    expect(definition.functions[OWN_FUNCTION]).toEqual({
-      function: 'nodeNumber',
-      about: 'node',
-    });
-    expect(Object.keys(definition.functions)).toHaveLength(3);
-    expect(definition.name).toBe('Person');
-    expect(NodeDefinitionSchema.safeParse(definition).success).toBe(true);
-  });
-
-  it('puts back the parts of a default Label that were edited in place', () => {
-    const base = withDefaultNodeLabel(PERSON);
-    const [nameFunction] = Object.keys(base.functions);
-    const [nameCondition] = Object.keys(base.conditions);
-    if (nameFunction === undefined || nameCondition === undefined) {
-      throw new Error('The default Label reads a function and a condition.');
-    }
-    const edited = {
-      ...base,
-      conditions: {
-        ...base.conditions,
-        [nameCondition]: {
-          about: 'node' as const,
-          rules: [
-            {
-              type: 'function' as const,
-              id: testId('edited-rule'),
-              options: {
-                function: nameFunction,
-                operator: 'NOT_EXISTS' as const,
-              },
-            },
-          ],
-        },
-      },
-      functions: {
-        ...base.functions,
-        [nameFunction]: {
-          function: 'findAttribute' as const,
-          about: 'node' as const,
-          search: 'nickname',
-        },
-      },
     };
-    expect(isDefaultNodeLabel(edited)).toBe(false);
-    const reset = withDefaultNodeLabel(edited);
-    expect(isDefaultNodeLabel(reset)).toBe(true);
-    expect(reset.functions[nameFunction]).toEqual(
-      defaultNodeLabelParts().functions[nameFunction],
-    );
+    expect(withDefaultNodeLabel(own)).toEqual({ ...own, label: 'default' });
   });
 });
 
 describe('isDefaultNodeLabel', () => {
-  it('is true of a node type with the default Label, whatever else it has', () => {
-    expect(isDefaultNodeLabel(withDefaultNodeLabel(PERSON))).toBe(true);
+  it('is true of a node type whose Label is absent or the default', () => {
+    expect(isDefaultNodeLabel(PERSON_TYPE)).toBe(true);
+    expect(isDefaultNodeLabel(withDefaultNodeLabel(PERSON_TYPE))).toBe(true);
+    expect(isDefaultNodeLabel(nodeTypeFixture())).toBe(true);
+  });
+
+  it('is false of a node type with a Label of its own', () => {
     expect(
-      isDefaultNodeLabel(
-        withDefaultNodeLabel({
-          ...PERSON,
-          functions: {
-            [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+      isDefaultNodeLabel({ ...PERSON_TYPE, label: { en: 'Someone' } }),
+    ).toBe(false);
+  });
+});
+
+describe('the fixed definitions of the default Label', () => {
+  it('bind each argument of its wording to a condition or a function about the node', () => {
+    const { conditions, functions } = DEFAULT_NODE_LABEL;
+    const comparedBy = (name: string) => {
+      const condition = Object.entries(conditions).find(
+        ([id]) =>
+          dynamicValueNameFor({ kind: 'condition', conditionId: id }) === name,
+      )?.[1];
+      const rule = condition?.rules[0];
+      return rule?.type === 'function'
+        ? {
+            about: condition?.about,
+            operator: rule.options.operator,
+            function: functions[rule.options.function],
+          }
+        : undefined;
+    };
+    const functionNamed = (name: string) =>
+      Object.entries(functions).find(
+        ([id]) => dynamicValueNameFor({ kind: 'function', id }) === name,
+      )?.[1];
+    const find = (search: string) => ({
+      function: 'findAttribute',
+      about: 'node',
+      search,
+    });
+    expect(comparedBy(argumentNames.hasName)).toEqual({
+      about: 'node',
+      operator: 'EXISTS',
+      function: find('name'),
+    });
+    expect(functionNamed(argumentNames.name)).toEqual(find('name'));
+    expect(comparedBy(argumentNames.hasLabel)).toEqual({
+      about: 'node',
+      operator: 'EXISTS',
+      function: find('label'),
+    });
+    expect(functionNamed(argumentNames.label)).toEqual(find('label'));
+    expect(functionNamed(argumentNames.number)).toEqual({
+      function: 'nodeNumber',
+      about: 'node',
+    });
+  });
+
+  it('are what the default Label reads', () => {
+    expect(defaultNodeLabelValueNames()).toEqual([
+      argumentNames.hasName,
+      argumentNames.name,
+      argumentNames.hasLabel,
+      argumentNames.label,
+      argumentNames.number,
+    ]);
+  });
+});
+
+describe('defaultNodeLabelText', () => {
+  it('renames exactly the five arguments of the default Label', () => {
+    const text = defaultNodeLabelText(DEFAULT_WORDING);
+    expect(text).toBe(
+      `{${argumentNames.hasName}, select, true {{${argumentNames.name}}} other {{${argumentNames.hasLabel}, select, true {{${argumentNames.label}}} other {Node {${argumentNames.number}}}}}}`,
+    );
+    // Any other name, and the words, are kept as they are written.
+    expect(
+      defaultNodeLabelText(`**{name}** {other} and {${NICKNAME}} {numbers}`),
+    ).toBe(`**{${argumentNames.name}}** {other} and {${NICKNAME}} {numbers}`);
+    expect(defaultNodeLabelText('Node')).toBe('Node');
+    expect(defaultNodeLabelText('{unclosed')).toBe('{unclosed');
+  });
+
+  it('names only what the default Label reads', () => {
+    expect(
+      dynamicValueNamesIn(defaultNodeLabelText(DEFAULT_WORDING)).toSorted(),
+    ).toEqual([...defaultNodeLabelValueNames()].toSorted());
+  });
+});
+
+describe('defaultNodeLabelMessage', () => {
+  const english = { defaultLocale: 'en', locales: ['en', 'fr'] };
+  const rewording = { en: 'Someone {number}' };
+
+  it('is the protocol’s rewording first', () => {
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: { messages: { defaultNodeLabel: rewording } },
+        localization: english,
+        suppliedWording: CATALOGUES,
+        locale: 'en',
+      }),
+    ).toEqual({
+      message: `Someone {${argumentNames.number}}`,
+      locale: 'en',
+    });
+  });
+
+  it('is Network Canvas’s wording in a language that the protocol does not reword', () => {
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: { messages: { defaultNodeLabel: rewording } },
+        localization: english,
+        suppliedWording: CATALOGUES,
+        locale: 'fr',
+      }),
+    ).toEqual({ message: defaultNodeLabelText(FRENCH_WORDING), locale: 'fr' });
+  });
+
+  it('is Network Canvas’s wording in the protocol’s fallback language where it has none', () => {
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: undefined,
+        localization: {
+          defaultLocale: 'sw',
+          locales: ['sw'],
+          fallbackLocale: 'fr',
+        },
+        suppliedWording: CATALOGUES,
+        locale: 'sw',
+      }),
+    ).toEqual({ message: defaultNodeLabelText(FRENCH_WORDING), locale: 'fr' });
+  });
+
+  it('is the protocol’s rewording before the fallback language', () => {
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: {
+          messages: { defaultNodeLabel: { sw: 'Mtu {number}' } },
+        },
+        localization: {
+          defaultLocale: 'sw',
+          locales: ['sw'],
+          fallbackLocale: 'fr',
+        },
+        suppliedWording: CATALOGUES,
+        locale: 'sw',
+      }),
+    ).toEqual({ message: `Mtu {${argumentNames.number}}`, locale: 'sw' });
+  });
+
+  it('is only the protocol’s rewording with no catalogues to hand, and none without one', () => {
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: { messages: { defaultNodeLabel: rewording } },
+        localization: english,
+        suppliedWording: undefined,
+        locale: 'fr',
+      }),
+    ).toEqual({ message: `Someone {${argumentNames.number}}`, locale: 'en' });
+    expect(
+      defaultNodeLabelMessage({
+        interfaceText: undefined,
+        localization: english,
+        suppliedWording: undefined,
+        locale: 'en',
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe('nodeLabelDefinition', () => {
+  it('reads an absent or default Label as the default, with its fixed definitions', () => {
+    // A node type without a Label of any kind has none of these keys.
+    for (const definition of [{}, withDefaultNodeLabel(PERSON_TYPE)]) {
+      expect(nodeLabelDefinition(definition)).toEqual({
+        kind: 'default',
+        conditions: DEFAULT_NODE_LABEL.conditions,
+        functions: DEFAULT_NODE_LABEL.functions,
+      });
+    }
+    // A copy, so that changing it changes no other.
+    expect(nodeLabelDefinition({}).conditions).not.toBe(
+      DEFAULT_NODE_LABEL.conditions,
+    );
+  });
+
+  it('reads a Label of the node type’s own with the node type’s conditions and functions', () => {
+    const functions = {
+      [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    } as const;
+    expect(
+      nodeLabelDefinition({ label: { en: 'Someone' }, functions }),
+    ).toEqual({
+      kind: 'custom',
+      text: { en: 'Someone' },
+      conditions: {},
+      functions,
+    });
+  });
+});
+
+describe('customNodeLabelFromDefault', () => {
+  it('copies the default’s wording in each language, with its fixed definitions', () => {
+    const custom = customNodeLabelFromDefault({
+      en: DEFAULT_WORDING,
+      fr: FRENCH_WORDING,
+    });
+    expect(custom).toEqual({
+      label: {
+        en: defaultNodeLabelText(DEFAULT_WORDING),
+        fr: defaultNodeLabelText(FRENCH_WORDING),
+      },
+      conditions: DEFAULT_NODE_LABEL.conditions,
+      functions: DEFAULT_NODE_LABEL.functions,
+    });
+  });
+
+  it('is a Label of the node type’s own that the protocol accepts', () => {
+    const { label, conditions, functions } = customNodeLabelFromDefault({
+      en: DEFAULT_WORDING,
+    });
+    expect(
+      problemsOf(
+        protocolWithDefinitions({ person: { label, conditions, functions } }),
+      ),
+    ).toEqual([]);
+    // Without the definitions it reads, it is refused.
+    expect(
+      problemsOf(protocolWithDefinitions({ person: { label } })).map(
+        ({ path }) => path,
+      ),
+    ).toEqual([`codebook.node.${PERSON}.label.en`]);
+  });
+});
+
+describe('the default Label in a protocol', () => {
+  const swahili = {
+    defaultLocale: 'sw',
+    locales: ['sw'],
+    fallbackLocale: 'en',
+  };
+  const protocolIn = (
+    localization: Readonly<{
+      defaultLocale: string;
+      locales: string[];
+      fallbackLocale?: string;
+    }>,
+    interfaceText?: unknown,
+  ) => ({
+    ...protocolWithDefinitions(),
+    localization,
+    ...(interfaceText === undefined ? {} : { interfaceText }),
+  });
+  const defaultLabelMissing = {
+    path: ['interfaceText', 'messages', 'defaultNodeLabel'],
+    locale: 'sw',
+  };
+
+  it('stores nothing, and needs nothing where Network Canvas words the default language', async () => {
+    const protocol = protocolWithDefinitions();
+    expect(
+      (protocol.codebook.node as Readonly<Record<string, unknown>>)[PERSON],
+    ).toMatchObject({ label: 'default' });
+    expect(protocol).not.toHaveProperty('interfaceText');
+    expect(problemsOf(protocol)).toEqual([]);
+    const result = await validateProtocol(protocol);
+    expect(result.success ? [] : result.error.issues).toEqual([]);
+  });
+
+  it('must be worded in a default language that Network Canvas does not word', () => {
+    expect(findBuiltInWordingProblems(protocolIn(swahili))).toContainEqual(
+      defaultLabelMissing,
+    );
+  });
+
+  it('is accepted reworded in that language', () => {
+    expect(
+      findBuiltInWordingProblems(
+        protocolIn(swahili, {
+          messages: {
+            defaultNodeLabel: {
+              sw: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Mtu {number}}}}}',
+            },
           },
         }),
       ),
-    ).toBe(true);
-    // Read from a protocol file, with its keys in any order.
-    expect(
-      isDefaultNodeLabel(
-        JSON.parse(JSON.stringify(withDefaultNodeLabel(PERSON))),
-      ),
-    ).toBe(true);
+    ).not.toContainEqual(defaultLabelMissing);
   });
 
-  it('is false of a node type whose Label, or what it reads, was changed', () => {
-    const base = withDefaultNodeLabel(PERSON);
-    const { label } = base;
-    if (label.logic !== 'conditions') throw new Error('Not a conditions logic');
-    const [firstFunction] = Object.keys(base.functions);
-    const [firstCondition] = Object.keys(base.conditions);
-    if (firstFunction === undefined || firstCondition === undefined) {
-      throw new Error('No parts');
-    }
-    expect(isDefaultNodeLabel(PERSON)).toBe(false);
+  it('is not needed where no node type uses it', () => {
+    const protocol = protocolIn(swahili);
+    const withLabels = (label: unknown) => ({
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: Object.fromEntries(
+          Object.entries(protocol.codebook.node).map(([id, type]) => [
+            id,
+            { ...type, label },
+          ]),
+        ),
+      },
+    });
     expect(
-      isDefaultNodeLabel({
-        ...base,
-        label: { ...label, otherwise: { en: 'Someone' } },
-      }),
-    ).toBe(false);
+      findBuiltInWordingProblems(withLabels({ sw: 'Mtu' })),
+    ).not.toContainEqual(defaultLabelMissing);
+    expect(findBuiltInWordingProblems(withLabels('default'))).toContainEqual(
+      defaultLabelMissing,
+    );
+  });
+
+  it('refuses a rewording that does not show what each version is for', () => {
     expect(
-      isDefaultNodeLabel({
-        ...base,
-        functions: {
-          ...base.functions,
-          [firstFunction]: {
-            function: 'findAttribute',
-            about: 'node',
-            search: 'nickname',
+      problemsOf(
+        protocolIn(
+          { defaultLocale: 'en', locales: ['en'] },
+          {
+            messages: {
+              defaultNodeLabel: {
+                en: '{hasName, select, true {Someone} other {Node {number}}}',
+              },
+            },
           },
-        },
-      }),
-    ).toBe(false);
-    expect(
-      isDefaultNodeLabel({
-        ...base,
-        conditions: { ...base.conditions, [firstCondition]: undefined },
-      }),
-    ).toBe(false);
-    expect(isDefaultNodeLabel(undefined)).toBe(false);
+        ),
+      ),
+    ).toEqual([
+      {
+        path: 'interfaceText.messages.defaultNodeLabel.en',
+        message: expect.stringContaining('"{name}"'),
+      },
+    ]);
   });
 });
 
@@ -253,17 +421,10 @@ describe('nodeTypeFixture', () => {
   it('is a node type with the default Label that the schema accepts, over what the test gives', () => {
     const fixture = nodeTypeFixture({ name: 'Place', icon: 'add-a-place' });
     expect(NodeDefinitionSchema.parse(fixture)).toEqual(fixture);
-    expect(fixture.name).toBe('Place');
-    expect(fixture.icon).toBe('add-a-place');
-    expect(isDefaultNodeLabel(fixture)).toBe(true);
-    expect(isDefaultNodeLabel(nodeTypeFixture())).toBe(true);
-  });
-
-  it('does not take a Label, which would be replaced by the default', () => {
-    const fixture = nodeTypeFixture({
-      // @ts-expect-error -- the fixture's Label is always the default
-      label: { logic: 'same', wording: { en: 'Someone' } },
+    expect(fixture).toMatchObject({
+      name: 'Place',
+      icon: 'add-a-place',
+      label: 'default',
     });
-    expect(isDefaultNodeLabel(fixture)).toBe(true);
   });
 });

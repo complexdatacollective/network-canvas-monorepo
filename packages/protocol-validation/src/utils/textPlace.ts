@@ -1,9 +1,4 @@
-import { LABEL_DEFINITION_KEY } from '../schemas/9/dynamic-attributes.ts';
-import {
-  codebookOwnerOf,
-  ownerOfTextPath,
-  type TextOwnerPath,
-} from './textOwners.ts';
+import { ownerOfTextPath, type TextOwnerPath } from './textOwners.ts';
 
 type Path = readonly (string | number)[];
 
@@ -17,23 +12,24 @@ type PlaceOwner = TextOwnerPath | readonly [];
 /**
  * What a translatable string is, by where it sits in a protocol. Every
  * reader that needs to know whether a string is a form's text, a form
- * field's question or hint, or a version of a dynamic attribute asks
+ * field's question or hint, or a version of a stage's dynamic attribute asks
  * `textPlaceOf` rather than reading the segments of its path.
  *
  * - `formContent`: the text of a form (`…form.content`), which places the
  *   form's fields as blocks; `form` is the path of the form.
  * - `formFieldText`: the question (`prompt`) or the hint of the field at
  *   `index` of the form at `form` (`…form.fields.<index>.prompt|hint`).
- * - `dynamicAttributeWording`: the wording of a version of the dynamic
- *   attribute `id` of the owner (`<owner>.dynamicAttributes.<id>.<version>`),
- *   or of a node type's Label (`codebook.node.<type>.label.<version>`, whose
- *   `id` is `LABEL_DEFINITION_KEY`); `version` is the path of the wording in
- *   the dynamic attribute, such as `['cases', 0, 'wording']`, `['otherwise']`
- *   or, for a number, the one plural message `['wording']` (see
- *   `dynamicAttributeVersions`).
- * - `text`: any other string. `owner` is undefined for a string that no
- *   owner's conditions or dynamic attributes can reach, such as an option's
- *   label.
+ * - LEGACY(W3-E): `dynamicAttributeWording`: the wording of a version of the
+ *   dynamic attribute `id` of a stage or of a node type's own label
+ *   (`<owner>.dynamicAttributes.<id>.<version>`); `version` is the path of
+ *   the wording in the dynamic attribute, such as `['cases', 0, 'wording']`,
+ *   `['otherwise']` or, for a number, the one plural message `['wording']`
+ *   (see `dynamicAttributeVersions`).
+ * - `text`: any other string, the text of a codebook entity type's dynamic
+ *   attribute (`<owner>.dynamicAttributes.<id>.text`) and a node type's own
+ *   Label (`codebook.node.<type>.label`) among them: those are its entity
+ *   type's own text. `owner` is undefined for a string that no owner's
+ *   conditions or dynamic attributes can reach, such as an option's label.
  */
 export type TextPlace =
   | Readonly<{ kind: 'formContent'; owner: PlaceOwner; form: Path }>
@@ -75,22 +71,14 @@ export const textPlaceOf = (
   const within = path.slice(owner.length);
 
   const [first, id, ...version] = within;
-  // A node type's Label, a dynamic attribute of the type.
+  // LEGACY(W3-E): a version of a stage's own dynamic attribute, or of one of
+  // a node type's own label. The text of a codebook entity type's dynamic
+  // attribute (`text`, which no version of a stage's is) is its own text.
   if (
-    first === LABEL_DEFINITION_KEY &&
-    codebookOwnerOf(owner)?.entity === 'node'
+    first === 'dynamicAttributes' &&
+    typeof id === 'string' &&
+    !(version.length === 1 && version[0] === 'text')
   ) {
-    const labelVersion = within.slice(1);
-    return labelVersion.length > 0
-      ? {
-          kind: 'dynamicAttributeWording',
-          owner,
-          id: LABEL_DEFINITION_KEY,
-          version: labelVersion,
-        }
-      : { kind: 'text', owner };
-  }
-  if (first === 'dynamicAttributes' && typeof id === 'string') {
     return version.length > 0
       ? { kind: 'dynamicAttributeWording', owner, id, version }
       : { kind: 'text', owner };

@@ -82,9 +82,9 @@ const NO_CODEBOOK: Codebook = {};
  * locked or still decrypting, and `unavailable` where it can never be read.
  * First letters and Initials are taken from the plaintext.
  *
- * Which version the Label shows never waits for decryption: an encrypted
- * answer is an answer. Only the answers the chosen version shows are
- * decrypted (`pending`).
+ * Which words the Label's inline logic chooses never waits for decryption:
+ * an encrypted answer is an answer. Only the answers that the chosen words
+ * show are decrypted (`pending`).
  */
 export function readNodeLabel(
   node: NcNode,

@@ -62,14 +62,11 @@ const variables: Record<string, Variable> = {
 
 /** A Label that shows only the note, which comes out blank without one. */
 const noteLabel: Label = {
-  logic: 'same',
-  wording: {
-    everyLanguage: `{${dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'node',
-      variableId: NOTE_VARIABLE,
-    })}}`,
-  },
+  en: `{${dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NOTE_VARIABLE,
+  })}}`,
 };
 
 const person = (

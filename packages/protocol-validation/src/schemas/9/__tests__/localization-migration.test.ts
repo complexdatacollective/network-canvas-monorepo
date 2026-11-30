@@ -402,9 +402,9 @@ describe('v8 to v9 localization migration', () => {
     // Schema 8 has no Language Chooser, so a schema 8 document has none of
     // its text to wrap. The migration writes none of the wording Network
     // Canvas supplies (the interview shows it), so those texts are not
-    // wrapped either. Nor does schema 8 have a node type's own label, or
+    // wrapped either. Nor does schema 8 have a node type's own Label, or
     // dynamic attributes, and the default Label that a node type is given
-    // has no translated wording.
+    // stores no wording.
     const missed = [...declarations]
       .filter(([declaration]) => !wrapped.has(declaration))
       .map(([, where]) => where)
@@ -412,7 +412,7 @@ describe('v8 to v9 localization migration', () => {
         (where) =>
           !where.includes('[type=LanguageChooser]') &&
           !where.endsWith('.dynamicLabel.text') &&
-          !where.startsWith('protocol.codebook.node{}.label.') &&
+          where !== 'protocol.codebook.node{}.label' &&
           !where.includes('.dynamicAttributes{}') &&
           !isSuppliedDeclaration(where),
       );
@@ -772,9 +772,12 @@ describe('v8 to v9 localization migration', () => {
       );
       expect(nodeTypes.length).toBeGreaterThan(0);
       for (const definition of codebookTypes(migrated)) {
-        expect(isDefaultNodeLabel(definition)).toBe(
-          nodeTypes.includes(definition),
-        );
+        if (nodeTypes.includes(definition)) {
+          expect(definition).toHaveProperty('label', 'default');
+          expect(isDefaultNodeLabel(definition)).toBe(true);
+        } else {
+          expect(definition).not.toHaveProperty('label');
+        }
       }
       for (const definition of codebookVariables(migrated)) {
         expect(definition).not.toHaveProperty('label');

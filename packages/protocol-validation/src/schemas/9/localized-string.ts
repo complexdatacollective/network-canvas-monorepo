@@ -445,6 +445,7 @@ const isLocalizedStringDescriptor = (
     value.dynamicValues === 'stageText' ||
     value.dynamicValues === 'prompt' ||
     value.dynamicValues === 'formField' ||
+    value.dynamicValues === 'codebookDefinition' ||
     value.dynamicValues === 'nodeLabel' ||
     value.dynamicValues === 'dynamicAttribute') &&
   (!('mayBeEmpty' in value) || value.mayBeEmpty === true) &&

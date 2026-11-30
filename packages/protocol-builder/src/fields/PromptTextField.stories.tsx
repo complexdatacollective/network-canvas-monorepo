@@ -31,7 +31,7 @@ function DyadCensusGuidance() {
         The participant sees two nodes side by side and answers yes or no, so
         write the question about that pair and phrase it so that yes and no are
         both sensible answers. To show the two nodes’ labels in the question,
-        choose “First node: label” and “Second node: label” from the Attribute
+        choose “First node: Label” and “Second node: Label” from the Attribute
         menu in the toolbar.
       </AlertDescription>
     </Alert>

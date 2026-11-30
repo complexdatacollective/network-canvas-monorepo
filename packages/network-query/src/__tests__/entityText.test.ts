@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type AttributeDynamicValueRole,
   type Codebook,
-  defaultNodeLabelParts,
+  DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
   type LabelledDynamicValueRole,
   type LocalizedString,
@@ -441,8 +441,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       dynamicAttributes: {
         [GREETING_ID]: {
           name: 'greeting',
-          logic: 'same',
-          wording: { en: `Dear {${attributeName(NAME, 'ego')}}` },
+          text: { en: `Dear {${attributeName(NAME, 'ego')}}` },
         },
       },
     },
@@ -453,10 +452,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         shape: { default: 'circle' },
         variables: { [NICKNAME]: { name: 'nickname', type: 'text' } },
         label: {
-          logic: 'same',
-          wording: {
-            everyLanguage: `{${functionName(INITIALS_ID)}} {${functionName(NUMBER_ID)}}`,
-          },
+          en: `{${functionName(INITIALS_ID)}} {${functionName(NUMBER_ID)}}`,
         },
         functions: {
           [INITIALS_ID]: {
@@ -480,32 +476,23 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         dynamicAttributes: {
           [PEEK_ID]: {
             name: 'peek',
-            logic: 'same',
-            wording: {
+            text: {
               en: `[{${attributeName(NAME, 'ego')}}|{${PROTOCOL_NAME}}|{${attributeName(NICKNAME, 'node')}}]`,
             },
           },
           [WHO_ID]: {
             name: 'who',
-            logic: 'conditions',
-            cases: [
-              {
-                condition: IS_PARTICIPANT,
-                when: 'met',
-                wording: { en: 'you' },
-              },
-            ],
-            otherwise: { en: 'them' },
+            text: {
+              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_PARTICIPANT })}, select, true {you} other {them}}`,
+            },
           },
           [CALLED_ID]: {
             name: 'called',
-            logic: 'same',
-            wording: { en: `called {${labelName('node')}}` },
+            text: { en: `called {${labelName('node')}}` },
           },
           [LOOP_ID]: {
             name: 'loop',
-            logic: 'same',
-            wording: {
+            text: {
               en: `again {${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: LOOP_ID })}}`,
             },
           },
@@ -519,8 +506,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         dynamicAttributes: {
           [TIE_ID]: {
             name: 'tie',
-            logic: 'same',
-            wording: { en: `for {${attributeName(SINCE, 'edge')}} years` },
+            text: { en: `for {${attributeName(SINCE, 'edge')}} years` },
           },
         },
       },
@@ -627,8 +613,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   });
 
   it('tells a stage’s function from a node type’s function with the same id', () => {
-    const fallback = defaultNodeLabelParts();
-    const [findName] = Object.entries(fallback.functions ?? {}).find(
+    const [findName] = Object.entries(DEFAULT_NODE_LABEL.functions).find(
       ([, use]) => use.function === 'findAttribute' && use.search === 'name',
     ) ?? [testId('no such function')];
     const OLD = testTypeId('type without a Label');

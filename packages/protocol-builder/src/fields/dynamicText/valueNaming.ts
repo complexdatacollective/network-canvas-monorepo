@@ -52,31 +52,19 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.dyadSourceValue',
     defaultMessage: 'First node: {attribute}',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute of the first of the two nodes a question asks about together, as a pair. attribute is the attribute’s name as the researcher wrote it, such as “nickname”. A node is one entity in the network, which may not be a person.',
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
   },
   secondNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadTargetValue',
     defaultMessage: 'Second node: {attribute}',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute of the second of the two nodes a question asks about together, as a pair. attribute is the attribute’s name as the researcher wrote it, such as “nickname”. A node is one entity in the network, which may not be a person.',
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
   },
-  nodeLabel: {
-    id: 'protocolBuilder.dynamicText.nodeLabel',
-    defaultMessage: 'Node label',
+  label: {
+    id: 'protocolBuilder.dynamicText.label',
+    defaultMessage: 'Label',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: the label the interview shows on a node, which it takes from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person.',
-  },
-  firstNodeLabel: {
-    id: 'protocolBuilder.dynamicText.firstNodeLabel',
-    defaultMessage: 'First node: label',
-    description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu, listed with the first node’s attributes such as “First node: nickname”: the label the interview shows on the first of two nodes the text is about, either the first node of a pair a question asks about together or the first of the two nodes an edge connects. The label is taken from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
-  },
-  secondNodeLabel: {
-    id: 'protocolBuilder.dynamicText.secondNodeLabel',
-    defaultMessage: 'Second node: label',
-    description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu, listed with the second node’s attributes such as “Second node: nickname”: the label the interview shows on the second of two nodes the text is about, either the second node of a pair a question asks about together or the second of the two nodes an edge connects. The label is taken from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: the Label of a node, which the interview shows on the node. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person.',
   },
   isParticipant: {
     id: 'protocolBuilder.dynamicText.isParticipant',
@@ -106,7 +94,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedDynamicAttribute',
     defaultMessage: 'Deleted dynamic attribute',
     description:
-      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage. A dynamic attribute shows a short word or phrase that its logic chooses, such as “their”, “her” or “his”.',
+      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage or from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, or one that its logic chooses, such as “their”, “her” or “his”.',
   },
   deletedOption: {
     id: 'protocolBuilder.dynamicText.deletedOption',
@@ -185,8 +173,10 @@ export type ValueNaming = Readonly<{
   valueLabel: (choice: DynamicValueChoice) => PresentationalText;
   /**
    * What any name the text uses is called: an attribute by its name wherever
-   * the codebook still has it, a deleted one as a deleted attribute, and a
-   * dynamic attribute by its values.
+   * the codebook still has it, a deleted one as a deleted attribute, a node's
+   * Label as "Label", a dynamic attribute of a codebook entity type by its
+   * name, and a stage's own dynamic attribute (LEGACY(W3-E)) by its values.
+   * A value of one of two nodes says which node it belongs to.
    */
   recordedLabel: (name: string) => PresentationalText;
   /**
@@ -356,33 +346,42 @@ export const namingFor = (
   intl: IntlShape,
   sources: NamingSources,
 ): ValueNaming => {
+  // The two nodes of a pair, and the two nodes that an edge connects, have
+  // the same kinds of value, so a value of either says which node it belongs
+  // to; any other value is named by its own name.
+  const ofEntity = (
+    role: DynamicValueRole,
+    value: PresentationalText,
+  ): PresentationalText => {
+    if (role === 'dyadSource' || role === 'edgeFrom') {
+      return intl.formatMessage(valueNamingMessages.firstNodeValue, {
+        attribute: presentationalTextValue(value),
+      });
+    }
+    if (role === 'dyadTarget' || role === 'edgeTo') {
+      return intl.formatMessage(valueNamingMessages.secondNodeValue, {
+        attribute: presentationalTextValue(value),
+      });
+    }
+    return value;
+  };
+  // The researcher's name for an attribute or a dynamic attribute, not the
+  // interface's words.
   const attributeLabel = (
     role: DynamicValueRole,
     attribute: string,
-  ): PresentationalText => {
-    // The two nodes of a pair have the same attributes, so their values say
-    // which node they belong to; any other value is named by its attribute.
-    if (role === 'dyadSource') {
-      return intl.formatMessage(valueNamingMessages.firstNodeValue, {
-        attribute,
-      });
-    }
-    if (role === 'dyadTarget') {
-      return intl.formatMessage(valueNamingMessages.secondNodeValue, {
-        attribute,
-      });
-    }
-    // The researcher's name for the attribute, not the interface's words.
-    return { text: attribute, dir: 'auto' };
-  };
-  const labelOf = (role: DynamicValueRole): string => {
-    if (role === 'dyadSource' || role === 'edgeFrom') {
-      return intl.formatMessage(valueNamingMessages.firstNodeLabel);
-    }
-    if (role === 'dyadTarget' || role === 'edgeTo') {
-      return intl.formatMessage(valueNamingMessages.secondNodeLabel);
-    }
-    return intl.formatMessage(valueNamingMessages.nodeLabel);
+  ): PresentationalText => ofEntity(role, { text: attribute, dir: 'auto' });
+  const labelOf = (role: DynamicValueRole): PresentationalText =>
+    ofEntity(role, intl.formatMessage(valueNamingMessages.label));
+  // The name of a dynamic attribute of the codebook entity type of `role`.
+  const codebookDynamicAttributeName = (
+    role: DynamicValueRole,
+    id: string,
+  ): string | undefined => {
+    const definitions = sources.context.dynamicAttributesFor?.(role);
+    return definitions !== undefined && Object.hasOwn(definitions, id)
+      ? definitions[id]?.name
+      : undefined;
   };
   const variableOfParsed = (
     parsed: ParsedDynamicValuePath | undefined,
@@ -414,7 +413,7 @@ export const namingFor = (
     return dynamicAttributePillName(
       dynamicAttributeWordings(dynamicAttribute, sources.wordingOf, (name) => {
         const parsed = parseDynamicValueName(name);
-        if (parsed?.kind === 'dynamicAttribute') {
+        if (parsed?.kind === 'dynamicAttribute' && parsed.role === undefined) {
           if (within.has(parsed.id)) return '…';
           const shown = dynamicAttributeName(parsed.id, within);
           return shown === undefined ? '' : `[${shown}]`;
@@ -443,6 +442,14 @@ export const namingFor = (
           ? intl.formatMessage(valueNamingMessages.yes)
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
+        // A codebook entity type's, by its name.
+        if (parsed.role !== undefined) {
+          const named = codebookDynamicAttributeName(parsed.role, parsed.id);
+          return named === undefined
+            ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
+            : attributeLabel(parsed.role, named);
+        }
+        // LEGACY(W3-E): a stage's own, by its versions.
         const shown = dynamicAttributeName(parsed.id);
         // The wording someone wrote, in its own direction. Every version
         // empty is a dynamic attribute that shows nothing.
@@ -538,7 +545,9 @@ export const namingFor = (
       case 'condition':
         return { ...shown, kind: 'boolean' };
       case 'dynamicAttribute':
-        return dynamicAttributeName(parsed.id) === undefined
+        return (parsed.role === undefined
+          ? dynamicAttributeName(parsed.id)
+          : codebookDynamicAttributeName(parsed.role, parsed.id)) === undefined
           ? { ...shown, kind: 'dynamic', missing: true }
           : { ...shown, kind: 'dynamic' };
       case 'attribute': {

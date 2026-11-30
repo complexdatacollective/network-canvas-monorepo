@@ -6,8 +6,6 @@ import type { Variable } from '@codaco/protocol-validation';
 import Entity from './Entity';
 import SummaryContext from './SummaryContext';
 
-// SHIM(W1-A): a node type's `label` is now its Label, a dynamic attribute,
-// which the summary does not print; no type had a `label` before.
 type NodeOrEdgeType = {
   color?: string;
   icon?: string;

@@ -90,85 +90,65 @@ const ego = (variableId: string) =>
 const dynamicOf = (id: string, role: AttributeDynamicValueRole = 'ego') =>
   dynamicValueNameFor({ kind: 'dynamicAttribute', id, role });
 
+/** The name text gives a condition. */
+const conditionOf = (conditionId: string) =>
+  dynamicValueNameFor({ kind: 'condition', conditionId });
+
 /** The participant's dynamic attributes. */
 const EGO_DEFINITIONS: CodebookDynamicAttributes =
   CodebookDynamicAttributesSchema.parse({
     [ID.pronoun]: {
       name: 'pronoun',
-      logic: 'answers',
-      value: ego(GENDER),
-      missing: { en: 'their', es: 'su' },
-      answers: [
-        { answer: optionCaseKey(WOMAN), wording: { en: 'her', es: 'su' } },
-        // No Spanish: falls back to the protocol's default language.
-        { answer: optionCaseKey(MAN), wording: { en: 'his' } },
-      ],
-      other: { en: 'their', es: 'su' },
+      text: {
+        en: `{${ego(GENDER)}, select, missing {their} ${optionCaseKey(WOMAN)} {her} ${optionCaseKey(MAN)} {his} other {their}}`,
+        es: `{${ego(GENDER)}, select, missing {su} other {su}}`,
+      },
     },
     [ID.children]: {
       name: 'children wording',
-      logic: 'number',
-      value: ego(CHILDREN),
-      missing: { en: 'your children', es: 'sus hijos' },
-      wording: {
-        en: '{count, plural, one {# child} other {# children}}',
-        es: '{count, plural, one {# hijo} other {# hijos}}',
+      text: {
+        en: `{${ego(CHILDREN)}, select, missing {your children} other {{${ego(CHILDREN)}, plural, one {# child} other {# children}}}}`,
+        es: `{${ego(CHILDREN)}, select, missing {sus hijos} other {{${ego(CHILDREN)}, plural, one {# hijo} other {# hijos}}}}`,
       },
     },
+    // No Spanish: shown in the protocol's default language.
     [ID.work]: {
       name: 'work',
-      logic: 'conditions',
-      cases: [{ condition: ADULT, when: 'met', wording: { en: 'your work' } }],
-      otherwise: { en: 'your school' },
-    },
-    // Wording that is bold or italic and shows an attribute.
-    [ID.dear]: {
-      name: 'dear',
-      logic: 'conditions',
-      cases: [
-        {
-          condition: ADULT,
-          when: 'met',
-          wording: { en: `**dear** {${ego(NAME)}}` },
-        },
-      ],
-      otherwise: { en: `*young* {${ego(NAME)}}` },
-    },
-    // Wording that shows another dynamic attribute.
-    [ID.family]: {
-      name: 'family',
-      logic: 'conditions',
-      cases: [
-        {
-          condition: ADULT,
-          when: 'met',
-          wording: { en: `{${dynamicOf(ID.pronoun)}} family` },
-        },
-      ],
-      otherwise: { en: 'the family' },
-    },
-    // Number wording whose versions show an attribute.
-    [ID.kidsOf]: {
-      name: 'kids of',
-      logic: 'number',
-      value: ego(CHILDREN),
-      missing: { en: 'no one' },
-      wording: {
-        en: `{count, plural, one {# child of **{${ego(NAME)}}**} other {# children of {${ego(NAME)}}}}`,
+      text: {
+        en: `{${conditionOf(ADULT)}, select, true {your work} other {your school}}`,
       },
     },
-    // Markup that is not closed inside the wording.
-    [ID.loose]: { name: 'loose', logic: 'same', wording: { en: '*you' } },
-    // Two dynamic attributes whose wording shows each other.
+    // Text that is bold or italic and shows an attribute.
+    [ID.dear]: {
+      name: 'dear',
+      text: {
+        en: `{${conditionOf(ADULT)}, select, true {**dear** {${ego(NAME)}}} other {*young* {${ego(NAME)}}}}`,
+      },
+    },
+    // Text that shows another dynamic attribute.
+    [ID.family]: {
+      name: 'family',
+      text: {
+        en: `{${conditionOf(ADULT)}, select, true {{${dynamicOf(ID.pronoun)}} family} other {the family}}`,
+      },
+    },
+    // A plural whose versions show an attribute.
+    [ID.kidsOf]: {
+      name: 'kids of',
+      text: {
+        en: `{${ego(CHILDREN)}, select, missing {no one} other {{${ego(CHILDREN)}, plural, one {# child of **{${ego(NAME)}}**} other {# children of {${ego(NAME)}}}}}}`,
+      },
+    },
+    // Markup that is not closed inside the text.
+    [ID.loose]: { name: 'loose', text: { en: '*you' } },
+    // Two dynamic attributes whose text shows each other.
     [ID.loopA]: {
       name: 'loop a',
-      logic: 'same',
-      wording: { en: `a {${dynamicOf(ID.loopB)}}` },
+      text: { en: `a {${dynamicOf(ID.loopB)}}` },
     },
     [ID.loopB]: {
       name: 'loop b',
-      logic: 'same',
-      wording: { en: `b {${dynamicOf(ID.loopA)}}` },
+      text: { en: `b {${dynamicOf(ID.loopA)}}` },
     },
   });
 
@@ -177,16 +157,15 @@ const PERSON_DEFINITIONS: CodebookDynamicAttributes =
   CodebookDynamicAttributesSchema.parse({
     [ID.you]: {
       name: 'you',
-      logic: 'conditions',
-      cases: [{ condition: PARTICIPANT, when: 'met', wording: { en: 'you' } }],
-      otherwise: { en: 'this person' },
+      text: {
+        en: `{${conditionOf(PARTICIPANT)}, select, true {you} other {this person}}`,
+      },
     },
-    // A version the same in every language, showing the person's own name.
+    // Text that shows the person's own name.
     [ID.nickname]: {
       name: 'nickname',
-      logic: 'same',
-      wording: {
-        everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}} ⭐`,
+      text: {
+        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}} ⭐`,
       },
     },
   });
@@ -358,18 +337,22 @@ describe('dynamic attributes in the interview', () => {
     expect(shown(message)).toBe('Ask about their family.');
   });
 
-  it('shows the wording in the language of the text, else in the default language', () => {
+  it('shows the text in the language of the text, else in the default language', () => {
     const message = {
-      en: `About {${nameOf(ID.pronoun)}} family.`,
-      es: `Sobre {${nameOf(ID.pronoun)}} familia.`,
+      en: `About {${nameOf(ID.pronoun)}} family, at {${nameOf(ID.work)}}.`,
+      es: `Sobre {${nameOf(ID.pronoun)}} familia, en {${nameOf(ID.work)}}.`,
     };
+    // Each language's text has its own logic: Spanish says "su" whatever
+    // the answer.
     expect(
-      shown(message, { attributes: { [GENDER]: ['woman'] }, locale: 'es' }),
-    ).toBe('Sobre su familia.');
-    // The man's version has no Spanish wording.
+      shown(message, {
+        attributes: { [GENDER]: ['man'], [AGE]: 40 },
+        locale: 'es',
+      }),
+    ).toBe('Sobre su familia, en your work.');
     expect(
-      shown(message, { attributes: { [GENDER]: ['man'] }, locale: 'es' }),
-    ).toBe('Sobre his familia.');
+      shown(message, { attributes: { [GENDER]: ['man'], [AGE]: 40 } }),
+    ).toBe('About his family, at your work.');
   });
 
   it('formats a number’s wording with the number, in the text’s language', () => {

@@ -442,14 +442,11 @@ describe('NetworkComposer inspector — node', () => {
           ...personType,
           // A Label of the type's own, which shows the full name.
           label: {
-            logic: 'same',
-            wording: {
-              everyLanguage: `{${dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'node',
-                variableId: NODE_NAME_VAR,
-              })}}`,
-            },
+            en: `{${dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: NODE_NAME_VAR,
+            })}}`,
           },
         },
       },

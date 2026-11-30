@@ -66,6 +66,12 @@ const messages = defineMessages({
     description:
       'Names the Label field of the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table.',
   },
+  nodeTypeLabel: {
+    id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
+    defaultMessage: 'Label',
+    description:
+      'Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what the interview shows on every node of the type, such as the person’s name.',
+  },
   promptPosition: {
     id: 'protocolBuilder.localizedTextNames.promptPosition',
     defaultMessage: 'Prompt {position, number}',
@@ -757,6 +763,29 @@ const optionLabel: Label = ({ intl, place, at }) => {
 
 const VARIABLE: Step = [2, variableName];
 
+/**
+ * Names a dynamic attribute of a codebook entity type by its name, or as a
+ * dynamic attribute where it has none.
+ */
+const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
+  const named = textAt(place, [...at, 'name']);
+  return named === undefined || named.trim() === ''
+    ? intl.formatMessage(dynamicAttributeNameMessages.dynamicAttribute)
+    : named;
+};
+
+/**
+ * The text of each dynamic attribute of a codebook entity type: one
+ * translatable string, named by the dynamic attribute's name.
+ */
+const CODEBOOK_DYNAMIC_ATTRIBUTE_RULES: readonly Rule[] = [
+  rule(
+    'dynamicAttributes.*.text',
+    [1, words(attributeGroupMessages.dynamic)],
+    [2, codebookDynamicAttributeName],
+  ),
+];
+
 const VARIABLE_RULES: readonly Rule[] = [
   rule('variables.*.options.#.label', VARIABLE, [5, optionLabel]),
   rule('variables.*.parameters.minLabel', VARIABLE, [
@@ -769,26 +798,31 @@ const VARIABLE_RULES: readonly Rule[] = [
   ]),
 ];
 
-const ENTITY_RULES: Readonly<Record<'node' | 'edge', readonly Rule[]>> = {
-  node: [
-    ...VARIABLE_RULES,
-    // A node type's own label, as the node type editor shows it: its
-    // section, then the one text field in it.
-    rule(
-      'dynamicLabel.text',
-      [1, words(messages.dynamicLabelSection)],
-      [2, words(messages.dynamicLabelText)],
-    ),
-    ...dynamicAttributeRules(
-      ['dynamicLabel', 'dynamicAttributes'],
-      [
+const ENTITY_RULES: Readonly<Record<'node' | 'edge' | 'ego', readonly Rule[]>> =
+  {
+    node: [
+      ...VARIABLE_RULES,
+      ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
+      // A node type's own Label: one translatable string.
+      rule('label', [1, words(messages.nodeTypeLabel)]),
+      // A node type's own label, as the node type editor shows it: its
+      // section, then the one text field in it.
+      rule(
+        'dynamicLabel.text',
         [1, words(messages.dynamicLabelSection)],
-        [2, words(attributeGroupMessages.dynamic)],
-      ],
-    ),
-  ],
-  edge: VARIABLE_RULES,
-};
+        [2, words(messages.dynamicLabelText)],
+      ),
+      ...dynamicAttributeRules(
+        ['dynamicLabel', 'dynamicAttributes'],
+        [
+          [1, words(messages.dynamicLabelSection)],
+          [2, words(attributeGroupMessages.dynamic)],
+        ],
+      ),
+    ],
+    edge: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+    ego: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+  };
 
 type Located = Readonly<{
   place: unknown;
@@ -834,7 +868,7 @@ const locate = (protocol: CurrentProtocol, path: Path): Located | undefined => {
   if (scope === 'ego') {
     const ego = protocol.codebook.ego;
     if (!ego) return undefined;
-    return { place: ego, rules: VARIABLE_RULES, rest: inScope };
+    return { place: ego, rules: ENTITY_RULES.ego, rest: inScope };
   }
   if (scope !== 'node' && scope !== 'edge') return undefined;
   const [type, ...rest] = inScope;

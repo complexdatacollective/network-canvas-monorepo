@@ -207,7 +207,11 @@ describe('runExport via the export worker', () => {
     seedDb();
     const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
     const interfaceText = {
-      messages: { nodeNumberLabel: { fr: 'Personne {number}' } },
+      messages: {
+        defaultNodeLabel: {
+          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+        },
+      },
     };
     getProtocolsByHashes.mockResolvedValue([
       currentProtocolRow({ localization, interfaceText }),

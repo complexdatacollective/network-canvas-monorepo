@@ -158,13 +158,17 @@ const ShapeSchema = z.strictObject({
 });
 
 /**
- * What an entity type's dynamic attributes read besides its attributes, by
- * id: the conditions their logic chooses a version by (see `conditions.ts`)
- * and the uses of functions they show or compare (see `functions.ts`). Each
- * is about the entity itself, named by its role (`node`, `edge`, `ego`).
+ * An entity type's dynamic attributes, and what their text (and a node
+ * type's own Label) reads besides its attributes, by id: the conditions that
+ * its inline logic chooses a version by (see `conditions.ts`) and the uses
+ * of functions that it shows or compares (see `functions.ts`). Each is about
+ * the entity itself, named by its role (`node`, `edge`, `ego`).
  */
 const entityDefinitions = {
-  /** The entity type's dynamic attributes other than a Label, by id. */
+  /**
+   * The entity type's dynamic attributes other than a Label, by id: each a
+   * name and one line of text (see `dynamic-attributes.ts`).
+   */
   dynamicAttributes: CodebookDynamicAttributesSchema.optional(),
   conditions: ConditionsSchema.optional(),
   functions: FunctionsSchema.optional(),
@@ -179,8 +183,11 @@ const NodeDefinitionSchema = z.strictObject({
   shape: ShapeSchema,
   /**
    * The Label: the dynamic attribute that labels each node of this type,
-   * wherever the interview shows it. Written when the type is created
-   * (`withDefaultNodeLabel`), and never removed. W3-E makes it required.
+   * wherever the interview shows it. `'default'` for Network Canvas's
+   * default Label, which the type does not store (see
+   * `default-node-label.ts`), or the researcher's own text. Written when the
+   * type is created (`withDefaultNodeLabel`), and never removed. Absent is
+   * read as `'default'`; W3-D makes it required.
    */
   label: LabelSchema.optional(),
   ...entityDefinitions,

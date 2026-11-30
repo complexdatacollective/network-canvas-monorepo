@@ -3,9 +3,9 @@ import { isRecord } from '@codaco/shared-consts';
 /**
  * Where a codebook entity type sits in a protocol: a node type
  * (`['codebook', 'node', type]`), an edge type (`['codebook', 'edge', type]`)
- * or the participant (`['codebook', 'ego']`). Its definitions (a node type's
- * Label, its dynamic attributes) read the conditions and functions that it
- * declares beside them.
+ * or the participant (`['codebook', 'ego']`). The text of its definitions (a
+ * node type's own Label, its dynamic attributes) reads the conditions and
+ * functions that it declares beside them.
  */
 export type CodebookOwnerPath =
   | readonly ['codebook', 'node' | 'edge', string]
@@ -13,8 +13,8 @@ export type CodebookOwnerPath =
 
 /**
  * Where an owner of text sits in a protocol: a stage (`['stages', 2]`), or a
- * codebook entity type (`CodebookOwnerPath`), whose text is the wording of
- * its Label and dynamic attributes. An owner declares the conditions and
+ * codebook entity type (`CodebookOwnerPath`), whose text is the text of
+ * its own Label and of its dynamic attributes. An owner declares the conditions and
  * functions that its text uses, beside that text.
  *
  * LEGACY(W3-E): a node type's own label

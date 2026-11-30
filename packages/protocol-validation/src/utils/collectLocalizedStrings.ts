@@ -1,10 +1,6 @@
 import { z } from 'zod';
 
 import type { MessageArguments } from '../localization/messageArguments.ts';
-import {
-  isEveryLanguageWording,
-  isInterfaceTextWording,
-} from '../schemas/9/dynamic-attributes.ts';
 import type { DynamicValueSite } from '../schemas/9/dynamic-values.ts';
 import {
   getLocalizedStringDescriptor,
@@ -230,16 +226,6 @@ const walk = (
 
   const descriptor = getLocalizedStringDescriptor(node);
   if (descriptor) {
-    // A version of a dynamic attribute may be written in a form other than
-    // a translation in each language (see `VersionWording`): once for every
-    // language, which has no words to translate, or as Network Canvas's
-    // interface text. Neither is a localized string.
-    if (
-      descriptor.dynamicValues === 'dynamicAttribute' &&
-      (isEveryLanguageWording(value) || isInterfaceTextWording(value))
-    ) {
-      return [];
-    }
     return [
       {
         path,
@@ -296,6 +282,16 @@ const walk = (
   }
 
   if (node instanceof z.ZodUnion) {
+    // A value that a branch of literals accepts is that branch, and holds
+    // no text: a node type's Label that is `'default'`.
+    if (
+      !isRecord(value) &&
+      node.options.some((option) =>
+        isZodType(option) ? literalValuesOf(option)?.includes(value) : false,
+      )
+    ) {
+      return [];
+    }
     const options = isRecord(value)
       ? candidateOptions(node, value)
       : node.options.filter(isZodType);

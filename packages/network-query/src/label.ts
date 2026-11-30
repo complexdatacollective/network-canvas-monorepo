@@ -2,19 +2,14 @@ import {
   type Codebook,
   codebookDefinitionsOf,
   type Conditions,
-  defaultNodeLabelParts,
-  type DynamicAttributeOwner,
-  dynamicAttributesShownBy,
-  dynamicAttributeWordingNames,
+  defaultNodeLabelValueNames,
   dynamicValueNameFor,
   functionInputName,
   type Functions,
-  isInterfaceTextWording,
-  LABEL_DEFINITION_KEY,
+  type Label,
   type LocaleTag,
-  logicVersions,
+  nodeLabelDefinition,
   parseDynamicValueName,
-  readDynamicAttributeLogic,
   valueNamesReadThrough,
   type Variable,
 } from '@codaco/protocol-validation';
@@ -38,11 +33,11 @@ import type { AttributeReading } from './sources.ts';
 
 /** What of a node type its Label is read from. */
 type LabelOwner = Readonly<{
-  label?: unknown;
-  conditions?: Conditions;
-  functions?: Functions;
+  label?: Label | undefined;
+  conditions?: Conditions | undefined;
+  functions?: Functions | undefined;
   dynamicAttributes?: unknown;
-  variables?: Readonly<Record<string, Variable>>;
+  variables?: Readonly<Record<string, Variable>> | undefined;
 }>;
 
 /**
@@ -71,10 +66,11 @@ export type NodeLabelReading = Readonly<{
 const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 /**
- * The node's Label: the version of its type's Label (`codebook.node[type]
- * .label`) that the node chooses, in `locale`. A node type without a Label
- * (only schema 8 input, as an exporter reads it) is labelled by the default
- * Label. The Label is one line of plain text, its spaces closed up; one that
+ * The node's Label, in `locale`: its type's Label (`codebook.node[type]
+ * .label`, read by `nodeLabelDefinition`), which is the type's own text or
+ * the default Label (`formatters.defaultNodeLabel`); a type without a Label
+ * has the default. Its inline logic is resolved on the node, as any text's
+ * is. The Label is one line of plain text, its spaces closed up; one that
  * comes out blank shows nothing, so `text` is empty.
  *
  * `network` gives Node number and Number of nodes, `connectivity` the edges
@@ -141,39 +137,33 @@ export const evaluateNodeLabel = ({
 };
 
 /**
- * A node type's Label and what it reads: its own, or the default Label with
- * the conditions and functions it reads where the type has none.
+ * What a node type's Label reads (`nodeLabelDefinition`): the value names
+ * that its text reads in any language, directly, through the dynamic
+ * attributes it shows and through the parameters of the functions it shows
+ * (`valueNamesReadThrough`), and the conditions and functions that those
+ * names are read with. The default Label reads only its fixed definitions
+ * (`defaultNodeLabelValueNames`).
  */
-const labelOwnerOf = (definition: LabelOwner): LabelOwner => {
-  if (definition.label !== undefined) return definition;
-  const parts = defaultNodeLabelParts();
-  return {
-    ...definition,
-    label: parts.label,
-    conditions: { ...definition.conditions, ...parts.conditions },
-    functions: { ...definition.functions, ...parts.functions },
-  };
-};
-
-/** The keys of the definitions that reading a Label reads: itself and those it shows. */
-const definitionsRead = (
-  owner: LabelOwner,
-  dynamicOwner: DynamicAttributeOwner,
+const labelReads = (
+  definition: LabelOwner,
 ): Readonly<{
-  definitions: Readonly<Record<string, unknown>>;
-  keys: readonly string[];
+  names: readonly string[];
+  conditions: Conditions;
+  functions: Functions;
 }> => {
-  const definitions = codebookDefinitionsOf(owner);
+  const label = nodeLabelDefinition(definition);
+  const { conditions, functions } = label;
   return {
-    definitions,
-    keys: [
-      LABEL_DEFINITION_KEY,
-      ...dynamicAttributesShownBy(
-        LABEL_DEFINITION_KEY,
-        definitions,
-        dynamicOwner,
-      ),
-    ],
+    names:
+      label.kind === 'default'
+        ? defaultNodeLabelValueNames()
+        : valueNamesReadThrough(
+            [NODE_LABEL],
+            codebookDefinitionsOf(definition),
+            { self: 'node', functions },
+          ),
+    conditions,
+    functions,
   };
 };
 
@@ -215,8 +205,8 @@ export type LabelPlan = Readonly<{
   /** Whether a condition it reads asks about edges. */
   readsEdges: boolean;
   /**
-   * Whether it reads a node's position among the nodes of its type: through
-   * Node number, or Network Canvas's wording "Node {number}".
+   * Whether it reads a node's position among the nodes of its type, through
+   * Node number (as the default Label does).
    */
   readsNodeOrder: boolean;
   /** Whether it reads how many nodes of a type there are. */
@@ -236,13 +226,7 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
   const known = plans.get(definition);
   if (known !== undefined) return known;
 
-  const owner = labelOwnerOf(definition);
-  const functions = owner.functions ?? {};
-  const conditions = owner.conditions ?? {};
-  const dynamicOwner: DynamicAttributeOwner = { self: 'node', functions };
-  const { definitions, keys } = definitionsRead(owner, dynamicOwner);
-  const names = valueNamesReadThrough([NODE_LABEL], definitions, dynamicOwner);
-
+  const { names, conditions, functions } = labelReads(definition);
   const conditionIds: string[] = [];
   const shownFunctionIds: string[] = [];
   for (const name of names) {
@@ -264,15 +248,7 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
     [...shownFunctionIds, ...ruleFunctionIds],
     functions,
   );
-  let readsNodeOrder = keys.some((key) => {
-    const logic = readDynamicAttributeLogic(definitions[key]);
-    return (
-      logic !== undefined &&
-      logicVersions(logic).some(({ content }) =>
-        isInterfaceTextWording(content),
-      )
-    );
-  });
+  let readsNodeOrder = false;
   let readsCounts = false;
   for (const id of functionIds) {
     const reads = functionReads(id, functions);
@@ -294,32 +270,20 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
 
 /**
  * The attributes, among `variables` (the node type's), whose answers
- * `definition`'s Label may show: those its versions show, directly, through
- * the dynamic attributes and functions they show, and through the functions
- * whose results those take; for Find attribute, every text attribute it may
- * find (`findAttributeCandidates`). For the default Label, the text
- * attributes that Find attribute (name) and Find attribute (label) can
- * return. Each once, in order.
+ * `definition`'s Label may show: those its text names in any language,
+ * directly, through the dynamic attributes and functions it shows, and
+ * through the functions whose results those take; for Find attribute, every
+ * text attribute it may find (`findAttributeCandidates`). For the default
+ * Label, the text attributes that Find attribute (name) and Find attribute
+ * (label) can return. Each once, in order.
  */
 export const attributesLabelMayShow = (
   definition: LabelOwner,
   variables: Readonly<Record<string, Variable>>,
 ): readonly string[] => {
-  const owner = labelOwnerOf(definition);
-  const functions = owner.functions ?? {};
-  const { definitions, keys } = definitionsRead(owner, {
-    self: 'node',
-    functions,
-  });
+  const { names, functions } = labelReads(definition);
   const shown = new Set<string>();
-  const seen = new Set<string>();
-  const pending = keys.flatMap((key) =>
-    dynamicAttributeWordingNames(definitions[key]),
-  );
-  while (pending.length > 0) {
-    const name = pending.shift();
-    if (name === undefined || seen.has(name)) continue;
-    seen.add(name);
+  for (const name of names) {
     const parsed = parseDynamicValueName(name);
     if (parsed?.kind === 'attribute' && parsed.role === 'node') {
       if (Object.hasOwn(variables, parsed.variableId)) {
@@ -329,16 +293,10 @@ export const attributesLabelMayShow = (
     }
     if (parsed?.kind !== 'function') continue;
     const use = readOwnProperty(functions, parsed.id);
-    if (use === undefined) continue;
-    if (use.function === 'findAttribute') {
-      if (use.about !== 'node') continue;
-      for (const id of findAttributeCandidates(use.search, variables)) {
-        shown.add(id);
-      }
-      continue;
+    if (use?.function !== 'findAttribute' || use.about !== 'node') continue;
+    for (const id of findAttributeCandidates(use.search, variables)) {
+      shown.add(id);
     }
-    const input = functionInputName(use);
-    if (input !== undefined) pending.push(input);
   }
   return [...shown];
 };

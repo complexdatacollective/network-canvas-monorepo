@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  defaultNodeLabelParts,
-  isDefaultNodeLabel,
-} from '@codaco/protocol-validation';
+import { DEFAULT_LABEL, DEFAULT_NODE_LABEL } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
@@ -643,29 +640,34 @@ describe('the Label of a new node type', () => {
     shape: { default: 'circle' },
   };
 
-  it('gives a new node type the default Label when the draft has none', () => {
+  it('gives a new node type the default Label, and nothing beside it, when the draft has none', () => {
     const document = documentForNewEntity({ subject: NODE, draft });
 
-    expect(isDefaultNodeLabel(document)).toBe(true);
+    expect(document.label).toBe(DEFAULT_LABEL);
+    expect(document).not.toHaveProperty('conditions');
+    expect(document).not.toHaveProperty('functions');
   });
 
-  it('keeps the conditions and functions the draft already has beside the Label’s', () => {
-    const [condition] = Object.values(defaultNodeLabelParts().conditions);
+  it('keeps the conditions and functions the draft already has', () => {
     const own = testId('own condition');
+    const [condition] = Object.values(DEFAULT_NODE_LABEL.conditions);
+    const [use] = Object.values(DEFAULT_NODE_LABEL.functions);
     const document = documentForNewEntity({
       subject: NODE,
-      draft: { ...draft, conditions: { [own]: condition } },
+      draft: {
+        ...draft,
+        conditions: { [own]: condition },
+        functions: { [own]: use },
+      },
     });
 
-    expect(isDefaultNodeLabel(document)).toBe(true);
-    expect(document.conditions).toMatchObject({ [own]: condition });
+    expect(document.label).toBe(DEFAULT_LABEL);
+    expect(document.conditions).toEqual({ [own]: condition });
+    expect(document.functions).toEqual({ [own]: use });
   });
 
   it('keeps a Label the draft brings', () => {
-    const label = {
-      logic: 'same',
-      wording: { everyLanguage: '{node_dynamic_x}' },
-    };
+    const label = { en: '**Someone**' };
     const document = documentForNewEntity({
       subject: NODE,
       draft: { ...draft, label },
@@ -682,13 +684,40 @@ describe('the Label of a new node type', () => {
   });
 
   it('opens the editor for a new node type with the default Label', () => {
-    expect(isDefaultNodeLabel(newEntityDraft('node', 0))).toBe(true);
+    expect(newEntityDraft('node', 0).label).toBe(DEFAULT_LABEL);
+    expect(newEntityDraft('node', 0)).not.toHaveProperty('conditions');
+    expect(newEntityDraft('node', 0)).not.toHaveProperty('functions');
     expect(newEntityDraft('edge', 0)).not.toHaveProperty('label');
   });
+});
 
-  it('is the same Label for every new node type', () => {
-    expect(documentForNewEntity({ subject: NODE, draft }).label).toEqual(
-      defaultNodeLabelParts().label,
-    );
+describe('a node type save', () => {
+  it('keeps the Label, dynamic attributes, conditions and functions exactly as they are', () => {
+    const own = testId('own');
+    const [condition] = Object.values(DEFAULT_NODE_LABEL.conditions);
+    const [use] = Object.values(DEFAULT_NODE_LABEL.functions);
+    const kept = {
+      label: { en: '*Someone*' },
+      dynamicAttributes: {
+        [testId('nickname')]: { name: 'Nickname', text: { en: 'Pal' } },
+      },
+      conditions: { [own]: condition },
+      functions: { [own]: use },
+    };
+    const authoritativeDocument = { ...sectionOf({}), ...kept };
+
+    for (const draft of [{ name: 'Contact' }, { ...kept, name: 'Contact' }]) {
+      const document = documentWithEntityProperties({
+        subject: NODE,
+        authoritativeDocument,
+        draft,
+      });
+
+      expect(document.name).toBe('Contact');
+      expect(document.label).toEqual(kept.label);
+      expect(document.dynamicAttributes).toEqual(kept.dynamicAttributes);
+      expect(document.conditions).toEqual(kept.conditions);
+      expect(document.functions).toEqual(kept.functions);
+    }
   });
 });

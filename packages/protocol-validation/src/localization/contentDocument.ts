@@ -642,9 +642,6 @@ const version = (key: string, nodes: ContentNodes): MessageVersion => ({
  */
 const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
   switch (logic.kind) {
-    // No switch reads as `same`; written, it is its one version.
-    case 'same':
-      return documentNodes(logic.version);
     case 'conditions': {
       const [first, ...rest] = logic.versions;
       if (first === undefined) return documentNodes(logic.otherwise);

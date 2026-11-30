@@ -151,6 +151,52 @@ describe('TranslationTable', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('lists a node type’s custom Label and each dynamic attribute as one row of text each', () => {
+    const NICKNAME = testTypeId('nickname');
+    const protocol = structuredClone(trilingual);
+    const person = protocol.codebook.node?.[PERSON];
+    if (person === undefined) throw new Error('expected the person type');
+    person.label = { en: '*Someone*', es: '*Alguien*' };
+    person.dynamicAttributes = {
+      [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
+    };
+    renderTable(protocol);
+
+    const headers = rowHeaders().map((header) => header.textContent);
+    expect(headers).toContain('Label');
+    expect(headers).toContain('Dynamic attributes › Nickname');
+    // One row each: neither has versions of its own.
+    expect(headers.filter((header) => header === 'Label')).toHaveLength(1);
+    expect(
+      headers.filter((header) => header?.startsWith('Dynamic attributes')),
+    ).toHaveLength(1);
+  });
+
+  it('names the placeholders and versions of the default label of a node by the functions that it uses', () => {
+    renderTable();
+
+    const row = rowHeaders()
+      .find((header) => header.textContent === 'Messages › Default node label')
+      ?.closest('tr');
+    if (!row) throw new Error('expected the default node label row');
+    const english = within(row).getAllByRole('cell')[0];
+    if (!english) throw new Error('expected the English cell');
+    for (const placeholder of [
+      'Find attribute (name)',
+      'Find attribute (label)',
+      'Node number',
+      'When it has an answer',
+      'When it has no answer',
+    ]) {
+      expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
+        0,
+      );
+    }
+    // Not the names that validation messages give the same arguments.
+    expect(within(row).queryByText('Question label')).toBeNull();
+    expect(within(row).queryByText(/other question/)).toBeNull();
+  });
+
   it('lists a row per text under its stage, and a column per language in alphabetical order', () => {
     renderTable();
 
@@ -194,6 +240,7 @@ describe('TranslationTable', () => {
       'Buttons › Copied message',
       'Messages › Screen error message',
       'Messages › Error message',
+      'Messages › Default node label',
       'Search › Search field',
       'Search › No results message',
     ]);
@@ -452,14 +499,14 @@ describe('TranslationTable', () => {
     });
 
     await user.type(search, 'bienvenida');
-    expect(shownCount()).toHaveTextContent('Showing 1 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
     expect(rowHeaders().map((header) => header.textContent)).toEqual([
       'Stage name',
     ]);
 
     await user.clear(search);
     await user.type(search, 'thanks');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
 
     await user.clear(search);
     await user.type(search, 'nothing like this');
@@ -472,17 +519,20 @@ describe('TranslationTable', () => {
     const { user } = renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
     await user.selectOptions(filterMenu(), 'Missing in any shown language');
 
     // Neither stage's name or content is translated into every language.
-    expect(shownCount()).toHaveTextContent('Showing 5 of 26 strings');
+    // Network Canvas supplies the default label of a node only in English
+    // until its wording is translated, so it is missing in Spanish too.
+    expect(shownCount()).toHaveTextContent('Showing 6 of 27 strings');
     expect(rowHeaders().map((header) => header.textContent)).toEqual([
       'Stage name',
       'Content',
       'Stage name',
       'Content',
       'closeness › Option 1 label',
+      'Messages › Default node label',
     ]);
     const thanks = screen
       .getByRole('link', { name: 'Thanks' })
@@ -499,7 +549,7 @@ describe('TranslationTable', () => {
     expect(window.location.search).toBe('?missing=any');
 
     await user.selectOptions(filterMenu(), 'All translations');
-    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
     expect(window.location.search).toBe('');
   });
 
@@ -508,7 +558,10 @@ describe('TranslationTable', () => {
 
     await user.selectOptions(filterMenu(), 'Missing Spanish');
 
-    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
+    // The two of the second stage, and the default label of a node, which
+    // Network Canvas supplies only in English until its wording is
+    // translated.
+    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Welcome' }),
@@ -530,7 +583,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('Missing Spanish');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
   });
 
   it('opens on one language beside the default language when a link asks for it', () => {
@@ -589,7 +642,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 26 of 26 strings');
+    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
   });
 
   it('shows the column of the language whose gaps it lists', async () => {

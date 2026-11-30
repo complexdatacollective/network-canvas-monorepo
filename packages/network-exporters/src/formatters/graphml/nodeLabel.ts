@@ -6,14 +6,12 @@ import {
   type ValueFormat,
 } from '@codaco/network-query';
 import {
-  dynamicMessageParts,
+  defaultNodeLabelMessage,
   inlineMarkdownText,
   type LocaleTag,
   type LocalizationDeclaration,
   type LocalizedString,
   resolveLocalizedString,
-  suppliedWordingFrom,
-  type SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -108,84 +106,6 @@ const translationOf = (
   return first === undefined ? undefined : { text: first[1], locale: first[0] };
 };
 
-const wordingSources = new WeakMap<
-  SuppliedWordingCatalogues,
-  ReturnType<typeof suppliedWordingFrom>
->();
-
-const wordingFrom = (catalogues: SuppliedWordingCatalogues) => {
-  let source = wordingSources.get(catalogues);
-  if (source === undefined) {
-    source = suppliedWordingFrom(catalogues);
-    wordingSources.set(catalogues, source);
-  }
-  return source;
-};
-
-/**
- * The message the protocol shows for a node's number ("Node {number}") in
- * `locale`: its own rewording, else Network Canvas's wording, falling back
- * as the interview's own text does. Undefined where there is neither.
- */
-const nodeNumberMessage = (
-  protocol: LabelledProtocol,
-  localization: LocalizationDeclaration,
-  locale: LocaleTag,
-): Readonly<{ text: string; locale: LocaleTag }> | undefined => {
-  const catalogues = protocol.suppliedWording;
-  const shown =
-    catalogues === undefined
-      ? protocol.interfaceText?.messages?.nodeNumberLabel
-      : wordingFrom(catalogues).interfaceTextShown(
-          protocol.interfaceText,
-          'messages',
-          'nodeNumberLabel',
-          localization,
-        );
-  const translated =
-    shown === undefined
-      ? undefined
-      : translationOf(shown, localization, locale);
-  if (translated !== undefined) return translated;
-  const { fallbackLocale } = localization;
-  if (catalogues === undefined || fallbackLocale === undefined) {
-    return undefined;
-  }
-  const supplied = wordingFrom(catalogues).interfaceTextShown(
-    undefined,
-    'messages',
-    'nodeNumberLabel',
-    { defaultLocale: fallbackLocale, locales: [fallbackLocale] },
-  )?.[fallbackLocale];
-  return supplied === undefined
-    ? undefined
-    : { text: supplied, locale: fallbackLocale };
-};
-
-/**
- * `message` with its argument `number` filled in, as plain text: its words
- * without bold, italics or any other markup.
- */
-const writeNodeNumber = (
-  message: Readonly<{ text: string; locale: LocaleTag }>,
-  number: number,
-  format: ValueFormat,
-): string =>
-  inlineMarkdownText(
-    dynamicMessageParts(message.text, message.locale, (name) =>
-      name === 'number' ? { missing: false, count: number } : { missing: true },
-    ).map((part) =>
-      typeof part === 'string'
-        ? part
-        : {
-            value:
-              part.argument === 'number' ? format.formatNumber(number) : '',
-          },
-    ),
-  )
-    .map((part) => (typeof part === 'string' ? part : part.value))
-    .join('');
-
 /**
  * How values in a node's Label are written in `locale`, the protocol's
  * default language: as the interview writes them, with `Encrypted` in place
@@ -214,12 +134,13 @@ const formattersFor = (
         : { message: shown.text, locale: shown.locale };
     },
     encryptedValue: () => ENCRYPTED_LABEL,
-    interfaceText: (_name, textLocale, { number }) => {
-      const message = nodeNumberMessage(protocol, localization, textLocale);
-      return message === undefined
-        ? undefined
-        : writeNodeNumber(message, number, format);
-    },
+    defaultNodeLabel: (textLocale) =>
+      defaultNodeLabelMessage({
+        interfaceText: protocol.interfaceText,
+        localization,
+        suppliedWording: protocol.suppliedWording,
+        locale: textLocale,
+      }),
   };
 };
 

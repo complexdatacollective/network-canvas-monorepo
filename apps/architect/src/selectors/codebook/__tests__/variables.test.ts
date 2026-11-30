@@ -224,6 +224,76 @@ describe('getIsUsed', () => {
     expect(result[variable5]).toBe(false);
   });
 
+  it('returns true for a variable that only the live stage’s function reads', () => {
+    // A function names the attribute that it reads as a value name on its
+    // own, outside any text, so neither the id nor a text search finds it.
+    openStageDraft({
+      functions: {
+        [testVariableId('function')]: {
+          function: 'initials',
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'ego',
+            variableId: variable5,
+          }),
+        },
+      },
+    });
+
+    const result = getIsUsed(asState(mockStateWithoutUse));
+
+    expect(result[variable5]).toBe(true);
+    expect(result[variable6]).toBe(false);
+  });
+
+  describe('a node type’s Label and dynamic attributes', () => {
+    const INITIALS = testVariableId('initials');
+    const stateWithPerson = (person: Record<string, unknown>) =>
+      asState({
+        activeProtocol: {
+          present: {
+            ...mockProtocolWithoutUse.present,
+            localization: { defaultLocale: 'en', locales: ['en'] },
+            codebook: {
+              ...mockCodebookWithoutUse,
+              node: { [PERSON]: { ...personType, ...person } },
+            },
+          },
+        },
+      });
+    const shown = (variableId: string) =>
+      dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
+
+    it('counts the attributes that a custom Label shows, and those that a dynamic attribute reads through a function', () => {
+      const result = getIsUsed(
+        stateWithPerson({
+          label: { en: `{${shown(variable1)}}` },
+          functions: {
+            [INITIALS]: { function: 'initials', value: shown(variable2) },
+          },
+          dynamicAttributes: {
+            [testVariableId('initials attribute')]: {
+              name: 'Initials',
+              text: {
+                en: `{${dynamicValueNameFor({ kind: 'function', id: INITIALS })}}`,
+              },
+            },
+          },
+        }),
+      );
+
+      expect(result[variable1]).toBe(true);
+      expect(result[variable2]).toBe(true);
+      expect(result[variable3]).toBe(false);
+    });
+
+    it('counts no attribute for the default Label', () => {
+      const result = getIsUsed(stateWithPerson({ label: 'default' }));
+
+      expect(Object.values(result).some(Boolean)).toBe(false);
+    });
+  });
+
   it('checks codebook for variable validation use', () => {
     // variable1 has sameAs: variable2, so variable2 should be detected as used.
     // The variable must have a type field for the schema to validate it.

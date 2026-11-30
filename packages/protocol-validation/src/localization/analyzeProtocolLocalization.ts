@@ -7,12 +7,8 @@ import {
   collectLocalizedStrings,
   type LocalizedStringHit,
 } from '../utils/collectLocalizedStrings.ts';
-import { codebookOwnerOf } from '../utils/textOwners.ts';
 import { isOwnTextOf, textPlaceOf } from '../utils/textPlace.ts';
-import {
-  localesShowingCodebookDynamicAttribute,
-  localesShowingDynamicAttribute,
-} from './dynamicAttributeLocales.ts';
+import { localesShowingDynamicAttribute } from './dynamicAttributeLocales.ts';
 import { localesPlacingFieldText } from './formFieldLocales.ts';
 import type { LocaleTag } from './localeTag.ts';
 import {
@@ -81,15 +77,6 @@ const expectedLocalesFrom = (
       protocol.localization.locales
     );
   }
-  const codebookOwner = codebookOwnerOf(place.owner);
-  if (codebookOwner !== undefined) {
-    return localesShowingCodebookDynamicAttribute(
-      protocol,
-      { ...codebookOwner, id: place.id },
-      hits(),
-      protocol.localization,
-    );
-  }
   // LEGACY(W3-E): a stage's own dynamic attribute, or a node type label's.
   const ownTexts = hits().filter((hit) =>
     isOwnTextOf(textPlaceOf(hit.path), place.owner),
@@ -113,13 +100,12 @@ const expectedLocalesFrom = (
  * translation table shows the string as not used in any other language.
  * - A form field's question and hint: the languages whose form document
  *   places the field (`localesPlacingFieldText`).
- * - A node type's Label: every language of the protocol.
- * - A codebook entity type's other dynamic attributes: the languages in
- *   which a text shows it, as a participant reading each language sees the
- *   text (`localesShowingCodebookDynamicAttribute`). LEGACY(W3-E): a stage's
- *   own, those in which a text of the stage shows it
+ * - LEGACY(W3-E): a version of a stage's own dynamic attribute: the
+ *   languages in which a text of the stage shows it
  *   (`localesShowingDynamicAttribute`).
- * - Every other string: all of the protocol's languages.
+ * - Every other string, the text of a codebook entity type's dynamic
+ *   attributes and of a node type's own Label among them: all of the
+ *   protocol's languages.
  */
 export const expectedLocalesOf = (
   path: Path,

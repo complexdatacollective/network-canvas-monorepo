@@ -139,10 +139,7 @@ describe('useNodeLabel with the default Label', () => {
       role: 'node',
       variableId: NOTE_VARIABLE,
     });
-    const label: Label = {
-      logic: 'same',
-      wording: { everyLanguage: `{${nickname}}` },
-    };
+    const label: Label = { en: `{${nickname}}` };
     const noNote = person('a', { [NAME_VARIABLE]: 'Ada' });
     const withNote = person('b', { [NOTE_VARIABLE]: 'Bee' });
     const store = createEncryptionStore(
@@ -158,10 +155,7 @@ describe('useNodeLabel with the default Label', () => {
 });
 
 describe('useNodeLabel with a Label that shows today’s date', () => {
-  const label: Label = {
-    logic: 'same',
-    wording: { everyLanguage: 'Added {now}' },
-  };
+  const label: Label = { en: 'Added {now}' };
   const node = person('a', {});
   const store = () =>
     createEncryptionStore([node], undefined, plainVariables, {
@@ -334,10 +328,7 @@ describe('useNodeLabel with encrypted labels', () => {
     const firstLetter = testId('function first letter');
     const findName = testId('function find name');
     const label: Label = {
-      logic: 'same',
-      wording: {
-        everyLanguage: `{${dynamicValueNameFor({ kind: 'function', id: firstLetter })}}.`,
-      },
+      en: `{${dynamicValueNameFor({ kind: 'function', id: firstLetter })}}.`,
     };
     const node = await makeEncryptedPerson('n1', 'Alice', 'pw');
     const store = createEncryptionStore([node], undefined, undefined, {

@@ -63,9 +63,9 @@ async function fetchExportInputs(
  * Label, in the protocol's default language, as the protocol words it, so a
  * schema 9 protocol hands over its languages and its own wording of Network
  * Canvas's text. A schema 8 protocol has neither and is read in English. Both
- * hand over Network Canvas's wording, which words the default Label's
- * "Node {number}"; as catalogues rather than a function, because the input is
- * posted to the export worker.
+ * hand over Network Canvas's wording, which words the default Label; as
+ * catalogues rather than a function, because the input is posted to the
+ * export worker.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
   const exported: ProtocolExportInput = {

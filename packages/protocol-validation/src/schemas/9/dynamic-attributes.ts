@@ -1,17 +1,8 @@
 import { z } from 'zod';
 
-import { CodebookNameSchema, holdsLineBreak } from '@codaco/shared-consts';
+import { CodebookNameSchema } from '@codaco/shared-consts';
 
-import { isBlankMessage } from '../../localization/blankText.ts';
-import {
-  CONTENT_DOCUMENT_PROBLEMS,
-  findContentDocumentTextProblem,
-} from '../../localization/contentDocumentProblems.ts';
-import {
-  dynamicValueNamesIn,
-  findDynamicMessageSyntaxProblem,
-  findFormattedMessageProblem,
-} from '../../localization/dynamicValueMessages.ts';
+import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import {
   type Logic,
   logicValueNames,
@@ -19,14 +10,7 @@ import {
   type LogicVersionRole,
   type NumberVersionsByMessage,
 } from '../../localization/logic.ts';
-import {
-  findDeclaredArgumentProblem,
-  type MessageArguments,
-} from '../../localization/messageArguments.ts';
-import {
-  type MessageNode,
-  messageStructure,
-} from '../../localization/messageStructure.ts';
+import type { MessageArguments } from '../../localization/messageArguments.ts';
 import {
   dynamicValueNameReference,
   parseDynamicValueName,
@@ -37,6 +21,7 @@ import {
   heldTranslations,
   localizedString,
   type LocalizedString,
+  nonBlankText,
 } from './localized-string.ts';
 import {
   createProtocolObjectId,
@@ -46,39 +31,130 @@ import {
 export { isDynamicValueNameReference } from './dynamic-value-names.ts';
 
 /**
- * A dynamic attribute: a value of an entity type, whose wording is chosen by
- * logic and recalculated as what it reads changes. It belongs to a codebook
- * entity type (a node type, an edge type, or the participant) and applies
- * across the whole protocol: every node type has one called Label (its
- * `label`), and any entity type may have others, each with a name (its
- * `dynamicAttributes`). A dynamic attribute stands on its own, as a name or a
- * phrase; grammar belongs in inline logic.
+ * A dynamic attribute: a value of an entity type that text shows, which is
+ * recalculated as what it reads changes. It belongs to a codebook entity type
+ * (a node type, an edge type, or the participant) and applies across the
+ * whole protocol: every node type has one called Label (its `label`), and any
+ * entity type may have others, each with a name (its `dynamicAttributes`). A
+ * dynamic attribute stands on its own, as a name or a phrase; grammar belongs
+ * in inline logic.
  *
- * Text names one by the role of the entity it is read on: the Label as
- * `<role>_label`, any other as `<role>_dynamic_<id>` (see
- * `dynamicValueNameFor`). Its definition is the same in every language: only
- * the words of a version are translated, and a version without words is
- * written once for every language (see `VersionWording`).
+ * Each is one line of text (`CodebookTextSchema`), translated like any other
+ * text, whose inline logic chooses its words: each language's text has its
+ * own logic, built on the conditions and functions that the entity type
+ * declares beside it. Text names one by the role of the entity it is read
+ * on: the Label as `<role>_label`, any other as `<role>_dynamic_<id>` (see
+ * `dynamicValueNameFor`).
  *
- * A definition reads only its own entity: its attributes, its other dynamic
- * attributes, its functions and conditions, and today's date. It reads them
- * by the role of its own entity (`node_…` in a node type's definitions).
+ * A codebook entity type's text reads only its own entity: its attributes,
+ * its Label and other dynamic attributes, its functions and conditions, and
+ * today's date. It reads them by the role of its own entity (`node_…` in a
+ * node type's text).
  *
  * LEGACY(W3-E): a stage's own dynamic attributes (`stage.dynamicAttributes`,
- * named by text as `dynamic_<id>`) and the `participant` kind of logic, which
- * the rule "is the participant" replaces.
+ * named by text as `dynamic_<id>`), whose logic is stored as kinds with
+ * versions, and the `participant` kind of logic, which the rule "is the
+ * participant" replaces.
  */
 
 /**
- * The wording of one version, in each language: a few words on one line,
- * written as any other one line of text is (markdown, so bold and italics,
- * and the values its owner's text can show, including other dynamic
- * attributes). An empty version shows nothing (a mark shown only for some
- * answers, say). Which values it shows, and that no dynamic attribute shows
- * itself through it, is checked against its owner
+ * The text of a codebook entity type's dynamic attribute, or of a node
+ * type's own Label: one line of markdown (bold and italics; emoji are
+ * ordinary characters), in each language, that may show what its entity
+ * type's text can show (the `codebookDefinition` site) and contain inline
+ * logic. Which values it shows, and that no dynamic attribute shows itself
+ * through it, is checked against its entity type
  * (`findDynamicAttributeProblems`).
  */
-const translatedWording = () =>
+export const CodebookTextSchema = localizedString(
+  nonBlankText(),
+  { format: 'markdown', lines: 'single' },
+  { dynamicValues: 'codebookDefinition' },
+);
+
+/**
+ * The value of a node type's `label` that means the default Label: Network
+ * Canvas's wording (the interface text `defaultNodeLabel`, see
+ * `default-node-label.ts`), which the node type does not store.
+ */
+export const DEFAULT_LABEL = 'default';
+
+/**
+ * A node type's Label: `'default'`, Network Canvas's default Label
+ * (`DEFAULT_LABEL`), or the researcher's own text (`CodebookTextSchema`).
+ */
+export const LabelSchema = z.union([
+  z.literal(DEFAULT_LABEL),
+  CodebookTextSchema,
+]);
+
+export type Label = z.infer<typeof LabelSchema>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Whether a node type uses the default Label: its `label` is absent or
+ * `'default'`. Read leniently, from the node type's definition.
+ */
+export const isDefaultNodeLabel = (definition: unknown): boolean => {
+  const label = isRecord(definition) ? definition.label : undefined;
+  return label === undefined || label === DEFAULT_LABEL;
+};
+
+/**
+ * A dynamic attribute of a codebook entity type, other than a node type's
+ * Label: its name, which its pill shows, and its text. Its name is unique
+ * among the names of its entity type's attributes and dynamic attributes
+ * (`CodebookSchema`).
+ */
+export const CodebookDynamicAttributeSchema = z.strictObject({
+  name: CodebookNameSchema,
+  text: CodebookTextSchema,
+});
+
+export type CodebookDynamicAttribute = z.infer<
+  typeof CodebookDynamicAttributeSchema
+>;
+
+/** The dynamic attributes of a codebook entity type, by id. */
+export type CodebookDynamicAttributes = Record<
+  string,
+  CodebookDynamicAttribute
+>;
+
+const dynamicAttributeIdError = (issue: { code: string; input?: unknown }) =>
+  issue.code === 'invalid_key'
+    ? `The dynamic attribute id ${JSON.stringify(issue.input)} is not a UUID. Every dynamic attribute id must be a UUID.`
+    : undefined;
+
+export const CodebookDynamicAttributesSchema: z.ZodType<CodebookDynamicAttributes> =
+  z.record(z.uuid(), CodebookDynamicAttributeSchema, {
+    error: dynamicAttributeIdError,
+  });
+
+/**
+ * The text of a codebook definition, read leniently: a dynamic attribute's
+ * `text`, or a node type's own Label. The default Label (`'default'`) has
+ * none of its own, and nor has anything that is not a definition.
+ */
+export const codebookTextOf = (definition: unknown): LocalizedString =>
+  isRecord(definition) && Object.hasOwn(definition, 'text')
+    ? heldTranslations(definition.text)
+    : heldTranslations(definition);
+
+/** A new, random dynamic attribute id, for a dynamic attribute being created. */
+export const createDynamicAttributeId = (): ProtocolObjectId =>
+  createProtocolObjectId();
+
+/**
+ * LEGACY(W3-E): the wording of one version of a stage's own dynamic
+ * attribute: a few words on one line, written as any other one line of text
+ * is (markdown, so bold and italics, and the values its stage's text can
+ * show). An empty version shows nothing (a mark shown only for some
+ * answers, say).
+ */
+const versionWording = () =>
   localizedString(
     emptyOrNonBlankText(),
     { format: 'markdown', lines: 'single' },
@@ -94,219 +170,29 @@ export const NUMBER_WORDING_COUNT = 'count';
  * What number wording may use besides the values that other wording shows:
  * the number it is worded for, as a plural whose versions may be empty.
  */
-export const NUMBER_WORDING_ARGUMENTS: MessageArguments = {
+const NUMBER_WORDING_ARGUMENTS: MessageArguments = {
   [NUMBER_WORDING_COUNT]: { kind: 'plural', emptyVersions: true },
 };
 
 /**
- * The wording for a number, in each language, with a version for each plural
- * category that the language has (`{count, plural, one {# child} other {#
- * children}}`), each written as other wording is (`translatedWording`). The
- * wording, or the version of any plural category, may be empty, and then
- * shows nothing.
+ * LEGACY(W3-E): the wording for a number, in each language, with a version
+ * for each plural category that the language has
+ * (`{count, plural, one {# child} other {# children}}`), each written as
+ * other wording is (`versionWording`). The wording, or the version of any
+ * plural category, may be empty, and then shows nothing.
  */
-const translatedNumberWording = () =>
+const numberWording = () =>
   localizedString(
     emptyOrNonBlankText(),
     { format: 'markdown', lines: 'single' },
     { dynamicValues: 'dynamicAttribute', arguments: NUMBER_WORDING_ARGUMENTS },
   );
 
-// The markdown marks that a version may use, and the characters that a
-// message's own quoting adds, are never words; nor is a character reference
-// such as `&amp;`, which spells a character with letters.
-const CHARACTER_REFERENCE = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/gi;
-const LETTER = /\p{L}/u;
-
-/** The text that `nodes` show, without the values they show. */
-const textOf = (nodes: readonly MessageNode[]): string =>
-  nodes
-    .map((node) => {
-      if (node.kind === 'text') return node.text;
-      if (node.kind === 'switch') {
-        return node.versions.map((version) => textOf(version.nodes)).join(' ');
-      }
-      return ' ';
-    })
-    .join('');
-
 /**
- * Whether a message contains words: a letter of any script remains once the
- * values it shows, its message syntax and its markdown marks are removed.
- * Emoji, digits and punctuation are not words, so `{node_dynamic_…} 🌟` and
- * `{function_…}.` contain none. A version that contains words is translated;
- * one that contains none is the same in every language. A message that does
- * not parse is read as it is written.
- */
-export const hasWords = (message: string): boolean => {
-  const structure = messageStructure(message);
-  const text = 'nodes' in structure ? textOf(structure.nodes) : message;
-  return LETTER.test(text.replace(CHARACTER_REFERENCE, ' '));
-};
-
-const EVERY_LANGUAGE_WORDING = 'everyLanguageWording' as const;
-
-/**
- * Why `message` cannot be one line of a version written once for every
- * language, or undefined when it can: the checks that one translation of a
- * version passes (`translatedWording`), and no words. Which values it shows
- * is checked against its owner, as a translation's are.
- */
-const findEveryLanguageProblem = (
-  message: string,
-  declaration: MessageArguments | undefined,
-): string | undefined => {
-  if (message !== '' && isBlankMessage(message)) {
-    return 'This wording cannot be blank.';
-  }
-  if (holdsLineBreak(message)) {
-    return 'This wording cannot contain a line break.';
-  }
-  const problem =
-    findDynamicMessageSyntaxProblem(message) ??
-    findFormattedMessageProblem(message) ??
-    (declaration === undefined
-      ? findContentDocumentTextProblem(message, {
-          format: 'markdown',
-          lines: 'single',
-        })
-      : findDeclaredArgumentProblem(
-          message,
-          declaration,
-          CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
-        ));
-  if (problem !== undefined) return problem;
-  return hasWords(message)
-    ? 'A version written once for every language cannot contain words. Write a version that contains words in each language.'
-    : undefined;
-};
-
-/**
- * A version written once for every language: one message that contains no
- * words (`hasWords`), such as `{function_…} 🌟`. Marked, so that the walkers
- * that read a protocol's text find it (`getEveryLanguageWordingDescriptor`).
- */
-const everyLanguageWording = (declaration?: MessageArguments) =>
-  z.strictObject({
-    everyLanguage: z
-      .string()
-      .superRefine((message, ctx) => {
-        const problem = findEveryLanguageProblem(message, declaration);
-        if (problem !== undefined) {
-          ctx.addIssue({ code: 'custom', message: problem });
-        }
-      })
-      .meta({
-        [EVERY_LANGUAGE_WORDING]:
-          declaration === undefined ? {} : { arguments: declaration },
-      }),
-  });
-
-/** What a version written once for every language may use besides values. */
-export type EveryLanguageWordingDescriptor = Readonly<{
-  arguments?: MessageArguments;
-}>;
-
-/**
- * The marker of a version written once for every language, on its
- * `everyLanguage` message, or undefined when `schema` is not one: what the
- * walkers that read a protocol's text find it by.
- */
-export const getEveryLanguageWordingDescriptor = (
-  schema: z.ZodType,
-): EveryLanguageWordingDescriptor | undefined => {
-  const descriptor: unknown = schema.meta()?.[EVERY_LANGUAGE_WORDING];
-  if (!isRecord(descriptor)) return undefined;
-  return descriptor.arguments === NUMBER_WORDING_ARGUMENTS
-    ? { arguments: NUMBER_WORDING_ARGUMENTS }
-    : {};
-};
-
-/**
- * The interface text that a version may show in place of words of its own:
- * Network Canvas's wording, supplied in every language that Network Canvas
- * supplies and reworded protocol-wide in its `interfaceText`. Only
- * `nodeNumberLabel` ("Node {number}", with the number of the node the
- * version is read on), the Otherwise version of the default Label.
- */
-const interfaceTextWording = () =>
-  z.strictObject({ interfaceText: z.literal('nodeNumberLabel') });
-
-/**
- * `translations`, refusing at once a version written in another form, so
- * that a problem with one is reported as that form's rather than as a
- * language tag that is not one.
- */
-const asTranslations = <T extends z.ZodType<Readonly<Record<string, string>>>>(
-  translations: T,
-) =>
-  translations.refine(
-    (wording) => !('everyLanguage' in wording) && !('interfaceText' in wording),
-    { abort: true, message: 'This version is not written in each language.' },
-  );
-
-/**
- * The wording of one version of a dynamic attribute:
- * - its wording in each language (`LocalizedString`), for a version that
- *   contains words;
- * - `{ everyLanguage }`, one message the same in every language, for a
- *   version that contains no words;
- * - `{ interfaceText: 'nodeNumberLabel' }`, Network Canvas's wording.
- */
-export const VersionWordingSchema = z.union([
-  asTranslations(translatedWording()),
-  everyLanguageWording(),
-  interfaceTextWording(),
-]);
-
-/**
- * The wording of a number version: one plural message, in each language, or
- * once for every language when it contains no words.
- */
-const NumberVersionWordingSchema = z.union([
-  asTranslations(translatedNumberWording()),
-  everyLanguageWording(NUMBER_WORDING_ARGUMENTS),
-]);
-
-export type EveryLanguageWording = Readonly<{ everyLanguage: string }>;
-export type InterfaceTextWording = Readonly<{
-  interfaceText: 'nodeNumberLabel';
-}>;
-export type VersionWording =
-  | LocalizedString
-  | EveryLanguageWording
-  | InterfaceTextWording;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Whether a version's wording is written once for every language. */
-export const isEveryLanguageWording = (
-  wording: unknown,
-): wording is EveryLanguageWording =>
-  isRecord(wording) && typeof wording.everyLanguage === 'string';
-
-/** Whether a version's wording is Network Canvas's interface text. */
-export const isInterfaceTextWording = (
-  wording: unknown,
-): wording is InterfaceTextWording =>
-  isRecord(wording) && wording.interfaceText === 'nodeNumberLabel';
-
-/**
- * The messages that a version's wording contains, read leniently: each
- * translation, the one message written for every language, or none for
- * interface text (whose number is the node's, bound where it is shown).
- */
-export const versionWordingMessages = (wording: unknown): readonly string[] => {
-  if (isEveryLanguageWording(wording)) return [wording.everyLanguage];
-  if (isInterfaceTextWording(wording)) return [];
-  return Object.values(heldTranslations(wording));
-};
-
-/**
- * The stored kinds of logic, each version's wording written by `wording`, a
- * number's plural message by `pluralWording`, and the condition id of a
- * condition's version by `conditionId`.
+ * LEGACY(W3-E): the stored kinds of logic of a stage's own dynamic
+ * attribute, each version's wording written by `wording`, a number's plural
+ * message by `pluralWording`, and the condition id of a condition's version
+ * by `conditionId`.
  */
 const dynamicAttributeVariantsWith = <
   Wording extends z.ZodType,
@@ -319,100 +205,72 @@ const dynamicAttributeVariantsWith = <
   wording: () => Wording;
   pluralWording: () => NumberWording;
   conditionId: () => z.ZodType<string>;
-}>) => ({
-  /** One version, always shown ("Same for every node"). */
-  same: z.strictObject({
-    logic: z.literal('same'),
-    wording: wording(),
-  }),
-  /** A wording for each condition, in order, and one for when none is met. */
-  conditions: z.strictObject({
-    logic: z.literal('conditions'),
-    cases: z
-      .array(
+}>) =>
+  z.discriminatedUnion('logic', [
+    /** A wording for each condition, in order, and one for when none is met. */
+    z.strictObject({
+      logic: z.literal('conditions'),
+      cases: z
+        .array(
+          z.strictObject({
+            /** The id of a condition of the owner (its `conditions`). */
+            condition: conditionId(),
+            when: z.enum(['met', 'notMet']),
+            wording: wording(),
+          }),
+        )
+        .min(1),
+      otherwise: wording(),
+    }),
+    /**
+     * A wording for each answer of a categorical, ordinal or Boolean
+     * attribute, one for when it has no answer, and one for any other answer.
+     */
+    z.strictObject({
+      logic: z.literal('answers'),
+      value: dynamicValueNameReference(),
+      missing: wording(),
+      answers: z.array(
         z.strictObject({
-          /** The id of a condition of the owner (its `conditions`). */
-          condition: conditionId(),
-          when: z.enum(['met', 'notMet']),
+          /** An option's case key (`optionCaseKey`), `true` or `false`. */
+          answer: z.string(),
           wording: wording(),
         }),
-      )
-      .min(1),
-    otherwise: wording(),
-  }),
-  /**
-   * A wording for each answer of a categorical, ordinal or Boolean
-   * attribute, one for when it has no answer, and one for any other answer.
-   */
-  answers: z.strictObject({
-    logic: z.literal('answers'),
-    value: dynamicValueNameReference(),
-    missing: wording(),
-    answers: z.array(
-      z.strictObject({
-        /** An option's case key (`optionCaseKey`), `true` or `false`. */
-        answer: z.string(),
-        wording: wording(),
-      }),
-    ),
-    other: wording(),
-  }),
-  /** The wording for a number, by its plural category. */
-  number: z.strictObject({
-    logic: z.literal('number'),
-    value: dynamicValueNameReference(),
-    missing: wording(),
-    wording: pluralWording(),
-  }),
-  /**
-   * LEGACY(W3-E): a wording for the participant, and one for anyone else.
-   * The rule "is the participant" replaces it.
-   */
-  participant: z.strictObject({
-    logic: z.literal('participant'),
-    participant: wording(),
-    otherwise: wording(),
-  }),
-});
-
-/** The kinds of logic, with each version's wording a `VersionWording`. */
-const DEFINITION_VARIANTS = dynamicAttributeVariantsWith({
-  wording: () => VersionWordingSchema,
-  pluralWording: () => NumberVersionWordingSchema,
-  conditionId: () => z.uuid(),
-});
-
-/**
- * LEGACY(W3-E): a stage's own dynamic attribute, whose versions are
- * translated wording only.
- */
-const LEGACY_VARIANTS = dynamicAttributeVariantsWith({
-  wording: translatedWording,
-  pluralWording: translatedNumberWording,
-  conditionId: () => z.uuid(),
-});
+      ),
+      other: wording(),
+    }),
+    /** The wording for a number, by its plural category. */
+    z.strictObject({
+      logic: z.literal('number'),
+      value: dynamicValueNameReference(),
+      missing: wording(),
+      wording: pluralWording(),
+    }),
+    /**
+     * A wording for the participant, and one for anyone else. The rule "is
+     * the participant" replaces it.
+     */
+    z.strictObject({
+      logic: z.literal('participant'),
+      participant: wording(),
+      otherwise: wording(),
+    }),
+  ]);
 
 // LEGACY(W3-E): a stage's own dynamic attribute (`stage.dynamicAttributes`).
-export const DynamicAttributeSchema = z.discriminatedUnion('logic', [
-  LEGACY_VARIANTS.same,
-  LEGACY_VARIANTS.conditions,
-  LEGACY_VARIANTS.answers,
-  LEGACY_VARIANTS.number,
-  LEGACY_VARIANTS.participant,
-]);
+export const DynamicAttributeSchema = dynamicAttributeVariantsWith({
+  wording: versionWording,
+  pluralWording: numberWording,
+  conditionId: () => z.uuid(),
+});
 
 export type DynamicAttribute = z.infer<typeof DynamicAttributeSchema>;
 
 /**
- * Dynamic attributes by id. Declared with its type written out, as
- * `Conditions` is: every stage schema contains it.
+ * LEGACY(W3-E): a stage's own dynamic attributes, by id. Declared with its
+ * type written out, as `Conditions` is: every stage schema contains it.
  */
 export type DynamicAttributes = Record<string, DynamicAttribute>;
-
-const dynamicAttributeIdError = (issue: { code: string; input?: unknown }) =>
-  issue.code === 'invalid_key'
-    ? `The dynamic attribute id ${JSON.stringify(issue.input)} is not a UUID. Every dynamic attribute id must be a UUID.`
-    : undefined;
 
 // LEGACY(W3-E): a stage's own dynamic attributes.
 export const DynamicAttributesSchema: z.ZodType<DynamicAttributes> = z.record(
@@ -420,54 +278,6 @@ export const DynamicAttributesSchema: z.ZodType<DynamicAttributes> = z.record(
   DynamicAttributeSchema,
   { error: dynamicAttributeIdError },
 );
-
-/**
- * The Label of a node type: how each of its nodes is labelled, wherever the
- * interview shows it (see `default-node-label.ts` for the definition every
- * node type starts with).
- */
-export const LabelSchema = z.discriminatedUnion('logic', [
-  DEFINITION_VARIANTS.same,
-  DEFINITION_VARIANTS.conditions,
-  DEFINITION_VARIANTS.answers,
-  DEFINITION_VARIANTS.number,
-]);
-
-export type Label = z.infer<typeof LabelSchema>;
-
-const nameField = { name: CodebookNameSchema };
-
-/**
- * A dynamic attribute of a codebook entity type, other than a node type's
- * Label: its logic, and its name, which its pill shows. Its name is unique
- * among the names of its entity type's attributes and dynamic attributes
- * (`CodebookSchema`).
- */
-export const CodebookDynamicAttributeSchema = z.discriminatedUnion('logic', [
-  DEFINITION_VARIANTS.same.extend(nameField),
-  DEFINITION_VARIANTS.conditions.extend(nameField),
-  DEFINITION_VARIANTS.answers.extend(nameField),
-  DEFINITION_VARIANTS.number.extend(nameField),
-]);
-
-export type CodebookDynamicAttribute = z.infer<
-  typeof CodebookDynamicAttributeSchema
->;
-
-/** The dynamic attributes of a codebook entity type, by id. */
-export type CodebookDynamicAttributes = Record<
-  string,
-  CodebookDynamicAttribute
->;
-
-export const CodebookDynamicAttributesSchema: z.ZodType<CodebookDynamicAttributes> =
-  z.record(z.uuid(), CodebookDynamicAttributeSchema, {
-    error: dynamicAttributeIdError,
-  });
-
-/** A new, random dynamic attribute id, for a dynamic attribute being created. */
-export const createDynamicAttributeId = (): ProtocolObjectId =>
-  createProtocolObjectId();
 
 /** Wording that may be anything, or not written yet. */
 const anyWording = () =>
@@ -477,35 +287,23 @@ const anyWording = () =>
     .transform((wording): unknown => wording);
 
 /**
- * A dynamic attribute of any kind whose wording is read as anything, whose
- * conditions are named by any id, and which may have a name: its logic, as a
+ * LEGACY(W3-E): a stage's own dynamic attribute whose wording is read as
+ * anything, and whose conditions are named by any id: its logic, as a
  * dynamic attribute that is still being written has it.
  */
-const LENIENT_VARIANTS = dynamicAttributeVariantsWith({
+const DynamicAttributeLogicSchema = dynamicAttributeVariantsWith({
   wording: () => anyWording(),
   pluralWording: () => anyWording(),
   conditionId: () => z.string(),
 });
 
-const lenientName = { name: z.unknown().optional() };
-
-const DynamicAttributeLogicSchema = z.discriminatedUnion('logic', [
-  LENIENT_VARIANTS.same.extend(lenientName),
-  LENIENT_VARIANTS.conditions.extend(lenientName),
-  LENIENT_VARIANTS.answers.extend(lenientName),
-  LENIENT_VARIANTS.number.extend(lenientName),
-  LENIENT_VARIANTS.participant.extend(lenientName),
-]);
-
 type Path = readonly (string | number)[];
 
 /**
- * A stored dynamic attribute whose versions' wording is `W`: a stage's
- * (`DynamicAttribute`, LEGACY(W3-E)), a node type's Label (`Label`) or a
- * codebook dynamic attribute (`CodebookDynamicAttribute`).
+ * LEGACY(W3-E): a stored dynamic attribute of a stage, whose versions'
+ * wording is `W`.
  */
 export type StoredDynamicAttribute<W> =
-  | Readonly<{ logic: 'same'; wording: W }>
   | Readonly<{
       logic: 'conditions';
       cases: Readonly<{
@@ -544,11 +342,6 @@ const logicOfStored = <W, V>(
   version: (wording: W, place: VersionPlace) => V,
 ): Logic<V, NumberVersionsByMessage<V>> => {
   switch (dynamicAttribute.logic) {
-    case 'same':
-      return {
-        kind: 'same',
-        version: version(dynamicAttribute.wording, { path: ['wording'] }),
-      };
     case 'conditions':
       return {
         kind: 'conditions',
@@ -599,9 +392,8 @@ const logicOfStored = <W, V>(
 };
 
 /**
- * The logic of a dynamic attribute (see `Logic`), whose versions are its
- * versions' wording: translated wording for a stage's (LEGACY(W3-E)), any
- * `VersionWording` for a Label or a codebook dynamic attribute.
+ * LEGACY(W3-E): the logic of a stage's own dynamic attribute (see `Logic`),
+ * whose versions are its versions' wording.
  */
 export const logicOfDynamicAttribute = <W>(
   dynamicAttribute: StoredDynamicAttribute<W>,
@@ -609,16 +401,13 @@ export const logicOfDynamicAttribute = <W>(
   logicOfStored(dynamicAttribute, (wording) => wording);
 
 /**
- * The dynamic attribute that `logic` is, as an owner stores it: the inverse
- * of `logicOfDynamicAttribute`. A codebook dynamic attribute's name is not
- * part of its logic.
+ * LEGACY(W3-E): the stage's dynamic attribute that `logic` is, as a stage
+ * stores it: the inverse of `logicOfDynamicAttribute`.
  */
 export const dynamicAttributeOfLogic = <W>(
   logic: Logic<W, NumberVersionsByMessage<W>>,
 ): StoredDynamicAttribute<W> => {
   switch (logic.kind) {
-    case 'same':
-      return { logic: 'same', wording: logic.version };
     case 'conditions':
       return {
         logic: 'conditions',
@@ -658,10 +447,10 @@ export const dynamicAttributeOfLogic = <W>(
 };
 
 /**
- * The logic of `value` read leniently, as a dynamic attribute that is still
- * being written has it: its wording may be anything, and is not read; a
- * codebook dynamic attribute's name is ignored. Undefined when `value` is not
- * a dynamic attribute's logic.
+ * LEGACY(W3-E): the logic of `value` read leniently, as a stage's dynamic
+ * attribute that is still being written has it: its wording may be anything,
+ * and is not read. Undefined when `value` is not a stage's dynamic
+ * attribute, as a codebook entity type's is not: its text is its logic.
  */
 export const readDynamicAttributeLogic = (
   value: unknown,
@@ -688,11 +477,11 @@ export type DynamicAttributeVersion<W = LocalizedString> = Readonly<{
 }>;
 
 /**
- * Every version of a dynamic attribute, in the order of its versions
- * (`logicVersions`): what a pill that shows the dynamic attribute lists, and
- * what the translation table names. A condition's versions come before
- * "Otherwise"; an answer's versions are "If not known", each answer, then
- * "Any other answer".
+ * LEGACY(W3-E): every version of a stage's dynamic attribute, in the order
+ * of its versions (`logicVersions`): what a pill that shows the dynamic
+ * attribute lists, and what the translation table names. A condition's
+ * versions come before "Otherwise"; an answer's versions are "If not known",
+ * each answer, then "Any other answer".
  */
 export const dynamicAttributeVersions = <W>(
   dynamicAttribute: StoredDynamicAttribute<W>,
@@ -708,36 +497,57 @@ export const dynamicAttributeVersions = <W>(
     ...(key !== undefined && { key }),
   }));
 
-/**
- * Every value name that the wording of a dynamic attribute's versions shows,
- * in any language and in whichever form a version is written
- * (`versionWordingMessages`), each once: attributes, dynamic attributes,
- * functions and the rest. The number that number wording is worded for is
- * not a value. `definition` is read leniently, as a dynamic attribute that is
- * still being written has it; one that is not a dynamic attribute shows
- * none.
- */
-export const dynamicAttributeWordingNames = (
-  definition: unknown,
-): readonly string[] => {
-  const logic = readDynamicAttributeLogic(definition);
-  if (logic === undefined) return [];
+/** Every name that the messages of `translations` use, each once. */
+const namesInTranslations = (
+  translations: LocalizedString,
+  skip?: string,
+): string[] => {
   const names = new Set<string>();
-  for (const { role, content } of logicVersions(logic)) {
-    for (const message of versionWordingMessages(content)) {
-      for (const name of dynamicValueNamesIn(message)) {
-        if (role === 'number' && name === NUMBER_WORDING_COUNT) continue;
-        names.add(name);
-      }
+  for (const message of Object.values(translations)) {
+    for (const name of dynamicValueNamesIn(message)) {
+      if (name !== skip) names.add(name);
     }
   }
   return [...names];
 };
 
 /**
- * Every value name that a dynamic attribute reads, each once: what its logic
- * chooses a version by (`logicValueNames`), then what its versions' wording
- * shows (`dynamicAttributeWordingNames`). Read leniently.
+ * Every value name that a definition's text shows, in any language, each
+ * once: attributes, dynamic attributes, functions and the rest. For a
+ * codebook entity type's dynamic attribute or own Label, every name its
+ * text uses, its inline logic included (`codebookTextOf`); the default
+ * Label shows nothing of its entity type's own (see `default-node-label.ts`).
+ * LEGACY(W3-E): for a stage's dynamic attribute, what the wording of its
+ * versions shows; the number that number wording is worded for is not a
+ * value. `definition` is read leniently, as a definition that is still being
+ * written has it.
+ */
+export const dynamicAttributeWordingNames = (
+  definition: unknown,
+): readonly string[] => {
+  const logic = readDynamicAttributeLogic(definition);
+  if (logic === undefined) {
+    return namesInTranslations(codebookTextOf(definition));
+  }
+  const names = new Set<string>();
+  for (const { role, content } of logicVersions(logic)) {
+    for (const name of namesInTranslations(
+      heldTranslations(content),
+      role === 'number' ? NUMBER_WORDING_COUNT : undefined,
+    )) {
+      names.add(name);
+    }
+  }
+  return [...names];
+};
+
+/**
+ * Every value name that a definition reads, each once. For a codebook
+ * entity type's dynamic attribute or own Label, every name its text uses
+ * (`dynamicAttributeWordingNames`); for the default Label, none of its
+ * entity type's own. LEGACY(W3-E): for a stage's dynamic attribute, what its
+ * logic chooses a version by (`logicValueNames`), then what its versions'
+ * wording shows. Read leniently.
  */
 export const dynamicAttributeValueNames = (
   definition: unknown,
@@ -752,9 +562,8 @@ export const dynamicAttributeValueNames = (
 };
 
 /**
- * The dynamic attributes of one owner, by id, read leniently. A codebook
- * entity type's include its Label, if it has one, under
- * `LABEL_DEFINITION_KEY` (`codebookDefinitionsOf`).
+ * The dynamic attributes of one owner, by id, read leniently. A node type's
+ * include its Label under `LABEL_DEFINITION_KEY` (`codebookDefinitionsOf`).
  */
 type Definitions = Readonly<Record<string, unknown>>;
 
@@ -780,8 +589,9 @@ export type DynamicAttributeOwner = Readonly<{
 }>;
 
 /**
- * A codebook entity type's definitions, by id (see `Definitions`): its
- * dynamic attributes and, for a node type, its Label. Read leniently.
+ * A codebook entity type's definitions, by key (see `Definitions`): its
+ * dynamic attributes and, for a node type, its Label, as it is stored
+ * (`'default'`, or its own text). Read leniently.
  */
 export const codebookDefinitionsOf = (
   entityDefinition: unknown,
@@ -843,7 +653,7 @@ const functionInputOf = (
  * or as the parameter of the owner's functions they name, through any
  * number of functions.
  */
-const definitionKeysIn = (
+export const definitionKeysIn = (
   names: readonly string[],
   owner: DynamicAttributeOwner | undefined,
 ): string[] => {
@@ -863,9 +673,9 @@ const definitionKeysIn = (
 };
 
 /**
- * The definitions of an owner that the wording of the definition `id` shows,
+ * The definitions of an owner that the text of the definition `id` shows,
  * directly, through the functions whose parameter it is, or through the
- * wording of the ones it shows, each once. Includes `id` itself when it shows
+ * text of the ones it shows, each once. Includes `id` itself when it shows
  * itself, directly or through others. One that `definitions` lacks is left
  * out. `owner` says how the definitions' text names them; absent, they are a
  * stage's (LEGACY(W3-E)).
@@ -895,10 +705,10 @@ export const dynamicAttributesShownBy = (
 };
 
 /**
- * Whether the wording of the definition `id` may show the definition
+ * Whether the text of the definition `id` may show the definition
  * `candidate` of the same owner: not itself, and not one that shows it,
  * directly or through others, which would never finish showing. What the
- * Attribute menu of a version's wording offers.
+ * Attribute menu of a definition's text offers.
  */
 export const dynamicAttributeMayShow = (
   id: string,
@@ -911,11 +721,13 @@ export const dynamicAttributeMayShow = (
 
 /**
  * Every value name that the owner's definitions named in `names` read,
- * through their logic and their wording, through the definitions their
- * wording shows and through the parameters of the owner's functions, each
- * once, with none of the definitions' own names: what a text that shows them
- * needs to be read. A function's name is kept, as is the name of the value
- * it reads. A definition that `definitions` lacks reads nothing.
+ * through their text, through the definitions their text shows and through
+ * the parameters of the owner's functions, each once, with none of the
+ * definitions' own names: what a text that shows them needs to be read. A
+ * function's name is kept, as is the name of the value it reads. A
+ * definition that `definitions` lacks reads nothing, and so does the default
+ * Label, whose fixed definitions are not its owner's (see
+ * `defaultNodeLabelValueNames`).
  */
 export const valueNamesReadThrough = (
   names: readonly string[],

@@ -429,8 +429,8 @@ export const dynamicAttributesContextOf = (
 
 /**
  * What the text at `path` (from the protocol's root) can show: a stage's
- * text, as its site says (`dynamicValueContextFor`), or the wording of a
- * codebook entity type's Label or dynamic attribute
+ * text, as its site says (`dynamicValueContextFor`), or the text of a
+ * codebook entity type's dynamic attribute or of a node type's own Label
  * (`codebookDefinitionValidationContext`). Undefined for text that is
  * neither: LEGACY(W3-E) a node type's own label is checked by
  * `findNodeLabelProblems`.
@@ -440,7 +440,7 @@ const siteContextOf = (
   path: readonly (string | number)[],
   site: DynamicValueSite,
 ): DynamicValueSiteContext | undefined => {
-  const [root, second, third, fourth] = path;
+  const [root, second, third] = path;
   if (root === 'stages' && typeof second === 'number') {
     const stage = protocol.stages[second];
     if (!isRecord(stage)) return undefined;
@@ -451,16 +451,11 @@ const siteContextOf = (
       site,
     });
   }
-  if (root !== 'codebook' || site !== 'dynamicAttribute') return undefined;
-  if (second === 'ego' && third === 'dynamicAttributes') {
+  if (root !== 'codebook' || site !== 'codebookDefinition') return undefined;
+  if (second === 'ego') {
     return codebookDefinitionValidationContext(protocol.codebook, 'ego');
   }
-  if (
-    (second === 'node' || second === 'edge') &&
-    typeof third === 'string' &&
-    (fourth === 'dynamicAttributes' ||
-      (second === 'node' && fourth === 'label'))
-  ) {
+  if ((second === 'node' || second === 'edge') && typeof third === 'string') {
     return codebookDefinitionValidationContext(
       protocol.codebook,
       second,
@@ -472,8 +467,8 @@ const siteContextOf = (
 
 /**
  * Every problem with the dynamic values a protocol's stages show, and that
- * the wording of its codebook entity types' Labels and dynamic attributes
- * shows: at each site, in each language, a name that refers to nothing (no
+ * the text of its codebook entity types' dynamic attributes and node types'
+ * own Labels shows: at each site, in each language, a name that refers to nothing (no
  * such attribute, condition, function, dynamic attribute or role), a value
  * that site cannot show, a version for a case the value does not have, and
  * any misuse `findDynamicValueProblem` finds.

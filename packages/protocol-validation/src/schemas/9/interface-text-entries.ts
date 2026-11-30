@@ -165,6 +165,22 @@ export const BUTTONS_INTERFACE_TEXT = {
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
+/**
+ * What the wording of the default Label may use: whether the node has a name
+ * (`hasName`) and that name, whether it has a label (`hasLabel`) and that
+ * label, and its number. Each version shows the one that it is for.
+ */
+const DEFAULT_NODE_LABEL_ARGUMENTS = {
+  hasName: { kind: 'select', cases: ['true'] },
+  name: { kind: 'text', required: [{ hasName: 'true' }] },
+  hasLabel: { kind: 'select', cases: ['true'] },
+  label: { kind: 'text', required: [{ hasName: 'other', hasLabel: 'true' }] },
+  number: {
+    kind: 'text',
+    required: [{ hasName: 'other', hasLabel: 'other' }],
+  },
+} as const satisfies MessageArguments;
+
 export const MESSAGES_INTERFACE_TEXT = {
   stageError: {
     ids: ['interview.runtime.taskErrorDescription'],
@@ -188,12 +204,14 @@ export const MESSAGES_INTERFACE_TEXT = {
     ids: ['common.loading'],
     wording: 'interview.interfaceText.messages.loading',
   },
-  // The Otherwise version of a node type's default Label ("Node 3"), with
-  // the number of the node among the nodes of its type.
-  nodeNumberLabel: {
-    ids: ['interview.runtime.nodeNumberLabel'],
-    wording: 'interview.runtime.nodeNumberLabel',
-    arguments: { number: { kind: 'text', required: EVERY_VERSION } },
+  // The default Label of a node type (see `default-node-label.ts`): the
+  // node's name where it has one, else its label, else "Node 3", with the
+  // number of the node among the nodes of its type. Whether it has a name
+  // and whether it has a label choose the version.
+  defaultNodeLabel: {
+    ids: ['interview.runtime.defaultNodeLabel'],
+    wording: 'interview.runtime.defaultNodeLabel',
+    arguments: DEFAULT_NODE_LABEL_ARGUMENTS,
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 

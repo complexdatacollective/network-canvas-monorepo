@@ -182,7 +182,7 @@ const problemText = (
     declaration,
     locale,
     intl,
-    messageArgumentLabels(intl),
+    messageArgumentLabels(intl, declaration),
   );
   const version = versions.variants.findIndex((variant) =>
     Object.entries(when).every(([name, key]) => variant.when[name] === key),
@@ -506,7 +506,7 @@ export function LocalizedMessageVersionsSummary({
 }>) {
   const intl = useAppIntl();
   const labelLanguage = useInterfaceLanguage();
-  const argumentLabels = useMessageArgumentLabels();
+  const argumentLabels = useMessageArgumentLabels(declaration);
   const structure = messageStructure(message);
   if (!('nodes' in structure)) return <>{message}</>;
   const { valueLabel, labels } = messageNaming(
@@ -579,7 +579,7 @@ export function LocalizedMessageVersions({
 }: LocalizedMessageVersionsProps) {
   const intl = useAppIntl();
   const labelLanguage = useInterfaceLanguage();
-  const argumentLabels = useMessageArgumentLabels();
+  const argumentLabels = useMessageArgumentLabels(declaration);
   const { valueLabel, labels } = messageNaming(
     declaration,
     locale,

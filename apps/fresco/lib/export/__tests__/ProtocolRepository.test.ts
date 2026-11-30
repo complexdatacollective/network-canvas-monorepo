@@ -50,7 +50,11 @@ describe('PrismaProtocolRepository', () => {
   it("hands over a schema 9 protocol's languages, its own wording and Network Canvas's wording", async () => {
     const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
     const interfaceText = {
-      messages: { nodeNumberLabel: { fr: 'Personne {number}' } },
+      messages: {
+        defaultNodeLabel: {
+          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+        },
+      },
     };
     mockFindMany.mockResolvedValue([
       row(emptyCodebook, { localization, interfaceText }),
@@ -83,7 +87,7 @@ describe('PrismaProtocolRepository', () => {
     ['languages that do not parse', { localization: { locales: 'en' } }],
     [
       'wording that does not parse',
-      { interfaceText: { messages: { nodeNumberLabel: 'Node' } } },
+      { interfaceText: { messages: { defaultNodeLabel: 'Node' } } },
     ],
   ])('fails the export with a typed error for %s', async (_case, extra) => {
     mockFindMany.mockResolvedValue([row(emptyCodebook, extra)]);

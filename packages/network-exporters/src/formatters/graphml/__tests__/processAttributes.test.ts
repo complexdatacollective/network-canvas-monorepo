@@ -1,7 +1,7 @@
 import type { DocumentFragment as XmlDomDocumentFragment } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
@@ -147,7 +147,7 @@ describe('processAttributes', () => {
   describe('encrypted variables', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel({
+        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },

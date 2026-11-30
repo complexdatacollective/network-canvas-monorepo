@@ -1097,25 +1097,16 @@ describe('dynamic values in stage text', () => {
     // variant, so a site the complete protocol happens not to fill (a hint,
     // a scale's labels) is inventoried too.
     const allSites = schemaDynamicValueSites();
-    // The sites outside stages are the wording of the versions of each
-    // codebook entity type's dynamic attributes and of a node type's Label,
-    // which show values about the entity they are on; and, LEGACY(W3-E), a
-    // node type's own label and the wording of its dynamic attributes
+    // The sites outside stages are the text of each codebook entity type's
+    // dynamic attributes and of a node type's own Label, which show values
+    // about the entity they are on; and, LEGACY(W3-E), a node type's
+    // `dynamicLabel` and the versions of its dynamic attributes
     // (`findNodeLabelProblems`).
     const sites = allSites.filter((site) => site.startsWith('stages '));
-    const versions = (base: string) =>
-      [
-        'answers.#.wording',
-        'cases.#.wording',
-        'missing',
-        'other',
-        'otherwise',
-        'wording',
-      ].map((place) => `${base}.${place} dynamicAttribute`);
     expect(allSites.filter((site) => !site.startsWith('stages '))).toEqual([
-      ...versions('codebook.edge.*.dynamicAttributes.*'),
-      ...versions('codebook.ego.dynamicAttributes.*'),
-      ...versions('codebook.node.*.dynamicAttributes.*'),
+      'codebook.edge.*.dynamicAttributes.*.text codebookDefinition',
+      'codebook.ego.dynamicAttributes.*.text codebookDefinition',
+      'codebook.node.*.dynamicAttributes.*.text codebookDefinition',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.answers.#.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.cases.#.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.missing dynamicAttribute',
@@ -1124,7 +1115,7 @@ describe('dynamic values in stage text', () => {
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.participant dynamicAttribute',
       'codebook.node.*.dynamicLabel.dynamicAttributes.*.wording dynamicAttribute',
       'codebook.node.*.dynamicLabel.text nodeLabel',
-      ...versions('codebook.node.*.label'),
+      'codebook.node.*.label codebookDefinition',
     ]);
     const inventory = sites.map((site) => site.slice('stages '.length));
     // What the walk of a document tags is a part of that inventory.
@@ -1257,8 +1248,7 @@ describe('what the definitions of a codebook entity type can show', () => {
         dynamicAttributes: {
           [PRONOUN]: {
             name: 'Pronoun',
-            logic: 'same',
-            wording: { en: 'they' },
+            text: { en: 'they' },
           },
         },
         functions: {

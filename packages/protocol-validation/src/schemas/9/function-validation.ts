@@ -193,8 +193,8 @@ const ownDefinitionKeyOf = (
 /**
  * Whether the function `id` of the owner reads its own result: through the
  * value that it reads, the functions that this reads, and the owner's
- * Labels and dynamic attributes that they read (everything each one's
- * logic and wording reads), at any depth.
+ * Label and dynamic attributes that they read (everything each one's text
+ * reads), at any depth.
  */
 const readsItself = (id: string, owner: FunctionOwner): boolean => {
   const visited = new Set<string>();

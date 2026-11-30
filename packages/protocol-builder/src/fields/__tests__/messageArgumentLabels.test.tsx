@@ -3,15 +3,17 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
-import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { AppI18nProvider, useAppIntl } from '@codaco/app-i18n/react';
 import {
   CurrentProtocolSchema,
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
+  interfaceTextArguments,
   type MessageArgument,
   type MessageArguments,
 } from '@codaco/protocol-validation';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
-import { useMessageArgumentLabels } from '../messageArgumentLabels.ts';
+import { messageArgumentLabels } from '../messageArgumentLabels.ts';
 
 /**
  * A researcher is shown every argument a localized message can use: a name
@@ -37,6 +39,8 @@ const isArgument = (value: unknown): value is MessageArgument =>
 type DeclaredArgument = Readonly<{
   /** The first setting's path that declares it, for the failure message. */
   setting: string;
+  /** The arguments of the message that declares it. */
+  declaration: MessageArguments;
   name: string;
   argument: MessageArgument;
 }>;
@@ -58,13 +62,12 @@ function declaredArguments(schema: unknown): DeclaredArgument[] {
       typeof node.meta === 'function' ? node.meta() : undefined;
     const tagged = isRecord(meta) ? meta.localizedString : undefined;
     if (isRecord(tagged) && isRecord(tagged.arguments)) {
-      const argumentsOf: MessageArguments = Object.fromEntries(
-        Object.entries(tagged.arguments).filter(
-          (entry): entry is [string, MessageArgument] => isArgument(entry[1]),
-        ),
-      );
-      for (const [name, argument] of Object.entries(argumentsOf)) {
-        declared.push({ setting: path, name, argument });
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the declaration a setting is tagged with, kept whole: a message's own labels are found by it
+      const declaration = tagged.arguments as MessageArguments;
+      for (const [name, argument] of Object.entries(declaration)) {
+        if (isArgument(argument)) {
+          declared.push({ setting: path, declaration, name, argument });
+        }
       }
     }
 
@@ -110,8 +113,9 @@ const labelsIn = async (locale: string) => {
       {children}
     </AppI18nProvider>
   );
-  return renderHook(() => useMessageArgumentLabels(), { wrapper }).result
-    .current;
+  const intl = renderHook(() => useAppIntl(), { wrapper }).result.current;
+  return (declaration?: MessageArguments) =>
+    messageArgumentLabels(intl, declaration);
 };
 
 const isBlank = (label: string | undefined) =>
@@ -136,32 +140,36 @@ describe('the labels of a localized message’s arguments', () => {
   it.each(messageLanguages)(
     'names every select argument, its cases and every placeholder in %s',
     async (locale) => {
-      const { switchLabels, caseLabels, placeholderLabels } =
-        await labelsIn(locale);
-      const unlabelled = declared.flatMap(({ name, argument, setting }) => {
-        if (argument.kind !== 'select') {
-          return isBlank(placeholderLabels[name])
-            ? [`${setting}: placeholder “${name}”`]
-            : [];
-        }
-        return [
-          ...(isBlank(switchLabels[name])
-            ? [`${setting}: switch “${name}”`]
-            : []),
-          ...[...new Set([...argument.cases, 'other'])]
-            .filter((option) => isBlank(caseLabels[name]?.[option]))
-            .map((option) => `${setting}: “${name}” case “${option}”`),
-        ];
-      });
+      const labelsOf = await labelsIn(locale);
+      const unlabelled = declared.flatMap(
+        ({ name, argument, setting, declaration }) => {
+          const { switchLabels, caseLabels, placeholderLabels } =
+            labelsOf(declaration);
+          if (argument.kind !== 'select') {
+            return isBlank(placeholderLabels[name])
+              ? [`${setting}: placeholder “${name}”`]
+              : [];
+          }
+          return [
+            ...(isBlank(switchLabels[name])
+              ? [`${setting}: switch “${name}”`]
+              : []),
+            ...[...new Set([...argument.cases, 'other'])]
+              .filter((option) => isBlank(caseLabels[name]?.[option]))
+              .map((option) => `${setting}: “${name}” case “${option}”`),
+          ];
+        },
+      );
       expect([...new Set(unlabelled)]).toEqual([]);
     },
   );
 
   it('never shows an identifier where a name belongs', async () => {
-    const { switchLabels, caseLabels, placeholderLabels } =
-      await labelsIn('en');
-    const identifiers = declared.flatMap(({ name, argument }) =>
-      argument.kind === 'select'
+    const labelsOf = await labelsIn('en');
+    const identifiers = declared.flatMap(({ name, argument, declaration }) => {
+      const { switchLabels, caseLabels, placeholderLabels } =
+        labelsOf(declaration);
+      return argument.kind === 'select'
         ? [
             ...(switchLabels[name] === name ? [name] : []),
             ...[...argument.cases].filter(
@@ -170,8 +178,43 @@ describe('the labels of a localized message’s arguments', () => {
           ]
         : placeholderLabels[name] === name
           ? [name]
-          : [],
-    );
+          : [];
+    });
     expect(identifiers).toEqual([]);
+  });
+
+  /**
+   * The default Label's wording uses argument names that other messages use
+   * for something else, so its own are named by its declaration, and no
+   * other message's are changed by them.
+   */
+  it('names the arguments of the default Label’s wording by what they show', async () => {
+    const labelsOf = await labelsIn('en');
+    const declaration = interfaceTextArguments(
+      DEFAULT_NODE_LABEL_INTERFACE_TEXT.group,
+      DEFAULT_NODE_LABEL_INTERFACE_TEXT.key,
+    );
+    expect(declaration).toBeDefined();
+    const own = labelsOf(declaration);
+    expect(own.switchLabels).toMatchObject({
+      hasName: 'Find attribute (name) has an answer',
+      hasLabel: 'Find attribute (label) has an answer',
+    });
+    expect(own.placeholderLabels).toMatchObject({
+      name: 'Find attribute (name)',
+      label: 'Find attribute (label)',
+      number: 'Node number',
+    });
+    expect(own.caseLabels.hasName).toEqual({
+      true: 'When it has an answer',
+      other: 'When it has no answer',
+    });
+
+    const shared = labelsOf();
+    expect(shared.placeholderLabels.name).toBe('Name');
+    expect(shared.placeholderLabels.label).toBe('Question label');
+    expect(shared.switchLabels.hasLabel).toBe(
+      'How the message refers to the other question',
+    );
   });
 });

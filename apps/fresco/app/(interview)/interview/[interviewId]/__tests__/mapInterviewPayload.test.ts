@@ -752,18 +752,14 @@ describe('mapInterviewForViewer', () => {
         dynamicAttributes: {
           [KIDS]: {
             name: 'children phrase',
-            logic: 'number',
-            value: egoName(CHILDREN),
-            missing: { en: 'children' },
-            wording: {
-              en: '{count, plural, one {# child} other {# children}}',
+            text: {
+              en: `{${egoName(CHILDREN)}, select, missing {children} other {{${egoName(CHILDREN)}, plural, one {# child} other {# children}}}}`,
             },
           },
           // Not shown on the finished screen.
           [UNSHOWN]: {
             name: 'unread phrase',
-            logic: 'same',
-            wording: { everyLanguage: `{${egoName(UNREAD)}}` },
+            text: { en: `{${egoName(UNREAD)}}` },
           },
         },
       },
@@ -785,7 +781,7 @@ describe('mapInterviewForViewer', () => {
     });
   });
 
-  it('keeps the ego values that the wording of a dynamic attribute shows, through the dynamic attributes it shows in turn', () => {
+  it('keeps the ego values that the text of a dynamic attribute shows, through the dynamic attributes it shows in turn', () => {
     const CHILDREN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c61';
     const NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c62';
     const CITY = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c63';
@@ -805,17 +801,13 @@ describe('mapInterviewForViewer', () => {
         dynamicAttributes: {
           [KIDS]: {
             name: 'children phrase',
-            logic: 'number',
-            value: egoName(CHILDREN),
-            missing: { en: `the children of ${egoDynamic(NAMED)}` },
-            wording: {
-              en: `{count, plural, one {# child of {${egoName(NAME)}}} other {# children}}`,
+            text: {
+              en: `{${egoName(CHILDREN)}, select, missing {the children of ${egoDynamic(NAMED)}} other {{${egoName(CHILDREN)}, plural, one {# child of {${egoName(NAME)}}} other {# children}}}}`,
             },
           },
           [NAMED]: {
             name: 'named',
-            logic: 'same',
-            wording: { everyLanguage: `**{${egoName(CITY)}}**` },
+            text: { en: `**{${egoName(CITY)}}** 🏙️` },
           },
         },
       },
@@ -887,15 +879,9 @@ describe('mapInterviewForViewer', () => {
         dynamicAttributes: {
           [GREETING]: {
             name: 'greeting',
-            logic: 'conditions',
-            cases: [
-              {
-                condition: HAS_NICKNAME,
-                when: 'met',
-                wording: { en: 'See you soon.' },
-              },
-            ],
-            otherwise: { en: 'Goodbye.' },
+            text: {
+              en: `{${conditionName(HAS_NICKNAME)}, select, true {See you soon.} other {Goodbye.}}`,
+            },
           },
         },
       },

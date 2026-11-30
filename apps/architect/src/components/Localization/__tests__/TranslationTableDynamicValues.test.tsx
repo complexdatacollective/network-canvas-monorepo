@@ -442,3 +442,72 @@ describe('TranslationTable: the wording of a dynamic attribute of a label', () =
     );
   });
 });
+
+const GREETING = testId('dynamic/greeting');
+const GREETING_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: GREETING,
+});
+
+/**
+ * A node type whose custom Label shows one of its attributes and one of its
+ * own dynamic attributes, in English only.
+ */
+const protocolWithCustomLabel = (() => {
+  const base = dynamicValuesProtocol({ en: WELCOME });
+  return {
+    ...base,
+    codebook: {
+      ...base.codebook,
+      node: {
+        place: {
+          name: 'Place',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [PLACE_NAME_ID]: { name: 'place_name', type: 'text' } },
+          label: { en: `{${PLACE_NAME}} {${GREETING_VALUE}}` },
+          dynamicAttributes: {
+            [GREETING]: {
+              name: 'Greeting',
+              text: { en: `Hi {${PLACE_NAME}}` },
+            },
+          },
+        },
+      },
+    },
+  } as unknown as CurrentProtocol;
+})();
+
+describe('TranslationTable: the text of a codebook definition', () => {
+  const labelCell = (language: string) =>
+    screen.getByRole('button', { name: new RegExp(`Label ${language}$`) });
+
+  it('names the dynamic attributes of its own node type by their names', () => {
+    renderTable(protocolWithCustomLabel);
+
+    const cell = labelCell('English').closest('td');
+    expect(cell).toHaveTextContent('place_name');
+    expect(cell).toHaveTextContent('Greeting');
+    expect(cell).not.toHaveTextContent('Deleted dynamic attribute');
+  });
+
+  it('offers the attributes of its own node type to put in a translation, and no dynamic attribute of a stage', async () => {
+    const { user } = renderTable(protocolWithCustomLabel);
+
+    const name = /Label French$/;
+    await user.click(screen.getByRole('button', { name }));
+    const editor = await screen.findByRole('textbox', { name });
+    await waitFor(() => expect(editor).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    const menu = await screen.findByRole('dialog', {
+      name: 'Insert an attribute',
+    });
+    expect(
+      await within(menu).findByRole('option', { name: /^place_name/ }),
+    ).toBeInTheDocument();
+    // The node type's dynamic attributes are not offered as though the text
+    // declared them beside it, as a stage's text does.
+    expect(menu.querySelector('[data-attribute-id^="dynamic_"]')).toBeNull();
+  });
+});

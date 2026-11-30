@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
-  defaultNodeLabelParts,
-  isDefaultNodeLabel,
+  DEFAULT_LABEL,
+  DEFAULT_NODE_LABEL,
   isEntityTypeId,
   isVariableId,
 } from '@codaco/protocol-validation';
@@ -77,15 +77,14 @@ describe('new codebook entries', () => {
     expect(isEntityTypeId(type)).toBe(true);
     const created = codebookOf(store)?.node?.[type];
     expect(created?.name).toBe('Ami');
-    expect(isDefaultNodeLabel(created)).toBe(true);
+    expect(created?.label).toBe(DEFAULT_LABEL);
+    expect(created).not.toHaveProperty('conditions');
+    expect(created).not.toHaveProperty('functions');
   });
 
   it('keeps a Label that a new node type brings', async () => {
     const store = makeStore();
-    const label = {
-      logic: 'same' as const,
-      wording: { everyLanguage: '{node_dynamic_x}' },
-    };
+    const label = { fr: '*Quelqu’un*' };
 
     const { type } = await store
       .dispatch(
@@ -145,20 +144,20 @@ describe('new codebook entries', () => {
 // functions that nothing uses any longer (`withoutUnusedTextDefinitions`).
 describe('a write of a type the codebook holds', () => {
   const labelledPerson = () => {
-    const { label, conditions, functions } = defaultNodeLabelParts();
+    const { conditions, functions } = structuredClone(DEFAULT_NODE_LABEL);
+    const { hasName, name } = DEFAULT_NODE_LABEL.argumentNames;
     return {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
       variables: {},
-      label,
+      label: { fr: `{${hasName}, select, true {{${name}}} other {Quelqu’un}}` },
       conditions,
       functions,
       dynamicAttributes: {
         [testTypeId('greeting')]: {
           name: 'Greeting',
-          logic: 'same' as const,
-          wording: { everyLanguage: '{node_label}' },
+          text: { fr: 'Bonjour {node_label}' },
         },
       },
     };
@@ -197,12 +196,9 @@ describe('a write of a type the codebook holds', () => {
         }),
       )
       .unwrap();
-    // The Label stops reading the default's conditions and functions, so the
-    // save leaves them out.
-    const label = {
-      logic: 'same' as const,
-      wording: { everyLanguage: 'Same for every node' },
-    };
+    // The Label stops reading the conditions and functions, so the save
+    // leaves them out.
+    const label = { fr: 'Quelqu’un' };
 
     await store
       .dispatch(

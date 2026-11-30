@@ -82,7 +82,6 @@ export type LogicChoice<T> =
 
 /**
  * The version of `logic` that is shown:
- * - `same`: its one version;
  * - `conditions`: the first version whose condition result matches its
  *   `when`, else `otherwise`;
  * - `answers`: `missing` when the value is missing; else the version for the
@@ -105,8 +104,6 @@ export const chooseVersion = <T>(
     content,
   });
   switch (logic.kind) {
-    case 'same':
-      return version(logic.version);
     case 'conditions':
       return version(
         logic.versions.find(({ conditionId, when }) =>

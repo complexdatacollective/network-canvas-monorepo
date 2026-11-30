@@ -492,8 +492,7 @@ describe('CategoricalBin in select mode (#1652)', () => {
       variableId: OTHER_REASON_VARIABLE,
     });
     renderStage('select', [person('a', 'Ann')], createSoundSpy(), {
-      logic: 'same',
-      wording: { everyLanguage: `{${otherReason}}` },
+      en: `{${otherReason}}`,
     });
 
     await announcement('this item');

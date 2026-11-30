@@ -391,6 +391,10 @@
     "defaultMessage": "Copy",
     "description": "Label of the button under the interview error message that copies the debug information the participant can send to the study organizer. The message above it calls this “the button below”."
   },
+  "interview.runtime.defaultNodeLabel": {
+    "defaultMessage": "{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}",
+    "description": "Label shown on, and read out for, a person or other item, unless the study gives its type a label of its own. {hasName} is true when the item has an answer in a text attribute whose name contains \"name\", and {name} is that answer. {hasLabel} is true when the item has an answer in a text attribute whose name contains \"label\", and {label} is that answer. {number} is the position of the item among the items of the same type, in the order in which they were added. Keep the select structure and the case names \"true\" and \"other\". Translate only the word \"Node\", and add any words that your language needs around {number}."
+  },
   "interview.runtime.hiddenByAnswers": {
     "defaultMessage": "Hidden by answers",
     "description": "Status on a screen unavailable because of answers given so far."
@@ -402,10 +406,6 @@
   "interview.runtime.noSearchMatch": {
     "defaultMessage": "Nothing matched your search term.",
     "description": "Empty result after searching the interview screen list."
-  },
-  "interview.runtime.nodeNumberLabel": {
-    "defaultMessage": "Node {number}",
-    "description": "Label shown on, and read out for, a person or other item that has no name. {number} is its position among the items of the same type, in the order in which they were added."
   },
   "interview.runtime.outsideCurrentPath": {
     "defaultMessage": "Outside current path",

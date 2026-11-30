@@ -1,13 +1,7 @@
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
-import {
-  localesShowingCodebookDynamicAttribute,
-  localesShowingDynamicAttribute,
-} from '../../localization/dynamicAttributeLocales.ts';
-import {
-  dynamicValueNamesIn,
-  findDynamicMessageSyntaxProblem,
-} from '../../localization/dynamicValueMessages.ts';
+import { localesShowingDynamicAttribute } from '../../localization/dynamicAttributeLocales.ts';
+import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import { getLocaleMetadata } from '../../localization/localeMetadata.ts';
 import type { Logic } from '../../localization/logic.ts';
 import { messageStructure } from '../../localization/messageStructure.ts';
@@ -16,29 +10,24 @@ import { ownTextNames } from '../../utils/ownTextNames.ts';
 import { codebookOwnerOf, textOwnersOf } from '../../utils/textOwners.ts';
 import { isOwnTextOf, textPlaceOf } from '../../utils/textPlace.ts';
 import {
-  CodebookDynamicAttributeSchema,
   codebookDefinitionsOf,
+  codebookTextOf,
+  definitionKeysIn,
   type DynamicAttributeOwner,
   DynamicAttributeSchema,
   dynamicAttributesShownBy,
   type DynamicAttributeVersion,
   dynamicAttributeVersions,
-  isEveryLanguageWording,
-  isInterfaceTextWording,
+  isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
-  LabelSchema,
   logicOfDynamicAttribute,
-  NUMBER_WORDING_ARGUMENTS,
   NUMBER_WORDING_COUNT,
-  type StoredDynamicAttribute,
 } from './dynamic-attributes.ts';
 import {
   dynamicValueNameFor,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import {
-  codebookDefinitionValidationContext,
-  findSiteMessageProblem,
   functionsContextOf,
   stageDynamicValueContext,
 } from './dynamic-value-validation.ts';
@@ -48,11 +37,6 @@ import {
   dynamicValueStatus,
   NUMERIC_VARIABLE_TYPES,
 } from './dynamic-values.ts';
-import {
-  FUNCTION_RESULT_TYPES,
-  functionInputName,
-  type Functions,
-} from './functions.ts';
 import { nodeLabelValueContext } from './node-label.ts';
 
 type Path = (string | number)[];
@@ -69,9 +53,10 @@ type DynamicAttributeProblem = Readonly<{
 }>;
 
 /**
- * The rule that a version's wording is in each language in which the
- * dynamic attribute is shown, or in the language that it falls back to, as
- * the issue of a version without it carries the rule.
+ * LEGACY(W3-E): the rule that a version's wording of a stage's own dynamic
+ * attribute is in each language in which the dynamic attribute is shown, or
+ * in the language that it falls back to, as the issue of a version without
+ * it carries the rule.
  */
 export const VERSION_WITHOUT_WORDING = 'versionWithoutWording';
 
@@ -81,75 +66,69 @@ type TextHit = Readonly<{
 }>;
 
 /**
- * An owner of dynamic attributes:
- * - `codebook`, a codebook entity type (a node type, an edge type or the
- *   participant), whose definitions are its dynamic attributes and, for a
- *   node type, its Label. They read the entity itself, named by `self`;
- * - LEGACY(W3-E) `legacy`, a stage or a node type's own label, whose
- *   dynamic attributes are used only by its own text.
+ * A codebook entity type (a node type, an edge type or the participant),
+ * whose definitions are its dynamic attributes and, for a node type, its
+ * Label: each one line of text, which reads the entity itself, named by
+ * `definitionOwner.self`.
  */
-type Owner = Readonly<{
+type CodebookOwner = Readonly<{
   path: Path;
-  kind: 'codebook' | 'legacy';
-  /** How a problem names the owner: "on this stage", "in this label". */
-  where: string;
-  conditions: unknown;
-  functions: Functions;
   definitions: Readonly<Record<string, unknown>>;
   /** How the owner's text names its definitions (`DynamicAttributeOwner`). */
   definitionOwner: DynamicAttributeOwner;
-  context: DynamicValueSiteContext;
-  /** For a codebook entity type: which one. */
-  entityType?: Readonly<
-    { entity: 'node' | 'edge'; type: string } | { entity: 'ego' }
-  >;
 }>;
 
-const ownersOf = (
+/**
+ * LEGACY(W3-E): a stage or a node type's own label, whose dynamic attributes
+ * are used only by its own text.
+ */
+type LegacyOwner = Readonly<{
+  path: Path;
+  /** How a problem names the owner: "on this stage", "in this label". */
+  where: string;
+  conditions: unknown;
+  definitions: Readonly<Record<string, unknown>>;
+  context: DynamicValueSiteContext;
+}>;
+
+const codebookOwnersOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
-): Owner[] =>
-  textOwnersOf(protocol).flatMap((path): Owner[] => {
-    const owner = valueAtPath(protocol, path);
-    if (!isRecord(owner)) return [];
-    const functions = functionsContextOf(owner.functions) ?? {};
+): CodebookOwner[] =>
+  textOwnersOf(protocol).flatMap((path): CodebookOwner[] => {
     const entityType = codebookOwnerOf(path);
-    if (entityType !== undefined) {
-      const definitions = codebookDefinitionsOf(owner);
-      if (Object.keys(definitions).length === 0) return [];
-      return [
-        {
-          path: [...path],
-          kind: 'codebook',
-          where: '',
-          conditions: owner.conditions,
-          functions,
-          definitions,
-          definitionOwner: { self: entityType.entity, functions },
-          context: codebookDefinitionValidationContext(
-            protocol.codebook,
-            entityType.entity,
-            entityType.type,
-          ),
-          entityType:
-            entityType.entity === 'ego'
-              ? { entity: 'ego' }
-              : { entity: entityType.entity, type: entityType.type },
+    const owner = valueAtPath(protocol, path);
+    if (entityType === undefined || !isRecord(owner)) return [];
+    return [
+      {
+        path: [...path],
+        definitions: codebookDefinitionsOf(owner),
+        definitionOwner: {
+          self: entityType.entity,
+          functions: functionsContextOf(owner.functions) ?? {},
         },
-      ];
+      },
+    ];
+  });
+
+const legacyOwnersOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+): LegacyOwner[] =>
+  textOwnersOf(protocol).flatMap((path): LegacyOwner[] => {
+    const owner = valueAtPath(protocol, path);
+    if (
+      codebookOwnerOf(path) !== undefined ||
+      !isRecord(owner) ||
+      !isRecord(owner.dynamicAttributes)
+    ) {
+      return [];
     }
-    // LEGACY(W3-E): a stage's own dynamic attributes, and a node type's own
-    // label's.
-    if (!isRecord(owner.dynamicAttributes)) return [];
     if (path[0] === 'stages') {
       return [
         {
           path: [...path],
-          kind: 'legacy',
           where: 'on this stage',
           conditions: owner.conditions,
-          functions,
           definitions: owner.dynamicAttributes,
-          definitionOwner: { functions },
           context: stageDynamicValueContext({
             codebook: protocol.codebook,
             stage: owner,
@@ -162,12 +141,9 @@ const ownersOf = (
     return [
       {
         path: [...path],
-        kind: 'legacy',
         where: 'in this label',
         conditions: owner.conditions,
-        functions: {},
         definitions: owner.dynamicAttributes,
-        definitionOwner: {},
         context: nodeLabelValueContext({
           codebook: protocol.codebook,
           nodeType,
@@ -177,31 +153,6 @@ const ownersOf = (
       },
     ];
   });
-
-/**
- * The definition stored under `key` of the owner, as its schema reads it, or
- * undefined when the schema refuses it (and reports it).
- */
-const parsedDefinition = (
-  owner: Owner,
-  key: string,
-  raw: unknown,
-): StoredDynamicAttribute<unknown> | undefined => {
-  const schema =
-    owner.kind === 'legacy'
-      ? DynamicAttributeSchema
-      : key === LABEL_DEFINITION_KEY
-        ? LabelSchema
-        : CodebookDynamicAttributeSchema;
-  const parsed = schema.safeParse(raw);
-  return parsed.success ? parsed.data : undefined;
-};
-
-/** Where the definition stored under `key` of the owner sits. */
-const definitionPath = (owner: Owner, key: string): Path =>
-  owner.kind === 'codebook' && key === LABEL_DEFINITION_KEY
-    ? [...owner.path, LABEL_DEFINITION_KEY]
-    : [...owner.path, 'dynamicAttributes', key];
 
 /** A protocol's languages, when it declares them as the schema requires. */
 const localizationOf = (
@@ -231,62 +182,29 @@ const languageName = (locale: string): string => {
   }
 };
 
-const ANSWERS_WANTED =
-  'Only a categorical, ordinal or Boolean attribute can have a different wording for each answer.';
-const NUMBER_WANTED =
-  'Only a number or scalar attribute, or a function whose result is a number, can have wording for singular or plural numbers.';
-const LEGACY_NUMBER_WANTED =
-  'Only a number or scalar attribute can have wording for singular or plural numbers.';
-
 /**
- * The problems with the value whose answers or number a dynamic attribute
- * reads. `versions` are the dynamic attribute's (`dynamicAttributeVersions`).
- * A codebook entity type's definition reads only its own entity, so a value
- * that it cannot read is reported here; a stage's own (LEGACY(W3-E)) is
- * reported where its text shows it.
+ * LEGACY(W3-E): the problems with the value whose answers or number a
+ * stage's dynamic attribute reads. `versions` are the dynamic attribute's
+ * (`dynamicAttributeVersions`). A value that the stage's text cannot read
+ * is reported where the text shows the dynamic attribute.
  */
 const valueProblems = (
   logic: Extract<Logic<unknown>, { kind: 'answers' | 'number' }>,
   versions: readonly DynamicAttributeVersion<unknown>[],
-  owner: Owner,
+  context: DynamicValueSiteContext,
   path: Path,
 ): DynamicAttributeProblem[] => {
-  const { context } = owner;
   const parsed = parseDynamicValueName(logic.value);
   const wanted =
     logic.kind === 'answers'
-      ? ANSWERS_WANTED
-      : owner.kind === 'legacy'
-        ? LEGACY_NUMBER_WANTED
-        : NUMBER_WANTED;
+      ? 'Only a categorical, ordinal or Boolean attribute can have a different wording for each answer.'
+      : 'Only a number or scalar attribute can have wording for singular or plural numbers.';
   const valuePath = [...path, 'value'];
-  if (
-    logic.kind === 'number' &&
-    parsed?.kind === 'function' &&
-    owner.kind === 'codebook'
-  ) {
-    const status = dynamicValueStatus(parsed, context, [], logic.value);
-    if (status.status !== 'available') {
-      return [
-        {
-          path: valuePath,
-          message: `This dynamic attribute ${status.problem}.`,
-        },
-      ];
-    }
-    const use = owner.functions[parsed.id];
-    return use !== undefined && FUNCTION_RESULT_TYPES[use.function] === 'number'
-      ? []
-      : [{ path: valuePath, message: wanted }];
-  }
   if (parsed?.kind !== 'attribute') {
     return [{ path: valuePath, message: wanted }];
   }
   const status = dynamicValueStatus(parsed, context, [], logic.value);
-  if (
-    status.status === 'unknown' ||
-    (status.status === 'unavailable' && owner.kind === 'codebook')
-  ) {
+  if (status.status === 'unknown') {
     return [
       {
         path: valuePath,
@@ -332,114 +250,97 @@ const valueProblems = (
 };
 
 const SHOWS_ITSELF =
-  'A dynamic attribute cannot show itself. Remove it from the wording of its own version.';
+  'A dynamic attribute cannot show itself. Remove it from its own text.';
 const SHOWS_ITSELF_THROUGH =
+  'This text shows a dynamic attribute whose text shows this dynamic attribute. A dynamic attribute cannot show itself, either directly or through another dynamic attribute.';
+const LEGACY_SHOWS_ITSELF =
+  'A dynamic attribute cannot show itself. Remove it from the wording of its own version.';
+const LEGACY_SHOWS_ITSELF_THROUGH =
   'This wording shows a dynamic attribute whose wording shows this dynamic attribute. A dynamic attribute cannot show itself, either directly or through another dynamic attribute.';
 const CONTAINS_LOGIC =
   'A version of a dynamic attribute cannot contain logic. Give the dynamic attribute a version for each case instead.';
 
 /**
- * The key, among the owner's definitions, of the one that `name` names: a
- * codebook entity type's own Label (`<self>_label`) or dynamic attribute
- * (`<self>_dynamic_<id>`), or a stage's own dynamic attribute
- * (LEGACY(W3-E): `dynamic_<id>`).
+ * Why `message`, the text of the definition `key` of an owner, would never
+ * finish being shown, or undefined when it would: it shows the definition
+ * itself, or another of the owner's definitions that shows it, directly or
+ * through others (`dynamicAttributesShownBy`), the Label and the values
+ * that the owner's functions read included.
  */
-const definitionKeyOf = (name: string, owner: Owner): string | undefined => {
-  const parsed = parseDynamicValueName(name);
-  const { self } = owner.definitionOwner;
-  if (parsed?.kind === 'dynamicAttribute') {
-    return parsed.role === self ? parsed.id : undefined;
-  }
-  return parsed?.kind === 'label' && self !== undefined && parsed.role === self
-    ? LABEL_DEFINITION_KEY
+const showsItselfProblem = (
+  key: string,
+  message: string,
+  definitions: Readonly<Record<string, unknown>>,
+  definitionOwner: DynamicAttributeOwner | undefined,
+  { itself, through }: Readonly<{ itself: string; through: string }>,
+): string | undefined => {
+  const shown = definitionKeysIn(dynamicValueNamesIn(message), definitionOwner);
+  if (shown.includes(key)) return itself;
+  return shown.some((other) =>
+    dynamicAttributesShownBy(other, definitions, definitionOwner).has(key),
+  )
+    ? through
     : undefined;
 };
 
 /**
- * The keys of the owner's definitions that `names` name, directly or as the
- * value that the owner's functions they name read, through any number of
- * functions.
+ * The problems of the definitions of a codebook entity type: the text of
+ * a dynamic attribute or of a node type's own Label that shows itself, in
+ * any language. The default Label is Network Canvas's wording, which reads
+ * none of its owner's definitions. Everything else about the text (what it
+ * may show, its inline logic, its languages) is checked as any text's is.
  */
-const definitionKeysShown = (
-  names: readonly string[],
-  owner: Owner,
-): string[] => {
-  const keys: string[] = [];
-  const seen = new Set<string>();
-  const pending = [...names];
-  while (pending.length > 0) {
-    const name = pending.pop();
-    if (name === undefined || seen.has(name)) continue;
-    seen.add(name);
-    const key = definitionKeyOf(name, owner);
-    if (key !== undefined) keys.push(key);
-    const parsed = parseDynamicValueName(name);
-    const use =
-      parsed?.kind === 'function' && Object.hasOwn(owner.functions, parsed.id)
-        ? owner.functions[parsed.id]
-        : undefined;
-    const input = use === undefined ? undefined : functionInputName(use);
-    if (input !== undefined) pending.push(input);
-  }
-  return keys;
-};
+const codebookDefinitionProblems = (
+  owner: CodebookOwner,
+): DynamicAttributeProblem[] =>
+  Object.entries(owner.definitions).flatMap(
+    ([key, definition]): DynamicAttributeProblem[] => {
+      if (
+        key === LABEL_DEFINITION_KEY &&
+        isDefaultNodeLabel({ label: definition })
+      ) {
+        return [];
+      }
+      const textPath =
+        key === LABEL_DEFINITION_KEY
+          ? [...owner.path, LABEL_DEFINITION_KEY]
+          : [...owner.path, 'dynamicAttributes', key, 'text'];
+      return Object.entries(codebookTextOf(definition)).flatMap(
+        ([locale, message]): DynamicAttributeProblem[] => {
+          const problem = showsItselfProblem(
+            key,
+            message,
+            owner.definitions,
+            owner.definitionOwner,
+            { itself: SHOWS_ITSELF, through: SHOWS_ITSELF_THROUGH },
+          );
+          return problem === undefined
+            ? []
+            : [{ path: [...textPath, locale], message: problem }];
+        },
+      );
+    },
+  );
 
 /**
- * The messages of a version, each with the path of its own (`locale`, or
- * `everyLanguage`) from the version's wording.
+ * LEGACY(W3-E): the messages of a version of a stage's dynamic attribute,
+ * each with its language.
  */
 const versionMessages = (
   wording: unknown,
-): readonly Readonly<{ at: string; message: string }>[] => {
-  if (isEveryLanguageWording(wording)) {
-    return [{ at: 'everyLanguage', message: wording.everyLanguage }];
-  }
-  if (!isRecord(wording) || isInterfaceTextWording(wording)) return [];
-  return Object.entries(wording).flatMap(([at, message]) =>
-    typeof message === 'string' ? [{ at, message }] : [],
-  );
-};
+): readonly Readonly<{ at: string; message: string }>[] =>
+  isRecord(wording)
+    ? Object.entries(wording).flatMap(([at, message]) =>
+        typeof message === 'string' ? [{ at, message }] : [],
+      )
+    : [];
 
 /**
- * The versions of the definition `key` whose wording shows it again, in
- * each language: itself, or a definition of its owner whose wording shows
- * it, directly or through others (`dynamicAttributesShownBy`), the Label and
- * the values that the owner's functions read included. Such wording could
- * never finish being shown.
- */
-const showsItselfProblems = (
-  key: string,
-  versions: readonly DynamicAttributeVersion<unknown>[],
-  owner: Owner,
-  path: Path,
-): DynamicAttributeProblem[] =>
-  versions.flatMap((version) =>
-    versionMessages(version.wording).flatMap(
-      ({ at, message }): DynamicAttributeProblem[] => {
-        const shown = definitionKeysShown(dynamicValueNamesIn(message), owner);
-        const shownProblem = shown.includes(key)
-          ? SHOWS_ITSELF
-          : shown.some((other) =>
-                dynamicAttributesShownBy(
-                  other,
-                  owner.definitions,
-                  owner.definitionOwner,
-                ).has(key),
-              )
-            ? SHOWS_ITSELF_THROUGH
-            : undefined;
-        return shownProblem === undefined
-          ? []
-          : [{ path: [...path, ...version.path, at], message: shownProblem }];
-      },
-    ),
-  );
-
-/**
- * The versions whose wording contains logic: a choice between versions
- * inside one version, which a dynamic attribute's own logic makes instead.
- * Number wording is one plural message on the number it is worded for, which
- * may contain no other choice.
+ * LEGACY(W3-E): the versions of a stage's dynamic attribute whose wording
+ * contains logic: a choice between versions inside one version, which the
+ * dynamic attribute's own logic makes instead. Number wording is one plural
+ * message on the number it is worded for, which may contain no other
+ * choice.
  */
 const logicProblems = (
   versions: readonly DynamicAttributeVersion<unknown>[],
@@ -470,75 +371,142 @@ const logicProblems = (
   );
 
 /**
- * The problems with the values that a version written once for every
- * language shows, as `findDynamicValueProblems` finds them for a version
- * written in each language. `locale` decides the plural categories that a
- * number version is checked with.
- */
-const everyLanguageValueProblems = (
-  versions: readonly DynamicAttributeVersion<unknown>[],
-  context: DynamicValueSiteContext,
-  locale: string,
-  path: Path,
-): DynamicAttributeProblem[] =>
-  versions.flatMap((version): DynamicAttributeProblem[] => {
-    if (!isEveryLanguageWording(version.wording)) return [];
-    const message = version.wording.everyLanguage;
-    // The schema reports a message that does not parse.
-    if (findDynamicMessageSyntaxProblem(message) !== undefined) return [];
-    const problem = findSiteMessageProblem(
-      message,
-      context,
-      locale,
-      undefined,
-      version.role === 'number' ? NUMBER_WORDING_ARGUMENTS : undefined,
-    );
-    return problem === undefined
-      ? []
-      : [
-          {
-            path: [...path, ...version.path, 'everyLanguage'],
-            message: problem,
-          },
-        ];
-  });
-
-/**
- * Every problem with the dynamic attributes of the protocol's codebook entity
- * types (a node type's Label among them) and, LEGACY(W3-E), of its stages
- * and node type labels:
- * - a stage's and a node label's own (LEGACY) are shown by at least one text
- *   of its owner, in some language. A codebook entity type's are never
- *   refused for being unused: text anywhere in the protocol may show them;
+ * LEGACY(W3-E): the problems of the dynamic attributes of a stage or of a
+ * node type's own label:
+ * - each is shown by at least one text of its owner, in some language;
  * - a `conditions` dynamic attribute's cases name conditions of its owner;
  * - an `answers` dynamic attribute reads a categorical, ordinal or Boolean
  *   attribute, and each of its answers is one of the attribute's, once;
- * - a `number` dynamic attribute reads a number or scalar attribute or, in
- *   the codebook, a function of its owner whose result is a number;
+ * - a `number` dynamic attribute reads a number or scalar attribute;
  * - no version contains logic, and no version's wording shows the dynamic
- *   attribute itself, directly, through the wording of the owner's other
- *   definitions, or through the values that the owner's functions read;
- * - a version written once for every language shows only what its owner
- *   can show (a version written in each language is checked with the rest
- *   of the protocol's text, by `findDynamicValueProblems`);
- * - each version written in each language has wording in each language in
- *   which the dynamic attribute is shown, or in the language that it falls
- *   back to (`resolveLocalizedString`): for a node type's Label, every
- *   language of the protocol; for a codebook entity type's other dynamic
- *   attributes, the languages of the text that shows them
- *   (`localesShowingCodebookDynamicAttribute`); for a stage's
- *   (LEGACY), the languages of its own text that shows it
- *   (`localesShowingDynamicAttribute`). An empty version (`""`) is written,
- *   and shows nothing; a language with no key has not been written yet. A
- *   version written in no language at all is reported in every language
- *   that shows it. A language in which no text shows it needs no wording
- *   for it. A version written once for every language, or as Network
- *   Canvas's interface text, needs none.
+ *   attribute itself, directly or through the wording of the owner's other
+ *   dynamic attributes;
+ * - in each language in which a text of its owner shows it
+ *   (`localesShowingDynamicAttribute`), each version has wording, or wording
+ *   in the language that language falls back to (`resolveLocalizedString`).
+ *   An empty version (`""`) is written, and shows nothing; a language with
+ *   no key has not been written yet. A version written in no language at
+ *   all is reported in every language that shows it. A language in which no
+ *   text shows it needs no wording for it.
+ */
+const legacyProblems = (
+  owner: LegacyOwner,
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  localization: ReturnType<typeof localizationOf>,
+  placed: readonly (TextHit &
+    Readonly<{ place: ReturnType<typeof textPlaceOf> }>)[],
+): DynamicAttributeProblem[] => {
+  const problems: DynamicAttributeProblem[] = [];
+  const ownTexts = placed.filter((hit) => isOwnTextOf(hit.place, owner.path));
+  const names = ownTextNames(ownTexts, owner.path, owner.definitions);
+  for (const [id, raw] of Object.entries(owner.definitions)) {
+    const path = [...owner.path, 'dynamicAttributes', id];
+    // A dynamic attribute that the schema refuses is reported by the schema.
+    const parsed = DynamicAttributeSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const logic = logicOfDynamicAttribute(parsed.data);
+    const versions = dynamicAttributeVersions(parsed.data);
+
+    if (!names.has(dynamicValueNameFor({ kind: 'dynamicAttribute', id }))) {
+      problems.push({
+        path,
+        message: `This dynamic attribute is not used anywhere ${owner.where}.`,
+      });
+    }
+
+    for (const { role, key: conditionId, keyPath } of versions) {
+      if (
+        role === 'condition' &&
+        conditionId !== undefined &&
+        keyPath !== undefined &&
+        valueAtPath(owner.conditions, [conditionId]) === undefined
+      ) {
+        problems.push({
+          path: [...path, ...keyPath],
+          message: 'The rules that choose this version no longer exist.',
+        });
+      }
+    }
+    if (logic.kind === 'answers' || logic.kind === 'number') {
+      problems.push(...valueProblems(logic, versions, owner.context, path));
+    }
+    problems.push(...logicProblems(versions, path));
+    for (const version of versions) {
+      for (const { at, message } of versionMessages(version.wording)) {
+        const problem = showsItselfProblem(
+          id,
+          message,
+          owner.definitions,
+          undefined,
+          { itself: LEGACY_SHOWS_ITSELF, through: LEGACY_SHOWS_ITSELF_THROUGH },
+        );
+        if (problem !== undefined) {
+          problems.push({
+            path: [...path, ...version.path, at],
+            message: problem,
+          });
+        }
+      }
+    }
+
+    if (localization === undefined) continue;
+    const shownIn = localesShowingDynamicAttribute(
+      dynamicValueNameFor({ kind: 'dynamicAttribute', id }),
+      ownTexts,
+      protocol,
+      localization,
+      owner.definitions,
+    );
+    for (const version of versions) {
+      const { wording } = version;
+      if (!isRecord(wording)) continue;
+      const messages: Record<string, string> = {};
+      for (const locale of localization.locales) {
+        const message = wording[locale];
+        if (typeof message === 'string') messages[locale] = message;
+      }
+      // A version with no wording in any of the protocol's languages (`{}`)
+      // was never written, and no language can fall back to it: it is
+      // reported in every language that shows the dynamic attribute. The
+      // schema alone accepts it, and so does the stage's schema, which
+      // hosts check a stage with; the protocol's check of text without
+      // translations leaves it to this one (`findEmptyTextPaths`).
+      const written = Object.keys(messages).length > 0;
+      for (const locale of shownIn) {
+        // Wording in the language, or in the language it falls back to.
+        if (
+          written &&
+          resolveLocalizedString(messages, localization, [locale]).matchedBy !==
+            'any'
+        ) {
+          continue;
+        }
+        problems.push({
+          path: [...path, ...version.path, locale],
+          message: `Write this version in ${languageName(locale)}.`,
+          params: { rule: VERSION_WITHOUT_WORDING, locale },
+        });
+      }
+    }
+  }
+  return problems;
+};
+
+/**
+ * Every problem with the dynamic attributes of the protocol's codebook
+ * entity types (a node type's own Label among them) and, LEGACY(W3-E), of
+ * its stages and node type labels:
+ * - the text of a codebook entity type's dynamic attribute or of a node
+ *   type's own Label never shows itself, directly, through the text of the
+ *   type's other definitions, or through the values that the type's
+ *   functions read. Its text is otherwise checked as any text is: what it
+ *   shows by `findDynamicValueProblems`, at the `codebookDefinition` site
+ *   of its entity type, and its languages as any text's are. A codebook
+ *   entity type's dynamic attributes are never refused for being unused:
+ *   text anywhere in the protocol may show them;
+ * - a stage's and a node label's own (LEGACY) as `legacyProblems` says.
  *
- * Whether the values that a stage's own dynamic attribute reads can be read
- * where it is shown is checked with each text that shows it
- * (`dynamicValueStatus`, through `findDynamicValueProblems`). `hits` are the
- * protocol's localized strings (`collectLocalizedStrings`).
+ * `hits` are the protocol's localized strings (`collectLocalizedStrings`).
  */
 export const findDynamicAttributeProblems = (
   protocol: Readonly<{
@@ -548,120 +516,12 @@ export const findDynamicAttributeProblems = (
   }>,
   hits: readonly TextHit[],
 ): DynamicAttributeProblem[] => {
-  const problems: DynamicAttributeProblem[] = [];
   const localization = localizationOf(protocol.localization);
   const placed = hits.map((hit) => ({ ...hit, place: textPlaceOf(hit.path) }));
-  for (const owner of ownersOf(protocol)) {
-    const ownTexts =
-      owner.kind === 'legacy'
-        ? placed.filter((hit) => isOwnTextOf(hit.place, owner.path))
-        : [];
-    const names =
-      owner.kind === 'legacy'
-        ? ownTextNames(ownTexts, owner.path, owner.definitions)
-        : new Set<string>();
-    for (const [id, raw] of Object.entries(owner.definitions)) {
-      const path = definitionPath(owner, id);
-      // A dynamic attribute that the schema refuses is reported by the schema.
-      const parsed = parsedDefinition(owner, id, raw);
-      if (parsed === undefined) continue;
-      const logic = logicOfDynamicAttribute(parsed);
-      const versions = dynamicAttributeVersions(parsed);
-
-      // LEGACY(W3-E): a stage's own dynamic attribute is used by its text.
-      if (
-        owner.kind === 'legacy' &&
-        !names.has(dynamicValueNameFor({ kind: 'dynamicAttribute', id }))
-      ) {
-        problems.push({
-          path,
-          message: `This dynamic attribute is not used anywhere ${owner.where}.`,
-        });
-      }
-
-      for (const { role, key: conditionId, keyPath } of versions) {
-        if (
-          role === 'condition' &&
-          conditionId !== undefined &&
-          keyPath !== undefined &&
-          valueAtPath(owner.conditions, [conditionId]) === undefined
-        ) {
-          problems.push({
-            path: [...path, ...keyPath],
-            message: 'The rules that choose this version no longer exist.',
-          });
-        }
-      }
-      if (logic.kind === 'answers' || logic.kind === 'number') {
-        problems.push(...valueProblems(logic, versions, owner, path));
-      }
-      problems.push(...logicProblems(versions, path));
-      problems.push(...showsItselfProblems(id, versions, owner, path));
-      problems.push(
-        ...everyLanguageValueProblems(
-          versions,
-          owner.context,
-          localization?.defaultLocale ?? 'en',
-          path,
-        ),
-      );
-
-      if (localization === undefined) continue;
-      const shownIn =
-        owner.entityType === undefined
-          ? localesShowingDynamicAttribute(
-              dynamicValueNameFor({ kind: 'dynamicAttribute', id }),
-              ownTexts,
-              protocol,
-              localization,
-              owner.definitions,
-            )
-          : localesShowingCodebookDynamicAttribute(
-              protocol,
-              { ...owner.entityType, id },
-              hits,
-              localization,
-            );
-      for (const version of versions) {
-        const { wording } = version;
-        // A version written once for every language, or as Network
-        // Canvas's interface text, is not translated.
-        if (
-          !isRecord(wording) ||
-          'everyLanguage' in wording ||
-          'interfaceText' in wording
-        ) {
-          continue;
-        }
-        const messages: Record<string, string> = {};
-        for (const locale of localization.locales) {
-          const message = wording[locale];
-          if (typeof message === 'string') messages[locale] = message;
-        }
-        // A version with no wording in any of the protocol's languages (`{}`)
-        // was never written, and no language can fall back to it: it is
-        // reported in every language that shows the dynamic attribute. The
-        // schema alone accepts it, and so does the stage's schema, which
-        // hosts check a stage with; the protocol's check of text without
-        // translations leaves it to this one (`findEmptyTextPaths`).
-        const written = Object.keys(messages).length > 0;
-        for (const locale of shownIn) {
-          // Wording in the language, or in the language it falls back to.
-          if (
-            written &&
-            resolveLocalizedString(messages, localization, [locale])
-              .matchedBy !== 'any'
-          ) {
-            continue;
-          }
-          problems.push({
-            path: [...path, ...version.path, locale],
-            message: `Write this version in ${languageName(locale)}.`,
-            params: { rule: VERSION_WITHOUT_WORDING, locale },
-          });
-        }
-      }
-    }
-  }
-  return problems;
+  return [
+    ...codebookOwnersOf(protocol).flatMap(codebookDefinitionProblems),
+    ...legacyOwnersOf(protocol).flatMap((owner) =>
+      legacyProblems(owner, protocol, localization, placed),
+    ),
+  ];
 };

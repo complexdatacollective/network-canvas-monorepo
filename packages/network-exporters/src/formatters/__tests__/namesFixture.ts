@@ -1,4 +1,4 @@
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   caseProperty,
@@ -72,7 +72,7 @@ export const namesCodebook = {
     },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel({
+    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
       name: 'Close Friend',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -124,7 +124,7 @@ export const namesCodebook = {
         },
       },
     }),
-    [testTypeId('place')]: withDefaultNodeLabel({
+    [testTypeId('place')]: withDefaultNodeLabel<NodeDefinition>({
       name: '場所',
       color: 'node-color-seq-2',
       shape: { default: 'square' },

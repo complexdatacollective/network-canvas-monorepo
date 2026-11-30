@@ -549,6 +549,81 @@ describe('CodebookEntityEditor', () => {
   );
 
   /**
+   * The editor has no control for a node type's Label or its dynamic
+   * attributes yet, so a save of another property must carry them, and the
+   * conditions and functions that their text reads, exactly as they are.
+   */
+  it('saves a node type’s Label, dynamic attributes, conditions and functions unchanged when another property changes', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    const INITIALS = testId('function/initials');
+    const KNOWN = testId('condition/known');
+    const NICKNAME = testId('dynamic/nickname');
+    const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+    const known = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: KNOWN,
+    });
+    const document: SectionDoc = {
+      ...NODE_DOCUMENT,
+      label: {
+        en: `{${known}, select, true {**{${initials}}**} other {Someone}}`,
+      },
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'Nickname', text: { en: `Pal {${initials}}` } },
+      },
+      conditions: {
+        [KNOWN]: {
+          about: 'node',
+          rules: [
+            {
+              id: testId('rule/known'),
+              type: 'node',
+              options: {
+                type: PERSON_ADULT,
+                attribute: AGE,
+                operator: 'EXISTS',
+              },
+            },
+          ],
+        },
+      },
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: AGE,
+          }),
+        },
+      },
+    };
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="label-kept"
+        subject={NODE_SUBJECT}
+        initialDraft={document}
+        authoritativeDocument={document}
+        existingEntityNames={[]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.clear(name);
+    await user.type(name, 'Contact');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({
+      ...document,
+      name: 'Contact',
+    });
+  });
+
+  /**
    * A save that threw carries whatever the thing that threw had to say, and it
    * is written for whoever reads a log — "expected object, received undefined"
    * is about a path, and names neither what the researcher did nor what to do

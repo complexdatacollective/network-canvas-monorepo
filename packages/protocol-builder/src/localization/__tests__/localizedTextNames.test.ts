@@ -39,6 +39,9 @@ const EGO_ENERGY = testVariableId('ego_energy');
 const RELATIVES_NOT_RECORDED = testVariableId('relativesNotRecorded');
 const SECRET_NOTE = testVariableId('secretNote');
 const PERSON = fixtureTypeId('node', 'person');
+const NICKNAME = testId('dynamic/nickname');
+const TIE = testId('dynamic/tie');
+const GREETING = testId('dynamic/greeting');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_TYPE = fixtureVariableId(
@@ -127,6 +130,25 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   [
     ['codebook', 'node', PERSON, 'dynamicLabel'],
     { text: en('Person {node_label}') },
+  ],
+  [['codebook', 'node', PERSON, 'label'], en('*Someone*')],
+  [
+    ['codebook', 'node', PERSON, 'dynamicAttributes'],
+    { [NICKNAME]: { name: 'Nickname', text: en('Pal') } },
+  ],
+  [
+    ['codebook', 'edge', KNOWS, 'dynamicAttributes'],
+    { [TIE]: { name: 'Tie', text: en('Acquaintance') } },
+  ],
+  [
+    ['codebook', 'ego', 'dynamicAttributes'],
+    { [GREETING]: { name: 'Greeting', text: en('Hello') } },
+  ],
+  [
+    ['interfaceText', 'messages', 'defaultNodeLabel'],
+    en(
+      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
+    ),
   ],
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_TYPE, 'name'],
@@ -619,6 +641,16 @@ const schemaPatterns = (
 const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   const node = unwrap(schema);
   const [segment, ...rest] = path;
+  // A union is read through first: a node type's Label is `'default'` or a
+  // localized string.
+  if (node instanceof z.ZodUnion) {
+    for (const option of node.options) {
+      if (!(option instanceof z.ZodType)) continue;
+      const found = patternAlong(option, path);
+      if (found) return found;
+    }
+    return undefined;
+  }
   if (segment === undefined) return isLocalized(node) ? [] : undefined;
   const follow = (child: unknown, token: string) => {
     if (!(child instanceof z.ZodType)) return undefined;
@@ -633,13 +665,6 @@ const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   }
   if (node instanceof z.ZodRecord && typeof segment === 'string') {
     return follow(node.valueType, KEY);
-  }
-  if (node instanceof z.ZodUnion) {
-    for (const option of node.options) {
-      if (!(option instanceof z.ZodType)) continue;
-      const found = patternAlong(option, path);
-      if (found) return found;
-    }
   }
   return undefined;
 };
@@ -676,14 +701,7 @@ describe('nameLocalizedText', () => {
   });
 
   it('exercises every pattern the schema declares', () => {
-    // SHIM(W1-gate): the fixture has no codebook dynamic attributes, no Label
-    // with translated wording and no Node number wording yet; W4-C names
-    // those texts and exercises them here.
-    const notYetNamed =
-      /^codebook\.(node\.\*\.label\.|(node|edge)\.\*\.dynamicAttributes\.|ego\.dynamicAttributes\.)|^interfaceText\.messages\.nodeNumberLabel$/;
-    const declared = [...new Set(schemaPatterns(CurrentProtocolSchema))].filter(
-      (pattern) => !notYetNamed.test(pattern),
-    ); // SHIM(W1-gate)
+    const declared = [...new Set(schemaPatterns(CurrentProtocolSchema))];
     const exercised = [...new Set(hits.map(({ path }) => patternOf(path)))];
     expect(exercised.toSorted()).toEqual(declared.toSorted());
   });
@@ -709,6 +727,42 @@ describe('nameLocalizedText', () => {
     });
     expect(unnamed).toEqual([]);
   });
+
+  it('names a custom Label of a node type as its Label', () => {
+    expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
+      { key: '["label"]', label: 'Label' },
+    ]);
+  });
+
+  it.each<readonly [string, Path, string]>([
+    [
+      'a node type',
+      ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME],
+      'Nickname',
+    ],
+    [
+      'an edge type',
+      ['codebook', 'edge', KNOWS, 'dynamicAttributes', TIE],
+      'Tie',
+    ],
+    [
+      'the participant',
+      ['codebook', 'ego', 'dynamicAttributes', GREETING],
+      'Greeting',
+    ],
+  ])(
+    'names the text of a dynamic attribute of %s by its name',
+    (_entity, at, dynamicAttributeName) => {
+      const id = at.at(-1);
+      expect(name([...at, 'text'])).toEqual([
+        { key: '["dynamicAttributes"]', label: 'Dynamic attributes' },
+        {
+          key: JSON.stringify(['dynamicAttributes', id]),
+          label: dynamicAttributeName,
+        },
+      ]);
+    },
+  );
 
   it('names a version of a dynamic attribute by its wordings and its logic', () => {
     const at = [...stageAt('EgoForm'), 'dynamicAttributes'];

@@ -69,7 +69,7 @@ const formatters = (locale = 'en'): DynamicValueFormatters => ({
     return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
   },
   encryptedValue: () => '🔒',
-  interfaceText: (_name, _locale, { number }) => `Node ${number}`,
+  defaultNodeLabel: () => undefined,
 });
 
 const resolve = (message: string, ego: Record<string, unknown>) =>

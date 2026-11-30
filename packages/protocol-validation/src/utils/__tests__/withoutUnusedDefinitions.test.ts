@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/testIds.ts';
 import { fieldBlockMarkdown } from '../../localization/fieldBlock.ts';
 import {
-  defaultNodeLabelParts,
   isDefaultNodeLabel,
+  withDefaultNodeLabel,
 } from '../../schemas/9/default-node-label.ts';
 import { findDynamicAttributeProblems } from '../../schemas/9/dynamic-attribute-validation.ts';
 import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
@@ -525,7 +525,7 @@ describe('withoutUnusedTextDefinitions: functions', () => {
 });
 
 describe('withoutUnusedTextDefinitions: codebook entity types', () => {
-  it('never drops the default Label, or the conditions and functions that it reads', () => {
+  it('never drops the default Label', () => {
     const node = nodeTypeFixture();
     const saved = withoutUnusedTextDefinitions(node, ENGLISH);
     expect(saved).toEqual(node);
@@ -538,25 +538,35 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const DYNAMIC = testId('dynamic-unshown');
     const node = nodeTypeFixture({
       dynamicAttributes: {
-        [DYNAMIC]: {
-          name: 'Nickname',
-          logic: 'same',
-          wording: { en: 'Pal' },
-        },
+        [DYNAMIC]: { name: 'Nickname', text: { en: 'Pal' } },
       },
     });
     const withUnread = {
       ...node,
-      conditions: { ...node.conditions, [UNREAD]: RULES },
+      conditions: { [UNREAD]: RULES },
       functions: {
-        ...node.functions,
         [UNREAD_FUNCTION]: { function: 'nodeNumber', about: 'node' },
       },
     };
     expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
-    expect(Object.keys(defaultNodeLabelParts().functions)).toEqual(
-      Object.keys(node.functions),
-    );
+  });
+
+  it('keeps what a Label of the type’s own reads, and drops it once the Label is the default', () => {
+    const CONDITION = testId('label-condition');
+    const FUNCTION = testId('label-function');
+    const own = {
+      ...nodeTypeFixture(),
+      label: {
+        en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {No. {${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}} other {Someone}}`,
+      },
+      conditions: { [CONDITION]: RULES },
+      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
+    };
+    expect(withoutUnusedTextDefinitions(own, ENGLISH)).toEqual(own);
+    const { conditions: _c, functions: _f, ...rest } = own;
+    expect(
+      withoutUnusedTextDefinitions(withDefaultNodeLabel(own), ENGLISH),
+    ).toEqual({ ...rest, label: 'default' });
   });
 
   it('keeps the participant’s conditions and functions that its dynamic attributes read', () => {
@@ -566,17 +576,9 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
       dynamicAttributes: {
         [testId('ego-dynamic')]: {
           name: 'Greeting',
-          logic: 'conditions',
-          cases: [
-            {
-              condition: CONDITION,
-              when: 'met',
-              wording: {
-                everyLanguage: `{${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}`,
-              },
-            },
-          ],
-          otherwise: { en: 'Hello' },
+          text: {
+            en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {{${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}} other {Hello}}`,
+          },
         },
       },
       conditions: { [CONDITION]: RULES },

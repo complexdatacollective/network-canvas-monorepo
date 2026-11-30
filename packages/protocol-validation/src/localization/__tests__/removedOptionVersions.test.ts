@@ -208,15 +208,11 @@ describe('withoutRemovedOptionVersions', () => {
     expect(stage.dynamicAttributes[attributeId]?.answers).toHaveLength(2);
   });
 
-  it('removes the answers of a node type’s dynamic attribute for a deleted option', () => {
+  it('removes the versions that the text of a node type’s dynamic attribute and own Label write for a deleted option', () => {
     const attributeId = testId('closeness wording');
-    const definition = {
-      logic: 'answers',
-      value: NODE_CLOSE,
-      missing: { en: 'someone' },
-      answers: [{ answer: near, wording: { en: 'someone close' } }],
-      other: { en: 'someone' },
-    };
+    const text = (closeVersion: string) =>
+      `{${NODE_CLOSE}, select, missing {someone}${closeVersion} other {someone}}`;
+    const withNear = { en: text(` ${near} {someone close}`) };
     const protocol = protocolWith([]);
     const person = protocol.codebook.node[PERSON];
     const withDefinition = {
@@ -226,7 +222,10 @@ describe('withoutRemovedOptionVersions', () => {
         node: {
           [PERSON]: {
             ...person,
-            dynamicAttributes: { [attributeId]: definition },
+            label: withNear,
+            dynamicAttributes: {
+              [attributeId]: { name: 'Closeness', text: withNear },
+            },
           },
         },
       },
@@ -236,10 +235,12 @@ describe('withoutRemovedOptionVersions', () => {
       NEAR,
     ]);
 
+    const without = { en: text('') };
+    expect(pruned.codebook.node[PERSON]?.label).toEqual(without);
     expect(
       pruned.codebook.node[PERSON]?.dynamicAttributes[attributeId],
-    ).toEqual({ ...definition, answers: [] });
+    ).toEqual({ name: 'Closeness', text: without });
     // A copy: the protocol it was given is left as it was.
-    expect(definition.answers).toHaveLength(1);
+    expect(withNear.en).toContain(near);
   });
 });

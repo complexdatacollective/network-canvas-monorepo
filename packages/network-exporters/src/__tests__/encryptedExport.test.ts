@@ -6,7 +6,7 @@ import {
 } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -19,6 +19,7 @@ import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
+import { suppliedWording } from './suppliedWordingFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -36,7 +37,7 @@ const codebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel({
+    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -195,6 +196,7 @@ describe.each([
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook,
+      suppliedWording,
     });
     files = run.files;
     failedExports = run.result.failedExports;
@@ -266,7 +268,7 @@ const recordedCodebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel({
+    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -292,7 +294,7 @@ const recordedCodebook: Codebook = {
         [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
     }),
-    [testTypeId('contact')]: withDefaultNodeLabel({
+    [testTypeId('contact')]: withDefaultNodeLabel<NodeDefinition>({
       name: 'Contact',
       color: 'node-color-seq-2',
       shape: { default: 'circle' },
@@ -407,6 +409,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook: recordedCodebook,
+      suppliedWording,
     });
     files = run.files;
     failedExports = run.result.failedExports;

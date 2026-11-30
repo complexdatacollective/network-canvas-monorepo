@@ -1390,4 +1390,82 @@ describe('setTranslations', () => {
     expect(stage && 'conditions' in stage).toBe(false);
     expect((await validateProtocol(saved)).success).toBe(true);
   });
+
+  it('keeps the conditions and functions that a node type’s Label and dynamic attributes read, and removes only those that nothing reads', () => {
+    const PERSON = testTypeId('person');
+    const NICKNAME = testVariableId('nickname');
+    const KNOWN = testId('condition/known');
+    const INITIALS = testId('function/initials');
+    const GREETING = testId('dynamic/greeting');
+    const STRAY = testId('condition/stray');
+    const known = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: KNOWN,
+    });
+    const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+    const nickname = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: NICKNAME,
+    });
+    const rule = (id: string) => ({
+      id,
+      type: 'node',
+      options: { type: PERSON, attribute: NICKNAME, operator: 'EXISTS' },
+    });
+    const withPerson = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          [PERSON]: {
+            name: 'Person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {
+              [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+            },
+            label: {
+              en: `{${known}, select, true {{${nickname}}} other {Someone}}`,
+            },
+            dynamicAttributes: {
+              [GREETING]: {
+                name: 'Greeting',
+                text: { en: `Hi {${initials}}` },
+              },
+            },
+            conditions: {
+              [KNOWN]: { about: 'node', rules: [rule(testId('rule/known'))] },
+              [STRAY]: { about: 'node', rules: [rule(testId('rule/stray'))] },
+            },
+            functions: {
+              [INITIALS]: { function: 'initials', value: nickname },
+            },
+          },
+        },
+      },
+    } as unknown as CurrentProtocol;
+
+    const saved = protocolOf(
+      setTranslations(withPerson, {
+        definitions: [],
+        updates: [
+          {
+            path: ['codebook', 'node', PERSON, 'label'],
+            value: {
+              en: `{${known}, select, true {{${nickname}}} other {Someone}}`,
+              es: `{${known}, select, true {{${nickname}}} other {Alguien}}`,
+            },
+          },
+        ],
+      }),
+    );
+
+    const person = saved.codebook.node?.[PERSON];
+    expect(Object.keys(person?.conditions ?? {})).toEqual([KNOWN]);
+    expect(Object.keys(person?.functions ?? {})).toEqual([INITIALS]);
+    expect(person?.dynamicAttributes).toEqual(
+      withPerson.codebook.node?.[PERSON]?.dynamicAttributes,
+    );
+  });
 });

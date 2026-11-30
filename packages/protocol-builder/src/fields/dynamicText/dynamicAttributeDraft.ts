@@ -52,7 +52,6 @@ type AttributeLogic = Logic<
   NumberVersionsByMessage<LocalizedString>
 >;
 
-/** The key of a version's wording in a draft (see `DynamicAttributeDraft`). */
 /** The key of a version in a draft (see `DynamicAttributeDraft`). */
 export const draftVersionKeyOf = ({
   role,
@@ -69,8 +68,6 @@ export const draftVersionKeyOf = ({
       return NUMBER_WORDING;
     case 'participant':
       return PARTICIPANT_VERSION;
-    // SHIM(W1-A): a stage's dynamic attribute has no `same` version yet.
-    case 'same':
     case 'otherwise':
     case 'other':
     default:
@@ -180,8 +177,6 @@ const stateOfLogic = (logic: AttributeLogic): LogicBlockState => {
         value: logic.value,
         answerKeys: [],
       };
-    // SHIM(W1-A): a stage's dynamic attribute has no `same` version yet.
-    case 'same':
     case 'participant':
     default:
       return {

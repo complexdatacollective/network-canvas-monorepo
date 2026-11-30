@@ -123,7 +123,11 @@ describe('freshenProtocolFragmentIds and dynamic attributes', () => {
       type: 'Information',
       label: { en: 'Welcome' },
       dynamicAttributes: {
-        [NICKNAME]: { logic: 'same', wording: { en: 'Pal' } },
+        [NICKNAME]: {
+          logic: 'participant',
+          participant: { en: 'You' },
+          otherwise: { en: 'Pal' },
+        },
       },
       content: { en: `Hello {${own}} and {${codebook}}.` },
     };

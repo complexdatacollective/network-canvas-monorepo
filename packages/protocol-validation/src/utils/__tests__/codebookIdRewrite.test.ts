@@ -14,6 +14,7 @@ const NAME = testVariableId('name');
 const CATEGORY = testVariableId('category');
 const INITIALS = testId('initials');
 const PEOPLE = testId('people');
+const TITLE = testId('title');
 
 const nodeValue = (variableId: string) =>
   dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
@@ -22,9 +23,9 @@ const nodeValue = (variableId: string) =>
 const renamedId = (id: string) => testId(`renamed ${id}`);
 
 /**
- * A protocol whose person type has a Label written once for every
- * language, and a function that reads the person's name, and whose one
- * stage counts the people.
+ * A protocol whose person type has a Label of its own with inline logic, a
+ * dynamic attribute, and a function that reads the person's name, and whose
+ * one stage counts the people.
  */
 const protocol = () => ({
   codebook: {
@@ -38,11 +39,11 @@ const protocol = () => ({
           [CATEGORY]: { name: 'Category', type: 'text', component: 'Text' },
         },
         label: {
-          logic: 'answers',
-          value: nodeValue(CATEGORY),
-          missing: { everyLanguage: `{${nodeValue(NAME)}} ⭐` },
-          answers: [],
-          other: { everyLanguage: `{${nodeValue(NAME)}}` },
+          en: `{${nodeValue(CATEGORY)}, select, missing {{${nodeValue(NAME)}} ⭐} other {{${nodeValue(NAME)}}}}`,
+          fr: `{${nodeValue(NAME)}}`,
+        },
+        dynamicAttributes: {
+          [TITLE]: { name: 'Title', text: { en: `Dr {${nodeValue(NAME)}}` } },
         },
         functions: {
           [INITIALS]: { function: 'initials', value: nodeValue(NAME) },
@@ -63,7 +64,7 @@ const protocol = () => ({
 });
 
 describe('rewriteCodebookIds and a codebook entity type’s definitions', () => {
-  it('finds the attributes that a version written once for every language shows, and that a function reads', () => {
+  it('finds the attributes that the Label and a dynamic attribute show, and that a function reads', () => {
     const hits = [
       ...walkSchemaReferences(ProtocolStructureSchema, protocol()),
     ].filter(isAttributeHit);
@@ -71,14 +72,16 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
       hits.map(({ path, variableId }) => [path.join('.'), variableId]),
     ).toEqual(
       expect.arrayContaining([
-        [`codebook.node.${PERSON}.label.missing.everyLanguage`, NAME],
-        [`codebook.node.${PERSON}.label.other.everyLanguage`, NAME],
+        [`codebook.node.${PERSON}.label.en`, CATEGORY],
+        [`codebook.node.${PERSON}.label.en`, NAME],
+        [`codebook.node.${PERSON}.label.fr`, NAME],
+        [`codebook.node.${PERSON}.dynamicAttributes.${TITLE}.text.en`, NAME],
         [`codebook.node.${PERSON}.functions.${INITIALS}.value`, NAME],
       ]),
     );
   });
 
-  it('renames the attribute in a version written once for every language, the attribute that a function reads, and the node type that a function counts', () => {
+  it('renames the attributes that the Label and a dynamic attribute show, the attribute that a function reads, and the node type that a function counts', () => {
     const copy = protocol();
     rewriteCodebookIds(ProtocolStructureSchema, copy, {
       typeId: renamedId,
@@ -91,11 +94,11 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
     const name = nodeValue(renamedId(NAME));
     const person = renamed.codebook.node[renamedId(PERSON)];
     expect(person?.label).toEqual({
-      logic: 'answers',
-      value: nodeValue(renamedId(CATEGORY)),
-      missing: { everyLanguage: `{${name}} ⭐` },
-      answers: [],
-      other: { everyLanguage: `{${name}}` },
+      en: `{${nodeValue(renamedId(CATEGORY))}, select, missing {{${name}} ⭐} other {{${name}}}}`,
+      fr: `{${name}}`,
+    });
+    expect(person?.dynamicAttributes).toEqual({
+      [TITLE]: { name: 'Title', text: { en: `Dr {${name}}` } },
     });
     expect(person?.functions).toEqual({
       [INITIALS]: { function: 'initials', value: name },

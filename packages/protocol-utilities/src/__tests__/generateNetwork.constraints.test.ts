@@ -139,10 +139,7 @@ describe('realistic names follow the Label', () => {
         variables: textVariables,
       }),
       label: {
-        logic: 'same',
-        wording: {
-          everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: ALIAS })}}`,
-        },
+        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: ALIAS })}} 🌟`,
       },
     });
 

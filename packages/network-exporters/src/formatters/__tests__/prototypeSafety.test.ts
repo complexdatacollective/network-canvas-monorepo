@@ -1,7 +1,11 @@
 import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook, Variable } from '@codaco/protocol-validation';
+import type {
+  Codebook,
+  NodeDefinition,
+  Variable,
+} from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -54,7 +58,7 @@ const hazardValues = (ids: readonly string[]) =>
 const codebookFor = (nameOf: (id: string) => string): Codebook => ({
   ego: { variables: hazardVariables(nameOf) },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel({
+    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -228,7 +232,7 @@ describe.each([
 describe('attributes the codebook does not declare, keyed by Object.prototype keys', () => {
   const codebook: Codebook = {
     node: {
-      [testTypeId('person')]: withDefaultNodeLabel({
+      [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -307,7 +311,7 @@ describe('categorical variables named after Object.prototype keys', () => {
   it('writes the option columns and values', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel({
+        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },

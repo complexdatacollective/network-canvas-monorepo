@@ -110,16 +110,17 @@ export function mapInterviewForViewer(
  * each value the text shows, each that its logic (logic blocks and inline
  * logic) reads, directly or through the rules of a condition, each that a
  * function it shows or compares takes, and each that a dynamic attribute of
- * the participant (`codebook.ego`) that it shows reads, by its logic, in the
- * wording of its versions, and through the participant's own conditions and
- * functions. The completed state shows that text whenever the interview is
- * opened, and without them a value the participant read when they finished
- * would read as missing, and logic would show another version. These are
- * answers the protocol chose to use on that screen; every other answer stays
- * on the server, including one only the closing screen before the Finish
- * button uses, which the completed state never renders. A finish stage
- * recorded before finish stages were tracked is not known, so every finish
- * stage's finished screen counts.
+ * the participant (`codebook.ego`) that it shows reads: each value its text
+ * shows in any language, each that its inline logic reads, and each read
+ * through the participant's own conditions and functions. The completed
+ * state shows that text whenever the interview is opened, and without them
+ * a value the participant read when they finished would read as missing,
+ * and logic would show another version. These are answers the protocol
+ * chose to use on that screen; every other answer stays on the server,
+ * including one only the closing screen before the Finish button uses,
+ * which the completed state never renders. A finish stage recorded before
+ * finish stages were tracked is not known, so every finish stage's finished
+ * screen counts.
  *
  * The completed state's network is otherwise empty, and that is enough for
  * its logic to choose as it did when the participant finished: a condition
@@ -195,8 +196,9 @@ function finishTextEgoAttributes(
         const input = use === undefined ? undefined : functionInputName(use);
         if (input !== undefined) pending.push({ name: input, owner });
       } else if (parsed?.kind === 'dynamicAttribute' && parsed.role === 'ego') {
-        // What its logic reads, and what the wording of its versions shows,
-        // other dynamic attributes included, which are read in turn.
+        // What its text shows and its inline logic reads, in every
+        // language, other dynamic attributes included, which are read in
+        // turn.
         const definition = ownEntry(participant?.dynamicAttributes, parsed.id);
         for (const shown of dynamicAttributeValueNames(definition)) {
           pending.push({ name: shown, owner: 'participant' });

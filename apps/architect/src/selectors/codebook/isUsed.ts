@@ -2,11 +2,8 @@ import { createSelector } from '@reduxjs/toolkit';
 
 import {
   dynamicValueReferencesIn,
-  logicReads,
   parseDynamicValueName,
-  readDynamicAttributeLogic,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
 import { readStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import type { RootState } from '~/ducks/store';
 
@@ -44,36 +41,20 @@ const isUsedMapEquals = (a: IsUsedMap, b: IsUsedMap): boolean => {
 const getLiveStageValues = (_state: RootState) => readStageDraft().stage;
 
 /**
- * The attributes that the stage's dynamic attributes choose their wording
- * by (`logicReads`). A dynamic attribute names its attribute as a value name
- * on its own (`ego_<id>`), outside any text. Read leniently, so that a
- * dynamic attribute whose wording is still being written counts.
- */
-const attributesReadByDynamicAttributes = (
-  stage: unknown,
-  found: Set<string>,
-): Set<string> => {
-  const definitions = isRecord(stage) ? stage.dynamicAttributes : undefined;
-  if (!isRecord(definitions)) return found;
-  for (const definition of Object.values(definitions)) {
-    const logic = readDynamicAttributeLogic(definition);
-    if (logic === undefined) continue;
-    for (const { name } of logicReads(logic).values) {
-      const parsed = parseDynamicValueName(name);
-      if (parsed?.kind === 'attribute') found.add(parsed.variableId);
-    }
-  }
-  return found;
-};
-
-/**
- * The attributes the text anywhere in `value` shows or chooses its wording
- * by. Text names an attribute inside a longer name (`ego_<id>`, with the id's
- * hyphens written as underscores), which a search for the id cannot find.
+ * The attributes that anything in `value` shows or chooses its wording by:
+ * text, and a value name on its own, outside any text, as a function's
+ * parameter names the attribute that it reads (and LEGACY(W3-E) a stage's
+ * dynamic attribute the attribute that it chooses its wording by). Either
+ * names an attribute inside a longer name (`ego_<id>`, with the id's hyphens
+ * written as underscores), which a search for the id cannot find.
  */
 const attributesShownIn = (value: unknown, found: Set<string>): Set<string> => {
   if (typeof value === 'string') {
-    if (!value.includes('{')) return found;
+    if (!value.includes('{')) {
+      const parsed = parseDynamicValueName(value);
+      if (parsed?.kind === 'attribute') found.add(parsed.variableId);
+      return found;
+    }
     for (const { parsed } of dynamicValueReferencesIn(value)) {
       if (parsed?.kind === 'attribute') found.add(parsed.variableId);
     }
@@ -120,10 +101,7 @@ export const getIsUsed = createSelector(
     const referencedVariables = new Set(Object.values(variableIndex));
 
     const liveStageData = liveValues ? JSON.stringify(liveValues) : '';
-    const shownByLiveStage = attributesReadByDynamicAttributes(
-      liveValues,
-      attributesShownIn(liveValues, new Set()),
-    );
+    const shownByLiveStage = attributesShownIn(liveValues, new Set());
 
     return variableIds.reduce<IsUsedMap>((memo, variableId) => {
       const inProtocol = referencedVariables.has(variableId);

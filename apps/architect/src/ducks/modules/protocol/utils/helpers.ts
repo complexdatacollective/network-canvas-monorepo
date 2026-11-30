@@ -32,16 +32,17 @@ const defaultTypeTemplate: Partial<EntityDefinition> = {
 };
 
 /**
- * A new node type with the default Label, and the conditions and functions
- * that it reads, unless the definition brings a Label of its own: every node
- * type has a Label from the moment it is created.
+ * A new node type with the default Label (`label: 'default'`), unless the
+ * definition brings a Label of its own: every node type has a Label from the
+ * moment it is created. Nothing else is added: the default Label reads fixed
+ * definitions of its own.
  */
 const withNewNodeLabel = <T extends Partial<EntityDefinition>>(
   definition: T,
 ): T =>
   'label' in definition && definition.label !== undefined
     ? definition
-    : withDefaultNodeLabel(definition);
+    : { ...definition, label: withDefaultNodeLabel(definition).label };
 
 // Names are saved normalized (`normalizeCodebookName`), whatever the editor
 // that wrote them let through.

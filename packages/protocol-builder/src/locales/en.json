@@ -628,7 +628,7 @@
     "description": "Placeholder shown in the empty box where a researcher writes a Categorical Bin prompt. The trailing dots are an ellipsis written as three full stops."
   },
   "protocolBuilder.censusPrompts.dyadGuidance": {
-    "defaultMessage": "The participant sees two nodes side by side and answers yes or no, so write the question about that pair and phrase it so that yes and no are both sensible answers. To show the two nodes’ labels in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.",
+    "defaultMessage": "The participant sees two nodes side by side and answers yes or no, so write the question about that pair and phrase it so that yes and no are both sensible answers. To show the two nodes’ labels in the question, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.",
     "description": "Guidance shown above the box where a researcher writes a Dyad Census prompt, saying what the participant is looking at while they answer it. A node is one entity in the network, which may not be a person. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
   },
   "protocolBuilder.censusPrompts.dyadPlaceholder": {
@@ -656,7 +656,7 @@
     "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
   },
   "protocolBuilder.censusPrompts.oneToManyGuidance": {
-    "defaultMessage": "The participant sees one node alongside the other nodes and selects each of the others that the question applies to, so write the question about that one node and the other nodes as a group rather than about a single pair. To show that node’s label in the question, choose “Node label” from the Attribute menu in the toolbar.",
+    "defaultMessage": "The participant sees one node alongside the other nodes and selects each of the others that the question applies to, so write the question about that one node and the other nodes as a group rather than about a single pair. To show that node’s label in the question, choose “Label” from the Attribute menu in the toolbar.",
     "description": "Guidance shown above the box where a researcher writes a One-to-Many Dyad Census prompt, saying what the participant is looking at while they answer it. A node is one entity in the network, which may not be a person. The quoted name is an entry in the list that the Attribute button in the toolbar opens, and must match that entry’s own translation. “Attribute” is that button’s label, and must match its own translation."
   },
   "protocolBuilder.censusPrompts.oneToManyPlaceholder": {
@@ -796,7 +796,7 @@
     "description": "Description of the group holding the question one Tie-Strength Census prompt shows the participant."
   },
   "protocolBuilder.censusPrompts.tieStrengthPromptTextHint": {
-    "defaultMessage": "Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer. To show the two nodes’ labels in the prompt, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.",
+    "defaultMessage": "Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.",
     "description": "Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
   },
   "protocolBuilder.censusPrompts.tieStrengthResponseDescription": {
@@ -1729,7 +1729,7 @@
   },
   "protocolBuilder.dynamicText.deletedDynamicAttribute": {
     "defaultMessage": "Deleted dynamic attribute",
-    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage. A dynamic attribute shows a short word or phrase that its logic chooses, such as “their”, “her” or “his”."
+    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage or from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, or one that its logic chooses, such as “their”, “her” or “his”."
   },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
@@ -1737,11 +1737,11 @@
   },
   "protocolBuilder.dynamicText.dyadSourceValue": {
     "defaultMessage": "First node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute of the first of the two nodes a question asks about together, as a pair. attribute is the attribute’s name as the researcher wrote it, such as “nickname”. A node is one entity in the network, which may not be a person."
+    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.dyadTargetValue": {
     "defaultMessage": "Second node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute of the second of the two nodes a question asks about together, as a pair. attribute is the attribute’s name as the researcher wrote it, such as “nickname”. A node is one entity in the network, which may not be a person."
+    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.elseIfNotRow": {
     "defaultMessage": "Else if not: {rules}",
@@ -1750,10 +1750,6 @@
   "protocolBuilder.dynamicText.elseIfRow": {
     "defaultMessage": "Else if: {rules}",
     "description": "Label of a later version of a dynamic attribute or a logic block with “If” logic: the version shown when the versions above did not apply and these rules are met. rules is those rules as a phrase, such as “Age is more than 30”."
-  },
-  "protocolBuilder.dynamicText.firstNodeLabel": {
-    "defaultMessage": "First node: label",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu, listed with the first node’s attributes such as “First node: nickname”: the label the interview shows on the first of two nodes the text is about, either the first node of a pair a question asks about together or the first of the two nodes an edge connects. The label is taken from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.ifNotRow": {
     "defaultMessage": "If not: {rules}",
@@ -1766,6 +1762,10 @@
   "protocolBuilder.dynamicText.isParticipant": {
     "defaultMessage": "Participant or someone else",
     "description": "Name of a value that a question on the Family Pedigree stage can choose its wording by: whether the family member the question is asked about is the participant themselves or someone else in their family. It chooses which version of the text is shown. It is never shown."
+  },
+  "protocolBuilder.dynamicText.label": {
+    "defaultMessage": "Label",
+    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: the Label of a node, which the interview shows on the node. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
     "defaultMessage": "Logic block",
@@ -1791,17 +1791,9 @@
     "defaultMessage": "(no rules yet)",
     "description": "Stands in for the rules of an “If” when it has none yet, in a label such as “If: (no rules yet)”."
   },
-  "protocolBuilder.dynamicText.nodeLabel": {
-    "defaultMessage": "Node label",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu: the label the interview shows on a node, which it takes from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person."
-  },
   "protocolBuilder.dynamicText.removeIfRow": {
     "defaultMessage": "Remove this case",
     "description": "Button that removes one “Else if” (its rules and its version) from a dynamic attribute or a logic block."
-  },
-  "protocolBuilder.dynamicText.secondNodeLabel": {
-    "defaultMessage": "Second node: label",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu, listed with the second node’s attributes such as “Second node: nickname”: the label the interview shows on the second of two nodes the text is about, either the second node of a pair a question asks about together or the second of the two nodes an edge connects. The label is taken from the node’s name or another of its answers, or else from the node type’s name. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.showsNothing": {
     "defaultMessage": "Shows nothing",
@@ -2923,6 +2915,14 @@
     "defaultMessage": "When using egg and sperm parent wording",
     "description": "Heading over the version of a message used when the family tree names parents by the egg or sperm they gave."
   },
+  "protocolBuilder.localizedMessage.caseHasAnswer": {
+    "defaultMessage": "When it has an answer",
+    "description": "Heading over the version of the default label of a node that is used when the attribute found by the function “Find attribute” has an answer."
+  },
+  "protocolBuilder.localizedMessage.caseHasNoAnswer": {
+    "defaultMessage": "When it has no answer",
+    "description": "Heading over the version of the default label of a node that is used when no attribute found by the function “Find attribute” has an answer."
+  },
   "protocolBuilder.localizedMessage.caseMotherFatherWording": {
     "defaultMessage": "When using mother and father wording",
     "description": "Heading over the version of a message used when the family tree names biological parents as mother and father."
@@ -3119,6 +3119,14 @@
     "defaultMessage": "Missing details",
     "description": "Name of the placeholder, inserted into a message, that lists the details still to be filled in."
   },
+  "protocolBuilder.localizedMessage.placeholderFindLabel": {
+    "defaultMessage": "Find attribute (label)",
+    "description": "Name of the placeholder, inserted into the default label of a node, that shows the answer of the first of the node’s text attributes whose name contains “label”. “Find attribute” is the name of a function in Network Canvas, and “label” is the text that it looks for. Keep “label” in English: it is the text that the function looks for in attribute names."
+  },
+  "protocolBuilder.localizedMessage.placeholderFindName": {
+    "defaultMessage": "Find attribute (name)",
+    "description": "Name of the placeholder, inserted into the default label of a node, that shows the answer of the first of the node’s text attributes whose name contains “name”. “Find attribute” is the name of a function in Network Canvas, and “name” is the text that it looks for. Keep “name” in English: it is the text that the function looks for in attribute names."
+  },
   "protocolBuilder.localizedMessage.placeholderFirst": {
     "defaultMessage": "First person’s name",
     "description": "Name of the placeholder, inserted into a message about two people, that shows the first person’s name."
@@ -3141,7 +3149,7 @@
   },
   "protocolBuilder.localizedMessage.placeholderNodeNumber": {
     "defaultMessage": "Node number",
-    "description": "Name of the placeholder, inserted into the wording that names a node that has no other label, that shows the number of the node, such as the 3 in “Node 3”."
+    "description": "Name of the placeholder, inserted into the default label of a node, that shows the number of the node among the nodes of its type, in the order in which they were added, such as the 3 in “Node 3”. “Node number” is the name of a function in Network Canvas."
   },
   "protocolBuilder.localizedMessage.placeholderOwner": {
     "defaultMessage": "Name of the person they belong to",
@@ -3218,6 +3226,14 @@
   "protocolBuilder.localizedMessage.switchCurrent": {
     "defaultMessage": "Current or ended partnership",
     "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the partnership the text is about is current or has ended. The participant never sees this name."
+  },
+  "protocolBuilder.localizedMessage.switchFindLabelHasAnswer": {
+    "defaultMessage": "Find attribute (label) has an answer",
+    "description": "Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “label”. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names. The participant never sees this name."
+  },
+  "protocolBuilder.localizedMessage.switchFindNameHasAnswer": {
+    "defaultMessage": "Find attribute (name) has an answer",
+    "description": "Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “name”. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchFirstIsYou": {
     "defaultMessage": "First of the two people: participant or someone else",
@@ -3488,12 +3504,16 @@
     "description": "Hint under the setting holding the zoom out explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextName": {
-    "defaultMessage": "{key, select, exitInterview {Exit button} exitInterviewDescription {Exit explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard question} discardChangesDescription {Discard explanation} required {Required answer message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Must differ message} sameAs {Must match message} greaterThan {Must be greater message} lessThan {Must be less message} greaterThanOrEqual {Must be at least message} lessThanOrEqual {Must be at most message} copy {Copy button} copied {Copied message} loading {Loading message} unnamed {Unnamed label} exitFailed {Exit failed message} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Select tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {All details checklist item} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Pointer tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Wording control button} framingChoiceTitle {Wording question} framingChoiceDescription {Wording question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an overtaken edit} groupsHeading {Groups tool button} addNodeTooltip {Add node tooltip} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
+    "defaultMessage": "{key, select, exitInterview {Exit button} exitInterviewDescription {Exit explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard question} discardChangesDescription {Discard explanation} required {Required answer message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Must differ message} sameAs {Must match message} greaterThan {Must be greater message} lessThan {Must be less message} greaterThanOrEqual {Must be at least message} lessThanOrEqual {Must be at most message} copy {Copy button} copied {Copied message} loading {Loading message} defaultNodeLabel {Default node label} exitFailed {Exit failed message} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Select tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {All details checklist item} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Pointer tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Wording control button} framingChoiceTitle {Wording question} framingChoiceDescription {Wording question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an overtaken edit} groupsHeading {Groups tool button} addNodeTooltip {Add node tooltip} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
     "description": "Names one of the words the interview itself shows, where it is listed for translation: a button, a field label or a message, by what it is for. key says which."
   },
   "protocolBuilder.localizedTextNames.itemPosition": {
     "defaultMessage": "Item {position, number}",
     "description": "Names one entry of a list in a stage — a block of page content, a row of a table — where a text is listed without its translation. position is the entry’s place in its list, counting from one."
+  },
+  "protocolBuilder.localizedTextNames.nodeTypeLabel": {
+    "defaultMessage": "Label",
+    "description": "Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what the interview shows on every node of the type, such as the person’s name."
   },
   "protocolBuilder.localizedTextNames.numberWording": {
     "defaultMessage": "Wording for singular or plural numbers",

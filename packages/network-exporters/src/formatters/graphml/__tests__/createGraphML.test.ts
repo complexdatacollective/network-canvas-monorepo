@@ -7,7 +7,7 @@ import {
 } from '@xmldom/xmldom';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -17,6 +17,7 @@ import {
   ncUUIDProperty,
 } from '@codaco/shared-consts';
 
+import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testOptionId,
   testTypeId,
@@ -50,7 +51,7 @@ const buildXML = async (
 ) => {
   const xmlString = await graphMLGenerator(
     network,
-    { codebook },
+    { codebook, suppliedWording },
     options,
     () => undefined,
   );
@@ -202,7 +203,7 @@ describe('buildGraphML', () => {
     expect(falseValue?.textContent).toEqual('false');
   });
 
-  it('adds a data element for the node label, based on the codebook name attribute', () => {
+  it("adds a data element for the node label, from the node type's Label", () => {
     const nodes = Array.from(xml.getElementsByTagName('node'));
     // Expect that each node has a data element with the key 'name'
     for (const node of nodes) {
@@ -360,7 +361,7 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('mock-node-type')]: withDefaultNodeLabel({
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
           ...representedNodeType,
           variables: {
             ...representedNodeType.variables,
@@ -386,7 +387,7 @@ describe('buildGraphML', () => {
             },
           },
         }),
-        [testTypeId('unanswered')]: withDefaultNodeLabel({
+        [testTypeId('unanswered')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'unanswered',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -569,17 +570,18 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('declared-shared-node')]: withDefaultNodeLabel({
-          name: 'declared shared node',
-          color: 'node-color-seq-1',
-          shape: { default: 'circle' },
-          variables: {
-            shared: {
-              name: 'declaredShared',
-              type: 'text',
+        [testTypeId('declared-shared-node')]:
+          withDefaultNodeLabel<NodeDefinition>({
+            name: 'declared shared node',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {
+              shared: {
+                name: 'declaredShared',
+                type: 'text',
+              },
             },
-          },
-        }),
+          }),
       },
     };
     const collisionXml = await buildXML(

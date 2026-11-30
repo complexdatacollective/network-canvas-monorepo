@@ -414,10 +414,7 @@ describe('OrdinalBin in select mode (#1652)', () => {
       variableId: CLOSENESS_VAR,
     });
     renderStage('select', [person('a', 'Ann')], {
-      typeLabel: {
-        logic: 'same',
-        wording: { everyLanguage: `{${closeness}}` },
-      },
+      typeLabel: { en: `{${closeness}}` },
     });
 
     await announcement('this item');

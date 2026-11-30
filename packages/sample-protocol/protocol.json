@@ -169,68 +169,7 @@
         "shape": {
           "default": "circle"
         },
-        "label": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
-              }
-            },
-            {
-              "condition": "b27f13a1-9d95-439c-b264-496862833946",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
-              }
-            }
-          ],
-          "otherwise": {
-            "interfaceText": "nodeNumberLabel"
-          }
-        },
-        "conditions": {
-          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
-                "options": {
-                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          },
-          "b27f13a1-9d95-439c-b264-496862833946": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
-                "options": {
-                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          }
-        },
-        "functions": {
-          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "name"
-          },
-          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "label"
-          }
-        }
+        "label": "default"
       },
       "14a93cae-06c6-4d40-9c19-66c9ac434d34": {
         "name": "Clinic",
@@ -263,68 +202,7 @@
         "shape": {
           "default": "circle"
         },
-        "label": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
-              }
-            },
-            {
-              "condition": "b27f13a1-9d95-439c-b264-496862833946",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
-              }
-            }
-          ],
-          "otherwise": {
-            "interfaceText": "nodeNumberLabel"
-          }
-        },
-        "conditions": {
-          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
-                "options": {
-                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          },
-          "b27f13a1-9d95-439c-b264-496862833946": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
-                "options": {
-                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          }
-        },
-        "functions": {
-          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "name"
-          },
-          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "label"
-          }
-        }
+        "label": "default"
       },
       "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32": {
         "name": "University",
@@ -409,68 +287,7 @@
         "shape": {
           "default": "circle"
         },
-        "label": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
-              }
-            },
-            {
-              "condition": "b27f13a1-9d95-439c-b264-496862833946",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
-              }
-            }
-          ],
-          "otherwise": {
-            "interfaceText": "nodeNumberLabel"
-          }
-        },
-        "conditions": {
-          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
-                "options": {
-                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          },
-          "b27f13a1-9d95-439c-b264-496862833946": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
-                "options": {
-                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          }
-        },
-        "functions": {
-          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "name"
-          },
-          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "label"
-          }
-        }
+        "label": "default"
       },
       "83c596f7-2244-425c-b2ed-4186dbf4c815": {
         "name": "Classmate",
@@ -479,68 +296,7 @@
         "shape": {
           "default": "circle"
         },
-        "label": {
-          "logic": "conditions",
-          "cases": [
-            {
-              "condition": "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}"
-              }
-            },
-            {
-              "condition": "b27f13a1-9d95-439c-b264-496862833946",
-              "when": "met",
-              "wording": {
-                "everyLanguage": "{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}"
-              }
-            }
-          ],
-          "otherwise": {
-            "interfaceText": "nodeNumberLabel"
-          }
-        },
-        "conditions": {
-          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
-                "options": {
-                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          },
-          "b27f13a1-9d95-439c-b264-496862833946": {
-            "about": "node",
-            "rules": [
-              {
-                "type": "function",
-                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
-                "options": {
-                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
-                  "operator": "EXISTS"
-                }
-              }
-            ]
-          }
-        },
-        "functions": {
-          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "name"
-          },
-          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
-            "function": "findAttribute",
-            "about": "node",
-            "search": "label"
-          }
-        },
+        "label": "default",
         "variables": {
           "aaea6771-82a2-5fb9-87be-ead0fc85998a": {
             "name": "name",

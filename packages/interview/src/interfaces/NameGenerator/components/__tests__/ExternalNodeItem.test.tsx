@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Variable } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  type Label,
+  type Variable,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -36,13 +40,26 @@ const row: NcNode = {
   [entityAttributesProperty]: { [NOTE_VARIABLE]: 'met at work' },
 };
 
-function renderItem(nodeNumber?: number) {
-  const store = createEncryptionStore([], undefined, variables);
+/** A Label that shows the row's note, which the row may lack. */
+const noteLabel: Label = {
+  en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NOTE_VARIABLE })}}`,
+};
+
+function renderItem(
+  nodeNumber?: number,
+  { node = row, label }: { node?: NcNode; label?: Label } = {},
+) {
+  const store = createEncryptionStore(
+    [],
+    undefined,
+    variables,
+    label === undefined ? undefined : { personType: { label } },
+  );
   render(
     <Provider store={store}>
       <TestProtocolLocalization>
         <ExternalNodeItem
-          node={row}
+          node={node}
           itemProps={{ ref: () => undefined }}
           {...(nodeNumber === undefined ? {} : { nodeNumber })}
         />
@@ -59,7 +76,10 @@ describe('ExternalNodeItem', () => {
   });
 
   it('names a row whose Label comes out blank in plain words', () => {
-    renderItem();
+    renderItem(3, {
+      label: noteLabel,
+      node: { ...row, [entityAttributesProperty]: {} },
+    });
 
     expect(
       screen.getByRole('button', { name: 'Item without a name' }),

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Codebook,
-  defaultNodeLabelParts,
+  DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
+  type LocalizedString,
+  optionCaseKey,
   type Variable,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
 import {
@@ -15,6 +18,7 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import {
   attributeName,
+  type DefaultLabelProtocol,
   formattersIn,
   functionName,
   testId,
@@ -27,22 +31,52 @@ const NAME = testVariableId('name');
 const LABEL = testVariableId('label');
 const ALIAS = testVariableId('alias');
 const AGE = testVariableId('age');
+const CLOSENESS = testVariableId('closeness');
+
+const CLOSE = testId('option close');
+const DISTANT = testId('option distant');
 
 const VARIABLES = {
   [ALIAS]: { name: 'alias', type: 'text' },
   [LABEL]: { name: 'label', type: 'text' },
   [NAME]: { name: 'person_name', type: 'text' },
   [AGE]: { name: 'age', type: 'number' },
+  [CLOSENESS]: {
+    name: 'closeness',
+    type: 'ordinal',
+    options: [
+      { id: CLOSE, label: { en: 'Close' }, value: 1 },
+      { id: DISTANT, label: { en: 'Distant' }, value: 0 },
+    ],
+  },
 } as Record<string, Variable>;
 
+const node = {
+  alias: attributeName(ALIAS, 'node'),
+  age: attributeName(AGE, 'node'),
+  closeness: attributeName(CLOSENESS, 'node'),
+};
+
+const conditionName = (conditionId: string) =>
+  dynamicValueNameFor({ kind: 'condition', conditionId });
+
+const dynamicName = (id: string) =>
+  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
+
+/** A node type with the default Label, and anything else in `extra`. */
 const personType = (extra: Record<string, unknown> = {}) => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables: VARIABLES,
-  ...defaultNodeLabelParts(),
+  ...withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: VARIABLES,
+  }),
   ...extra,
 });
+
+/** A node type whose Label is its own text, `label`. */
+const customType = (label: LocalizedString, extra = {}) =>
+  personType({ label, ...extra });
 
 const codebookWith = (definition: Record<string, unknown>) =>
   ({ node: { [PERSON]: definition } }) as unknown as Codebook;
@@ -66,11 +100,62 @@ const labelOf = (
     ...extra,
   });
 
+/** The default Label of a node, read in `locale` for `protocol`. */
+const defaultLabelIn = (
+  locale: string,
+  protocol: DefaultLabelProtocol,
+  attributes: Record<string, unknown> = {},
+) =>
+  labelOf(attributes, personType(), {
+    locale,
+    formatters: formattersIn(locale, protocol),
+  }).text;
+
 describe('evaluateNodeLabel, with the default Label', () => {
   it('shows a name, then a label, then the node’s number', () => {
     expect(labelOf({ [NAME]: 'Ada', [LABEL]: 'A' }).text).toBe('Ada');
     expect(labelOf({ [LABEL]: 'The lab' }).text).toBe('The lab');
     expect(labelOf({ [ALIAS]: 'Ace' }).text).toBe('Node 2');
+  });
+
+  it('is worded as Network Canvas supplies it in the interview language', () => {
+    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
+    expect(defaultLabelIn('fr', { localization })).toBe('Nœud 2');
+    expect(defaultLabelIn('fr', { localization }, { [NAME]: 'Ada' })).toBe(
+      'Ada',
+    );
+  });
+
+  it('is worded as the protocol rewords it', () => {
+    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
+    const interfaceText = {
+      messages: {
+        defaultNodeLabel: {
+          en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
+        },
+      },
+    };
+    expect(defaultLabelIn('en', { localization, interfaceText })).toBe(
+      'Person 2',
+    );
+    // French is still Network Canvas's own.
+    expect(defaultLabelIn('fr', { localization, interfaceText })).toBe(
+      'Nœud 2',
+    );
+  });
+
+  it('is worded in the fallback language where Network Canvas supplies none', () => {
+    const localization = {
+      defaultLocale: 'hu',
+      locales: ['hu'],
+      fallbackLocale: 'fr',
+    };
+    expect(defaultLabelIn('hu', { localization })).toBe('Nœud 2');
+    expect(
+      defaultLabelIn('hu', {
+        localization: { ...localization, fallbackLocale: undefined },
+      }),
+    ).toBe('');
   });
 
   it('numbers a roster item that is not added yet by the number it is given', () => {
@@ -85,9 +170,22 @@ describe('evaluateNodeLabel, with the default Label', () => {
     ).toBe('Node 5');
   });
 
+  it('shows only a name or a label for a node with no Node number', () => {
+    const outsideTheNetwork = (attributes: Record<string, unknown>) =>
+      evaluateNodeLabel({
+        node: { type: PERSON, attributes },
+        codebook: codebookWith(personType()),
+        locale: 'en',
+        formatters: formattersIn(),
+      }).text;
+    expect(outsideTheNetwork({ [NAME]: 'Ada' })).toBe('Ada');
+    expect(outsideTheNetwork({ [LABEL]: 'The lab' })).toBe('The lab');
+    expect(outsideTheNetwork({ [ALIAS]: 'Ace' })).toBe('');
+  });
+
   it('labels a node of a type without a Label as the default Label would', () => {
-    const { label, conditions, functions, ...withoutLabel } = personType();
-    expect(label && conditions && functions).toBeTruthy();
+    const { label, ...withoutLabel } = personType();
+    expect(label).toBe('default');
     expect(labelOf({ [NAME]: 'Ada' }, withoutLabel).text).toBe('Ada');
     expect(labelOf({}, withoutLabel).text).toBe('Node 2');
   });
@@ -121,21 +219,13 @@ describe('evaluateNodeLabel, with the default Label', () => {
     ).toEqual({ text: 'Node 2', showsEncrypted: false, waitingFor: [] });
   });
 
-  it('shows nothing where the node has no Node number', () => {
+  it('shows nothing where the default Label has no wording', () => {
     expect(
       evaluateNodeLabel({
         node: { type: PERSON, attributes: {} },
         codebook: codebookWith(personType()),
         locale: 'en',
-        formatters: formattersIn(),
-      }).text,
-    ).toBe('');
-    expect(
-      evaluateNodeLabel({
-        node: { type: PERSON, attributes: {} },
-        codebook: codebookWith(personType()),
-        locale: 'en',
-        formatters: { ...formattersIn(), interfaceText: () => undefined },
+        formatters: { ...formattersIn(), defaultNodeLabel: () => undefined },
         nodeNumber: 5,
       }).text,
     ).toBe('');
@@ -143,47 +233,100 @@ describe('evaluateNodeLabel, with the default Label', () => {
 });
 
 describe('evaluateNodeLabel, with a researcher’s Label', () => {
-  it('reads whether the node is the participant', () => {
-    const IS_PARTICIPANT = testId('condition is the participant');
-    const definition = personType({
-      conditions: {
-        [IS_PARTICIPANT]: {
-          about: 'node',
-          rules: [
-            {
-              type: 'participant',
-              id: testId('rule is the participant'),
-              options: { is: true },
-            },
-          ],
+  const HAS_ALIAS = testId('condition has an alias');
+  const IS_PARTICIPANT = testId('condition is the participant');
+  const NUMBER = testId('function node number');
+  const conditions = {
+    [HAS_ALIAS]: {
+      about: 'node',
+      rules: [
+        {
+          type: 'node',
+          id: testId('rule has an alias'),
+          options: { type: PERSON, attribute: ALIAS, operator: 'EXISTS' },
         },
+      ],
+    },
+    [IS_PARTICIPANT]: {
+      about: 'node',
+      rules: [
+        {
+          type: 'participant',
+          id: testId('rule is the participant'),
+          options: { is: true },
+        },
+      ],
+    },
+  };
+  const functions = { [NUMBER]: { function: 'nodeNumber', about: 'node' } };
+
+  it('chooses its words by If…, else if… and otherwise', () => {
+    const definition = customType(
+      {
+        en: `{${conditionName(IS_PARTICIPANT)}, select, true {You} other {{${conditionName(HAS_ALIAS)}, select, true {*{${node.alias}}*} other {Someone}}}}`,
       },
-      label: {
-        logic: 'conditions',
-        cases: [
-          {
-            condition: IS_PARTICIPANT,
-            when: 'met',
-            wording: { everyLanguage: 'You' },
-          },
-        ],
-        otherwise: { everyLanguage: 'Someone else' },
-      },
-    });
-    expect(labelOf({}, definition, { participant: true }).text).toBe('You');
-    expect(labelOf({}, definition, { participant: false }).text).toBe(
-      'Someone else',
+      { conditions, functions },
     );
-    expect(labelOf({}, definition).text).toBe('Someone else');
+    expect(
+      labelOf({ [ALIAS]: 'Ace' }, definition, { participant: true }).text,
+    ).toBe('You');
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Ace');
+    expect(labelOf({}, definition).text).toBe('Someone');
+  });
+
+  it('chooses its words by If not…', () => {
+    const definition = customType(
+      {
+        en: `{${conditionName(HAS_ALIAS)}, select, false {Nameless} other {{${node.alias}}}}`,
+      },
+      { conditions },
+    );
+    expect(labelOf({}, definition).text).toBe('Nameless');
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Ace');
+  });
+
+  it('chooses its words by Each answer', () => {
+    const definition = customType({
+      en: `{${node.closeness}, select, ${optionCaseKey(CLOSE)} {Friend 💛} missing {Unknown} other {Acquaintance}}`,
+    });
+    expect(labelOf({ [CLOSENESS]: 1 }, definition).text).toBe('Friend 💛');
+    expect(labelOf({ [CLOSENESS]: 0 }, definition).text).toBe('Acquaintance');
+    expect(labelOf({}, definition).text).toBe('Unknown');
+  });
+
+  it('chooses its words by Singular or plural, of a number attribute and of Node number', () => {
+    const definition = customType(
+      {
+        en: `{${node.age}, select, missing {} other {{${node.age}, plural, one {# year} other {# years}}}} · {${functionName(NUMBER)}, plural, one {first} other {number #}}`,
+      },
+      { functions },
+    );
+    expect(labelOf({ [AGE]: 1 }, definition).text).toBe('1 year · number 2');
+    expect(labelOf({ [AGE]: 30 }, definition, { nodeNumber: 1 }).text).toBe(
+      '30 years · first',
+    );
+  });
+
+  it('follows the logic of each language’s own text', () => {
+    const definition = customType(
+      {
+        en: `{${node.alias}}`,
+        fr: `{${conditionName(HAS_ALIAS)}, select, true {« {${node.alias}} »} other {Inconnu}}`,
+      },
+      { conditions },
+    );
+    const inFrench = (attributes: Record<string, unknown>) =>
+      labelOf(attributes, definition, {
+        locale: 'fr',
+        formatters: formattersIn('fr'),
+      }).text;
+    expect(inFrench({ [ALIAS]: 'Ace' })).toBe('« Ace »');
+    expect(inFrench({})).toBe('Inconnu');
+    expect(labelOf({}, definition).text).toBe('');
   });
 
   it('shows nothing where the Label comes out blank', () => {
-    const definition = personType({
-      label: {
-        logic: 'same',
-        wording: { everyLanguage: `{${attributeName(ALIAS, 'node')}}` },
-      },
-    });
+    const definition = customType({ en: `{${node.alias}}` });
     expect(labelOf({}, definition)).toEqual({
       text: '',
       showsEncrypted: false,
@@ -194,76 +337,113 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     );
   });
 
+  it('waits for an encrypted answer only where the words it chooses show it', () => {
+    const definition = customType(
+      {
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{${node.alias}}} other {{${functionName(NUMBER)}}}}`,
+      },
+      { conditions, functions },
+    );
+    const encryptedAlias = (_role: 'node', variableId: string) =>
+      variableId === ALIAS
+        ? ({ kind: 'encrypted' } as const)
+        : ({ kind: 'value', value: undefined } as const);
+    expect(
+      labelOf({ [ALIAS]: [1, 2] }, definition, {
+        readAttribute: encryptedAlias,
+      }),
+    ).toEqual({
+      text: 'Encrypted',
+      showsEncrypted: true,
+      waitingFor: [{ variableId: ALIAS }],
+    });
+    const byNumber = customType(
+      {
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{${functionName(NUMBER)}}} other {?}}`,
+      },
+      { conditions, functions },
+    );
+    expect(
+      labelOf({ [ALIAS]: [1, 2] }, byNumber, { readAttribute: encryptedAlias }),
+    ).toEqual({ text: '2', showsEncrypted: false, waitingFor: [] });
+  });
+
   it('shows the dynamic attributes it contains, and stops where one shows itself', () => {
     const TITLE = testId('dynamic title');
     const LOOP = testId('dynamic loop');
-    const title = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'node',
-      id: TITLE,
-    });
-    const loop = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'node',
-      id: LOOP,
-    });
-    const definition = personType({
-      label: {
-        logic: 'same',
-        wording: { en: `**{${title}}** {${loop}}` },
-      },
-      dynamicAttributes: {
-        [TITLE]: {
-          name: 'title',
-          logic: 'same',
-          wording: { en: `Dr {${attributeName(ALIAS, 'node')}}` },
-        },
-        [LOOP]: {
-          name: 'loop',
-          logic: 'same',
-          wording: { en: `and {${loop}}` },
+    const FULL = testId('dynamic full');
+    const definition = customType(
+      { en: `**{${dynamicName(FULL)}}** {${dynamicName(LOOP)}}` },
+      {
+        dynamicAttributes: {
+          [TITLE]: { name: 'title', text: { en: `Dr {${node.alias}}` } },
+          [FULL]: { name: 'full', text: { en: `{${dynamicName(TITLE)}} 🌟` } },
+          [LOOP]: { name: 'loop', text: { en: `and {${dynamicName(LOOP)}}` } },
         },
       },
-    });
-    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Dr Ace and');
+    );
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Dr Ace 🌟 and');
+  });
+
+  it('shows nothing of a dynamic attribute that shows the Label back', () => {
+    const ECHO = testId('dynamic echo');
+    const definition = customType(
+      { en: `[{${dynamicName(ECHO)}}]` },
+      {
+        dynamicAttributes: {
+          [ECHO]: {
+            name: 'echo',
+            text: {
+              en: `echo {${dynamicValueNameFor({ kind: 'label', role: 'node' })}}`,
+            },
+          },
+        },
+      },
+    );
+    expect(labelOf({}, definition).text).toBe('[echo]');
   });
 });
 
 describe('labelPlan', () => {
   it('says what the default Label reads', () => {
     const plan = labelPlan(personType());
-    const parts = defaultNodeLabelParts();
-    expect(plan.conditions).toEqual(Object.keys(parts.conditions));
+    expect(plan.conditions).toEqual(Object.keys(DEFAULT_NODE_LABEL.conditions));
     expect(plan.functions.toSorted()).toEqual(
-      Object.keys(parts.functions).toSorted(),
+      Object.keys(DEFAULT_NODE_LABEL.functions).toSorted(),
     );
     expect(plan).toMatchObject({
       readsEdges: false,
-      // Through "Node {number}".
+      // Through Node number.
       readsNodeOrder: true,
       readsCounts: false,
     });
     expect(plan.attributes).toEqual([NAME, LABEL]);
   });
 
-  it('says what a Label reads through its functions', () => {
+  it('says what a Label reads through its functions and dynamic attributes', () => {
     const COUNT = testId('count');
     const LETTERS = testId('letters');
+    const SHORT = testId('dynamic short');
     const plan = labelPlan(
-      personType({
-        label: {
-          logic: 'same',
-          wording: { everyLanguage: `{${functionName(LETTERS)}}` },
-        },
-        functions: {
-          [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-          [LETTERS]: {
-            function: 'firstLetters',
-            value: functionName(COUNT),
-            count: 1,
+      customType(
+        { en: 'Someone', fr: `{${dynamicName(SHORT)}}` },
+        {
+          dynamicAttributes: {
+            [SHORT]: {
+              name: 'short',
+              text: { fr: `{${functionName(LETTERS)}}` },
+            },
+          },
+          functions: {
+            [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+            [LETTERS]: {
+              function: 'firstLetters',
+              value: functionName(COUNT),
+              count: 1,
+            },
           },
         },
-      }),
+      ),
     );
     expect(plan).toMatchObject({
       conditions: [],
@@ -292,24 +472,18 @@ describe('attributesLabelMayShow', () => {
     ).toEqual([NAME_EXACT, NAME, LABEL]);
   });
 
-  it('lists the attributes a researcher’s Label shows', () => {
+  it('lists the attributes a researcher’s Label shows, in any language', () => {
     const INITIALS = testId('initials');
     expect(
       attributesLabelMayShow(
-        personType({
-          label: {
-            logic: 'same',
-            wording: {
-              everyLanguage: `{${functionName(INITIALS)}} {${attributeName(AGE, 'node')}}`,
+        customType(
+          { en: `{${functionName(INITIALS)}}`, fr: `{${node.age}}` },
+          {
+            functions: {
+              [INITIALS]: { function: 'initials', value: node.alias },
             },
           },
-          functions: {
-            [INITIALS]: {
-              function: 'initials',
-              value: attributeName(ALIAS, 'node'),
-            },
-          },
-        }),
+        ),
         VARIABLES,
       ),
     ).toEqual([AGE, ALIAS]);

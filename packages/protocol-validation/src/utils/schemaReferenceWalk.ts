@@ -8,7 +8,6 @@ import {
 } from '../schemas/9/asset-reference.ts';
 import type { StageSubject } from '../schemas/9/common/index.ts';
 import {
-  getEveryLanguageWordingDescriptor,
   isDynamicValueNameReference,
   readDynamicAttributeLogic,
 } from '../schemas/9/dynamic-attributes.ts';
@@ -186,7 +185,6 @@ const hasReference = (schema: z.ZodType): boolean => {
     getAssetReferenceDescriptor(node) !== undefined ||
     holdsAssetBlocks(node) ||
     dynamicValueSiteOf(node) !== undefined ||
-    getEveryLanguageWordingDescriptor(node) !== undefined ||
     isDynamicValueNameReference(node) ||
     getStageReferenceSite(node) !== undefined ||
     getProtocolObjectKind(node) !== undefined;
@@ -351,12 +349,6 @@ type StringPlan = {
   asset: AssetReferenceDescriptor | undefined;
   stageSite: string | undefined;
   dynamicValueName: boolean;
-  /**
-   * A version of a dynamic attribute written once for every language
-   * (`{ everyLanguage }`): one message, which names the values it shows as
-   * a translation does.
-   */
-  everyLanguage: boolean;
 };
 
 type ObjectPlan = {
@@ -452,7 +444,6 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
       asset: getAssetReferenceDescriptor(node),
       stageSite: getStageReferenceSite(node),
       dynamicValueName: isDynamicValueNameReference(node),
-      everyLanguage: getEveryLanguageWordingDescriptor(node) !== undefined,
     };
   }
   const assetBlocks = holdsAssetBlocks(node);
@@ -556,7 +547,6 @@ const walkString = (
     return [{ kind: 'asset', path, assetId: value }];
   }
   if (plan.dynamicValueName) return dynamicNameHits(value, path, ctx);
-  if (plan.everyLanguage) return dynamicMessageHits(value, path, ctx);
   if (plan.stageSite !== undefined) {
     return [{ kind: 'stage', path, stageId: value, site: plan.stageSite }];
   }
@@ -566,9 +556,9 @@ const walkString = (
 /**
  * The attributes text that shows dynamic values names, each a use of that
  * attribute, so that deleting it is blocked like deleting any other
- * attribute in use. Every translation is read. A name in the wording of a
- * codebook entity type's Label or dynamic attribute (or LEGACY(W3-E) a node
- * type's own label) is about that entity type, which the codebook path
+ * attribute in use. Every translation is read. A name in the text of a
+ * codebook entity type's dynamic attribute or own Label (or LEGACY(W3-E) a
+ * node type's own label) is about that entity type, which the codebook path
  * names; any other is a stage's. Existence is checked where the text is,
  * with the rest of what it shows (`findDynamicValueProblems`).
  */
@@ -577,19 +567,9 @@ const dynamicTextHits = (
   message: string,
   path: (string | number)[],
   ctx: WalkContext,
-): ReferenceHit[] => dynamicMessageHits(message, [...path, locale], ctx);
-
-/**
- * The attributes that one message of text that shows dynamic values names
- * (see `dynamicTextHits`), at `hitPath`, the path of the message itself: a
- * translation, or a version written once for every language.
- */
-const dynamicMessageHits = (
-  message: string,
-  hitPath: (string | number)[],
-  ctx: WalkContext,
-): ReferenceHit[] =>
-  dynamicValueReferencesIn(message).flatMap(
+): ReferenceHit[] => {
+  const hitPath = [...path, locale];
+  return dynamicValueReferencesIn(message).flatMap(
     ({ name, parsed, caseKeys }): ReferenceHit[] => {
       if (parsed?.kind !== 'attribute') return [];
       return [
@@ -612,6 +592,7 @@ const dynamicMessageHits = (
       ];
     },
   );
+};
 
 /**
  * The attribute a dynamic attribute's logic reads, named by the field at

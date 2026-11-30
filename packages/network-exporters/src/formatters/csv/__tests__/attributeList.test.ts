@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
@@ -88,7 +88,7 @@ describe('attributeListRows', () => {
   it('guards a header that could run as a formula, as it does the answers', () => {
     const codebook = {
       node: {
-        [testTypeId('mock-node-type')]: withDefaultNodeLabel({
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -196,7 +196,7 @@ describe('attributeListRows', () => {
     ({ metadata }) => {
       const codebook = {
         node: {
-          [testTypeId('mock-node-type')]: withDefaultNodeLabel({
+          [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
             name: 'person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },

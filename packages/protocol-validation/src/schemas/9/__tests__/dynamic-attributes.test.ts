@@ -1166,6 +1166,8 @@ describe('what a dynamic attribute reads and shows', () => {
 describe('the dynamic attributes of a codebook entity type', () => {
   const NICKNAME_ID = testId('nickname');
   const TITLE_ID = testId('title');
+  const PARTICIPANT_ID = testId('participant');
+  const INITIALS_ID = testId('initials');
   const NICKNAME = dynamicValueNameFor({
     kind: 'dynamicAttribute',
     role: 'node',
@@ -1176,19 +1178,43 @@ describe('the dynamic attributes of a codebook entity type', () => {
     role: 'node',
     id: TITLE_ID,
   });
+  const PARTICIPANT = dynamicValueNameFor({
+    kind: 'condition',
+    conditionId: PARTICIPANT_ID,
+  });
+  const INITIALS = dynamicValueNameFor({ kind: 'function', id: INITIALS_ID });
   const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
   const NAME = nodeValue('name');
   const AGE = nodeValue('age');
-  const NUMBER_FUNCTION = testId('number-function');
   const DEFINITIONS = `codebook.node.${PERSON}`;
   const NICKNAME_AT = `${DEFINITIONS}.dynamicAttributes.${NICKNAME_ID}`;
+  const TITLE_AT = `${DEFINITIONS}.dynamicAttributes.${TITLE_ID}`;
+  const FRIEND = optionCaseKey(
+    testId(`option/${testVariableId('category')}/friend`),
+  );
 
   /** A dynamic attribute of the person type called `name`. */
-  const same = (wording: unknown, name = 'Nickname') => ({
+  const named = (
+    text: Readonly<Record<string, string>>,
+    name = 'Nickname',
+  ) => ({
     name,
-    logic: 'same',
-    wording,
+    text,
   });
+
+  /** A condition of the person type: whether the node is the participant. */
+  const known = {
+    [PARTICIPANT_ID]: {
+      about: 'node',
+      rules: [
+        {
+          type: 'participant',
+          id: testId('participant-rule'),
+          options: { is: true },
+        },
+      ],
+    },
+  };
 
   /**
    * A Name Generator whose form, in each language of `text`, asks `text`
@@ -1218,7 +1244,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
       codebookProblemsOf(
         protocolWithDefinitions({
           person: {
-            dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
+            dynamicAttributes: { [NICKNAME_ID]: named({ en: 'Pal' }) },
           },
         }),
       ),
@@ -1230,7 +1256,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
       codebookProblemsOf(
         protocolWithDefinitions({
           person: {
-            dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
+            dynamicAttributes: { [NICKNAME_ID]: named({ en: 'Pal' }) },
           },
           stages: [promptShowing({ en: `What is {${NICKNAME}}’s name?` })],
         }),
@@ -1254,89 +1280,79 @@ describe('the dynamic attributes of a codebook entity type', () => {
     ]);
   });
 
-  it('refuses a case whose condition the type does not have', () => {
-    expect(
+  describe('and the Label, whose text may contain inline logic', () => {
+    const accepted = (text: string) =>
       codebookProblemsOf(
         protocolWithDefinitions({
           person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: {
-                name: 'Nickname',
-                logic: 'conditions',
-                cases: [
-                  {
-                    condition: testId('gone'),
-                    when: 'met',
-                    wording: { en: 'Pal' },
-                  },
-                ],
-                otherwise: { en: 'Friend' },
+            conditions: known,
+            label: { en: text },
+            dynamicAttributes: { [NICKNAME_ID]: named({ en: text }) },
+          },
+        }),
+      );
+
+    it('choosing by a condition of the type', () => {
+      expect(
+        accepted(`{${PARTICIPANT}, select, true {{${NAME}}} other {Someone}}`),
+      ).toEqual([]);
+    });
+
+    it('choosing by the answer to a question', () => {
+      expect(
+        accepted(
+          `{${CATEGORY}, select, missing {Someone} ${FRIEND} {Your friend} other {Your relative}}`,
+        ),
+      ).toEqual([]);
+    });
+
+    it('choosing wording for a number', () => {
+      expect(
+        accepted(
+          `{${AGE}, select, missing {Someone} other {{${AGE}, plural, one {# year old} other {# years old}}}}`,
+        ),
+      ).toEqual([]);
+    });
+
+    it('with different logic in each language', () => {
+      const text = {
+        en: `{${PARTICIPANT}, select, true {{${NAME}}} other {Someone}}`,
+        es: `{${CATEGORY}, select, missing {Alguien} other {{${NAME}}}}`,
+      };
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            locales: ['en', 'es'],
+            person: {
+              conditions: known,
+              label: text,
+              dynamicAttributes: { [NICKNAME_ID]: named(text) },
+            },
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('refuses a condition that the type does not have', () => {
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            person: {
+              dynamicAttributes: {
+                [NICKNAME_ID]: named({
+                  en: `{${PARTICIPANT}, select, true {Pal} other {Friend}}`,
+                }),
               },
             },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: `${NICKNAME_AT}.cases.0.condition`,
-        message: 'The rules that choose this version no longer exist.',
-      },
-    ]);
-  });
-
-  it('chooses wording for a number by a function whose result is a number', () => {
-    const numberOf = (value: string) => ({
-      name: 'Place',
-      logic: 'number',
-      value,
-      missing: { en: '' },
-      wording: { en: '{count, plural, one {#st} other {#th}}' },
+          }),
+        ),
+      ).toEqual([
+        {
+          path: `${NICKNAME_AT}.text.en`,
+          message: expect.stringContaining('no longer exist'),
+        },
+      ]);
     });
-    const functions = {
-      [NUMBER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
-      [testId('text-function')]: {
-        function: 'findAttribute',
-        about: 'node',
-        search: 'name',
-      },
-    };
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            functions,
-            dynamicAttributes: {
-              [NICKNAME_ID]: numberOf(
-                dynamicValueNameFor({ kind: 'function', id: NUMBER_FUNCTION }),
-              ),
-            },
-          },
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            functions,
-            dynamicAttributes: {
-              [NICKNAME_ID]: numberOf(
-                dynamicValueNameFor({
-                  kind: 'function',
-                  id: testId('text-function'),
-                }),
-              ),
-            },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: `${NICKNAME_AT}.value`,
-        message:
-          'Only a number or scalar attribute, or a function whose result is a number, can have wording for singular or plural numbers.',
-      },
-    ]);
   });
 
   it('reads only its own entity', () => {
@@ -1345,118 +1361,12 @@ describe('the dynamic attributes of a codebook entity type', () => {
         protocolWithDefinitions({
           person: {
             dynamicAttributes: {
-              [NICKNAME_ID]: {
-                name: 'Nickname',
-                logic: 'number',
-                value: dynamicValueNameFor({
+              [NICKNAME_ID]: named({
+                en: `{${dynamicValueNameFor({
                   kind: 'attribute',
                   role: 'ego',
-                  variableId: testVariableId('egoAge'),
-                }),
-                missing: { en: '' },
-                wording: { en: '{count, plural, other {#}}' },
-              },
-            },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: `${NICKNAME_AT}.value`,
-        message: expect.stringContaining('does not refer to the participant'),
-      },
-    ]);
-  });
-
-  it('refuses an answer given twice', () => {
-    const friend = optionCaseKey(
-      testId(`option/${testVariableId('category')}/friend`),
-    );
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: {
-                name: 'Nickname',
-                logic: 'answers',
-                value: CATEGORY,
-                missing: { en: '' },
-                answers: [
-                  { answer: friend, wording: { en: 'Pal' } },
-                  { answer: friend, wording: { en: 'Buddy' } },
-                ],
-                other: { en: '' },
-              },
-            },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: `${NICKNAME_AT}.answers.1.answer`,
-        message: 'This answer already has a version.',
-      },
-    ]);
-  });
-
-  it('cannot show itself, directly, through another, or through the Label', () => {
-    const problems = codebookProblemsOf(
-      protocolWithDefinitions({
-        person: {
-          dynamicAttributes: {
-            [NICKNAME_ID]: same({ en: `{${TITLE}} {${NAME}}` }),
-            [TITLE_ID]: same({ en: `Dr {${NICKNAME}}` }, 'Title'),
-          },
-          label: {
-            logic: 'same',
-            wording: { everyLanguage: `{${NODE_LABEL}}` },
-          },
-        },
-      }),
-    );
-    expect(problems).toEqual(
-      expect.arrayContaining([
-        {
-          path: `${NICKNAME_AT}.wording.en`,
-          message: expect.stringContaining('through another dynamic attribute'),
-        },
-        {
-          path: `${DEFINITIONS}.dynamicAttributes.${TITLE_ID}.wording.en`,
-          message: expect.stringContaining('through another dynamic attribute'),
-        },
-        {
-          path: `${DEFINITIONS}.label.wording.everyLanguage`,
-          message:
-            'A dynamic attribute cannot show itself. Remove it from the wording of its own version.',
-        },
-      ]),
-    );
-  });
-
-  it('may show the Label and other dynamic attributes of its type', () => {
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: same({ everyLanguage: `{${NODE_LABEL}} ⭐` }),
-              [TITLE_ID]: same({ en: `Dr {${NICKNAME}}` }, 'Title'),
-            },
-          },
-        }),
-      ),
-    ).toEqual([]);
-  });
-
-  it('refuses logic inside a version', () => {
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: same({
-                en: `{${CATEGORY}, select, missing {a} other {b}}`,
+                  variableId: testVariableId('egoName'),
+                })}}`,
               }),
             },
           },
@@ -1464,46 +1374,128 @@ describe('the dynamic attributes of a codebook entity type', () => {
       ),
     ).toEqual([
       {
-        path: `${NICKNAME_AT}.wording.en`,
-        message:
-          'A version of a dynamic attribute cannot contain logic. Give the dynamic attribute a version for each case instead.',
+        path: `${NICKNAME_AT}.text.en`,
+        message: expect.stringContaining('participant'),
       },
     ]);
   });
 
-  it('checks the values that a version written once for every language shows', () => {
+  describe('cannot show itself', () => {
+    const SHOWS_ITSELF =
+      'A dynamic attribute cannot show itself. Remove it from its own text.';
+    const THROUGH = expect.stringContaining(
+      'either directly or through another dynamic attribute',
+    );
+
+    it('directly', () => {
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            person: {
+              dynamicAttributes: {
+                [NICKNAME_ID]: named({ en: `Dear {${NICKNAME}}` }),
+              },
+              label: { en: `{${NODE_LABEL}} ⭐` },
+            },
+          }),
+        ),
+      ).toEqual([
+        { path: `${NICKNAME_AT}.text.en`, message: SHOWS_ITSELF },
+        { path: `${DEFINITIONS}.label.en`, message: SHOWS_ITSELF },
+      ]);
+    });
+
+    it('through another dynamic attribute', () => {
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            person: {
+              dynamicAttributes: {
+                [NICKNAME_ID]: named({ en: `{${TITLE}} {${NAME}}` }),
+                [TITLE_ID]: named({ en: `Dr {${NICKNAME}}` }, 'Title'),
+              },
+            },
+          }),
+        ),
+      ).toEqual([
+        { path: `${NICKNAME_AT}.text.en`, message: THROUGH },
+        { path: `${TITLE_AT}.text.en`, message: THROUGH },
+      ]);
+    });
+
+    it('through the Label', () => {
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            person: {
+              label: { en: `{${NICKNAME}}` },
+              dynamicAttributes: {
+                [NICKNAME_ID]: named({ en: `Dear {${NODE_LABEL}}` }),
+              },
+            },
+          }),
+        ),
+      ).toEqual([
+        { path: `${NICKNAME_AT}.text.en`, message: THROUGH },
+        { path: `${DEFINITIONS}.label.en`, message: THROUGH },
+      ]);
+    });
+
+    it('through First letters', () => {
+      expect(
+        codebookProblemsOf(
+          protocolWithDefinitions({
+            person: {
+              functions: {
+                [INITIALS_ID]: {
+                  function: 'firstLetters',
+                  value: NICKNAME,
+                  count: 1,
+                },
+              },
+              dynamicAttributes: {
+                [NICKNAME_ID]: named({ en: `{${INITIALS}}.` }),
+              },
+            },
+          }),
+        ),
+      ).toContainEqual({
+        path: `${NICKNAME_AT}.text.en`,
+        message: SHOWS_ITSELF,
+      });
+    });
+  });
+
+  it('may show the Label and other dynamic attributes of its type', () => {
+    expect(
+      codebookProblemsOf(
+        protocolWithDefinitions({
+          person: {
+            label: { en: `{${NAME}}` },
+            dynamicAttributes: {
+              [NICKNAME_ID]: named({ en: `{${NODE_LABEL}} ⭐` }),
+              [TITLE_ID]: named({ en: `Dr {${NICKNAME}}` }, 'Title'),
+            },
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('checks the values that its text shows', () => {
     expect(
       codebookProblemsOf(
         protocolWithDefinitions({
           person: {
             dynamicAttributes: {
-              [NICKNAME_ID]: same({ everyLanguage: `{${nodeValue('gone')}}` }),
+              [NICKNAME_ID]: named({ en: `Pal {${nodeValue('gone')}}` }),
             },
           },
         }),
       ),
     ).toEqual([
       {
-        path: `${NICKNAME_AT}.wording.everyLanguage`,
-        message: 'This wording refers to an attribute that no longer exists.',
-      },
-    ]);
-  });
-
-  it('checks the values that a version written in each language shows', () => {
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: same({ en: `Pal {${nodeValue('gone')}}` }),
-            },
-          },
-        }),
-      ),
-    ).toEqual([
-      {
-        path: `${NICKNAME_AT}.wording.en`,
+        path: `${NICKNAME_AT}.text.en`,
         message: 'This wording refers to an attribute that no longer exists.',
       },
     ]);
@@ -1526,9 +1518,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
         protocolWithDefinitions({
           person: {
             ...encrypted,
-            dynamicAttributes: {
-              [NICKNAME_ID]: same({ everyLanguage: `{${NAME}}` }),
-            },
+            dynamicAttributes: { [NICKNAME_ID]: named({ en: `{${NAME}}` }) },
           },
         }),
       ),
@@ -1548,99 +1538,6 @@ describe('the dynamic attributes of a codebook entity type', () => {
     ]);
   });
 
-  describe('the languages that need its wording', () => {
-    const BILINGUAL = ['en', 'es'];
-
-    it('are every language for the Label', () => {
-      expect(
-        codebookProblemsOf(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            // Spanish has no language to fall back to but English.
-            person: { label: { logic: 'same', wording: { es: 'Alguien' } } },
-          }),
-        ),
-      ).toEqual([
-        {
-          path: `${DEFINITIONS}.label.wording.en`,
-          message: 'Write this version in English.',
-        },
-      ]);
-    });
-
-    it('are none for a dynamic attribute that no text shows', () => {
-      expect(
-        codebookProblemsOf(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
-            },
-          }),
-        ),
-      ).toEqual([]);
-    });
-
-    it('are the languages of the text that shows it', () => {
-      const protocol = (en: string) =>
-        protocolWithDefinitions({
-          locales: BILINGUAL,
-          person: {
-            dynamicAttributes: { [NICKNAME_ID]: same({ es: 'Amigo' }) },
-          },
-          stages: [promptShowing({ en, es: `¿Quién es {${NICKNAME}}?` })],
-        });
-      expect(codebookProblemsOf(protocol('Who is it?'))).toEqual([]);
-      expect(codebookProblemsOf(protocol(`Who is {${NICKNAME}}?`))).toEqual([
-        {
-          path: `${NICKNAME_AT}.wording.en`,
-          message: 'Write this version in English.',
-        },
-      ]);
-    });
-
-    it('are every language for a dynamic attribute that the Label shows', () => {
-      expect(
-        codebookProblemsOf(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              label: {
-                logic: 'same',
-                wording: { everyLanguage: `{${NICKNAME}}` },
-              },
-              dynamicAttributes: { [NICKNAME_ID]: same({ es: 'Amigo' }) },
-            },
-          }),
-        ),
-      ).toEqual([
-        {
-          path: `${NICKNAME_AT}.wording.en`,
-          message: 'Write this version in English.',
-        },
-      ]);
-    });
-
-    it('are none for a version written once for every language, or as interface text', () => {
-      expect(
-        codebookProblemsOf(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              label: {
-                logic: 'answers',
-                value: CATEGORY,
-                missing: { interfaceText: 'nodeNumberLabel' },
-                answers: [],
-                other: { everyLanguage: `{${NAME}} ⭐` },
-              },
-            },
-          }),
-        ),
-      ).toEqual([]);
-    });
-  });
-
   describe('in the translation table', () => {
     const BILINGUAL = ['en', 'es'];
     const warningsAt = (protocol: unknown, at: string) =>
@@ -1648,69 +1545,44 @@ describe('the dynamic attributes of a codebook entity type', () => {
         ({ path }) => path.join('.').startsWith(at),
       );
 
-    it('expects a dynamic attribute only in the languages whose text shows it', () => {
-      const protocol = (en: string) =>
-        protocolWithDefinitions({
-          locales: BILINGUAL,
-          person: {
-            dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
-          },
-          stages: [promptShowing({ en, es: `¿Quién es {${NICKNAME}}?` })],
-        });
+    it('expects the text of a dynamic attribute and of the Label in every language, as other text', () => {
+      const protocol = protocolWithDefinitions({
+        locales: BILINGUAL,
+        person: {
+          label: { en: 'Someone' },
+          dynamicAttributes: { [NICKNAME_ID]: named({ en: 'Pal' }) },
+        },
+      });
       expect(
-        warningsAt(protocol('Who is it?'), NICKNAME_AT).map(
-          ({ code, locale, fallbackLocale }) => ({
-            code,
-            locale,
-            fallbackLocale,
-          }),
-        ),
+        [
+          ...warningsAt(protocol, `${DEFINITIONS}.label`),
+          ...warningsAt(protocol, `${DEFINITIONS}.dynamicAttributes`),
+        ].map(({ code, path, locale }) => ({
+          code,
+          path: path.join('.'),
+          locale,
+        })),
       ).toEqual([
-        { code: 'missing-translation', locale: 'es', fallbackLocale: 'en' },
+        {
+          code: 'missing-translation',
+          path: `${DEFINITIONS}.label`,
+          locale: 'es',
+        },
+        {
+          code: 'missing-translation',
+          path: `${NICKNAME_AT}.text`,
+          locale: 'es',
+        },
       ]);
       expect(
-        expectedLocalesOf(
-          `${NICKNAME_AT}.wording`.split('.'),
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
-            },
-            stages: [
-              promptShowing({ en: `Who is {${NICKNAME}}?`, es: '¿Quién?' }),
-            ],
-          }) as never,
-        ),
-      ).toEqual(['en']);
+        expectedLocalesOf(`${NICKNAME_AT}.text`.split('.'), protocol as never),
+      ).toEqual(BILINGUAL);
     });
 
-    it('expects a node type’s Label in every language', () => {
+    it('has no row for the default Label', () => {
       expect(
         warningsAt(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: { label: { logic: 'same', wording: { en: 'Someone' } } },
-          }),
-          `${DEFINITIONS}.label`,
-        ).map(({ locale }) => locale),
-      ).toEqual(['es']);
-    });
-
-    it('has no row for a version written once for every language, or as interface text', () => {
-      expect(
-        warningsAt(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              label: {
-                logic: 'answers',
-                value: CATEGORY,
-                missing: { interfaceText: 'nodeNumberLabel' },
-                answers: [],
-                other: { everyLanguage: `{${NAME}} ⭐` },
-              },
-            },
-          }),
+          protocolWithDefinitions({ locales: BILINGUAL }),
           `${DEFINITIONS}.label`,
         ),
       ).toEqual([]);
@@ -1739,57 +1611,6 @@ describe('the dynamic attributes of a codebook entity type', () => {
           versions: [{ argument: CATEGORY, key: friend }],
         },
       ]);
-    });
-
-    it('expects a dynamic attribute in the languages whose text shows a function that reads it', () => {
-      const FUNCTION_ID = testId('initials');
-      const FUNCTION = dynamicValueNameFor({
-        kind: 'function',
-        id: FUNCTION_ID,
-      });
-      const initials = {
-        [FUNCTION_ID]: { function: 'initials', value: NICKNAME },
-      };
-      const nickname = { [NICKNAME_ID]: same({ en: 'Pal' }) };
-      const missing = (protocol: unknown) =>
-        warningsAt(protocol, NICKNAME_AT).map(({ code, locale }) => ({
-          code,
-          locale,
-        }));
-      // A stage's text, through a function of the stage.
-      expect(
-        missing(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: { dynamicAttributes: nickname },
-            stages: [
-              {
-                ...promptShowing({
-                  en: 'Who is it?',
-                  es: `¿Quién es {${FUNCTION}}?`,
-                }),
-                functions: initials,
-              },
-            ],
-          }),
-        ),
-      ).toEqual([{ code: 'missing-translation', locale: 'es' }]);
-      // The Label, through a function of the node type.
-      expect(
-        missing(
-          protocolWithDefinitions({
-            locales: BILINGUAL,
-            person: {
-              functions: initials,
-              label: {
-                logic: 'same',
-                wording: { everyLanguage: `{${FUNCTION}}` },
-              },
-              dynamicAttributes: nickname,
-            },
-          }),
-        ),
-      ).toEqual([{ code: 'missing-translation', locale: 'es' }]);
     });
 
     describe('reports the versions of an If… that a translation leaves out', () => {
@@ -1871,36 +1692,36 @@ describe('the dynamic attributes of a codebook entity type', () => {
     });
   });
 
-  it('collects only the versions written in each language as localized strings', () => {
+  it('collects its text, and the Label’s, as text of the type', () => {
     const protocol = protocolWithDefinitions({
       person: {
-        dynamicAttributes: { [NICKNAME_ID]: same({ en: 'Pal' }) },
+        label: { en: 'Someone' },
+        dynamicAttributes: { [NICKNAME_ID]: named({ en: 'Pal' }) },
       },
     });
     expect(
       collectLocalizedStringsFromSchema(ProtocolStructureSchema, protocol)
-        .filter(({ place }) => place.kind === 'dynamicAttributeWording')
-        .map(({ path }) => path.join('.')),
-    ).toEqual([`${NICKNAME_AT}.wording`]);
-  });
-
-  it('lists the age of a node in a number version of its own type', () => {
-    expect(
-      codebookProblemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: {
-              [NICKNAME_ID]: {
-                name: 'Age wording',
-                logic: 'number',
-                value: AGE,
-                missing: { everyLanguage: '' },
-                wording: { everyLanguage: '{count, plural, other {#}}' },
-              },
-            },
-          },
-        }),
-      ),
-    ).toEqual([]);
+        .filter(({ path }) =>
+          [`${DEFINITIONS}.label`, `${DEFINITIONS}.dynamicAttributes`].some(
+            (at) => path.join('.').startsWith(at),
+          ),
+        )
+        .map(({ path, place, dynamicValues }) => ({
+          path: path.join('.'),
+          kind: place.kind,
+          dynamicValues,
+        })),
+    ).toEqual([
+      {
+        path: `${DEFINITIONS}.label`,
+        kind: 'text',
+        dynamicValues: 'codebookDefinition',
+      },
+      {
+        path: `${NICKNAME_AT}.text`,
+        kind: 'text',
+        dynamicValues: 'codebookDefinition',
+      },
+    ]);
   });
 });

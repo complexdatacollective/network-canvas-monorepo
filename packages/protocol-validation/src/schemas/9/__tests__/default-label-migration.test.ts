@@ -7,9 +7,10 @@ import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import { valueAt } from '../../../utils/protocolObjectIdRewrite.ts';
 import {
-  defaultNodeLabelParts,
+  DEFAULT_NODE_LABEL,
   isDefaultNodeLabel,
 } from '../default-node-label.ts';
+import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 import ecoGeneticTemplate from './fixtures/eco-genetic-relationship-maps.schema-8.json';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
@@ -51,17 +52,13 @@ describe('the default Label, in the 8 to 9 migration', () => {
     ).toBe(true);
   });
 
-  it('adds to each node type only the conditions and functions that the Label reads', () => {
+  it('stores only that the Label is the default, and none of the definitions it reads', () => {
     const document = asSchema8Protocol(completeProtocol());
     const migrated = migrateProtocol(document, 9);
-    const { conditions, functions } = defaultNodeLabelParts();
     for (const [, definition] of nodeTypesOf(migrated)) {
-      expect(Object.keys(valueAt(definition, ['conditions']) ?? {})).toEqual(
-        Object.keys(conditions),
-      );
-      expect(Object.keys(valueAt(definition, ['functions']) ?? {})).toEqual(
-        Object.keys(functions),
-      );
+      expect(valueAt(definition, ['label'])).toBe('default');
+      expect(valueAt(definition, ['conditions'])).toBeUndefined();
+      expect(valueAt(definition, ['functions'])).toBeUndefined();
     }
   });
 
@@ -160,10 +157,15 @@ const heuristicChoice = (variables: [string, Variable][]) => {
  * (`functions.ts`).
  */
 const defaultLabelChoice = (variables: [string, Variable][]) => {
-  const { label, conditions, functions } = defaultNodeLabelParts();
-  if (label.logic !== 'conditions') throw new Error('Not an If… Label');
-  for (const { condition } of label.cases) {
-    const [rule] = conditions[condition]?.rules ?? [];
+  const { conditions, functions, argumentNames } = DEFAULT_NODE_LABEL;
+  // The wording shows a name if the node has one, and a label otherwise.
+  for (const argument of [argumentNames.hasName, argumentNames.hasLabel]) {
+    const condition = Object.entries(conditions).find(
+      ([id]) =>
+        dynamicValueNameFor({ kind: 'condition', conditionId: id }) ===
+        argument,
+    )?.[1];
+    const [rule] = condition?.rules ?? [];
     const use =
       rule?.type === 'function' ? functions[rule.options.function] : undefined;
     if (use?.function !== 'findAttribute')

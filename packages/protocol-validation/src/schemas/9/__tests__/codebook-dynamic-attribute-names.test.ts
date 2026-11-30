@@ -16,8 +16,7 @@ const SECOND = testId('second');
 
 const dynamicAttribute = (name: string) => ({
   name,
-  logic: 'same',
-  wording: { en: 'Someone' },
+  text: { en: 'Someone' },
 });
 
 const variables = (name: string, prefix: string) => ({
@@ -189,46 +188,5 @@ describe('the names of a codebook entity type’s dynamic attributes', () => {
         ),
       ).toEqual([]);
     }
-  });
-});
-
-describe('a node’s number in a codebook entity type’s dynamic attributes', () => {
-  const nodeNumber = { interfaceText: 'nodeNumberLabel' };
-  const showingNodeNumber = {
-    [FIRST]: {
-      name: 'Tie',
-      logic: 'conditions',
-      cases: [{ condition: SECOND, when: 'met', wording: { en: 'Close' } }],
-      otherwise: nodeNumber,
-    },
-  };
-
-  it('is shown by a node type’s dynamic attribute', () => {
-    expect(
-      parseIssues(
-        CodebookSchema.safeParse(
-          codebookWith({ dynamicAttributes: showingNodeNumber }, 'node'),
-        ),
-      ),
-    ).toEqual([]);
-  });
-
-  it.each([
-    ['edge', `edge.${KNOWS}`, 'an edge'],
-    ['ego', 'ego', 'the participant'],
-  ] as const)('is refused on an %s, which has none', (on, path, which) => {
-    expect(
-      parseIssues(
-        CodebookSchema.safeParse(
-          codebookWith({ dynamicAttributes: showingNodeNumber }, on),
-        ),
-      ),
-    ).toEqual([
-      {
-        path: `${path}.dynamicAttributes.${FIRST}.otherwise`,
-        code: 'custom',
-        message: `Only a node type’s Label and dynamic attributes can show a node’s number, and ${which} has none. Give this version other wording.`,
-      },
-    ]);
   });
 });

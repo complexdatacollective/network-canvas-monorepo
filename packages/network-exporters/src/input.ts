@@ -88,16 +88,16 @@ export type ProtocolExportInput = {
   localization?: LocalizationDeclaration;
   /**
    * The protocol's own wording of Network Canvas's text (`interfaceText`),
-   * which may reword the "Node {number}" of a node type's default Label.
+   * which may reword the default Label (`messages.defaultNodeLabel`).
    */
   interfaceText?: InterfaceText;
   /**
    * Network Canvas's wording in each language it supplies
-   * (`@codaco/interview/supplied-wording`'s catalogues), for the
-   * "Node {number}" of a node type's default Label where the protocol does
-   * not reword it. Catalogues rather than a function, so the input can be
-   * sent to a worker. Without them, a node that the default Label numbers
-   * has no label.
+   * (`@codaco/interview/supplied-wording`'s catalogues), for the default
+   * Label of a node type where the protocol does not reword it. Catalogues
+   * rather than a function, so the input can be sent to a worker. Without
+   * them, a node whose type uses the default Label has no label unless the
+   * protocol rewords it.
    */
   suppliedWording?: SuppliedWordingCatalogues;
 };

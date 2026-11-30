@@ -52,19 +52,20 @@ import { isSameOptionValue } from './variables/variable.ts';
  * - `formField`, a form field's caption, shown while the form describes one
  *   entity: a node or edge form's fields, and the question a Categorical Bin
  *   asks about the node just put in its "other" bin;
- * - `codebookDefinition`, the definitions of a codebook entity type: a node
- *   type's Label and any entity type's dynamic attributes, shown wherever
- *   text shows them. They read only their own entity (its attributes,
- *   dynamic attributes, conditions and functions) and today's date, so that
- *   they never depend on the stage and an exporter can evaluate them. They
- *   sit on no stage, so `codebookDefinitionValueContext` gives what they can
- *   show rather than `dynamicValueRolesAt`;
- * - `dynamicAttribute`, the wording of a version of a dynamic attribute,
- *   shown wherever its owner's text shows the dynamic attribute: what any
- *   text of its owner can show (`codebookDefinitionValueContext`, or, for a
- *   stage's own (LEGACY(W3-E)), `stageDynamicValueContext`). Whether each
- *   value it shows can be read where the dynamic attribute is shown is
- *   checked with the text that shows it (`dynamicValueStatus`);
+ * - `codebookDefinition`, the text of a codebook entity type's definitions:
+ *   a node type's own Label and any entity type's dynamic attributes, shown
+ *   wherever text shows them. They read only their own entity (its
+ *   attributes, Label, dynamic attributes, conditions and functions) and
+ *   today's date, so that they never depend on the stage and an exporter
+ *   can evaluate them. They sit on no stage, so
+ *   `codebookDefinitionValueContext` gives what they can show rather than
+ *   `dynamicValueRolesAt`;
+ * - LEGACY(W3-E): `dynamicAttribute`, the wording of a version of a stage's
+ *   own dynamic attribute, shown wherever its stage's text shows the dynamic
+ *   attribute: what any text of its stage can show
+ *   (`stageDynamicValueContext`). Whether each value it shows can be read
+ *   where the dynamic attribute is shown is checked with the text that
+ *   shows it (`dynamicValueStatus`);
  * - LEGACY(W3-E): `nodeLabel`, the label a node type gives its nodes (the
  *   codebook's `dynamicLabel`), which the `codebookDefinition` site
  *   replaces. It sits on no stage, so `nodeLabelValueContext` gives what it
@@ -78,7 +79,7 @@ export type DynamicValueSite =
   | 'prompt'
   | 'formField'
   | 'codebookDefinition'
-  // LEGACY(W3-E): the `codebookDefinition` site replaces it.
+  // LEGACY(W3-E): the `codebookDefinition` site replaces both.
   | 'nodeLabel'
   | 'dynamicAttribute';
 

@@ -1,7 +1,7 @@
 import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
 import {
   nodeTypeFixture,
   withDefaultNodeLabel,
@@ -472,7 +472,7 @@ describe('GraphML columns the export renames', () => {
   it('does not report a name made into a valid attr.name, or one shared by two types', async () => {
     const codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel({
+        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -483,7 +483,7 @@ describe('GraphML columns the export renames', () => {
             },
           },
         }),
-        [testTypeId('place')]: withDefaultNodeLabel({
+        [testTypeId('place')]: withDefaultNodeLabel<NodeDefinition>({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'circle' },

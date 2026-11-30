@@ -5,7 +5,6 @@ import {
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
-import { defaultNodeLabelParts } from '../default-node-label.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -129,20 +128,10 @@ const formLists = (stage: unknown, rewrite: (text: string) => string) => {
 };
 
 // A schema 8 node type had no Label: the migration gives each the default
-// one, with the conditions and functions that it reads.
+// one (`label: 'default'`), which stores nothing else.
 const withoutDefaultLabel = (protocol: Record<string, unknown>) => {
-  const { conditions, functions } = defaultNodeLabelParts();
-  const parts = { conditions, functions };
   const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
-  for (const type of definitionsIn(codebook.node)) {
-    delete type.label;
-    for (const key of ['conditions', 'functions'] as const) {
-      const record = type[key];
-      if (!isRecord(record)) continue;
-      for (const id of Object.keys(parts[key])) delete record[id];
-      if (Object.keys(record).length === 0) delete type[key];
-    }
-  }
+  for (const type of definitionsIn(codebook.node)) delete type.label;
 };
 
 // A schema 8 stage named no columns of its data file: the interview kept

@@ -5,20 +5,18 @@ import {
 import type { PluralCategory } from './messageArguments.ts';
 
 /**
- * Logic: what chooses which one of several versions is shown. A logic block
- * and a dynamic attribute are the same kinds of logic; they differ only in
- * what a version is, which is `T`: a document for a logic block
- * (`ContentLogic`), wording for a dynamic attribute
- * (`logicOfDynamicAttribute`). Only a dynamic attribute is the same for
- * every entity (`same`).
+ * Logic: what chooses which one of several versions is shown. A logic
+ * block, inline logic and a stage's own dynamic attribute (LEGACY(W3-E)) are
+ * the same kinds of logic; they differ only in what a version is, which is
+ * `T`: a document for a logic block (`ContentLogic`), part of a line for
+ * inline logic (`InlineLogic`), wording for a stage's dynamic attribute
+ * (`logicOfDynamicAttribute`).
  *
  * The one choice between versions is `chooseVersion`; what logic reads is
  * `logicReads`; its versions, in the order they are written, are
  * `logicVersions`.
  */
 export type Logic<T, Counted extends NumberVersions<T> = NumberVersions<T>> =
-  /** One version, always shown ("Same for every node"). */
-  | Readonly<{ kind: 'same'; version: T }>
   /**
    * The version of the first condition whose result matches its `when`;
    * `otherwise` when none does.
@@ -90,7 +88,6 @@ export type NumberVersionsByMessage<T> = Readonly<{
 
 /** What a version is shown for. */
 export type LogicVersionRole =
-  | 'same'
   | 'condition'
   | 'otherwise'
   | 'missing'
@@ -110,8 +107,8 @@ export type LogicVersion<T> = Readonly<{
 }>;
 
 /**
- * Every version of `logic`, in the order they are written: the one version
- * of `same`; a condition's versions before `otherwise`; `missing`, each answer, then `other`;
+ * Every version of `logic`, in the order they are written: a condition's
+ * versions before `otherwise`; `missing`, each answer, then `other`;
  * `missing`, then the number's versions, `other` last; the participant's
  * version, then anyone else's.
  */
@@ -119,8 +116,6 @@ export const logicVersions = <T>(
   logic: Logic<T>,
 ): readonly LogicVersion<T>[] => {
   switch (logic.kind) {
-    case 'same':
-      return [{ role: 'same', content: logic.version }];
     case 'conditions':
       return [
         ...logic.versions.map(({ conditionId, content }): LogicVersion<T> => ({
@@ -175,8 +170,7 @@ type LogicValueRead = Readonly<{
  * What logic reads: the conditions its versions test, each once, in order;
  * and the values it chooses by besides those: the attribute whose answers
  * (with the case keys it gives a version, each once) or number it reads, or
- * whether the node is the participant. One version always shown reads
- * nothing.
+ * whether the node is the participant.
  */
 type LogicReads = Readonly<{
   conditionIds: readonly string[];
@@ -192,8 +186,6 @@ const PARTICIPANT_NAME = dynamicValueNameFor({
 /** What `logic` reads (see `LogicReads`). */
 export const logicReads = (logic: Logic<unknown>): LogicReads => {
   switch (logic.kind) {
-    case 'same':
-      return { conditionIds: [], values: [] };
     case 'conditions':
       return {
         conditionIds: [

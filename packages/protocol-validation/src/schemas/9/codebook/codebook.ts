@@ -8,11 +8,6 @@ import {
 } from '../../../utils/validation-helpers.ts';
 import { codebookRecord, EntityTypeIdSchema } from '../codebook-ids.ts';
 import {
-  type CodebookDynamicAttributes,
-  dynamicAttributeVersions,
-  isInterfaceTextWording,
-} from '../dynamic-attributes.ts';
-import {
   type EdgeDefinition,
   EdgeDefinitionSchema,
   type EgoDefinition,
@@ -78,33 +73,6 @@ const checkDynamicAttributeNames = (
   }
 };
 
-/**
- * Refuses a version of an edge type's or the participant's dynamic attribute
- * that shows a node's number ("Node {number}"): only a node has one.
- */
-const checkNodeNumberWording = (
-  dynamicAttributes: CodebookDynamicAttributes | undefined,
-  entity: 'edge' | 'ego',
-  path: readonly (string | number)[],
-  ctx: z.RefinementCtx,
-) => {
-  for (const [id, dynamicAttribute] of Object.entries(
-    dynamicAttributes ?? {},
-  )) {
-    for (const version of dynamicAttributeVersions(dynamicAttribute)) {
-      if (isInterfaceTextWording(version.wording)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `Only a node type’s Label and dynamic attributes can show a node’s number, and ${
-            entity === 'edge' ? 'an edge' : 'the participant'
-          } has none. Give this version other wording.`,
-          path: [...path, 'dynamicAttributes', id, ...version.path],
-        });
-      }
-    }
-  }
-};
-
 export const CodebookSchema = z
   .strictObject({
     node: codebookRecord(
@@ -165,21 +133,9 @@ export const CodebookSchema = z
     }
     for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
       checkDynamicAttributeNames(definition, 'edge', ['edge', type], ctx);
-      checkNodeNumberWording(
-        definition.dynamicAttributes,
-        'edge',
-        ['edge', type],
-        ctx,
-      );
     }
     if (codebook.ego !== undefined) {
       checkDynamicAttributeNames(codebook.ego, 'ego', ['ego'], ctx);
-      checkNodeNumberWording(
-        codebook.ego.dynamicAttributes,
-        'ego',
-        ['ego'],
-        ctx,
-      );
     }
   });
 

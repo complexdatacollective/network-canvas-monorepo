@@ -169,11 +169,11 @@ export const findFormDocumentProblems = (
     // they place together are the ones that `formFieldPlacement` places in
     // some language: a language that falls back reads one of these.
     const placed = new Set<string>();
-    let everyLanguageRead = true;
+    let allLanguagesRead = true;
     for (const [locale, message] of Object.entries(hit.value)) {
       const reading = readContentDocument(message);
       if (reading.problems.some(({ kind }) => kind === 'unreadable')) {
-        everyLanguageRead = false;
+        allLanguagesRead = false;
         continue;
       }
       const path = [...hit.path, locale];
@@ -217,7 +217,7 @@ export const findFormDocumentProblems = (
     }
 
     // A form without any translation is reported as text without one.
-    if (!everyLanguageRead || Object.keys(hit.value).length === 0) continue;
+    if (!allLanguagesRead || Object.keys(hit.value).length === 0) continue;
     fieldIds.forEach((id, index) => {
       if (id !== undefined && !placed.has(id)) {
         problems.push({

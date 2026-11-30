@@ -45,6 +45,10 @@ const NAME = dynamicValueNameFor({
 
 const conditionId = (label: string) => testId(`condition ${label}`);
 
+/** The name text gives the condition called `label`. */
+const conditionName = (label: string) =>
+  dynamicValueNameFor({ kind: 'condition', conditionId: conditionId(label) });
+
 const place = (
   id: string,
   attributes: NcNode[typeof entityAttributesProperty],
@@ -164,20 +168,7 @@ const edgeRule = (id: string, options: Record<string, unknown>) => ({
  */
 const CONNECTED_LABEL = {
   label: {
-    logic: 'conditions',
-    cases: [
-      {
-        condition: conditionId('near'),
-        when: 'met',
-        wording: { everyLanguage: `📍 {${NAME}}` },
-      },
-      {
-        condition: conditionId('linked'),
-        when: 'met',
-        wording: { everyLanguage: `🔗 {${NAME}}` },
-      },
-    ],
-    otherwise: { everyLanguage: `{${NAME}}` },
+    en: `{${conditionName('near')}, select, true {📍 {${NAME}}} other {{${conditionName('linked')}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
   } satisfies Label,
   conditions: {
     [conditionId('linked')]: edgeRule('r1', {

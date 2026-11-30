@@ -151,7 +151,7 @@ describe('golden hashes', () => {
       {
         "assets": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
         "codebook:edge:1d966f2b-32fc-51de-8d8d-334de4009e6c": "d10d93cc1b4c9ea77f4c6d750eb7a2e1da90346ad9a6b52b59c45a8c4f7aaadb",
-        "codebook:node:62c26eae-2583-582b-9355-1a478554b68c": "4c5a06ea6bf2bf75794b6172e833448a8895e03f4a352b417400440ecf492277",
+        "codebook:node:62c26eae-2583-582b-9355-1a478554b68c": "352bfcc6165e72a2b5491bb54065806a7d10245fb4acc8266573ada4ae738d09",
         "settings": "62eb33d43a79ad953fb8d44150ef3d9388bcecb0ec4ba390695b52cdaf43f3ae",
         "stage:3c07e726-388f-4af2-99ce-bbe2aa1b31eb": "70b25189bd9de9f32da868fd8e6a85c24c481355b176dae1aa462bde27f2530b",
         "stage:7f96f8ac-4f56-4f34-9195-dae7858b93f7": "b549964db19173f76c1720556b9d76e08c8a8d186768ac92667b03b05f4d4004",
@@ -160,7 +160,7 @@ describe('golden hashes', () => {
       }
     `);
     expect(versionContentHash(sectionHashes)).toMatchInlineSnapshot(
-      `"354894bc2ceea342824b6682e304f7df25ce75236ea26d544cbc1e072aa099eb"`,
+      `"e142b16e38e09d690b80908e00a90b2acbe9fc22a2c7d8063622f832b8a30408"`,
     );
   });
 });

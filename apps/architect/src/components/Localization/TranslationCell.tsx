@@ -55,6 +55,7 @@ import {
 } from '@codaco/protocol-builder/sections/form-document/formDocumentValue';
 import {
   assetBlockFile,
+  codebookDefinitionValueContext,
   ownerOfTextPath,
   type DynamicValueSite,
   dynamicValueContextFor,
@@ -1010,9 +1011,53 @@ const MessageCell = ({
 };
 
 /**
+ * The codebook entity type whose own text (a node type's Label, or the text
+ * of a dynamic attribute) is at `path`, or undefined for any other text.
+ */
+const codebookEntityAt = (
+  path: TranslationRow['path'],
+):
+  | Readonly<{ entity: 'node' | 'edge'; type: string }>
+  | Readonly<{ entity: 'ego'; type?: undefined }>
+  | undefined => {
+  const owner = ownerOfTextPath(path);
+  if (owner === undefined || owner[0] !== 'codebook') return undefined;
+  const [, entity, type, ...rest] = owner;
+  if (rest.length > 0) return undefined;
+  if (entity === 'ego') return { entity };
+  return typeof type === 'string' ? { entity, type } : undefined;
+};
+
+/**
+ * `codebook`, with the conditions of the entity type `of` as the table holds
+ * them (`conditions`), or as it is when the table holds none.
+ */
+const codebookWithConditions = (
+  codebook: unknown,
+  of: NonNullable<ReturnType<typeof codebookEntityAt>>,
+  conditions: Readonly<Record<string, unknown>> | undefined,
+): unknown => {
+  if (conditions === undefined || !isRecord(codebook)) return codebook;
+  if (of.entity === 'ego') {
+    const ego = isRecord(codebook.ego) ? codebook.ego : {};
+    return { ...codebook, ego: { ...ego, conditions } };
+  }
+  const held = codebook[of.entity];
+  const types = isRecord(held) ? held : {};
+  const typeDefinition = types[of.type];
+  const definition = isRecord(typeDefinition) ? typeDefinition : {};
+  return {
+    ...codebook,
+    [of.entity]: { ...types, [of.type]: { ...definition, conditions } },
+  };
+};
+
+/**
  * What text at `path` can show: the roles on screen where it sits and their
  * attributes, and the conditions and dynamic attributes its stage (or node
- * label) declares, as the table holds them. A cell writes them as the stage
+ * label) declares, as the table holds them. The text of a codebook entity
+ * type's definitions shows what is known of its own entity instead, and the
+ * conditions and functions that the type declares. A cell writes them as the stage
  * editor does: its logic blocks can test new rules, and its text can show a
  * new dynamic attribute (see `useDefinitionsInTable`). `locale` is the
  * language of the cell whose editor writes them, which keeps the change, so
@@ -1049,6 +1094,36 @@ const useDynamicSite = (
     };
     const setConditions =
       conditions?.set === undefined ? {} : { set: conditions.set };
+    // A node type's Label and the text of an entity type's dynamic
+    // attributes read only their own entity, whatever stage shows them. The
+    // dynamic attributes they show are the entity type's, which the context
+    // names; none is declared beside the text as a stage's are.
+    const definitionOf =
+      site === 'codebookDefinition' ? codebookEntityAt(stablePath) : undefined;
+    if (definitionOf !== undefined) {
+      return {
+        context: codebookDefinitionValueContext({
+          codebook: codebookWithConditions(
+            codebook,
+            definitionOf,
+            conditions?.values,
+          ),
+          entity: definitionOf.entity,
+          type: definitionOf.type,
+        }),
+        conditions: {
+          values: conditionValues,
+          ...setConditions,
+          codebook,
+          subject:
+            definitionOf.entity === 'ego'
+              ? undefined
+              : { entity: definitionOf.entity, type: definitionOf.type },
+          // Only the participant's own text reads the participant.
+          allowEgoRules: definitionOf.entity === 'ego',
+        },
+      };
+    }
     // A node type's own label sits in the codebook, and shows what is known
     // of the node it is on rather than what a stage shows.
     const labelledNodeType =

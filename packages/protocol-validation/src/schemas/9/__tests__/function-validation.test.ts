@@ -37,7 +37,7 @@ const egoValue = (variable: string) =>
 
 /** A dynamic attribute of the person type that shows `wording`. */
 const showing = (wording: string, name = 'Nickname') => ({
-  [DYNAMIC]: { name, logic: 'same', wording: { en: wording } },
+  [DYNAMIC]: { name, text: { en: wording } },
 });
 
 const at = (...path: (string | number)[]) => path.join('.');
@@ -208,11 +208,11 @@ describe('the functions of a node type', () => {
         PERSON,
         'dynamicAttributes',
         DYNAMIC,
-        'wording',
+        'text',
         'en',
       ),
       message:
-        'A dynamic attribute cannot show itself. Remove it from the wording of its own version.',
+        'A dynamic attribute cannot show itself. Remove it from its own text.',
     });
   });
 
@@ -272,6 +272,26 @@ describe('the functions of an edge type and of the participant', () => {
           'The "Find attribute" function is about a node, so the participant’s dynamic attributes cannot use it.',
       },
     ]);
+  });
+
+  it('refuses Node number in the text of an edge type and of the participant', () => {
+    const numbered = {
+      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
+      dynamicAttributes: showing(`No. {${functionName(FUNCTION)}}`),
+    };
+    const problems = problemsOf(
+      protocolWithDefinitions({ knows: numbered, ego: numbered }),
+    );
+    expect(problems).toContainEqual({
+      path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
+      message:
+        'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+    });
+    expect(problems).toContainEqual({
+      path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
+      message:
+        'The "Node number" function is about a node, so the participant’s dynamic attributes cannot use it.',
+    });
   });
 
   it('accepts Initials of the participant’s own text attribute, and Number of nodes', () => {
@@ -413,9 +433,7 @@ describe('rules that compare a function', () => {
     functions: Readonly<Record<string, unknown>>,
   ) => ({
     label: {
-      logic: 'conditions',
-      cases: [{ condition: CONDITION, when: 'met', wording: { en: 'Big' } }],
-      otherwise: { en: 'Small' },
+      en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`,
     },
     conditions: { [CONDITION]: condition },
     functions,
@@ -538,11 +556,7 @@ describe('rules that ask whether a node is the participant', () => {
         protocolWithDefinitions({
           person: {
             label: {
-              logic: 'conditions',
-              cases: [
-                { condition: CONDITION, when: 'met', wording: { en: 'You' } },
-              ],
-              otherwise: { en: 'Them' },
+              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {You} other {Them}}`,
             },
             conditions: { [CONDITION]: participantRule },
           },

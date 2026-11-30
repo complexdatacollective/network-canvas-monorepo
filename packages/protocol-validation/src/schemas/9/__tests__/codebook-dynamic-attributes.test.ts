@@ -2,40 +2,34 @@ import { describe, expect, it } from 'vitest';
 
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import {
   CodebookDynamicAttributeSchema,
   codebookDefinitionsOf,
+  codebookTextOf,
   DynamicAttributeSchema,
   dynamicAttributeMayShow,
   dynamicAttributesShownBy,
+  dynamicAttributeValueNames,
   dynamicAttributeWordingNames,
-  getEveryLanguageWordingDescriptor,
-  hasWords,
-  isEveryLanguageWording,
-  isInterfaceTextWording,
+  isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
   LabelSchema,
-  NUMBER_WORDING_ARGUMENTS,
   valueNamesReadThrough,
-  versionWordingMessages,
-  VersionWordingSchema,
 } from '../dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
+import { PERSON, protocolWithDefinitions } from './codebookFixtures.ts';
 
 const NICKNAME = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
   variableId: testVariableId('nickname'),
 });
-const AGE = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'node',
-  variableId: testVariableId('age'),
-});
 const LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 const PRONOUN = testId('pronoun');
 const TITLE = testId('title');
 const INITIALS = testId('initials');
+const KNOWN = testId('known');
 const pronoun = dynamicValueNameFor({
   kind: 'dynamicAttribute',
   role: 'node',
@@ -47,213 +41,107 @@ const title = dynamicValueNameFor({
   id: TITLE,
 });
 const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+const known = dynamicValueNameFor({ kind: 'condition', conditionId: KNOWN });
 
-describe('hasWords', () => {
-  it.each([
-    'Hello',
-    `{${NICKNAME}} the brave`,
-    'Привет',
-    '你好',
-    'é',
-    `{${AGE}, plural, one {# child} other {# children}}`,
-    `**{${NICKNAME}}** x`,
-  ])('finds words in %s', (message) => {
-    expect(hasWords(message)).toBe(true);
+describe('a node type’s Label', () => {
+  it('is the default Label, or text of its own', () => {
+    expect(LabelSchema.parse('default')).toBe('default');
+    expect(LabelSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
+      en: `**{${NICKNAME}}** 🌟`,
+    });
+    expect(LabelSchema.safeParse('custom').success).toBe(false);
   });
 
-  it.each([
-    '',
-    '🌟',
-    `{${NICKNAME}} 🌟`,
-    `{${initials}}.`,
-    `**{${NICKNAME}}**`,
-    `_{${NICKNAME}}_ 1-2`,
-    '&amp; &#38;',
-    `{${AGE}, plural, other {#}}`,
-    "'{'",
-  ])('finds no words in %s', (message) => {
-    expect(hasWords(message)).toBe(false);
-  });
-
-  it('reads a message that does not parse as it is written', () => {
-    expect(hasWords('{unclosed')).toBe(true);
-    expect(hasWords('{1')).toBe(false);
-  });
-});
-
-describe('the wording of a version', () => {
-  it('is written in each language, once for every language, or as Network Canvas’s wording', () => {
-    for (const wording of [
-      { en: 'they', fr: 'iel' },
-      { en: '' },
-      { everyLanguage: `{${NICKNAME}} 🌟` },
-      { everyLanguage: '' },
-      { interfaceText: 'nodeNumberLabel' },
-    ]) {
-      expect(VersionWordingSchema.parse(wording)).toEqual(wording);
-    }
-  });
-
-  it('refuses words in a version written once for every language', () => {
+  it('is one line of text, which may contain inline logic', () => {
     expect(
-      parseIssues(
-        LabelSchema.safeParse({
-          logic: 'same',
-          wording: { everyLanguage: `Friend {${NICKNAME}}` },
-        }),
+      LabelSchema.safeParse({
+        en: `{${known}, select, true {{${NICKNAME}}} other {Someone}}`,
+      }).success,
+    ).toBe(true);
+    expect(
+      parseIssues(LabelSchema.safeParse({ en: 'Some\none' })).map(
+        ({ message }) => message,
       ),
-    ).toEqual([
+    ).toContain('This wording cannot contain a line break.');
+    expect(
+      parseIssues(LabelSchema.safeParse({ en: ' ' })).map(
+        ({ message }) => message,
+      ),
+    ).toContain('This wording cannot be blank.');
+  });
+
+  it('is the default when it is absent or `default`', () => {
+    expect(isDefaultNodeLabel({})).toBe(true);
+    expect(isDefaultNodeLabel({ label: 'default' })).toBe(true);
+    expect(isDefaultNodeLabel({ label: { en: 'Someone' } })).toBe(false);
+    expect(isDefaultNodeLabel(undefined)).toBe(true);
+  });
+
+  it('is found as text only when it is the node type’s own', () => {
+    const texts = (label: unknown) =>
+      collectLocalizedStrings(
+        protocolWithDefinitions({ person: { label } }),
+      ).filter(
+        ({ path }) => path.join('.') === `codebook.node.${PERSON}.label`,
+      );
+    expect(texts('default')).toEqual([]);
+    expect(texts({ en: 'Someone' })).toMatchObject([
       {
-        path: 'wording.everyLanguage',
-        code: 'custom',
-        message:
-          'A version written once for every language cannot contain words. Write a version that contains words in each language.',
+        value: { en: 'Someone' },
+        format: 'markdown',
+        lines: 'single',
+        dynamicValues: 'codebookDefinition',
+        place: { kind: 'text', owner: ['codebook', 'node', PERSON] },
       },
     ]);
   });
-
-  it('checks a version written once for every language as one translation of it', () => {
-    const issues = (everyLanguage: string) =>
-      parseIssues(
-        LabelSchema.safeParse({ logic: 'same', wording: { everyLanguage } }),
-      ).map(({ path, message }) => [path, message]);
-    expect(issues('🌟\n🌟')).toEqual([
-      ['wording.everyLanguage', 'This wording cannot contain a line break.'],
-    ]);
-    expect(issues(' ')).toEqual([
-      ['wording.everyLanguage', 'This wording cannot be blank.'],
-    ]);
-    expect(issues(`{${NICKNAME}`)).toHaveLength(1);
-  });
-
-  it('shows no interface text but the wording for a node’s number', () => {
-    expect(
-      LabelSchema.safeParse({
-        logic: 'same',
-        wording: { interfaceText: 'loading' },
-      }).success,
-    ).toBe(false);
-  });
-
-  it('writes a number’s wording as a plural message, in each language or once for every language', () => {
-    const number = (wording: unknown) =>
-      LabelSchema.safeParse({
-        logic: 'number',
-        value: AGE,
-        missing: { everyLanguage: '' },
-        wording,
-      }).success;
-    expect(
-      number({ en: '{count, plural, one {# child} other {# children}}' }),
-    ).toBe(true);
-    expect(number({ everyLanguage: '{count, plural, other {#}}' })).toBe(true);
-    expect(number({ everyLanguage: '{count, plural, other {# x}}' })).toBe(
-      false,
-    );
-    expect(number({ interfaceText: 'nodeNumberLabel' })).toBe(false);
-  });
-
-  it('is told apart by its form, and gives the messages that it contains', () => {
-    expect(isEveryLanguageWording({ everyLanguage: '🌟' })).toBe(true);
-    expect(isEveryLanguageWording({ en: '🌟' })).toBe(false);
-    expect(isInterfaceTextWording({ interfaceText: 'nodeNumberLabel' })).toBe(
-      true,
-    );
-    expect(isInterfaceTextWording({ en: 'Node' })).toBe(false);
-    expect(versionWordingMessages({ en: 'a', fr: 'b' })).toEqual(['a', 'b']);
-    expect(versionWordingMessages({ everyLanguage: '🌟' })).toEqual(['🌟']);
-    expect(
-      versionWordingMessages({ interfaceText: 'nodeNumberLabel' }),
-    ).toEqual([]);
-    expect(versionWordingMessages(undefined)).toEqual([]);
-  });
-
-  it('marks a version written once for every language, with the number of a number’s wording', () => {
-    const [, everyLanguage] = VersionWordingSchema.options;
-    expect(
-      getEveryLanguageWordingDescriptor(everyLanguage.shape.everyLanguage),
-    ).toEqual({});
-    const label = LabelSchema.options.find(
-      (option) => option.shape.logic.value === 'number',
-    );
-    const numberWording =
-      label !== undefined && 'wording' in label.shape
-        ? label.shape.wording
-        : undefined;
-    const [, numberEveryLanguage] =
-      numberWording !== undefined && 'options' in numberWording
-        ? numberWording.options
-        : [];
-    expect(
-      numberEveryLanguage !== undefined && 'shape' in numberEveryLanguage
-        ? getEveryLanguageWordingDescriptor(
-            numberEveryLanguage.shape.everyLanguage,
-          )
-        : undefined,
-    ).toEqual({ arguments: NUMBER_WORDING_ARGUMENTS });
-    expect(
-      getEveryLanguageWordingDescriptor(everyLanguage.shape.everyLanguage),
-    ).toBeDefined();
-    expect(getEveryLanguageWordingDescriptor(LabelSchema)).toBeUndefined();
-  });
 });
 
-describe('the kinds of a Label and of a codebook dynamic attribute', () => {
-  it('include one version that is the same for every entity', () => {
+describe('a codebook dynamic attribute', () => {
+  it('is a name and one line of text', () => {
     expect(
-      LabelSchema.safeParse({ logic: 'same', wording: { en: 'Someone' } })
+      CodebookDynamicAttributeSchema.safeParse({
+        name: 'Pronoun',
+        text: { en: 'they', fr: 'iel' },
+      }).success,
+    ).toBe(true);
+    expect(
+      CodebookDynamicAttributeSchema.safeParse({ text: { en: 'they' } })
         .success,
+    ).toBe(false);
+    expect(
+      parseIssues(
+        CodebookDynamicAttributeSchema.safeParse({
+          name: 'Pronoun',
+          logic: 'conditions',
+          text: { en: 'they' },
+        }),
+      ),
+    ).toEqual([{ path: '', code: 'unrecognized_keys', keys: ['logic'] }]);
+  });
+
+  it('has text in each language, with inline logic of its own in each', () => {
+    expect(
+      CodebookDynamicAttributeSchema.safeParse({
+        name: 'Pronoun',
+        text: {
+          en: `{${known}, select, true {you} other {they}}`,
+          fr: `{${known}, select, false {iel} other {vous}}`,
+        },
+      }).success,
     ).toBe(true);
   });
 
-  it('no longer include a version for the participant, which a rule asks instead', () => {
+  it('is not a stage’s own dynamic attribute, whose logic has kinds (LEGACY(W3-E))', () => {
     const participant = {
       logic: 'participant',
       participant: { en: 'you' },
       otherwise: { en: 'they' },
     };
-    expect(LabelSchema.safeParse(participant).success).toBe(false);
-    expect(
-      CodebookDynamicAttributeSchema.safeParse({
-        name: 'Pronoun',
-        ...participant,
-      }).success,
-    ).toBe(false);
-    // LEGACY(W3-E): a stage's own dynamic attribute still may.
     expect(DynamicAttributeSchema.safeParse(participant).success).toBe(true);
-  });
-
-  it('name a codebook dynamic attribute, and not a Label', () => {
     expect(
-      CodebookDynamicAttributeSchema.safeParse({
-        logic: 'same',
-        wording: { en: 'they' },
-      }).success,
-    ).toBe(false);
-    expect(
-      CodebookDynamicAttributeSchema.safeParse({
-        name: 'Pronoun',
-        logic: 'same',
-        wording: { en: 'they' },
-      }).success,
-    ).toBe(true);
-    expect(
-      parseIssues(
-        LabelSchema.safeParse({
-          name: 'Label',
-          logic: 'same',
-          wording: { en: 'they' },
-        }),
-      ),
-    ).toEqual([{ path: '', code: 'unrecognized_keys', keys: ['name'] }]);
-  });
-
-  it('keep a stage’s own dynamic attributes to wording in each language (LEGACY(W3-E))', () => {
-    expect(
-      DynamicAttributeSchema.safeParse({
-        logic: 'same',
-        wording: { everyLanguage: '🌟' },
-      }).success,
+      DynamicAttributeSchema.safeParse({ name: 'Pronoun', text: { en: 'a' } })
+        .success,
     ).toBe(false);
   });
 });
@@ -267,50 +155,54 @@ describe('the definitions of one codebook entity type', () => {
   } as const;
 
   it('are its dynamic attributes and its Label', () => {
-    const label = { logic: 'same', wording: { everyLanguage: `{${pronoun}}` } };
+    const label = { en: `{${pronoun}}` };
     const definitions = codebookDefinitionsOf({
       label,
-      dynamicAttributes: { [PRONOUN]: { name: 'Pronoun' } },
+      dynamicAttributes: { [PRONOUN]: { name: 'Pronoun', text: {} } },
     });
     expect(definitions).toEqual({
-      [PRONOUN]: { name: 'Pronoun' },
+      [PRONOUN]: { name: 'Pronoun', text: {} },
       [LABEL_DEFINITION_KEY]: label,
     });
     expect(codebookDefinitionsOf(undefined)).toEqual({});
   });
 
-  it('read the names that versions show in any form', () => {
-    expect(
-      dynamicAttributeWordingNames({
-        logic: 'conditions',
-        cases: [
-          {
-            condition: testId('c'),
-            when: 'met',
-            wording: { everyLanguage: `{${pronoun}}` },
-          },
-        ],
-        otherwise: { interfaceText: 'nodeNumberLabel' },
-      }),
-    ).toEqual([pronoun]);
+  it('each have the text of a dynamic attribute, or of a node type’s own Label', () => {
+    expect(codebookTextOf({ name: 'Pronoun', text: { en: 'they' } })).toEqual({
+      en: 'they',
+    });
+    expect(codebookTextOf({ en: 'Someone' })).toEqual({ en: 'Someone' });
+    expect(codebookTextOf('default')).toEqual({});
+    expect(codebookTextOf(undefined)).toEqual({});
+  });
+
+  it('read every name that their text uses, in every language, its inline logic included', () => {
+    const definition = {
+      name: 'Pronoun',
+      text: {
+        en: `{${known}, select, true {{${NICKNAME}}} other {they}}`,
+        fr: `{${initials}}`,
+      },
+    };
+    expect(dynamicAttributeWordingNames(definition)).toEqual([
+      known,
+      NICKNAME,
+      initials,
+    ]);
+    expect(dynamicAttributeValueNames(definition)).toEqual([
+      known,
+      NICKNAME,
+      initials,
+    ]);
+    // The default Label reads nothing of its node type's own.
+    expect(dynamicAttributeValueNames('default')).toEqual([]);
   });
 
   it('show each other by the role of their own entity, and through the parameters of their functions', () => {
     const definitions = {
-      [LABEL_DEFINITION_KEY]: {
-        logic: 'same',
-        wording: { everyLanguage: `{${pronoun}}` },
-      },
-      [PRONOUN]: {
-        name: 'Pronoun',
-        logic: 'same',
-        wording: { everyLanguage: `{${initials}}` },
-      },
-      [TITLE]: {
-        name: 'Title',
-        logic: 'same',
-        wording: { en: `Dear {${NICKNAME}}` },
-      },
+      [LABEL_DEFINITION_KEY]: { en: `{${pronoun}}` },
+      [PRONOUN]: { name: 'Pronoun', text: { en: `{${initials}}` } },
+      [TITLE]: { name: 'Title', text: { en: `Dear {${NICKNAME}}` } },
     };
     expect(
       [
@@ -334,15 +226,8 @@ describe('the definitions of one codebook entity type', () => {
 
   it('find a definition that shows itself through the Label and a function', () => {
     const definitions = {
-      [LABEL_DEFINITION_KEY]: {
-        logic: 'same',
-        wording: { everyLanguage: `{${initials}}` },
-      },
-      [TITLE]: {
-        name: 'Title',
-        logic: 'same',
-        wording: { everyLanguage: `{${LABEL}}` },
-      },
+      [LABEL_DEFINITION_KEY]: { en: `{${initials}}` },
+      [TITLE]: { name: 'Title', text: { en: `{${LABEL}}` } },
     };
     expect(dynamicAttributesShownBy(TITLE, definitions, owner).has(TITLE)).toBe(
       true,
@@ -356,5 +241,15 @@ describe('the definitions of one codebook entity type', () => {
     expect(valueNamesReadThrough([LABEL], definitions, owner)).toEqual([
       initials,
     ]);
+  });
+
+  it('read nothing of their own through the default Label', () => {
+    expect(
+      valueNamesReadThrough(
+        [LABEL],
+        { [LABEL_DEFINITION_KEY]: 'default' },
+        owner,
+      ),
+    ).toEqual([]);
   });
 });

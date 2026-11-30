@@ -327,16 +327,19 @@ export {
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
-// Dynamic attributes: values of a codebook entity type whose wording logic
-// chooses, among them every node type's Label; and, LEGACY(W3-E), a stage's
-// own.
+// Dynamic attributes: values of a codebook entity type, each a name and one
+// line of text with inline logic, among them every node type's Label; and,
+// LEGACY(W3-E), a stage's own, whose logic is stored as kinds with versions.
 export {
   type CodebookDynamicAttribute,
   type CodebookDynamicAttributes,
   CodebookDynamicAttributeSchema,
   CodebookDynamicAttributesSchema,
   codebookDefinitionsOf,
+  CodebookTextSchema,
+  codebookTextOf,
   createDynamicAttributeId,
+  DEFAULT_LABEL,
   type DynamicAttribute,
   type DynamicAttributeOwner,
   type DynamicAttributes,
@@ -349,25 +352,14 @@ export {
   dynamicAttributeValueNames,
   dynamicAttributeVersions,
   dynamicAttributeWordingNames,
-  type EveryLanguageWording,
-  type EveryLanguageWordingDescriptor,
-  getEveryLanguageWordingDescriptor,
-  hasWords,
-  type InterfaceTextWording,
-  isEveryLanguageWording,
-  isInterfaceTextWording,
   type Label,
   LABEL_DEFINITION_KEY,
   LabelSchema,
   logicOfDynamicAttribute,
-  NUMBER_WORDING_ARGUMENTS,
   NUMBER_WORDING_COUNT,
   readDynamicAttributeLogic,
   type StoredDynamicAttribute,
   valueNamesReadThrough,
-  type VersionWording,
-  versionWordingMessages,
-  VersionWordingSchema,
 } from './schemas/9/dynamic-attributes.ts';
 // Functions: calculations that Network Canvas provides, each use stored by
 // id beside its owner's conditions.
@@ -384,11 +376,20 @@ export {
   type FunctionUse,
   FunctionUseSchema,
 } from './schemas/9/functions.ts';
-// The Label that every node type starts with.
+// The default Label: Network Canvas's wording for a node's Label, which
+// every node type starts with; and the one lookup of a node type's Label.
 export {
-  type DefaultNodeLabelParts,
-  defaultNodeLabelParts,
+  customNodeLabelFromDefault,
+  DEFAULT_NODE_LABEL,
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
+  type DefaultNodeLabelArgument,
+  type DefaultNodeLabelDefinitions,
+  defaultNodeLabelMessage,
+  defaultNodeLabelText,
+  defaultNodeLabelValueNames,
   isDefaultNodeLabel,
+  type NodeLabelDefinition,
+  nodeLabelDefinition,
   withDefaultNodeLabel,
 } from './schemas/9/default-node-label.ts';
 // One line of markdown, with values between its pieces, as the words it

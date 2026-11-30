@@ -122,7 +122,10 @@ describe('the GraphML label an export writes for each node', () => {
         localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
         interfaceText: {
           messages: {
-            nodeNumberLabel: { en: 'Person {number}', fr: 'Personne {number}' },
+            defaultNodeLabel: {
+              en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
+              fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+            },
           },
         },
         suppliedWording,
@@ -130,9 +133,11 @@ describe('the GraphML label an export writes for each node', () => {
     ).toMatchObject({ 'place-1': 'Personne 1', 'person-2': 'Personne 2' });
   });
 
+  // With neither the protocol's wording of the default Label nor Network
+  // Canvas's, the default Label has no words to show.
   it('is not written for a node whose Label has no words', async () => {
     expect(await exportedLabels({})).toEqual({
-      'person-1': 'Ada',
+      'person-1': null,
       'place-1': null,
       'person-2': null,
       'person-3': null,

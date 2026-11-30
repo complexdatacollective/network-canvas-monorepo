@@ -93,12 +93,15 @@ const bilingual = { defaultLocale: 'en', locales: ['en', 'es'] };
 const supplied = suppliedInterfaceText(bilingual, [
   { type: 'NameGeneratorRoster' },
 ]);
-// The protocol words "Node {number}" in Spanish itself.
+// The protocol words the default Label in Spanish itself: the whole
+// message, with its logic.
 const interfaceText: InterfaceText = {
   ...supplied,
   messages: {
     ...supplied.messages,
-    nodeNumberLabel: { en: 'Node {number}', es: 'Nodo {number}' },
+    defaultNodeLabel: {
+      es: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nodo {number}}}}}',
+    },
   },
 };
 

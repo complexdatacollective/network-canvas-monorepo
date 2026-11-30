@@ -308,11 +308,7 @@ describe('useProtocolForm dynamic values', () => {
       { precedingVariables: [KINDS] },
       `How old is {${NAMES.label}}?`,
       {
-        logic: 'answers',
-        value: NAMES.kinds,
-        missing: { en: 'Someone' },
-        answers: [{ answer: optionCaseKey(AUNT), wording: { en: 'An aunt' } }],
-        other: { en: 'Someone' },
+        en: `{${NAMES.kinds}, select, missing {Someone} ${optionCaseKey(AUNT)} {An aunt} other {Someone}}`,
       },
     );
     expect(
@@ -419,10 +415,7 @@ describe('useProtocolForm dynamic values on an edge form', () => {
                     [NAME]: { name: 'name', type: 'text', component: 'Text' },
                   },
                 }),
-                label: {
-                  logic: 'same',
-                  wording: { en: `the place {${NAMES.name}}` },
-                },
+                label: { en: `the place {${NAMES.name}}` },
               },
             },
             edge: {
@@ -688,15 +681,13 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
   it('chooses the wording of the node type’s own label without the answer to a question that logic hides', () => {
     renderHidingForm({
       ownLabel: {
-        label: { logic: 'same', wording: { everyLanguage: `{${theirWord}}` } },
+        label: { en: `{${theirWord}}` },
         dynamicAttributes: {
           [THEIR_WORD]: {
             name: 'their word',
-            logic: 'answers',
-            value: NAMES.name,
-            missing: { en: 'someone unnamed' },
-            answers: [],
-            other: { en: 'someone named' },
+            text: {
+              en: `{${NAMES.name}, select, missing {someone unnamed} other {someone named}}`,
+            },
           },
         },
       },

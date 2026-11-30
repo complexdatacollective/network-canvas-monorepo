@@ -21,3 +21,11 @@ export const testVariableId = deterministicVariableId(
 export const testOptionId = deterministicProtocolObjectId(
   'b2f6a7c1-3d58-4e90-a1c4-7f0e5d2b9c63',
 );
+
+/**
+ * The id of a condition or rule that a test can name: the same UUID for the
+ * same label.
+ */
+export const testObjectId = deterministicProtocolObjectId(
+  '6d1e3f2a-8b47-4c59-9e0a-2c7b5d4f1a83',
+);

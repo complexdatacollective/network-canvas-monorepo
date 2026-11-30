@@ -194,8 +194,19 @@ export function useEditorEnvironment({
           presentationalTextValue(naming.valueLabel(choice)),
         ]),
         dynamicAttributes,
+        // The names of the codebook's dynamic attributes, which their pills
+        // show.
+        [...context.roles].map((role) => context.dynamicAttributesFor?.(role)),
       ]),
-    [locale, intl.locale, appDirection, choices, naming, dynamicAttributes],
+    [
+      locale,
+      intl.locale,
+      appDirection,
+      choices,
+      naming,
+      dynamicAttributes,
+      context,
+    ],
   );
 
   return { environment, naming, choices, pillLabelsKey };

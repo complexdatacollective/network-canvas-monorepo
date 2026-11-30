@@ -5,7 +5,11 @@ import {
   labelPlan,
   type NetworkIndex,
 } from '@codaco/network-query';
-import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  type NodeDefinition,
+  nodeLabelDefinition,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -67,12 +71,14 @@ export const networkSignature = ({
     const number = nodeNumber ?? network?.positionOf(id);
     signature += `#${number ?? ''}`;
   }
+  if (!plan.readsCounts && !plan.readsEdges) return signature;
+  // The conditions and functions that the Label reads: the type's own, or
+  // the default Label's. Looked up only here, where they are read, because
+  // this runs for every node on screen at each change to the interview.
+  const { conditions, functions } = nodeLabelDefinition(definition);
   if (plan.readsCounts) {
     for (const functionId of plan.functions) {
-      const use =
-        definition.functions === undefined
-          ? undefined
-          : readOwnProperty(definition.functions, functionId);
+      const use = readOwnProperty(functions, functionId);
       if (use?.function === 'numberOfNodes') {
         signature += `+${network?.countOf(use.nodeType) ?? 0}`;
       }
@@ -80,8 +86,6 @@ export const networkSignature = ({
   }
   if (plan.readsEdges) {
     signature += '|';
-    // Only a Label of the type's own reads edges: the default Label does
-    // not, so the type's own conditions are those it reads.
     const sources = {
       attributes: { node: node[entityAttributesProperty] },
       entityIds: { node: id },
@@ -90,8 +94,8 @@ export const networkSignature = ({
       connectivity,
       network,
       nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
-      conditions: definition.conditions,
-      functions: definition.functions,
+      conditions,
+      functions,
       variablesFor: (role: string) =>
         role === 'node' ? (definition.variables ?? {}) : undefined,
     };

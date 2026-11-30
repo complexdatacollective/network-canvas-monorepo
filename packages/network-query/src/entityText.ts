@@ -1,7 +1,7 @@
 import {
   chooseVersion,
+  type CodebookDynamicAttribute,
   type Conditions,
-  defaultNodeLabelParts,
   type DynamicAttributes,
   type DynamicValueReference,
   dynamicValueReferencesIn,
@@ -13,13 +13,13 @@ import {
   type Functions,
   inlineMarkdownText,
   INTRINSIC_DYNAMIC_VALUES,
-  isEveryLanguageWording,
-  isInterfaceTextWording,
   isSameOptionValue,
+  type Label,
   type LabelledDynamicValueRole,
   type LocaleTag,
   type LocalizedString,
   logicOfDynamicAttribute,
+  nodeLabelDefinition,
   NUMBER_WORDING_COUNT,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
@@ -56,9 +56,12 @@ export type DynamicValueFormatters = Readonly<{
   /** "Yes" and "No", for a true or false value with no option labels. */
   booleanWords: Readonly<{ yes: string; no: string }>;
   /**
-   * The wording of a dynamic attribute's chosen version, as written: in the
-   * language of the text that shows it (`textLocale`) when it has one there,
-   * else as any protocol text falls back, with the language it is in.
+   * The message of a translatable string that text shows as a value: a
+   * dynamic attribute's text or a node type's own Label (LEGACY(W3-E): the
+   * wording of a stage dynamic attribute's chosen version). It is the
+   * translation in the language of the text that shows it (`textLocale`)
+   * when it has one there, else the translation that any protocol text falls
+   * back to, with the language it is in.
    */
   versionOf: (
     wording: LocalizedString,
@@ -70,15 +73,16 @@ export type DynamicValueFormatters = Readonly<{
    */
   encryptedValue: () => string;
   /**
-   * Network Canvas's wording `name`, in the language of the text that shows
-   * it, as the protocol words it (supplied wording, or the protocol's own
-   * rewording), with its arguments: "Node 2". Undefined where there is none.
+   * The message of the default Label for text written in `textLocale`, and
+   * the language it is in: Network Canvas's wording (the interface text
+   * `defaultNodeLabel`) as the protocol words it, with its arguments named
+   * as a node type's text names the definitions they are bound to
+   * (`defaultNodeLabelMessage`). Undefined where there is none, and then the
+   * default Label shows nothing.
    */
-  interfaceText: (
-    name: 'nodeNumberLabel',
-    locale: LocaleTag,
-    args: Readonly<{ number: number }>,
-  ) => string | undefined;
+  defaultNodeLabel: (
+    textLocale: LocaleTag,
+  ) => Readonly<{ message: string; locale: LocaleTag }> | undefined;
 }>;
 
 /**
@@ -95,10 +99,11 @@ export type TextSources = LogicSources &
  * name the message gives it and its text. A value read from an encrypted
  * attribute is marked `encrypted`.
  *
- * A dynamic attribute's chosen version is marked `wording`: it is the
- * researcher's wording, shown as the words around it are, and not a value
- * filled in for the participant. Its `parts` are the version resolved in
- * turn: its own words, which are one line of markdown (bold, italics), and
+ * A dynamic attribute (a Label included) is marked `wording`: it is the
+ * researcher's wording, or Network Canvas's, shown as the words around it
+ * are, and not a value filled in for the participant. Its `parts` are its
+ * text resolved in turn: its own words, which are one line of markdown
+ * (bold, italics), and
  * the values it shows, which are filled in as any other value is. Its
  * `text` is the words it shows, without markup, values and all. It is kept
  * apart from the words around it, so that its markup and theirs are never
@@ -302,8 +307,8 @@ const STAGE = 'stage';
 
 type Resolving = Readonly<{
   /**
-   * Values the message has besides those of `sources`: the number that a
-   * dynamic attribute's number wording is worded for.
+   * Values the message has besides those of `sources`: LEGACY(W3-E), the
+   * number that a stage dynamic attribute's number wording is worded for.
    */
   extra: ReadonlyMap<string, DynamicValueReading>;
   /**
@@ -333,8 +338,8 @@ const plainWordsOf = (parts: readonly DynamicTextPart[]): string =>
 /** A codebook entity type's own definitions, as text reads them. */
 type EntityDefinition = Readonly<{
   variables?: Readonly<Record<string, Variable>>;
-  label?: StoredDynamicAttribute<unknown>;
-  dynamicAttributes?: Readonly<Record<string, StoredDynamicAttribute<unknown>>>;
+  label?: Label;
+  dynamicAttributes?: Readonly<Record<string, CodebookDynamicAttribute>>;
   conditions?: Conditions;
   functions?: Functions;
 }>;
@@ -429,26 +434,39 @@ const sourcesOfOwner = (
 };
 
 /**
- * A dynamic attribute as text reads it: its definition, the sources its
- * logic and wording read, and its key among everything being resolved.
+ * What a dynamic attribute shows, before it is read:
+ * - `text`: a codebook entity type's dynamic attribute, or a node type's own
+ *   Label, whose text in each language is one line with inline logic;
+ * - `defaultLabel`: the default Label, Network Canvas's wording
+ *   (`DynamicValueFormatters.defaultNodeLabel`);
+ * - `stage`: LEGACY(W3-E), a stage's own dynamic attribute, whose logic
+ *   chooses one of its versions.
+ */
+type DefinitionContent =
+  | Readonly<{ kind: 'text'; text: LocalizedString }>
+  | Readonly<{ kind: 'defaultLabel' }>
+  | Readonly<{ kind: 'stage'; definition: StoredDynamicAttribute<unknown> }>;
+
+/**
+ * A dynamic attribute as text reads it: what it shows, the sources its text
+ * reads, and its key among everything being resolved.
  */
 type Definition = Readonly<{
   key: string;
   /** Whose definition it is (see `Resolving.owner`). */
   owner: string;
-  definition: StoredDynamicAttribute<unknown>;
+  content: DefinitionContent;
   sources: TextSources;
-  /** The role its own entity has in `sources`, for its interface text. */
-  self: DynamicValueRole | undefined;
 }>;
 
 /**
  * The dynamic attribute that `parsed` names where `sources` describes what is
  * on screen, or undefined where it names none that text can read here:
  * - a dynamic attribute of the type of the entity in its role
- *   (`<role>_dynamic_<id>`);
- * - the Label of the node in its role (`<role>_label`), the default Label
- *   where its type has none (only schema 8 input reaches the interview so);
+ *   (`<role>_dynamic_<id>`), its text read with its entity type's sources;
+ * - the Label of the node in its role (`<role>_label`), as its type's Label
+ *   is (`nodeLabelDefinition`): its own text, or the default Label, each
+ *   read with the conditions and functions that it reads;
  * - LEGACY(W3-E): a stage's own dynamic attribute (`dynamic_<id>`), read with
  *   the stage's sources.
  *
@@ -471,9 +489,8 @@ const definitionNamed = (
       : {
           key: `${STAGE} ${parsed.id}`,
           owner: STAGE,
-          definition,
+          content: { kind: 'stage', definition },
           sources,
-          self: undefined,
         };
   }
   if (parsed.kind !== 'dynamicAttribute' && parsed.kind !== 'label') {
@@ -499,7 +516,7 @@ const definitionNamed = (
       : {
           key: `${owner.key} ${parsed.id}`,
           owner: owner.key,
-          definition,
+          content: { kind: 'text', text: definition.text },
           sources: sourcesOfOwner(
             role,
             owner,
@@ -507,48 +524,72 @@ const definitionNamed = (
             own.functions,
             sources,
           ),
-          self: owner.self,
         };
   }
   if (owner.self !== 'node') return undefined;
-  if (own.label !== undefined) {
-    return {
-      key: `${owner.key} label`,
-      owner: owner.key,
-      definition: own.label,
-      sources: sourcesOfOwner(
-        role,
-        owner,
-        own.conditions,
-        own.functions,
-        sources,
-      ),
-      self: owner.self,
-    };
-  }
-  const fallback = defaultNodeLabelParts();
+  const label = nodeLabelDefinition(own);
   return {
     key: `${owner.key} label`,
     owner: owner.key,
-    definition: fallback.label,
+    content:
+      label.kind === 'custom'
+        ? { kind: 'text', text: label.text }
+        : { kind: 'defaultLabel' },
     sources: sourcesOfOwner(
       role,
       owner,
-      { ...own.conditions, ...fallback.conditions },
-      { ...own.functions, ...fallback.functions },
+      label.conditions,
+      label.functions,
       sources,
     ),
-    self: owner.self,
   };
 };
 
 /**
- * A chosen version's wording as words to show: a message, in the language it
- * is written in, or Network Canvas's wording, already written.
+ * The message that a dynamic attribute shows in text written in `locale`,
+ * the language it is in, and the values it has besides those of its
+ * sources: its text's translation (`versionOf`), or the default Label's
+ * message (`defaultNodeLabel`). LEGACY(W3-E): for a stage's own dynamic
+ * attribute, the wording of the version its logic chooses, with the number
+ * that number wording is worded for (`NUMBER_WORDING_COUNT`). Undefined
+ * where there is none to show.
  */
-type VersionText =
-  | Readonly<{ message: string; locale: LocaleTag }>
-  | Readonly<{ written: string }>;
+const messageOf = (
+  definition: Definition,
+  locale: LocaleTag,
+  formatters: DynamicValueFormatters,
+):
+  | Readonly<{
+      message: string;
+      locale: LocaleTag;
+      extra: ReadonlyMap<string, DynamicValueReading>;
+    }>
+  | undefined => {
+  const { content } = definition;
+  if (content.kind === 'text') {
+    return { ...formatters.versionOf(content.text, locale), extra: NO_VALUES };
+  }
+  if (content.kind === 'defaultLabel') {
+    const message = formatters.defaultNodeLabel(locale);
+    return message === undefined ? undefined : { ...message, extra: NO_VALUES };
+  }
+  // LEGACY(W3-E): a stage's own dynamic attribute.
+  const choice = chooseVersion(
+    logicOfDynamicAttribute(content.definition),
+    logicInputsFor(definition.sources, locale),
+  );
+  const wording = choice.content;
+  if (!isLocalizedString(wording)) return undefined;
+  return {
+    ...formatters.versionOf(wording, locale),
+    extra:
+      choice.kind === 'counted'
+        ? new Map([
+            [NUMBER_WORDING_COUNT, { missing: false, value: choice.count }],
+          ])
+        : NO_VALUES,
+  };
+};
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -559,43 +600,11 @@ const isLocalizedString = (wording: unknown): wording is LocalizedString =>
   Object.values(wording).every((message) => typeof message === 'string');
 
 /**
- * The words of a version's wording, read in `locale`: its translation, the
- * one message written for every language, or Network Canvas's wording with
- * the Node number of the entity it is read on. Undefined where there is
- * none to show.
- */
-const versionText = (
-  wording: unknown,
-  locale: LocaleTag,
-  definition: Definition,
-  formatters: DynamicValueFormatters,
-): VersionText | undefined => {
-  if (isEveryLanguageWording(wording)) {
-    return { message: wording.everyLanguage, locale };
-  }
-  if (isInterfaceTextWording(wording)) {
-    const number =
-      definition.self === undefined
-        ? undefined
-        : nodeNumberOf(definition.sources, definition.self);
-    if (number === undefined) return undefined;
-    const written = formatters.interfaceText(wording.interfaceText, locale, {
-      number,
-    });
-    return written === undefined ? undefined : { written };
-  }
-  return isLocalizedString(wording)
-    ? formatters.versionOf(wording, locale)
-    : undefined;
-};
-
-/**
  * The dynamic attribute `definition`, named `name`, as a part of text written
- * in `locale`: the version its logic chooses where its sources describe what
- * is on screen, resolved in turn with those values and, for number wording,
- * its number (`NUMBER_WORDING_COUNT`). Undefined, as a missing value is,
- * where it is already being resolved further out, and where its version
- * shows no words.
+ * in `locale`: its message (`messageOf`) resolved as any text is, with its
+ * own sources, so that its inline logic chooses its words as a stage's text
+ * does. Undefined, as a missing value is, where it is already being resolved
+ * further out, and where it shows no words.
  */
 const definitionPart = (
   name: string,
@@ -605,42 +614,38 @@ const definitionPart = (
   { resolving, options }: Resolving,
 ): WordingPart | undefined => {
   if (resolving.has(definition.key)) return undefined;
-  const choice = chooseVersion(
-    logicOfDynamicAttribute(definition.definition),
-    logicInputsFor(definition.sources, locale),
+  const shown = messageOf(definition, locale, formatters);
+  if (shown === undefined) return undefined;
+  const parts = resolveParts(
+    shown.message,
+    shown.locale,
+    definition.sources,
+    formatters,
+    {
+      extra: shown.extra,
+      resolving: new Set([...resolving, definition.key]),
+      owner: definition.owner,
+      options,
+    },
   );
-  const version = versionText(choice.content, locale, definition, formatters);
-  if (version === undefined) return undefined;
-  const parts =
-    'written' in version
-      ? [version.written]
-      : resolveParts(
-          version.message,
-          version.locale,
-          definition.sources,
-          formatters,
-          {
-            extra:
-              choice.kind === 'counted'
-                ? new Map([
-                    [
-                      NUMBER_WORDING_COUNT,
-                      { missing: false, value: choice.count },
-                    ],
-                  ])
-                : NO_VALUES,
-            resolving: new Set([...resolving, definition.key]),
-            owner: definition.owner,
-            options,
-          },
-        );
   const text = plainWordsOf(parts);
-  return text === '' ? undefined : { name, text, wording: true, parts };
+  if (text === '') return undefined;
+  // The default Label of a node with no Node number (one that is in no
+  // network and is given none) shows the name or label it finds, and
+  // nothing where it finds neither: its words alone ("Node") name no node.
+  if (
+    definition.content.kind === 'defaultLabel' &&
+    nodeNumberOf(definition.sources, 'node') === undefined &&
+    !parts.some((part) => typeof part !== 'string')
+  ) {
+    return undefined;
+  }
+  return { name, text, wording: true, parts };
 };
 
 /**
  * The value `name` stands for where text shows it: a dynamic attribute or a
- * Label as the words its version shows, a function's result with the value it
+ * Label as the words its text shows, a function's result with the value it
  * takes read so too, and anything else as logic reads it.
  */
 const readForText = (
@@ -820,7 +825,7 @@ const resolveParts = (
  * message uses is read for what it stands for (see `parseDynamicValueName`):
  * an attribute, a value the interview knows, a condition, a function's
  * result, and a dynamic attribute or Label of an entity on screen, which
- * shows the version that its own logic chooses on that entity. Selects and
+ * shows its own text, resolved in turn on that entity. Selects and
  * plurals on a value are decided here, so a participant's value never
  * reaches ICU matching: a select takes `missing` for a missing value, else
  * the case the value chooses among the select's own (see
@@ -847,7 +852,7 @@ export const resolveTextParts = (
 /**
  * The Label of the node in `role` as a part of text written in `locale`, as
  * `resolveTextParts` shows `<role>_label`: undefined where the sources do not
- * say which type the node is of, and where its version shows no words.
+ * say which type the node is of, and where it shows no words.
  */
 export const labelPartOf = (
   role: LabelledDynamicValueRole,

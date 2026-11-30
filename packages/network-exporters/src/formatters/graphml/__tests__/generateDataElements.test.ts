@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  asEntityAttributeReference,
   type Codebook,
   dynamicValueNameFor,
   type NodeDefinition,
@@ -15,7 +16,11 @@ import {
 } from '@codaco/shared-consts';
 
 import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
-import { testTypeId, testVariableId } from '../../../__tests__/testIds';
+import {
+  testObjectId,
+  testTypeId,
+  testVariableId,
+} from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
 import type { ExportOptions } from '../../../options';
 import getDataElementGenerator from '../generateDataElements';
@@ -128,15 +133,36 @@ describe('GraphML node labels', () => {
     ).toEqual(['Node 1']);
   });
 
+  it("writes a node's label when it has no name: the answer to an attribute whose name contains \"label\", else 'Node' and its number", async () => {
+    const LABEL = testVariableId('label-uuid');
+    const PARTNER_LABEL = testVariableId('partner-label-uuid');
+    const codebook = personCodebook({
+      variables: {
+        [NAME]: { name: 'name', type: 'text' },
+        [NICKNAME]: { name: 'alias', type: 'text' },
+        [PARTNER_LABEL]: { name: 'partner_label', type: 'text' },
+        [LABEL]: { name: 'label', type: 'text' },
+      },
+    });
+    expect(
+      await labelsOf(
+        [
+          node('1', { [LABEL]: 'Cousin', [PARTNER_LABEL]: 'Partner' }),
+          node('2', { [PARTNER_LABEL]: 'Partner' }),
+          node('3', { [NICKNAME]: 'Bee' }),
+          node('4', { [NAME]: 'Ada', [LABEL]: 'Cousin' }),
+        ],
+        { codebook, suppliedWording },
+      ),
+    ).toEqual(['Cousin', 'Partner', 'Node 3', 'Ada']);
+  });
+
   it("writes the Label in the protocol's default language", async () => {
     const codebook = personCodebook(
       {},
       {
-        logic: 'same',
-        wording: {
-          en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-          fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-        },
+        en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
       },
     );
     expect(
@@ -154,16 +180,20 @@ describe('GraphML node labels', () => {
     ).toEqual(['Nœud 1', 'Nœud 2']);
   });
 
-  it("writes the protocol's own wording of 'Node {number}'", async () => {
+  it("writes the protocol's own wording of the default Label, without its bold and italics", async () => {
     expect(
-      await labelsOf([node('1', {}), node('2', {})], {
+      await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
         codebook: personCodebook(),
         interfaceText: {
-          messages: { nodeNumberLabel: { en: 'Person **{number}**' } },
+          messages: {
+            defaultNodeLabel: {
+              en: '{hasName, select, true {*{name}*} other {{hasLabel, select, true {{label}} other {Person **{number}**}}}}',
+            },
+          },
         },
         suppliedWording,
       }),
-    ).toEqual(['Person 1', 'Person 2']);
+    ).toEqual(['Alice', 'Person 2']);
   });
 
   // As the interview shows a number: in full where the stored value's own
@@ -174,10 +204,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       { variables: { [AGE]: { name: 'age', type: 'number' } } },
       {
-        logic: 'same',
-        wording: {
-          en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
-        },
+        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
       },
     );
     expect(
@@ -192,14 +219,48 @@ describe('GraphML node labels', () => {
     ).toEqual(['1,234.5', '1E-7', '2.5E21']);
   });
 
+  it("writes a researcher's Label, choosing its words by its inline logic", async () => {
+    const HAS_NICKNAME = testObjectId('has-nickname-condition');
+    const nickname = `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`;
+    const hasNickname = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: HAS_NICKNAME,
+    });
+    const codebook = personCodebook(
+      {
+        conditions: {
+          [HAS_NICKNAME]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'node',
+                id: testObjectId('has-nickname-rule'),
+                options: {
+                  type: PERSON,
+                  attribute: asEntityAttributeReference(NICKNAME),
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        },
+      },
+      {
+        en: `{${hasNickname}, select, true {**${nickname}** 🌟} other {Someone}}`,
+      },
+    );
+    expect(
+      await labelsOf([node('1', { [NICKNAME]: 'Bee' }), node('2', {})], {
+        codebook,
+      }),
+    ).toEqual(['Bee 🌟', 'Someone']);
+  });
+
   it('writes no label for a node whose Label comes out blank', async () => {
     const codebook = personCodebook(
       {},
       {
-        logic: 'same',
-        wording: {
-          everyLanguage: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-        },
+        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
       },
     );
     expect(
@@ -208,8 +269,8 @@ describe('GraphML node labels', () => {
         suppliedWording,
       }),
     ).toEqual([null, null]);
-    // Without Network Canvas's wording, the default Label's "Node {number}"
-    // has no words either.
+    // Without Network Canvas's wording, the default Label has no words
+    // either.
     expect(
       await labelsOf([node('1', {})], { codebook: personCodebook() }),
     ).toEqual([null]);
@@ -245,10 +306,7 @@ describe('GraphML node labels', () => {
       `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
     const codebook = personCodebook(
       { variables: personVariables(true) },
-      {
-        logic: 'same',
-        wording: { everyLanguage: `${attribute(NAME)} ${attribute(NICKNAME)}` },
-      },
+      { en: `${attribute(NAME)} ${attribute(NICKNAME)}` },
     );
     expect(
       await labelsOf(

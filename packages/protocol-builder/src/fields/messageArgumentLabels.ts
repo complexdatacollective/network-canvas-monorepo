@@ -8,6 +8,9 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import {
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
+  interfaceTextArguments,
+  type MessageArguments,
   messageVariants,
   PEDIGREE_WORDING_ARGUMENTS,
 } from '@codaco/protocol-validation';
@@ -22,6 +25,11 @@ import {
  * argument, which a text chooses its version by, and each of its cases (and
  * `other`), and each text or plural argument as a placeholder. `messageArgumentLabels.test.tsx` walks the schema and fails
  * for an argument that is not.
+ *
+ * The wording of the default Label (the interface text `defaultNodeLabel`)
+ * uses argument names that other messages use for something else (`name`,
+ * `label`, `hasLabel`), so its arguments are named by its declaration
+ * (`messageArgumentLabels`).
  */
 const messages = defineMessages({
   aboutParticipant: {
@@ -481,7 +489,43 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedMessage.placeholderNodeNumber',
     defaultMessage: 'Node number',
     description:
-      'Name of the placeholder, inserted into the wording that names a node that has no other label, that shows the number of the node, such as the 3 in “Node 3”.',
+      'Name of the placeholder, inserted into the default label of a node, that shows the number of the node among the nodes of its type, in the order in which they were added, such as the 3 in “Node 3”. “Node number” is the name of a function in Network Canvas.',
+  },
+  placeholderFindName: {
+    id: 'protocolBuilder.localizedMessage.placeholderFindName',
+    defaultMessage: 'Find attribute (name)',
+    description:
+      'Name of the placeholder, inserted into the default label of a node, that shows the answer of the first of the node’s text attributes whose name contains “name”. “Find attribute” is the name of a function in Network Canvas, and “name” is the text that it looks for. Keep “name” in English: it is the text that the function looks for in attribute names.',
+  },
+  placeholderFindLabel: {
+    id: 'protocolBuilder.localizedMessage.placeholderFindLabel',
+    defaultMessage: 'Find attribute (label)',
+    description:
+      'Name of the placeholder, inserted into the default label of a node, that shows the answer of the first of the node’s text attributes whose name contains “label”. “Find attribute” is the name of a function in Network Canvas, and “label” is the text that it looks for. Keep “label” in English: it is the text that the function looks for in attribute names.',
+  },
+  switchFindNameHasAnswer: {
+    id: 'protocolBuilder.localizedMessage.switchFindNameHasAnswer',
+    defaultMessage: 'Find attribute (name) has an answer',
+    description:
+      'Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “name”. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names. The participant never sees this name.',
+  },
+  switchFindLabelHasAnswer: {
+    id: 'protocolBuilder.localizedMessage.switchFindLabelHasAnswer',
+    defaultMessage: 'Find attribute (label) has an answer',
+    description:
+      'Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “label”. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names. The participant never sees this name.',
+  },
+  caseHasAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseHasAnswer',
+    defaultMessage: 'When it has an answer',
+    description:
+      'Heading over the version of the default label of a node that is used when the attribute found by the function “Find attribute” has an answer.',
+  },
+  caseHasNoAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseHasNoAnswer',
+    defaultMessage: 'When it has no answer',
+    description:
+      'Heading over the version of the default label of a node that is used when no attribute found by the function “Find attribute” has an answer.',
   },
   placeholderMin: {
     id: 'protocolBuilder.localizedMessage.placeholderMin',
@@ -693,13 +737,69 @@ const relativeTermWords = (
   );
 };
 
+/** The arguments of the wording of the default Label. */
+const DEFAULT_NODE_LABEL_ARGUMENTS = interfaceTextArguments(
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT.group,
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT.key,
+);
+
+/**
+ * `labels` with the names of the arguments of the default Label's wording
+ * (see `DEFAULT_NODE_LABEL` in protocol-validation) laid over the names that
+ * other messages give the same arguments.
+ */
+const withDefaultNodeLabelArguments = (
+  labels: MessageArgumentLabels,
+  text: (message: MessageDescriptor) => string,
+): MessageArgumentLabels => {
+  const answered = {
+    true: text(messages.caseHasAnswer),
+    other: text(messages.caseHasNoAnswer),
+  };
+  return {
+    switchLabels: {
+      ...labels.switchLabels,
+      hasName: text(messages.switchFindNameHasAnswer),
+      hasLabel: text(messages.switchFindLabelHasAnswer),
+    },
+    caseLabels: {
+      ...labels.caseLabels,
+      hasName: answered,
+      hasLabel: answered,
+    },
+    placeholderLabels: {
+      ...labels.placeholderLabels,
+      name: text(messages.placeholderFindName),
+      label: text(messages.placeholderFindLabel),
+      number: text(messages.placeholderNodeNumber),
+    },
+  };
+};
+
 /**
  * The names of message arguments in the language of `intl` (see
  * `useMessageArgumentLabels`), for code outside a component, such as a
- * field's validation.
+ * field's validation. Given the arguments that a message declares, the
+ * names of that message's own arguments where it has its own (the default
+ * Label's wording).
  */
-export function messageArgumentLabels(intl: IntlShape): MessageArgumentLabels {
+export function messageArgumentLabels(
+  intl: IntlShape,
+  declaration?: MessageArguments,
+): MessageArgumentLabels {
   const text = (message: MessageDescriptor) => intl.formatMessage(message);
+  const labels = sharedArgumentLabels(intl, text);
+  return declaration !== undefined &&
+    declaration === DEFAULT_NODE_LABEL_ARGUMENTS
+    ? withDefaultNodeLabelArguments(labels, text)
+    : labels;
+}
+
+/** The names that every message gives its arguments. */
+function sharedArgumentLabels(
+  intl: IntlShape,
+  text: (message: MessageDescriptor) => string,
+): MessageArgumentLabels {
   const words = relativeTermWords(intl.locale);
   return {
     switchLabels: {
@@ -834,7 +934,6 @@ export function messageArgumentLabels(intl: IntlShape): MessageArgumentLabels {
       name: text(messages.name),
       missing: text(messages.missing),
       count: text(messages.placeholderCount),
-      number: text(messages.placeholderNodeNumber),
       min: text(messages.placeholderMin),
       max: text(messages.placeholderMax),
       first: text(messages.placeholderFirst),
@@ -866,8 +965,16 @@ export function messageArgumentLabels(intl: IntlShape): MessageArgumentLabels {
   };
 }
 
-/** The names of message arguments in the interface's language. */
-export function useMessageArgumentLabels(): MessageArgumentLabels {
+/**
+ * The names of message arguments in the interface's language: of the
+ * arguments of the message that declares `declaration`, where given.
+ */
+export function useMessageArgumentLabels(
+  declaration?: MessageArguments,
+): MessageArgumentLabels {
   const intl = useAppIntl();
-  return useMemo(() => messageArgumentLabels(intl), [intl]);
+  return useMemo(
+    () => messageArgumentLabels(intl, declaration),
+    [intl, declaration],
+  );
 }

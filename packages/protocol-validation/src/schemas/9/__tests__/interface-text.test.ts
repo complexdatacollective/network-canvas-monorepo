@@ -10,7 +10,6 @@ import {
   suppliedInterfaceText,
   withInterfaceText,
 } from '../../../__tests__/suppliedWording.ts';
-import { testId } from '../../../__tests__/testIds.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
@@ -407,50 +406,24 @@ describe('the interface text a protocol shows', () => {
     expect(holdsNotice({ type: 'Sociogram' })).toBe(false);
   });
 
-  it('contains the wording for a node’s number while a Label or a dynamic attribute shows it', () => {
-    const showsNodeNumber = (codebook: unknown) =>
+  it('contains the wording of the default Label while a node type uses it', () => {
+    const showsDefaultLabel = (codebook: unknown) =>
       interfaceTextAsShown(protocolWith({ codebook })).messages
-        ?.nodeNumberLabel !== undefined;
+        ?.defaultNodeLabel !== undefined;
     const person = { name: 'Person' };
-    const nodeNumber = { interfaceText: 'nodeNumberLabel' };
+    const own = { ...person, label: { en: 'A' } };
 
-    // Every node type's default Label shows it when no name is found.
     expect(
-      showsNodeNumber({ node: { person: withDefaultNodeLabel(person) } }),
+      showsDefaultLabel({ node: { person: withDefaultNodeLabel(person) } }),
     ).toBe(true);
+    // An absent Label is the default.
+    expect(showsDefaultLabel({ node: { person } })).toBe(true);
     expect(
-      interfaceTextAsShown(
-        protocolWith({
-          codebook: { node: { person: withDefaultNodeLabel(person) } },
-        }),
-      ).messages?.nodeNumberLabel,
-    ).toEqual({ en: 'Node {number}' });
-    expect(
-      showsNodeNumber({
-        node: {
-          person: {
-            ...person,
-            label: { logic: 'same', wording: { en: 'A' } },
-            dynamicAttributes: {
-              [testId('dynamicAttribute')]: {
-                name: 'Tie',
-                logic: 'same',
-                wording: nodeNumber,
-              },
-            },
-          },
-        },
-      }),
+      showsDefaultLabel({ node: { person: own, place: { name: 'Place' } } }),
     ).toBe(true);
-    // A Label of the researcher's own that never shows it.
-    expect(
-      showsNodeNumber({
-        node: {
-          person: { ...person, label: { logic: 'same', wording: { en: 'A' } } },
-        },
-      }),
-    ).toBe(false);
-    expect(showsNodeNumber({ node: { person } })).toBe(false);
+    // Labels of the researcher's own only.
+    expect(showsDefaultLabel({ node: { person: own } })).toBe(false);
+    expect(showsDefaultLabel({ node: {} })).toBe(false);
   });
 
   it('no longer holds a name for someone left unnamed', () => {
@@ -779,13 +752,13 @@ describe('the interface text a protocol shows', () => {
   });
 
   it('is worded, in every language Network Canvas supplies, as each text declares its lines', () => {
-    const everyLanguage = {
+    const allSupplied = {
       defaultLocale: 'en',
       locales: [...SUPPLIED_LANGUAGES],
     };
     const text: Record<string, Record<string, unknown>> = {};
     for (const { group, key } of INTERFACE_TEXT_MESSAGES) {
-      const value = suppliedInterfaceText(group, key, everyLanguage);
+      const value = suppliedInterfaceText(group, key, allSupplied);
       expect({ group, key, languages: Object.keys(value ?? {}) }).toEqual({
         group,
         key,

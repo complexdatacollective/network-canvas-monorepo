@@ -25,11 +25,12 @@ export const runtimeMessages = defineMessages({
     description:
       'Instructions in the passphrase dialog and on the passphrase screen, whether the participant is choosing the interview passphrase or entering the one already chosen. It must not suggest that anyone can recover or reset a forgotten passphrase, because no one can.',
   },
-  nodeNumberLabel: {
-    id: 'interview.runtime.nodeNumberLabel',
-    defaultMessage: 'Node {number}',
+  defaultNodeLabel: {
+    id: 'interview.runtime.defaultNodeLabel',
+    defaultMessage:
+      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}',
     description:
-      'Label shown on, and read out for, a person or other item that has no name. {number} is its position among the items of the same type, in the order in which they were added.',
+      'Label shown on, and read out for, a person or other item, unless the study gives its type a label of its own. {hasName} is true when the item has an answer in a text attribute whose name contains "name", and {name} is that answer. {hasLabel} is true when the item has an answer in a text attribute whose name contains "label", and {label} is that answer. {number} is the position of the item among the items of the same type, in the order in which they were added. Keep the select structure and the case names "true" and "other". Translate only the word "Node", and add any words that your language needs around {number}.',
   },
   connection: {
     id: 'interview.runtime.connection',
