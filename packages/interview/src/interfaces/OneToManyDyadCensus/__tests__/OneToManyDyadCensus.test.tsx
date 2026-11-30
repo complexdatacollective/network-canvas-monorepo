@@ -599,6 +599,32 @@ describe('OneToManyDyadCensus selecting the people listed', () => {
     );
   });
 
+  it('are disconnected from the end of a range that a tap with Shift held reverses', async () => {
+    const { store, getFocalLabel } = renderInterface([], {
+      showList: true,
+      names: FOUR_NAMES,
+    });
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const tap = async (name: string, init: { shiftKey?: boolean } = {}) => {
+      const person = screen.getByRole('option', { name });
+      await act(async () => {
+        fireEvent.pointerDown(person, { ...at(100), ...init });
+        fireEvent.pointerUp(person, { ...at(100), ...init });
+        fireEvent.click(person, init);
+      });
+    };
+    await screen.findByRole('option', { name: 'Dave' });
+
+    await tap('Bob');
+    await tap('Dave', { shiftKey: true });
+    await waitFor(() =>
+      expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3', 'n1-n4']),
+    );
+
+    await tap('Carol', { shiftKey: true });
+    await waitFor(() => expect(pairsIn(store)).toEqual(['n1-n2', 'n1-n3']));
+  });
+
   it('are announced as selected together, in a list that allows several to be selected', async () => {
     const { getFocalLabel } = renderInterface(
       [connection('e1', 'n1', 'n2'), connection('e2', 'n1', 'n3')],

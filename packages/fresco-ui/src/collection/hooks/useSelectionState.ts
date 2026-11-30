@@ -25,6 +25,16 @@ import { createCollectionView } from './useCollection';
 class SelectionChangeTarget {
   isControlled = false;
   onSelectionChange: ((keys: Set<Key>) => void) | undefined;
+  /**
+   * In controlled mode, the last selection handed to `onSelectionChange`. Its
+   * keys come back through `selectedKeys`, which has no range, so the range
+   * (the anchor and current key of a Shift selection) is kept here until then.
+   */
+  proposedSelection: Selection | null = null;
+
+  propose(keys: Set<Key> | 'all' | undefined) {
+    this.proposedSelection = keys instanceof Selection ? keys : null;
+  }
 
   update(
     isControlled: boolean,
@@ -33,6 +43,10 @@ class SelectionChangeTarget {
     this.isControlled = isControlled;
     this.onSelectionChange = onSelectionChange;
   }
+}
+
+function hasSameKeys(a: Set<Key>, b: Set<Key>) {
+  return a.size === b.size && [...a].every((key) => b.has(key));
 }
 
 /**
@@ -103,13 +117,23 @@ export function useSelectionState(
     }
   }, [storeApi, selectionMode, selectionBehavior, disallowEmptySelection]);
 
-  // Sync controlled selectedKeys
+  // Sync controlled selectedKeys. Once the owner has applied the selection
+  // last proposed, perhaps over several renders, it keeps that selection's
+  // range (the anchor and current key of a Shift selection). Keys changed for
+  // any other reason start without a range.
   useEffect(() => {
     if (isControlled && controlledSelectedKeys !== undefined) {
-      const newKeys = new Selection(controlledSelectedKeys);
-      storeApi.getState().setSelectedKeys(newKeys);
+      const keys = new Set(controlledSelectedKeys);
+      const proposed = changeTarget.proposedSelection;
+      const range =
+        proposed && hasSameKeys(proposed, keys) ? proposed : undefined;
+      storeApi
+        .getState()
+        .setSelectedKeys(
+          new Selection(keys, range?.anchorKey, range?.currentKey),
+        );
     }
-  }, [storeApi, isControlled, controlledSelectedKeys]);
+  }, [storeApi, changeTarget, isControlled, controlledSelectedKeys]);
 
   // Set default selected keys on mount (uncontrolled mode)
   const hasInitialized = useRef(false);
@@ -148,6 +172,7 @@ export function useSelectionState(
       // In controlled mode, only call onChange, don't update state directly
       if (changeTarget.isControlled && 'selectedKeys' in updates) {
         const newKeys = updates.selectedKeys;
+        changeTarget.propose(newKeys);
         if (newKeys && newKeys !== 'all') {
           changeTarget.onSelectionChange?.(new Set(newKeys));
         } else if (newKeys === 'all') {

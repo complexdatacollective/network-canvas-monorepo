@@ -106,12 +106,18 @@ matrixTest.describe('OneToManyDyadCensus from the keyboard', () => {
       const revealedName = page.locator('[data-node-label-reveal]');
       await alice.focus();
 
-      // Shift with an arrow key extends the selection from the focused person.
+      // Shift with an arrow key extends the selection from the focused person,
+      // and reversing it takes the far end out of the range again.
       await page.keyboard.press('Shift+ArrowRight');
+      await expect(bob).toBeFocused();
+      await page.keyboard.press('Shift+ArrowRight');
+      await expect(long).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Shift+ArrowLeft');
       await expect(bob).toBeFocused();
       await expect(alice).toHaveAttribute('aria-selected', 'true');
       await expect(bob).toHaveAttribute('aria-selected', 'true');
       await expect(long).toHaveAttribute('aria-selected', 'false');
+      expect(await connectionCount(protocol)).toBe(2);
 
       await page.keyboard.press('ControlOrMeta+a');
       await expect(long).toHaveAttribute('aria-selected', 'true');
