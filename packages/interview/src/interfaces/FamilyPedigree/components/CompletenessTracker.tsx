@@ -343,7 +343,7 @@ function CompletenessTracker({
                             // A sentence with a name in it, so it wraps rather
                             // than being cut off; the primary tint that marks
                             // the name would vanish into the primary fill.
-                            className="h-auto min-h-10 py-2 text-start text-wrap **:data-dynamic-value:text-current"
+                            className="h-auto min-h-10 py-1.5 text-start text-wrap **:data-dynamic-value:text-current"
                             onClick={() => answer(item)}
                           >
                             {showPiped(piped(noneAnswer, values))}
