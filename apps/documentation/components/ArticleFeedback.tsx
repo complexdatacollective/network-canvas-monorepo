@@ -9,7 +9,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@codaco/fresco-ui/Button';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
+import { COMMUNITY_FORUM_URL, randomUUID } from '@codaco/shared-consts';
 import Link from '~/components/Link';
 import {
   ARTICLE_COMMENT_MAX_LENGTH,
@@ -89,7 +89,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
 
   const rate = (choice: ArticleRating) => {
     if (sending || rating === choice) return;
-    submissionId.current ??= crypto.randomUUID();
+    submissionId.current ??= randomUUID();
     void send({
       submissionId: submissionId.current,
       rating: choice,
@@ -168,6 +168,7 @@ function Prompt({ docPath, section, locale }: ArticleContext) {
             maxLength={ARTICLE_COMMENT_MAX_LENGTH}
             className="[&>textarea]:field-sizing-content [&>textarea]:max-h-60 [&>textarea]:min-h-24"
             value={draft}
+            readOnly={sending}
             onChange={(next) => setDraft(next ?? '')}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">

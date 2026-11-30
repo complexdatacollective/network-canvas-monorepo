@@ -179,12 +179,20 @@ describe('ArticleFeedback', () => {
     expect(screen.getByRole('status')).toHaveTextContent(SENT);
   });
 
-  it('renders where crypto.randomUUID is unavailable, as on an insecure origin or an older browser', () => {
-    vi.stubGlobal('crypto', {});
+  it('works where crypto.randomUUID is unavailable, as on an insecure origin or an older browser', async () => {
+    const { getRandomValues } = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      getRandomValues: getRandomValues.bind(globalThis.crypto),
+    });
 
     render(feedback());
+    const yes = screen.getByRole('button', { name: 'Yes' });
+    fireEvent.click(yes);
 
-    expect(screen.getByRole('group', { name: QUESTION })).toBeInTheDocument();
+    await waitFor(() => expect(yes).toHaveAttribute('aria-pressed', 'true'));
+    expect(sent()[0]?.$survey_submission_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
   });
 
   it('marks the buttons unavailable while a send is in flight, and ignores them until it ends', async () => {
@@ -213,6 +221,31 @@ describe('ArticleFeedback', () => {
     fireEvent.click(no);
     await waitFor(() => expect(no).toHaveAttribute('aria-pressed', 'true'));
     expect(sent()).toHaveLength(2);
+  });
+
+  it('keeps the comment from being edited while it is being sent', async () => {
+    render(feedback());
+
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    const box = await screen.findByRole('textbox', { name: COMMENT_LABEL });
+    fireEvent.change(box, { target: { value: 'Add an example' } });
+    let finish: () => void = () => {};
+    sendArticleFeedback.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(box).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    await act(async () => finish());
+    expect(await screen.findByText('Thanks for your feedback.')).toHaveFocus();
   });
 
   it('says a rating was not sent, and leaves it unselected so it can be pressed again', async () => {

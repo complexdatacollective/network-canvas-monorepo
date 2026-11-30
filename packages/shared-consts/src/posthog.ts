@@ -1,3 +1,5 @@
+import { randomUUID } from './random-uuid.ts';
+
 /**
  * PostHog configuration shared by every Network Canvas product.
  *
@@ -131,7 +133,7 @@ export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
       body: JSON.stringify({
         api_key: POSTHOG_API_KEY,
         event,
-        distinct_id: crypto.randomUUID(),
+        distinct_id: randomUUID(),
         properties: {
           ...app,
           $process_person_profile: false,
