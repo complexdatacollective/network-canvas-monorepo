@@ -57,6 +57,7 @@ import type { ResourceBridge } from './resourceBridge.ts';
 import {
   createSection,
   deleteStageSection,
+  retireAssets,
   stageCodebook,
   stageInterfaceText,
   submitSection,
@@ -208,7 +209,9 @@ export const ArchitectHandlers = (
             const held = heldSections(
               revisions,
               [
-                ...(promotion === undefined ? [] : [ASSETS_SECTION]),
+                ...(promotion === undefined && input.retire === undefined
+                  ? []
+                  : [ASSETS_SECTION]),
                 ...(input.interfaceText === undefined
                   ? []
                   : [SETTINGS_SECTION]),
@@ -255,6 +258,7 @@ export const ArchitectHandlers = (
             if (
               words === undefined &&
               codebook === undefined &&
+              input.retire === undefined &&
               contentHash(document) === before.revision.contentHash
             ) {
               complete(before.revision);
@@ -263,16 +267,21 @@ export const ArchitectHandlers = (
                 ...(promoted === undefined ? {} : { promoted }),
               };
             }
+            const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
-              revisions.write(() =>
-                submitSection(
+              revisions.write(async () => {
+                const written = await submitSection(
                   store,
                   parseSectionId(input.sectionId),
                   document,
                   words?.interfaceText,
                   codebook,
-                ),
-              ),
+                );
+                if (written.status === 'written' && retire !== undefined) {
+                  retireAssets(store, retire, (id) => resources.isStaged(id));
+                }
+                return written;
+              }),
             );
             if (result.status === 'refused') {
               return yield* new InvalidShape({

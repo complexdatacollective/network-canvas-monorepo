@@ -20,6 +20,7 @@ import type {
   Revision,
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
@@ -212,6 +213,11 @@ export type WriteIntent = {
    * it, in the stage's own revision. A section the draft lacks is created.
    */
   codebook?: readonly StageCodebookSection[];
+  /**
+   * Committed resources the write stops using. Each one that no section names
+   * after the write is deleted from the manifest in the same revision.
+   */
+  retire?: readonly string[];
 };
 
 /**
@@ -1101,12 +1107,12 @@ export const submit = Effect.fn('protocolBuilder.submit')(function* (
           });
         }
       }
-      if (write.assetEntries !== undefined) {
+      if (write.assetEntries !== undefined || write.retire !== undefined) {
         // The manifest is a section like any other and a promotion writes it,
         // so it is taken on the terms every cross-section write uses. An
         // editor holding it would submit its own whole manifest next, over the
         // entry this promotion added, leaving the saved section naming a
-        // resource the protocol no longer has.
+        // resource the protocol no longer has. A retirement writes it too.
         const blocked = yield* blockedBy(
           session,
           [ASSETS],
@@ -1118,6 +1124,8 @@ export const submit = Effect.fn('protocolBuilder.submit')(function* (
             events: [],
           });
         }
+      }
+      if (write.assetEntries !== undefined) {
         const assets = yield* headSection(session, ASSETS);
         if (assets === undefined) {
           return yield* Effect.die(
@@ -1128,6 +1136,25 @@ export const submit = Effect.fn('protocolBuilder.submit')(function* (
           ...Redacted.value(assets.document),
           ...write.assetEntries,
         });
+      }
+      if (write.retire !== undefined) {
+        const documents = yield* headDocuments(session, head);
+        for (const [id, written] of writes) {
+          if (written === undefined) delete documents[id];
+          else documents[id] = written;
+        }
+        const retired = new Set(
+          retirableAssetsInSections(documents, write.retire),
+        );
+        const manifest = documents[ASSETS];
+        if (retired.size > 0 && manifest !== undefined) {
+          writes.set(
+            ASSETS,
+            Object.fromEntries(
+              Object.entries(manifest).filter(([id]) => !retired.has(id)),
+            ),
+          );
+        }
       }
       if (write.interfaceText !== undefined) {
         // Taken on the same terms as the manifest: an editor holding the

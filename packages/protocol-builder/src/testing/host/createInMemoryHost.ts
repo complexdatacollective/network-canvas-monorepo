@@ -296,6 +296,7 @@ function buildHandlers(
         entries,
         input.interfaceText,
         input.codebook,
+        input.retire,
       );
       if (outcome.status === 'notLockHolder') {
         return yield* new NotLockHolder({

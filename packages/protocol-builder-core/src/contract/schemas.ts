@@ -346,6 +346,20 @@ export const ResourcePromotionRequestSchema = Schema.Struct({
 });
 
 /**
+ * The committed resources a submit asks the host to delete from the asset
+ * manifest, in the section's own revision.
+ *
+ * A request, not an order: the host deletes each one that no section names
+ * once the write is applied (`retirableAssets`), and keeps one that another
+ * node type or a stage still uses. An id the manifest does not have is
+ * ignored. Deleting an entry writes the manifest, so a retirement is taken on
+ * the terms a promotion is: an editor holding the asset manifest refuses the
+ * submit, and a refused submit deletes nothing. Non-empty when present, for
+ * the reason a promotion is.
+ */
+const ResourceRetirementSchema = Schema.NonEmptyArray(NonEmptyString);
+
+/**
  * One entry of the interview's shared words (a protocol's `interfaceText`),
  * by group and name, as it reads after the write: its text by language.
  */
@@ -434,6 +448,11 @@ export const SubmitInputSchema = Schema.Struct({
    */
   revision: RevisionSchema,
   promote: Schema.optionalKey(ResourcePromotionRequestSchema),
+  /**
+   * Committed resources the write stops using, such as the image behind a
+   * custom shape the researcher deleted (`ResourceRetirementSchema`).
+   */
+  retire: Schema.optionalKey(ResourceRetirementSchema),
   /** For a stage: the shared words it brings in (`StageInterfaceTextSchema`). */
   interfaceText: Schema.optionalKey(StageInterfaceTextSchema),
   /** For a stage: the codebook changes made with it (`StageCodebookSchema`). */

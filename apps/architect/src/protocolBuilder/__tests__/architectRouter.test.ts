@@ -1224,6 +1224,65 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(stageIds(store)).toEqual(before);
   });
 
+  it('deletes a retired resource with the submit, as one undoable step', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    // The document is unchanged: the retirement alone is the write.
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      retire: [id, 'geo_data'],
+    });
+
+    const manifest = getAssetManifest(store.getState());
+    expect(manifest[id]).toBeUndefined();
+    expect(manifest.geo_data).toBeDefined();
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
+  it('keeps a retired resource that an open edit has imported', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client, OTHER_EDIT);
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      retire: [id],
+    });
+
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
   it('refuses a promoting submit while an editor holds the asset manifest', async () => {
     const { store, client } = openProtocol();
     const id = await importResource(client);

@@ -200,6 +200,21 @@ export const shapeNameFromFile = (
   return `${base} ${taken.size + 2}`;
 };
 
+/**
+ * The images of the custom shapes a node type had and a write takes away, for
+ * the save to ask the host to delete (`retire`). An image that another of the
+ * type's shapes still draws from is not among them.
+ */
+export const retiredShapeAssets = (
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): string[] => {
+  const kept = new Set(shapeAssetIds(readCustomShapes(after.customShapes)));
+  return [
+    ...new Set(shapeAssetIds(readCustomShapes(before.customShapes))),
+  ].filter((asset) => !kept.has(asset));
+};
+
 /** The shape that already draws from this resource, if any. */
 export const customShapeForAsset = (
   shapes: CustomShapes | undefined,

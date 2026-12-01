@@ -211,6 +211,11 @@ export class ResourceBridge {
     }
   }
 
+  /** Whether an open edit imported this resource and has not saved it yet. */
+  isStaged(resourceId: string): boolean {
+    return this.#staged.has(resourceId);
+  }
+
   /** Takes back what this edit imported: one resource, or all of them. */
   discard(editId: string, resourceId: string | undefined): DiscardOutcome {
     if (resourceId === undefined) {

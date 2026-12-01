@@ -46,6 +46,7 @@ import { useStagedCodebook } from './stagedCodebook.ts';
 import {
   readSavedCodebook,
   codebookPayload,
+  retirePayload,
   stageAskHash,
   type CodebookSave,
 } from './stagedCodebookSave.ts';
@@ -502,6 +503,7 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
           ? undefined
           : nonEmpty(interfaceText);
       const changes = codebookPayload(codebook);
+      const retire = retirePayload(codebook);
       const requestId = saveKey.forAsk(
         stageAskHash(document, words, codebook?.staged),
       );
@@ -514,6 +516,7 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
         ...(promote === undefined ? {} : { promote }),
         ...(words === undefined ? {} : { interfaceText: words }),
         ...(changes === undefined ? {} : { codebook: changes }),
+        ...(retire === undefined ? {} : { retire }),
       });
       if (submitted.answered) saveKey.settled(requestId);
       if (submitted.isSuccess) {

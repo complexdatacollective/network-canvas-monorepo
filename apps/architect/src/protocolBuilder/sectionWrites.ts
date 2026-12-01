@@ -3,6 +3,7 @@ import type { z } from 'zod';
 
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
+import { retirableAssets } from '@codaco/protocol-builder-core/retired-assets';
 import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
 import {
   createEntityTypeId,
@@ -351,6 +352,22 @@ function submitAssets(
     if (document[id] === undefined) store.dispatch(deleteAsset(id));
   }
   return { status: 'written' };
+}
+
+/**
+ * Deletes each retired resource that nothing in the protocol names now that
+ * the submit is written, through the action the Resource Library deletes with,
+ * so Undo restores it. A resource another edit has staged is in the manifest
+ * without being named yet, and is that edit's to keep or discard.
+ */
+export function retireAssets(
+  store: ArchitectStore,
+  retire: readonly string[],
+  isStaged: (id: string) => boolean,
+): void {
+  for (const id of retirableAssets(getProtocol(store.getState()), retire)) {
+    if (!isStaged(id)) store.dispatch(deleteAsset(id));
+  }
 }
 
 /**

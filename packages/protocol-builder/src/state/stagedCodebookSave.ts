@@ -11,6 +11,7 @@ import {
   type ProtocolSectionId,
 } from '@codaco/studio-sync/taxonomy';
 
+import { retiredShapeAssets } from '../codebook/customShapes.ts';
 import { attempt } from './attempt.ts';
 import { readWrittenSection } from './channel.ts';
 import type { CodebookRefusal } from './codebookRefusal.ts';
@@ -21,6 +22,8 @@ import { mergeSection, type StagedCodebook } from './stagedCodebook.ts';
 export type CodebookSectionWrite = Readonly<{
   sectionId: ProtocolSectionId;
   document: SectionDoc;
+  /** The images of the custom shapes the write takes away from the type. */
+  retired?: readonly string[];
 }>;
 
 /**
@@ -46,6 +49,21 @@ export function codebookPayload(
     sectionId: section.sectionId,
     document: Redacted.make(section.document),
   }));
+  return first === undefined ? undefined : [first, ...rest];
+}
+
+/**
+ * The contract's `retire` for a stage write: every image that a codebook
+ * section in the save stops using, or nothing to send.
+ */
+export function retirePayload(
+  codebook: CodebookSave | undefined,
+): readonly [string, ...string[]] | undefined {
+  const [first, ...rest] = [
+    ...new Set(
+      (codebook?.sections ?? []).flatMap((section) => section.retired ?? []),
+    ),
+  ];
   return first === undefined ? undefined : [first, ...rest];
 }
 
@@ -217,7 +235,12 @@ async function holdStagedCodebook(
     const authoritative = Redacted.value(data.document);
     const merged = mergeSection(entry, authoritative);
     if (!isEqual(merged, authoritative)) {
-      sections.push({ sectionId: id, document: merged });
+      const retired = retiredShapeAssets(authoritative, merged);
+      sections.push({
+        sectionId: id,
+        document: merged,
+        ...(retired.length === 0 ? {} : { retired }),
+      });
     }
   }
 
