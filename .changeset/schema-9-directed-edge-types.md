@@ -33,7 +33,12 @@ layouts, and stages that show several node types.
   `order` of node types sorts nodes by their node type. On these stages and
   on the bin stages, a rule about a categorical or ordinal attribute can give
   an `order` of the attribute's values instead of a direction. A One-to-Many
-  Dyad Census prompt on a directed type can set `focalRole: 'target'`.
+  Dyad Census prompt on a directed type can set `focalRole: 'target'`, and a
+  prompt on a stage with several node types lists its `focalTypes`, the node
+  types whose nodes take turns as the focal node. Validation reports a prompt
+  whose edge type cannot connect a focal type, in the prompt's direction, to
+  any node type on the stage. `findStagesWithUnworkableFocalTypes` finds the
+  stages that a change to an edge type would leave with such a prompt.
 - Migration from schema 8 turns subjects into one-element lists, layout
   variables into layouts, a Sociogram prompt's edge creation or highlighting
   into `edges.create` or `highlight` (splitting a Sociogram whose prompts used

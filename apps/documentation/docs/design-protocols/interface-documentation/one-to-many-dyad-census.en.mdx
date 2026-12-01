@@ -19,7 +19,13 @@ The interface allows for configuring whether or not the "focal node" returns to 
 
 ### Several node types and allowed connections
 
-In a schema 9 protocol, a One-To-Many Dyad Census can use nodes of more than one type. Each node takes a turn as the focal node. If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list shows only the nodes that the edge type can connect to the focal node, and a node that the edge type cannot connect to any other node does not take a turn.
+In a schema 9 protocol, a One-To-Many Dyad Census can use nodes of more than one type. When the stage shows more than one node type, each prompt has a **Focal node types** setting. Only the nodes of the types that you tick there take a turn as the focal node. When you choose the first edge type for a new prompt, Architect ticks the node types that the edge type can connect.
+
+If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list shows only the nodes that the edge type can connect to the focal node, and a focal node that the edge type cannot connect to any other node does not take a turn. Architect shows an error under **Focal node types** if the edge type cannot connect a ticked type to any node type on the stage, and you cannot save the prompt until you fix it.
+
+Under the prompt's settings, the summary **Who is asked about whom** lists, for each focal node type, the node types that its nodes are asked about. It warns you if a node type on the stage is not part of the prompt, because it is not a focal node type and no focal node is asked about nodes of that type. When the edge type is undirected and a focal node can be asked about another focal node, the summary also notes that each such pair is asked about twice, once from each node, unless the stage removes each focal node from the list after it has been considered.
+
+If you change the allowed connections of an edge type so that a focal node type of a prompt could no longer be asked about anyone, Architect does not save the change, and names the stage that it would affect.
 
 When the stage shows more than one node type, **Bucket order** and **Bin order** each contain a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next.
 
@@ -27,7 +33,9 @@ When the stage shows more than one node type, [piped text](/en/design-protocols/
 
 ### Directed edge types
 
-When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), **Direction of each edge** sets which way the edges point: **From the focal node to each selected node**, which is the default, or **From each selected node to the focal node**. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
+When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), **Edges created on this prompt** sets which way the edges point. The edges either **go from the focal node to the listed nodes**, which is the default, or **go from the listed nodes to the focal node**. The focal node is the node that the participant is asked about, and the listed nodes are the nodes that the participant can select. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
+
+If the edge type's allowed connections permit only one of the two directions for the focal node types, Architect chooses that direction for you. If you choose a direction that does not work for one of the focal node types, Architect shows an error and asks you to choose the other direction. If neither direction works for every focal node type, the error under **Focal node types** names the node types to ask about in one prompt and the node types to ask about in another.
 
 The option that removes the focal node from the list after it has been considered applies only to prompts whose edge type is undirected. When the edge type is directed, an edge from one node to another is different from an edge in the other direction, so the list shows every node that the edge type allows on every turn. Architect says so beside the option.
 

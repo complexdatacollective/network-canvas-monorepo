@@ -18,9 +18,10 @@ and stages with several node types.
   Composer draw directed edges in the same way.
 - The Dyad Census and Tie-Strength Census ask about each direction of a
   directed edge type on its own screen, and skip pairs that the edge type's
-  allowed connections rule out. The One-to-Many Dyad Census lists only nodes
-  that the focal node can be connected to, and can make the focal node the
-  target of each edge.
+  allowed connections rule out. The One-to-Many Dyad Census gives a turn as
+  the focal node only to nodes of the prompt's focal node types, lists only
+  nodes that the focal node can be connected to, and can make the focal node
+  the target of each edge.
 - A Network Composer has a button for each node type that participants can
   add. Its inspector shows both edges of a pair that runs in both directions,
   and can reverse the direction of a directed edge.
@@ -39,7 +40,14 @@ and stages with several node types.
   sections of the census and bin editors, contain a single list of sort rules
   that covers every node type. A rule can sort by node type, and a rule about
   a categorical or ordinal attribute can put the attribute's values in a
-  custom order. Architect warns
+  custom order. In a One-to-Many Dyad Census prompt, **Focal node types**
+  sets which node types take turns as the focal node on a stage with several
+  node types, **Edges created on this prompt** sets the direction of the
+  edges, and the summary **Who is asked about whom** shows the node types
+  that each focal node type is asked about. Architect shows an error on a
+  setting that leaves a focal node type with no nodes to be asked about, and
+  does not save an edge type's allowed connections if they would do this to
+  a prompt. Architect warns
   when a Sociogram's first prompt needs nodes that no earlier stage has
   placed, and when a stage shows positions from a layout in which no stage
   places some of its nodes.
