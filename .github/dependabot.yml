@@ -17,6 +17,12 @@ version: 2
 # falls inside the cooldown of only some of them (storybook 10.6.3, Oct 2026:
 # @storybook/addon-docs shipped 80 minutes after the rest).
 #
+# `effect` and the `@effect/*` packages are a lock-step family that Dependabot
+# cannot move together: each `@effect/*` release wants `effect` at its own
+# version as a peer, so Dependabot skips them while `effect` is still old and
+# then moves `effect` alone. The Dependabot age-gate workflows move them after
+# it (scripts/ci/effect-catalog.mjs).
+#
 # Security (CVE) updates are not version updates and open immediately, outside
 # the weekly PR. The npm entry's `security` group collects them into one PR of
 # their own rather than one per advisory.

@@ -1,5 +1,8 @@
 name: Dependabot age-gate exempt (compute)
 
+# Besides the age gate, this stage also aligns the `@effect/*` catalog entries
+# with `effect` (scripts/ci/effect-catalog.mjs); the apply stage pushes both.
+
 # Stage 1 of 2 (UNPRIVILEGED). Runs in the `pull_request` context — read-only
 # token, no secrets — so it is safe to execute against the PR-authored lockfile.
 # It decides whether pnpm's minimumReleaseAge gate (24h — see pnpm-workspace.yaml)
@@ -51,5 +54,30 @@ jobs:
         with:
           name: age-exempt-request
           path: age-exempt/
+          retention-days: 1
+          if-no-files-found: ignore
+      # Dependabot moves `effect` without the `@effect/*` packages that must
+      # share its version (see scripts/ci/effect-catalog.mjs). Align them and
+      # refresh the lockfile here, unprivileged; the apply stage pushes the
+      # result. A failure here must not hold back the age-gate request above.
+      - name: Align the @effect/* catalog entries with effect
+        id: effect
+        continue-on-error: true
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          node scripts/ci/effect-catalog.mjs check && exit 0
+          node scripts/ci/effect-catalog.mjs write
+          pnpm install --lockfile-only --ignore-scripts
+          mkdir -p effect-sync
+          cp pnpm-lock.yaml effect-sync/pnpm-lock.yaml
+          node -e 'console.log(JSON.stringify({ number: Number(process.env.PR_NUMBER), headRef: process.env.HEAD_REF }))' > effect-sync/pr.json
+      - name: Upload the @effect/* alignment
+        if: ${{ steps.effect.outcome == 'success' && hashFiles('effect-sync/pr.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: effect-sync-request
+          path: effect-sync/
           retention-days: 1
           if-no-files-found: ignore

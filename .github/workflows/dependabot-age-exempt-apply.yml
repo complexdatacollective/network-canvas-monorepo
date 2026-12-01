@@ -4,6 +4,8 @@ name: Dependabot age-gate exempt (apply)
 # via `workflow_run`, so it always runs from the DEFAULT branch — trusted code
 # only. It downloads the compute stage's data-only artifact, strictly validates
 # it, and pushes the minimumReleaseAgeExclude entry to the Dependabot branch.
+# It then pushes the compute stage's `@effect/*` alignment, if there is one
+# (dependabot-effect-apply.mjs).
 # No PR-authored code is checked out for execution here.
 #
 # NOTE: for the pushed commit to RE-TRIGGER the PR's CI, provide a PAT/App token
@@ -51,3 +53,17 @@ jobs:
       - name: Apply exemption to the Dependabot branch
         if: steps.download.outcome == 'success'
         run: node .github/scripts/dependabot-age-apply.mjs
+      # Runs after the exemption push, and fetches the branch again, so it
+      # commits on top of it.
+      - name: Download the @effect/* alignment
+        id: download-effect
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: effect-sync-request
+          path: effect-sync
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+        continue-on-error: true # no artifact => the catalog was already aligned
+      - name: Push the @effect/* alignment to the Dependabot branch
+        if: steps.download-effect.outcome == 'success'
+        run: node .github/scripts/dependabot-effect-apply.mjs
