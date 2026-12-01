@@ -4,8 +4,8 @@ import { AnimatePresence, motion, type Variants } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 
 import {
-  arrival,
   type ChangeStyle,
+  FIRST_ARRIVAL,
   MOTION,
   REDUCED,
 } from '../../components/Joined/motion';
@@ -22,11 +22,18 @@ type PartStyle = ChangeStyle & {
   step: number;
 };
 
-const personVariants: Variants = {
-  enter: ({ reduced }: PartStyle) =>
-    reduced
-      ? { opacity: 0 }
-      : { y: -MOTION.shift, scale: MOTION.personScale, opacity: 0 },
+/**
+ * One person in the pair. Both people in the first pair grow into place at the
+ * same time, as the first person does (see FIRST_ARRIVAL): this reverses how
+ * they leave. Each person who arrives after them drops in from above,
+ * `MOTION.pair.step` after the person before them.
+ */
+export const pairPersonVariants: Variants = {
+  enter: ({ first, reduced }: PartStyle) => {
+    if (reduced) return { opacity: 0 };
+    if (first) return FIRST_ARRIVAL.enter;
+    return { y: -MOTION.shift, scale: MOTION.personScale, opacity: 0 };
+  },
   rest: ({ first, reduced, step }: PartStyle) => {
     if (reduced) {
       return {
@@ -38,10 +45,8 @@ const personVariants: Variants = {
         },
       };
     }
-    const delay = arrival(
-      MOTION.personIn.delay + step * MOTION.pair.step,
-      first,
-    );
+    if (first) return FIRST_ARRIVAL.rest;
+    const delay = MOTION.personIn.delay + step * MOTION.pair.step;
     return {
       y: 0,
       scale: 1,
@@ -67,8 +72,11 @@ const personVariants: Variants = {
   },
 };
 
-/** Drawn from the first person to the second, and taken back the same way. */
-const connectionVariants: Variants = {
+/**
+ * Drawn from the first person to the second, and taken back the same way. In
+ * the first pair it is drawn once both people have grown into place.
+ */
+export const connectionVariants: Variants = {
   enter: ({ reduced }: ChangeStyle) =>
     reduced ? { opacity: 0 } : { scaleX: 0 },
   rest: ({ first, reduced }: ChangeStyle) => {
@@ -85,7 +93,7 @@ const connectionVariants: Variants = {
     const { delay, ...transition } = MOTION.pair.connect;
     return {
       scaleX: 1,
-      transition: { delay: arrival(delay, first), ...transition },
+      transition: { delay: first ? FIRST_ARRIVAL.end : delay, ...transition },
     };
   },
   leave: ({ reduced }: ChangeStyle) =>
@@ -134,7 +142,7 @@ export default function JoinedPair({ from, to, connection }: JoinedPairProps) {
         // Above the connection, which reaches under their edge.
         className="relative z-1"
         custom={{ ...change, step: Math.max(0, arriving.indexOf(id)) }}
-        variants={personVariants}
+        variants={pairPersonVariants}
         initial="enter"
         animate="rest"
         exit="leave"

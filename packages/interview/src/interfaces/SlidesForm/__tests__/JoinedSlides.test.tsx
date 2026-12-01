@@ -45,48 +45,69 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
 });
 
-const renderSlides = () =>
-  render(
+const people = ['Alex', 'Sam'];
+
+function Slides({ index }: { index: number }) {
+  return (
     <MotionConfig reducedMotion="never">
       <JoinedSlides
-        index={0}
-        direction={null}
+        index={index}
+        direction={index === 0 ? null : 'forwards'}
         placement="start"
         header="person"
-        renderHeader={() => <span>Alex</span>}
+        renderHeader={(at) => <span>{people[at]}</span>}
         renderAnswers={() => null}
         onSettled={() => undefined}
       />
-    </MotionConfig>,
+    </MotionConfig>
   );
+}
 
-/** The element that moves the person in the header as they arrive. */
-const arriving = () => {
+/** The element that moves a person in the header as they arrive. */
+const arriving = (name: string) => {
   const mover = screen
-    .getByText('Alex')
+    .getByText(name)
     .closest<HTMLElement>('[data-slide-header] > div');
-  if (!mover) throw new Error('Alex has no element that moves them.');
+  if (!mover) throw new Error(`${name} has no element that moves them.`);
   return mover;
 };
 
 describe('JoinedSlides', () => {
-  it('brings the first person in across the top edge of the form, when the stage is taller than it is wide', async () => {
-    await withAnimationsEnabled(async () => {
-      measureAs(700, 1200);
-      renderSlides();
+  it.each([
+    ['taller than it is wide', 700, 1200],
+    ['wider than it is tall', 1200, 700],
+  ])(
+    'grows the first person into place where they will stay, when the stage is %s',
+    async (_, width, height) => {
+      await withAnimationsEnabled(async () => {
+        measureAs(width, height);
+        render(<Slides index={0} />);
 
-      expect(arriving().style.opacity).toBe('0');
-      expect(arriving().style.transform).toBe('translateX(56px) scale(0.7)');
-    });
-  });
+        expect(arriving('Alex').style.opacity).toBe('0');
+        expect(arriving('Alex').style.transform).toBe('scale(0.6)');
+      });
+    },
+  );
 
-  it('brings the first person in down the start edge of the form, when the stage is wider than it is tall', async () => {
-    await withAnimationsEnabled(async () => {
-      measureAs(1200, 700);
-      renderSlides();
+  // Above the form the next person arrives across its top edge; beside it,
+  // down its start edge.
+  it.each([
+    ['taller than it is wide', 700, 1200, 'translateX'],
+    ['wider than it is tall', 1200, 700, 'translateY'],
+  ])(
+    'brings the next person in along the edge they join, when the stage is %s',
+    async (_, width, height, along) => {
+      await withAnimationsEnabled(async () => {
+        measureAs(width, height);
+        const { rerender } = render(<Slides index={0} />);
 
-      expect(arriving().style.opacity).toBe('0');
-      expect(arriving().style.transform).toBe('translateY(56px) scale(0.7)');
-    });
-  });
+        rerender(<Slides index={1} />);
+
+        expect(arriving('Sam').style.opacity).toBe('0');
+        expect(arriving('Sam').style.transform).toBe(
+          `${along}(56px) scale(0.7)`,
+        );
+      });
+    },
+  );
 });

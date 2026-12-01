@@ -14,7 +14,10 @@ import type { Direction } from '../../types';
  * has taken hold of them. The card is never joined to two people at once.
  */
 export const MOTION = {
-  /** How far a person arriving travels along the edge they join, in px. */
+  /**
+   * How far a person arriving after the first travels along the edge they
+   * join, in px.
+   */
   shift: 56,
   /**
    * How far answers travel as they come and go, in px: moving on, they rise
@@ -35,13 +38,14 @@ export const MOTION = {
    * their answers are laid out, hidden, until just before they appear.
    */
   resize: { duration: 0.4, ease: [0.65, 0, 0.35, 1] },
-  /** A person arriving starts at this size. */
+  /** A person arriving after the first starts at this size. */
   personScale: 0.7,
   /**
    * A person leaving shrinks to `scale` where they are as they fade, as a
-   * node leaving a node list does.
+   * node leaving a node list does. The ease is Motion's `easeOut`, which is
+   * what Motion uses for a transition that sets a duration but no ease.
    */
-  personOut: { scale: 0.6, delay: 0.2, duration: 0.2 },
+  personOut: { scale: 0.6, delay: 0.2, duration: 0.2, ease: [0, 0, 0.58, 1] },
   personIn: {
     delay: 0.34,
     stiffness: 320,
@@ -65,6 +69,8 @@ export const MOTION = {
    * in place the connection is drawn from the first to the second. The join
    * rises to meet the pair as the second lands, slower and heavier than for
    * one person, and starting late enough not to show before they are there.
+   * The first pair does not drop in: both people grow into place together,
+   * as the first person does (see FIRST_ARRIVAL).
    */
   pair: {
     connectionOut: { duration: 0.16, ease: [0.4, 0, 1, 1] },
@@ -75,7 +81,10 @@ export const MOTION = {
   /**
    * The first person arrives on the same timeline, with nothing to clear
    * first: everything from the person arriving on is brought forward by this
-   * much, so the person starts to move 100 ms after the card appears.
+   * much, so the person starts to appear 100 ms after the card appears. They
+   * do not travel along the edge: they grow into place where they will stay,
+   * and the join takes hold of them only once they have arrived (see
+   * FIRST_ARRIVAL).
    */
   intro: { lead: 0.24 },
 } as const;
@@ -109,6 +118,35 @@ export type HeaderKind = 'person' | 'pair';
 /** When part of a person's arrival starts, in seconds. */
 export const arrival = (delay: number, first: boolean) =>
   first ? delay - MOTION.intro.lead : delay;
+
+type Bezier = readonly [number, number, number, number];
+
+/** A cubic Bézier ease, run backwards in time. */
+const backwards = ([x1, y1, x2, y2]: Bezier): Bezier => [
+  1 - x2,
+  1 - y2,
+  1 - x1,
+  1 - y1,
+];
+
+const firstIn = {
+  delay: arrival(MOTION.personIn.delay, true),
+  duration: MOTION.personOut.duration,
+  ease: backwards(MOTION.personOut.ease),
+};
+
+/**
+ * The first person, or the first pair, appears where they will stay as the
+ * stage opens. They grow and fade in exactly as a person leaving shrinks and
+ * fades out (`personOut`), run backwards in time, starting when the intro's
+ * timeline brings the person in.
+ */
+export const FIRST_ARRIVAL = {
+  enter: { scale: MOTION.personOut.scale, opacity: 0 },
+  rest: { scale: 1, opacity: 1, transition: firstIn },
+  /** When the first person has arrived, in seconds from when the card appears. */
+  end: firstIn.delay + firstIn.duration,
+} as const;
 
 /**
  * Whether motion is skipped outright (by automated hosts) or reduced to
@@ -151,44 +189,48 @@ const offset = (axis: ChangeStyle['axis'], by: number) =>
   axis === 'x' ? { x: by } : { y: by };
 
 /**
- * One person, arriving along the edge they join from the direction of the
- * Next button, and shrinking away where they are as they leave.
+ * One person. The first person grows into place where they will stay (see
+ * FIRST_ARRIVAL). Each person after them arrives along the edge they join,
+ * from the direction of the Next button. Everyone shrinks away where they
+ * are as they leave.
  */
 export const personVariants: Variants = {
-  enter: ({ along, axis, reduced }: ChangeStyle) =>
-    reduced
-      ? { opacity: 0 }
-      : {
-          ...offset(axis, MOTION.shift * along),
-          scale: MOTION.personScale,
-          opacity: 0,
+  enter: ({ first, along, axis, reduced }: ChangeStyle) => {
+    if (reduced) return { opacity: 0 };
+    if (first) return FIRST_ARRIVAL.enter;
+    return {
+      ...offset(axis, MOTION.shift * along),
+      scale: MOTION.personScale,
+      opacity: 0,
+    };
+  },
+  rest: ({ first, reduced }: ChangeStyle) => {
+    if (reduced) {
+      return {
+        opacity: 1,
+        transition: {
+          delay: first ? 0 : REDUCED.out,
+          duration: REDUCED.in,
+          ease: 'linear',
         },
-  rest: ({ first, reduced }: ChangeStyle) =>
-    reduced
-      ? {
-          opacity: 1,
-          transition: {
-            delay: first ? 0 : REDUCED.out,
-            duration: REDUCED.in,
-            ease: 'linear',
-          },
-        }
-      : {
-          x: 0,
-          y: 0,
-          scale: 1,
-          opacity: 1,
-          transition: {
-            delay: arrival(MOTION.personIn.delay, first),
-            type: 'spring',
-            stiffness: MOTION.personIn.stiffness,
-            damping: MOTION.personIn.damping,
-            opacity: {
-              delay: arrival(MOTION.personIn.delay, first),
-              ...MOTION.personIn.fade,
-            },
-          },
-        },
+      };
+    }
+    if (first) return FIRST_ARRIVAL.rest;
+    const { delay, stiffness, damping, fade } = MOTION.personIn;
+    return {
+      x: 0,
+      y: 0,
+      scale: 1,
+      opacity: 1,
+      transition: {
+        delay,
+        type: 'spring',
+        stiffness,
+        damping,
+        opacity: { delay, ...fade },
+      },
+    };
+  },
   leave: ({ reduced, movesOut }: ChangeStyle) => {
     // Nothing to animate here: the layout animation moves them away, and
     // they are removed at once.

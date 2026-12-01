@@ -174,10 +174,11 @@ type JoinedSlidesProps = {
  *
  * Beside the form, the header sits in the middle of the form's height (of
  * the stage's, while the form is too tall to fit); above it, in the middle
- * of its width. The header stays in view as the form scrolls. The next
- * person arrives along the edge they join, from the direction of the Next
- * button, as the last one shrinks away where they were; a pair changes part
- * by part instead (see JoinedPair). Below, "person" stands for the header,
+ * of its width. The header stays in view as the form scrolls. The first
+ * person grows into place where they will stay. Each person after them
+ * arrives along the edge they join, from the direction of the Next button,
+ * as the last one shrinks away where they were; a pair changes part by part
+ * instead (see JoinedPair). Below, "person" stands for the header,
  * whether it shows one person or two.
  */
 export default function JoinedSlides({
@@ -218,7 +219,7 @@ export default function JoinedSlides({
   }, [onSettled]);
 
   // Joined to a person, or let go between people. The first person is
-  // joined as they arrive.
+  // joined once they have arrived.
   const join = useJoinGrip(index, { header, skip, reduced, measured });
 
   useEffect(() => {

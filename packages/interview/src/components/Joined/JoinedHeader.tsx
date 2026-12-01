@@ -215,11 +215,11 @@ export type JoinGrip = {
 };
 
 /**
- * How firmly the join holds the header. It takes hold of the first person as
- * they arrive. Each time `who` changes it lets go before the person leaves,
- * or as they leave if they move away, and takes hold once the next has
- * arrived. While `who` is undefined there is nobody to hold, and the join
- * lets go. With reduced or skipped motion it stays where it is.
+ * How firmly the join holds the header. It takes hold of the first person
+ * once they have arrived. Each time `who` changes it lets go before the
+ * person leaves, or as they leave if they move away, and takes hold once the
+ * next has arrived. While `who` is undefined there is nobody to hold, and the
+ * join lets go. With reduced or skipped motion it stays where it is.
  */
 export function useJoinGrip(
   who: string | number | undefined,

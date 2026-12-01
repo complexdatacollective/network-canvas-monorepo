@@ -966,7 +966,7 @@ describe('OneToManyDyadCensus focal people coming and going', () => {
     ['taller than it is wide', 700, 1200],
     ['wider than it is tall', 1200, 700],
   ])(
-    'brings the first focal person in across the top edge of the card, when the stage is %s',
+    'grows the first focal person into place where they will stay, when the stage is %s',
     async (_, width, height) => {
       await withAnimationsEnabled(async () => {
         measureAs(width, height);
@@ -974,9 +974,7 @@ describe('OneToManyDyadCensus focal people coming and going', () => {
         await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
 
         expect(headerPerson('Alice').style.opacity).toBe('0');
-        expect(headerPerson('Alice').style.transform).toBe(
-          'translateX(56px) scale(0.7)',
-        );
+        expect(headerPerson('Alice').style.transform).toBe('scale(0.6)');
       });
     },
   );
