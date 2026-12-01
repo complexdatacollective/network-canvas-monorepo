@@ -153,9 +153,10 @@ export const Spectating: Story = {
  * editor that reloaded the stage from the protocol on every revision would
  * pass the first half and silently discard an afternoon's work.
  *
- * The revision renames the attribute as well. The field block shows the new
- * name in its corner, and what proves the rename was not echoed back into
- * this researcher's edit is the save at the end.
+ * The revision renames the attribute as well. The field's tab, which shows
+ * while the field is selected or under the pointer, shows the new name, and
+ * what proves the rename was not echoed back into this researcher's edit is
+ * the save at the end.
  *
  * The revision is a codebook one rather than a change to this stage, because a
  * collaborator cannot revise a stage this editor holds the lock on: that is
@@ -195,12 +196,32 @@ export const ACollaboratorRevisesTheCodebook: Story = {
       name: 'Stage name',
     });
     const form = await canvas.findByRole('textbox', { name: 'Form content' });
+
+    // A field's attribute is named in the field's tab, which shows only while
+    // the field is under the pointer or selected. Selected here the way the
+    // keyboard does it: Escape from the field's question.
+    const fieldTab = async () => {
+      const question = form.querySelector<HTMLElement>(
+        '[data-field-id] [data-field-label]',
+      );
+      if (question === null) throw new Error('The form has no field.');
+      await userEvent.click(question);
+      await userEvent.keyboard('{Escape}');
+      return waitFor(() => {
+        const tab = form.querySelector<HTMLElement>(
+          '[data-field-id] [data-block-tab]',
+        );
+        if (tab === null) throw new Error('The field shows no tab.');
+        return tab;
+      });
+    };
+
     await waitFor(async () => {
-      await expect(form).toHaveTextContent('ego_name');
       await expect(
         form.querySelector('[data-field-control] input'),
       ).not.toBeNull();
     });
+    await expect(await fieldTab()).toHaveTextContent('ego_name');
 
     // The researcher's draft: typed, not saved. Nothing has been committed, so
     // the only place this value exists is the open edit.
@@ -213,13 +234,14 @@ export const ACollaboratorRevisesTheCodebook: Story = {
       }),
     );
 
-    // Their change, on screen, without this editor having asked for it.
+    // Their change, on screen, without this editor having asked for it: the
+    // new control at once, and the new name in the field's tab.
     await waitFor(async () => {
-      await expect(form).toHaveTextContent('given_name');
       await expect(
         form.querySelector('[data-field-control] textarea'),
       ).not.toBeNull();
     });
+    await expect(await fieldTab()).toHaveTextContent('given_name');
 
     // And the draft is still the researcher's. Read after the revision landed
     // rather than before, which is the whole point: a re-read of the stage
