@@ -338,6 +338,7 @@ export {
   codebookTextOf,
   createDynamicAttributeId,
   DEFAULT_LABEL,
+  definitionKeysIn,
   type DynamicAttributeOwner,
   dynamicAttributeMayShow,
   dynamicAttributesShownBy,
@@ -350,6 +351,7 @@ export {
 // Functions: calculations that Network Canvas provides, each use stored by
 // id beside its owner's conditions.
 export {
+  attributesReadByFunction,
   createFunctionId,
   findAttributeCandidates,
   FUNCTION_KINDS,
@@ -359,14 +361,12 @@ export {
   type FunctionNodeRole,
   FunctionNodeRoleSchema,
   type Functions,
+  functionReadsDynamicAttribute,
   FunctionsSchema,
   type FunctionUse,
   FunctionUseSchema,
 } from './schemas/9/functions.ts';
-export {
-  encryptedAttributeReadBy,
-  functionReadsDynamicAttribute,
-} from './schemas/9/function-validation.ts';
+export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
 // The default Label: Network Canvas's wording for a node's Label, which
 // every node type starts with; and the one lookup of a node type's Label.
 export {

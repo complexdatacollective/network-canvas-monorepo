@@ -2,7 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -749,6 +751,115 @@ describe('the attributes a passphrase protects', () => {
       expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
         false,
       );
+    });
+
+    /**
+     * The logic of a stage's text chooses by the rules of its conditions,
+     * which read interview answers too. A rule that compares a function
+     * compares the attribute that the function reads, directly or through
+     * other functions, and each attribute that Find attribute looks at.
+     */
+    describe('in a stage’s conditions', () => {
+      const CONDITION = testId('condition');
+      const FUNCTION = testId('function');
+      const INNER = testId('inner-function');
+      const nameValue = dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: NAME,
+      });
+      const comparingFunction = {
+        [CONDITION]: {
+          rules: [
+            {
+              id: testId('rule'),
+              type: 'function',
+              options: { function: FUNCTION, operator: 'EXACTLY', value: 'A' },
+            },
+          ],
+        },
+      };
+      const refusal =
+        '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.';
+
+      const tickName = async (stageFields: SectionDoc) => {
+        const harness = renderStageEditor({
+          stageId: fixtureStageId('anonymisation-1'),
+          registry: anonymisationStageEditor,
+          adapter: withStageFields({
+            [fixtureStageId('name-generator-1')]: stageFields,
+          }),
+        });
+        await switchOnType(harness, 'person');
+        await harness.user.click(attributeCheckbox('person', 'name'));
+        return harness;
+      };
+
+      it('counts a rule that compares its answers', async () => {
+        await tickName({
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              rules: [personRule(testId('rule'), NAME)],
+            },
+          },
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('counts a rule on a function of a function of its answers', async () => {
+        await tickName({
+          functions: {
+            [FUNCTION]: {
+              function: 'initials',
+              value: dynamicValueNameFor({ kind: 'function', id: INNER }),
+            },
+            [INNER]: { function: 'firstLetters', count: 2, value: nameValue },
+          },
+          conditions: comparingFunction,
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('counts a rule on Find attribute when it looks at the attribute', async () => {
+        await tickName({
+          functions: {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: 'name',
+            },
+          },
+          conditions: comparingFunction,
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('encrypts it when the rule on a function only asks whether there is a result', async () => {
+        const harness = await tickName({
+          functions: {
+            [FUNCTION]: { function: 'initials', value: nameValue },
+          },
+          conditions: {
+            [CONDITION]: {
+              rules: [
+                {
+                  id: testId('rule'),
+                  type: 'function',
+                  options: { function: FUNCTION, operator: 'EXISTS' },
+                },
+              ],
+            },
+          },
+        });
+        await waitFor(() =>
+          expect(editorVariable(harness, NAME).encrypted).toBe(true),
+        );
+        expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+      });
     });
 
     /**

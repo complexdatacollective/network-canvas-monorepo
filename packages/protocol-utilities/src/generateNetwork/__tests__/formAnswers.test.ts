@@ -644,3 +644,160 @@ describe('generateNetwork gives a form’s logic what the interview always knows
     }
   });
 });
+
+describe('generateNetwork gives a form’s logic the stage’s functions and the network', () => {
+  // The interview gives a form's logic the stage's functions, the network's
+  // nodes in order, and the Node number that a person being added will have
+  // (`stageLogicSources`), so a rule on a function reads as it does there.
+  const FUNCTION = testId('function');
+  const RESULT = testId('condition/result');
+  const whenResult = (content: ContentNodes): ContentNodes[number] => ({
+    kind: 'logic',
+    logic: {
+      kind: 'conditions',
+      versions: [{ conditionId: RESULT, when: 'met', content }],
+      otherwise: [],
+    },
+  });
+  const comparing = (
+    use: Record<string, unknown>,
+    operator: string,
+    value?: number,
+  ) => ({
+    functions: { [FUNCTION]: use },
+    conditions: {
+      [RESULT]: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule/result'),
+            options: {
+              function: FUNCTION,
+              operator,
+              ...(value === undefined ? {} : { value }),
+            },
+          },
+        ],
+      },
+    },
+  });
+  const withLogic = (stage: Stage, logic: Record<string, unknown>): Stage =>
+    ({
+      ...stage,
+      ...logic,
+      conditions: {
+        ...(stage as { conditions?: Record<string, unknown> }).conditions,
+        ...(logic.conditions as Record<string, unknown>),
+      },
+    }) as unknown as Stage;
+
+  it('reads a function of an answer on an Ego Form', () => {
+    const stage = withLogic(
+      egoForm(
+        [field(PARTNER_NAME), whenResult([field(AGE)])],
+        [PARTNER_NAME, AGE],
+      ),
+      comparing(
+        {
+          function: 'initials',
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'ego',
+            variableId: PARTNER_NAME,
+          }),
+        },
+        'EXISTS',
+      ),
+    );
+
+    for (const seed of SEEDS) {
+      const attributes = egoAttributesOf(run([stage], seed));
+      expect(attributes[PARTNER_NAME]).toBeTypeOf('string');
+      expect(attributes[AGE]).toBeTypeOf('number');
+    }
+  });
+
+  it('reads the Node number of each person as they are added on a name generator form', () => {
+    const stage = withLogic(
+      nameGenerator(
+        [field(NAME), whenResult([field(HOW_OFTEN)])],
+        [NAME, HOW_OFTEN],
+      ),
+      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+    );
+
+    for (const seed of SEEDS.slice(0, 10)) {
+      const { nodes } = run([stage], seed);
+      expect(nodes).toHaveLength(6);
+      nodes.forEach((node, index) => {
+        const attributes = node[entityAttributesProperty];
+        if (index + 1 > 3) {
+          expect(attributes[HOW_OFTEN]).toBeTypeOf('number');
+        } else {
+          expect(attributes).not.toHaveProperty(HOW_OFTEN);
+        }
+      });
+    }
+  });
+
+  it('reads the Node number of each stored person on an alter form', () => {
+    const stage = withLogic(
+      alterForm(en(printContentDocument([whenResult([field(HOW_OFTEN)])])), [
+        HOW_OFTEN,
+      ]),
+      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+    );
+
+    for (const seed of SEEDS.slice(0, 10)) {
+      const { nodes } = run([nameGenerator(), stage], seed);
+      expect(nodes).toHaveLength(6);
+      nodes.forEach((node, index) => {
+        const attributes = node[entityAttributesProperty];
+        if (index + 1 > 3) {
+          expect(attributes[HOW_OFTEN]).toBeTypeOf('number');
+        } else {
+          expect(attributes).not.toHaveProperty(HOW_OFTEN);
+        }
+      });
+    }
+  });
+
+  it('reads the number of people in the network on an alter form', () => {
+    const stage = withLogic(
+      alterForm(en(printContentDocument([whenResult([field(HOW_OFTEN)])])), [
+        HOW_OFTEN,
+      ]),
+      comparing(
+        { function: 'numberOfNodes', nodeType: PERSON },
+        'GREATER_THAN',
+        5,
+      ),
+    );
+
+    for (const seed of SEEDS.slice(0, 10)) {
+      const { nodes } = run([nameGenerator(), stage], seed);
+      expect(nodes).toHaveLength(6);
+      for (const node of nodes) {
+        expect(node[entityAttributesProperty][HOW_OFTEN]).toBeTypeOf('number');
+      }
+    }
+  });
+
+  it('reads Find attribute of the people an edge joins on an alter edge form', () => {
+    const stage = withLogic(
+      alterEdgeForm([whenResult([field(WORKPLACE)])], [WORKPLACE]),
+      comparing(
+        { function: 'findAttribute', about: 'edgeFrom', search: 'name' },
+        'EXISTS',
+      ),
+    );
+
+    const edges = SEEDS.slice(0, 10).flatMap(
+      (seed) => run([nameGenerator(), dyadCensus, stage], seed).edges,
+    );
+    expect(edges.length).toBeGreaterThan(0);
+    for (const edge of edges) {
+      expect(edge[entityAttributesProperty][WORKPLACE]).toBeTypeOf('string');
+    }
+  });
+});

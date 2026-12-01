@@ -12,7 +12,13 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { type Stage, VariableTypes } from '@codaco/protocol-validation';
+import {
+  attributesReadByFunction,
+  type DynamicValueRole,
+  type Stage,
+  type Variable,
+  VariableTypes,
+} from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
@@ -55,11 +61,12 @@ const INTERVIEW_NETWORK = 'existing';
 
 /**
  * The rules in one stage that read interview answers: its own filter, each
- * filter of a narrative's presets, its skip logic, and any side panel over
- * the interview's own network. These are the
- * rule sets the protocol schema refuses a comparison on an encrypted attribute
- * in — rules are checked without the participant's passphrase. A panel over an
- * imported file reads the researcher's own rows, which are never encrypted.
+ * filter of a narrative's presets, its skip logic, any side panel over the
+ * interview's own network, and the rules of its conditions, which its text's
+ * logic chooses by. These are the rule sets the protocol schema refuses a
+ * comparison on an encrypted attribute in — rules are checked without the
+ * participant's passphrase. A panel over an imported file reads the
+ * researcher's own rows, which are never encrypted.
  */
 const rulesReadingInterview = (stage: Readonly<Stage>) => [
   ...('filter' in stage ? (stage.filter?.rules ?? []) : []),
@@ -70,27 +77,70 @@ const rulesReadingInterview = (stage: Readonly<Stage>) => [
   ...('panels' in stage ? (stage.panels ?? []) : []).flatMap((panel) =>
     panel.dataSource === INTERVIEW_NETWORK ? (panel.filter?.rules ?? []) : [],
   ),
+  ...Object.values(stage.conditions ?? {}).flatMap(
+    (condition) => condition.rules,
+  ),
 ];
 
+type Variables = Readonly<Record<string, Variable>>;
+
 /**
- * How many rules each stage holds that compare one node attribute's answers.
- * A rule that only checks whether it is answered still works once it is
+ * The variables of the node type `typeId` that a node of `role` on `stage`
+ * may have, for a function that the stage's rules compare: the stage
+ * subject's node roles are nodes of its type, and the two ends of an edge
+ * are nodes of any type, as the schema reads them.
+ */
+const typeVariablesFor =
+  (stage: Readonly<Stage>, typeId: string, variables: Variables) =>
+  (role: DynamicValueRole): readonly Variables[] => {
+    if (role === 'ego' || role === 'edge') return [];
+    if (role === 'edgeFrom' || role === 'edgeTo') return [variables];
+    const subject = 'subject' in stage ? stage.subject : undefined;
+    return subject?.entity === 'node' && subject.type === typeId
+      ? [variables]
+      : [];
+  };
+
+/**
+ * How many rules each stage holds that compare one node attribute's answers:
+ * a rule on the attribute, or a rule on a function whose result may come
+ * from it, directly or through other functions (`attributesReadByFunction`).
+ * A rule that only checks whether there is an answer still works once it is
  * encrypted, so it does not count.
  */
 const stagesWithComparisonsOn = (
   stages: readonly Readonly<Stage>[],
   typeId: string,
   variableId: string,
+  variables: Variables,
 ): readonly Readonly<{ stage: Readonly<Stage>; ruleCount: number }>[] =>
   stages.flatMap((stage) => {
-    const ruleCount = rulesReadingInterview(stage).filter(
-      (rule) =>
+    const functions = stage.functions ?? {};
+    const variablesFor = typeVariablesFor(stage, typeId, variables);
+    const ruleCount = rulesReadingInterview(stage).filter((rule) => {
+      if (
+        !('operator' in rule.options) ||
+        isPresenceOperator(rule.options.operator)
+      ) {
+        return false;
+      }
+      if (rule.type === 'function') {
+        return attributesReadByFunction(
+          rule.options.function,
+          functions,
+          variablesFor,
+        ).some(
+          (read) =>
+            read.variableId === variableId && read.variable !== undefined,
+        );
+      }
+      return (
         rule.type === 'node' &&
         rule.options.type === typeId &&
         'attribute' in rule.options &&
-        rule.options.attribute === variableId &&
-        !isPresenceOperator(rule.options.operator),
-    ).length;
+        rule.options.attribute === variableId
+      );
+    }).length;
     return ruleCount === 0 ? [] : [{ stage, ruleCount }];
   });
 
@@ -490,6 +540,7 @@ export default function EncryptedAttributesSection() {
           protocolContext.orderedStages,
           view.typeId,
           value,
+          protocolContext.codebook.node?.[view.typeId]?.variables ?? {},
         );
         if (using.length > 0) {
           setFailure({

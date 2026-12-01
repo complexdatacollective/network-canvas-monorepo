@@ -1,12 +1,13 @@
 import {
   buildConnectivityIndex,
   type ConnectivityIndex,
+  createNetworkIndex,
+  type NetworkIndex,
+  type StageLogicSources,
+  stageLogicSources,
+  withLogicEntities,
 } from '@codaco/network-query';
-import type {
-  DynamicValueRole,
-  Stage,
-  Variable,
-} from '@codaco/protocol-validation';
+import type { Stage } from '@codaco/protocol-validation';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -68,22 +69,27 @@ export function handleNameGenerators(
       : (
           attributes: Record<string, VariableValue>,
           fixed: Readonly<Record<string, VariableValue>>,
+          earlier: readonly NcNode[],
         ) => {
+          // The network as the interview has it while the node is added: with
+          // the nodes added before it, on this stage too, and not the node.
+          const network = networkOf([...draft.nodes, ...earlier]);
           const unanswered = new Set([
             ...reading.unasked,
             ...hiddenFormVariables(reading, attributes, {
-              ...formSubjectsBase(draft, stage),
+              ...withLogicEntities(
+                formSourcesOf(ctx, draft, stage, network),
+                {
+                  attributes: { node: attributes },
+                  // A node not saved yet has no edges, and the next Node
+                  // number of its type.
+                  ...(nodeType !== undefined && {
+                    nodeNumbers: { node: network.countOf(nodeType) + 1 },
+                  }),
+                },
+                ctx.codebook,
+              ),
               answers: 'node',
-              attributes: { ego: draft.egoAttributes, node: attributes },
-              variablesFor: variablesOf(ctx, {
-                node:
-                  nodeType === undefined
-                    ? undefined
-                    : ctx.codebook.node?.[nodeType]?.variables,
-              }),
-              // A node not saved yet has no edges.
-              entityIds: {},
-              ...(nodeType === undefined ? {} : { nodeType }),
             }),
           ]);
           for (const variable of unanswered) {
@@ -531,11 +537,8 @@ export function handleEgoForm(
     }),
   );
   clearHiddenAnswers(draft.egoAttributes, reading, {
-    ...formSubjectsBase(draft, stage),
+    ...formSourcesOf(ctx, draft, stage),
     answers: 'ego',
-    attributes: { ego: draft.egoAttributes },
-    variablesFor: variablesOf(ctx, {}),
-    entityIds: {},
   });
 }
 
@@ -556,39 +559,44 @@ const connectivityOf = (draft: NetworkDraft): ConnectivityIndex => {
   };
 };
 
-/** What every form's logic can read: the stage's conditions and the network. */
-const formSubjectsBase = (
-  draft: NetworkDraft,
-  stage: Stage,
-): Pick<FormSubjects, 'conditions' | 'connectivity'> => ({
-  conditions: stage.conditions,
-  connectivity: connectivityOf(draft),
-});
-
-type RoleVariables = Readonly<
-  Partial<Record<DynamicValueRole, Readonly<Record<string, Variable>>>>
->;
+/**
+ * The network's nodes in order, for Node number and Number of nodes. The
+ * index is built only when a function first reads it, from `nodes` as they
+ * are when this is called.
+ */
+const networkOf = (nodes: readonly NcNode[]): NetworkIndex => {
+  const listed = [...nodes];
+  let index: NetworkIndex | undefined;
+  const built = () => (index ??= createNetworkIndex(listed));
+  return {
+    positionOf: (nodeId) => built().positionOf(nodeId),
+    countOf: (type) => built().countOf(type),
+    orderSignature: (type) => built().orderSignature(type),
+  };
+};
 
 /**
- * The codebook variables of each entity that a form describes, by role, with
- * the participant's.
+ * What a form's logic on `stage` reads before the form's entity is on
+ * screen, as the interview gives it (`stageLogicSources`): the stage's
+ * conditions and functions, the participant's attributes, the codebook's
+ * variables, the interview's language, and the network (`network`, else the
+ * network as it is now). Synthetic data knows no protocol name or interview
+ * id; logic reads today's date and the form's labels as `formShownFields`
+ * gives them.
  */
-const variablesOf = (
+const formSourcesOf = (
   ctx: GenerationContext,
-  byRole: Readonly<
-    Partial<
-      Record<DynamicValueRole, Readonly<Record<string, Variable>> | undefined>
-    >
-  >,
-): NonNullable<FormSubjects['variablesFor']> => {
-  const variables: RoleVariables = {
-    ...(ctx.codebook.ego?.variables === undefined
-      ? {}
-      : { ego: ctx.codebook.ego.variables }),
-    ...byRole,
-  };
-  return (role) => variables[role];
-};
+  draft: NetworkDraft,
+  stage: Stage,
+  network: NetworkIndex = networkOf(draft.nodes),
+): StageLogicSources =>
+  stageLogicSources(stage, {
+    codebook: ctx.codebook,
+    egoAttributes: draft.egoAttributes,
+    intrinsics: { interviewLanguage: ctx.formLanguage },
+    network,
+    connectivity: connectivityOf(draft),
+  });
 
 /**
  * Removes from `attributes` the answers to the fields that `reading` asks but
@@ -662,7 +670,7 @@ export function handleAlterForm(
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
   const formVarIds = new Set(reading.fieldVariables.values());
-  const base = formSubjectsBase(draft, stage);
+  const base = formSourcesOf(ctx, draft, stage);
 
   for (let nodeIndex = 0; nodeIndex < subjectNodes.length; nodeIndex++) {
     const node = subjectNodes[nodeIndex]!;
@@ -681,14 +689,15 @@ export function handleAlterForm(
     );
     clearOutOfBandWrites(node, formVarIds);
     clearHiddenAnswers(attributes, reading, {
-      ...base,
+      ...withLogicEntities(
+        base,
+        {
+          attributes: { node: attributes },
+          ids: { node: node[entityPrimaryKeyProperty] },
+        },
+        ctx.codebook,
+      ),
       answers: 'node',
-      attributes: { ego: draft.egoAttributes, node: attributes },
-      variablesFor: variablesOf(ctx, {
-        node: ctx.codebook.node?.[subjectType]?.variables,
-      }),
-      entityIds: { node: node[entityPrimaryKeyProperty] },
-      nodeType: subjectType,
     });
   }
 }
@@ -708,7 +717,7 @@ export function handleAlterEdgeForm(
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
   const formVarIds = new Set(reading.fieldVariables.values());
-  const base = formSubjectsBase(draft, stage);
+  const base = formSourcesOf(ctx, draft, stage);
   const nodeById = new Map(
     draft.nodes.map((node) => [node[entityPrimaryKeyProperty], node]),
   );
@@ -728,32 +737,31 @@ export function handleAlterEdgeForm(
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
     clearHiddenAnswers(attrs, reading, {
-      ...base,
+      ...withLogicEntities(
+        base,
+        {
+          attributes: {
+            edge: attrs,
+            ...(from === undefined
+              ? {}
+              : { edgeFrom: from[entityAttributesProperty] }),
+            ...(to === undefined
+              ? {}
+              : { edgeTo: to[entityAttributesProperty] }),
+          },
+          ids: {
+            edge: edge[entityPrimaryKeyProperty],
+            edgeFrom: edge.from,
+            edgeTo: edge.to,
+          },
+          types: {
+            ...(from === undefined ? {} : { edgeFrom: from.type }),
+            ...(to === undefined ? {} : { edgeTo: to.type }),
+          },
+        },
+        ctx.codebook,
+      ),
       answers: 'edge',
-      attributes: {
-        ego: draft.egoAttributes,
-        edge: attrs,
-        ...(from === undefined
-          ? {}
-          : { edgeFrom: from[entityAttributesProperty] }),
-        ...(to === undefined ? {} : { edgeTo: to[entityAttributesProperty] }),
-      },
-      variablesFor: variablesOf(ctx, {
-        edge: ctx.codebook.edge?.[subjectType]?.variables,
-        edgeFrom:
-          from === undefined
-            ? undefined
-            : ctx.codebook.node?.[from.type]?.variables,
-        edgeTo:
-          to === undefined
-            ? undefined
-            : ctx.codebook.node?.[to.type]?.variables,
-      }),
-      entityIds: {
-        edge: edge[entityPrimaryKeyProperty],
-        edgeFrom: edge.from,
-        edgeTo: edge.to,
-      },
     });
   }
 }

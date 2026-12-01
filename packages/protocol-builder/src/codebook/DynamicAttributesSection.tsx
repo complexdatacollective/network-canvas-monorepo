@@ -8,6 +8,7 @@ import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   createDynamicAttributeId,
+  definitionKeysIn,
   dynamicAttributeValueNames,
   dynamicValueReferencesIn,
   LABEL_DEFINITION_KEY,
@@ -19,6 +20,7 @@ import {
   dynamicAttributeOf,
 } from '../fields/dynamicText/DynamicAttributeDialog.tsx';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
+import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { CodebookEntityDraft } from './editing.ts';
 import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
@@ -138,11 +140,12 @@ const valueNamesIn = (value: unknown): string[] => {
  * Where text shows the dynamic attribute `id`: the stages whose text names
  * it (by any role: its id is unique in the protocol), the entity type's
  * Label, and its other dynamic attributes, as the type is being edited.
- * The uses of functions that read it are counted with the text that shows
- * them.
+ * The uses of functions that read it, directly or through other functions,
+ * are counted with the text that shows them (`definitionKeysIn`).
  */
 const placesShowing = (
   draft: EntityDefinition,
+  self: CodebookSubject['entity'],
   stages: readonly Readonly<{ id: string; label: unknown }>[],
   id: string,
 ): Readonly<{
@@ -150,27 +153,11 @@ const placesShowing = (
   label: boolean;
   dynamicAttributes: readonly string[];
 }> => {
-  // A function's settings name the value that it reads, as text does. The
-  // ids of the uses that read it, which text names by `function_<id>`.
-  const functionReads = new Set(
-    Object.entries(recordOf(draft.functions)).flatMap(([functionId, use]) =>
-      isRecord(use) &&
-      typeof use.value === 'string' &&
-      namesDynamicAttribute([use.value], id)
-        ? [functionId]
-        : [],
-    ),
-  );
-  const shows = (definition: unknown) => {
-    const names = dynamicAttributeValueNames(definition);
-    return (
-      namesDynamicAttribute(names, id) ||
-      names.some((name) => {
-        const parsed = parseDynamicValueName(name);
-        return parsed?.kind === 'function' && functionReads.has(parsed.id);
-      })
+  const owner = { self, functions: draft.functions };
+  const shows = (definition: unknown) =>
+    definitionKeysIn(dynamicAttributeValueNames(definition), owner).includes(
+      id,
     );
-  };
   return {
     stages: stages.filter((stage) =>
       namesDynamicAttribute(valueNamesIn(stage), id),
@@ -223,7 +210,7 @@ export default function DynamicAttributesSection({
   const typeName = typeof draft.name === 'string' ? draft.name : '';
 
   const remove = (id: string, name: string) => {
-    const places = placesShowing(draft, orderedStages, id);
+    const places = placesShowing(draft, subject.entity, orderedStages, id);
     const named = [
       ...places.stages.map((stage) =>
         intl.formatMessage(messages.inStage, {

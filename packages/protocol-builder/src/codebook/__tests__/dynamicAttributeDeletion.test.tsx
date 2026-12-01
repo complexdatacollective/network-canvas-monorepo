@@ -35,6 +35,11 @@ const TITLE = testId('dynamic attribute/title');
 const SPARE = testId('dynamic attribute/spare');
 const GREETING = testId('dynamic attribute/greeting');
 const FIRST_LETTERS = testId('function/first letters');
+/** Shown by Monogram, through Initials of First letters of it. */
+const SURNAME = testId('dynamic attribute/surname');
+const MONOGRAM = testId('dynamic attribute/monogram');
+const SURNAME_LETTERS = testId('function/surname letters');
+const SURNAME_INITIALS = testId('function/surname initials');
 
 const nodeValue = (id: string) =>
   dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
@@ -53,6 +58,13 @@ const sections = (): Record<string, SectionDoc> => {
         [MOOD]: { name: 'Mood', text: { 'en-US': 'Calm' } },
         [TITLE]: { name: 'Title', text: { 'en-US': 'Doctor' } },
         [SPARE]: { name: 'Spare', text: { 'en-US': 'Unused' } },
+        [SURNAME]: { name: 'Surname', text: { 'en-US': 'Lovelace' } },
+        [MONOGRAM]: {
+          name: 'Monogram',
+          text: {
+            'en-US': `{${dynamicValueNameFor({ kind: 'function', id: SURNAME_INITIALS })}}`,
+          },
+        },
         [GREETING]: {
           name: 'Greeting',
           text: {
@@ -65,6 +77,15 @@ const sections = (): Record<string, SectionDoc> => {
           function: 'firstLetters',
           value: nodeValue(TITLE),
           count: 1,
+        },
+        [SURNAME_LETTERS]: {
+          function: 'firstLetters',
+          value: nodeValue(SURNAME),
+          count: 3,
+        },
+        [SURNAME_INITIALS]: {
+          function: 'initials',
+          value: dynamicValueNameFor({ kind: 'function', id: SURNAME_LETTERS }),
         },
       },
     },
@@ -131,6 +152,14 @@ describe('deleting a dynamic attribute', () => {
     await remove(user, 'Title');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '“Title” cannot be deleted, because it is shown by the dynamic attribute “Greeting”. Remove it from there first.',
+    );
+  });
+
+  it('is refused while another dynamic attribute shows it through a function of a function', async () => {
+    const user = renderSection();
+    await remove(user, 'Surname');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '“Surname” cannot be deleted, because it is shown by the dynamic attribute “Monogram”. Remove it from there first.',
     );
   });
 

@@ -288,6 +288,37 @@ export function FormDynamicValues({
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
 
+  // A node the form is adding has the next Node number of its type, as it
+  // will have once it is saved. Only the form's own node is on screen with
+  // it (`liveAttributes`), the node of a Family Pedigree person form
+  // included.
+  const newNodeNumber = useSelector((state: RootState) =>
+    entityId === undefined && formSubject?.entity === 'node'
+      ? getNetworkIndex(state).countOf(formSubject.type) + 1
+      : undefined,
+  );
+  // Each entity's type, so that its text shows its type's dynamic
+  // attributes.
+  const types = useMemo(
+    () => ({
+      ...(liveAttributes !== undefined &&
+        role !== undefined &&
+        formSubject != null &&
+        formSubject.entity !== 'ego' && { [role]: formSubject.type }),
+      ...endTypes,
+    }),
+    [liveAttributes, role, formSubject, endTypes],
+  );
+  const nodeNumbers = useMemo(
+    () =>
+      newNodeNumber === undefined ||
+      liveAttributes === undefined ||
+      formSubject?.entity !== 'node'
+        ? {}
+        : { node: newNodeNumber },
+    [newNodeNumber, liveAttributes, formSubject],
+  );
+
   // The entity as the form shows it: without the answers of the fields that
   // logic hides, which submitting clears. Logic reads the entity this way
   // (`formShownFields`), and so does everything below that is worked out
@@ -309,10 +340,13 @@ export function FormDynamicValues({
     }
     return formShownFields(
       document,
+      // The entities as the form's document is rendered with them below,
+      // but for their labels, which follow from what is shown.
       withDynamicValueEntities(parentSources, {
         attributes: { ...endAttributes, [role]: liveAttributes },
         ids,
-        types: endTypes,
+        types,
+        nodeNumbers,
         participants,
       }),
       role,
@@ -324,7 +358,8 @@ export function FormDynamicValues({
     endAttributes,
     role,
     ids,
-    endTypes,
+    types,
+    nodeNumbers,
     participants,
   ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
@@ -339,13 +374,6 @@ export function FormDynamicValues({
     }
     return decided;
   }, [shown, document, answered]);
-
-  // A node the form is adding has the next Node number of its type.
-  const newNodeNumber = useSelector((state: RootState) =>
-    entityId === undefined && formSubject?.entity === 'node'
-      ? getNetworkIndex(state).countOf(formSubject.type) + 1
-      : undefined,
-  );
 
   // The node as it will be saved, which a new one is not yet. It is labelled
   // by its type's Label only when the interface has no label of its own for
@@ -383,19 +411,6 @@ export function FormDynamicValues({
   );
   const nodeLabel = labelNode === undefined ? ruleLabel : ownLabel;
 
-  // Each entity's type, so that its text shows its type's dynamic
-  // attributes.
-  const types = useMemo(
-    () => ({
-      ...(shownAttributes !== undefined &&
-        role !== undefined &&
-        formSubject != null &&
-        formSubject.entity !== 'ego' && { [role]: formSubject.type }),
-      ...endTypes,
-    }),
-    [shownAttributes, role, formSubject, endTypes],
-  );
-
   const entities = useMemo(
     () => ({
       attributes:
@@ -404,10 +419,7 @@ export function FormDynamicValues({
           : { ...endAttributes, [role]: shownAttributes },
       ids,
       types,
-      nodeNumbers:
-        newNodeNumber === undefined || liveNode === undefined
-          ? {}
-          : { node: newNodeNumber },
+      nodeNumbers,
       labels: {
         ...(nodeLabel !== undefined && { node: nodeLabel }),
         ...(fromLabel !== undefined && { edgeFrom: fromLabel }),
@@ -421,8 +433,7 @@ export function FormDynamicValues({
       role,
       ids,
       types,
-      newNodeNumber,
-      liveNode,
+      nodeNumbers,
       nodeLabel,
       fromLabel,
       toLabel,

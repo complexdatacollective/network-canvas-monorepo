@@ -53,6 +53,13 @@ export {
   resolveSkipLogicDestinationIndex,
 } from './skipLogic.ts';
 export {
+  type LogicEntities,
+  type StageLogicSources,
+  stageLogicSources,
+  type VariablesCodebook,
+  withLogicEntities,
+} from './stageSources.ts';
+export {
   type AttributeReading,
   type ConditionSubjects,
   type DynamicValueReading,

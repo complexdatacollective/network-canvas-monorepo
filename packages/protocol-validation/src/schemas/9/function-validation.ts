@@ -21,8 +21,8 @@ import {
   stageRoleName,
 } from './dynamic-values.ts';
 import {
+  attributesReadByFunction,
   describeFunction,
-  findAttributeCandidates,
   FUNCTION_RESULT_TYPES,
   functionInputName,
   functionNamed,
@@ -239,32 +239,6 @@ const functionInputOf = (
 };
 
 /**
- * Whether the function `id` of `functions` reads a dynamic attribute or a
- * Label, directly or through the functions that it reads, at any depth. A
- * rule cannot compare such a function's result: a dynamic attribute's value
- * is words in the participant's language, and rules read only the
- * attributes and functions that it is built from.
- */
-export const functionReadsDynamicAttribute = (
-  id: string,
-  functions: Functions,
-): boolean => {
-  const visited = new Set<string>();
-  let next: string | undefined = id;
-  while (next !== undefined && !visited.has(next)) {
-    visited.add(next);
-    const input = functionInputOf(next, { functions });
-    if (input === undefined) return false;
-    const parsed = parseDynamicValueName(input);
-    if (parsed?.kind === 'dynamicAttribute' || parsed?.kind === 'label') {
-      return true;
-    }
-    next = parsed?.kind === 'function' ? parsed.id : undefined;
-  }
-  return false;
-};
-
-/**
  * The encrypted attribute that the result of the function `id` of
  * `functions` comes from, directly or through the functions that it reads,
  * at any depth, or undefined when it comes from none. `certain` is false for
@@ -284,42 +258,12 @@ export const encryptedAttributeReadBy = (
     role: DynamicValueRole,
   ) => readonly Readonly<Record<string, Variable>>[],
 ): Readonly<{ name: string; certain: boolean }> | undefined => {
-  const visited = new Set<string>();
-  let next: string | undefined = id;
-  while (next !== undefined && !visited.has(next)) {
-    visited.add(next);
-    const use = Object.hasOwn(functions, next) ? functions[next] : undefined;
-    if (use === undefined) return undefined;
-    if (use.function === 'findAttribute') {
-      for (const variables of variablesFor(use.about)) {
-        const encrypted = findAttributeCandidates(use.search, variables)
-          .map((variableId) => variables[variableId])
-          .find((variable) => variable?.encrypted === true);
-        if (encrypted !== undefined) {
-          return { name: encrypted.name, certain: false };
-        }
-      }
-      return undefined;
-    }
-    const input = functionInputName(use);
-    if (input === undefined) return undefined;
-    const parsed = parseDynamicValueName(input);
-    if (parsed?.kind === 'function') {
-      next = parsed.id;
-      continue;
-    }
-    if (parsed?.kind !== 'attribute') return undefined;
-    for (const variables of variablesFor(parsed.role)) {
-      const variable = Object.hasOwn(variables, parsed.variableId)
-        ? variables[parsed.variableId]
-        : undefined;
-      if (variable?.encrypted === true) {
-        return { name: variable.name, certain: true };
-      }
-    }
-    return undefined;
-  }
-  return undefined;
+  const read = attributesReadByFunction(id, functions, variablesFor).find(
+    ({ variable }) => variable?.encrypted === true,
+  );
+  return read?.variable === undefined
+    ? undefined
+    : { name: read.variable.name, certain: read.certain };
 };
 
 /** Why a codebook entity type cannot use `use`, or undefined when it can. */

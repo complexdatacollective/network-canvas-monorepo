@@ -575,6 +575,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     labelNode,
     storedName,
     showsName,
+    stageLogic,
   }: {
     /** The node type's own Label, and the dynamic attributes it shows. */
     ownLabel?: Pick<NodeDefinition, 'label' | 'dynamicAttributes'>;
@@ -583,6 +584,8 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     storedName?: string;
     /** The logic that shows the name's question, in place of "Aunt". */
     showsName?: (nameField: string) => string;
+    /** The stage's conditions and functions, which `showsName` may read. */
+    stageLogic?: Readonly<Record<string, unknown>>;
   } = {}) {
     const nameQuestion = fieldBlockMarkdown(NAME_FIELD);
     const form = {
@@ -615,6 +618,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
       subject: { entity: 'node', type: NODE_TYPE },
       form,
       prompts: [{ id: 'prompt', text: { en: 'Who?' } }],
+      ...stageLogic,
     } as unknown as Stage;
     const store = configureStore({
       reducer: { session, protocol, ui },
@@ -806,5 +810,56 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     renderHidingForm({ storedName: 'Ada' });
     expect(screen.queryByRole('textbox', { name: 'Their name' })).toBeNull();
     expect(question()).toHaveTextContent('How old is Node 1?');
+  });
+
+  // The interview gives a node that the form is adding the next Node number
+  // of its type, both when it works out which fields the form shows and when
+  // it shows them, so the two always agree.
+  describe('for a question shown only while the node has a Node number', () => {
+    const NUMBERED = testId('numbered');
+    const NODE_NUMBER = testId('node number');
+    const stageLogic = {
+      functions: { [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      conditions: {
+        [NUMBERED]: {
+          rules: [
+            {
+              type: 'function',
+              id: testId('numbered rule'),
+              options: {
+                function: NODE_NUMBER,
+                operator: 'GREATER_THAN',
+                value: 0,
+              },
+            },
+          ],
+        },
+      },
+    };
+    const showsName = (nameQuestion: string) =>
+      `{${dynamicValueNameFor({ kind: 'condition', conditionId: NUMBERED })}, select, true {${nameQuestion}} other {}}`;
+
+    it('shows the answer to that question as it is typed for a node being added', () => {
+      renderHidingForm({ stageLogic, showsName });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+        target: { value: 'Ada' },
+      });
+      expect(question()).toHaveTextContent('How old is AdaAda?');
+    });
+
+    it('shows that question for a node being added that the interface labels itself', () => {
+      renderHidingForm({
+        stageLogic,
+        showsName,
+        labelNode: (attributes) => {
+          const name = attributes[NAME];
+          return typeof name === 'string' ? name : 'Their relative';
+        },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+        target: { value: 'Ada' },
+      });
+      expect(question()).toHaveTextContent('How old is AdaAda?');
+    });
   });
 });

@@ -27,6 +27,7 @@ import {
   describeFunction,
   FUNCTION_RESULT_TYPES,
   functionInputName,
+  functionReadsDynamicAttribute,
   type Functions,
   type FunctionUse,
   FunctionUseSchema,
@@ -888,6 +889,13 @@ export const dynamicValueStatus = (
     // function whose result is a number reads no other value.)
     const absent =
       'about' in use && (context.absentRoles?.has(use.about) ?? false);
+    // Logic cannot choose by a Label or a dynamic attribute, nor by a
+    // function of one: the interview works out a node's Label from the
+    // answers that a form's logic shows, so the form's logic cannot read it
+    // first.
+    const readsWording =
+      context.functions !== undefined &&
+      functionReadsDynamicAttribute(parsed.id, context.functions);
     return {
       status: 'available',
       argument: {
@@ -895,6 +903,9 @@ export const dynamicValueStatus = (
         cases: [],
         numeric,
         optional: !numeric || absent,
+        ...(readsWording && {
+          unchoosable: `This wording chooses between versions by ${description}, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.`,
+        }),
       },
     };
   }

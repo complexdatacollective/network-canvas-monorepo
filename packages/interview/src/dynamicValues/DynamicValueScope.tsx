@@ -14,6 +14,8 @@ import {
   type AttributeReading,
   conditionReads,
   EMPTY_CONNECTIVITY,
+  stageLogicSources,
+  withLogicEntities,
 } from '@codaco/network-query';
 import type {
   Codebook,
@@ -22,7 +24,6 @@ import type {
   Functions,
   IntrinsicDynamicValue,
   Stage,
-  Variable,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -72,26 +73,6 @@ export const useStageShowsDynamicValues = (): boolean =>
   useContext(StageShowsValuesContext);
 
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
-
-type EntityVariables = Readonly<Record<string, Variable>> | undefined;
-
-const subjectVariables = (
-  codebook: Codebook | undefined,
-  stage: Stage,
-): Readonly<Record<'node' | 'edge', EntityVariables>> => {
-  const subject = 'subject' in stage ? stage.subject : undefined;
-  if (subject === undefined) {
-    return { node: undefined, edge: undefined };
-  }
-  const variables =
-    subject.entity === 'node'
-      ? codebook?.node?.[subject.type]?.variables
-      : codebook?.edge?.[subject.type]?.variables;
-  return {
-    node: subject.entity === 'node' ? (variables ?? {}) : undefined,
-    edge: subject.entity === 'edge' ? (variables ?? {}) : undefined,
-  };
-};
 
 /** What of an owner of definitions text can read: its conditions and functions. */
 type DefinitionOwner = Readonly<{
@@ -288,32 +269,23 @@ export function StageDynamicValues({
 
   const sources = useMemo((): DynamicValueSources | null => {
     if (stage === undefined) return null;
-    const variables = subjectVariables(codebook, stage);
     const intrinsics: Record<IntrinsicDynamicValue, unknown> = {
       now,
       protocolName,
       interviewLanguage,
       interviewId,
     };
-    const subject = 'subject' in stage ? stage.subject : undefined;
+    // What every reader of the stage's logic reads (`stageLogicSources`),
+    // with the codebook, whose entity types' dynamic attributes text shows.
     return withStoredAttributes({
-      intrinsics,
-      attributes: { ego: egoAttributes },
-      conditions: stage.conditions,
-      functions: stage.functions,
+      ...stageLogicSources(stage, {
+        codebook,
+        egoAttributes,
+        intrinsics,
+        network,
+        connectivity,
+      }),
       codebook,
-      network,
-      types: subject === undefined ? {} : { [subject.entity]: subject.type },
-      nodeType: subject?.entity === 'node' ? subject.type : undefined,
-      connectivity,
-      variablesFor: (role) => {
-        if (role === 'ego') return codebook?.ego?.variables ?? {};
-        if (role === 'edge') return variables.edge;
-        // An edge's ends are nodes of any type: what shows them gives their
-        // types (`withDynamicValueEntities`).
-        if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
-        return variables.node;
-      },
       readStoredAttribute,
     });
   }, [
@@ -384,63 +356,17 @@ export type DynamicValueEntities = Readonly<{
   participants?: RoleValues<boolean>;
 }>;
 
-/** `values` with each role in `given` replaced, and each given undefined removed. */
-const withRoles = <T,>(
-  values: Readonly<Partial<Record<DynamicValueRole, T>>>,
-  given: RoleValues<T> | undefined,
-): Readonly<Partial<Record<DynamicValueRole, T>>> => {
-  if (given === undefined) return values;
-  const merged: Partial<Record<DynamicValueRole, T>> = { ...values };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RoleValues is keyed only by DynamicValueRole, which Object.entries types as string
-  for (const [role, value] of Object.entries(given) as [
-    DynamicValueRole,
-    T | undefined,
-  ][]) {
-    if (value === undefined) delete merged[role];
-    else merged[role] = value;
-  }
-  return merged;
-};
-
 /**
  * `sources` with `entities` on screen, for text resolved outside the React
- * tree below a `DynamicValueEntity` (a dialog opened from an event). The
- * ends of an edge (`edgeFrom`, `edgeTo`) are nodes of any type, so their
- * attributes are described by the codebook's node type that `types` gives
- * each.
+ * tree below a `DynamicValueEntity` (a dialog opened from an event), and for
+ * every judgement of a form's logic, which reads what its text reads
+ * (`withLogicEntities`).
  */
 export const withDynamicValueEntities = (
   sources: DynamicValueSources,
-  {
-    attributes,
-    labels,
-    ids,
-    types,
-    nodeNumbers,
-    participants,
-  }: DynamicValueEntities,
-): DynamicValueSources => {
-  const typesOnScreen = withRoles(sources.types ?? {}, types);
-  const { codebook, variablesFor } = sources;
-  return withStoredAttributes({
-    ...sources,
-    attributes: withRoles(sources.attributes, attributes),
-    labelOverrides: withRoles(sources.labelOverrides ?? {}, labels),
-    entityIds: withRoles(sources.entityIds ?? {}, ids),
-    types: typesOnScreen,
-    nodeNumbers: withRoles(sources.nodeNumbers ?? {}, nodeNumbers),
-    participants: withRoles(sources.participants ?? {}, participants),
-    variablesFor: (role) => {
-      const known = variablesFor(role);
-      if (known !== undefined || (role !== 'edgeFrom' && role !== 'edgeTo')) {
-        return known;
-      }
-      const type = typesOnScreen[role];
-      if (type === undefined || codebook?.node === undefined) return undefined;
-      return readOwnProperty(codebook.node, type)?.variables;
-    },
-  });
-};
+  entities: DynamicValueEntities,
+): DynamicValueSources =>
+  withStoredAttributes(withLogicEntities(sources, entities, sources.codebook));
 
 /**
  * Puts entities on screen for the text inside: the node a form describes,

@@ -76,7 +76,14 @@ const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
  * (validation gives a label and today's date no answers to choose a version
  * by, and no number), so any present value reads as the real one would: a
  * select on a date or a label chooses no case (`dynamicValueCaseOf`), a
- * number block reads either as no number, and rules never read them.
+ * number block reads either as no number, and rules never read them. Nor
+ * does logic choose by a function of a label, which validation refuses as it
+ * refuses a rule on one (`functionReadsDynamicAttribute`).
+ *
+ * Every other value that logic reads (the stage's conditions and functions,
+ * the network, a new node's Node number, whether a node is the participant)
+ * is the caller's to give, as the interview gives it to the form's text
+ * (`stageLogicSources`, `withLogicEntities`).
  */
 const LABEL_AS_PRESENT = '';
 const DATE_AS_PRESENT = new Date(0);

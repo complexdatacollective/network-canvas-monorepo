@@ -990,12 +990,14 @@ export function createNodesForStage(
   roster: RosterDraw,
   /**
    * Settles each new node's attributes before the node is built, given the
-   * values that the node was given rather than drawn: a name generator's
+   * values that the node was given rather than drawn, and the nodes that
+   * this call built before it (not yet in the network): a name generator's
    * form clears the answers that its logic hides (`formAnswers.ts`).
    */
   settleAttributes?: (
     attributes: Record<string, VariableValue>,
     fixed: Readonly<Record<string, VariableValue>>,
+    earlier: readonly NcNode[],
   ) => void,
 ): NcNode[] {
   const nodeType = getSubjectType(stage.subject, 'node');
@@ -1190,7 +1192,7 @@ export function createNodesForStage(
       ...definedFixed,
     };
     if (hasFixed) claimFixedValues(ctx, scope, definedFixed);
-    settleAttributes?.(attrs, definedFixed);
+    settleAttributes?.(attrs, definedFixed, newNodes);
 
     const node: NcNode = {
       [entityPrimaryKeyProperty]: primaryKey,

@@ -47,11 +47,11 @@ import { findFormDocumentProblems } from './form-document-validation.ts';
 import {
   encryptedAttributeReadBy,
   findFunctionProblems,
-  functionReadsDynamicAttribute,
 } from './function-validation.ts';
 import {
   describeFunction,
   FUNCTION_RESULT_TYPES,
+  functionReadsDynamicAttribute,
   type Functions,
 } from './functions.ts';
 
@@ -1053,7 +1053,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   // The documents of the forms: each language's places its fields once each,
   // and every field is placed in some language.
   for (const problem of findFormDocumentProblems(
-    { stages: protocol.stages },
+    { codebook: protocol.codebook, stages: protocol.stages },
     localizedStrings,
   )) {
     ctx.addIssue({ code: 'custom' as const, ...problem });

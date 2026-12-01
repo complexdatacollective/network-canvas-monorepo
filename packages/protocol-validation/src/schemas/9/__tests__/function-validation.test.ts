@@ -942,3 +942,123 @@ describe('the conditions of a node type', () => {
     ]);
   });
 });
+
+// The interview works out a node's Label from the answers that a form's
+// logic shows, so the form's logic cannot read the Label first. Logic never
+// chooses by a Label or a dynamic attribute, nor by a function of one, as
+// rules never compare one.
+describe('logic that chooses by a function', () => {
+  const FIELD = testId('field-name');
+  const nameGenerator = (
+    prompt: string,
+    extra: Readonly<Record<string, unknown>>,
+  ) => {
+    const [stage] = createBaseProtocol().stages;
+    return {
+      ...stage,
+      form: {
+        title: localized('Add person'),
+        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
+      },
+      ...extra,
+    };
+  };
+  const choosingBy = (name: string) =>
+    `{${name}, select, missing {Their name?} other {Their name ({${name}})?}}`;
+  const PROMPT = at('stages', 0, 'form', 'fields', 0, 'prompt', 'en');
+
+  it('refuses logic that chooses by a function of the Label', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(choosingBy(functionName(FUNCTION)), {
+              functions: {
+                [FUNCTION]: {
+                  function: 'initials',
+                  value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: PROMPT,
+        message:
+          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
+      },
+    ]);
+  });
+
+  it('refuses logic that chooses by a function of a function of a dynamic attribute', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: { dynamicAttributes: showing(`{${nodeValue('name')}}`) },
+          stages: [
+            nameGenerator(choosingBy(functionName(FUNCTION)), {
+              functions: {
+                [FUNCTION]: {
+                  function: 'initials',
+                  value: functionName(OTHER_FUNCTION),
+                },
+                [OTHER_FUNCTION]: {
+                  function: 'firstLetters',
+                  count: 3,
+                  value: dynamicValueNameFor({
+                    kind: 'dynamicAttribute',
+                    role: 'node',
+                    id: DYNAMIC,
+                  }),
+                },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: PROMPT,
+        message:
+          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
+      },
+    ]);
+  });
+
+  it('accepts text that shows a function of the Label', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(`Their name ({${functionName(FUNCTION)}})?`, {
+              functions: {
+                [FUNCTION]: {
+                  function: 'initials',
+                  value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('accepts logic that chooses by a function of an attribute', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(choosingBy(functionName(FUNCTION)), {
+              functions: {
+                [FUNCTION]: { function: 'initials', value: nodeValue('name') },
+              },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+});

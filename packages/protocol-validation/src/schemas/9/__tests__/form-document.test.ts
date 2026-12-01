@@ -375,6 +375,216 @@ ${ifAnswered('Thanks.')}`,
   });
 });
 
+// Logic can read a field's answer through a function: the rules of a logic
+// block compare a function's result, or an answers block chooses by one.
+// The check follows each function's input, through other functions, and
+// every attribute that Find attribute looks at.
+describe('logic blocks that read a field through a function', () => {
+  const FUNCTION = testId('function');
+  const INNER = testId('inner-function');
+  const HAS_RESULT = testId('has-result');
+  const functionName = (id: string) =>
+    dynamicValueNameFor({ kind: 'function', id });
+  const egoValue = (variable: string) =>
+    dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'ego',
+      variableId: testVariableId(variable),
+    });
+  const hasResult = {
+    [HAS_RESULT]: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('rule-has-result'),
+          options: { function: FUNCTION, operator: 'EXISTS' },
+        },
+      ],
+    },
+  };
+  const ifResult = (met: string, otherwise = '') =>
+    `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_RESULT })}, select, true {${met}} other {${otherwise}}}`;
+  const initialsOfName = {
+    [FUNCTION]: { function: 'initials', value: egoValue('egoName') },
+  };
+
+  it('refuses a logic block whose rules compare a function of a field inside it', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          egoForm(
+            localized(`${field(AGE_FIELD)}\n\n${ifResult(field(NAME_FIELD))}`),
+            {
+              conditions: hasResult,
+              functions: initialsOfName,
+            },
+          ),
+        ),
+      ),
+    ).toEqual([
+      {
+        path: `${CONTENT}.en`,
+        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      },
+    ]);
+  });
+
+  it('accepts a logic block whose rules compare a function of a field before it', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          egoForm(
+            localized(`${field(NAME_FIELD)}\n\n${ifResult(field(AGE_FIELD))}`),
+            {
+              conditions: hasResult,
+              functions: initialsOfName,
+            },
+          ),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('follows a function through the functions that it reads', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          egoForm(
+            localized(`${field(AGE_FIELD)}\n\n${ifResult(field(NAME_FIELD))}`),
+            {
+              conditions: hasResult,
+              functions: {
+                [FUNCTION]: {
+                  function: 'initials',
+                  value: functionName(INNER),
+                },
+                [INNER]: {
+                  function: 'firstLetters',
+                  value: egoValue('egoName'),
+                  count: 2,
+                },
+              },
+            },
+          ),
+        ),
+      ),
+    ).toEqual([
+      {
+        path: `${CONTENT}.en`,
+        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      },
+    ]);
+  });
+
+  it('refuses a logic block whose rules compare a function of a field in another version around it', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          egoForm(
+            localized(
+              `{${dynamicValueNameFor({ kind: 'condition', conditionId: ANSWERED })}, select, true {${field(NAME_FIELD)}} other {${field(AGE_FIELD)}\n\n${ifResult('Thanks.')}}}`,
+            ),
+            {
+              conditions: {
+                ...hasResult,
+                [ANSWERED]: {
+                  rules: [
+                    {
+                      type: 'ego',
+                      id: testId('rule'),
+                      options: { attribute: 'egoAge', operator: 'EXISTS' },
+                    },
+                  ],
+                },
+              },
+              functions: initialsOfName,
+            },
+          ),
+        ),
+      ),
+    ).toContainEqual({
+      path: `${CONTENT}.en`,
+      message: FORM_DOCUMENT_PROBLEMS.logicReadsOtherVersionField,
+    });
+  });
+
+  it('refuses an answers block on a function of a field inside it', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          egoForm(
+            localized(
+              `${field(AGE_FIELD)}\n\n{${functionName(FUNCTION)}, select, missing {${field(NAME_FIELD)}} other {}}`,
+            ),
+            { functions: initialsOfName },
+          ),
+        ),
+      ),
+    ).toContainEqual({
+      path: `${CONTENT}.en`,
+      message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+    });
+  });
+
+  const alterForm = (content: string, extra: Record<string, unknown>) => ({
+    id: testId('alter-form'),
+    type: 'AlterForm',
+    label: localized('About them'),
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      content: { en: content },
+      fields: [
+        { id: NAME_FIELD, variable: 'name', prompt: localized('Their name?') },
+        { id: AGE_FIELD, variable: 'age', prompt: localized('Their age?') },
+      ],
+    },
+    ...extra,
+  });
+
+  it('refuses a logic block whose rules compare Find attribute when it may read a field inside it', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          alterForm(`${field(AGE_FIELD)}\n\n${ifResult(field(NAME_FIELD))}`, {
+            conditions: hasResult,
+            functions: {
+              [FUNCTION]: {
+                function: 'findAttribute',
+                about: 'node',
+                search: 'Name',
+              },
+            },
+          }),
+        ),
+      ),
+    ).toEqual([
+      {
+        path: `${CONTENT}.en`,
+        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      },
+    ]);
+  });
+
+  it('accepts Find attribute when none of the attributes that it looks at is inside the logic block', () => {
+    expect(
+      problemsOf(
+        protocolWith(
+          alterForm(`${field(NAME_FIELD)}\n\n${ifResult(field(AGE_FIELD))}`, {
+            conditions: hasResult,
+            functions: {
+              [FUNCTION]: {
+                function: 'findAttribute',
+                about: 'node',
+                search: 'Name',
+              },
+            },
+          }),
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('the languages a form field is expected in', () => {
   const protocol = () =>
     ProtocolSchemaV9.parse(
