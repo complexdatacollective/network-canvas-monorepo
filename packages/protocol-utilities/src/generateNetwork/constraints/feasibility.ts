@@ -272,9 +272,9 @@ function collectReferencedScopes(stages: Stage[]): {
  *
  * `handleEgoForm` is the only writer of `egoAttributes`, and it draws only the
  * fields that its form asks, as the interview writes only those. So an ego
- * variable that no Ego Form field names is never drawn. A field that only one
- * language's document places is drawn only in that language, and is counted
- * here all the same.
+ * variable that no Ego Form field names is never drawn. `generateNetwork`
+ * passes stages whose forms list only the fields that the interview's
+ * language asks, so a field that only another language asks is not counted.
  */
 function egoFormVariables(stages: Stage[]): ReadonlySet<string> {
   const variables = new Set<string>();

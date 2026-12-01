@@ -34,6 +34,7 @@ import type {
   NetworkDraft,
 } from './generateNetwork/context.ts';
 import { buildCurrentNetwork } from './generateNetwork/filtering.ts';
+import { askedStages } from './generateNetwork/formAnswers.ts';
 import { markStageInProgress } from './generateNetwork/inProgress.ts';
 import {
   countPromptFixedValues,
@@ -89,8 +90,8 @@ export type GenerateNetworkParams = {
   /**
    * The language that the participant reads, as a locale tag. Forms are
    * answered as the form's document in this language asks them: a field that
-   * the document does not place is not answered, and nor is a field that a
-   * logic block hides. A form without a document in this language is read in
+   * the document does not place is neither drawn nor checked against its
+   * rules, and a field that a logic block hides is not answered. A form without a document in this language is read in
    * the closest related language, else in the protocol's default language
    * (see `localization`).
    */
@@ -118,7 +119,7 @@ export function generateNetwork(
 ): GenerateNetworkResult {
   const {
     codebook,
-    stages,
+    stages: writtenStages,
     externalData,
     seed,
     simulateDropOut = false,
@@ -130,6 +131,12 @@ export function generateNetwork(
   } = params;
 
   const resolvedConfig = resolveGenerationConfig(config);
+
+  // Which fields a form asks is fixed by its document in the interview's
+  // language before any value is drawn, so every reader below — feasibility,
+  // the variables a creating stage writes, each form's draw — reads only
+  // those fields. A field that only another language asks is never drawn.
+  const stages = askedStages(writtenStages, formLanguage, localization);
 
   const feasibilityStages = reachableStagesForFeasibility(
     codebook,

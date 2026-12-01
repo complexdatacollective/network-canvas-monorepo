@@ -2,6 +2,7 @@ import {
   buildConnectivityIndex,
   type ConnectivityIndex,
   createNetworkIndex,
+  type FormDocumentReading,
   type NetworkIndex,
   type StageLogicSources,
   stageLogicSources,
@@ -28,7 +29,6 @@ import type {
 import { createEdgesForPairs } from './edges.ts';
 import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
 import {
-  type FormReading,
   type FormSubjects,
   hiddenFormVariables,
   readForm,
@@ -57,9 +57,9 @@ export function handleNameGenerators(
 
   // A stage form needs no fill pass of its own: `createNodesForStage` fills the
   // variables this creating stage collects as it builds each node, and the
-  // form then clears the answers to the fields that it does not ask or that
-  // its logic hides. A value that the node was given rather than drawn (a
-  // roster row's, a prompt's) is the interface's, not the form's, and stays.
+  // form then clears the answers to the fields that its logic hides. A value
+  // that the node was given rather than drawn (a roster row's, a prompt's) is
+  // the interface's, not the form's, and stays.
   const reading =
     stage.type === 'NameGenerator'
       ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
@@ -77,29 +77,24 @@ export function handleNameGenerators(
           // The network as the interview has it while the node is added: with
           // the nodes added before it, on this stage too, and not the node.
           const network = networkOf([...draft.nodes, ...earlier]);
-          const unanswered = new Set([
-            ...reading.unasked,
-            ...hiddenFormVariables(reading, attributes, {
-              ...withLogicEntities(
-                formSourcesOf(ctx, draft, stage, network),
-                {
-                  attributes: { node: attributes },
-                  // A node not saved yet has no edges, and the next Node
-                  // number of its type.
-                  nodeNumbers: { node: network.countOf(nodeType) + 1 },
-                },
-                ctx.codebook,
-              ),
-              answers: 'node',
-            }),
-          ]);
+          const hidden = hiddenFormVariables(reading, attributes, {
+            ...withLogicEntities(
+              formSourcesOf(ctx, draft, stage, network),
+              {
+                attributes: { node: attributes },
+                // A node not saved yet has no edges, and the next Node
+                // number of its type.
+                nodeNumbers: { node: network.countOf(nodeType) + 1 },
+              },
+              ctx.codebook,
+            ),
+            answers: 'node',
+          });
           discardAnswers(
             ctx,
             { entity: 'node', type: nodeType },
             attributes,
-            [...unanswered].filter(
-              (variable) => !Object.hasOwn(fixed, variable),
-            ),
+            [...hidden].filter((variable) => !Object.hasOwn(fixed, variable)),
           );
         };
 
@@ -585,14 +580,14 @@ const formSourcesOf = (
  * Removes from `attributes` the answers to the fields that `reading` asks but
  * whose logic hides them for this entity, as the interview clears them when
  * the form is submitted, and gives back the unique values that they were
- * issued (`discardAnswers`). A field that the document does not place keeps
- * the value that is stored for it.
+ * issued (`discardAnswers`). A variable that the form does not ask keeps the
+ * value that is stored for it.
  */
 function clearHiddenAnswers(
   ctx: GenerationContext,
   scope: EntityScopeRef,
   attributes: Record<string, VariableValue>,
-  reading: FormReading,
+  reading: FormDocumentReading,
   subjects: FormSubjects,
 ): void {
   discardAnswers(

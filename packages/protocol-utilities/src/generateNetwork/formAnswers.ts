@@ -9,6 +9,7 @@ import {
   type LocalizationDeclaration,
   type LocalizedString,
   resolveLocalizedString,
+  type Stage,
 } from '@codaco/protocol-validation';
 import type { VariableValue } from '@codaco/shared-consts';
 
@@ -16,14 +17,19 @@ import type { VariableValue } from '@codaco/shared-consts';
  * Which of a form's fields a synthetic participant answers.
  *
  * The interview asks the fields that the form's document places in the
- * participant's language, and shows those that its logic blocks choose. When
- * the form is submitted, the answer to a field that logic hides is cleared
- * (`formValuesToAttributePatch` in `@codaco/interview`). The generator draws a
- * form's fields first and then settles them here, so that it stores an answer
- * only where a participant could have given one.
+ * participant's language (`useFormDocument` in `@codaco/interview`): a field
+ * that only another language's document places is not part of the form in
+ * that interview. `askedStages` reads every form that way before anything is
+ * counted or drawn, so the generator never draws an answer to such a field
+ * and its rules never apply.
  *
- * Which fields logic shows is decided by the code that the interview uses:
- * `formShownFields` in `@codaco/network-query`.
+ * Of the fields that a document asks, the interview shows those that its
+ * logic blocks choose, and when the form is submitted it clears the answer
+ * to a field that logic hides (`formValuesToAttributePatch` in
+ * `@codaco/interview`). Which fields logic shows depends on the answers, so
+ * the generator draws a form's asked fields first and then removes the
+ * answers to the hidden ones (`hiddenFormVariables`), with the code that the
+ * interview uses: `formShownFields` in `@codaco/network-query`.
  */
 
 /**
@@ -37,16 +43,6 @@ type StageForm = Readonly<{
 }>;
 
 /**
- * A form's document in the language that the participant reads, with the
- * fields that it asks (`fieldVariables`).
- */
-export type FormReading = FormDocumentReading &
-  Readonly<{
-    /** The variables of the form's fields that the document does not place. */
-    unasked: ReadonlySet<string>;
-  }>;
-
-/**
  * Reads `form` in `language`, as the interview reads it with the protocol's
  * languages (`localization`): a language without a document of its own reads
  * the closest related language, else the protocol's default language
@@ -57,7 +53,7 @@ export function readForm(
   form: StageForm | undefined,
   language: string,
   localization: LocalizationDeclaration,
-): FormReading {
+): FormDocumentReading {
   const fields = form?.fields ?? [];
   const content = form?.content;
   const written = content === undefined ? [] : Object.keys(content);
@@ -89,19 +85,63 @@ export function readForm(
     content === undefined
       ? listed.map((field) => fieldBlockMarkdown(field.id)).join('\n\n')
       : (resolved?.text ?? '');
-  const reading = formDocumentReading(
+  return formDocumentReading(
     { fields: listed },
     { text, locale: resolved?.locale ?? first ?? '' },
   );
-  const asked = new Set(reading.fieldVariables.values());
+}
+
+type AskedForm = StageForm &
+  Readonly<{ fields: readonly Readonly<{ id: string; variable: string }>[] }>;
+
+/** `form` with only the fields that its document asks in `language`. */
+function askedForm<Form extends AskedForm>(
+  form: Form,
+  language: string,
+  localization: LocalizationDeclaration,
+): Form {
+  const asked = new Set(
+    readForm(form, language, localization).fieldVariables.values(),
+  );
   return {
-    ...reading,
-    unasked: new Set(
-      fields
-        .map((field) => field.variable)
-        .filter((variable) => !asked.has(variable)),
-    ),
+    ...form,
+    fields: form.fields.filter((field) => asked.has(field.variable)),
   };
+}
+
+/**
+ * `stages` as an interview in `language` presents them: each form lists only
+ * the fields that its document places in that language (`readForm`). Every
+ * reader that decides what is generated reads these stages, so a field that
+ * only another language asks is neither counted by `analyseFeasibility` nor
+ * drawn by a stage's handler. Network Composer forms have no document, and
+ * keep their fields; the generator does not fill a Family Pedigree's form.
+ */
+export function askedStages(
+  stages: readonly Stage[],
+  language: string,
+  localization: LocalizationDeclaration,
+): Stage[] {
+  const ask = <Form extends AskedForm>(form: Form): Form =>
+    askedForm(form, language, localization);
+  return stages.map((stage): Stage => {
+    // A protocol still being written may have a stage without a form.
+    if (stage.type === 'NameGenerator') {
+      return stage.form === undefined
+        ? stage
+        : { ...stage, form: ask(stage.form) };
+    }
+    if (
+      stage.type === 'AlterForm' ||
+      stage.type === 'AlterEdgeForm' ||
+      stage.type === 'EgoForm'
+    ) {
+      return stage.form === undefined
+        ? stage
+        : { ...stage, form: ask(stage.form) };
+    }
+    return stage;
+  });
 }
 
 /**
@@ -118,7 +158,7 @@ export type FormSubjects = LogicSources &
  * does not show (`formShownFields`, which the interview shows them by).
  */
 export function hiddenFormVariables(
-  reading: FormReading,
+  reading: FormDocumentReading,
   values: Readonly<Record<string, VariableValue>>,
   subjects: FormSubjects,
 ): Set<string> {
