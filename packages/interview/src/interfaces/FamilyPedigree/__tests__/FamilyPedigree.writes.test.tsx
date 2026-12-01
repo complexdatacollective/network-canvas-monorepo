@@ -14,9 +14,20 @@ import {
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  entitySecureAttributesMeta,
+} from '@codaco/shared-consts';
 
+import type { SessionSnapshot, SyncHandler } from '../../../contract/types';
 import * as session from '../../../store/modules/session';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
+import {
+  decryptValue,
+  deriveInterviewKey,
+  encryptValue,
+} from '../../Anonymisation/encryptionFormat';
 import { nameFingerprint } from '../model';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
@@ -89,14 +100,26 @@ type InterviewOptions = {
   askGenderIdentity?: boolean;
   /** A name that the participant's node already holds. */
   participantName?: string;
+  /** The participant's biological father, `dad`, so that no stand-in is
+   * drawn in his place. */
+  father?: boolean;
+  /**
+   * The study encrypts names, and these names (by person id) were saved
+   * encrypted on an earlier visit protected with `PASSPHRASE`.
+   */
+  encryptedNames?: Record<string, string>;
 };
 
-function interview({
+const PASSPHRASE = 'correct horse battery staple';
+
+async function interview({
   twin = false,
   twinOnly = false,
   mumKind = 'biological',
   askGenderIdentity = true,
   participantName,
+  father = false,
+  encryptedNames,
 }: InterviewOptions = {}) {
   const si = new SyntheticInterview(1);
   const people = si.addNodeType({ name: 'Person' });
@@ -120,6 +143,16 @@ function interview({
     [stage.kind]: [mumKind],
     [stage.gestationalCarrier]: true,
   });
+  if (father) {
+    si.addManualNode(stage.id, stage.personType, 'dad', {
+      [stage.ego]: false,
+      [stage.sexAssignedAtBirth]: ['male'],
+      ...(stage.genderIdentity ? { [stage.genderIdentity]: ['man'] } : {}),
+    });
+    si.addManualEdge(stage.edgeType, 'dad-ego', 'dad', 'ego', {
+      [stage.kind]: ['biological'],
+    });
+  }
   if (twin) {
     // Sam, the participant's mother's son, recorded as their twin.
     si.addManualNode(stage.id, stage.personType, 'sam', {
@@ -144,7 +177,29 @@ function interview({
     });
   }
   si.addInformationStage({ title: 'After the pedigree', text: 'Done.' });
-  return SuperJSON.stringify(si.getInterviewPayload({ currentStep: 0 }));
+  const payload = si.getInterviewPayload({ currentStep: 0 });
+  if (encryptedNames) {
+    const personType = payload.protocol.codebook.node?.[people.id] as
+      | { variables: Record<string, { encrypted?: boolean }> }
+      | undefined;
+    const name = personType?.variables[stage.name];
+    if (!name) throw new Error('No name variable');
+    name.encrypted = true;
+    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
+    for (const [personId, text] of Object.entries(encryptedNames)) {
+      const node = payload.network.nodes.find(
+        (candidate) => candidate[entityPrimaryKeyProperty] === personId,
+      );
+      if (!node) throw new Error(`No ${personId} in the network`);
+      const encrypted = await encryptValue(key, text, {
+        nodeId: personId,
+        variableId: stage.name,
+      });
+      node[entityAttributesProperty][stage.name] = encrypted.data;
+      node[entitySecureAttributesMeta] = { [stage.name]: { iv: encrypted.iv } };
+    }
+  }
+  return SuperJSON.stringify(payload);
 }
 
 function WithoutMotion({ children }: { children: ReactNode }) {
@@ -196,10 +251,14 @@ function refuseNextAddition() {
   return spy;
 }
 
-async function renderStage(options?: InterviewOptions) {
-  render(<StoryInterviewShell rawPayload={interview(options)} />, {
-    wrapper: WithoutMotion,
-  });
+async function renderStage(options?: InterviewOptions, onSync?: SyncHandler) {
+  render(
+    <StoryInterviewShell
+      rawPayload={await interview(options)}
+      {...(onSync ? { onSync } : {})}
+    />,
+    { wrapper: WithoutMotion },
+  );
   await screen.findAllByTestId('pedigree-person');
 }
 
@@ -341,6 +400,138 @@ describe('FamilyPedigree the participant’s own label', () => {
     await user.click(screen.getByRole('button', { name: 'Next Step' }));
     expect(await screen.findByText('After the pedigree')).toBeInTheDocument();
     expect(participantWrites(writes)).not.toContain('You');
+  });
+
+  // When the study encrypts names, "You" is written as relatives' labels
+  // are: encrypted with the interview's key, which leaving waits for.
+  describe('when the study encrypts names', () => {
+    /** The session as the interview last wrote it. */
+    let lastSynced: SessionSnapshot | undefined;
+    const recordSession: SyncHandler = (_interviewId, written) => {
+      lastSynced = written;
+      return Promise.resolve();
+    };
+
+    beforeEach(() => {
+      lastSynced = undefined;
+    });
+
+    /** The participant's node as the interview last wrote it. */
+    const storedParticipant = () => {
+      const node = lastSynced?.network.nodes.find(
+        (candidate) => candidate[entityPrimaryKeyProperty] === 'ego',
+      );
+      if (!node) throw new Error('The participant was never written');
+      return node;
+    };
+
+    /** The participant's name as stored, decrypted with the key of
+     * `PASSPHRASE`; refuses a name stored as text. */
+    async function decryptedParticipantName() {
+      const node = storedParticipant();
+      const [variableId, meta] = Object.entries(
+        node[entitySecureAttributesMeta] ?? {},
+      )[0] ?? [undefined, undefined];
+      if (variableId === undefined || meta === undefined) {
+        throw new Error('The participant’s name is not stored encrypted');
+      }
+      const data = node[entityAttributesProperty][variableId];
+      if (!Array.isArray(data)) throw new Error('No ciphertext stored');
+      const key = await deriveInterviewKey(PASSPHRASE, lastSynced!.id);
+      return decryptValue(
+        key,
+        { iv: meta.iv, data: data as number[] },
+        { nodeId: 'ego', variableId },
+      );
+    }
+
+    /** Whether the text is stored as it is anywhere in the session. */
+    const storedAsText = (text: string) =>
+      (lastSynced?.network.nodes ?? []).some((node) =>
+        Object.values(node[entityAttributesProperty]).includes(text),
+      );
+
+    /** Enters the passphrase chosen on the earlier visit in the open
+     * dialog, and waits for it to be accepted. */
+    async function enterPassphrase(user: ReturnType<typeof userEvent.setup>) {
+      const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
+      await user.type(
+        within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
+        PASSPHRASE,
+      );
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Continue' }),
+      );
+      // Deriving the key takes a moment.
+      await waitFor(
+        () =>
+          expect(
+            screen.queryByRole('dialog', { name: 'Passphrase' }),
+          ).not.toBeInTheDocument(),
+        { timeout: 30_000 },
+      );
+    }
+
+    it('asks for the passphrase before leaving, then saves "You" encrypted', async () => {
+      // The parents were named on the earlier visit, so "You" is the only
+      // label left to save.
+      const writes = recordPersonWrites();
+      await renderStage(
+        { father: true, encryptedNames: { mum: 'Julie', dad: 'Tom' } },
+        recordSession,
+      );
+      const user = userEvent.setup();
+
+      // With no key in force, going on waits for the passphrase.
+      await user.click(screen.getByRole('button', { name: 'Next Step' }));
+      expect(
+        await screen.findByRole('dialog', { name: 'Passphrase' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('After the pedigree')).not.toBeInTheDocument();
+      expect(participantWrites(writes)).not.toContain('You');
+
+      await enterPassphrase(user);
+      await user.click(screen.getByRole('button', { name: 'Next Step' }));
+      expect(
+        await screen.findByText('After the pedigree', undefined, {
+          timeout: 10_000,
+        }),
+      ).toBeInTheDocument();
+
+      expect(participantWrites(writes)).toContain('You');
+      await waitFor(() => expect(storedAsText('You')).toBe(false));
+      expect(await decryptedParticipantName()).toBe('You');
+    }, 60_000);
+
+    it('keeps an encrypted name that the participant’s node already holds', async () => {
+      const writes = recordPersonWrites();
+      await renderStage(
+        {
+          father: true,
+          encryptedNames: { mum: 'Julie', dad: 'Tom', ego: 'Ari' },
+        },
+        recordSession,
+      );
+      const user = userEvent.setup();
+      await user.click(
+        within(screen.getByTestId('pedigree-passphrase-notice')).getByRole(
+          'button',
+          { name: 'Passphrase' },
+        ),
+      );
+      await enterPassphrase(user);
+
+      await user.click(screen.getByRole('button', { name: 'Next Step' }));
+      expect(
+        await screen.findByText('After the pedigree', undefined, {
+          timeout: 10_000,
+        }),
+      ).toBeInTheDocument();
+
+      expect(participantWrites(writes)).not.toContain('You');
+      expect(storedAsText('You')).toBe(false);
+      expect(await decryptedParticipantName()).toBe('Ari');
+    }, 60_000);
   });
 });
 
