@@ -579,10 +579,6 @@
     "defaultMessage": "To delete this layout, first remove it from the stages listed here.",
     "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when stages or rules use the layout. Read by the researcher who designs the protocol."
   },
-  "architect.codebook.layouts.layout": {
-    "defaultMessage": "{name} layout",
-    "description": "Heading of the entry for one layout on the Codebook page of Architect. name is the name of the layout that the researcher chose, for example Closeness. A layout is a named set of node positions. Read by the researcher who designs the protocol."
-  },
   "architect.codebook.layouts.layouts": {
     "defaultMessage": "Layouts ({count, number})",
     "description": "Heading of the section of the Codebook page in Architect that lists the layouts of the protocol. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. count is the number of layouts. Read by the researcher who designs the protocol."
@@ -596,20 +592,20 @@
     "description": "Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.nodeTypes": {
-    "defaultMessage": "Node types that have positions in it",
-    "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol."
+    "defaultMessage": "Applied to",
+    "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.notInUse": {
     "defaultMessage": "not in use",
     "description": "Warning badge on the entry for a layout on the Codebook page of Architect, shown when no stage and no rule uses the layout. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.readBy": {
-    "defaultMessage": "Stages that show its positions",
-    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
+    "defaultMessage": "Shown on",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
   },
   "architect.codebook.layouts.setBy": {
-    "defaultMessage": "Stages that place nodes in it",
-    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol."
+    "defaultMessage": "Created on",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol."
   },
   "architect.codebook.unusedVariablesAlert.notReferencedAnywhereInYour": {
     "defaultMessage": "{count, plural, one {This attribute is not referenced anywhere in your protocol and is tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find it, then reference it in a stage or delete it.} other {These attributes are not referenced anywhere in your protocol and are tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find them, then reference them in a stage or delete them.}}",
@@ -2980,8 +2976,8 @@
     "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages with a rule (a filter, skip logic or a condition) that checks whether a node has a position in the layout. Read by the researcher and by anyone they share the printed summary with."
   },
   "architect.protocolSummary.layouts.nodeTypes": {
-    "defaultMessage": "Node types",
-    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the node types that have positions in the layout. Read by the researcher and by anyone they share the printed summary with."
+    "defaultMessage": "Applied to",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the node types that the layout is applied to: nodes of these types have positions in the layout. Read by the researcher and by anyone they share the printed summary with."
   },
   "architect.protocolSummary.layouts.notInUse": {
     "defaultMessage": "Not in use",
@@ -2992,8 +2988,8 @@
     "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages that show the node positions stored in the layout, such as a Narrative. Read by the researcher and by anyone they share the printed summary with."
   },
   "architect.protocolSummary.layouts.setBy": {
-    "defaultMessage": "Placed on",
-    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages on which participants or the automatic layout place nodes in the layout. Read by the researcher and by anyone they share the printed summary with."
+    "defaultMessage": "Created on",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages on which participants or the automatic layout place nodes in the layout, so the layout is created there. Read by the researcher and by anyone they share the printed summary with."
   },
   "architect.protocolSummary.protocolCard.lastModified": {
     "defaultMessage": "Last Modified: {value1}",
@@ -3968,8 +3964,8 @@
     "description": "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list)."
   },
   "architect.summary.prompt.highlightattribute": {
-    "defaultMessage": "Highlight attribute",
-    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value is a node type and the Boolean variable set when a participant highlights a node of that type. The table has one such row for each node type the prompt highlights. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+    "defaultMessage": "Nomination attribute",
+    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value is a node type and the Boolean variable set when a participant nominates a node of that type. The table has one such row for each node type that the prompt nominates. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
   "architect.summary.prompt.inThisOrder": {
     "defaultMessage": "in this order",
@@ -4012,8 +4008,8 @@
     "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
   "architect.summary.prompt.taskHighlight": {
-    "defaultMessage": "Highlight nodes",
-    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+    "defaultMessage": "Nominate nodes",
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to nominate them, which sets a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
   "architect.summary.prompt.taskLayout": {
     "defaultMessage": "Position nodes",
