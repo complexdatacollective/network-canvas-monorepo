@@ -792,9 +792,13 @@ test.describe('a review written by the researcher’s own model', () => {
     const view = await openProblem(page, popover, 'The first prompt is vague');
     await fixForMe(view).click();
     const fixed = await readProtocolJson(page, (protocol) =>
-      JSON.stringify(promptText(protocol, 'p1')).includes(NEW_P1_TEXT),
+      JSON.stringify(promptText(protocol, NAMES_PROMPT_ID)).includes(
+        NEW_P1_TEXT,
+      ),
     );
-    expect(promptText(fixed, 'p1')).toMatchObject({ en: NEW_P1_TEXT });
+    expect(promptText(fixed, NAMES_PROMPT_ID)).toMatchObject({
+      en: NEW_P1_TEXT,
+    });
 
     // The endpoint is kept in this browser, and chosen again next time.
     await gotoProtocol(page);
