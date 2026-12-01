@@ -149,6 +149,24 @@ export const customShapeNameIssues = (
   return issues;
 };
 
+/**
+ * What is wrong with a name for one shape, encoded: it is blank, or another of
+ * the type's shapes has it, ignoring case. `ownId` is the shape being renamed.
+ */
+export const shapeNameIssue = (
+  name: string,
+  shapes: CustomShapes | undefined,
+  ownId?: string,
+): string | undefined => {
+  if (name.trim() === '') return createMessageError(messages.nameRequired);
+  const taken = Object.entries(shapes ?? {}).some(
+    ([id, shape]) => id !== ownId && nameKey(shape.name) === nameKey(name),
+  );
+  return taken
+    ? createMessageError(messages.nameTaken, { name: name.trim() })
+    : undefined;
+};
+
 /** One refusal for the whole list, for a form that reports per field. */
 export const customShapesIssue = (
   shapes: CustomShapes | undefined,
@@ -198,6 +216,21 @@ export const shapeNameFromFile = (
     if (!taken.has(nameKey(candidate))) return candidate;
   }
   return `${base} ${taken.size + 2}`;
+};
+
+/**
+ * The images of the custom shapes a node type had and a write takes away, for
+ * the save to ask the host to delete (`retire`). An image that another of the
+ * type's shapes still draws from is not among them.
+ */
+export const retiredShapeAssets = (
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+): string[] => {
+  const kept = new Set(shapeAssetIds(readCustomShapes(after.customShapes)));
+  return [
+    ...new Set(shapeAssetIds(readCustomShapes(before.customShapes))),
+  ].filter((asset) => !kept.has(asset));
 };
 
 /** The shape that already draws from this resource, if any. */

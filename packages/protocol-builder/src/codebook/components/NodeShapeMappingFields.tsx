@@ -8,7 +8,7 @@ import { IconButton, Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
+import Section from '@codaco/fresco-ui/Section';
 import {
   headingTagBelow,
   useEnclosingHeadingLevel,
@@ -391,22 +391,17 @@ export default function NodeShapeMappingFields({
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <div className="flex items-center justify-between gap-4 font-semibold">
-          <span>{intl.formatMessage(messages.shapeMappingToggle)}</span>
-          <ToggleField
-            aria-label={intl.formatMessage(messages.shapeMappingToggle)}
-            value={enabled}
-            disabled={disabled}
-            onChange={(checked) => onChange(checked === true ? {} : undefined)}
-          />
-        </div>
-        <Paragraph className="mt-1 mb-0! text-sm text-current/70">
-          {intl.formatMessage(messages.shapeMappingDescription)}
-        </Paragraph>
-      </div>
-
-      {enabled && (
+      <Section
+        title={intl.formatMessage(messages.shapeMappingToggle)}
+        description={intl.formatMessage(messages.shapeMappingDescription)}
+        toggleable
+        defaultOpen={enabled}
+        onOpenChange={(open) => {
+          onChange(open ? {} : undefined);
+          return true;
+        }}
+        disabled={disabled}
+      >
         <div className="flex flex-col gap-4">
           <UnconnectedField
             name="shape-mapping-attribute"
@@ -546,7 +541,7 @@ export default function NodeShapeMappingFields({
             </div>
           )}
         </div>
-      )}
+      </Section>
 
       <FieldErrors
         id={errorId}

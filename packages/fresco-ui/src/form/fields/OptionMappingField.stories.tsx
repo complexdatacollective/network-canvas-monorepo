@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { Button } from '../../Button';
 import Node from '../../Node';
 import UnconnectedField from '../Field/UnconnectedField';
 import OptionMappingField, {
@@ -86,6 +87,41 @@ export const SingleRowWithoutRowLabel: Story = {
     value: [{ id: 'shape', value: 'square' }],
     rowLabelsHidden: true,
     showOptionLabels: true,
+  },
+};
+
+/**
+ * Controls that are not options: one drawn after the tiles, and one in a
+ * footer below them. Neither is part of the radio group, so arrow keys move
+ * between the tiles only.
+ */
+export const WithControlsBesideTheOptions: Story = {
+  args: {
+    ...SingleRowWithoutRowLabel.args,
+    name: 'default-shape-with-controls',
+    afterOptions: (
+      <Button type="button" size="sm" variant="text">
+        Add an option
+      </Button>
+    ),
+    footer: (
+      <Button type="button" size="sm">
+        Edit options
+      </Button>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole('radiogroup');
+    await expect(
+      within(group).queryByRole('button', { name: 'Add an option' }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole('button', { name: 'Add an option' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Edit options' }),
+    ).toBeVisible();
   },
 };
 
