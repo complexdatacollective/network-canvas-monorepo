@@ -52,10 +52,7 @@ type OneToManyPrompt = {
  * it is of one of the prompt's focal types, and every node type is focal on a
  * prompt that names none.
  */
-export const isFocalNodeType = (
-  prompt: OneToManyPrompt,
-  nodeType: string,
-): boolean =>
+const isFocalNodeType = (prompt: OneToManyPrompt, nodeType: string): boolean =>
   prompt.focalTypes === undefined || prompt.focalTypes.includes(nodeType);
 
 /**
