@@ -591,5 +591,50 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           .toEqual(['Library', 'Carol', 'Alice']);
       },
     },
+
+    {
+      id: 'focal-types-two-types',
+      covers: ['prompts[].focalTypes'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth, 'Person');
+        const { nt: place, nameVarId: placeNameVarId } = addPersonType(
+          synth,
+          'Place',
+        );
+        const visits = synth.addEdgeType({ name: 'Visits' });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [place.id, person.id] },
+          behaviours: { removeAfterConsideration: false },
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-park', {
+          [placeNameVarId]: 'Park',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-bob', {
+          [nameVarId]: 'Bob',
+        });
+        stage.addPrompt({
+          text: 'Which of these places does this person visit?',
+          createEdge: visits.id,
+          focalTypes: [person.id],
+        });
+        return synth;
+      },
+      run: async ({ page, interview }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        // The place comes first in the stage's node types, but only people
+        // take a turn as the focal node. The place is listed for each person.
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+        await expect.poll(() => census.getTargetLabels()).toContain('Park');
+
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Bob');
+        await expect.poll(() => census.getTargetLabels()).toContain('Park');
+      },
+    },
   ],
 };

@@ -23,24 +23,42 @@ const nearestPromptWithSteps = (
   return undefined;
 };
 
+type CensusCodebook = Parameters<typeof getCensusSteps>[0];
+
+const countPairSteps = (
+  codebook: CensusCodebook,
+  prompt: { createEdge: string },
+  nodes: readonly NcNode[],
+) => getCensusSteps(codebook, prompt, nodes).length;
+
 /**
  * Moves a census between its prompts. Each prompt asks only the steps its
  * edge type allows among `nodes`, so a prompt can have none while another
  * has some. Such a prompt is never shown: navigation passes it in either
  * direction, and a stage that opens on one moves to the nearest prompt that
  * has a step.
+ *
+ * `countSteps` counts a prompt's steps; by default, the pairs that
+ * `getCensusSteps` asks about. Pass a function that keeps its identity
+ * between renders.
  */
-export default function useCensusPromptNavigation(
-  prompts: readonly { createEdge: string }[],
+export default function useCensusPromptNavigation<
+  P extends { createEdge: string },
+>(
+  prompts: readonly P[],
   nodes: readonly NcNode[],
+  countSteps: (
+    codebook: CensusCodebook,
+    prompt: P,
+    nodes: readonly NcNode[],
+  ) => number = countPairSteps,
 ) {
   const codebook = useSelector(getCodebook);
   const { promptIndex, setPrompt } = usePrompts();
 
   const stepCounts = useMemo(
-    () =>
-      prompts.map((prompt) => getCensusSteps(codebook, prompt, nodes).length),
-    [codebook, prompts, nodes],
+    () => prompts.map((prompt) => countSteps(codebook, prompt, nodes)),
+    [codebook, countSteps, prompts, nodes],
   );
 
   const openingPrompt =

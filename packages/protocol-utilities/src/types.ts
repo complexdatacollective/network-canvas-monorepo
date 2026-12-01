@@ -223,6 +223,7 @@ export type OneToManyDyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
+  focalTypes?: string[];
   focalRole?: 'target';
   bucketSortOrder?: NodeTypeSortRuleEntry[];
   binSortOrder?: NodeTypeSortRuleEntry[];
@@ -774,6 +775,9 @@ export type AddDyadCensusPromptInput = {
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
+  // The node types whose nodes take a turn as the focal node. Absent, every
+  // node type of the stage does.
+  focalTypes?: string[];
   // With a directed edge type, 'target' makes the focal node the target of
   // the edges the prompt creates.
   focalRole?: 'target';

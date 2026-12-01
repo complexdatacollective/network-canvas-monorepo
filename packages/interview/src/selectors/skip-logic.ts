@@ -20,7 +20,7 @@ import {
 
 import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
-import { getCensusSteps } from './dyad-census';
+import { getCensusSteps, getOneToManyFocalNodes } from './dyad-census';
 import { getNetwork, getStageIndex } from './session';
 
 type RoutableStage = {
@@ -140,20 +140,43 @@ const narrativeSubjectsShown = (
   return most;
 };
 
+// The focal node types and focal role of a One-to-Many census prompt read
+// from a prompt of any shape: only the settings that it carries.
+const oneToManySettings = (
+  prompt: object,
+): { focalTypes?: string[]; focalRole?: 'target' } => ({
+  ...('focalTypes' in prompt &&
+    Array.isArray(prompt.focalTypes) && {
+      focalTypes: prompt.focalTypes.filter(
+        (type: unknown): type is string => typeof type === 'string',
+      ),
+    }),
+  ...('focalRole' in prompt &&
+    prompt.focalRole === 'target' && { focalRole: 'target' as const }),
+});
+
 // Whether any prompt of a census can ask about a pair of `nodes`: its edge
-// type's endpoint rules may allow no pair of the types the network holds.
+// type's endpoint rules may allow no pair of the types the network holds. A
+// One-to-Many prompt also needs a node of one of its focal types with
+// somebody to be asked about.
 const censusHasAStep = (
   stage: RoutableStage,
   codebook: CensusCodebook,
   nodes: readonly NcNode[],
 ): boolean =>
-  (stage.prompts ?? []).some(
-    (prompt) =>
-      'createEdge' in prompt &&
-      typeof prompt.createEdge === 'string' &&
-      getCensusSteps(codebook, { createEdge: prompt.createEdge }, nodes)
-        .length > 0,
-  );
+  (stage.prompts ?? []).some((prompt) => {
+    if (!('createEdge' in prompt) || typeof prompt.createEdge !== 'string') {
+      return false;
+    }
+    const { createEdge } = prompt;
+    return stage.type === 'OneToManyDyadCensus'
+      ? getOneToManyFocalNodes(
+          codebook,
+          { createEdge, ...oneToManySettings(prompt) },
+          nodes,
+        ).length > 0
+      : getCensusSteps(codebook, { createEdge }, nodes).length > 0;
+  });
 
 /**
  * Whether a stage that works with its subjects has none to work with,

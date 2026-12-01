@@ -376,6 +376,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'prompts[].binSortOrder',
     'prompts[].bucketSortOrder=@type',
     'prompts[].binSortOrder=@type',
+    'prompts[].focalTypes',
     'prompts[].focalRole',
     'remove-after-consideration-directed',
     'prompts[].text',

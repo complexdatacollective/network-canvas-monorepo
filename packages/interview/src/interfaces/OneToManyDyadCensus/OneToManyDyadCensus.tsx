@@ -6,10 +6,7 @@ import { useSelector } from 'react-redux';
 
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
 import type { NodeTypeSortRule } from '@codaco/protocol-validation';
-import {
-  edgeTypeAllowsEndpoints,
-  isDirectedEdgeType,
-} from '@codaco/protocol-validation/edge-type-rules';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -33,6 +30,11 @@ import useNodeTypeSortedList, {
 } from '../../hooks/useNodeTypeSortedList';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
+  getListedNodes,
+  getOneToManyFocalNodes,
+  isFocalNodeType,
+} from '../../selectors/dyad-census';
+import {
   getNetworkEdges,
   getNetworkNodesForType,
 } from '../../selectors/session';
@@ -43,6 +45,10 @@ import type { StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
+
+const countFocalNodes = (
+  ...args: Parameters<typeof getOneToManyFocalNodes>
+): number => getOneToManyFocalNodes(...args).length;
 
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
@@ -70,22 +76,24 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
   const dispatch = useAppDispatch();
 
-  const {
-    prompt: { createEdge, focalRole, bucketSortOrder, binSortOrder },
-    promptIndex,
-  } = usePrompts<{
+  const { prompt, promptIndex } = usePrompts<{
     createEdge: string;
+    focalTypes?: string[];
     focalRole?: 'target';
     bucketSortOrder?: NodeTypeSortRule[];
     binSortOrder?: NodeTypeSortRule[];
   }>();
+  const { createEdge, focalRole, bucketSortOrder, binSortOrder } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const codebook = useSelector(getCodebook);
+  // A prompt is shown only when one of its focal nodes has somebody to be
+  // asked about.
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     prompts,
     nodes,
+    countFocalNodes,
   );
   const directed = isDirectedEdgeType(codebook, createEdge);
   // On a directed prompt the focal node is the source of the edges it asks
@@ -103,24 +111,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // direction.
   const partnersOf = useCallback(
     (focal: NcNode, candidates: readonly NcNode[]) =>
-      candidates.filter(
-        (node) =>
-          node[entityPrimaryKeyProperty] !== focal[entityPrimaryKeyProperty] &&
-          (focalIsTarget
-            ? edgeTypeAllowsEndpoints(
-                codebook,
-                createEdge,
-                node.type,
-                focal.type,
-              )
-            : edgeTypeAllowsEndpoints(
-                codebook,
-                createEdge,
-                focal.type,
-                node.type,
-              )),
-      ),
-    [codebook, createEdge, focalIsTarget],
+      getListedNodes(codebook, prompt, focal, candidates),
+    [codebook, prompt],
   );
 
   // The focal people are stepped through by position, so each prompt keeps the
@@ -133,13 +125,15 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     promptIndex,
   );
 
-  // Each node takes a turn as focal unless it has nobody to be asked about:
-  // none the rules allow, or, with removeAfterConsideration, only people who
-  // were focal before it and so have been considered with it already.
+  // Each node of the prompt's focal types takes a turn as focal unless it has
+  // nobody to be asked about: none the rules allow, or, with
+  // removeAfterConsideration, only people who were focal before it and so
+  // have been considered with it already.
   const focalPeople = useMemo(
     () =>
       bucketOrder?.filter(
         (focal, index) =>
+          isFocalNodeType(prompt, focal.type) &&
           partnersOf(
             focal,
             removeAfterConsideration
@@ -149,7 +143,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
               : nodes,
           ).length > 0,
       ),
-    [bucketOrder, nodes, partnersOf, removeAfterConsideration],
+    [bucketOrder, nodes, partnersOf, prompt, removeAfterConsideration],
   );
 
   // The index of the last step.

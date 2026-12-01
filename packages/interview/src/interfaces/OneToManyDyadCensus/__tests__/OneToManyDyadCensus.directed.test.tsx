@@ -475,3 +475,61 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
     expect(await shell('forwards')).toBe('left the stage');
   });
 });
+
+describe('OneToManyDyadCensus with focal node types', () => {
+  it('gives only nodes of the focal types a turn as the focal node', async () => {
+    const { listed, focal, forwards } = renderInterface({
+      stage: stageWith({
+        types: [VENUE, PERSON],
+        prompt: { focalTypes: [PERSON] },
+      }),
+      nodes: [alice, cafe, bob],
+    });
+    // The venue comes first, and could be asked about the people, but it is
+    // not focal on this prompt. It is still listed for each person.
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe', 'Bob']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(listed()).toEqual(['Cafe', 'Alice']);
+    expect(await forwards()).toEqual([true]);
+  });
+
+  it('gives every node type a turn on a prompt that names none', async () => {
+    const { focal, forwards } = renderInterface({
+      stage: stageWith({ types: [VENUE, PERSON] }),
+      nodes: [alice, cafe],
+    });
+    await waitFor(() => expect(focal()).toBe('Cafe'));
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(await forwards()).toEqual([true]);
+  });
+
+  it('passes a prompt whose focal types have no nodes', async () => {
+    const stage = stageWith({ types: [PERSON, VENUE] });
+    const { store, focal } = renderInterface({
+      stage: {
+        ...stage,
+        prompts: [
+          {
+            id: testId('p1'),
+            text: { en: 'Question 1' },
+            createEdge: EDGE_TYPE,
+            focalTypes: [VENUE],
+          },
+          {
+            id: testId('p2'),
+            text: { en: 'Question 2' },
+            createEdge: EDGE_TYPE,
+          },
+        ],
+      },
+      nodes: [alice, bob],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(store.getState().session.promptIndex).toBe(1);
+    expect(screen.getByText('Question 2')).toBeTruthy();
+  });
+});

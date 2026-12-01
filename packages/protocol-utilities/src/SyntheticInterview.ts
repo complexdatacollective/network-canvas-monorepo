@@ -2012,6 +2012,7 @@ export class SyntheticInterview {
       text:
         opts?.text ?? this.valueGen.generatePromptText('OneToManyDyadCensus'),
       createEdge,
+      ...(opts?.focalTypes ? { focalTypes: opts.focalTypes } : {}),
       ...(opts?.focalRole ? { focalRole: opts.focalRole } : {}),
       ...(opts?.bucketSortOrder
         ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, nodeTypeId) }

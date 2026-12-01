@@ -428,6 +428,24 @@ describe('buildStageAvailabilityMap', () => {
         ).toEqual(['available', 'available', 'available', 'available']);
       });
 
+      it('takes a One-to-Many census off the route while no node of its focal types has somebody to be asked about', () => {
+        const stages = [
+          {
+            ...severalTypeStage('focal', 'OneToManyDyadCensus'),
+            prompts: [{ id: 'pets', createEdge: FRIEND, focalTypes: [PET] }],
+          },
+          finishStage(),
+        ];
+
+        // Two people could be asked about each other, but no pet is focal.
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')])),
+        ).toEqual(['empty', 'available']);
+        expect(
+          kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+        ).toEqual(['available', 'available']);
+      });
+
       it.each(['first', 'second'] as const)(
         'keeps a census whose %s prompt has no pair while its other prompt has one',
         (emptyPosition) => {
