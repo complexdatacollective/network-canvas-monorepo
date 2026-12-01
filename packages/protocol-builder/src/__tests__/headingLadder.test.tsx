@@ -255,8 +255,9 @@ describe('an editor opened in a dialog', () => {
       'h3: Could not save this entity',
       'h3: Type identity',
       'h3: Node appearance',
+      'h4: Map attribute to shape',
     ]);
-    await expectHeadingOrder(4);
+    await expectHeadingOrder(5);
   });
 });
 

@@ -197,7 +197,6 @@ function RuleListItem({
               ref={editTriggerRef}
               icon={<Pencil />}
               aria-labelledby={`${editActionId} ${textId}`}
-              color="dynamic"
               variant="default"
               className="shrink-0 text-current"
               disabled={interactionDisabled}

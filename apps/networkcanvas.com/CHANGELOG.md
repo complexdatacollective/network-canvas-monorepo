@@ -1,5 +1,12 @@
 # networkcanvas.com
 
+## 0.11.3
+
+### Patch Changes
+
+- The destination cards on the summer update page now rise on hover with the same spring as other cards.
+- Add a 2026 doctoral thesis that collected its social network data with Network Canvas to the publications list: Mukoka, "The role of social network approaches in Public Health interventions" (London School of Hygiene & Tropical Medicine).
+
 ## 0.11.2
 
 ### Patch Changes

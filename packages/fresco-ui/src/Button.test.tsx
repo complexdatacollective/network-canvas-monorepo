@@ -198,6 +198,38 @@ describe('Button', () => {
     }
   });
 
+  it('rings a default button in the surface text colour once its own text differs', () => {
+    render(
+      <>
+        <Button>Plain</Button>
+        <Button selected>Selected</Button>
+        <IconButton aria-label="Selected icon" selected icon={<Check />} />
+        <Button variant="default-inverted">Inverted</Button>
+        <Button color="primary" selected>
+          Primary
+        </Button>
+      </>,
+    );
+
+    for (const name of ['Plain', 'Selected', 'Selected icon']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        'aria-pressed:[--focus-color:var(--text)]',
+        'aria-expanded:[--focus-color:var(--text)]',
+      );
+    }
+    for (const name of ['Selected', 'Selected icon', 'Inverted']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        '[--focus-color:var(--text)]',
+      );
+    }
+    expect(screen.getByRole('button', { name: 'Plain' })).not.toHaveClass(
+      '[--focus-color:var(--text)]',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Primary' }).className,
+    ).not.toContain('--focus-color');
+  });
+
   it('styles disclosure buttons from aria-expanded using selected colors', () => {
     render(
       <>
@@ -270,9 +302,8 @@ describe('Button', () => {
     );
   });
 
-  // `PresetSwitcher` tints its open trigger instead of taking the full-strength
-  // fill, and that trigger sits open for a whole stage — so a researcher hovers
-  // it constantly. Any fix that outranked the hover with a higher-specificity
+  // A call site may tint its open state instead of taking the full-strength
+  // fill. Any fix that outranked the hover with a higher-specificity
   // `hover:aria-expanded:bg-selected` would blow the tint back to full.
   it('leaves a call site quieter selected treatment unopposed on hover', () => {
     render(

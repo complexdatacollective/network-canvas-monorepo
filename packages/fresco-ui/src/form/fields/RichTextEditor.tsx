@@ -1150,7 +1150,7 @@ const editorContainerVariants = cva({
 
 const toolbarTokenButtonStyles = buttonVariants({
   size: 'sm',
-  color: 'dynamic',
+  color: 'default',
   variant: 'text',
   textStyle: 'default',
   className: 'h-10 gap-1 px-3 text-sm [&>.lucide]:size-4',

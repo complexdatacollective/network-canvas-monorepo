@@ -146,8 +146,9 @@ Each pull request that changes Fresco gets its own database instead, from
 default branch); one into `schema-9` copies `preview/schema-9`, so stacked pull
 requests stack their databases. The branch is named `preview/<git branch>`,
 created when the pull request opens, kept across pushes, replaced when the
-pull request is retargeted, and deleted when it closes (unless another
-preview is still copied from it). Its connection strings and a
+pull request is retargeted, and deleted when it closes. A preview that
+another preview is still copied from is kept until the last of those copies is
+deleted, and is then deleted with it. Its connection strings and a
 `PREVIEW_DATABASE_BRANCH` marker are set as Netlify values scoped to that git
 branch.
 Netlify scopes values to a git branch, not to a pull request, so pull requests

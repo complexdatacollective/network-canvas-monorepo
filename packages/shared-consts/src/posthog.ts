@@ -1,3 +1,5 @@
+import { randomUUID } from './random-uuid.ts';
+
 /**
  * PostHog configuration shared by every Network Canvas product.
  *
@@ -122,13 +124,16 @@ export function buildAppSuperProperties({
  */
 export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
   return async (event: string, properties: Record<string, unknown>) => {
-    const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, {
+    // Built apart from the call: Cloudflare's RequestInit, which the protocol
+    // review worker type-checks this file against, has no `keepalive`.
+    const init = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
       body: JSON.stringify({
         api_key: POSTHOG_API_KEY,
         event,
-        distinct_id: crypto.randomUUID(),
+        distinct_id: randomUUID(),
         properties: {
           ...app,
           $process_person_profile: false,
@@ -137,7 +142,8 @@ export function sendAnonymousPostHogEvent(app: AppSuperProperties) {
           ...properties,
         },
       }),
-    });
+    };
+    const response = await fetch(`${POSTHOG_HOST}/i/v0/e/`, init);
     if (!response.ok) {
       throw new Error(`PostHog capture failed with status ${response.status}`);
     }

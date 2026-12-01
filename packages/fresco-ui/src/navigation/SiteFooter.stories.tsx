@@ -134,11 +134,7 @@ const meta: Meta<StoryArgs> = {
         }
         socialLinks={socialLinks}
         extraContent={
-          showExtraContent ? (
-            <Button color="dynamic" size="sm">
-              en-US
-            </Button>
-          ) : undefined
+          showExtraContent ? <Button size="sm">en-US</Button> : undefined
         }
         className={cx('mx-auto', widthClasses[containerWidth])}
       />

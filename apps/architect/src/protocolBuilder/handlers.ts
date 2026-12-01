@@ -57,6 +57,8 @@ import type { ResourceBridge } from './resourceBridge.ts';
 import {
   createSection,
   deleteStageSection,
+  newestUndoStep,
+  retireAssets,
   stageCodebook,
   stageInterfaceText,
   submitSection,
@@ -208,7 +210,9 @@ export const ArchitectHandlers = (
             const held = heldSections(
               revisions,
               [
-                ...(promotion === undefined ? [] : [ASSETS_SECTION]),
+                ...(promotion === undefined && input.retire === undefined
+                  ? []
+                  : [ASSETS_SECTION]),
                 ...(input.interfaceText === undefined
                   ? []
                   : [SETTINGS_SECTION]),
@@ -255,6 +259,7 @@ export const ArchitectHandlers = (
             if (
               words === undefined &&
               codebook === undefined &&
+              input.retire === undefined &&
               contentHash(document) === before.revision.contentHash
             ) {
               complete(before.revision);
@@ -263,16 +268,27 @@ export const ArchitectHandlers = (
                 ...(promoted === undefined ? {} : { promoted }),
               };
             }
+            const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
-              revisions.write(() =>
-                submitSection(
+              revisions.write(async () => {
+                const stepBefore = newestUndoStep(store);
+                const written = await submitSection(
                   store,
                   parseSectionId(input.sectionId),
                   document,
                   words?.interfaceText,
                   codebook,
-                ),
-              ),
+                );
+                if (written.status === 'written' && retire !== undefined) {
+                  retireAssets(
+                    store,
+                    retire,
+                    (id) => resources.isStaged(id),
+                    stepBefore,
+                  );
+                }
+                return written;
+              }),
             );
             if (result.status === 'refused') {
               return yield* new InvalidShape({
@@ -324,7 +340,9 @@ export const ArchitectHandlers = (
             const promotion = input.promote;
             const held = heldSections(revisions, [
               ...(input.kind === 'stage' ? [STAGE_ORDER_SECTION] : []),
-              ...(promotion === undefined ? [] : [ASSETS_SECTION]),
+              ...(promotion === undefined && input.retire === undefined
+                ? []
+                : [ASSETS_SECTION]),
               ...(input.interfaceText === undefined ? [] : [SETTINGS_SECTION]),
             ]);
             if (held.length > 0) {
@@ -350,17 +368,28 @@ export const ArchitectHandlers = (
             if (planned?.status === 'failed') {
               return yield* new PromotionFailed({ failure: planned.failure });
             }
+            const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
-              revisions.write(() =>
-                createSection(
+              revisions.write(async () => {
+                const stepBefore = newestUndoStep(store);
+                const created = await createSection(
                   store,
                   input.kind,
                   Redacted.value(input.document),
                   input.position,
                   words?.interfaceText,
                   codebook,
-                ),
-              ),
+                );
+                if (created.status === 'created' && retire !== undefined) {
+                  retireAssets(
+                    store,
+                    retire,
+                    (id) => resources.isStaged(id),
+                    stepBefore,
+                  );
+                }
+                return created;
+              }),
             );
             if (result.status === 'exists') {
               return yield* new SectionExists({ sectionId: result.sectionId });

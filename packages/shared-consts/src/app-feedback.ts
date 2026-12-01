@@ -1,3 +1,5 @@
+import { randomUUID } from './random-uuid.ts';
+
 /**
  * The Feedback control in Architect, Interviewer and Fresco answers a PostHog
  * survey of type API, "App feedback". The ids are the survey's and its
@@ -43,7 +45,7 @@ export function appFeedbackSurvey(
     onSubmit: async ({ feedback, email }: AppFeedbackResponse) => {
       await captureResponse('survey sent', {
         $survey_id: APP_FEEDBACK_SURVEY.id,
-        $survey_submission_id: crypto.randomUUID(),
+        $survey_submission_id: randomUUID(),
         $survey_completed: true,
         [`$survey_response_${APP_FEEDBACK_SURVEY.question}`]: feedback,
         ...(email === undefined

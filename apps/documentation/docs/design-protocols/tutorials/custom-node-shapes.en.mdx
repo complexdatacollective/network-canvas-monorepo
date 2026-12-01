@@ -33,19 +33,22 @@ Information](/en/get-started/protocol-schema-information) for details.
 
 ## Add shapes to a node type
 
-Custom shapes belong to one node type. To add them:
+Custom shapes belong to one node type. To add one:
 
 1. Open the codebook and edit the node type, or create a new one.
-2. Find **Custom shapes** in the **Node appearance** section.
-3. Click **Add a shape**. A window opens where you can import a new SVG file,
-   or choose an SVG image that is already one of the protocol's resources.
+2. Find the **Shape** field in the **Node appearance** section.
+3. Click **Add custom shape**, after the built-in shapes. A window opens where
+   you can import a new SVG file, or choose an SVG image that is already one of
+   the protocol's resources.
 4. Give the shape a name. Architect suggests the name of the file. Every shape
    of the node type needs a name that no other shape of that type uses.
+5. Click **Add shape**. The new shape is chosen as the default shape of the
+   node type.
 
-![The Edit Node Type dialog in Architect. The Custom shapes section lists the shapes of the node type, each with a preview showing where the label will go, a Shape name field, and a remove button, above an Add a shape button.](/assets/img/custom-node-shapes/architect-custom-shapes.png)
+![The Edit Node Type dialog in Architect. The Shape field offers circle, square, and diamond, followed by the custom shapes of the node type and an Add custom shape button. An Edit custom shapes button is below the shapes.](/assets/img/custom-node-shapes/architect-custom-shapes.png)
 
-Each shape is shown with a preview that includes a sample label, so you can
-check where the label will sit before you use the shape.
+Before you add a shape, Architect shows a preview with a sample label, so you
+can check where the label will sit.
 
 Architect checks each file when you add it. A file that can't be used as a
 shape is refused, with a message saying what needs to change. See [Prepare an
@@ -61,9 +64,13 @@ you choose a shape for that node type:
 
 ![The Map attribute to shape settings in Architect. Under the heading Shape for each value, each value of a categorical attribute named type has its label above a set of tiles offering circle, square, and diamond followed by the node type's custom shapes, with the chosen tile highlighted.](/assets/img/custom-node-shapes/architect-shape-mapping.png)
 
-To remove a shape, click its remove button. A shape that is in use as the
-default shape or in the shape mapping can't be removed until you choose another
-shape in its place.
+To rename or delete the custom shapes of a node type, click **Edit custom
+shapes** below the shapes. A shape that is in use as the default shape or in the
+shape mapping can't be deleted until you choose another shape in its place.
+
+When you save the node type, Architect also deletes the SVG image of each
+deleted shape from the protocol's resources, unless another part of the
+protocol uses the image.
 
 ## Prepare an SVG file
 

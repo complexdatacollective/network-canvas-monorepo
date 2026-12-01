@@ -314,7 +314,6 @@ export function RowListItem({
         icon={<Pencil />}
         aria-label={`Edit ${noun}`}
         lang="en"
-        color="dynamic"
         disabled={interactionDisabled}
         onClick={onEdit}
       />

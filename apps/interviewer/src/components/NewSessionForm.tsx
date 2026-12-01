@@ -170,7 +170,7 @@ export function NewSessionFormView({
         data-testid="new-session-case-id"
       />
       <div className="flex items-center justify-end gap-[2cqi]">
-        <Button type="button" variant="text" color="dynamic" onClick={onCancel}>
+        <Button type="button" variant="text" onClick={onCancel}>
           {intl.formatMessage(commonMessages.cancel)}
         </Button>
         <SubmitButton data-testid="new-session-submit">

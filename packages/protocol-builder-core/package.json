@@ -15,7 +15,8 @@
     "./contract/errors": "./src/contract/errors.ts",
     "./contract/schemas": "./src/contract/schemas.ts",
     "./contract/session": "./src/contract/session.ts",
-    "./empty-protocol": "./src/emptyProtocol.ts"
+    "./empty-protocol": "./src/emptyProtocol.ts",
+    "./retired-assets": "./src/retiredAssets.ts"
   },
   "scripts": {
     "test": "vitest run",

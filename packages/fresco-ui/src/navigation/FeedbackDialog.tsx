@@ -27,6 +27,7 @@ import { createStore } from 'zustand/vanilla';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 
 import { Button, type ButtonProps, IconButton } from '../Button';
 import Dialog from '../dialogs/Dialog';
@@ -40,11 +41,7 @@ import { NativeLink } from '../NativeLink';
 import SegmentedSwitcherField from '../SegmentedSwitcher/SegmentedSwitcherField';
 import { useToast } from '../Toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
-import {
-  COMMUNITY_FORUM_URL,
-  FORUM_TOPIC_URL_MAX_LENGTH,
-  forumTopicUrl,
-} from './communityForum';
+import { FORUM_TOPIC_URL_MAX_LENGTH, forumTopicUrl } from './communityForum';
 import { feedbackMarkdown } from './feedbackMarkdown';
 
 const messages = defineMessages({
@@ -387,7 +384,7 @@ export default function FeedbackDialog({
   maxLength,
   display = 'label',
   variant = 'text',
-  color = 'dynamic',
+  color,
   size = 'sm',
   className,
   renderTrigger,
