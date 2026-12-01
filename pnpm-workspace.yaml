@@ -43,8 +43,6 @@ catalog:
   '@chromatic-com/storybook': ^5.6.0
   # Every `@effect/*` entry must be the exact version `effect` is pinned to
   # below; the ecosystem ships one version number for all of them.
-  # scripts/ci/effect-catalog.mjs checks this, and moves these entries on a
-  # Dependabot PR that bumps `effect` alone.
   '@effect/sql-pg': 4.1.6
   '@effect/platform-node': 4.1.6
   # Not a direct dependency: the override below holds @effect/platform-node's
