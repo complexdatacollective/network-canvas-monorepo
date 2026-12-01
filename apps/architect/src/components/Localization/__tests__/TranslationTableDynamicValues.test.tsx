@@ -9,6 +9,7 @@ import {
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
+  optionCaseKey,
 } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -351,6 +352,140 @@ describe('TranslationTable: the text of a codebook definition', () => {
   });
 });
 
+const MOOD = testVariableId('mood');
+const NICKNAME = testId('dynamic/nickname');
+const TIME_KNOWN = testId('dynamic/time-known');
+const PREFERRED_NAME = testId('dynamic/preferred-name');
+
+/** A categorical attribute whose one option has wording to translate. */
+const moodVariable = {
+  name: 'mood',
+  type: 'categorical',
+  options: [
+    { id: testId('option/happy'), value: 'happy', label: { en: 'Happy' } },
+  ],
+};
+
+/**
+ * A Person node type with a custom Label, a dynamic attribute and an
+ * attribute whose option has wording; a Place node type that uses the default
+ * Label; a Knows edge type and the participant, each with a dynamic attribute.
+ * Each codebook entry is written with its attributes before its Label.
+ */
+const protocolWithDynamicAttributes = (() => {
+  const base = dynamicValuesProtocol({ en: WELCOME });
+  return {
+    ...base,
+    codebook: {
+      node: {
+        person: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [MOOD]: moodVariable },
+          dynamicAttributes: {
+            [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
+          },
+          label: { en: 'Someone' },
+        },
+        place: {
+          name: 'Place',
+          color: 'node-color-seq-2',
+          shape: { default: 'circle' },
+          variables: { [MOOD]: moodVariable },
+          label: 'default',
+        },
+      },
+      edge: {
+        knows: {
+          name: 'Knows',
+          dynamicAttributes: {
+            [TIME_KNOWN]: { name: 'Time known', text: { en: 'A while' } },
+          },
+        },
+      },
+      ego: {
+        variables: base.codebook.ego?.variables,
+        dynamicAttributes: {
+          [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+        },
+      },
+    },
+  } as unknown as CurrentProtocol;
+})();
+
+/** Each group of rows: its heading, then the name of each of its rows. */
+const tableGroups = () =>
+  Array.from(document.querySelectorAll('tbody')).flatMap((body) => {
+    const heading = body.querySelector('th[scope="rowgroup"]');
+    if (!heading) return [];
+    return [
+      [
+        heading.textContent,
+        ...Array.from(
+          body.querySelectorAll('th[scope="row"]'),
+          (row) => row.firstElementChild?.textContent,
+        ),
+      ],
+    ];
+  });
+
+describe('TranslationTable: the rows of the Label and dynamic attributes', () => {
+  it('groups them under their node type, edge type or the participant, the Label first', () => {
+    renderTable(protocolWithDynamicAttributes);
+
+    expect(
+      tableGroups().filter(([heading]) => heading?.startsWith('Codebook')),
+    ).toEqual([
+      [
+        'Codebook · Person · node type',
+        'Label',
+        'Dynamic attribute › Nickname',
+        'mood › Option 1 label',
+      ],
+      ['Codebook · Place · node type', 'mood › Option 1 label'],
+      ['Codebook · Knows · edge type', 'Dynamic attribute › Time known'],
+      ['Codebook · Participant', 'Dynamic attribute › Preferred name'],
+    ]);
+  });
+
+  it('links each heading to its entry in the codebook', () => {
+    renderTable(protocolWithDynamicAttributes);
+
+    for (const name of ['Person', 'Knows', 'Participant']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        expect.stringContaining('codebook'),
+      );
+    }
+  });
+
+  // The default Label is Network Canvas's wording, which the type does not
+  // store: it is translated in one row for every type, among the messages.
+  it('lists the default Label once, among the messages, and not under a node type that uses it', () => {
+    renderTable(protocolWithDynamicAttributes);
+
+    const rows = tableGroups().flatMap(([, ...names]) => names);
+    expect(rows.filter((row) => row === 'Label')).toHaveLength(1);
+    expect(
+      rows.filter((row) => row === 'Messages › Default node label'),
+    ).toHaveLength(1);
+  });
+
+  it('finds the rows of the codebook by searching for it', async () => {
+    const { user } = renderTable(protocolWithDynamicAttributes);
+
+    await user.type(screen.getByRole('searchbox'), 'node type');
+
+    await waitFor(() =>
+      expect(tableGroups().map(([heading]) => heading)).toEqual([
+        'Codebook · Person · node type',
+        'Codebook · Place · node type',
+      ]),
+    );
+  });
+});
+
 const SAM = testId('condition/sam');
 const ALEX = testId('condition/alex');
 const KIM = testId('condition/kim');
@@ -500,6 +635,44 @@ const questionOf = (store: RenderedTable['store'], field: number): unknown => {
     : undefined;
 };
 
+/** An Ego Form whose one question is inline logic on each answer to mood. */
+const answersLogicProtocol = (() => {
+  const base = dynamicValuesProtocol({ en: WELCOME });
+  const mood = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'ego',
+    variableId: MOOD,
+  });
+  const field = {
+    id: testId('field/mood'),
+    variable: testVariableId('firstName'),
+    prompt: {
+      en: `{${mood}, select, missing {How are you?} ${optionCaseKey(testId('option/happy'))} {Glad to hear it?} other {How are you?}}`,
+    },
+  };
+  const content = fieldBlockMarkdown(field.id);
+  return {
+    ...base,
+    codebook: {
+      ...base.codebook,
+      ego: {
+        variables: {
+          ...base.codebook.ego?.variables,
+          [MOOD]: { ...moodVariable, component: 'RadioGroup' },
+        },
+      },
+    },
+    stages: [
+      {
+        id: testId('stage/mood'),
+        type: 'EgoForm',
+        label: { en: 'Mood' },
+        form: { content: { en: content }, fields: [field] },
+      },
+    ],
+  } as unknown as CurrentProtocol;
+})();
+
 describe('TranslationTable: inline logic', () => {
   it('writes out a line that is inline logic, each version under the rule that chooses it', () => {
     renderTable(inlineLogicProtocol);
@@ -509,6 +682,16 @@ describe('TranslationTable: inline logic', () => {
       expect.stringMatching(/^Else if: .*Alex.*Is your name still Alex\?$/),
       'OtherwiseWhat is your name?',
     ]);
+  });
+
+  it('calls a line that is inline logic by the name that its editor gives it', () => {
+    renderTable(answersLogicProtocol);
+
+    // The question is the only text with logic, written out by version.
+    const block = document.querySelector('[data-logic-summary="answers"]');
+    expect(block?.firstElementChild).toHaveTextContent(
+      /^Different wording for each answer/,
+    );
   });
 
   it('starts a translation from the logic of the English text, each version empty', () => {

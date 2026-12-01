@@ -45,7 +45,7 @@ import {
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
-import { logicOptionLabel } from './logicOptions.ts';
+import { type LogicSubject, logicOptionLabel } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor } from './valueNaming.ts';
 import { logicVersionLabel } from './versionLabels.ts';
@@ -353,6 +353,7 @@ export function DynamicMessageSummary({
   site,
   blockMarkdown,
   fieldSummary,
+  logicChooses = 'content',
 }: Readonly<{
   message: string;
   /** Whether the words are markdown, drawn here with their formatting. */
@@ -362,6 +363,12 @@ export function DynamicMessageSummary({
    * drawn with its blocks, as its editor draws them.
    */
   multiline: boolean;
+  /**
+   * What the logic that is drawn with its versions chooses: content, for a
+   * logic block, or wording, for a line of text that is one piece of inline
+   * logic written out by version. It decides what the logic is called.
+   */
+  logicChooses?: LogicSubject;
   /** How markdown with blocks is drawn (see `MessageNodesSummary`). */
   blockMarkdown?: BlockMarkdown;
   locale: LocaleTag;
@@ -468,7 +475,7 @@ export function DynamicMessageSummary({
                 {...labelLanguage}
                 className="text-xs font-semibold text-current/70"
               >
-                {logicOptionLabel(intl, option, 'content')}
+                {logicOptionLabel(intl, option, logicChooses)}
                 {(meta.kind === 'answers' || meta.kind === 'number') && (
                   <>
                     {': '}

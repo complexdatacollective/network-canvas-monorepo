@@ -7,6 +7,7 @@ import {
   NodeDefinitionSchema,
   type Variable,
   VariableSchema,
+  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -557,6 +558,57 @@ const withDefaultLabelIfMissing = (document: SectionDoc): void => {
     defineOwn(document, 'label', DEFAULT_LABEL);
   }
 };
+
+/**
+ * The properties of an entity type that its definitions' text reads, which
+ * a save leaves out once nothing is left in them.
+ */
+const TEXT_DEFINITION_PROPERTIES = [
+  'conditions',
+  'functions',
+  'dynamicAttributes',
+] as const;
+
+/**
+ * An entity type's document as a save writes it: without the conditions and
+ * functions that no text of its Label and dynamic attributes uses any more
+ * (`withoutUnusedTextDefinitions`), and without a record of dynamic
+ * attributes that is empty. `unsetProperties` names the properties that are
+ * then absent, for an update to take out of the stored document.
+ */
+export function entityDocumentAsSaved(
+  document: CodebookEntityDraft,
+  localization: ProtocolLocalization | undefined,
+): Readonly<{ document: SectionDoc; unsetProperties: readonly string[] }> {
+  const kept = cloneDocument(
+    withoutUnusedTextDefinitions(document, localization),
+  );
+  if (
+    isRecord(kept.dynamicAttributes) &&
+    Object.keys(kept.dynamicAttributes).length === 0
+  ) {
+    delete kept.dynamicAttributes;
+  }
+  return {
+    document: kept,
+    unsetProperties: TEXT_DEFINITION_PROPERTIES.filter(
+      (key) => !Object.hasOwn(kept, key),
+    ),
+  };
+}
+
+/**
+ * The properties that the entity form owns and that `document` does not
+ * have, for an update to take out of the stored document: the custom shapes
+ * of a type left with none, and what a save left out of its definitions
+ * (`entityDocumentAsSaved`).
+ */
+export const entityPropertiesAbsentFrom = (
+  document: CodebookEntityDraft,
+): readonly string[] =>
+  ['customShapes', ...TEXT_DEFINITION_PROPERTIES].filter(
+    (key) => !Object.hasOwn(document, key),
+  );
 
 /** The whole section document a new node, edge or ego type is created from. */
 export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {

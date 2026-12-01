@@ -172,11 +172,11 @@ describe('TranslationTable', () => {
 
     const headers = rowHeaders().map(rowName);
     expect(headers).toContain('Label');
-    expect(headers).toContain('Dynamic attributes › Nickname');
+    expect(headers).toContain('Dynamic attribute › Nickname');
     // One row each: neither has versions of its own.
     expect(headers.filter((header) => header === 'Label')).toHaveLength(1);
     expect(
-      headers.filter((header) => header?.startsWith('Dynamic attributes')),
+      headers.filter((header) => header?.startsWith('Dynamic attribute ›')),
     ).toHaveLength(1);
   });
 

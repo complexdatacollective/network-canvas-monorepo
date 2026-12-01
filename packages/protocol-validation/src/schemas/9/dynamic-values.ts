@@ -331,8 +331,10 @@ export const dynamicValueUnshowableReason = (
     ) ?? false;
   if (labelled(true) && labelled(false)) return undefined;
   const attribute =
-    variable.name === undefined ? 'the yes/no attribute' : `"${variable.name}"`;
-  return `${attribute} is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different version for each answer.`;
+    variable.name === undefined
+      ? 'the Boolean attribute'
+      : `"${variable.name}"`;
+  return `${attribute} is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the wording a different version for each answer.`;
 };
 
 /**
@@ -621,7 +623,7 @@ const describeValue = (
 };
 
 const ANSWERS_ARE_NOT_CASES =
-  'only a categorical, ordinal or yes/no attribute can have a different version for each answer';
+  'only a categorical, ordinal or Boolean attribute can have a different version for each answer';
 
 /**
  * Why rules about `about` cannot choose a version where the wording does not
@@ -1029,6 +1031,11 @@ const functionsIn = (functions: unknown): Functions | undefined => {
  * only the interview knows where it shows one (the Family Pedigree's person
  * form). Validation and Architect's palette both build their answers from
  * this, as they do for a stage's text from `dynamicValueContextFor`.
+ *
+ * A node type's Label and dynamic attributes may show its encrypted
+ * attributes: the interview decrypts them for display, as it does wherever a
+ * node is labelled (design §7.10). Everywhere else, text cannot show an
+ * encrypted attribute.
  */
 export const codebookDefinitionValueContext = ({
   codebook,
@@ -1044,7 +1051,16 @@ export const codebookDefinitionValueContext = ({
     entity === 'ego'
       ? entryOf(codebook, 'ego')
       : entryOf(entryOf(codebook, entity), type);
-  const variables = variablesIn(definition);
+  const declared = variablesIn(definition);
+  const variables =
+    entity === 'node'
+      ? Object.fromEntries(
+          Object.entries(declared).map(([id, variable]) => [
+            id,
+            { ...variable, encrypted: false },
+          ]),
+        )
+      : declared;
   const dynamicAttributes = namedDefinitionsIn(definition);
   const functions = functionsIn(entryOf(definition, 'functions'));
   return {

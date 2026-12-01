@@ -211,6 +211,14 @@ export const GroupedByEntity: Story = {
       canvasElement.querySelectorAll('[data-entity="node"]'),
     ).toHaveLength(3);
     await expect(canvas.getByText('Interview')).toBeVisible();
+    // Each group is named with its entity, the first (under the entity's
+    // heading) as well as the others.
+    await expect(
+      canvas.getByRole('group', { name: 'Node, Attributes' }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('group', { name: 'Node, Functions' }),
+    ).toBeVisible();
 
     // A function whose settings come next is chosen, and the list stays.
     await userEvent.click(

@@ -7,11 +7,11 @@ import {
   LABEL_DEFINITION_KEY,
 } from './dynamic-attributes.ts';
 import {
-  codebookDefinitionValidationContext,
   functionsContextOf,
   stageDynamicValueContext,
 } from './dynamic-value-validation.ts';
 import {
+  codebookDefinitionValueContext,
   type DynamicValueSiteContext,
   isLabelledDynamicValueRole,
   parseDynamicValueName,
@@ -69,11 +69,11 @@ const ownersOf = (
         self: entity.entity,
         functions,
         definitions: codebookDefinitionsOf(owner),
-        context: codebookDefinitionValidationContext(
-          protocol.codebook,
-          entity.entity,
-          entity.type,
-        ),
+        context: codebookDefinitionValueContext({
+          codebook: protocol.codebook,
+          entity: entity.entity,
+          ...(entity.type === undefined ? {} : { type: entity.type }),
+        }),
       },
     ];
   });

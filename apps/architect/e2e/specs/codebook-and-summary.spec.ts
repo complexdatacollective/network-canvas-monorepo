@@ -1,6 +1,12 @@
+import type { Page } from '@playwright/test';
+
 import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 
 import { expect, test } from '../fixtures/architect-test.js';
+import {
+  PERSON_TYPE,
+  protocolWithCensus,
+} from '../fixtures/piped-text-protocol.js';
 import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
@@ -640,3 +646,192 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
     await expect(type).toBeFocused();
   });
 }
+
+/** Opens the node type editor of the Person type of `protocolWithCensus`. */
+async function editPersonType(page: Page) {
+  await page.goto('/protocol/codebook');
+  await page
+    .getByRole('region', { name: 'Person node type' })
+    .getByRole('button', { name: 'Edit entity' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test.describe('the Label section of a node type', () => {
+  test('starts collapsed while the default label is used, is made the type’s own by a first edit, and goes back to the default after a question', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    await seed(protocolWithCensus());
+    let dialog = await editPersonType(page);
+    let section = dialog.getByRole('region', { name: 'Label' });
+    const disclosure = section.getByRole('button', {
+      name: 'Label',
+      exact: true,
+    });
+    const badge = section.getByText('Default label', { exact: true });
+
+    // Collapsed while the default is used: it says what the default shows.
+    await expect(badge).toBeVisible();
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    await expect(section.getByRole('textbox', { name: 'Label' })).toHaveCount(
+      0,
+    );
+    await expect(
+      section.getByText('Shows the node’s name, its label or its number'),
+    ).toBeVisible();
+
+    // Expanded, it shows the default's logic, and the default is in use.
+    await disclosure.click();
+    const label = section.getByRole('textbox', { name: 'Label' });
+    await expect(
+      label.getByRole('button', {
+        name: /^If … else: Find attribute \(name\)/,
+      }),
+    ).toBeVisible();
+    const useDefault = section.getByRole('button', {
+      name: 'Use the default label',
+    });
+    await expect(useDefault).toBeDisabled();
+
+    // A first edit makes it the type's own.
+    await label.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' ⭐');
+    await expect(badge).toBeHidden();
+    await expect(useDefault).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+    const custom = (
+      await readProtocolJson(
+        page,
+        (protocol) =>
+          protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+      )
+    ).codebook.node?.[PERSON_TYPE];
+    if (custom === undefined || custom.label === 'default') {
+      throw new Error('the Label was not made the type’s own');
+    }
+    // The default's wording and the definitions it reads are copied into
+    // the type, which now has a Label of its own.
+    expect(custom.label.en).toMatch(/ ⭐$/);
+    expect(Object.keys(custom.conditions ?? {})).toHaveLength(2);
+    expect(
+      Object.values(custom.functions ?? {})
+        .map((use) => use.function)
+        .toSorted(),
+    ).toEqual(['findAttribute', 'findAttribute', 'nodeNumber']);
+
+    // A Label of the type's own starts expanded.
+    dialog = await editPersonType(page);
+    section = dialog.getByRole('region', { name: 'Label' });
+    await expect(
+      section.getByRole('button', { name: 'Label', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
+      '⭐',
+    );
+
+    // Going back to the default asks first.
+    await section
+      .getByRole('button', { name: 'Use the default label' })
+      .click();
+    const question = page.getByRole('dialog', {
+      name: 'Use the default label?',
+    });
+    await expect(question).toContainText(
+      'The default label replaces the label that you wrote for Person nodes, in every language.',
+    );
+    await question
+      .getByRole('button', { name: 'Use the default label' })
+      .click();
+    await expect(question).toBeHidden();
+    await expect(
+      section.getByText('Default label', { exact: true }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+    const restored = await readProtocolJson(
+      page,
+      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label === 'default',
+    );
+    // Nothing of the default is stored on the type.
+    expect(restored.codebook.node?.[PERSON_TYPE]?.label).toBe('default');
+    expect(restored.codebook.node?.[PERSON_TYPE]?.conditions ?? {}).toEqual({});
+    expect(restored.codebook.node?.[PERSON_TYPE]?.functions ?? {}).toEqual({});
+  });
+});
+
+test.describe('the dynamic attributes of a node type', () => {
+  test('are listed by name, created with a name and a value, and deleted when nothing shows them', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    await seed(protocolWithCensus());
+    const dialog = await editPersonType(page);
+    const section = dialog.getByRole('region', { name: 'Dynamic attributes' });
+    await expect(
+      section.getByText('There are no dynamic attributes.'),
+    ).toBeVisible();
+
+    await section
+      .getByRole('button', { name: 'Create dynamic attribute' })
+      .click();
+    const create = page.getByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    await expect(
+      create.getByText(
+        'It is added to the Person node type, and you can use it in any stage.',
+      ),
+    ).toBeVisible();
+    await create.getByRole('textbox', { name: 'Name' }).fill('Greeting');
+    await create.getByRole('textbox', { name: 'Value' }).click();
+    await page.keyboard.type('Hello, friend');
+    await create.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(create).toBeHidden();
+
+    await expect(section.getByText('Greeting', { exact: true })).toBeVisible();
+    await expect(
+      section.getByText('There are no dynamic attributes.'),
+    ).toBeHidden();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+
+    const saved = await readProtocolJson(
+      page,
+      (protocol) =>
+        Object.keys(
+          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+        ).length > 0,
+    );
+    expect(
+      Object.values(
+        saved.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+      ),
+    ).toEqual([{ name: 'Greeting', text: { en: 'Hello, friend' } }]);
+
+    // Nothing shows it, so it can be deleted: it goes when the type is
+    // saved.
+    const again = await editPersonType(page);
+    const list = again.getByRole('region', { name: 'Dynamic attributes' });
+    await expect(list.getByText('Greeting', { exact: true })).toBeVisible();
+    await list.getByRole('button', { name: /^Delete/ }).click();
+    await expect(
+      list.getByText('There are no dynamic attributes.'),
+    ).toBeVisible();
+    await again.getByRole('button', { name: 'Save entity' }).click();
+    const removed = await readProtocolJson(
+      page,
+      (protocol) =>
+        Object.keys(
+          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+        ).length === 0,
+    );
+    expect(
+      removed.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+    ).toEqual({});
+  });
+});

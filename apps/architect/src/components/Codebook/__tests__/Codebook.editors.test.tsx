@@ -185,4 +185,34 @@ describe('the codebook’s editors', () => {
       ).toContain('shoe_size'),
     );
   });
+
+  it('lists each node type’s Label first, marked while it is the default label', () => {
+    renderCodebook({}, (protocol) => {
+      const person = protocol.codebook.node?.[PERSON];
+      if (person === undefined) throw new Error('No Person node type.');
+      person.label = 'default';
+    });
+
+    const lists = screen.getAllByRole('list', { name: /dynamic attributes$/ });
+    const person = lists.find((list) =>
+      within(list).queryByText('Default label'),
+    );
+    expect(person).toBeDefined();
+    const [first] = within(person as HTMLElement).getAllByRole('listitem');
+    expect(first).toHaveTextContent(/^LabelDefault label$/);
+  });
+
+  it('opens the participant’s dynamic attributes for editing', async () => {
+    const { user } = renderCodebook();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attributes' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit the participant',
+    });
+    expect(
+      within(dialog).getByRole('heading', { name: 'Dynamic attributes' }),
+    ).toBeInTheDocument();
+  });
 });

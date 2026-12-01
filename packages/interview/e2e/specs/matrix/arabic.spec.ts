@@ -100,6 +100,9 @@ function arabicInterview() {
     ],
   });
   const home = person.addVariable({ name: 'home', type: 'location' });
+  // The roster's "location" column: a card shows an attribute that the
+  // stage maps a column to, and the mapping matches columns by name.
+  const city = person.addVariable({ name: 'location', type: 'text' });
   const friendship = synth.addEdgeType({ name: 'صداقة' });
   const strength = friendship.addVariable({
     id: 'strength',
@@ -212,7 +215,7 @@ function arabicInterview() {
       dataSource: ROSTER_ASSET.assetId,
       panelTitle: 'يمكن إضافتهم',
       cardOptions: {
-        additionalProperties: [{ label: 'المدينة', variable: 'location' }],
+        additionalProperties: [{ label: 'المدينة', variable: city.id }],
       },
     })
     .addPrompt({ text: 'من تعرف من هذه القائمة؟' });

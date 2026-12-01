@@ -159,7 +159,12 @@ export function useEditorEnvironment({
     labelText,
     interfaceLanguage: { lang: intl.locale, dir: appDirection },
   });
-  const choices = dynamicValueChoices(context);
+  const offered = dynamicValueChoices(context);
+  const { mayShow } = site;
+  const choices =
+    mayShow === undefined
+      ? offered
+      : offered.filter((choice) => mayShow(choice.name));
   // The roles whose rules may ask whether the node is the participant.
   const participantRoles = new Set<ConditionRole>(
     aboutChoices.filter((role) => context.participantRoles?.has(role) === true),

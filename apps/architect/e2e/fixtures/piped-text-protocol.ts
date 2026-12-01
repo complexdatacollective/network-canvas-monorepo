@@ -31,7 +31,7 @@ export const INFO_STAGE_ID = objectId('info');
 const ANSWERS_STAGE_ID = objectId('answers');
 
 /** The mood attribute's options, by the id text chooses each by. */
-const MOOD_OPTION_IDS = {
+export const MOOD_OPTION_IDS = {
   happy: objectId('mood-happy'),
   sad: objectId('mood-sad'),
   calm: objectId('mood-calm'),
@@ -376,5 +376,81 @@ export function protocolWithFormLogic(): CurrentProtocol {
           }
         : stage,
     ),
+  });
+}
+
+/** The id of the Dyad Census stage that `protocolWithCensus` adds. */
+export const CENSUS_STAGE_ID = objectId('census');
+
+/** The person node type, whose Label the census names each node by. */
+export const PERSON_TYPE = PERSON_TYPE_ID;
+
+/** The edge type that the census creates. */
+const KNOWS_TYPE_ID = testTypeId('knows');
+
+/**
+ * The protocol of `pipedTextProtocol`, with a friendship edge type and a
+ * Dyad Census stage over the person type, before the Information stage,
+ * whose prompt names the pair on screen by their Labels:
+ * "Do {First node: Label} and {Second node: Label} know each other?".
+ */
+export function protocolWithCensus(): CurrentProtocol {
+  const protocol = pipedTextProtocol();
+  const label = (role: 'dyadSource' | 'dyadTarget') =>
+    dynamicValueNameFor({ kind: 'label', role });
+  const [egoForm, ...rest] = protocol.stages;
+  if (egoForm === undefined) throw new Error('the protocol has stages');
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      edge: { [KNOWS_TYPE_ID]: { name: 'knows', color: 'edge-color-seq-1' } },
+    },
+    stages: [
+      egoForm,
+      {
+        id: CENSUS_STAGE_ID,
+        type: 'DyadCensus',
+        label: { en: 'Who knows whom' },
+        subject: { entity: 'node', type: PERSON_TYPE_ID },
+        prompts: [
+          {
+            id: objectId('census-prompt'),
+            text: {
+              en: `Do {${label('dyadSource')}} and {${label('dyadTarget')}} know each other?`,
+            },
+            createEdge: KNOWS_TYPE_ID,
+          },
+        ],
+      },
+      ...rest,
+    ],
+  });
+}
+
+/**
+ * The protocol of `protocolWithCensus`, in English and Spanish, whose person
+ * type has a Label of its own: a star and the node's nickname, in English
+ * only.
+ */
+export function protocolWithCustomLabel(): CurrentProtocol {
+  const protocol = protocolWithCensus();
+  const person = protocol.codebook.node?.[PERSON_TYPE_ID];
+  if (person === undefined) throw new Error('the protocol has a person type');
+  const nickname = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NODE_NICKNAME_ID,
+  });
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+    codebook: {
+      ...protocol.codebook,
+      node: {
+        ...protocol.codebook.node,
+        [PERSON_TYPE_ID]: { ...person, label: { en: `⭐ {${nickname}}` } },
+      },
+    },
   });
 }

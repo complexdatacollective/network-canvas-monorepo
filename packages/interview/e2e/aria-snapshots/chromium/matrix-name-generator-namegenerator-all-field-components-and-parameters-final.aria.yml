@@ -2,7 +2,7 @@
   - status:
     - heading "Tell us about this person." [level=2]
   - listbox "Added Nodes":
-    - option "Hello there"
+    - option "Node 1"
   - button "Add a person"
   - navigation:
     - button "Text size"

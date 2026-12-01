@@ -930,6 +930,34 @@ describe('SyntheticInterview', () => {
       expect(stageConfig.searchOptions).toBeDefined();
     });
 
+    it('sorts and searches by the id of the name attribute when no attribute is given', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('NameGeneratorRoster', {
+        dataSource: 'externalData',
+        sortOptions: {},
+        searchOptions: {},
+      });
+      stage.addPrompt({ text: 'Select people' });
+
+      const protocol = si.getProtocol();
+      const stageConfig = protocol.stages[0] as {
+        subject: { type: string };
+        sortOptions: { sortOrder: { property: string }[] };
+        searchOptions: { matchProperties: string[] };
+      };
+      const nodeTypes = protocol.codebook.node as Record<
+        string,
+        { variables: Record<string, { name: string }> }
+      >;
+      const variables = nodeTypes[stageConfig.subject.type]?.variables ?? {};
+      const [nameId] = Object.entries(variables).find(
+        ([, variable]) => variable.name === 'name',
+      ) ?? [undefined];
+      expect(nameId).toBeDefined();
+      expect(stageConfig.sortOptions.sortOrder[0]?.property).toBe(nameId);
+      expect(stageConfig.searchOptions.matchProperties).toEqual([nameId]);
+    });
+
     it('maps each column of its data file whose heading is an attribute’s name to that attribute, including attributes added later', () => {
       const si = new SyntheticInterview();
       const person = si.addNodeType({ name: 'Person' });

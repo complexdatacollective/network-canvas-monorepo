@@ -14,8 +14,8 @@ nothing. Inserting, removing and editing values can be undone and redone like
 any other edit, and a value's pill can be dragged to another place in the
 text. A yes/no value shows as words only once both of its answers have
 labels, so until then the list shows it greyed out with a hint to add them
-(for a Toggle, which has no labels, the hint suggests a dynamic attribute
-instead). Values show as pills in the stage editors, the translation
+(for a Toggle, which has no labels, the hint suggests logic that shows
+different wording for each answer instead). Values show as pills in the stage editors, the translation
 table and the protocol summary. The text refers to each attribute, option
 and set of rules by its id, so a pill shows the attribute's current name,
 and renaming an attribute or relabelling an option leaves the text as it is. Showing a value is optional in every

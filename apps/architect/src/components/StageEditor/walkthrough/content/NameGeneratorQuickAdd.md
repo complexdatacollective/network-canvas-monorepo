@@ -51,7 +51,7 @@ Read the full [Name Generator using Quick Add documentation](https://documentati
 
 Whatever the participant types into the box is saved to one text **attribute**. Select an attribute the node type already has, or create a new one. The attribute picker lists only text attributes.
 
-> Do: Use an attribute called `name` unless you have a good reason to use another. By default, Network Canvas will label nodes using this variable throughout the interview.
+> Do: Use an attribute called `name` unless you have a good reason to use another. By default, the node type's Label shows the answer to this attribute on each node throughout the interview.
 
 Read more about [node labeling](https://documentation.networkcanvas.com/design-protocols/key-concepts/node-labelling).
 

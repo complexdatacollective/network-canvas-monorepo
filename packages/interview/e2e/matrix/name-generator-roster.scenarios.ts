@@ -199,6 +199,11 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
         // Stage B: dedicated coercion-proof CSV with mixed digit-length ages.
         const personTypeB = synth.addNodeType({ name: 'PersonB' });
+        // The "name" text variable that addNodeType seeds.
+        const nameVarB = personTypeB.addVariable({
+          name: 'name',
+          type: 'text',
+        });
         const ageVarB = personTypeB.addVariable({
           name: 'age',
           type: 'number',
@@ -215,6 +220,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
           subject: { entity: 'node', type: personTypeB.id },
           dataSource: 'csvRosterCoercion',
           sortOptions: {
+            sortOrder: [{ property: nameVarB.id, direction: 'asc' }],
             sortableProperties: [{ label: 'Age', variable: ageVarB.id }],
           },
         });
@@ -523,6 +529,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
           subject: { entity: 'node', type: personType.id },
           dataSource: 'jsonRoster',
           sortOptions: {
+            sortOrder: [{ property: nameVar.id, direction: 'asc' }],
             sortableProperties: [
               { label: 'Closeness', variable: closenessVar.id },
               { label: 'Name', variable: nameVar.id },
@@ -1063,13 +1070,15 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'roster-encrypted-variable-passphrase-gate',
-      covers: ['encrypted-variable-passphrase-gate'],
+      id: 'roster-encrypted-attribute-asks-no-passphrase',
+      covers: ['encrypted-attribute-asks-no-passphrase'],
       build: () => {
         const synth = new SyntheticInterview();
         const personType = synth.addNodeType({ name: 'Person' });
         // Redeclaring the auto-seeded "name" variable with encrypted:true
         // mutates its existing codebook entry (addVariableToNodeType dedupe).
+        // A data file is stored without encryption, so its "name" column
+        // cannot be stored in it, and the stage's mapping leaves it out.
         personType.addVariable({
           name: 'name',
           type: 'text',
@@ -1093,35 +1102,26 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
         return synth;
       },
       assets: [rosterSmallAsset('jsonRoster')],
-      run: async ({ page }) => {
+      run: async ({ page, interview, protocol }) => {
         const roster = new NameGeneratorRosterFixture(page);
         const firstOption = roster.sourceListbox.getByRole('option').first();
 
-        // The encrypted "name" variable gates the roster: every card is
-        // disabled until the interview's key is in force
-        // (NameGeneratorRoster.tsx, `useEncryption && !unlocked`).
-        await expect(firstOption).toHaveAttribute('aria-disabled', 'true');
-
-        // The 🔑 prompter opens a dialog in which, with no passphrase chosen
-        // in this interview yet, one is chosen and confirmed.
-        const anon = new AnonymisationFixture(page);
-        await expect(anon.prompterButton()).toBeVisible();
-        await anon.openPrompter();
-        await expect(anon.prompterDialog()).toBeVisible();
-        await anon.choosePrompterPassphrase('correct horse battery staple');
-
-        // The passphrase is accepted: the prompter (🔑) is dismissed.
-        await expect(anon.prompterButton()).toBeHidden();
-
-        // With a valid passphrase the roster cards re-enable: the disabledKeys
-        // fix in useSelectionState clears the stale disabled Set once
-        // NameGeneratorRoster stops gating (it passes an empty disabledKeys
-        // rather than leaving a populated one behind). An encrypted node can
-        // then be added, and its name round-trips through decryption to the
-        // Added list under the original label.
+        // Nothing that the stage stores is encrypted, so the roster asks
+        // for no passphrase and every card can be chosen. The names are not
+        // stored, so each card shows the default Label's "Node" and its
+        // position in the roster list.
+        await expect(firstOption).toHaveAccessibleName('Node 1');
         await expect(firstOption).not.toHaveAttribute('aria-disabled', 'true');
-        await roster.addNode('Cara Chen');
-        await expect(roster.getAddedNode('Cara Chen')).toBeVisible();
+        await expect(
+          new AnonymisationFixture(page).prompterButton(),
+        ).toBeHidden();
+
+        await roster.addNode('Node 1');
+        await expect(roster.getAddedNode('Node 1')).toBeVisible();
+        const state = await protocol.getNetworkState(interview.interviewId);
+        expect(state?.nodes).toHaveLength(1);
+        // The mapping is empty, so the node stores no attribute at all.
+        expect(state!.nodes[0]![entityAttributesProperty]).toEqual({});
       },
     },
 

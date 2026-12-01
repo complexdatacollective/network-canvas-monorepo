@@ -42,6 +42,12 @@ The roster interface is split into two panels. One panel displays ‘cards’ th
 
 The panel of cards has a title, which you set in the **Roster panel** section of the stage editor. The title reads "Available to add", in each of your protocol's languages that Network Canvas has wording for, until you change or translate it like any other text. The interview always shows a panel title, so if Network Canvas has no wording in your default language, write the title in that language before you download the protocol. When you add a language that Network Canvas has wording for, the title reads as Network Canvas words it in that language, even if you have changed the title in your other languages (see [Adding languages](/en/design-protocols/tutorials/translating-your-protocol#adding-languages)).
 
+<AppOnly app="current">
+
+The **Data file columns** section of the stage editor maps each column of the roster's data file to an attribute of the stage's node type. Columns that are not mapped are not included in the nodes that the stage creates, and the card display, sort and search options offer only the attributes that columns are mapped to. See [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+
+</AppOnly>
+
 When using a small roster that contains less than 100 nodes, cards representing all members of the roster will be displayed on the interface according to the display and sort options you have configured. You can define both the default sort order of the cards and the properties that participants can use to sort the list themselves. Participants can scan the list displayed and select the appropriate card(s) to add to their network.
 
 When using a large roster that contains more than 100 nodes, participants must use the search function before any cards are shown. Nominating an alter from a large roster uses the following process:
@@ -51,7 +57,7 @@ When using a large roster that contains more than 100 nodes, participants must u
 3. The participant drags a matching card into the node panel to nominate that roster member.
 4. The participant can then search again, repeating this process until they have nominated all the roster members that the prompt asks about.
 
-By default, the cards will display the **name** attribute from the roster data as the card title. The display options of these cards are completely configurable. You should display all attributes that a participant might need to disambiguate roster nodes with similar names.
+Each card is titled with the node type's **Label**, which by default shows the roster item's name (see [Node Labeling](/en/design-protocols/key-concepts/node-labelling)). With the default Label, the card of an item that has no name shows "Node" followed by the item's position in the roster. The display options of these cards are completely configurable. You should display all attributes that a participant might need to disambiguate roster nodes with similar names.
 
 The search function is also heavily configurable, allowing you to choose which attributes from the roster are indexed, as well as the accuracy (or 'fuzziness') of the search matching. These options are powerful, and should be configured carefully. Each attribute added to the searchable properties list will decrease the performance of the search function, and may make matches less accurate. Similarly, using too stringent or too lax search accuracy will compromise the ability of participants to locate nodes in the roster.
 
@@ -70,7 +76,6 @@ Each message can show the name of the stage's node type, as the codebook names i
 - **Minimum not reached** is shown when participants try to continue before they have added the fewest nodes the stage asks for. It is there only when the stage has a minimum.
 - **Maximum reached** is shown once participants have added the most nodes the stage allows. It is there only when the stage has a maximum.
 - **Everything added** is shown in the roster when every entry has already been added, or when the roster has no entries.
-- **Unnamed label** is the label given to an entry added without a name. It shows a number, so that unnamed entries can be told apart.
 
 The message shown when the roster's data file could not be loaded, and the placeholder and no-results message of its search, are [interview text](/en/design-protocols/tutorials/translating-your-protocol#interview-text), under **Messages** and **Search**.
 
@@ -80,9 +85,10 @@ The message shown when the roster's data file could not be loaded, and the place
 
 <GoodPractice>
 
-Ensure that the roster data file used has `name` attribute to avoid seeing "No
-name variable!" on your cards. See our article on [node
-labeling](/en/design-protocols/key-concepts/node-labelling) for more information on this topic.
+Map the column of the roster data file that contains each item's name to a
+text attribute such as `name`, so that the cards and nodes show names. See our
+article on [node labeling](/en/design-protocols/key-concepts/node-labelling)
+for more information on this topic.
 
 </GoodPractice>
 

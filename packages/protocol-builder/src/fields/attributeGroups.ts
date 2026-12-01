@@ -49,7 +49,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading used in three places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
   interview: {
     id: 'protocolBuilder.attributeGroups.interview',

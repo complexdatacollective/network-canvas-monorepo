@@ -15,6 +15,7 @@ import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
+import DynamicAttributeList from './DynamicAttributeList.tsx';
 
 type EntityKind = CodebookSubject['entity'];
 
@@ -30,6 +31,8 @@ type EntityCardProps = Readonly<{
   subject: CodebookSubject;
   name: string;
   variables: Readonly<Record<string, Readonly<{ name: string }>>>;
+  /** The entity type's own definitions: its Label and dynamic attributes. */
+  definition: unknown;
   onEditEntity?: CodebookSurfaceProps['onEditEntity'];
   onCreateVariable?: CodebookSurfaceProps['onCreateVariable'];
   onEditVariable?: CodebookSurfaceProps['onEditVariable'];
@@ -187,6 +190,7 @@ function EntityCard({
   subject,
   name,
   variables,
+  definition,
   onEditEntity,
   onCreateVariable,
   onEditVariable,
@@ -280,6 +284,12 @@ function EntityCard({
               </ul>
             )}
           </div>
+
+          <DynamicAttributeList
+            entity={subject.entity}
+            name={name}
+            definition={definition}
+          />
         </div>
       </Surface>
     </article>
@@ -406,6 +416,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'node', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
+                definition={definition}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -429,6 +440,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'edge', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
+                definition={definition}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -450,6 +462,7 @@ export default function CodebookSurface({
               subject={{ entity: 'ego' }}
               name={intl.formatMessage(messages.ego)}
               variables={ego.variables ?? {}}
+              definition={ego}
               onEditEntity={onEditEntity}
               onCreateVariable={onCreateVariable}
               onEditVariable={onEditVariable}

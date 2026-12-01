@@ -394,14 +394,18 @@ describe('what the text of a node type’s definitions can show', () => {
   });
   const choices = dynamicValueChoices(context);
 
-  it('offers the node’s Label and its attributes, but no encrypted one and no ego attribute', () => {
+  it('offers the node’s Label and its attributes, encrypted ones included, but no ego attribute', () => {
     expect(
       choices
         .filter(
           (choice) => choice.kind === 'label' || choice.kind === 'attribute',
         )
         .map((choice) => choice.name),
-    ).toEqual(['node_label', attribute('node', NAME_VAR)]);
+    ).toEqual([
+      'node_label',
+      attribute('node', NAME_VAR),
+      attribute('node', NODE_SECRET),
+    ]);
     expect(choices.some((choice) => choice.role === 'ego')).toBe(false);
   });
 

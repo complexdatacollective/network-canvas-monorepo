@@ -423,6 +423,10 @@
     "defaultMessage": "Add attribute",
     "description": "Button in the Ego attributes section of the Codebook page that opens a window for adding a new variable (attribute) recorded about the participant."
   },
+  "architect.codebook.egoType.editDynamicAttributes": {
+    "defaultMessage": "Edit dynamic attributes",
+    "description": "Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that text in any stage can show."
+  },
   "architect.codebook.egoType.noEgoAttributesMatchTheCurrent": {
     "defaultMessage": "No ego attributes match the current filter.",
     "description": "Message in the Ego attributes section of the Codebook page when ego attributes exist but none match the current search text or the Show unused only checkbox."
@@ -1615,29 +1619,45 @@
     "defaultMessage": "Show missing translations",
     "description": "Link in the note about missing translations on the stage list. It opens the translation table showing only the localized strings with a translation missing."
   },
+  "architect.localization.textPlaces.codebook": {
+    "defaultMessage": "Codebook",
+    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type or the participant. The name of the entry follows it."
+  },
   "architect.localization.textPlaces.edgeType": {
     "defaultMessage": "Edge type",
-    "description": "Kind of codebook entry that holds a group of texts in the translation table, before the entry’s name: an edge type."
+    "description": "Names the kind of place in the message shown when saving the translation table is refused, before the name of the place, as in “Saving these translations would leave a problem in Edge type, “Knows”, so nothing was saved.”: an edge type in the codebook. It is not a heading in the translation table."
+  },
+  "architect.localization.textPlaces.edgeTypeDetail": {
+    "defaultMessage": "edge type",
+    "description": "Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is an edge type. Written in lower case because it follows the name, as in “Codebook · Knows · edge type”."
   },
   "architect.localization.textPlaces.ego": {
     "defaultMessage": "Ego",
-    "description": "Heading of the group of texts in the translation table that belong to the ego (the participant) in the codebook."
+    "description": "Names the place in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”: the ego (the participant) in the codebook. The codebook page uses the same word as a heading. It is not a heading in the translation table."
   },
   "architect.localization.textPlaces.interface": {
     "defaultMessage": "Interview text",
-    "description": "Heading of the group of texts in the translation table that the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry."
+    "description": "Heading of the group of rows in the translation table that contains the wording the interview itself shows, such as its buttons and messages, rather than wording written for a stage or codebook entry."
   },
   "architect.localization.textPlaces.nodeType": {
     "defaultMessage": "Node type",
-    "description": "Kind of codebook entry that holds a group of texts in the translation table, before the entry’s name: a node type."
+    "description": "Names the kind of place in the message shown when saving the translation table is refused, before the name of the place, as in “Saving these translations would leave a problem in Node type, “Person”, so nothing was saved.”: a node type in the codebook. It is not a heading in the translation table."
+  },
+  "architect.localization.textPlaces.nodeTypeDetail": {
+    "defaultMessage": "node type",
+    "description": "Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is a node type. Written in lower case because it follows the name, as in “Codebook · Person · node type”."
+  },
+  "architect.localization.textPlaces.participant": {
+    "defaultMessage": "Participant",
+    "description": "Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”."
   },
   "architect.localization.textPlaces.protocol": {
     "defaultMessage": "Protocol",
-    "description": "Heading of the group of texts in the translation table that belong to the protocol itself rather than to a stage or codebook entry."
+    "description": "Heading of the group of rows in the translation table whose localized strings belong to the protocol itself rather than to a stage or codebook entry. It also names that place in the message shown when saving the translations is refused."
   },
   "architect.localization.textPlaces.stagePosition": {
     "defaultMessage": "Stage {position, number}",
-    "description": "Names the stage that holds a group of texts in the translation table, before the stage’s name. position is the stage’s place in the protocol, counting from 1."
+    "description": "Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1."
   },
   "architect.localization.textPlaces.unnamed": {
     "defaultMessage": "Untitled",
@@ -1705,11 +1725,11 @@
   },
   "architect.localization.translationTable.groupHeading": {
     "defaultMessage": "<muted>{place}</muted> · <title>{name}</title>",
-    "description": "Heading of a group of rows in the translation table, naming the codebook entry that holds their localized strings. place is the kind of entry, such as “Node type”; name is its name, which links to it. Keep the tags around the same parts."
+    "description": "Heading of a group of rows in the translation table, naming the place that contains their localized strings, when nothing follows its name. place is where it is, such as “Codebook”; name is its name, such as “Participant”, which links to it. Keep the tags around the same parts."
   },
   "architect.localization.translationTable.groupHeadingDetail": {
     "defaultMessage": "<muted>{place}</muted> · <title>{name}</title> · <muted>{detail}</muted>",
-    "description": "Heading of a group of rows in the translation table, naming the stage that holds their localized strings. place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. Keep the tags around the same parts."
+    "description": "Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts."
   },
   "architect.localization.translationTable.interfaceTextWithoutDefaultLanguage": {
     "defaultMessage": "This text needs words in {language}, the protocol’s default language.",

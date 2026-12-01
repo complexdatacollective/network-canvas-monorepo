@@ -1,0 +1,18 @@
+- main:
+  - text: Kai and Node 2
+  - button "Kai"
+  - button "Node 2"
+  - status:
+    - heading "How close are Kai and Node 2?" [level=2]
+  - listbox "Kai and Node 2 How close are Kai and Node 2?":
+    - option "Weak"
+    - option "Moderate"
+    - option "Strong"
+    - option "Not close"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

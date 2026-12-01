@@ -31,7 +31,10 @@ type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;
 
 type CodebookEditors = Readonly<{
-  /** Opens the editor for a node or edge type, or for a new one. */
+  /**
+   * Opens the editor for a node or edge type, or for a new one, or for the
+   * participant.
+   */
   editEntity(entity: Entity, type?: string): void;
   /** Opens the editor for a new attribute of a type, or of the ego. */
   addVariable(entity: Entity, type?: string): void;
@@ -83,7 +86,11 @@ export function useCodebookEditors(
 
   const editEntity = useCallback(
     (entity: Entity, type?: string) => {
-      if (entity === 'ego') return;
+      if (entity === 'ego') {
+        // The participant is only ever edited: its dynamic attributes.
+        openEntity({ key: uuid(), entity, mode: 'edit', fromLink: false });
+        return;
+      }
       openEntity({
         key: uuid(),
         entity,

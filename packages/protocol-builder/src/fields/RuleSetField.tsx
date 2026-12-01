@@ -199,7 +199,10 @@ function RuleSetControl({
   // runs, and the callbacks below depend on that array.
   const ruleSet = useMemo(() => asRuleSetValue(value), [value]);
   const rules = ruleSet?.rules ?? NO_RULES;
-  const join = ruleSet?.join;
+  // Where the Match is drawn beside the rules (`joinLabel`, the rules of an
+  // “If”), it starts at “All rules must match”, and that is what is stored
+  // until another choice is made. Elsewhere the researcher chooses one.
+  const join = ruleSet?.join ?? (joinLabel === undefined ? undefined : 'AND');
 
   // What the rules in this set may be ABOUT, which is both what it offers to
   // build and what a stored rule is held to. One answer rather than two: a
@@ -229,7 +232,7 @@ function RuleSetControl({
           ? undefined
           : nextRules.length === 1
             ? { rules: nextRules }
-            : { join, rules: nextRules },
+            : { ...(join !== undefined && { join }), rules: nextRules },
       );
     },
     [join, onChange],
@@ -280,7 +283,7 @@ function RuleSetControl({
           })}
           orientation={joinLabel === undefined ? 'vertical' : 'horizontal'}
           options={[...joinOptions(intl)]}
-          value={join ?? (joinLabel === undefined ? undefined : 'AND')}
+          value={join}
           disabled={disabled}
           readOnly={readOnly}
           onChange={(next) => {

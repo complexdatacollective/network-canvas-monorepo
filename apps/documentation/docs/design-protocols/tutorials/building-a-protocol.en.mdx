@@ -167,7 +167,7 @@ Click **Save and Return** to create the node type and return to the name generat
 
 <AppOnly app="current">
 
-Next, create a Quick Add attribute that will store data entered for each alter nominated by the participant. Unless you have a good reason not to, this attribute should be called "name". Interviewer will use this attribute as the label for every node created on this stage.
+Next, create a Quick Add attribute that will store data entered for each alter nominated by the participant. Unless you have a good reason not to, this attribute should be called "name". The node type's [Label](/en/design-protocols/key-concepts/node-labelling) then shows the answer to this attribute on every node created on this stage.
 
 To create it, click the box under **Select an attribute**. A list opens below it, with a search box, **Find or create an attribute**, above the attributes that this node type already has. Type the name of your attribute (e.g., "name"). Because nothing matches yet, the first row offers **Create “name”**, with **New Text attribute** below it — choose it, and the new attribute is created and selected as the Quick Add attribute.
 
@@ -377,19 +377,25 @@ Next we will select the external data source to bring into the protocol that wil
 
 Just as you added resources to the Information Interface above, you will also browse for your external data source from the protocol resource library if you saved it there or else from another location on your device.
 
+<AppOnly app="current">
+
+Once the file is selected, the **Data file columns** section lists each of its columns. Choose the attribute of the Classmate node type that stores each column. A column whose heading is already the name of an attribute is mapped at once. For the other columns, choose **Create a new attribute named** followed by the column's heading. Map every column that you want to show on the cards, sort or search by, or keep in your data, because columns that are not mapped are not stored. See [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+
+</AppOnly>
+
 We will then define what display properties are used to identify the nodes in the roster as they appear to the participant. First we select the variable that is defined in the external data file - in this case "first_name." Next, we define how we want that variable to appear to the participant on the roster - in this example we enter "First Name." We repeat the same process for the last_name variable.
 
 <Screenshot axis="architect" name="adding-roster"></Screenshot>
 
 We can optionally choose to include sorting controls. Sorting controls are especially useful when a roster is large enough to make discoverability difficult at first glance. In this example, we choose to implement an initial sort order that uses the "first_name" variable to order the roster cards in an ascending order.
 
-By default, the roster cards will use the "name" attribute from your external data file as the main card title.
+By default, the roster cards will use the "name" attribute from your external data file as the main card title. In Architect, the title of each card is the node type's Label, which shows the answer to the attribute that the "name" column is mapped to.
 
 <Screenshot axis="architect" name="roster-sort"></Screenshot>
 
 Next, we will configure how the roster file is searchable to the participant. The functionality available for this interface includes the ability for participants to search the database for specific attributes in order to locate the alters they want to select.
 
-The search options listed will depend on the variables outlined in your datafile. Here, we have the option to select "name", "first_name", "last_name", and "first_language", and we choose to include all four.
+The search options listed will depend on the variables outlined in your datafile, or, in Architect, on the attributes to which its columns are mapped. Here, we have the option to select "name", "first_name", "last_name", and "first_language", and we choose to include all four.
 
 We can also narrow down the options that appear to a participant when they search on the stage by selecting "Exact" or "High Accuracy." In this case, we select "High Accuracy."
 
@@ -480,11 +486,11 @@ Add just two fields to this form. Here are the details you need, following the s
 
 ### Naming the university in the question
 
-Both questions refer to "this university". The participant sees one form for each university they selected, so the question can instead name the university that the form concerns. Architect does this by inserting the node's label into the question text, a technique known as piped text.
+Both questions refer to "this university". The participant sees one form for each university they selected, so the question can instead name the university that the form concerns. Architect does this by inserting the node's Label into the question text, a technique known as piped text.
 
-In the form, replace the question of the `visit_or_study` field with "Did you visit ", then click **Attribute** in the editor's toolbar, or type `{`. A list shows the values that this question can show. Choose **Node label**, under **Node attributes**, and complete the question with " or study there?". The value appears in the question as a **Node label** pill. The `overall_review` question can name the university in the same way.
+In the form, replace the question of the `visit_or_study` field with "Did you visit ", then click **Attribute** in the editor's toolbar, or type `{`. A list shows the values that this question can show. Choose **Label**, under **Dynamic attributes** in the **Node** group, and complete the question with " or study there?". The value appears in the question as a **Label** pill. The `overall_review` question can name the university in the same way.
 
-![A form field whose question reads "Did you visit [Node label] or study there?".](/assets/img/piped-text/value-in-question.png)
+![A form field whose question reads "Did you visit [Label] or study there?".](/assets/img/piped-text/value-in-question.png)
 
 During the interview, the pill is replaced by the text shown on each university node, which for this roster is the university's name: "Did you visit Universidad Francisco Marroquín or study there?". The downloadable sample protocol names the university in both questions in this way.
 
@@ -611,9 +617,9 @@ We previously created two edge types on the sociogram which appear available for
 
 <AppOnly app="current">
 
-As on the Per-Alter Form, piped text can make this question name the two classmates it concerns. Write "To the best of your knowledge, do ", then click **Attribute** and choose **First node: label**. Type " and ", choose **Second node: label**, and finish with " spend time together outside of class?". For each pair, the participant then reads a question such as "To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?", using the names shown on the two nodes.
+As on the Per-Alter Form, piped text can make this question name the two classmates it concerns. Write "To the best of your knowledge, do ", then click **Attribute** and choose **Label** in the **First node** group, which appears in the text as **First node: Label**. Type " and ", choose **Label** in the **Second node** group, and finish with " spend time together outside of class?". For each pair, the participant then reads a question such as "To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?", using the names shown on the two nodes.
 
-![The Dyad Census prompt text reading "To the best of your knowledge, do [First node: label] and [Second node: label] spend time together outside of class?"](/assets/img/piped-text/pair-prompt.png)
+![The Dyad Census prompt text reading "To the best of your knowledge, do [First node: Label] and [Second node: Label] spend time together outside of class?"](/assets/img/piped-text/pair-prompt.png)
 
 </AppOnly>
 

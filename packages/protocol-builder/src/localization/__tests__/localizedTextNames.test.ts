@@ -661,7 +661,7 @@ describe('nameLocalizedText', () => {
     (_entity, at, dynamicAttributeName) => {
       const id = at.at(-1);
       expect(name([...at, 'text'])).toEqual([
-        { key: '["dynamicAttributes"]', label: 'Dynamic attributes' },
+        { key: '["dynamicAttributes"]', label: 'Dynamic attribute' },
         {
           key: JSON.stringify(['dynamicAttributes', id]),
           label: dynamicAttributeName,
@@ -669,6 +669,20 @@ describe('nameLocalizedText', () => {
       ]);
     },
   );
+
+  it('names the text of a dynamic attribute that has no name as untitled', () => {
+    const unnamed = structuredClone(protocol);
+    const nickname =
+      unnamed.codebook.node?.[PERSON]?.dynamicAttributes?.[NICKNAME];
+    if (!nickname) throw new Error('The protocol has no Nickname.');
+    nickname.name = ' ';
+    const at = ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME];
+    expect(
+      nameLocalizedText(enIntl, unnamed, [...at, 'text'])?.map(
+        ({ label }) => label,
+      ),
+    ).toEqual(['Dynamic attribute', 'Untitled']);
+  });
 
   it('names a stage label', () => {
     expect(name([...stageAt('Anonymisation'), 'label'])).toEqual([

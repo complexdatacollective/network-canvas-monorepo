@@ -27,7 +27,6 @@ import { narrativeWordingMessages } from '../editors/narrative/sections/wording/
 import { composerMessages } from '../editors/network-composer/sections/composerMessages.ts';
 import { sociogramPromptMessages } from '../editors/sociogram/sections/prompts/sociogramPromptMessages.ts';
 import { tieStrengthPromptMessages } from '../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';
-import { attributeGroupMessages } from '../fields/attributeGroups.ts';
 import { geospatialMessages } from '../fields/geospatial/geospatialMessages.ts';
 import { stageNameMessages } from '../naming/stageNameInternals.ts';
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
@@ -50,7 +49,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedTextNames.dynamicAttribute',
     defaultMessage: 'Dynamic attribute',
     description:
-      'Names a dynamic attribute that has no name, where a translatable string is listed without its translation, such as in the translation table. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a nickname.',
+      'Begins the name of a dynamic attribute’s translatable string where it is listed without its translation, such as in the translation table. The dynamic attribute’s name follows it, as in “Dynamic attribute › Preferred name”. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a preferred name.',
+  },
+  untitledDynamicAttribute: {
+    id: 'protocolBuilder.localizedTextNames.untitledDynamicAttribute',
+    defaultMessage: 'Untitled',
+    description:
+      'Shown in place of the name of a dynamic attribute that has no name, where its translatable string is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”.',
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
@@ -683,24 +688,24 @@ const optionLabel: Label = ({ intl, place, at }) => {
 const VARIABLE: Step = [2, variableName];
 
 /**
- * Names a dynamic attribute of a codebook entity type by its name, or as a
- * dynamic attribute where it has none.
+ * Names a dynamic attribute of a codebook entity type by its name, or as
+ * untitled where it has none.
  */
 const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
   const named = textAt(place, [...at, 'name']);
   return named === undefined || named.trim() === ''
-    ? intl.formatMessage(messages.dynamicAttribute)
+    ? intl.formatMessage(messages.untitledDynamicAttribute)
     : named;
 };
 
 /**
  * The text of each dynamic attribute of a codebook entity type: one
- * translatable string, named by the dynamic attribute's name.
+ * translatable string, named "Dynamic attribute › <its name>".
  */
 const CODEBOOK_DYNAMIC_ATTRIBUTE_RULES: readonly Rule[] = [
   rule(
     'dynamicAttributes.*.text',
-    [1, words(attributeGroupMessages.dynamic)],
+    [1, words(messages.dynamicAttribute)],
     [2, codebookDynamicAttributeName],
   ),
 ];

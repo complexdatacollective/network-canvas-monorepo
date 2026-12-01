@@ -289,7 +289,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading used in three places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -839,6 +839,18 @@
     "defaultMessage": "Month",
     "description": "Names the month half of a bounding date that is written as a year and a month. Also the empty state of that dropdown."
   },
+  "protocolBuilder.codebookDefinitionPopover.remove": {
+    "defaultMessage": "Remove from this wording",
+    "description": "Button in the settings of a node’s label or a dynamic attribute, opened from its pill in text, that takes the pill out of the text. The label or dynamic attribute itself stays in the codebook."
+  },
+  "protocolBuilder.codebookDefinitionPopover.savedOnClose": {
+    "defaultMessage": "Your changes are saved to the codebook when you close these settings.",
+    "description": "Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in text outside a stage editor."
+  },
+  "protocolBuilder.codebookDefinitionPopover.savedWithStage": {
+    "defaultMessage": "Your changes are saved to the codebook when you save this stage.",
+    "description": "Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in the text of a stage. The codebook is where the protocol defines its node types, edge types and the participant."
+  },
   "protocolBuilder.codebookEditing.createVariableRefused": {
     "defaultMessage": "This attribute could not be created, so nothing was changed. Try again.",
     "description": "Refusal shown on the attribute control of a stage editor when inventing a new attribute (a codebook variable) failed for a reason with no explanation of its own."
@@ -959,6 +971,14 @@
     "defaultMessage": "Custom shapes",
     "description": "Label of the part of the node type editor where the researcher adds their own shapes for the node type from SVG image files."
   },
+  "protocolBuilder.codebookEntity.defaultLabel": {
+    "defaultMessage": "Default label",
+    "description": "Beside “Label” in a node type’s list of dynamic attributes, while the node type uses the label that Network Canvas provides."
+  },
+  "protocolBuilder.codebookEntity.dynamicAttributesHeading": {
+    "defaultMessage": "Dynamic attributes",
+    "description": "Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that text in any stage can show. A node type’s Label is listed first."
+  },
   "protocolBuilder.codebookEntity.edgeTypesHeading": {
     "defaultMessage": "Edge types",
     "description": "Heading over the codebook’s edge types. An edge is a relationship between two network members."
@@ -970,10 +990,6 @@
   "protocolBuilder.codebookEntity.editType": {
     "defaultMessage": "Edit type",
     "description": "Button on a node or edge card that opens the type’s own properties — its name, colour and appearance."
-  },
-  "protocolBuilder.codebookEntity.egoHasNoProperties": {
-    "defaultMessage": "Ego attributes are edited from the attribute list. There are no entity-level properties to configure.",
-    "description": "Shown in place of the property fields when the entity being edited is the ego — the interview participant themselves, who has attributes but no name, colour or shape of their own."
   },
   "protocolBuilder.codebookEntity.egoHeading": {
     "defaultMessage": "Ego",
@@ -1014,6 +1030,10 @@
   "protocolBuilder.codebookEntity.issuesTitle": {
     "defaultMessage": "Some codebook data could not be displayed",
     "description": "Heading of the warning listing parts of the stored codebook this page could not read."
+  },
+  "protocolBuilder.codebookEntity.labelName": {
+    "defaultMessage": "Label",
+    "description": "The name of the dynamic attribute that every node type has, which labels each node, in the list of a node type’s dynamic attributes on its card."
   },
   "protocolBuilder.codebookEntity.manageEgoAttributes": {
     "defaultMessage": "Manage attributes",
@@ -1679,6 +1699,130 @@
     "defaultMessage": "Keep editing",
     "description": "Button that dismisses the discard confirmation and leaves the editing dialog open with its unsaved work intact."
   },
+  "protocolBuilder.dynamicAttributeDialog.addedTo": {
+    "defaultMessage": "{entity, select, node {It is added to the {type} node type, and you can use it in any stage.} edge {It is added to the {type} edge type, and you can use it in any stage.} other {It is added to the participant, and you can use it in any stage.}}",
+    "description": "Says where a new dynamic attribute is created. entity is node, edge or ego (the participant, the person being interviewed). type is the name of the node or edge type, such as “Person” or “Friends”. A stage is one screen of the interview."
+  },
+  "protocolBuilder.dynamicAttributeDialog.create": {
+    "defaultMessage": "Create",
+    "description": "Button that adds the new dynamic attribute to the node type, edge type or participant being edited."
+  },
+  "protocolBuilder.dynamicAttributeDialog.createAndInsert": {
+    "defaultMessage": "Create and insert",
+    "description": "Button that creates the dynamic attribute and puts it into the text that the researcher was writing."
+  },
+  "protocolBuilder.dynamicAttributeDialog.createTitle": {
+    "defaultMessage": "Create a dynamic attribute",
+    "description": "Title of the dialog that creates a dynamic attribute: a value, such as a name or a short phrase, that the codebook defines for a node type, an edge type or the participant, and that text in any stage can show."
+  },
+  "protocolBuilder.dynamicAttributeDialog.editTitle": {
+    "defaultMessage": "Edit this dynamic attribute",
+    "description": "Title of the dialog that changes the name and the value of a dynamic attribute of a node type, an edge type or the participant."
+  },
+  "protocolBuilder.dynamicAttributeDialog.nameInvalid": {
+    "defaultMessage": "A name cannot contain line breaks, tabs or other control characters.",
+    "description": "Shown under the name field of a dynamic attribute when the name contains a character that cannot be stored in a name, such as a line break or a tab."
+  },
+  "protocolBuilder.dynamicAttributeDialog.nameLabel": {
+    "defaultMessage": "Name",
+    "description": "Label of the field for the name of a dynamic attribute, which its pill in text shows."
+  },
+  "protocolBuilder.dynamicAttributeDialog.nameRequired": {
+    "defaultMessage": "Enter a name.",
+    "description": "Shown under the name field of a dynamic attribute when it is empty."
+  },
+  "protocolBuilder.dynamicAttributeDialog.nameReserved": {
+    "defaultMessage": "Every node type has a dynamic attribute named “Label”. Choose another name.",
+    "description": "Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”, which is the name of the label that every node type has."
+  },
+  "protocolBuilder.dynamicAttributeDialog.nameTaken": {
+    "defaultMessage": "An attribute or a dynamic attribute named “{name}” already exists.",
+    "description": "Shown under the name field of a dynamic attribute when an attribute or another dynamic attribute of the same node type, edge type or participant already has that name. name is what the researcher typed."
+  },
+  "protocolBuilder.dynamicAttributeDialog.save": {
+    "defaultMessage": "Save",
+    "description": "Button that keeps the changes to a dynamic attribute of the node type, edge type or participant being edited."
+  },
+  "protocolBuilder.dynamicAttributeDialog.valueHint": {
+    "defaultMessage": "Use a dynamic attribute for a value that stands on its own, such as a name or a short phrase. If the wording of a sentence depends on an answer, add logic to the sentence instead.",
+    "description": "Guidance under the value of a dynamic attribute. Logic is the Logic tool of a text editor, which chooses wording by the participant’s answers."
+  },
+  "protocolBuilder.dynamicAttributeDialog.valueLabel": {
+    "defaultMessage": "Value",
+    "description": "Label of the editor of what a dynamic attribute shows: words, attributes, functions and logic, in one line."
+  },
+  "protocolBuilder.dynamicAttributeDialog.valuePlaceholder": {
+    "defaultMessage": "Write the value, or insert attributes and logic from the toolbar…",
+    "description": "Placeholder in the empty editor of a dynamic attribute’s value. The toolbar above the editor has an Attribute button and a Logic button."
+  },
+  "protocolBuilder.dynamicAttributePopover.appliesEverywhere": {
+    "defaultMessage": "Changes apply everywhere that this dynamic attribute is used.",
+    "description": "Note in the settings of a dynamic attribute that its pill in text opens: the dynamic attribute belongs to the codebook, so a change shows in every text that shows it."
+  },
+  "protocolBuilder.dynamicAttributePopover.of": {
+    "defaultMessage": "{entity, select, node {Dynamic attribute of {type} nodes} edge {Dynamic attribute of {type} edges} other {Dynamic attribute of the participant}}",
+    "description": "Second line of the heading of the settings of a dynamic attribute that its pill in text opens, saying what it belongs to. entity is node, edge or ego (the participant); type is the name of the node or edge type, such as “Person” or “Knows”."
+  },
+  "protocolBuilder.dynamicAttributeProblem.dynamicAttributeProblem": {
+    "defaultMessage": "{entity, select, node {Dynamic attribute “{name}” of {type} nodes: {problem}} edge {Dynamic attribute “{name}” of {type} edges: {problem}} other {Dynamic attribute “{name}” of the participant: {problem}}}",
+    "description": "Names a problem with one dynamic attribute, in the list of problems of the codebook editor. entity is node, edge or ego (the participant). name is the dynamic attribute’s name; type is the name of the node or edge type, such as “Person” or “Friends”. problem is a whole sentence saying what is wrong."
+  },
+  "protocolBuilder.dynamicAttributeProblem.labelProblem": {
+    "defaultMessage": "Label of {type} nodes: {problem}",
+    "description": "Names a problem with the label of a node type, in the list of problems of the node type editor. type is the name of the node type, such as “Person”. problem is a whole sentence saying what is wrong."
+  },
+  "protocolBuilder.dynamicAttributeProblem.labelRequired": {
+    "defaultMessage": "Enter the label, or use the default label.",
+    "description": "Shown under the editor of a node type’s own label when it is empty in every language. “Use the default label” is the button that gives the node type the label that Network Canvas provides."
+  },
+  "protocolBuilder.dynamicAttributeProblem.showsItself": {
+    "defaultMessage": "A dynamic attribute cannot show itself, either directly or through another dynamic attribute.",
+    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called Label."
+  },
+  "protocolBuilder.dynamicAttributeProblem.valueRequired": {
+    "defaultMessage": "Enter a value.",
+    "description": "Shown under the value of a dynamic attribute when it is empty in every language."
+  },
+  "protocolBuilder.dynamicAttributesSection.create": {
+    "defaultMessage": "Create dynamic attribute",
+    "description": "Button that opens the dialog that creates a dynamic attribute."
+  },
+  "protocolBuilder.dynamicAttributesSection.delete": {
+    "defaultMessage": "Delete",
+    "description": "Button beside one dynamic attribute in the list, which deletes it."
+  },
+  "protocolBuilder.dynamicAttributesSection.description": {
+    "defaultMessage": "{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}}",
+    "description": "Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview."
+  },
+  "protocolBuilder.dynamicAttributesSection.edit": {
+    "defaultMessage": "Edit",
+    "description": "Button beside one dynamic attribute in the list, which opens its name and value."
+  },
+  "protocolBuilder.dynamicAttributesSection.inDynamicAttribute": {
+    "defaultMessage": "the dynamic attribute “{name}”",
+    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name."
+  },
+  "protocolBuilder.dynamicAttributesSection.inLabel": {
+    "defaultMessage": "the label",
+    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
+  },
+  "protocolBuilder.dynamicAttributesSection.inStage": {
+    "defaultMessage": "the stage “{name}”",
+    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview."
+  },
+  "protocolBuilder.dynamicAttributesSection.inUse": {
+    "defaultMessage": "“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.",
+    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”."
+  },
+  "protocolBuilder.dynamicAttributesSection.none": {
+    "defaultMessage": "There are no dynamic attributes.",
+    "description": "Shown in place of the list of dynamic attributes when there are none."
+  },
+  "protocolBuilder.dynamicAttributesSection.title": {
+    "defaultMessage": "Dynamic attributes",
+    "description": "Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that text in any stage can show."
+  },
   "protocolBuilder.dynamicText.addElseIf": {
     "defaultMessage": "Add else if",
     "description": "Button that adds an “Else if” to a dynamic attribute or a logic block: a version shown when the versions above it do not apply and new rules are met."
@@ -1874,6 +2018,10 @@
   "protocolBuilder.entitySelect.edgeEmptyState": {
     "defaultMessage": "No edge types currently defined",
     "description": "Shown in place of the chips when a researcher is asked to choose an edge type and the protocol’s codebook defines none. An edge type is a kind of relationship between two network members, such as a friendship."
+  },
+  "protocolBuilder.entitySelect.egoEditLabel": {
+    "defaultMessage": "Edit the participant",
+    "description": "Title of the dialog that edits what the codebook defines for the participant (the person being interviewed) besides their attributes: their dynamic attributes."
   },
   "protocolBuilder.entitySelect.missingOptionLabel": {
     "defaultMessage": "{typeId} — this type is no longer in the codebook",
@@ -3067,6 +3215,74 @@
     "defaultMessage": "Interviewer guidance",
     "description": "Heading of the section holding notes written for the person running the interview. Never shown to a participant."
   },
+  "protocolBuilder.labelPopover.chooseDescription": {
+    "defaultMessage": "{end, select, first {The first node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.} other {The second node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.}}",
+    "description": "Explains the choice of a node type, in the settings that the Label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”."
+  },
+  "protocolBuilder.labelPopover.chooseTitle": {
+    "defaultMessage": "Which node type’s label do you want to edit?",
+    "description": "Heading of the first step of the settings that the Label pill of one end of an edge opens. The ends of an edge can be nodes of several types, so the researcher first chooses which node type’s label to edit."
+  },
+  "protocolBuilder.labelPopover.connectedOn": {
+    "defaultMessage": "{count, plural, one {Connected by {edge} edges on the stage {stages}} other {Connected by {edge} edges on the stages {stages}}}",
+    "description": "Second line of a node type in the choice of which node type’s label to edit, saying where the protocol connects nodes of that type with the edge type. edge is the name of the edge type, such as “Knows”; stages is the names of the stages, each in quotation marks, such as “Who knows whom” and “Family and friends”; count is how many stages there are."
+  },
+  "protocolBuilder.labelPopover.defaultBadge": {
+    "defaultMessage": "Default label",
+    "description": "Badge beside the heading of the settings of a node type’s label while the node type uses the label that Network Canvas provides."
+  },
+  "protocolBuilder.labelPopover.everyNode": {
+    "defaultMessage": "This is the label of every {type} node. Changes apply everywhere that a {type} node is labeled: on the node, in lists of nodes, and in every stage.",
+    "description": "Note in the settings of a node type’s label, opened from a Label pill in the text of a stage. type is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.labelPopover.quotedStage": {
+    "defaultMessage": "“{name}”",
+    "description": "The name of a stage in quotation marks, in the list of stages that connect nodes of a type with an edge type. Use the quotation marks of your language."
+  },
+  "protocolBuilder.labelPopover.title": {
+    "defaultMessage": "Label of {type} nodes",
+    "description": "Heading of the settings of a node type’s label, opened from a Label pill in the text of a stage. type is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.labelSection.confirmDescription": {
+    "defaultMessage": "The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show its name, its label or its number.",
+    "description": "Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.labelSection.confirmTitle": {
+    "defaultMessage": "Use the default label?",
+    "description": "Title of the question asked before a node type’s own label is replaced with the label that Network Canvas provides."
+  },
+  "protocolBuilder.labelSection.defaultBadge": {
+    "defaultMessage": "Default label",
+    "description": "Badge beside the heading of a node type’s label while the node type uses the label that Network Canvas provides."
+  },
+  "protocolBuilder.labelSection.defaultExplanation": {
+    "defaultMessage": "This is the default label. It shows the node’s name if it has one, or else its label if it has one. Otherwise it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.",
+    "description": "Explains the default label in the label section of the node type editor. “Node 3” is an example of what it shows for a node with no name or label; translate “Node” as Network Canvas’s default label does in your language."
+  },
+  "protocolBuilder.labelSection.defaultSummary": {
+    "defaultMessage": "Shows the node’s name, its label or its number, such as “Node 3”.",
+    "description": "Summary of the default label, shown while the label section is collapsed. “Node 3” is an example of what the default label shows for a node that has no name; translate “Node” as Network Canvas’s default label does in your language."
+  },
+  "protocolBuilder.labelSection.description": {
+    "defaultMessage": "Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed.",
+    "description": "Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show."
+  },
+  "protocolBuilder.labelSection.logicHint": {
+    "defaultMessage": "Select the logic to see or change its versions.",
+    "description": "Guidance under the editor of the default label, whose wording is inline logic: wording that changes with the node’s answers. Selecting it opens its settings."
+  },
+  "protocolBuilder.labelSection.placeholder": {
+    "defaultMessage": "Write the label, or insert attributes and logic from the toolbar…",
+    "description": "Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Attribute button and a Logic button."
+  },
+  "protocolBuilder.labelSection.title": {
+    "defaultMessage": "Label",
+    "description": "Heading of the section of the node type editor where the researcher sets the label that every node of the type shows, such as the person’s name."
+  },
+  "protocolBuilder.labelSection.useDefault": {
+    "defaultMessage": "Use the default label",
+    "description": "Button that replaces a node type’s own label with the label that Network Canvas provides. Disabled while the node type already uses it."
+  },
   "protocolBuilder.languageChooser.headingHint": {
     "defaultMessage": "Shown above the list of languages. When a participant chooses a language, the heading is shown in that language.",
     "description": "Guidance under the field holding the heading of the language-choosing stage. The heading is shown in the language the participant has chosen, so it changes to that language’s translation as soon as they choose."
@@ -3569,7 +3785,7 @@
   },
   "protocolBuilder.localizedTextNames.dynamicAttribute": {
     "defaultMessage": "Dynamic attribute",
-    "description": "Names a dynamic attribute that has no name, where a translatable string is listed without its translation, such as in the translation table. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a nickname."
+    "description": "Begins the name of a dynamic attribute’s translatable string where it is listed without its translation, such as in the translation table. The dynamic attribute’s name follows it, as in “Dynamic attribute › Preferred name”. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a preferred name."
   },
   "protocolBuilder.localizedTextNames.fieldPosition": {
     "defaultMessage": "Field {position, number}",
@@ -3770,6 +3986,10 @@
   "protocolBuilder.localizedTextNames.promptPosition": {
     "defaultMessage": "Prompt {position, number}",
     "description": "Names one prompt of a stage where a text is listed without its translation. position is the prompt’s place in the stage’s list of prompts, counting from one."
+  },
+  "protocolBuilder.localizedTextNames.untitledDynamicAttribute": {
+    "defaultMessage": "Untitled",
+    "description": "Shown in place of the name of a dynamic attribute that has no name, where its translatable string is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”."
   },
   "protocolBuilder.logic.answersContent": {
     "defaultMessage": "Different content for each answer",

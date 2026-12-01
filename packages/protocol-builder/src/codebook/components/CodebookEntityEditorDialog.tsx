@@ -10,13 +10,16 @@ import {
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
+import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import {
   type CodebookEntityDraft,
   documentWithEntityProperties,
+  entityPropertiesAbsentFrom,
 } from '../editing.ts';
 import { useCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import { useCodebookSectionWrite, useCreateCodebookEntity } from '../writes.ts';
@@ -66,6 +69,15 @@ export const editEntityLabels = defineMessages({
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
+const egoMessages = defineMessages({
+  editTitle: {
+    id: 'protocolBuilder.entitySelect.egoEditLabel',
+    defaultMessage: 'Edit the participant',
+    description:
+      'Title of the dialog that edits what the codebook defines for the participant (the person being interviewed) besides their attributes: their dynamic attributes.',
+  },
+});
+
 /**
  * The draft a new type opens with.
  *
@@ -107,12 +119,20 @@ export function newEntityDraft(
  * subject to be about; the id the type ends up with is the host's, read off
  * the write.
  */
-export type CodebookEntityEditorSession = Readonly<{
-  key: string;
-  entity: RuleEntityTarget;
-  typeId: string;
-  mode: 'create' | 'edit';
-}>;
+export type CodebookEntityEditorSession = Readonly<
+  | {
+      key: string;
+      entity: RuleEntityTarget;
+      typeId: string;
+      mode: 'create' | 'edit';
+    }
+  | {
+      key: string;
+      /** The participant, who is only ever edited. */
+      entity: 'ego';
+      mode: 'edit';
+    }
+>;
 
 export type CodebookEntityEditorDialogProps = Readonly<{
   session: DialogSession<CodebookEntityEditorSession>;
@@ -154,9 +174,10 @@ function EntityEditorDialog({
   const codebook = useProtocolContext().codebook;
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
-  const { entity, typeId, mode } = session;
-  const subject = useMemo(
-    () => ({ entity, type: typeId }) as const,
+  const { entity, mode } = session;
+  const typeId = session.entity === 'ego' ? '' : session.typeId;
+  const subject: CodebookSubject = useMemo(
+    () => (entity === 'ego' ? { entity } : { entity, type: typeId }),
     [entity, typeId],
   );
 
@@ -170,7 +191,13 @@ function EntityEditorDialog({
     stays, and the save is refused for the reason it is actually refused.
   */
   const [openedDocument] = useState(liveDocument);
-  const editedDocument = liveDocument ?? openedDocument;
+  // A protocol need not have the participant's section yet: its first write
+  // creates it (`useCodebookSectionWrite`).
+  const [noEgoSection] = useState((): SectionDoc => ({}));
+  const editedDocument =
+    liveDocument ??
+    openedDocument ??
+    (entity === 'ego' ? noEgoSection : undefined);
   // A node type may be stored without an icon, and the editor requires one:
   // the draft opens with the default so an unrelated change can be saved.
   const editedDraft = useMemo(
@@ -206,7 +233,11 @@ function EntityEditorDialog({
 
   const dialog = {
     title: intl.formatMessage(
-      mode === 'create' ? createEntityLabels[entity] : editEntityLabels[entity],
+      entity === 'ego'
+        ? egoMessages.editTitle
+        : mode === 'create'
+          ? createEntityLabels[entity]
+          : editEntityLabels[entity],
     ),
     open: session.open,
     onExitComplete,
@@ -276,10 +307,9 @@ function EntityEditorDialog({
               authoritativeDocument,
               draft: document,
               // A type left with no custom shapes is saved without the key,
-              // which would otherwise keep the stored ones.
-              ...(Object.hasOwn(document, 'customShapes')
-                ? {}
-                : { unsetProperties: ['customShapes'] }),
+              // which would otherwise keep the stored ones; so is what the
+              // save left out of the type's definitions.
+              unsetProperties: entityPropertiesAbsentFrom(document),
             }),
           promote,
         )

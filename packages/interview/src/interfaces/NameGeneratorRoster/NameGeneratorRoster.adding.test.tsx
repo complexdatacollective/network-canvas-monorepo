@@ -12,37 +12,33 @@ import {
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
+import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import {
   asEntityAttributeReference,
   type Variable,
 } from '@codaco/protocol-validation';
-import {
-  entityPrimaryKeyProperty,
-  entitySecureAttributesMeta,
-} from '@codaco/shared-consts';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { interviewToastManager } from '../../toast/interviewToastManager';
 import type { StageProps } from '../../types';
 import { TestInterviewAssets } from '../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../__tests__/TestProtocolLocalization';
 import {
   createEncryptionStore,
-  encryptedVariables,
-  encryptionFor,
   AGE_VARIABLE,
   NAME_VARIABLE,
   NODE_TYPE,
-  unlockWith,
 } from '../Anonymisation/__tests__/encryptionFixtures';
-import { readEncryptedAttribute } from '../Anonymisation/decryptionScope';
-import { decryptValue } from '../Anonymisation/encryptionFormat';
-import * as anonymisation from '../Anonymisation/utils';
 import NameGeneratorRoster from './NameGeneratorRoster';
 import type { UseItemElement } from './useItems';
+
+/** The person type's attributes, none of them encrypted. */
+const variables: Record<string, Variable> = {
+  [NAME_VARIABLE]: { name: 'name', type: 'text', component: 'Text' },
+  [AGE_VARIABLE]: { name: 'age', type: 'number', component: 'Number' },
+};
 
 const aliceRow = {
   _uid: 'roster-alice',
@@ -116,9 +112,6 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   label: { en: 'Roster' },
   subject: { entity: 'node', type: NODE_TYPE },
   dataSource: 'roster-data',
-  // Validation refuses a column mapped to an encrypted attribute, because the
-  // data file is stored unencrypted. The roster still protects an encrypted
-  // answer that reaches it, which is what these tests check.
   columnMapping: [
     { column: 'name', variable: asEntityAttributeReference(NAME_VARIABLE) },
     { column: 'age', variable: asEntityAttributeReference(AGE_VARIABLE) },
@@ -126,20 +119,9 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   prompts: [{ id: testId('prompt-1'), text: { en: 'Who do you know?' } }],
 };
 
-const PASSPHRASE = 'roster passphrase';
-
-/**
- * Renders the roster in an interview where no passphrase has been entered
- * yet, or (`resumed`) one whose key is in force unless `locked`.
- */
-async function renderRoster(
-  interview: 'fresh' | { resumed: true; locked: boolean },
-  variables?: Record<string, Variable>,
-) {
+/** Renders the roster in a new interview. */
+function renderRoster() {
   const store = createEncryptionStore([], [stage], variables);
-  if (typeof interview === 'object' && !interview.locked) {
-    await unlockWith(store, PASSPHRASE);
-  }
 
   render(
     <InterviewI18nProvider>
@@ -192,111 +174,9 @@ async function renderRoster(
   return { store, draggable, dropAlice, startDroppingAlice };
 }
 
-describe('NameGeneratorRoster adding people whose answers are encrypted', () => {
-  it('lets no one be dragged in, and asks for the passphrase, before one is entered', async () => {
-    const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, draggable, dropAlice } = await renderRoster('fresh');
-
-    expect(roster.items).toHaveLength(1);
-    expect(draggable()).toEqual([]);
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-
-    expect(await dropAlice()).toBe(false);
-
-    expect(store.getState().session.network.nodes).toEqual([]);
-    expect(toast).not.toHaveBeenCalled();
-  });
-
-  // A roster's columns are keyed by variable id once read, not by the
-  // variable's name.
-  it('holds back a row whose encrypted column is keyed by a variable id unlike its name', async () => {
-    const rosterName = testVariableId('roster-name');
-    const rosterAge = testVariableId('roster-age');
-    external.rosterPeople = [
-      { ...aliceRow, attributes: { [rosterName]: 'Alice', [rosterAge]: 40 } },
-    ];
-    const { store, draggable } = await renderRoster('fresh', {
-      [rosterName]: {
-        name: 'name',
-        type: 'text',
-        component: 'Text',
-        encrypted: true,
-      },
-      [rosterAge]: {
-        name: 'age',
-        type: 'number',
-        component: 'Number',
-      },
-    });
-
-    expect(roster.items).toHaveLength(1);
-    expect(draggable()).toEqual([]);
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-  });
-
-  it('takes no one in a resumed interview, asking for the passphrase rather than trying to save, until it is entered again', async () => {
-    const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, draggable, dropAlice } = await renderRoster({
-      resumed: true,
-      locked: true,
-    });
-
-    expect(draggable()).toEqual([]);
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-
-    expect(await dropAlice()).toBe(false);
-
-    expect(store.getState().session.network.nodes).toEqual([]);
-    // A write the session refused would be reported with a toast; the roster
-    // should not have attempted one.
-    expect(toast).not.toHaveBeenCalled();
-
-    await act(() => unlockWith(store, PASSPHRASE));
-
-    expect(draggable()).toHaveLength(1);
-  });
-
-  it('adds a dropped person under their roster id, with their name encrypted for that id', async () => {
-    const { store, draggable, dropAlice } = await renderRoster({
-      resumed: true,
-      locked: false,
-    });
-
-    expect(draggable()).toHaveLength(1);
-
-    expect(await dropAlice()).toBe(true);
-
-    await waitFor(() =>
-      expect(store.getState().session.network.nodes).toHaveLength(1),
-    );
-    const [added] = store.getState().session.network.nodes;
-    if (!added) throw new Error('Expected Alice to be added');
-    expect(added[entityPrimaryKeyProperty]).toBe('roster-alice');
-    const stored = readEncryptedAttribute(
-      added,
-      NAME_VARIABLE,
-      encryptedVariables,
-    );
-    if (stored?.status !== 'encrypted') {
-      throw new Error('Expected a stored ciphertext');
-    }
-    expect(stored.value.nodeId).toBe('roster-alice');
-    expect(
-      Object.keys(added[entitySecureAttributesMeta]?.[NAME_VARIABLE] ?? {}),
-    ).toEqual(['iv']);
-    const { key } = await encryptionFor(PASSPHRASE);
-    await expect(decryptValue(key, stored.value, stored.value)).resolves.toBe(
-      'Alice',
-    );
-  });
-});
-
 describe('NameGeneratorRoster while a dropped person is being added', () => {
   it('takes them out of the roster as soon as they are dropped', async () => {
-    const { store, startDroppingAlice } = await renderRoster({
-      resumed: true,
-      locked: false,
-    });
+    const { store, startDroppingAlice } = renderRoster();
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
 
@@ -309,10 +189,7 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
 
   it('adds someone dropped again before their add finishes only once, holding nothing back', async () => {
     const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, startDroppingAlice } = await renderRoster({
-      resumed: true,
-      locked: false,
-    });
+    const { store, startDroppingAlice } = renderRoster();
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
 
@@ -329,18 +206,17 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
 
   it('puts them back in the roster, and says why, when they could not be added', async () => {
     const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, startDroppingAlice } = await renderRoster({
-      resumed: true,
-      locked: false,
-    });
+    const { store, startDroppingAlice } = renderRoster();
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
-    // The key their answers were being protected with stopped being in force.
-    vi.spyOn(anonymisation, 'generateSecureAttributes').mockRejectedValue(
-      new anonymisation.PassphraseRequiredError(),
-    );
-
-    startDroppingAlice(alice);
+    // An answer that the codebook does not declare cannot be saved.
+    startDroppingAlice({
+      ...alice,
+      data: {
+        ...alice.data,
+        attributes: { ...alice.data.attributes, undeclared: 'x' },
+      },
+    });
 
     expect(await store.writesSettled()).toBe(false);
     await waitFor(() =>
@@ -349,7 +225,7 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
     expect(store.getState().session.network.nodes).toEqual([]);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        description: runtimeMessages.protectedAnswersNotSaved.defaultMessage,
+        description: formMessages.submitFailed.defaultMessage,
       }),
     );
   });

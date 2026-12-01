@@ -45,6 +45,11 @@ import CustomShapesField, {
 } from '../../fields/CustomShapesField.tsx';
 import ShapePickerField from '../../fields/ShapePickerField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
+import {
+  codebookDefinitionProblems,
+  namedCodebookDefinitionProblem,
+} from '../../localization/dynamicAttributeProblems.ts';
+import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import {
   ResourceClientProvider,
@@ -68,9 +73,12 @@ import {
   documentForNewEntity,
   documentWithEntityProperties,
   draftRefusalMessage,
+  entityDocumentAsSaved,
+  entityPropertiesAbsentFrom,
   InvalidCodebookDraftError,
   type CodebookEntityDraft,
 } from '../editing.ts';
+import { useCodebookDefinitionSections } from '../labelSectionSlot.ts';
 import {
   shapeMappingDraft,
   shapeMappingIssue,
@@ -123,13 +131,6 @@ const codebookEntityMessages = defineMessages({
     defaultMessage: 'Choose an icon supported by Network Canvas.',
     description:
       'Refusal shown under the icon field when the icon this type already carries is not one the interview can draw. "Network Canvas" is the product name and stays as it is.',
-  },
-  egoHasNoProperties: {
-    id: 'protocolBuilder.codebookEntity.egoHasNoProperties',
-    defaultMessage:
-      'Ego attributes are edited from the attribute list. There are no entity-level properties to configure.',
-    description:
-      'Shown in place of the property fields when the entity being edited is the ego — the interview participant themselves, who has attributes but no name, colour or shape of their own.',
   },
   nameLabel: {
     id: 'protocolBuilder.codebookEntity.nameLabel',
@@ -458,33 +459,48 @@ const unavailableImageIssue = (
       });
 };
 
-export type CodebookEntityFieldsProps = Readonly<{
+type CodebookEntityFieldsProps = Readonly<{
   subject: CodebookSubject;
   draft: CodebookEntityDraft;
-  onChange(draft: CodebookEntityDraft): void;
+  /**
+   * Changes the draft, given it as it is at the moment of the change, so
+   * that changes made one after another before the next render all count.
+   */
+  onUpdate(update: (draft: CodebookEntityDraft) => CodebookEntityDraft): void;
   errors?: EntityFieldErrors;
   disabled?: boolean;
 }>;
 
-/** Controlled entity-property fields, independent of any host or store. */
+/**
+ * Controlled entity-property fields, independent of any host or store: the
+ * type's name and appearance, and the sections that edit its definitions (a
+ * node type's Label, and the dynamic attributes of every entity type), where
+ * the root of the builder supplies them (`CodebookDefinitionSections`). The
+ * participant has only its dynamic attributes here; its attributes are
+ * edited from the attribute list.
+ */
 function CodebookEntityFields({
   subject,
   draft,
-  onChange,
+  onUpdate,
   errors = {},
   disabled = false,
 }: CodebookEntityFieldsProps) {
   const intl = useAppIntl();
+  const { LabelSection, DynamicAttributesSection } =
+    useCodebookDefinitionSections();
+  const onChange = (next: CodebookEntityDraft) => onUpdate(() => next);
+  const definitionProps = {
+    subject,
+    draft,
+    onDraftChange: onUpdate,
+    disabled,
+  };
+  const dynamicAttributes = DynamicAttributesSection !== undefined && (
+    <DynamicAttributesSection {...definitionProps} />
+  );
 
-  if (subject.entity === 'ego') {
-    return (
-      <Alert variant="info" appearance="soft" density="compact">
-        <AlertDescription>
-          {intl.formatMessage(codebookEntityMessages.egoHasNoProperties)}
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  if (subject.entity === 'ego') return dynamicAttributes;
 
   const storedShape = isRecord(draft.shape) ? draft.shape : {};
   const storedDefaultShape = storedShape.default;
@@ -669,8 +685,10 @@ function CodebookEntityFields({
               showErrors
             />
           </Section>
+          {LabelSection !== undefined && <LabelSection {...definitionProps} />}
         </>
       )}
+      {dynamicAttributes}
     </>
   );
 }
@@ -785,6 +803,7 @@ function EntityEditor({
   ...modeProps
 }: CodebookEntityEditorProps) {
   const intl = useAppIntl();
+  const localization = useProtocolLocalization();
   const staged = useStagedResources();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   // Files imported here and abandoned with the dialog are not the stage's to
@@ -846,21 +865,38 @@ function EntityEditor({
     }
     setErrors({});
     setFailure(undefined);
+    // A Label or a dynamic attribute that shows itself is said under its
+    // value, and named here.
+    const [definitionProblem] = codebookDefinitionProblems(subject, draft);
+    if (definitionProblem !== undefined) {
+      setFailure({
+        message: namedCodebookDefinitionProblem({
+          subject,
+          typeName: stringValue(draft.name),
+          entityDefinition: draft,
+          problem: definitionProblem,
+        }),
+        held: false,
+      });
+      return;
+    }
+    // Without the conditions and functions that no Label or dynamic
+    // attribute reads any more.
+    const saved = entityDocumentAsSaved(draft, localization).document;
 
     let document: SectionDoc;
     try {
       document =
         modeProps.mode === 'create'
-          ? documentForNewEntity({ subject, draft })
+          ? documentForNewEntity({ subject, draft: saved })
           : documentWithEntityProperties({
               subject,
               authoritativeDocument: modeProps.authoritativeDocument,
-              draft,
+              draft: saved,
               // Removing every custom shape leaves the draft without the key,
-              // which would otherwise keep the stored shapes.
-              ...(Object.hasOwn(draft, 'customShapes')
-                ? {}
-                : { unsetProperties: ['customShapes'] }),
+              // which would otherwise keep the stored shapes; so does what
+              // the save left out of the type's definitions.
+              unsetProperties: entityPropertiesAbsentFrom(saved),
             });
     } catch (error: unknown) {
       // Everything the entity schema refuses past `validateFields` is written
@@ -918,7 +954,6 @@ function EntityEditor({
   };
 
   const interactionDisabled = readOnly || busy;
-  const canSubmit = modeProps.mode === 'create' || subject.entity !== 'ego';
 
   // The editor writes no heading of its own: it is opened under a title that
   // already names it — the dialog's, or the page host's — and a second one
@@ -953,7 +988,7 @@ function EntityEditor({
       <CodebookEntityFields
         subject={subject}
         draft={draft}
-        onChange={setDraft}
+        onUpdate={setDraft}
         errors={errors}
         disabled={interactionDisabled}
       />
@@ -972,20 +1007,16 @@ function EntityEditor({
           {intl.formatMessage(commonMessages.cancel)}
         </Button>
       )}
-      {canSubmit && (
-        <Button
-          type="submit"
-          form={formDomId}
-          color="primary"
-          disabled={interactionDisabled || !dirty}
-        >
-          {intl.formatMessage(
-            busy
-              ? codebookEditingMessages.saving
-              : codebookEntityMessages.submit,
-          )}
-        </Button>
-      )}
+      <Button
+        type="submit"
+        form={formDomId}
+        color="primary"
+        disabled={interactionDisabled || !dirty}
+      >
+        {intl.formatMessage(
+          busy ? codebookEditingMessages.saving : codebookEntityMessages.submit,
+        )}
+      </Button>
     </>
   );
 

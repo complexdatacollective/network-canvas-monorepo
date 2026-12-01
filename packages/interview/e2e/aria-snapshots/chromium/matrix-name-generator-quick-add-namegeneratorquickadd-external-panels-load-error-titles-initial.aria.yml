@@ -4,9 +4,9 @@
   - button "Previous interview":
     - heading "Previous interview" [level=3]
   - listbox "Previous interview":
-    - option "Li"
+    - option "Node 1"
     - option "Barry"
-    - option "González"
+    - option "Node 3"
     - option "Dee"
     - option "Eugine"
     - option "Eustace"

@@ -255,6 +255,8 @@ describe('an editor opened in a dialog', () => {
       'h3: Could not save this entity',
       'h3: Type identity',
       'h3: Node appearance',
+      'h3: Label',
+      'h3: Dynamic attributes',
     ]);
     await expectHeadingOrder(4);
   });

@@ -891,10 +891,17 @@ export class SyntheticInterview {
           additionalProperties: opts.cardOptions.additionalProperties,
         };
       }
+      // Sort and search name attributes by id. Without any, they use the
+      // "name" text attribute that addNodeType seeds.
+      const nameAttribute = () =>
+        this.addVariableToNodeType(subject!.type, {
+          type: 'text',
+          name: 'name',
+        }).id;
       if (opts?.sortOptions) {
         entry.sortOptions = {
           sortOrder: opts.sortOptions.sortOrder ?? [
-            { property: 'name', direction: 'asc' },
+            { property: nameAttribute(), direction: 'asc' },
           ],
           sortableProperties: opts.sortOptions.sortableProperties ?? [],
         };
@@ -902,7 +909,9 @@ export class SyntheticInterview {
       if (opts?.searchOptions) {
         entry.searchOptions = {
           fuzziness: opts.searchOptions.fuzziness ?? 0.6,
-          matchProperties: opts.searchOptions.matchProperties ?? ['name'],
+          matchProperties: opts.searchOptions.matchProperties ?? [
+            nameAttribute(),
+          ],
         };
       }
     }

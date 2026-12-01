@@ -71,6 +71,52 @@ const offeredOperators = async () => {
     .flatMap((option) => (option.value === '' ? [] : [option.value]));
 };
 
+/** Adds the rule “the participant’s egoName has an answer”. */
+const addEgoNameRule = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'Add new rule' }));
+  const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+  await user.click(
+    within(dialog).getByRole('radio', {
+      name: 'Participant - compare one of the participant’s attributes.',
+    }),
+  );
+  await chooseAttributeById(
+    user,
+    await waitFor(() => attributeField('Ego attribute')),
+    EGO_NAME,
+  );
+  await user.selectOptions(
+    await screen.findByRole('combobox', { name: /Operator/ }),
+    'EXISTS',
+  );
+  await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+  );
+};
+
+describe('the Match of a condition’s rules', () => {
+  it('stores that all rules must match, as it shows, once there are two rules', async () => {
+    const user = userEvent.setup();
+    renderControl({
+      aboutChoices: [],
+      codebook: testCodebook,
+      subject: undefined,
+      allowEgoRules: true,
+    });
+
+    await addEgoNameRule(user);
+    expect(latest.join).toBeUndefined();
+    await addEgoNameRule(user);
+
+    expect(latest.rules).toHaveLength(2);
+    expect(
+      screen.getByRole('radio', { name: 'All rules must match' }),
+    ).toBeChecked();
+    expect(latest.join).toBe('AND');
+  });
+});
+
 /**
  * A logic block or dynamic attribute gives a piped value a version for when
  * it is missing through a rule that asks whether the attribute has an answer:

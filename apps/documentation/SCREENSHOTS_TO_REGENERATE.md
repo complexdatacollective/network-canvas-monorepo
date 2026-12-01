@@ -371,3 +371,23 @@ the Piped Text page, with descriptions in English, Spanish and French.
 `piped-text/missing-value-versions.png`, which no page used, was removed.
 
 Nothing in this section is outstanding.
+
+## Node labels and dynamic attributes (schema 9)
+
+Every node type now has a Label, and dynamic attributes belong to node types,
+edge types and the participant. The Attribute list groups what it offers by
+entity. The four Piped Text captures that show the Attribute list, a prompt or
+a dynamic attribute were recaptured in December 2026 from Architect driving the
+Sample Protocol, and their English descriptions were rewritten.
+
+| Image                                          | Status        |
+| ---------------------------------------------- | ------------- |
+| `/assets/img/piped-text/insert-menu.png`       | ✅ Recaptured |
+| `/assets/img/piped-text/value-in-question.png` | ✅ Recaptured |
+| `/assets/img/piped-text/pair-prompt.png`       | ✅ Recaptured |
+| `/assets/img/piped-text/dynamic-attribute.png` | ✅ Recaptured |
+
+Outstanding: the Spanish and French descriptions of these images still
+describe the earlier captures. They are updated with the other translations of
+these pages: `piped-text.es.mdx` and `piped-text.fr.mdx`, and
+`building-a-protocol.es.mdx` and `building-a-protocol.fr.mdx`.

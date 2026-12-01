@@ -219,39 +219,6 @@ const withFunctions = (
   functions === undefined ? {} : { functions };
 
 /**
- * What the definitions of a codebook entity type can show, for validation:
- * `codebookDefinitionValueContext`, except that a node type's Label and
- * dynamic attributes may show its encrypted attributes. The interview
- * decrypts them for display, as it does wherever a node is labelled
- * (design §7.10); everywhere else, text cannot show an encrypted attribute.
- */
-export const codebookDefinitionValidationContext = (
-  codebook: unknown,
-  entity: 'node' | 'edge' | 'ego',
-  type?: string,
-): DynamicValueSiteContext => {
-  const context = codebookDefinitionValueContext({
-    codebook,
-    entity,
-    ...(type === undefined ? {} : { type }),
-  });
-  if (entity !== 'node') return context;
-  return {
-    ...context,
-    variablesFor: (role) => {
-      const variables = context.variablesFor(role);
-      if (variables === undefined) return undefined;
-      return Object.fromEntries(
-        Object.entries(variables).map(([id, variable]) => [
-          id,
-          { ...variable, encrypted: false },
-        ]),
-      );
-    },
-  };
-};
-
-/**
  * What any text on `stage` can show, for a place that shows the stage's text
  * rather than editing one site of it (a collapsed preview, the protocol
  * summary): every value its prompts or its forms' fields could show, the
@@ -374,7 +341,7 @@ export const conditionsContextOf = (
  * What the text at `path` (from the protocol's root) can show: a stage's
  * text, as its site says (`dynamicValueContextFor`), or the text of a
  * codebook entity type's dynamic attribute or of a node type's own Label
- * (`codebookDefinitionValidationContext`). Undefined for text that is
+ * (`codebookDefinitionValueContext`). Undefined for text that is
  * neither.
  */
 const siteContextOf = (
@@ -395,14 +362,17 @@ const siteContextOf = (
   }
   if (root !== 'codebook' || site !== 'codebookDefinition') return undefined;
   if (second === 'ego') {
-    return codebookDefinitionValidationContext(protocol.codebook, 'ego');
+    return codebookDefinitionValueContext({
+      codebook: protocol.codebook,
+      entity: 'ego',
+    });
   }
   if ((second === 'node' || second === 'edge') && typeof third === 'string') {
-    return codebookDefinitionValidationContext(
-      protocol.codebook,
-      second,
-      third,
-    );
+    return codebookDefinitionValueContext({
+      codebook: protocol.codebook,
+      entity: second,
+      type: third,
+    });
   }
   return undefined;
 };

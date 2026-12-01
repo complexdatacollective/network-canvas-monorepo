@@ -212,14 +212,14 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.groupHeading',
     defaultMessage: '<muted>{place}</muted> · <title>{name}</title>',
     description:
-      'Heading of a group of rows in the translation table, naming the codebook entry that holds their localized strings. place is the kind of entry, such as “Node type”; name is its name, which links to it. Keep the tags around the same parts.',
+      'Heading of a group of rows in the translation table, naming the place that contains their localized strings, when nothing follows its name. place is where it is, such as “Codebook”; name is its name, such as “Participant”, which links to it. Keep the tags around the same parts.',
   },
   groupHeadingDetail: {
     id: 'architect.localization.translationTable.groupHeadingDetail',
     defaultMessage:
       '<muted>{place}</muted> · <title>{name}</title> · <muted>{detail}</muted>',
     description:
-      'Heading of a group of rows in the translation table, naming the stage that holds their localized strings. place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. Keep the tags around the same parts.',
+      'Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts.',
   },
   keyboardHelp: {
     id: 'architect.localization.translationTable.keyboardHelp',
@@ -296,6 +296,18 @@ const GroupHeading = ({ group }: { group: ShownGroup }) => {
   );
 };
 
+/**
+ * Where a row of a codebook entry's group comes: a node type's Label first,
+ * then the entry's other dynamic attributes, then the wording of its
+ * attributes (their options and scale ends).
+ */
+const codebookRowRank = (row: TranslationRow): number => {
+  const [first] = row.field;
+  if (first === 'label') return 0;
+  if (first === 'dynamicAttributes') return 1;
+  return 2;
+};
+
 // Set apart from the menu's other options, which a language tag could match.
 const languageOption = (locale: LocaleTag) => `language:${locale}`;
 
@@ -307,13 +319,18 @@ const describeGroups = (
 ): readonly ShownGroup[] =>
   groups.map((group) => {
     const details = describePlace(intl, protocol, group.place);
+    const { heading } = details;
+    const rows =
+      group.place.kind === 'codebook' || group.place.kind === 'ego'
+        ? group.rows.toSorted((a, b) => codebookRowRank(a) - codebookRowRank(b))
+        : group.rows;
     return {
       key: group.key,
-      kind: details.kind,
-      title: details.name,
-      detail: details.interfaceName,
+      kind: heading.place,
+      title: heading.name,
+      detail: heading.detail,
       href: details.href,
-      rows: group.rows.map((row) => {
+      rows: rows.map((row) => {
         const { steps, raw } = textSteps(intl, protocol, row, details);
         return {
           key: pathKey(row.path),
@@ -676,6 +693,7 @@ const TranslationTableContent = ({
       [
         group.kind,
         group.title?.text ?? '',
+        group.detail ?? '',
         row.name,
         ...visible.map((locale) => translationText(row.row.value, locale)),
       ].some((text) => text.toLocaleLowerCase(intl.locale).includes(needle));

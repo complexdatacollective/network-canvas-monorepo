@@ -212,7 +212,7 @@ describe('the functions of a node type', () => {
         'en',
       ),
       message:
-        'A dynamic attribute cannot show itself. Remove it from its own text.',
+        'A dynamic attribute cannot show itself. Remove it from its own value.',
     });
   });
 

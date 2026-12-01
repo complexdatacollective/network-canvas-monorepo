@@ -49,10 +49,6 @@ describe('e2e matrix coverage manifest', () => {
   it('every landed interface inventory includes the top-level and prompt-level stage schema keys', () => {
     // Base keys every stage carries; covered globally, not per-interface.
     const BASE_KEYS = new Set(['id', 'type', 'label']);
-    // SHIM(W1-gate): a stage's `functions` are in the schema, but the
-    // interview does not read them yet. The suite that covers them adds the
-    // key to the inventory once it does (after W2-B).
-    const NOT_YET_READ = new Set(['functions']);
     // Inventory keys are free-form (e.g. 'items[].size'); a schema key counts
     // as inventoried when any inventory key starts with it.
     const inventoryCoversSchemaKey = (
@@ -99,7 +95,6 @@ describe('e2e matrix coverage manifest', () => {
       const inventory = OPTION_INVENTORY[literal] ?? [];
       for (const key of Object.keys(shape)) {
         if (BASE_KEYS.has(key)) continue;
-        if (NOT_YET_READ.has(key)) continue; // SHIM(W1-gate)
         // A key the schema declares only to refuse (a finish stage's
         // `skipLogic`) can never be configured, so there is nothing to cover.
         if (unwrap(shape[key]!) instanceof z.ZodNever) continue;

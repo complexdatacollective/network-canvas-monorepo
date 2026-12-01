@@ -4,19 +4,14 @@
   - button "Available to add":
     - heading "Available to add" [level=3]
   - listbox "Available Roster Nodes":
-    - option "Amy Adams":
-      - heading "Amy Adams" [level=4]
-    - option "Finn Frost":
-      - heading "Finn Frost" [level=4]
-    - option "Ben Brown":
-      - heading "Ben Brown" [level=4]
-    - option "Drew Diaz":
-      - heading "Drew Diaz" [level=4]
-    - option "Elle Evans":
-      - heading "Elle Evans" [level=4]
+    - option "Alice Smith":
+      - heading "Alice Smith" [level=4]
+    - option "Bob Jones":
+      - heading "Bob Jones" [level=4]
+    - option "Node 3":
+      - heading "Node 3" [level=4]
   - slider "Resize panel and node list areas"
-  - listbox "Added Nodes":
-    - option "Cara Chen"
+  - listbox "Added Nodes"
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x

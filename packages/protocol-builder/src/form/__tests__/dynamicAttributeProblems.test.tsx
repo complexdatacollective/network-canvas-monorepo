@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  dynamicValueNameFor,
+  LABEL_DEFINITION_KEY,
+} from '@codaco/protocol-validation';
+
+import {
+  codebookDefinitionProblems,
+  namedCodebookDefinitionProblem,
+} from '../../localization/dynamicAttributeProblems.ts';
+import { readMessage } from '../../testing/i18n.ts';
+import { testId } from '../../testing/testId.ts';
+
+const NICKNAME = testId('dynamic attribute/nickname');
+const GREETING = testId('dynamic attribute/greeting');
+const nickname = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: NICKNAME,
+});
+const greeting = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: GREETING,
+});
+const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
+const PERSON = { entity: 'node', type: 'person' } as const;
+
+describe('codebookDefinitionProblems', () => {
+  it('finds a dynamic attribute that shows itself, directly or through another, by its id and language', () => {
+    const problems = codebookDefinitionProblems(PERSON, {
+      label: 'default',
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'Nickname', text: { en: `{${greeting}}` } },
+        [GREETING]: { name: 'Greeting', text: { en: `Hi {${nickname}}` } },
+      },
+    });
+
+    expect(problems.map(({ key, locale }) => [key, locale])).toEqual([
+      [NICKNAME, 'en'],
+      [GREETING, 'en'],
+    ]);
+    expect(readMessage(problems[0]?.message ?? '')).toBe(
+      'A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
+    );
+  });
+
+  it('finds a Label that shows itself, and nothing wrong with the default Label', () => {
+    expect(
+      codebookDefinitionProblems(PERSON, { label: { fr: `{${label}}` } }),
+    ).toEqual([
+      expect.objectContaining({ key: LABEL_DEFINITION_KEY, locale: 'fr' }),
+    ]);
+    expect(codebookDefinitionProblems(PERSON, { label: 'default' })).toEqual(
+      [],
+    );
+  });
+
+  it('finds a dynamic attribute and a Label of its own that have no wording in any language, under no language', () => {
+    const problems = codebookDefinitionProblems(PERSON, {
+      label: {},
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'Nickname', text: { en: ' ' } },
+        [GREETING]: { name: 'Greeting', text: { fr: 'Salut' } },
+      },
+    });
+
+    expect(
+      problems.map(({ key, locale, message }) => [
+        key,
+        locale,
+        readMessage(message),
+      ]),
+    ).toEqual([
+      [NICKNAME, undefined, 'Enter a value.'],
+      [
+        LABEL_DEFINITION_KEY,
+        undefined,
+        'Enter the label, or use the default label.',
+      ],
+    ]);
+  });
+
+  it('finds the problems of the participant’s dynamic attributes', () => {
+    const own = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'ego',
+      id: NICKNAME,
+    });
+    expect(
+      codebookDefinitionProblems(
+        { entity: 'ego' },
+        {
+          dynamicAttributes: {
+            [NICKNAME]: { name: 'Nickname', text: { en: `{${own}}` } },
+          },
+        },
+      ),
+    ).toEqual([expect.objectContaining({ key: NICKNAME, locale: 'en' })]);
+  });
+});
+
+describe('namedCodebookDefinitionProblem', () => {
+  const entityDefinition = {
+    dynamicAttributes: {
+      [NICKNAME]: { name: 'Nickname', text: { en: `{${nickname}}` } },
+    },
+  };
+  const [problem] = codebookDefinitionProblems(PERSON, entityDefinition);
+
+  it('names a dynamic attribute’s problem by its name under its entity type', () => {
+    if (problem === undefined) throw new Error('expected a problem');
+    expect(
+      readMessage(
+        namedCodebookDefinitionProblem({
+          subject: PERSON,
+          typeName: 'Person',
+          entityDefinition,
+          problem,
+        }),
+      ),
+    ).toBe(
+      'Dynamic attribute “Nickname” of Person nodes: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
+    );
+    expect(
+      readMessage(
+        namedCodebookDefinitionProblem({
+          subject: { entity: 'ego' },
+          typeName: '',
+          entityDefinition,
+          problem,
+        }),
+      ),
+    ).toBe(
+      'Dynamic attribute “Nickname” of the participant: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
+    );
+  });
+
+  it('names a Label’s problem by its node type', () => {
+    expect(
+      readMessage(
+        namedCodebookDefinitionProblem({
+          subject: PERSON,
+          typeName: 'Person',
+          entityDefinition: {},
+          problem: {
+            key: LABEL_DEFINITION_KEY,
+            locale: 'en',
+            message: problem?.message ?? '',
+          },
+        }),
+      ),
+    ).toBe(
+      'Label of Person nodes: A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
+    );
+  });
+});

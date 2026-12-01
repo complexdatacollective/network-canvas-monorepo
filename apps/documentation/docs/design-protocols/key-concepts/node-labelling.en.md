@@ -3,77 +3,100 @@ title: Node Labeling
 navOrder: 13
 ---
 
-## How a Node's Label Is Chosen
+## The Label
 
-Every node is shown with a label: on a sociogram, in a name generator's list, in a bin, and wherever a stage's text [pipes in](/en/design-protocols/key-concepts/piped-text) the **Node label**. The interview chooses the label for each node as follows:
+Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **Label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **Label**, which is worked out for each node of the type, and which the interview shows as that node's label.
 
-1. If the node's type has a [dynamic label](#dynamic-labels), the node shows that label.
-2. Otherwise the node shows its default label, taken from the node's own data: an attribute named "name"; otherwise one whose name contains "name"; otherwise, for imported data, a column whose name contains "name" even if the [codebook](/en/design-protocols/key-concepts/codebook) does not list it; otherwise the first text attribute that has a value.
-3. A node with none of these is shown as "Unnamed".
+A node type gets its Label when it is created, and a protocol upgraded from schema 8 gets one for each of its node types. The Label cannot be deleted or renamed.
 
-If a node shows an unexpected label, check that its type has an attribute named "name", and that the attribute receives a value during the interview.
+## The Default Label
 
-## Labeling Nodes from Roster Data
+A new node type uses the default label. It needs no setting up, and it never needs updating. The default label shows:
 
-To control the labeling of nodes from network file assets, give your nodes an attribute called "name" (regardless of case). You can implement this attribute as a column in your CSV file, or as a named attribute in a GraphML file.
+1. the node's name, if it has one. This is the answer to the first of the node's text attributes whose name contains "name", in capital or lower-case letters, that has an answer. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
+2. otherwise, the answer to a text attribute whose name contains "label", found in the same way;
+3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. When a node is deleted, the nodes after it are numbered again. A card in a roster that has not been added yet uses its position in the roster's list.
 
-See also: [working with assets](/en/design-protocols/key-concepts/resources#network).
+The default label is built with two [functions](/en/design-protocols/key-concepts/piped-text#functions), **Find attribute** and **Node number**, and [inline logic](/en/design-protocols/key-concepts/piped-text#inline-logic). It names no attribute of its own, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the default label finds.
 
-## Dynamic Labels
+Only text attributes are searched. To label nodes with a number or another kind of answer, [change the Label](#changing-the-label).
 
-A dynamic label is a label that you write for a node type yourself. It replaces the default label on every node of that type, and it can change from node to node and during the interview: it can show a node's attributes, and it can show different text depending on those attributes or on the node's place in the network, such as how many edges it has.
+If the attribute that the default label finds is [encrypted](/en/design-protocols/key-concepts/variables#encrypted-variables), the node shows its answer once the participant has entered their passphrase, in the same way as anywhere else in the interview.
 
-Dynamic labels are an advanced feature. Most protocols do not need one, because the default label already shows each node's name.
+### The Default Label in Other Languages
 
-Dynamic labels work in Interviewer and in [Fresco](/en/collect-data/fresco/about). They are part of the protocol itself, so no extra files are needed.
+The word "Node" in the default label is wording supplied by Network Canvas. In the languages for which Network Canvas supplies wording, it is already translated. In any other language, write it in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#interview-text), where it is the **Default node label** message of the interview text. A change there applies to every node type that uses the default label. See [Words Network Canvas supplies](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
-### Turning On a Dynamic Label
+## Changing the Label
 
-1. In Architect, open the **Codebook** and edit the node type. You can also do this from a stage, when you create a node type or edit the one the stage uses.
-2. Switch on **Dynamic label**.
-3. Write the label in the **Label** field.
+Most protocols do not need to change the Label, because the default label already shows each node's name. Change it when nodes should be labeled by something else, such as a nickname, or by a combination of attributes.
+
+1. In Architect, open the **Codebook** and edit the node type. You can also do this from a stage, when you create a node type or edit the one that the stage uses.
+2. Find the **Label** section. While the node type uses the default label, the section is collapsed and shows a **Default label** badge and a summary of what the default label shows. Select the button at the right of the section's heading to expand it.
+3. Edit the label in the editor. While the node type uses the default label, the editor shows the default label's wording, and your first change makes it the node type's own label.
 4. Save the node type.
 
-Switching **Dynamic label** off again removes the label you wrote, and the node type goes back to its default label.
+The Label is one line of text. You can type words and emoji, make words bold or italic, and use the editor's toolbar to insert:
 
-### Writing the Label
+- **attributes** of the node, **dynamic attributes** of the node type, and **functions**, with the **Attribute** button or by typing `{`;
+- **inline logic**, with the **Logic** button, which shows different wording in different cases.
 
-The label is a single line of text. You can type ordinary text and emoji, and insert two kinds of element with the **Attribute** button in the field's toolbar, or by typing `{`.
+These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a Label can show an encrypted attribute, which the node shows once the participant has entered their passphrase.
 
-**Attributes.** An attribute is shown as a pill: on each node, the label shows that node's own value in its place. You can insert any attribute of the node type, or the **Default label**, which is the label the node would have had without a dynamic label. For example, a label made up of the default label followed by the node's age shows "Alice 34" on one node and "Bo 27" on another. An attribute may have no value for some nodes, and a missing value shows nothing. See [When information is missing](/en/design-protocols/key-concepts/piped-text#when-information-is-missing).
+The section starts expanded when the node type has its own label. Collapsing the section never changes the Label.
 
-**Dynamic attributes.** A dynamic attribute is a word or phrase that reads differently on different nodes. Choose **Create dynamic attribute** under **Dynamic attributes** in the list, choose its **Logic**, and write each version:
+### Examples
 
-- **If … else** shows one version when rules that you set are met, and another otherwise. **If not … else** is the reverse.
-- **Different wording for each answer** shows one version for each answer to a categorical, ordinal or Boolean attribute.
-- **Wording for singular or plural numbers** shows a version for each number form, such as "1 child" and "3 children".
+- **Label nodes by their nickname.** Delete the default label's wording and insert the node's `nickname` attribute.
+- **Add an emoji for each answer.** Insert **First letters** of the `name` attribute, with **How many letters** set to 1, and then add inline logic with **Different wording for each answer** to a categorical attribute, writing one emoji in each version.
+- **Mark the best-connected person on a sociogram.** After the default label's wording, add inline logic with **If … else**, whose rule is that the number of "knows" edges is the highest among nodes of its type. Write a star emoji in its first version, and leave **Otherwise** empty. As the participant draws edges, the star moves to whichever node has the most.
 
-A dynamic attribute belongs to the label, so it can be used more than once in the label, and a change to it applies everywhere that it is used in the label. Select its pill to change it. Its versions are plain words. A version can be left empty, and then nothing is shown in place of the pill. See [Dynamic attributes](/en/design-protocols/key-concepts/piped-text#dynamic-attributes).
+### Rules in a Label
 
-### Rules
-
-An **If** tests rules about the node that the label is on. Set them under **Rules for “If”** in the dynamic attribute's settings. A rule can test:
+The rules of inline logic in a Label are about the node that the label is on. A rule can test:
 
 - an attribute of the node, such as whether its age is at least 18;
 - whether the node has an edge of a given type, or an attribute of one of its edges;
-- the number of edges that the node has, of one type or of any type. The number can be compared with a number that you give (exactly, more than, at most, and so on), or with the other nodes of the same type: **Is the highest among nodes of its type** and **Is the lowest among nodes of its type**. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number of edges.
+- the number of edges that the node has, of one type or of any type. The number can be compared with a number that you give, or with the other nodes of the same type, using **Is the highest among nodes of its type** and **Is the lowest among nodes of its type**. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number of edges;
+- the result of a function, such as whether **Find attribute** has an answer;
+- whether the node is the participant. A node can be the participant only on a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage, so everywhere else this rule never matches.
 
-When an **If** has more than one rule, you choose under **Match** whether all of them or any of them must be met.
+A rule cannot test the Label itself or another dynamic attribute, because their values are wording in the participant's language. Test the attributes and functions that they are built from instead.
 
-**Add else if** adds a further version with rules of its own, which is tested when the versions above it do not apply. The last version, **Otherwise**, is shown when none of the others applies.
+### Editing the Label from a Stage
 
-For example, to mark the best-connected person on a sociogram, write the default label followed by a dynamic attribute with **If … else**, whose rule is that the number of "knows" edges is the highest among nodes of its type. Make its first version a star emoji, and leave **Otherwise** empty. As the participant draws edges, the star moves to whichever node has the most.
+In the text of a stage, the Label of a node is a pill, such as **Label** or **First node: Label**. Select the pill to edit the Label of the node type. The settings say that this is the label of every node of that type, and that changes apply everywhere that a node of the type is labeled. Your changes are saved to the codebook when you save the stage.
 
-### How Participants See a Dynamic Label
+On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alter-edge-form), the two nodes that an edge connects can be of any node type. Selecting **First node: Label** or **Second node: Label** therefore asks first **Which node type’s label do you want to edit?** It lists the node types that the protocol's stages connect with the edge type, or every node type when no stage connects them.
 
-Participants see only the finished label. It is shown wherever the node is drawn, and wherever a stage's text pipes in the node's label. The label is worked out again whenever the node's attributes or edges change, so it stays current as the interview goes on.
+### Using the Default Label Again
 
-A dynamic label changes only what is displayed. It is not stored with the node and is not exported: the node's attributes are exported as usual.
+**Use the default label**, at the foot of the Label section, replaces the node type's own label with the default label, in every language. Architect asks you to confirm before it does so.
 
-### Translating a Dynamic Label
+## A Label That Is Blank
 
-In a protocol with more than one language, a dynamic label is translated in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table), like any other translatable string that shows values. The logic of its dynamic attributes is the same in every language, and only the wording of each version is translated.
+If a node's Label comes out blank, the node shows no label. For example, a Label that shows only the `nickname` attribute is blank for a node whose nickname was never given. To avoid this, add inline logic with **If … else** and the rule that `nickname` **exists**, show the nickname in its first version, and show something else in **Otherwise**, such as the word "Person" followed by the **Node number** function.
 
-### Protocols That Used a Node Label Worker
+## How Participants See the Label
 
-Protocols made for older versions of Interviewer could label nodes with a script, `nodeLabelWorker.js`, placed inside the protocol file. Scripts are not run by current versions of Interviewer or by Fresco. Use a dynamic label instead.
+Participants see only the finished label. It is shown wherever the node is drawn, in lists of nodes, in the suggestions of a search, on the cards of a roster, in announcements made by a screen reader, and wherever the text of a stage shows the node's Label. The label is worked out again whenever the attributes or edges that it reads change, so it stays current during the interview.
+
+A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage draws its own labels on its family tree. The names that it saves for relatives that the participant leaves unnamed are shown by the Label like any other name.
+
+The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted".
+
+## Translating the Label
+
+The node type's own label is a translatable string, and it is translated in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table) like any other. It has one row, named **Label**, in the group of rows for its node type. The rules of its inline logic are the same in every language, but each language has its own logic, so a translation can add or remove cases where its grammar needs them. See [Translating strings that show values](/en/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
+
+The default label is not stored in the node type, so it has no row of its own. Its wording is the **Default node label** message of the interview text (see [The Default Label in Other Languages](#the-default-label-in-other-languages)).
+
+## Labeling Nodes from Roster Data
+
+A node created from a roster or another data file has only the attributes to which the file's columns are mapped (see [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). For the default label to show names, map the column that contains each entry's name to a text attribute whose name contains "name", such as `name`. A column whose heading is the name of an attribute is mapped to it at once.
+
+See also: [working with assets](/en/design-protocols/key-concepts/resources#network).
+
+## Protocols That Used a Node Label Worker
+
+Protocols made for older versions of Interviewer could label nodes with a script, `nodeLabelWorker.js`, placed inside the protocol file. Scripts are not run by current versions of Interviewer or by Fresco. Change the node type's Label instead.

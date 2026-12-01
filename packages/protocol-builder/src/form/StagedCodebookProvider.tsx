@@ -7,6 +7,7 @@ import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
 
+import { CodebookDefinitionEditors } from '../codebook/CodebookDefinitionEditors.tsx';
 import { STAGED_CODEBOOK_PATH } from '../stageDocument.ts';
 import { useStageEdit } from '../stageEdit.tsx';
 import { useProtocolBuilderContext } from '../state/context.ts';
@@ -51,6 +52,10 @@ const park = (storeApi: StageFormStoreApi, changes: StagedCodebook) => {
  * by among them — is made with the changes laid over it. A new form store is a
  * new store here too: a draft that is discarded takes its codebook changes
  * with it.
+ *
+ * The codebook's definition editors are mounted again inside the store (see
+ * `CodebookDefinitionEditors`), so a dynamic attribute created from the
+ * stage's text is kept with the stage's other codebook changes.
  */
 export function StagedCodebookProvider({
   children,
@@ -98,6 +103,8 @@ export function StagedCodebookProvider({
   }, [adapter, protocolId, queryClient, storeApi, writable]);
 
   return (
-    <StagedCodebookContext value={store}>{children}</StagedCodebookContext>
+    <StagedCodebookContext value={store}>
+      <CodebookDefinitionEditors>{children}</CodebookDefinitionEditors>
+    </StagedCodebookContext>
   );
 }

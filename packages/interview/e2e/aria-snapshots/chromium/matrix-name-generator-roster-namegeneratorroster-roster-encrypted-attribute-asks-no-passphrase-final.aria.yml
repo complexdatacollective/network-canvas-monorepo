@@ -1,0 +1,26 @@
+- main:
+  - status:
+    - heading "Please add anyone you recognise." [level=2]
+  - button "Available to add":
+    - heading "Available to add" [level=3]
+  - listbox "Available Roster Nodes":
+    - option "Node 2":
+      - heading "Node 2" [level=4]
+    - option "Node 3":
+      - heading "Node 3" [level=4]
+    - option "Node 4":
+      - heading "Node 4" [level=4]
+    - option "Node 5":
+      - heading "Node 5" [level=4]
+    - option "Node 6":
+      - heading "Node 6" [level=4]
+  - slider "Resize panel and node list areas"
+  - listbox "Added Nodes":
+    - option "Node 1"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

@@ -18,6 +18,7 @@ import {
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
+  ownerOfTextPath,
 } from '@codaco/protocol-validation';
 import { formOf } from '@codaco/protocol-validation/testing';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -104,10 +105,10 @@ type Cell = Readonly<{ path: readonly (string | number)[]; locale: string }>;
 const CONTENT_EN: Cell = { path: CONTENT, locale: 'en' };
 
 /**
- * The stage's conditions and functions as cells of the table see
- * them, through the hook that a text's editor writes them with, over the
- * table's own form: as the English cell of the form's text writes them,
- * and as each of `others` does.
+ * The conditions and functions of each cell's owner (the stage, or a
+ * codebook entity type) as cells of the table see them, through the hook
+ * that a text's editor writes them with, over the table's own form: as the
+ * English cell of the form's text writes them, and as each of `others` does.
  */
 const renderTableDefinitions = (
   seeded: CurrentProtocol = protocol,
@@ -134,7 +135,8 @@ const renderTableDefinitions = (
       ({ path }) => JSON.stringify(path) === JSON.stringify(cell.path),
     );
     if (row === undefined) throw new Error('The cell has no row.');
-    const definitions = useDefinitionsInTable(STAGE, cell) ?? undefined;
+    const definitions =
+      useDefinitionsInTable(ownerOfTextPath(cell.path), cell) ?? undefined;
     const form = useContext(FormStoreContext) ?? undefined;
     // Whether the cell is changed, its logic included, and Escape there.
     const logic = useTranslationDraft({ row, locale: cell.locale });
@@ -216,6 +218,29 @@ const renderTableDefinitions = (
   return { definitions, form, logic, type, save, stage, cell, store };
 };
 
+const PREFERRED_NAME = testId('dynamic/preferred-name');
+const PREFERRED_NAME_TEXT = [
+  'codebook',
+  'ego',
+  'dynamicAttributes',
+  PREFERRED_NAME,
+  'text',
+];
+
+/** The form above, and a dynamic attribute of the participant. */
+const withDynamicAttribute = {
+  ...protocol,
+  codebook: {
+    ...protocol.codebook,
+    ego: {
+      ...protocol.codebook.ego,
+      dynamicAttributes: {
+        [PREFERRED_NAME]: { name: 'Preferred name', text: { en: 'Friend' } },
+      },
+    },
+  },
+} as unknown as CurrentProtocol;
+
 const ASKED = testId('condition/asked');
 const ASKED_NAME = dynamicValueNameFor({
   kind: 'condition',
@@ -295,6 +320,36 @@ describe('the logic that a cell of the translation table writes', () => {
     const stage = table.stage();
     expect(stage.conditions).toBeUndefined();
     expect(stage.functions).toEqual({ [INITIALS]: INITIALS_USE });
+  });
+});
+
+describe('the logic that the cell of a dynamic attribute writes', () => {
+  it('belongs to the dynamic attribute’s entity type, and is saved there rather than on the stage', async () => {
+    const table = renderTableDefinitions(withDynamicAttribute, [
+      { path: PREFERRED_NAME_TEXT, locale: 'en' },
+    ]);
+
+    act(() => {
+      table.definitions(1).functions.set({ [LETTERS]: LETTERS_USE });
+    });
+    act(() => table.type(PREFERRED_NAME_TEXT, `{${LETTERS_NAME}}`));
+    expect(table.definitions(1).functions.values).toEqual({
+      [LETTERS]: LETTERS_USE,
+    });
+    // The stage's own cell reads only the stage's functions.
+    expect(table.definitions(0).functions.values).toEqual({
+      [INITIALS]: INITIALS_USE,
+    });
+
+    const result = await act(() => table.save());
+
+    expect(result).toEqual({ success: true });
+    const { codebook } = getProtocol(table.store.getState()) ?? {};
+    expect(codebook?.ego?.functions).toEqual({ [LETTERS]: LETTERS_USE });
+    expect(codebook?.ego?.dynamicAttributes?.[PREFERRED_NAME]?.text).toEqual({
+      en: `{${LETTERS_NAME}}`,
+    });
+    expect(table.stage().functions).toEqual({ [INITIALS]: INITIALS_USE });
   });
 });
 

@@ -13,11 +13,7 @@ family.
 
 **Protocols (`@codaco/protocol-validation`)**
 
-- A message can choose its wording by `node_isParticipant`, whether the
-  node that a Family Pedigree person form is about is the participant. It is
-  offered only in that form's questions and is never missing. It chooses
-  wording and is never shown as words: the message gives a version for
-  `true`, and everyone else takes the `false` or `other` version.
+- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed in the questions of a Family Pedigree person form and in a node type's Label and dynamic attributes, and it chooses wording without being shown.
 - Exports `dynamicValueParticipantRolesAt`.
 
 **Interview runtime (`@codaco/interview`)**
@@ -28,9 +24,9 @@ family.
 
 **Architect**
 
-- In a Family Pedigree person form question, the insert-a-value menu lists
-  **Participant or someone else** under Contextual Attributes. It inserts
-  one version of the text for the participant and one for everyone else. The
+- In the rules of inline logic or a logic block in a Family Pedigree person
+  form question, a rule about the node can have the rule type
+  **Participant**, which matches the participant or everyone else. The
   participant marker attribute stays in the menu too.
 - The CEGRM template's living-status and birth-year questions use it in
   place of the participant marker attribute.

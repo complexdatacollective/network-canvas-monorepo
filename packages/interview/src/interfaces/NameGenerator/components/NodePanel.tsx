@@ -139,13 +139,17 @@ function NodePanel(props: NodePanelProps) {
   );
 
   // A data file's row is not in the network yet, so its Node number is its
-  // position in the panel's list, as on roster cards.
+  // position in the data file, as on roster cards: adding a row to the
+  // network does not renumber the rows after it.
   const nodeNumbers = useMemo(
     () =>
       new Map(
-        nodes.map((node, index) => [node[entityPrimaryKeyProperty], index + 1]),
+        (isExternalData ? (externalData ?? []) : nodes).map((node, index) => [
+          node[entityPrimaryKeyProperty],
+          index + 1,
+        ]),
       ),
-    [nodes],
+    [externalData, isExternalData, nodes],
   );
 
   const renderItem = useCallback(

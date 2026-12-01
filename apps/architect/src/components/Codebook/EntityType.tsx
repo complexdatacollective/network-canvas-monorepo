@@ -11,6 +11,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import DynamicAttributeList from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import type {
   ColorReference,
   NodeDefinition,
@@ -132,6 +133,8 @@ type EntityTypeProps = {
   onEditEntity?: (entity: Entity, type?: string) => void;
   onAddVariable?: (entity: Entity, type?: string) => void;
   variables?: Record<string, Variable>;
+  /** The type's codebook entry, whose Label and dynamic attributes are listed. */
+  definition?: unknown;
 };
 const EntityType = ({
   name,
@@ -147,6 +150,7 @@ const EntityType = ({
   unusedOnly = false,
   onEditEntity,
   onAddVariable,
+  definition,
 }: EntityTypeProps) => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
@@ -322,6 +326,13 @@ const EntityType = ({
             type={type}
           />
         )}
+      </div>
+      <div className="mt-5">
+        <DynamicAttributeList
+          entity={entity}
+          name={name}
+          definition={definition}
+        />
       </div>
     </Section>
   );

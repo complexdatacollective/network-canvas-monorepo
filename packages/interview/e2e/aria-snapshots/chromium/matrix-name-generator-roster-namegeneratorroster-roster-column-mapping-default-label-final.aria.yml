@@ -1,0 +1,20 @@
+- main:
+  - status:
+    - heading "Please add anyone you recognise." [level=2]
+  - button "Available to add":
+    - heading "Available to add" [level=3]
+  - listbox "Available Roster Nodes":
+    - option "Bob Jones":
+      - heading "Bob Jones" [level=4]
+    - option "Node 3":
+      - heading "Node 3" [level=4]
+  - slider "Resize panel and node list areas"
+  - listbox "Added Nodes":
+    - option "Alice Smith"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

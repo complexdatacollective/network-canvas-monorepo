@@ -847,29 +847,30 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         )}
       >
         <Combobox.GroupLabel className="flex flex-col">
-          {entity !== undefined &&
-            (opensEntity ? (
-              <span
-                data-entity-heading={entity.id}
-                className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
-              >
-                {entity.color !== undefined && (
-                  <span
-                    aria-hidden
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: entity.color }}
-                  />
-                )}
-                {entity.label}
-                {/* A pause between the entity and the group's own name.
-                    Screen-reader text, which stays English. */}
-                <span className="sr-only">, </span>
-              </span>
-            ) : (
-              // Each group of an entity is named with it.
-              <span className="sr-only">{`${entity.label}, `}</span>
-            ))}
+          {entity !== undefined && (
+            // Each group of an entity is named with it, as one string: the
+            // drawn heading and group name are separate boxes, which a
+            // browser would join with a stray space. Screen-reader text,
+            // which stays English.
+            <span className="sr-only">{`${entity.label}, ${section.label}`}</span>
+          )}
+          {opensEntity && entity !== undefined && (
+            <span
+              aria-hidden
+              data-entity-heading={entity.id}
+              className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
+            >
+              {entity.color !== undefined && (
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: entity.color }}
+                />
+              )}
+              {entity.label}
+            </span>
+          )}
           <span
+            aria-hidden={entity !== undefined || undefined}
             className={cx(
               'px-4 py-1.5 text-sm font-semibold text-current/70',
               entity !== undefined && 'text-xs tracking-wide uppercase',

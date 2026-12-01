@@ -246,7 +246,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
 
   describe('cannot show itself', () => {
     const SHOWS_ITSELF =
-      'A dynamic attribute cannot show itself. Remove it from its own text.';
+      'A dynamic attribute cannot show itself. Remove it from its own value.';
     const THROUGH = expect.stringContaining(
       'either directly or through another dynamic attribute',
     );

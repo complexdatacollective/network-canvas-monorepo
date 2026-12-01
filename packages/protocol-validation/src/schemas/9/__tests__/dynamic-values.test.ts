@@ -326,7 +326,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This wording chooses between versions by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
+            'This wording chooses between versions by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different version for each answer.',
         }),
       ]);
     });
@@ -352,7 +352,7 @@ describe('dynamic values in stage text', () => {
       (protocol.codebook.node as Record<string, { variables: Variables }>)[
         testTypeId('person')
       ]!.variables;
-    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different version for each answer.`;
+    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a Boolean attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the wording a different version for each answer.`;
 
     it('shows a yes/no attribute with a label for each answer', () => {
       expect(issuesOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
@@ -757,7 +757,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(protocol)).toEqual([
           expect.objectContaining({
             message:
-              'This wording chooses between versions by each value of the label of the node this stage is about, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
+              'This wording chooses between versions by each value of the label of the node this stage is about, but only a categorical, ordinal or Boolean attribute can have a different version for each answer.',
           }),
         ]);
       });

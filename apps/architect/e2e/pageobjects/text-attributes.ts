@@ -51,8 +51,12 @@ export class TextAttributes {
     return this.menu().getByRole('option');
   }
 
-  /** The options of one group of the menu, such as "Ego attributes". */
-  menuGroup(name: string): Locator {
+  /**
+   * One group of the menu, such as "Participant, Functions": an entity's
+   * attributes, dynamic attributes or functions, the interview's attributes,
+   * or the functions that are about no entity.
+   */
+  menuGroup(name: string | RegExp): Locator {
     return this.menu().getByRole('group', { name, exact: true });
   }
 
@@ -100,5 +104,46 @@ export class TextAttributes {
     await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
       logic,
     );
+  }
+
+  /**
+   * Chooses another kind of logic for logic whose versions have wording,
+   * confirming that the wording is deleted.
+   */
+  async chooseLogicDiscardingWording(
+    within: Locator,
+    logic: string,
+  ): Promise<void> {
+    await within.getByRole('combobox', { name: 'Logic' }).click();
+    await this.page.getByRole('option', { name: logic, exact: true }).click();
+    const confirm = this.page.getByRole('dialog', { name: 'Delete wording?' });
+    await confirm.getByRole('button', { name: 'Delete wording' }).click();
+    await expect(confirm).toBeHidden();
+    await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
+      logic,
+    );
+  }
+
+  /** The toolbar button that inserts inline logic at the caret. */
+  logicButton(label: string): Locator {
+    return this.field(label).getByRole('button', {
+      name: 'Logic',
+      exact: true,
+    });
+  }
+
+  /** The popover that sets up inline logic. */
+  logicPopover(): Locator {
+    return this.page.getByRole('dialog', { name: 'Logic', exact: true });
+  }
+
+  /**
+   * The pills of the inline logic in the text. Each is named by its kind
+   * and its versions ("Different wording for each answer: happy / sad").
+   */
+  logicPills(label: string, kind: string): Locator {
+    return this.textbox(label).getByRole('button', {
+      name: new RegExp(`^${kind}: `),
+    });
   }
 }

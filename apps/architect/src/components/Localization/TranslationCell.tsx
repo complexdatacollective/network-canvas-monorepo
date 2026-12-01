@@ -375,6 +375,9 @@ const DynamicSummary = ({
         message={message}
         markdown={markdown}
         multiline={multiline}
+        // A line of text written out by version is inline logic, which
+        // chooses wording, as its editor calls it.
+        logicChooses={singleLine ? 'wording' : 'content'}
         locale={locale}
         site={site}
         blockMarkdown={

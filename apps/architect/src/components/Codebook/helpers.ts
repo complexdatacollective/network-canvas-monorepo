@@ -313,6 +313,8 @@ type EntityProperties = {
   shape?: NodeShapeReference;
   customShapes?: NodeDefinition['customShapes'];
   variables: Record<string, VariableWithUsage>;
+  /** The type's codebook entry, whose Label and dynamic attributes are listed. */
+  definition: NodeDefinition | EdgeDefinition | EgoDefinition;
 };
 
 // Type guard to check if entityType has name and color (nodes and edges do, ego does not)
@@ -410,5 +412,6 @@ export const getEntityProperties = (
     shape,
     customShapes,
     variables: variablesWithUsage,
+    definition: entityType,
   };
 };

@@ -453,5 +453,48 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         await expect.poll(() => census.getSourceLabel()).toBe('Bob');
       },
     },
+    {
+      // The focal person and the targets are labelled by their node type's
+      // default Label, and the focal person's Label can be shown in text.
+      id: 'default-labels-name-the-focal-person-and-targets',
+      covers: ['codebook.node.label=default'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth);
+        const friendship = synth.addEdgeType({ name: 'Friendship' });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', type: person.id },
+          behaviours: { removeAfterConsideration: false },
+        });
+        // No name: the default Label numbers the node among its type.
+        synth.addManualNode(stage.id, person.id, 'p-first', {});
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-third', {});
+        stage.addPrompt({
+          text: {
+            'en-US': `Who does {${dynamicValueNameFor({ kind: 'label', role: 'focal' })}} know?`,
+          },
+          createEdge: friendship.id,
+        });
+        return synth;
+      },
+      run: async ({ page, interview, stage }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        const prompt = stage.getPrompt();
+
+        await expect.poll(() => census.getSourceLabel()).toBe('Node 1');
+        await expect(prompt).toContainText('Who does Node 1');
+        await expect
+          .poll(() => census.getTargetLabels())
+          .toEqual(['Alice', 'Node 3']);
+
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+        await expect(prompt).toContainText('Who does Alice');
+      },
+    },
   ],
 };

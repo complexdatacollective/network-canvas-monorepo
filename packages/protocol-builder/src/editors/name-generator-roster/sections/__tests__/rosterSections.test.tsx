@@ -697,6 +697,66 @@ describe("a roster stage's data file", () => {
     ]);
   });
 
+  it('keeps a mapping that maps no column', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'roster_data', columnMapping: [] }),
+      sections: <ColumnMappingSection />,
+    });
+
+    expect(statusOf(await mappingRow('name'))).toBe('Not included');
+    expect(statusOf(await mappingRow('age'))).toBe('Not included');
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('stores a mapping that maps no column when no column matches an attribute', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'unmatched_roster_data' }),
+      assets: {
+        unmatched_roster_data: {
+          name: 'Unmatched roster',
+          type: 'network',
+          source: 'unmatched-roster.json',
+        },
+      },
+      assetBytes: {
+        'unmatched-roster.json': JSON.stringify({
+          nodes: [{ attributes: { colour: 'Red' } }],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('colour'))).toBe('Not included'),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('keeps the mapping when the researcher unmaps every column', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith(ROSTER_DATA),
+      sections: <ColumnMappingSection />,
+    });
+
+    for (const heading of ['name', 'age']) {
+      await harness.user.click(
+        within(await mappingRow(heading)).getByRole('combobox'),
+      );
+      await harness.user.click(
+        await screen.findByRole('option', {
+          name: 'Leave this column unmapped',
+        }),
+      );
+      await waitFor(async () =>
+        expect(statusOf(await mappingRow(heading))).toBe('Not included'),
+      );
+    }
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
   it('maps the columns of a stage that has a data file and no mapping', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({ dataSource: 'roster_data' }),

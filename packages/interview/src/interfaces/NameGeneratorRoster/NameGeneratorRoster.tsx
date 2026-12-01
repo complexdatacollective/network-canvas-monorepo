@@ -63,7 +63,6 @@ import {
   getSearchOptions,
   getSortOptions,
 } from '../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkNodesForPrompt,
   getNodeColorSelector,
@@ -76,7 +75,6 @@ import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
 import { buildRosterSortConfig } from './buildRosterSortConfig';
@@ -142,7 +140,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   const { isLastPrompt } = usePrompts();
 
-  const { requirePassphrase, unlocked } = usePassphrase();
   const { showToast } = useInterviewToast();
 
   const interfaceRef = useRef(null);
@@ -151,9 +148,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const { currentStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
-  const codebookForNodeType = useStageSelector(
-    getCodebookVariablesForSubjectType,
-  );
   const nodesForPrompt = useStageSelector(getNetworkNodesForPrompt);
 
   const dropNodeColor = useStageSelector(getNodeColorSelector);
@@ -236,34 +230,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     [sortOptions, nodeVariables, resolve],
   );
 
-  // --- Encryption detection ---
-  const useEncryption = useMemo(() => {
-    if (
-      Object.keys(newNodeAttributes).some(
-        (variableId) => codebookForNodeType[variableId]?.encrypted,
-      )
-    ) {
-      return true;
-    }
-
-    // A roster node carries only attributes that the column mapping stores.
-    return items.some((item) =>
-      Object.keys(item.data[entityAttributesProperty]).some(
-        (variableId) => codebookForNodeType[variableId]?.encrypted,
-      ),
-    );
-  }, [items, codebookForNodeType, newNodeAttributes]);
-
-  useEffect(() => {
-    if (useEncryption) {
-      requirePassphrase();
-    }
-  }, [useEncryption, requirePassphrase]);
-
-  // Answers this stage would encrypt can only be taken once the interview's
-  // passphrase has been entered.
-  const encryptionLocked = useEncryption && !unlocked;
-
   const { maxNodesReached } = useNodeLimits({
     stageNodeCount,
     minNodes,
@@ -287,11 +253,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     const meta = metadata as UseItemElement | undefined;
     if (!meta) return false;
 
-    if (encryptionLocked) {
-      requirePassphrase();
-      return false;
-    }
-
     const { id, data } = meta;
     if (addingRef.current.has(id)) return false;
     addingRef.current.add(id);
@@ -308,8 +269,10 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         modelData: {
           [entityPrimaryKeyProperty]: id,
         },
+        // Nothing here is encrypted: a data file's columns are never mapped
+        // to an encrypted attribute, and a prompt's additional attributes
+        // are Boolean, which is never encrypted.
         attributeData,
-        useEncryption,
         currentStep,
       }),
     ).finally(() => {
@@ -339,9 +302,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   );
 
   const disabled = useMemo(() => {
-    if (encryptionLocked) {
-      return true;
-    }
     // Nothing may be dragged out of a roster that has not finished arriving —
     // including before the read starts (`idle`).
     if (itemsStatus.state === 'idle' || itemsStatus.state === 'loading') {
@@ -353,7 +313,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     }
 
     return false;
-  }, [maxNodesReached, itemsStatus, encryptionLocked]);
+  }, [maxNodesReached, itemsStatus]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

@@ -91,20 +91,19 @@ const conditionsClaims = [
 ].map((iface) => `${iface}:conditions`);
 
 /**
- * `dynamicAttributes` (wording that logic chooses, shown where a stage's
- * text names it) is shared as `conditions` is, and by the same path: the
- * Shell gives every stage its dynamic attributes with its values
- * (`StageDynamicValues`), and the one text resolver chooses each one's
- * version whatever the stage's type. dynamicValues/__tests__/
- * dynamicAttributes.test.tsx proves every kind of logic, the wording's
- * language and a number's wording through that resolver.
+ * `functions` (the uses of functions that a stage's text shows and that its
+ * conditions compare) is shared as `conditions` is, and by the same path: the
+ * Shell gives every stage its functions with its conditions and values
+ * (`StageDynamicValues`), and the one text resolver evaluates each use
+ * whatever the stage's type. The DyadCensus suite proves Node number on each
+ * node of the pair on screen and Number of nodes; every other interface
+ * reuses that path unchanged.
  */
-const dynamicAttributesClaims = [
+const functionsClaims = [
   'AlterEdgeForm',
   'AlterForm',
   'Anonymisation',
   'CategoricalBin',
-  'DyadCensus',
   'EgoForm',
   'FamilyPedigree',
   'FinishSession',
@@ -120,7 +119,7 @@ const dynamicAttributesClaims = [
   'OrdinalBin',
   'Sociogram',
   'TieStrengthCensus',
-].map((iface) => `${iface}:dynamicAttributes`);
+].map((iface) => `${iface}:functions`);
 
 /**
  * Family Pedigree options proved by a Storybook interaction test or a unit
@@ -152,7 +151,7 @@ const familyPedigreeStoryClaims = [
 
 export const sharedSuiteClaims: readonly string[] = [
   ...conditionsClaims,
-  ...dynamicAttributesClaims,
+  ...functionsClaims,
   ...dynamicValuesClaims,
   ...familyPedigreeStoryClaims,
   'AlterEdgeForm:skipLogic',

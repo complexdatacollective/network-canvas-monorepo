@@ -33,6 +33,35 @@ describe('the protocol reference', () => {
       'every stage after the first FinishSession must itself be a FinishSession',
     );
   });
+
+  // packages/protocol-validation/src/schemas/9/codebook/definitions.ts makes
+  // every node type's `label` required, and Architect cannot delete or rename
+  // it: a fix that removes it, or rewrites its logic, leaves the protocol
+  // invalid or changes how every person of the type is labelled.
+  it('forbids removing or renaming a node type’s Label, and keeps its logic', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Never remove or rename the Label, and never replace one with the other.',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      "keep its placeholders and its inline logic's select, keys and braces exactly as written",
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A new node type gets "label": "default".',
+    );
+  });
+
+  // The roster's column mapping decides which columns of a data file are
+  // stored on the nodes it creates (common/data-file-columns.ts).
+  it('forbids changing a data file’s column mapping', () => {
+    expect(PROTOCOL_REFERENCE).toContain('Never change a columnMapping');
+  });
+
+  // Stage dynamic attributes and `node_isParticipant` were removed from
+  // schema 9: the model must not be told to write them.
+  it('describes no stage dynamic attribute or participant placeholder', () => {
+    expect(PROTOCOL_REFERENCE).not.toMatch(/\{dynamic_</u);
+    expect(PROTOCOL_REFERENCE).not.toContain('isParticipant');
+  });
 });
 
 describe('the review message', () => {

@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { CodebookDefinitionEditors } from './codebook/CodebookDefinitionEditors.tsx';
 import {
   DialogDraftRegistrarContext,
   type DialogDraftRegistrar,
@@ -51,7 +52,9 @@ export function ProtocolBuilder({
       <ProtocolBuilderProvider value={value}>
         <ProtocolChannel protocolId={protocolId} />
         <DialogDraftRegistrarContext value={dialogDraftRegistrar}>
-          <ProtocolLanguages>{children}</ProtocolLanguages>
+          <ProtocolLanguages>
+            <CodebookDefinitionEditors>{children}</CodebookDefinitionEditors>
+          </ProtocolLanguages>
         </DialogDraftRegistrarContext>
       </ProtocolBuilderProvider>
     </QueryClientProvider>

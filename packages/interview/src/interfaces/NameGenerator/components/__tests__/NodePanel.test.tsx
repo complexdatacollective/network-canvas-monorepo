@@ -237,7 +237,7 @@ describe('NodePanel external-data status handling', () => {
     );
   });
 
-  it('numbers each row by its position in the panel', () => {
+  it('numbers each row by its position in the data file', () => {
     const rows = [makeNode('a'), makeNode('b')];
     externalDataMock.mockReturnValue({
       externalData: rows,
@@ -252,6 +252,24 @@ describe('NodePanel external-data status handling', () => {
         .getAllByTestId('external-node-item')
         .map((item) => item.textContent),
     ).toEqual(['a: 1', 'b: 2']);
+  });
+
+  it('keeps each row’s number when an earlier row has been added', () => {
+    const rows = [makeNode('a'), makeNode('b'), makeNode('c')];
+    externalDataMock.mockReturnValue({
+      externalData: rows,
+      status: { state: 'ready' },
+    });
+    // `b` is in the network now, so the panel no longer lists it.
+    panelNodesSelector.mockReturnValue([rows[0], rows[2]]);
+
+    renderPanel();
+
+    expect(
+      screen
+        .getAllByTestId('external-node-item')
+        .map((item) => item.textContent),
+    ).toEqual(['a: 1', 'c: 3']);
   });
 });
 

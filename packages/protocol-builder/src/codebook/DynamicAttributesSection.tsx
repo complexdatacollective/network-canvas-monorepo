@@ -1,0 +1,320 @@
+import { Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
+import Section from '@codaco/fresco-ui/Section';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import {
+  createDynamicAttributeId,
+  dynamicAttributeValueNames,
+  LABEL_DEFINITION_KEY,
+  parseDynamicValueName,
+} from '@codaco/protocol-validation';
+
+import {
+  DynamicAttributeDialog,
+  dynamicAttributeOf,
+} from '../fields/dynamicText/DynamicAttributeDialog.tsx';
+import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
+import { useProtocolContext } from '../state/protocolContext.ts';
+import type { CodebookEntityDraft } from './editing.ts';
+import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
+
+const messages = defineMessages({
+  title: {
+    id: 'protocolBuilder.dynamicAttributesSection.title',
+    defaultMessage: 'Dynamic attributes',
+    description:
+      'Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that text in any stage can show.',
+  },
+  description: {
+    id: 'protocolBuilder.dynamicAttributesSection.description',
+    defaultMessage:
+      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}}',
+    description:
+      'Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview.',
+  },
+  none: {
+    id: 'protocolBuilder.dynamicAttributesSection.none',
+    defaultMessage: 'There are no dynamic attributes.',
+    description:
+      'Shown in place of the list of dynamic attributes when there are none.',
+  },
+  create: {
+    id: 'protocolBuilder.dynamicAttributesSection.create',
+    defaultMessage: 'Create dynamic attribute',
+    description:
+      'Button that opens the dialog that creates a dynamic attribute.',
+  },
+  edit: {
+    id: 'protocolBuilder.dynamicAttributesSection.edit',
+    defaultMessage: 'Edit',
+    description:
+      'Button beside one dynamic attribute in the list, which opens its name and value.',
+  },
+  delete: {
+    id: 'protocolBuilder.dynamicAttributesSection.delete',
+    defaultMessage: 'Delete',
+    description:
+      'Button beside one dynamic attribute in the list, which deletes it.',
+  },
+  inUse: {
+    id: 'protocolBuilder.dynamicAttributesSection.inUse',
+    defaultMessage:
+      '“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.',
+    description:
+      'Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”.',
+  },
+  inStage: {
+    id: 'protocolBuilder.dynamicAttributesSection.inStage',
+    defaultMessage: 'the stage “{name}”',
+    description:
+      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted. name is the name of a stage, one screen of the interview.',
+  },
+  inLabel: {
+    id: 'protocolBuilder.dynamicAttributesSection.inLabel',
+    defaultMessage: 'the label',
+    description:
+      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to.',
+  },
+  inDynamicAttribute: {
+    id: 'protocolBuilder.dynamicAttributesSection.inDynamicAttribute',
+    defaultMessage: 'the dynamic attribute “{name}”',
+    description:
+      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name.',
+  },
+});
+
+type EntityDefinition = Readonly<Record<string, unknown>>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
+  isRecord(value) ? value : {};
+
+/** The dynamic attributes of the entity type, by name. */
+const dynamicAttributesOf = (draft: EntityDefinition) =>
+  Object.keys(recordOf(draft.dynamicAttributes))
+    .flatMap((id) => {
+      const dynamicAttribute = dynamicAttributeOf(draft, id);
+      return dynamicAttribute === undefined
+        ? []
+        : [{ id, ...dynamicAttribute }];
+    })
+    .toSorted((first, second) => first.name.localeCompare(second.name));
+
+/** Whether `names` include the dynamic attribute `id`, by any role. */
+const namesDynamicAttribute = (names: readonly string[], id: string) =>
+  names.some((name) => {
+    const parsed = parseDynamicValueName(name);
+    return parsed?.kind === 'dynamicAttribute' && parsed.id === id;
+  });
+
+/**
+ * Where text shows the dynamic attribute `id`: the stages whose text names
+ * it (by any role: its id is unique in the protocol), the entity type's
+ * Label, and its other dynamic attributes, as the type is being edited.
+ * The uses of functions that read it are counted with the text that shows
+ * them.
+ */
+const placesShowing = (
+  draft: EntityDefinition,
+  stages: readonly Readonly<{ id: string; label: unknown }>[],
+  id: string,
+): Readonly<{
+  stages: readonly Readonly<{ id: string; label: unknown }>[];
+  label: boolean;
+  dynamicAttributes: readonly string[];
+}> => {
+  // A function's settings name the value that it reads, as text does.
+  const functionReads = Object.entries(recordOf(draft.functions)).flatMap(
+    ([functionId, use]) =>
+      isRecord(use) &&
+      typeof use.value === 'string' &&
+      namesDynamicAttribute([use.value], id)
+        ? [`function_${functionId}`]
+        : [],
+  );
+  const shows = (definition: unknown) => {
+    const names = dynamicAttributeValueNames(definition);
+    return (
+      namesDynamicAttribute(names, id) ||
+      names.some((name) => functionReads.includes(name))
+    );
+  };
+  const marker = `_dynamic_${id}`;
+  return {
+    stages: stages.filter((stage) => JSON.stringify(stage).includes(marker)),
+    label: Object.hasOwn(draft, LABEL_DEFINITION_KEY) && shows(draft.label),
+    dynamicAttributes: dynamicAttributesOf(draft).flatMap((other) =>
+      other.id !== id && shows(other.text) ? [other.name] : [],
+    ),
+  };
+};
+
+/** The entity type without its dynamic attribute `id`. */
+const withoutDynamicAttribute = (
+  draft: CodebookEntityDraft,
+  id: string,
+): CodebookEntityDraft => {
+  const { [id]: _removed, ...rest } = recordOf(draft.dynamicAttributes);
+  return { ...draft, dynamicAttributes: rest };
+};
+
+type DialogSession = Readonly<{
+  key: string;
+  mode: 'create' | 'edit';
+  id: string;
+  open: boolean;
+}>;
+
+/**
+ * The dynamic attributes section of the node type, edge type and
+ * participant editors: the entity type's dynamic attributes by name (a node
+ * type's Label has a section of its own), each opened in the dialog that
+ * edits its name and value (`DynamicAttributeDialog`), and deleted unless
+ * text shows it. A new one is created in the same dialog. Every change is
+ * part of the editor's draft, saved with the entity type.
+ */
+export default function DynamicAttributesSection({
+  subject,
+  draft,
+  onDraftChange,
+  disabled,
+}: CodebookDefinitionSectionProps) {
+  const intl = useAppIntl();
+  const { codebook, orderedStages } = useProtocolContext();
+  const localizedText = useLocalizedText();
+  const [session, setSession] = useState<DialogSession | null>(null);
+  const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
+  const dynamicAttributes = dynamicAttributesOf(draft);
+  const typeName = typeof draft.name === 'string' ? draft.name : '';
+
+  const remove = (id: string, name: string) => {
+    const places = placesShowing(draft, orderedStages, id);
+    const named = [
+      ...places.stages.map((stage) =>
+        intl.formatMessage(messages.inStage, {
+          name: localizedText(stage.label).text,
+        }),
+      ),
+      ...(places.label ? [intl.formatMessage(messages.inLabel)] : []),
+      ...places.dynamicAttributes.map((other) =>
+        intl.formatMessage(messages.inDynamicAttribute, { name: other }),
+      ),
+    ];
+    if (named.length > 0) {
+      setRefusals((current) => ({
+        ...current,
+        [id]: intl.formatMessage(messages.inUse, {
+          name,
+          places: intl.formatList(named, { type: 'conjunction' }),
+        }),
+      }));
+      return;
+    }
+    onDraftChange((current) => withoutDynamicAttribute(current, id));
+  };
+
+  // Each opening is a dialog of its own, which starts from the draft.
+  const openings = useRef(0);
+  const open = (mode: 'create' | 'edit', id: string) => {
+    openings.current += 1;
+    setSession({ key: String(openings.current), mode, id, open: true });
+  };
+
+  return (
+    <Section
+      title={intl.formatMessage(messages.title)}
+      description={intl.formatMessage(messages.description, {
+        entity: subject.entity,
+      })}
+    >
+      {dynamicAttributes.length === 0 ? (
+        <Paragraph emphasis="muted">
+          {intl.formatMessage(messages.none)}
+        </Paragraph>
+      ) : (
+        <ul className="mb-4" aria-label="Dynamic attributes">
+          {dynamicAttributes.map(({ id, name }) => (
+            <li key={id} className="mb-2 last:mb-0">
+              <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">
+                <span
+                  className="text-match-parent min-w-0 wrap-break-word"
+                  dir="auto"
+                >
+                  {name}
+                </span>
+                <span className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="text"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={`Edit dynamic attribute ${name}`}
+                    onClick={() => open('edit', id)}
+                  >
+                    {intl.formatMessage(messages.edit)}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="text"
+                    size="sm"
+                    color="destructive"
+                    disabled={disabled}
+                    aria-label={`Delete dynamic attribute ${name}`}
+                    onClick={() => remove(id, name)}
+                  >
+                    {intl.formatMessage(messages.delete)}
+                  </Button>
+                </span>
+              </div>
+              {refusals[id] !== undefined && (
+                <p className="text-destructive mt-1 text-sm" role="alert">
+                  {refusals[id]}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        icon={<Plus aria-hidden />}
+        disabled={disabled}
+        onClick={() => open('create', createDynamicAttributeId())}
+      >
+        {intl.formatMessage(messages.create)}
+      </Button>
+      {session !== null && (
+        <DynamicAttributeDialog
+          key={session.key}
+          open={session.open}
+          onClose={() =>
+            setSession((current) =>
+              current === null ? null : { ...current, open: false },
+            )
+          }
+          onExitComplete={() => setSession(null)}
+          mode={session.mode}
+          subject={subject}
+          typeName={typeName}
+          codebook={codebook}
+          entityDefinition={draft}
+          dynamicAttributeId={session.id}
+          onSubmit={({ entityDefinition }) => {
+            onDraftChange(() => entityDefinition);
+            setRefusals({});
+            return undefined;
+          }}
+        />
+      )}
+    </Section>
+  );
+}

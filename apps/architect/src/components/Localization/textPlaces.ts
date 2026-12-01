@@ -11,37 +11,61 @@ const messages = defineMessages({
     id: 'architect.localization.textPlaces.stagePosition',
     defaultMessage: 'Stage {position, number}',
     description:
-      'Names the stage that holds a group of texts in the translation table, before the stage’s name. position is the stage’s place in the protocol, counting from 1.',
+      'Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1.',
+  },
+  codebook: {
+    id: 'architect.localization.textPlaces.codebook',
+    defaultMessage: 'Codebook',
+    description:
+      'Begins the heading of a group of rows in the translation table whose localized strings belong to an entry of the codebook: a node type, an edge type or the participant. The name of the entry follows it.',
+  },
+  nodeTypeDetail: {
+    id: 'architect.localization.textPlaces.nodeTypeDetail',
+    defaultMessage: 'node type',
+    description:
+      'Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is a node type. Written in lower case because it follows the name, as in “Codebook · Person · node type”.',
+  },
+  edgeTypeDetail: {
+    id: 'architect.localization.textPlaces.edgeTypeDetail',
+    defaultMessage: 'edge type',
+    description:
+      'Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is an edge type. Written in lower case because it follows the name, as in “Codebook · Knows · edge type”.',
+  },
+  participant: {
+    id: 'architect.localization.textPlaces.participant',
+    defaultMessage: 'Participant',
+    description:
+      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”.',
   },
   nodeType: {
     id: 'architect.localization.textPlaces.nodeType',
     defaultMessage: 'Node type',
     description:
-      'Kind of codebook entry that holds a group of texts in the translation table, before the entry’s name: a node type.',
+      'Names the kind of place in the message shown when saving the translation table is refused, before the name of the place, as in “Saving these translations would leave a problem in Node type, “Person”, so nothing was saved.”: a node type in the codebook. It is not a heading in the translation table.',
   },
   edgeType: {
     id: 'architect.localization.textPlaces.edgeType',
     defaultMessage: 'Edge type',
     description:
-      'Kind of codebook entry that holds a group of texts in the translation table, before the entry’s name: an edge type.',
+      'Names the kind of place in the message shown when saving the translation table is refused, before the name of the place, as in “Saving these translations would leave a problem in Edge type, “Knows”, so nothing was saved.”: an edge type in the codebook. It is not a heading in the translation table.',
   },
   ego: {
     id: 'architect.localization.textPlaces.ego',
     defaultMessage: 'Ego',
     description:
-      'Heading of the group of texts in the translation table that belong to the ego (the participant) in the codebook.',
+      'Names the place in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”: the ego (the participant) in the codebook. The codebook page uses the same word as a heading. It is not a heading in the translation table.',
   },
   protocol: {
     id: 'architect.localization.textPlaces.protocol',
     defaultMessage: 'Protocol',
     description:
-      'Heading of the group of texts in the translation table that belong to the protocol itself rather than to a stage or codebook entry.',
+      'Heading of the group of rows in the translation table whose localized strings belong to the protocol itself rather than to a stage or codebook entry. It also names that place in the message shown when saving the translations is refused.',
   },
   interface: {
     id: 'architect.localization.textPlaces.interface',
     defaultMessage: 'Interview text',
     description:
-      'Heading of the group of texts in the translation table that the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry.',
+      'Heading of the group of rows in the translation table that contains the wording the interview itself shows, such as its buttons and messages, rather than wording written for a stage or codebook entry.',
   },
   unnamed: {
     id: 'architect.localization.textPlaces.unnamed',
@@ -53,16 +77,35 @@ const messages = defineMessages({
 
 type FieldPath = TranslationRow['field'];
 
+type PlaceName = Readonly<{ text: string; lang: LocaleTag | null }>;
+
+/**
+ * How the heading of the place's group of rows in the translation table
+ * reads: "Stage 4 · Welcome · Information", "Codebook · Person · node type",
+ * "Codebook · Participant", "Interview text".
+ */
+export type PlaceHeading = Readonly<{
+  /** What the heading begins with, such as "Stage 4" or "Codebook". */
+  place: string;
+  /** The name that follows it, which links to the place; null for none. */
+  name: PlaceName | null;
+  /** What the heading ends with, such as "Information" or "node type". */
+  detail: string | null;
+}>;
+
 export type PlaceDetails = {
-  /** What kind of place it is, such as "Stage 4" or "Node type". */
+  /**
+   * What kind of place it is, such as "Stage 4" or "Node type", as the
+   * messages about a refused save name it. The table's headings use
+   * `heading` instead.
+   */
   kind: string;
   /**
    * A stage's name, in the protocol's default language, or a type's name;
    * null where `kind` says it all.
    */
-  name: Readonly<{ text: string; lang: LocaleTag | null }> | null;
-  /** A stage's kind of interface, such as "Information". */
-  interfaceName: string | null;
+  name: PlaceName | null;
+  heading: PlaceHeading;
   href: string | null;
   variableNames: (id: string) => string | undefined;
 };
@@ -86,25 +129,37 @@ export const describePlace = (
         label === undefined || label.text === ''
           ? { text: unnamed, lang: null }
           : { text: label.text, lang: label.lang };
+      const kind = intl.formatMessage(messages.stagePosition, {
+        position: index + 1,
+      });
       return {
-        kind: intl.formatMessage(messages.stagePosition, {
-          position: index + 1,
-        }),
+        kind,
         name,
-        interfaceName:
-          (stage && interfaceDisplayName(stage.type, intl)) ?? unnamed,
+        heading: {
+          place: kind,
+          name,
+          detail: (stage && interfaceDisplayName(stage.type, intl)) ?? unnamed,
+        },
         href: `/protocol/stage/${place.stageId}`,
         variableNames: () => undefined,
       };
     }
     case 'codebook': {
       const definition = codebook[place.entity]?.[place.entityType];
+      const isNode = place.entity === 'node';
+      const name = { text: definition?.name || unnamed, lang: null };
       return {
         kind: intl.formatMessage(
-          place.entity === 'node' ? messages.nodeType : messages.edgeType,
+          isNode ? messages.nodeType : messages.edgeType,
         ),
-        name: { text: definition?.name || unnamed, lang: null },
-        interfaceName: null,
+        name,
+        heading: {
+          place: intl.formatMessage(messages.codebook),
+          name,
+          detail: intl.formatMessage(
+            isNode ? messages.nodeTypeDetail : messages.edgeTypeDetail,
+          ),
+        },
         href: codebookHref({ entity: place.entity, type: place.entityType }),
         variableNames: (id) => definition?.variables?.[id]?.name,
       };
@@ -113,26 +168,34 @@ export const describePlace = (
       return {
         kind: intl.formatMessage(messages.ego),
         name: null,
-        interfaceName: null,
+        heading: {
+          place: intl.formatMessage(messages.codebook),
+          name: { text: intl.formatMessage(messages.participant), lang: null },
+          detail: null,
+        },
         href: codebookHref(),
         variableNames: (id) => codebook.ego?.variables?.[id]?.name,
       };
-    case 'interface':
+    case 'interface': {
+      const kind = intl.formatMessage(messages.interface);
       return {
-        kind: intl.formatMessage(messages.interface),
+        kind,
         name: null,
-        interfaceName: null,
+        heading: { place: kind, name: null, detail: null },
         href: null,
         variableNames: () => undefined,
       };
-    case 'protocol':
+    }
+    case 'protocol': {
+      const kind = intl.formatMessage(messages.protocol);
       return {
-        kind: intl.formatMessage(messages.protocol),
+        kind,
         name: null,
-        interfaceName: null,
+        heading: { place: kind, name: null, detail: null },
         href: null,
         variableNames: () => undefined,
       };
+    }
     default: {
       const unhandled: never = place;
       throw new Error('Unhandled translation place', { cause: unhandled });

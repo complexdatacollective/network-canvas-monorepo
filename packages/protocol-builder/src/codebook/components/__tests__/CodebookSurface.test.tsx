@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
-import { testTypeId, testVariableId } from '../../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import CodebookSurface from '../CodebookSurface.tsx';
 
 const PERSON = testTypeId('person');
@@ -168,5 +168,65 @@ describe('CodebookSurface', () => {
       screen.getByRole('button', { name: 'Add ego attributes' }),
     );
     expect(onCreateEntity).toHaveBeenCalledWith('ego');
+  });
+
+  it('lists the dynamic attributes of each entity type, with a node type’s Label first', () => {
+    const PLACE = testTypeId('place');
+    render(
+      <CodebookSurface
+        context={{
+          ...context,
+          codebook: {
+            node: {
+              [PERSON]: nodeTypeFixture({
+                name: 'Person',
+                dynamicAttributes: {
+                  [testId('dynamic-attribute/zest')]: {
+                    name: 'Zest',
+                    text: { en: 'Lively' },
+                  },
+                  [testId('dynamic-attribute/mood')]: {
+                    name: 'Mood',
+                    text: { en: 'Happy' },
+                  },
+                },
+              }),
+              [PLACE]: {
+                ...nodeTypeFixture({ name: 'Place' }),
+                label: { en: 'Somewhere' },
+              },
+            },
+            edge: {
+              [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' },
+            },
+            ego: {
+              dynamicAttributes: {
+                [testId('dynamic-attribute/greeting')]: {
+                  name: 'Greeting',
+                  text: { en: 'Hello' },
+                },
+              },
+            },
+          },
+        }}
+      />,
+    );
+
+    const items = (name: string) =>
+      within(screen.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(items('Person dynamic attributes')).toEqual([
+      'LabelDefault label',
+      'Mood',
+      'Zest',
+    ]);
+    // A label of the type's own has no badge.
+    expect(items('Place dynamic attributes')).toEqual(['Label']);
+    expect(items('Ego dynamic attributes')).toEqual(['Greeting']);
+    // An edge type with none has no list.
+    expect(
+      screen.queryByRole('list', { name: 'Knows dynamic attributes' }),
+    ).toBeNull();
   });
 });

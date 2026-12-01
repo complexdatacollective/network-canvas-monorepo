@@ -50,9 +50,9 @@ const codebookOwnersOf = (
   });
 
 const SHOWS_ITSELF =
-  'A dynamic attribute cannot show itself. Remove it from its own text.';
+  'A dynamic attribute cannot show itself. Remove it from its own value.';
 const SHOWS_ITSELF_THROUGH =
-  'This text shows a dynamic attribute whose text shows this dynamic attribute. A dynamic attribute cannot show itself, either directly or through another dynamic attribute.';
+  'This dynamic attribute shows another dynamic attribute that shows it. A dynamic attribute cannot show itself, either directly or through another dynamic attribute.';
 
 /**
  * Why `message`, the text of the definition `key` of an owner, would never

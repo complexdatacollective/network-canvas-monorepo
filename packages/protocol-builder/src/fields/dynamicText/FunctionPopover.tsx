@@ -757,7 +757,8 @@ export function FunctionInsertStep({
   const use = functionUseOfDraft(kind, role, draft);
   return (
     <form
-      className="w-[min(28rem,90vw)] p-3"
+      // As wide as the list's popover, which it is drawn in.
+      className="w-full p-3"
       onSubmit={(event) => {
         event.preventDefault();
         // The step is drawn in the menu's popover, outside the page's own

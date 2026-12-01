@@ -1,0 +1,5 @@
+---
+'@codaco/protocol-review-worker': patch
+---
+
+The protocol reference given to the reviewing model describes node Labels, dynamic attributes, functions, inline logic and the column mappings of data files, as schema 9 stores them now. The model is told that every node type has a Label, which it must never remove or rename, and that it may change only the words of a Label that a researcher has written, keeping its placeholders and logic exactly as written. It is told to leave the default Label as it is, to give a new node type the default Label, and never to change a column mapping. Dynamic attributes of node types, edge types and the participant follow the same rules as a Label. Inline logic is described as logic within one line of text, whose versions are whole sentences, and whether a person is the participant is a rule of a condition. Before the model removes a variable, it checks the Labels, dynamic attributes, functions and column mappings that may refer to it. Stage dynamic attributes are no longer described.

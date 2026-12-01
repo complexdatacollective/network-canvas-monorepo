@@ -17,7 +17,7 @@ export const LOGIC_OPTIONS: readonly LogicOption[] = [
 ];
 
 /** What the logic chooses: a word or phrase in a sentence, or content. */
-type LogicSubject = 'wording' | 'content';
+export type LogicSubject = 'wording' | 'content';
 
 export const logicMessages = defineMessages({
   logicLabel: {
