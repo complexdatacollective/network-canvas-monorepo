@@ -7,13 +7,18 @@ import {
   LABEL_DEFINITION_KEY,
 } from './dynamic-attributes.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
-import { stageDynamicValueContext } from './dynamic-value-validation.ts';
 import {
+  stageDynamicValueContext,
+  stageRolesOf,
+} from './dynamic-value-validation.ts';
+import {
+  CODEBOOK_OWN_ENTITY,
   codebookDefinitionValueContext,
   type DynamicValueSiteContext,
   functionsContextOf,
   isLabelledDynamicValueRole,
   parseDynamicValueName,
+  stageRoleName,
 } from './dynamic-values.ts';
 import {
   describeFunction,
@@ -43,24 +48,35 @@ type FunctionOwner = Readonly<{
   context: DynamicValueSiteContext;
 }>;
 
+/**
+ * The owners of functions in a protocol. A stage's functions may be about,
+ * and read, only the roles that some text on the stage refers to
+ * (`stageRolesOf`, from the protocol's localized strings `hits`).
+ */
 const ownersOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
-): FunctionOwner[] =>
-  textOwnersOf(protocol).flatMap((path): FunctionOwner[] => {
+  hits: Parameters<typeof stageRolesOf>[1],
+): FunctionOwner[] => {
+  const stageRoles = stageRolesOf(protocol, hits);
+  return textOwnersOf(protocol).flatMap((path): FunctionOwner[] => {
     const owner = valueAtPath(protocol, path);
     if (!isRecord(owner)) return [];
     const functions = functionsContextOf(owner.functions);
     if (functions === undefined) return [];
-    if (path[0] === 'stages') {
+    const [root, stageIndex] = path;
+    if (root === 'stages' && typeof stageIndex === 'number') {
       return [
         {
           path: [...path],
           functions,
           definitions: {},
-          context: stageDynamicValueContext({
-            codebook: protocol.codebook,
-            stage: owner,
-          }),
+          context: {
+            ...stageDynamicValueContext({
+              codebook: protocol.codebook,
+              stage: owner,
+            }),
+            ...stageRoles(stageIndex),
+          },
         },
       ];
     }
@@ -80,6 +96,7 @@ const ownersOf = (
       },
     ];
   });
+};
 
 const NOT_TEXT =
   'can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text';
@@ -88,21 +105,27 @@ const NOT_TEXT =
  * Why a codebook entity type's function cannot read a value of another
  * entity: its definitions describe only their own.
  */
-const NOT_OWN_ENTITY: Readonly<Record<'node' | 'edge' | 'ego', string>> = {
-  node: 'can only read a value of the node that this node type’s Label and dynamic attributes describe',
-  edge: 'can only read a value of the edge that this edge type’s dynamic attributes describe',
-  ego: 'can only read a value of the participant',
-};
+const notOwnEntity = (self: 'node' | 'edge' | 'ego'): string =>
+  `can only read a value of ${CODEBOOK_OWN_ENTITY[self]}`;
+
+/**
+ * Why a stage's function cannot be about, or read a value of, `role`: no
+ * text on the stage refers to it, so the function could never be read
+ * during the interview.
+ */
+const notOnStage = (role: DynamicValueRole): string =>
+  `${stageRoleName(role)}, but no wording on this stage refers to ${
+    role === 'ego' ? 'them' : role === 'edge' ? 'that edge' : 'that node'
+  }`;
 
 /**
  * Why the owner cannot give `name` to First letters or Initials, or
  * undefined when it can: a text attribute, a Label or a dynamic attribute of
  * an entity whose values the owner can show, or another function of the
- * owner whose result is text. Whether every site that shows the function
- * can read it is checked where it is shown (`dynamicValueStatus`), so a
- * stage's function that reads a value of an entity that the stage does not
- * show is reported there, where the text shows it; a codebook entity type's
- * may read only its own entity's values.
+ * owner whose result is text. A stage's function may read only the values
+ * of entities that some text on the stage refers to; whether each site that
+ * shows it can read it is checked where it is shown (`dynamicValueStatus`).
+ * A codebook entity type's may read only its own entity's values.
  */
 const inputProblem = (
   name: string,
@@ -118,7 +141,9 @@ const inputProblem = (
       ? parsed.role
       : undefined;
   if (role !== undefined && !context.roles.has(role)) {
-    return owner.self === undefined ? undefined : NOT_OWN_ENTITY[owner.self];
+    return owner.self === undefined
+      ? `reads a value of ${notOnStage(role)}`
+      : notOwnEntity(owner.self);
   }
   switch (parsed.kind) {
     case 'attribute': {
@@ -328,18 +353,35 @@ const codebookUseProblem = (
  *
  * - Number of nodes counts a node type of the codebook.
  *
- * A use that nothing reads is not refused: a save leaves it out
- * (`withoutUnusedTextDefinitions`). Whether a stage's text can read a
+ * - a stage's function is about a role that some text on the stage refers
+ *   to (`stageRolesOf`), since no other could ever be read during the
+ *   interview.
+ *
+ * A use that nothing reads is not refused for that alone: a save leaves it
+ * out (`withoutUnusedTextDefinitions`). Whether a stage's text can read a
  * function where it shows it (the node that it is about is on screen) is
- * checked where it is shown (`findDynamicValueProblems`).
+ * checked where it is shown (`findDynamicValueProblems`). `hits` are the
+ * protocol's localized strings (`collectLocalizedStrings`).
  */
 export const findFunctionProblems = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  hits: Parameters<typeof stageRolesOf>[1],
 ): FunctionProblem[] => {
   const problems: FunctionProblem[] = [];
-  for (const owner of ownersOf(protocol)) {
+  for (const owner of ownersOf(protocol, hits)) {
     for (const [id, use] of Object.entries(owner.functions)) {
       const path = [...owner.path, 'functions', id];
+      if (
+        owner.self === undefined &&
+        'about' in use &&
+        !owner.context.roles.has(use.about)
+      ) {
+        problems.push({
+          path: [...path, 'about'],
+          message: `${functionNamed(use)} is about ${notOnStage(use.about)}.`,
+        });
+        continue;
+      }
       if (owner.self !== undefined) {
         const problem = codebookUseProblem(use, owner.self);
         if (problem !== undefined) {

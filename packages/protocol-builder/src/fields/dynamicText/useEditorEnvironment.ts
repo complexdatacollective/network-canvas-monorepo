@@ -165,7 +165,8 @@ export function useEditorEnvironment({
     mayShow === undefined
       ? offered
       : offered.filter((choice) => mayShow(choice.name));
-  // The roles whose rules may ask whether the node is the participant.
+  // The roles whose rules may ask whether the node is the participant: only
+  // the node of a Family Pedigree stage's person form, never in codebook text.
   const participantRoles = new Set<ConditionRole>(
     aboutChoices.filter((role) => context.participantRoles?.has(role) === true),
   );

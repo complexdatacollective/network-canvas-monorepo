@@ -763,9 +763,9 @@ describe('a node type’s Label', () => {
         about: 'node',
         rules: [
           {
-            type: 'participant',
-            id: testId('rule/participant'),
-            options: { is: true },
+            type: 'node',
+            id: testId('rule/exists'),
+            options: { type: NODE_SUBJECT.type, operator: 'EXISTS' },
           },
         ],
       },

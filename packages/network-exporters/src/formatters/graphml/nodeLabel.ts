@@ -157,7 +157,11 @@ export const nodeLabeller = (
   network: Readonly<{
     nodes: readonly NcNode[];
     edges: readonly NcEdge[];
-    exportedAt?: Date;
+    /**
+     * The date of the interview, which a Label's Today's date shows (as
+     * the participant saw it), never the date of the export.
+     */
+    interviewDate?: Date;
   }>,
 ): ((node: NcNode) => string | undefined) => {
   const localization = protocol.localization ?? ENGLISH_ONLY;
@@ -180,7 +184,9 @@ export const nodeLabeller = (
       formatters,
       network: index,
       connectivity,
-      ...(network.exportedAt !== undefined && { now: network.exportedAt }),
+      ...(network.interviewDate !== undefined && {
+        now: network.interviewDate,
+      }),
       readAttribute: (_role, variableId) =>
         isEncryptedAttribute(node, variableId, getOwn(variables, variableId))
           ? { kind: 'encrypted' }

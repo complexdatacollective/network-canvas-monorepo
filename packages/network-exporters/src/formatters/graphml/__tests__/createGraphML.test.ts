@@ -15,6 +15,9 @@ import {
   ncTargetUUID,
   ncTypeProperty,
   ncUUIDProperty,
+  sessionExportTimeProperty,
+  sessionFinishTimeProperty,
+  sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
 import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
@@ -220,6 +223,69 @@ describe('buildGraphML', () => {
 
       // Assert that the label element exists
       expect(labelElement).not.toBeNull();
+    }
+  });
+
+  // A Label's Today's date shows the date on which the participant saw it,
+  // which an export made later must not change.
+  it("writes a Label's Today's date as the date of the interview, not of the export", async () => {
+    const processedNetworks = processMockNetworks([mockNetwork]);
+    const protocolNetwork = processedNetworks['protocol-uid-1']?.[0];
+    if (!protocolNetwork) throw new Error('Missing protocol network');
+    const datedType = codebook.node?.[testTypeId('mock-node-type')];
+    if (!datedType) throw new Error('Missing node type');
+    const datedCodebook: Codebook = {
+      ...codebook,
+      node: {
+        ...codebook.node,
+        [testTypeId('mock-node-type')]: {
+          ...datedType,
+          label: { en: 'Added {now}' },
+        },
+      },
+    };
+    const labelsWhen = async (sessionTimes: Record<string, string>) => {
+      const dated = await buildXML(
+        {
+          ...protocolNetwork,
+          sessionVariables: {
+            ...protocolNetwork.sessionVariables,
+            [sessionStartTimeProperty]: undefined,
+            [sessionFinishTimeProperty]: undefined,
+            [sessionExportTimeProperty]: '2026-12-01T12:00:00.000Z',
+            ...sessionTimes,
+          },
+        },
+        datedCodebook,
+        exportOptions,
+      );
+      return Array.from(dated.getElementsByTagName('node')).map(
+        (node) =>
+          getDataElementByKey(
+            Array.from(node.getElementsByTagName('data')),
+            'label',
+          )?.textContent,
+      );
+    };
+
+    const finished = await labelsWhen({
+      [sessionStartTimeProperty]: '2020-03-14T12:00:00.000Z',
+      [sessionFinishTimeProperty]: '2020-03-15T12:00:00.000Z',
+    });
+    expect(finished).not.toHaveLength(0);
+    for (const label of finished) {
+      expect(label).toMatch(/2020/);
+      expect(label).toMatch(/15/);
+      expect(label).not.toMatch(/2026/);
+    }
+
+    // An interview that was not finished is dated by its start.
+    const unfinished = await labelsWhen({
+      [sessionStartTimeProperty]: '2020-03-14T12:00:00.000Z',
+    });
+    for (const label of unfinished) {
+      expect(label).toMatch(/14/);
+      expect(label).not.toMatch(/2026/);
     }
   });
 

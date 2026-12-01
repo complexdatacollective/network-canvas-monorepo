@@ -5,9 +5,9 @@
 The Family Pedigree editor's wording fields now use the piped-text editor that
 other stages' prompts use. The **Attribute** button in the toolbar, or typing
 `{`, lists what each piece of wording can show, such as a family member's name,
-under **Interview attributes**, and what it can depend on, such as whether it is
-about the participant or the number of parents still to add, under **Dynamic
-attributes**. Choosing something that the wording can depend on inserts a
+under **Placeholders**, and what it can depend on, such as whether it is about
+the participant or the number of parents still to add, under **Choices and
+numbers**. Choosing something that the wording can depend on inserts a
 version for each of its cases, or for each plural form of the language. Wording
 that depends on something is shown as one folded piece, and opening it shows
 one version for each case. In the **Attribute** menu, something that the

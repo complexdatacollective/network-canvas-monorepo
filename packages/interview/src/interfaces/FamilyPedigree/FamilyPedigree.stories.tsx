@@ -3948,15 +3948,15 @@ export const EncryptedNames: Story = {
       expect(encryptedValues()).toHaveLength(1);
     });
 
-    // Leaving gives the parents labels, encrypted as well, which the next
-    // stage decrypts.
+    // Leaving gives the parents labels, and the participant "You", encrypted
+    // as well, which the next stage decrypts.
     await leaveForPeopleList(canvasElement);
     for (const name of ['Bea', 'Mother', 'Father']) {
       await expect(await canvas.findByText(name)).toBeInTheDocument();
     }
     await waitFor(() => {
-      expect(encryptedValues()).toHaveLength(3);
-      for (const label of ['Mother', 'Father']) {
+      expect(encryptedValues()).toHaveLength(4);
+      for (const label of ['Mother', 'Father', 'You']) {
         expect(storedAsText(label)).toBe(false);
       }
     });
@@ -4195,14 +4195,16 @@ export const WrongPassphrase: Story = {
       canvas.getByTestId('pedigree-tool-connect'),
     ).not.toHaveAttribute('aria-disabled', 'true');
 
-    // Now leaving saves the father's label, encrypted with it.
+    // Now leaving saves the father's label, and the participant's "You",
+    // encrypted with it.
     await leaveForPeopleList(canvasElement);
     for (const name of ['Julie', 'Father']) {
       await expect(await canvas.findByText(name)).toBeInTheDocument();
     }
     await waitFor(() => {
-      expect(encryptedValues()).toHaveLength(2);
+      expect(encryptedValues()).toHaveLength(3);
       expect(storedAsText('Father')).toBe(false);
+      expect(storedAsText('You')).toBe(false);
     });
   },
 };

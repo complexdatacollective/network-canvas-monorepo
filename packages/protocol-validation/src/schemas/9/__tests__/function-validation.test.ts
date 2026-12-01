@@ -365,10 +365,44 @@ describe('the functions of a stage', () => {
         path: 'stages.0.form.fields.0.prompt.en',
         message: expect.stringContaining('the first node of the pair'),
       }),
+      {
+        path: at('stages', 0, 'functions', FUNCTION, 'about'),
+        message:
+          'The "Node number" function is about the first node of the pair, but no wording on this stage refers to that node.',
+      },
     ]);
   });
 
-  it('reports a function that reads a value of a node the stage does not show only where its text shows it', () => {
+  // A function that no text on the stage could ever read is refused where it
+  // is declared, even when nothing shows it (design §18).
+  it.each([
+    ['the focal node', 'focal'],
+    ['the first node of an edge', 'edgeFrom'],
+  ])(
+    'refuses a function about %s on a Name Generator, even when nothing shows it',
+    (_, about) => {
+      expect(
+        problemsOf(
+          protocolWithDefinitions({
+            stages: [
+              nameGenerator('Name of person?', {
+                functions: { [FUNCTION]: { function: 'nodeNumber', about } },
+              }),
+            ],
+          }),
+        ),
+      ).toEqual([
+        {
+          path: at('stages', 0, 'functions', FUNCTION, 'about'),
+          message: expect.stringContaining(
+            'but no wording on this stage refers to that node',
+          ),
+        },
+      ]);
+    },
+  );
+
+  it('reports a function that reads a value of a node that no text on the stage refers to, where it is declared and where it is shown', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -390,6 +424,11 @@ describe('the functions of a stage', () => {
       {
         path: 'stages.0.content.en',
         message: expect.stringContaining('the node this stage is about'),
+      },
+      {
+        path: at('stages', 0, 'functions', FUNCTION, 'value'),
+        message:
+          'The "Initials" function reads a value of the node this stage is about, but no wording on this stage refers to that node.',
       },
     ]);
   });
@@ -715,13 +754,17 @@ describe('rules that ask whether a node is the participant', () => {
     rules: [{ type: 'participant', id: testId('rule'), options: { is: true } }],
   };
   const REFUSAL =
-    'A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.';
+    'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.';
+  const TEXT_REFUSAL =
+    'This wording has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form.';
+  const ruleAt = (...owner: (string | number)[]) =>
+    at(...owner, 'conditions', CONDITION, 'rules', 0, 'type');
 
   const asksParticipant = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {You} other {Them}}`;
-  const LABEL_REFUSAL =
-    'The Label cannot use logic whose rules ask whether the node is the participant. The Label is shown wherever the node appears, and whether a node is the participant is known only in a Family Pedigree stage’s person form.';
 
-  it('is accepted in a node type’s dynamic attributes', () => {
+  // Codebook text has no stage, so no node in it may be the participant
+  // (design §18).
+  it('is refused in a node type’s dynamic attributes', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -731,33 +774,44 @@ describe('rules that ask whether a node is the participant', () => {
           },
         }),
       ),
-    ).toEqual([]);
+    ).toEqual(
+      expect.arrayContaining([
+        { path: ruleAt('codebook', 'node', PERSON), message: REFUSAL },
+        {
+          path: at(
+            'codebook',
+            'node',
+            PERSON,
+            'dynamicAttributes',
+            DYNAMIC,
+            'text',
+            'en',
+          ),
+          message: TEXT_REFUSAL,
+        },
+      ]),
+    );
   });
 
-  it('is refused in a node type’s Label, directly or through a dynamic attribute', () => {
-    const dynamicName = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'node',
-      id: DYNAMIC,
-    });
-    for (const label of [asksParticipant, `{${dynamicName}}`]) {
-      expect(
-        problemsOf(
-          protocolWithDefinitions({
-            person: {
-              label: { en: label },
-              dynamicAttributes: showing(asksParticipant),
-              conditions: { [CONDITION]: participantRule },
-            },
-          }),
-        ),
-      ).toEqual([
+  it('is refused in a node type’s Label', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            label: { en: asksParticipant },
+            conditions: { [CONDITION]: participantRule },
+          },
+        }),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { path: ruleAt('codebook', 'node', PERSON), message: REFUSAL },
         {
           path: at('codebook', 'node', PERSON, 'label', 'en'),
-          message: LABEL_REFUSAL,
+          message: TEXT_REFUSAL,
         },
-      ]);
-    }
+      ]),
+    );
   });
 
   it('is refused on a stage other than a Family Pedigree', () => {
@@ -771,12 +825,7 @@ describe('rules that ask whether a node is the participant', () => {
           ],
         }),
       ),
-    ).toEqual([
-      {
-        path: at('stages', 0, 'conditions', CONDITION, 'rules', 0, 'type'),
-        message: REFUSAL,
-      },
-    ]);
+    ).toEqual([{ path: ruleAt('stages', 0), message: REFUSAL }]);
   });
 
   it('is refused in an edge type’s definitions', () => {
@@ -788,6 +837,56 @@ describe('rules that ask whether a node is the participant', () => {
               [CONDITION]: { ...participantRule, about: 'edge' },
             },
           },
+        }),
+      ),
+    ).toEqual([{ path: ruleAt('codebook', 'edge', KNOWS), message: REFUSAL }]);
+  });
+});
+
+describe('a rule about the participant in a node or an edge type’s definitions', () => {
+  const egoRule = {
+    rules: [
+      {
+        type: 'ego',
+        id: testId('rule'),
+        options: {
+          attribute: testVariableId('egoName'),
+          operator: 'EXISTS',
+        },
+      },
+    ],
+  };
+
+  it('is refused for a node type, saying why', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: { conditions: { [CONDITION]: egoRule } },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: at(
+          'codebook',
+          'node',
+          PERSON,
+          'conditions',
+          CONDITION,
+          'rules',
+          0,
+          'type',
+        ),
+        message:
+          'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+      },
+    ]);
+  });
+
+  it('is refused for an edge type, saying why', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          knows: { conditions: { [CONDITION]: egoRule } },
         }),
       ),
     ).toEqual([
@@ -802,7 +901,8 @@ describe('rules that ask whether a node is the participant', () => {
           0,
           'type',
         ),
-        message: REFUSAL,
+        message:
+          'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.',
       },
     ]);
   });

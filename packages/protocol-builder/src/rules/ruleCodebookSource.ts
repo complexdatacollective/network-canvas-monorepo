@@ -71,9 +71,9 @@ const ParticipantRulesContext = createContext(false);
 /**
  * Lets the rule editors beneath build rules that ask whether a node is the
  * participant. Only a condition has one, and only where the node that its
- * rules are about may be the participant: a node type's dynamic attributes,
- * and the questions of a Family Pedigree stage's person form. A node type's
- * Label is shown everywhere, so it never knows.
+ * rules are about may be the participant: the fields of a Family Pedigree
+ * stage's person form (`dynamicValueParticipantRolesAt`). Codebook text (a
+ * node type's Label and every dynamic attribute) never knows.
  */
 export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
 

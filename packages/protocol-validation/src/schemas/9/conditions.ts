@@ -95,11 +95,12 @@ export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
 /**
  * A rule that asks whether the node the condition is about is the
  * participant (`is: true`) or someone else (`is: false`). Only the interview
- * knows, and only where it shows a node that may be the participant (the
- * Family Pedigree's person form): everywhere else no node is the
- * participant, so `is: false` holds of every node there. A node type's
- * dynamic attributes may use the rule; its Label may not, since the Label
- * is shown everywhere (`findDynamicAttributeProblems`).
+ * knows, and only where it shows a node that may be the participant. The
+ * rule is available only in the fields of a Family Pedigree stage's person
+ * form (`dynamicValueParticipantRolesAt`): only a Family Pedigree stage's
+ * conditions may contain it, about the node that the form describes, and
+ * only that form's text may use them. No codebook entity type's conditions
+ * may contain it: the Family Pedigree labels the participant's node itself.
  */
 export const ParticipantRuleSchema = z.strictObject({
   type: z.literal('participant'),

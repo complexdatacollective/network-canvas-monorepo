@@ -417,6 +417,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const IS_PARTICIPANT = testId('condition is the participant');
   const IS_SOMEONE_ELSE = testId('condition is not the participant');
   const OTHER_ID = testId('dynamic other');
+  const LABEL_INITIALS_FN = testId('function initials of the label');
+  const LABEL_INITIALS_ID = testId('dynamic initials of the label');
   const PROTOCOL_NAME = dynamicValueNameFor({
     kind: 'intrinsic',
     name: 'protocolName',
@@ -449,6 +451,10 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
             value: attributeName(NICKNAME, 'node'),
           },
           [NUMBER_ID]: { function: 'nodeNumber', about: 'node' },
+          [LABEL_INITIALS_FN]: {
+            function: 'initials',
+            value: labelName('node'),
+          },
         },
         conditions: {
           [IS_PARTICIPANT]: {
@@ -494,6 +500,10 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           [CALLED_ID]: {
             name: 'called',
             text: { en: `called {${labelName('node')}}` },
+          },
+          [LABEL_INITIALS_ID]: {
+            name: 'initials of the label',
+            text: { en: `initials {${functionName(LABEL_INITIALS_FN)}}` },
           },
           [LOOP_ID]: {
             name: 'loop',
@@ -574,33 +584,43 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     ).toBe('[||Jim Bob]');
   });
 
-  it('reads whether its own entity is the participant in a type’s dynamic attribute', () => {
+  it('never reads whether its own entity is the participant in a type’s dynamic attribute', () => {
+    // Codebook text has no stage context: whether a node is the participant
+    // is known only where a stage shows it, so a type's own definitions
+    // never read it.
     const who = `{${ownDynamic('dyadSource', WHO_ID)}}`;
-    expect(shown(who, { participants: { dyadSource: true } })).toBe('you');
+    expect(shown(who, { participants: { dyadSource: true } })).toBe('them');
     expect(shown(who, { participants: { dyadTarget: true } })).toBe('them');
     expect(shown(who)).toBe('them');
-  });
-
-  it('reads a node on screen as someone else where the interview does not say whether it is the participant', () => {
     const other = `{${ownDynamic('dyadSource', OTHER_ID)}}`;
     expect(shown(other)).toBe('them');
     expect(shown(other, { participants: { dyadSource: false } })).toBe('them');
-    expect(shown(other, { participants: { dyadSource: true } })).toBe('you');
+    expect(shown(other, { participants: { dyadSource: true } })).toBe('them');
   });
 
-  it('shows the label that the host gives in place of the codebook Label', () => {
+  it('shows the label that the host gives in place of the codebook Label only in the stage’s own text', () => {
     const labelOverrides = { dyadSource: 'You' };
     expect(shown(`{${labelName('dyadSource')}}`, { labelOverrides })).toBe(
       'You',
     );
+    expect(shown(`{${labelName('dyadTarget')}}`, { labelOverrides })).toBe(
+      'S 2',
+    );
+    // A type's dynamic attribute shows the codebook Label, on every stage.
     expect(
       shown(`{${ownDynamic('dyadSource', CALLED_ID)}}`, { labelOverrides }),
-    ).toBe('called You');
+    ).toBe('called JB 1');
     expect(shown(`{${ownDynamic('dyadSource', CALLED_ID)}}`)).toBe(
       'called JB 1',
     );
-    expect(shown(`{${labelName('dyadTarget')}}`, { labelOverrides })).toBe(
-      'S 2',
+  });
+
+  it('gives a function of the Label in a type’s dynamic attribute the codebook Label, not the host’s', () => {
+    const initials = `{${ownDynamic('dyadSource', LABEL_INITIALS_ID)}}`;
+    // The Label is "JB 1", whose initials are "J1".
+    expect(shown(initials)).toBe('initials J1');
+    expect(shown(initials, { labelOverrides: { dyadSource: 'You' } })).toBe(
+      'initials J1',
     );
   });
 

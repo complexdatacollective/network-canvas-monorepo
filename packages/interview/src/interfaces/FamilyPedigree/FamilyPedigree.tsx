@@ -164,6 +164,7 @@ import {
 import {
   distinctNames,
   generateLabels,
+  participantLabel,
   labelEveryone,
   labelOfNoKind,
   labelWrites,
@@ -1515,7 +1516,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // Everyone the participant left unnamed is given a label as their name, in
   // the participant's language and choice of words, so they can be recognised
-  // in the rest of the interview. The labels are saved whenever the
+  // in the rest of the interview. The participant's own node is given "You",
+  // unless it already holds a name. The labels are saved whenever the
   // participant moves on — to another prompt or out of the stage, forwards,
   // back, or to another stage — before the next stage reads the family.
   //
@@ -1549,7 +1551,12 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           ),
         )
       : family;
-    const saved = generateLabels(current, framing, contentFormat, words);
+    // The participant's node is saved as "You", as the canvas shows them,
+    // unless it already holds a name.
+    const saved = new Map([
+      ...participantLabel(current, words),
+      ...generateLabels(current, framing, contentFormat, words),
+    ]);
     const { held, toWrite } = labelWrites(
       current,
       saved,

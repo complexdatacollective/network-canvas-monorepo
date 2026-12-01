@@ -21,6 +21,7 @@ import {
 import {
   type AttributeDynamicValueRole,
   codebookDefinitionValueContext,
+  conditionsContextOf,
   dynamicValueArgumentsAt,
   dynamicValueNameFor,
   type DynamicValueRole,
@@ -741,6 +742,43 @@ describe('dynamic values in stage text', () => {
         expect(shown).toEqual([NODE_LABEL, FROM_LABEL, TO_LABEL]);
       });
 
+      // A preview or the protocol summary offers the ends of an edge only
+      // where the stage has a form about an edge.
+      it("gives a stage's text the ends of an edge only where the stage has an edge form", () => {
+        const rolesOf = (protocol: Protocol, id: string) =>
+          [
+            ...stageDynamicValueContext({
+              codebook: protocol.codebook,
+              stage: stageIn(protocol, id),
+            }).roles,
+          ].toSorted();
+        expect(rolesOf(unedited('egoForm'), 'egoForm')).toEqual(['ego']);
+        expect(rolesOf(unedited('information'), 'information')).toEqual([
+          'ego',
+        ]);
+        expect(rolesOf(unedited('alterEdgeForm'), 'alterEdgeForm')).toEqual([
+          'edge',
+          'edgeFrom',
+          'edgeTo',
+          'ego',
+        ]);
+        expect(rolesOf(unedited('composer'), 'composer')).toEqual(
+          expect.arrayContaining(['edgeFrom', 'edgeTo']),
+        );
+        const withoutEdgeForms = editing('composer', (stage) => {
+          for (const edge of (stage as { edges?: { form?: unknown }[] })
+            .edges ?? []) {
+            delete edge.form;
+          }
+        });
+        expect(rolesOf(withoutEdgeForms, 'composer')).not.toEqual(
+          expect.arrayContaining(['edgeFrom']),
+        );
+        expect(rolesOf(withoutEdgeForms, 'composer')).not.toEqual(
+          expect.arrayContaining(['edgeTo']),
+        );
+      });
+
       it('needs no missing version for a label, which is never missing', () => {
         const protocol = editing('dyadCensus', (stage) => {
           (stage.prompts as Stage[])[0]!.text = {
@@ -1186,9 +1224,9 @@ describe('what the definitions of a codebook entity type can show', () => {
     caseKeys: readonly string[] = [],
   ) => dynamicValueStatus(value, at, caseKeys);
 
-  it('is about the node that the definition is on, which may be the participant', () => {
+  it('is about the node that the definition is on, which is never asked whether it is the participant', () => {
     expect([...context.roles]).toEqual(['node']);
-    expect([...(context.participantRoles ?? [])]).toEqual(['node']);
+    expect([...(context.participantRoles ?? [])]).toEqual([]);
     expect(context.entityTypeOf?.('node')).toBe(PERSON);
     expect(
       statusOf({ kind: 'attribute', role: 'node', variableId: NICKNAME_ID }),
@@ -1207,7 +1245,7 @@ describe('what the definitions of a codebook entity type can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use an attribute of the participant, because the wording does not refer to the participant',
+        'cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'now' }).status).toBe(
       'available',
@@ -1287,12 +1325,12 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'function', id: PAIR_NUMBER })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that is about the first node of the pair, which this wording does not refer to',
+        'has a function that is about another node, but this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
     });
     expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that cannot use an attribute of the participant, because the wording does not refer to the participant',
+        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
     });
     // Through any number of other functions.
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
@@ -1300,15 +1338,109 @@ describe('what the definitions of a codebook entity type can show', () => {
     );
   });
 
-  it('never asks in a node type’s Label whether the node is the participant', () => {
-    const label = codebookDefinitionValueContext({
-      codebook,
-      entity: 'node',
-      type: PERSON,
-      forLabel: true,
+  // Codebook text has no stage, so whether its node is the participant is
+  // never known there: only a Family Pedigree's person form knows (§18).
+  it('refuses logic that asks whether the node is the participant', () => {
+    const asking: DynamicValueSiteContext = {
+      ...context,
+      conditions: conditionsContextOf({
+        [testId('is-you')]: {
+          about: 'node',
+          rules: [
+            { type: 'participant', id: testId('rule'), options: { is: true } },
+          ],
+        },
+      }),
+    };
+    expect(
+      statusOf({ kind: 'condition', conditionId: testId('is-you') }, asking, [
+        'true',
+        'other',
+      ]),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form',
     });
-    expect([...label.roles]).toEqual(['node']);
-    expect([...(label.participantRoles ?? [])]).toEqual([]);
+  });
+
+  // Codebook text belongs to no stage, so a value of another entity is
+  // refused for that reason, never described by a stage's role.
+  it('names another entity’s value without a stage’s roles', () => {
+    const edge = codebookDefinitionValueContext({
+      codebook,
+      entity: 'edge',
+      type: KNOWS,
+    });
+    const ego = codebookDefinitionValueContext({ codebook, entity: 'ego' });
+    const cases: readonly [
+      DynamicValueSiteContext,
+      ParsedDynamicValuePath,
+      string,
+    ][] = [
+      [
+        ego,
+        { kind: 'label', role: 'node' },
+        'cannot use the label of another node, because this wording can show only the values of the participant',
+      ],
+      [
+        context,
+        { kind: 'label', role: 'focal' },
+        'cannot use the label of another node, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+      ],
+      [
+        context,
+        { kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN },
+        'cannot use a dynamic attribute of another node, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+      ],
+      [
+        edge,
+        { kind: 'label', role: 'edgeFrom' },
+        'cannot use the label of another node, because this wording can show only the values of the edge that this edge type’s dynamic attributes describe',
+      ],
+      [
+        ego,
+        { kind: 'attribute', role: 'edge', variableId: AGE },
+        'cannot use an attribute of another edge, because this wording can show only the values of the participant',
+      ],
+    ];
+    for (const [at, value, problem] of cases) {
+      const status = dynamicValueStatus(value, at);
+      expect(status).toEqual({ status: 'unavailable', problem });
+      expect(JSON.stringify(status)).not.toMatch(
+        /this stage|of the pair|being asked about/,
+      );
+    }
+    // Logic about another node.
+    const about = codebookDefinitionValueContext({
+      codebook: {
+        ...codebook,
+        edge: {
+          [KNOWS]: {
+            name: 'Knows',
+            conditions: {
+              [testId('about-node')]: {
+                about: 'dyadSource',
+                rules: [],
+              },
+            },
+          },
+        },
+      },
+      entity: 'edge',
+      type: KNOWS,
+    });
+    expect(
+      dynamicValueStatus(
+        { kind: 'condition', conditionId: testId('about-node') },
+        about,
+        ['true', 'other'],
+      ),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'has logic whose rules are about another node, but this wording can show only the values of the edge that this edge type’s dynamic attributes describe',
+    });
   });
 
   it('reads an edge type’s and the participant’s own definitions by their roles', () => {

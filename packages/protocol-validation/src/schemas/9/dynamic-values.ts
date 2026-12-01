@@ -248,8 +248,11 @@ export const dynamicValueRolesAt = (
 /**
  * The roles at a site whose node may be the participant, so the conditions
  * of text there can ask whether it is (the rule "is the participant"): the
- * node a Family Pedigree's person
- * form describes, which is the participant when the panel is about them.
+ * node that a Family Pedigree's person form describes, which is the
+ * participant when the panel is about them. This is the only place where the
+ * rule is available: no other site, and no codebook text, has a node that may
+ * be the participant. Architect's editor, the validation of a stage's
+ * conditions and the validation of the text that uses them all read it.
  */
 export const dynamicValueParticipantRolesAt = (
   stage: DynamicValueStage,
@@ -472,9 +475,10 @@ export type DynamicValueSiteContext = Readonly<{
   entityTypeOf?: (role: DynamicValueRole) => string | undefined;
   /**
    * The conditions declared beside the text, by id, each with the role its
-   * node and edge rules are asked of (absent for one that has none), and the
+   * node and edge rules are asked of (absent for one that has none), the
    * ids of the functions that its function rules compare (absent for one
-   * that has none), which say themselves which node they are read on.
+   * that has none), which say themselves which node they are read on, and
+   * whether it asks whether the node is the participant.
    * Absent where none are declared.
    */
   conditions?: ReadonlyMap<
@@ -482,6 +486,12 @@ export type DynamicValueSiteContext = Readonly<{
     Readonly<{
       about?: DynamicValueRole | undefined;
       functions?: readonly string[] | undefined;
+      /**
+       * Set for a condition with a rule that asks whether the node is the
+       * participant (`ParticipantRule`): text can use it only where
+       * `participantRoles` contains its `about`.
+       */
+      asksParticipant?: true | undefined;
     }>
   >;
   /**
@@ -513,13 +523,57 @@ const CODEBOOK_ENTITY_NAMES: Readonly<
   ego: 'the participant',
 };
 
-/** A role as a researcher knows it, at a site. */
+/**
+ * A role as a researcher knows it on a stage. Codebook text has no stage, so
+ * it names roles through `roleName`.
+ */
+export const stageRoleName = (role: DynamicValueRole): string =>
+  ROLE_NAMES[role];
+
+/**
+ * Whether `role` is not the entity that the codebook text of `context` is
+ * about. Codebook text shows only its own entity's values, so a value of any
+ * other role is refused for that reason, and never named by a stage's role.
+ */
+const foreignToCodebook = (
+  role: DynamicValueRole,
+  context: DynamicValueSiteContext,
+): boolean =>
+  context.codebookEntity !== undefined && role !== context.codebookEntity;
+
+/**
+ * What the definitions of a codebook entity type can show, as the end of
+ * "… can show only the values of": they describe only their own entity.
+ */
+export const CODEBOOK_OWN_ENTITY: Readonly<
+  Record<NonNullable<DynamicValueSiteContext['codebookEntity']>, string>
+> = {
+  node: 'the node that this node type’s Label and dynamic attributes describe',
+  edge: 'the edge that this edge type’s dynamic attributes describe',
+  ego: 'the participant',
+};
+
+/** Why codebook text cannot use a value of another entity. */
+const codebookReason = (
+  entity: NonNullable<DynamicValueSiteContext['codebookEntity']>,
+): string =>
+  `this wording can show only the values of ${CODEBOOK_OWN_ENTITY[entity]}`;
+
+/**
+ * A role as a researcher knows it, at a site. Codebook text names its own
+ * entity as the one that it is about, and any other entity without the
+ * stage roles that it never has.
+ */
 const roleName = (
   role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string => {
-  if (context.codebookEntity !== undefined && role === context.codebookEntity) {
-    return CODEBOOK_ENTITY_NAMES[context.codebookEntity];
+  if (context.codebookEntity !== undefined) {
+    if (role === context.codebookEntity) {
+      return CODEBOOK_ENTITY_NAMES[context.codebookEntity];
+    }
+    if (role === 'ego') return 'the participant';
+    return role === 'edge' ? 'another edge' : 'another node';
   }
   return ROLE_NAMES[role];
 };
@@ -623,7 +677,9 @@ const rulesAboutProblem = (
   about: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string =>
-  `whose rules are about ${roleName(about, context)}, which this wording does not refer to`;
+  context.codebookEntity !== undefined && foreignToCodebook(about, context)
+    ? `whose rules are about ${roleName(about, context)}, but ${codebookReason(context.codebookEntity)}`
+    : `whose rules are about ${roleName(about, context)}, which this wording does not refer to`;
 
 /**
  * How a researcher knows the case a wrong key stands for, as the end of
@@ -637,19 +693,27 @@ const wrongCaseProblem = (
   problem: `chooses between versions by ${description}, but one of its versions is ${wrong}`,
 });
 
-/** Why a value of `role` cannot be used where the wording is not about it. */
+/**
+ * Why a value of `role` cannot be used where the wording is not about it:
+ * codebook text shows only its own entity's values, and a stage's text only
+ * those of the entities that it refers to.
+ */
 const roleUnavailable = (
   description: string,
   role: DynamicValueRole,
+  context: DynamicValueSiteContext,
 ): DynamicValueStatus => ({
   status: 'unavailable',
-  problem: `cannot use ${description}, because the wording does not refer to ${
-    role === 'ego'
-      ? 'the participant'
-      : role === 'edge'
-        ? 'that edge'
-        : 'that node'
-  }`,
+  problem:
+    context.codebookEntity !== undefined && foreignToCodebook(role, context)
+      ? `cannot use ${description}, because ${codebookReason(context.codebookEntity)}`
+      : `cannot use ${description}, because the wording does not refer to ${
+          role === 'ego'
+            ? 'the participant'
+            : role === 'edge'
+              ? 'that edge'
+              : 'that node'
+        }`,
 });
 
 /**
@@ -671,7 +735,10 @@ const functionReadProblem = (
     const use = functionOf(context, next);
     if (use === undefined) return undefined;
     if ('about' in use && !context.roles.has(use.about)) {
-      return `is about ${roleName(use.about, context)}, which this wording does not refer to`;
+      return context.codebookEntity !== undefined &&
+        foreignToCodebook(use.about, context)
+        ? `is about ${roleName(use.about, context)}, but ${codebookReason(context.codebookEntity)}`
+        : `is about ${roleName(use.about, context)}, which this wording does not refer to`;
     }
     const input = functionInputName(use);
     if (input === undefined) return undefined;
@@ -755,6 +822,20 @@ export const dynamicValueStatus = (
         problem: `has logic ${rulesAboutProblem(condition.about, context)}`,
       };
     }
+    // Whether a node is the participant is known only where the node that
+    // the rules are about may be the participant: the person form of a
+    // Family Pedigree stage (`dynamicValueParticipantRolesAt`).
+    if (
+      condition.asksParticipant === true &&
+      (condition.about === undefined ||
+        context.participantRoles?.has(condition.about) !== true)
+    ) {
+      return {
+        status: 'unavailable',
+        problem:
+          'has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form',
+      };
+    }
     for (const functionId of condition.functions ?? []) {
       const problem = functionReadProblem(functionId, context);
       if (problem !== undefined) {
@@ -819,7 +900,7 @@ export const dynamicValueStatus = (
   }
   if (parsed.kind === 'dynamicAttribute') {
     if (!context.roles.has(parsed.role)) {
-      return roleUnavailable(description, parsed.role);
+      return roleUnavailable(description, parsed.role, context);
     }
     if (roleDynamicAttributeOf(context, parsed.role, parsed.id) === undefined) {
       return {
@@ -837,7 +918,7 @@ export const dynamicValueStatus = (
     };
   }
   if (!context.roles.has(parsed.role)) {
-    return roleUnavailable(description, parsed.role);
+    return roleUnavailable(description, parsed.role, context);
   }
   // A node on screen always has a Label, although it may be blank (§7.7),
   // and there may be no node on screen.
@@ -963,8 +1044,9 @@ const namedDefinitionsIn = (
  * The conditions that a stage or a codebook entity type declares, read
  * leniently, as a site sees them: by id, with the role each one's node and
  * edge rules are about (left out where it is not a role that a condition may
- * name, which `ConditionSchema` reports), and the functions that its function
- * rules compare. Undefined when the owner declares none.
+ * name, which `ConditionSchema` reports), the functions that its function
+ * rules compare, and whether one of its rules asks whether the node is the
+ * participant. Undefined when the owner declares none.
  */
 export const conditionsContextOf = (
   conditions: unknown,
@@ -974,20 +1056,23 @@ export const conditionsContextOf = (
     Object.entries(conditions).map(([id, condition]) => {
       const about = entryOf(condition, 'about');
       const rules = entryOf(condition, 'rules');
-      const functions = (Array.isArray(rules) ? rules : []).flatMap(
-        (rule: unknown) => {
-          const functionId = entryOf(entryOf(rule, 'options'), 'function');
-          return entryOf(rule, 'type') === 'function' &&
-            typeof functionId === 'string'
-            ? [functionId]
-            : [];
-        },
+      const ruleList: unknown[] = Array.isArray(rules) ? rules : [];
+      const functions = ruleList.flatMap((rule: unknown) => {
+        const functionId = entryOf(entryOf(rule, 'options'), 'function');
+        return entryOf(rule, 'type') === 'function' &&
+          typeof functionId === 'string'
+          ? [functionId]
+          : [];
+      });
+      const asksParticipant = ruleList.some(
+        (rule) => entryOf(rule, 'type') === 'participant',
       );
       return [
         id,
         {
           ...(typeof about === 'string' && isConditionRole(about) && { about }),
           ...(functions.length > 0 && { functions }),
+          ...(asksParticipant && { asksParticipant: true as const }),
         },
       ];
     }),
@@ -1022,10 +1107,10 @@ export const functionsContextOf = (
  * dynamic attributes, and its own conditions and functions; and of what the
  * interview knows, today's date only. They read no other entity and nothing
  * about the interview, so they never depend on the stage that shows them,
- * and an exporter can evaluate them. A node may be the participant, which
- * only the interview knows where it shows one (the Family Pedigree's person
- * form), so a node type's dynamic attributes may ask whether it is; its
- * Label (`forLabel`) may not, since the Label is shown everywhere.
+ * and an exporter can evaluate them. They never ask whether the node is the
+ * participant: only the fields of a Family Pedigree stage's person form can
+ * (`dynamicValueParticipantRolesAt`), and the Family Pedigree labels the
+ * participant's node itself.
  * Validation and Architect's palette both build their answers from this, as
  * they do for a stage's text from `dynamicValueContextFor`.
  *
@@ -1038,14 +1123,11 @@ export const codebookDefinitionValueContext = ({
   codebook,
   entity,
   type,
-  forLabel = false,
 }: Readonly<{
   codebook: unknown;
   entity: 'node' | 'edge' | 'ego';
   /** The node or edge type; not read for the participant. */
   type?: string;
-  /** Whether the text is a node type's Label. */
-  forLabel?: boolean;
 }>): DynamicValueSiteContext => {
   const definition =
     entity === 'ego'
@@ -1065,9 +1147,7 @@ export const codebookDefinitionValueContext = ({
   const functions = functionsContextOf(entryOf(definition, 'functions'));
   return {
     roles: new Set<DynamicValueRole>([entity]),
-    participantRoles: new Set<DynamicValueRole>(
-      entity === 'node' && !forLabel ? ['node'] : [],
-    ),
+    participantRoles: new Set<DynamicValueRole>(),
     codebookEntity: entity,
     intrinsics: new Set<IntrinsicDynamicValue>(['now']),
     conditions: conditionsContextOf(entryOf(definition, 'conditions')),

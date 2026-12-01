@@ -372,7 +372,7 @@ describe('dynamic attributes in the interview', () => {
     expect(shown(message)).toBe('You have your children.');
   });
 
-  it('chooses by a condition, and by whether the person is the participant', () => {
+  it('chooses by a condition, and never by whether the person is the participant', () => {
     const work = { en: `Tell us about {${nameOf(ID.work)}}.` };
     expect(shown(work, { attributes: { [AGE]: 40 } })).toBe(
       'Tell us about your work.',
@@ -381,15 +381,17 @@ describe('dynamic attributes in the interview', () => {
       'Tell us about your school.',
     );
 
+    // Codebook text has no stage context: a type's dynamic attribute never
+    // reads whether the person is the participant, which only the stage
+    // that shows them knows, so the rule "is the participant" is false of
+    // them there.
     const you = { en: `Tell us about {${dynamicOf(ID.you, 'node')}}.` };
     expect(shown(you, { person: {}, participant: true })).toBe(
-      'Tell us about you.',
+      'Tell us about this person.',
     );
     expect(shown(you, { person: {}, participant: false })).toBe(
       'Tell us about this person.',
     );
-    // Where the interview does not say whether the person is the
-    // participant, the rule "is the participant" is false of them.
     expect(shown(you, { person: {} })).toBe('Tell us about this person.');
   });
 

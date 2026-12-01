@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import type {
-  DynamicValueRole,
-  DynamicValueSiteContext,
+import {
+  codebookDefinitionValueContext,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -106,6 +107,32 @@ describe('useEditorEnvironment', () => {
       ...(scopeFor(siteAboutNode(new Set(['node']))).participantRoles ?? []),
     ]).toEqual(['node']);
     expect([...(scopeFor(siteAboutNode()).participantRoles ?? [])]).toEqual([]);
+  });
+
+  // Only a Family Pedigree person form knows whether a node is the
+  // participant. A node type's Label and dynamic attributes are shown
+  // wherever the node appears, so their rules may never ask it.
+  it('does not let the rules of a node type’s Label or dynamic attributes ask whether the node is the participant', () => {
+    const site = siteAboutNode();
+    const codebookSite: DynamicMessageSite = {
+      ...site,
+      context: codebookDefinitionValueContext({
+        codebook: site.conditions?.codebook,
+        entity: 'node',
+        type: 'person',
+      }),
+    };
+    const { participantRoles } = renderHook(
+      () =>
+        useEditorEnvironment({
+          site: codebookSite,
+          locale: 'en',
+          readOnly: false,
+        }),
+      { wrapper },
+    ).result.current.environment.conditions.scope;
+
+    expect([...(participantRoles ?? [])]).toEqual([]);
   });
 });
 

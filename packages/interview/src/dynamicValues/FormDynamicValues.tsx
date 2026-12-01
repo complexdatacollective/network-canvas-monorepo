@@ -101,8 +101,10 @@ export type LabelNode = (
  * screen by their labels.
  *
  * An interface that shows the node by a label of its own passes `labelNode`,
- * so the form names the node as the interface shows it rather than by its
- * type's Label.
+ * so the form's own text names the node as the interface shows it rather
+ * than by its type's Label. Codebook text (the node type's dynamic
+ * attributes) still shows the type's Label, as it does on every stage:
+ * codebook text has no stage context.
  *
  * A form with a document (`document`) shows only the fields that its logic
  * shows, and an answer to a field that logic hides is never read: not an
@@ -146,15 +148,16 @@ export function FormDynamicValues({
   coerce: (values: Record<string, FieldValue>) => Record<string, FieldValue>;
   /**
    * The label of the node the form describes, in place of its type's Label
-   * (`useNodeLabel`). Ignored unless the form describes a node
-   * of the stage's own subject.
+   * (`useNodeLabel`) in the form's own text. Codebook text never reads it.
+   * Ignored unless the form describes a node of the stage's own subject.
    */
   labelNode?: LabelNode;
   /**
    * Whether the node the form describes is the participant, where an
    * interface draws the participant among the nodes it asks about (a Family
    * Pedigree's person form), so its fields' text can be worded for them.
-   * Ignored unless the form describes a node of the stage's own subject.
+   * Codebook text never reads it. Ignored unless the form describes a node
+   * of the stage's own subject.
    */
   isParticipant?: boolean;
   /**
@@ -347,7 +350,10 @@ export function FormDynamicValues({
   // The node as it will be saved, which a new one is not yet. It is labelled
   // by its type's Label only when the interface has no label of its own for
   // it: the Label would otherwise ask for the passphrase, or report a name
-  // unreadable, for a label the form never shows.
+  // unreadable, for a label the form never shows. A dynamic attribute of the
+  // node's type that shows the Label still reads the type's Label, not the
+  // interface's label, from the attributes on screen (`sourcesOfOwner` in
+  // network-query).
   const liveNode = useMemo((): NcNode | undefined => {
     if (
       labelNode !== undefined ||

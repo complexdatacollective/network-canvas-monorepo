@@ -4,8 +4,9 @@ import {
   caseProperty,
   ncTypeProperty,
   protocolName,
-  sessionExportTimeProperty,
+  sessionFinishTimeProperty,
   sessionProperty,
+  sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
 import type { ExportOptions } from '../../options';
@@ -72,9 +73,13 @@ async function graphMLGenerator(
     });
   }
 
-  const exportedAt = new Date(
-    network.sessionVariables[sessionExportTimeProperty],
-  );
+  // A Label's Today's date is the date of the interview, as the participant
+  // saw it: the day it finished, or the day it started if it has not.
+  const interviewTime =
+    network.sessionVariables[sessionFinishTimeProperty] ??
+    network.sessionVariables[sessionStartTimeProperty];
+  const interviewDate =
+    interviewTime === undefined ? undefined : new Date(interviewTime);
   const generateDataElements = getDataElementGenerator(
     codebook,
     exportOptions,
@@ -82,7 +87,8 @@ async function graphMLGenerator(
     nodeLabeller(protocol, {
       nodes: network.nodes,
       edges: network.edges,
-      ...(!Number.isNaN(exportedAt.getTime()) && { exportedAt }),
+      ...(interviewDate !== undefined &&
+        !Number.isNaN(interviewDate.getTime()) && { interviewDate }),
     }),
   );
   graphElement.appendChild(generateDataElements(network.ego));

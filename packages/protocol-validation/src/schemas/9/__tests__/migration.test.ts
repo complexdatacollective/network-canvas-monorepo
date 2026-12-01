@@ -347,6 +347,101 @@ const protocolWithRulesOnEncryptedName = (
   };
 };
 
+// A rule about the participant, which schema 8 accepted in any filter.
+const egoRule = {
+  type: 'ego' as const,
+  id: testId('rule-ego'),
+  options: { attribute: 'egoAge', operator: 'GREATER_THAN', value: 18 },
+};
+
+describe('Migrating rules about the participant in filters from schema 8 to 9', () => {
+  // Schema 8's interview ignored them in a stage's filter and in a panel's,
+  // so removing them where nothing can test the participant changes nothing
+  // that a participant sees. A panel over the interview's network now tests
+  // the participant, so its rule stays.
+  it('removes them from stage filters and data-file panels, and keeps them in skip logic and network panels', () => {
+    const base = createBaseProtocol();
+    const [nameGenerator, sociogram] = base.stages;
+    const migrated = migrateReadable(
+      asSchema8Protocol({
+        ...base,
+        assetManifest: {
+          'previous-people': {
+            id: 'previous-people',
+            type: 'network',
+            name: 'Previous people',
+            source: 'previous-people.csv',
+          },
+        },
+        stages: [
+          {
+            ...nameGenerator,
+            skipLogic: { action: 'SKIP', filter: { rules: [egoRule] } },
+            panels: [
+              networkPanel({ join: 'AND', rules: [egoRule, ageRule] }),
+              {
+                id: testId('panel-external'),
+                title: localized('People from before'),
+                dataSource: 'previous-people',
+                filter: { join: 'AND', rules: [egoRule, ageRule] },
+              },
+              {
+                id: testId('panel-external-ego'),
+                title: localized('Everyone from before'),
+                dataSource: 'previous-people',
+                filter: { rules: [egoRule] },
+              },
+            ],
+          },
+          { ...sociogram, filter: { join: 'OR', rules: [egoRule, nameRule] } },
+        ],
+      }),
+      9,
+    );
+    const [migratedNameGenerator, migratedSociogram] = migrated.stages;
+
+    expect(withoutIds(migratedNameGenerator)).toMatchObject(
+      objectWithoutIds({
+        skipLogic: { action: 'SKIP', filter: { rules: [egoRule] } },
+        panels: [
+          { filter: { join: 'AND', rules: [egoRule, ageRule] } },
+          { filter: { join: 'AND', rules: [ageRule] } },
+          {},
+        ],
+      }),
+    );
+    expect(
+      (migratedNameGenerator as { panels?: object[] }).panels?.[2],
+    ).not.toHaveProperty('filter');
+    expect(withoutIds(migratedSociogram)).toMatchObject(
+      objectWithoutIds({ filter: { join: 'OR', rules: [nameRule] } }),
+    );
+    expect(
+      ProtocolSchemaV9.safeParse(withTestCodebookIds(migrated)).error?.issues ??
+        [],
+    ).toEqual([]);
+
+    // Schema 9 refuses a rule about the participant in a panel that lists
+    // the rows of a data file, which has no participant to test.
+    const external = (
+      migratedNameGenerator as { panels: { filter?: { rules: unknown[] } }[] }
+    ).panels[1];
+    external?.filter?.rules.push({
+      ...egoRule,
+      id: testId('rule-ego-external'),
+    });
+    expect(
+      ProtocolSchemaV9.safeParse(withTestCodebookIds(migrated)).error?.issues,
+    ).toEqual([
+      expect.objectContaining({
+        message:
+          'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
+        path: ['stages', 0, 'panels', 1, 'filter', 'rules', 1, 'type'],
+      }),
+    ]);
+  });
+});
+
 describe('Migrating rules on encrypted attributes from schema 8 to 9', () => {
   it('removes them while the attribute stays encrypted, with any filter or skip logic left empty', () => {
     const [nameGenerator, sociogram] = migrateReadable(

@@ -313,7 +313,6 @@ export default function LabelSection({
                       codebook: codebookWithEntity(codebook, subject, draft),
                       entity: 'node',
                       type: subject.type,
-                      forLabel: true,
                     }),
                   }}
                 />

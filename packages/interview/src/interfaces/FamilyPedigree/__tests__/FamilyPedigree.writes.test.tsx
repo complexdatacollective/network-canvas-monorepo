@@ -87,6 +87,8 @@ type InterviewOptions = {
   mumKind?: 'biological' | 'adoptive';
   /** Whether the stage asks about gender identity. */
   askGenderIdentity?: boolean;
+  /** A name that the participant's node already holds. */
+  participantName?: string;
 };
 
 function interview({
@@ -94,6 +96,7 @@ function interview({
   twinOnly = false,
   mumKind = 'biological',
   askGenderIdentity = true,
+  participantName,
 }: InterviewOptions = {}) {
   const si = new SyntheticInterview(1);
   const people = si.addNodeType({ name: 'Person' });
@@ -106,6 +109,7 @@ function interview({
     [stage.ego]: true,
     [stage.sexAssignedAtBirth]: ['female'],
     ...(stage.genderIdentity ? { [stage.genderIdentity]: ['woman'] } : {}),
+    ...(participantName !== undefined && { [stage.name]: participantName }),
   });
   si.addManualNode(stage.id, stage.personType, 'mum', {
     [stage.ego]: false,
@@ -292,6 +296,51 @@ describe('FamilyPedigree when a write is refused', () => {
     // Saved on trying again, the interview moves on.
     await user.click(screen.getByRole('button', { name: 'Next Step' }));
     expect(await screen.findByText('After the pedigree')).toBeInTheDocument();
+  });
+});
+
+// The Family Pedigree labels the participant's node "You" itself, and saves
+// that label as the name of their node (Josh, 1 Dec 2026), as it saves a
+// label for each unnamed relative.
+describe('FamilyPedigree the participant’s own label', () => {
+  /** Lets every write through, and records it. */
+  function recordPersonWrites() {
+    const real = session.updateNode;
+    const spy = vi.spyOn(session, 'updateNode');
+    Object.assign(spy, {
+      fulfilled: real.fulfilled,
+      rejected: real.rejected,
+      pending: real.pending,
+      settled: real.settled,
+      typePrefix: real.typePrefix,
+    });
+    return spy;
+  }
+
+  /** The values written to the participant's node. */
+  const participantWrites = (spy: ReturnType<typeof recordPersonWrites>) =>
+    spy.mock.calls.flatMap(([args]) =>
+      args.nodeId === 'ego' ? Object.values(args.attributePatch.set) : [],
+    );
+
+  it('saves "You" as the name of the participant’s node when they leave', async () => {
+    const writes = recordPersonWrites();
+    await renderStage();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Next Step' }));
+    expect(await screen.findByText('After the pedigree')).toBeInTheDocument();
+    expect(participantWrites(writes)).toContain('You');
+  });
+
+  it('keeps a name that the participant’s node already holds', async () => {
+    const writes = recordPersonWrites();
+    await renderStage({ participantName: 'Ari' });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Next Step' }));
+    expect(await screen.findByText('After the pedigree')).toBeInTheDocument();
+    expect(participantWrites(writes)).not.toContain('You');
   });
 });
 

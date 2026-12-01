@@ -64,15 +64,15 @@ export type RuleSetVariant =
  * hold follows from what it is narrowing and nothing else:
  *
  * - `interviewNetworkPanel` — the interview's own network. The schema
- *   validates a panel filter with ego rules ENABLED, and the interview hands
- *   that filter the session's real edges and its real ego
- *   (`getPanelNodes`, existing branch), so all three targets ask about
- *   something that is really there.
+ *   accepts ego rules in such a panel's filter, and the interview hands that
+ *   filter the session's real edges and its real ego (`getPanelNodes`,
+ *   existing branch), where network-query's `filter` tests an ego rule
+ *   against the participant and keeps or drops the whole network by it. All
+ *   three targets ask about something that is really there.
  * - `externalDataPanel` — an imported file, which is a flat list of node rows.
- *   The schema refuses an edge rule there outright, and the interview filters
- *   the rows with no edges and a stand-in ego
- *   (`filterExternalPanelNodes`), so an ego rule keeps every row or none —
- *   degenerate in exactly the way an ego rule in a stage filter is.
+ *   The schema refuses an edge rule and an ego rule there, since the
+ *   interview filters the rows with no edges and no participant
+ *   (`filterExternalPanelNodes`).
  */
 const RULE_SET_TARGETS: Readonly<
   Record<RuleSetVariant, readonly RuleTargetType[]>

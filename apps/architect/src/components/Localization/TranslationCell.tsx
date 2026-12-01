@@ -1235,8 +1235,6 @@ const useDynamicSite = (
           codebook: codebookWithDefinitions(codebook, definitionOf, held),
           entity: definitionOf.entity,
           type: definitionOf.type,
-          // A node type's Label follows its owner in the path.
-          forLabel: stablePath[3] === LABEL_DEFINITION_KEY,
         }),
         conditions: {
           values: conditionValues,

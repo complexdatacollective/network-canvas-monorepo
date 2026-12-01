@@ -90,9 +90,10 @@ export async function parseExternalNetworkAsset({
 
 /**
  * The runtime's external-panel filter semantics (`getPanelNodes`, external
- * branch). `defaultEgo` deliberately mirrors that selector's shape exactly —
- * it stands in for a real ego so ego-scoped filter rules have something to
- * read, it is not meant to represent an actual participant.
+ * branch). `defaultEgo` only completes the network that the filter takes:
+ * protocol validation refuses a rule about the participant in a panel that
+ * lists the rows of a data file, so no rule reads it, and it does not
+ * represent an actual participant.
  */
 export function filterExternalPanelNodes(
   nodes: NcNode[],

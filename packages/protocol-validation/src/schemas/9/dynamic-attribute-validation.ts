@@ -1,4 +1,4 @@
-import { isRecord, readOwnProperty, valueAtPath } from '@codaco/shared-consts';
+import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import { codebookOwnerOf, textOwnersOf } from '../../utils/textOwners.ts';
@@ -10,9 +10,7 @@ import {
   dynamicAttributesShownBy,
   isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
-  valueNamesReadThrough,
 } from './dynamic-attributes.ts';
-import { parseDynamicValueName } from './dynamic-value-names.ts';
 import { functionsContextOf } from './dynamic-values.ts';
 
 type Path = (string | number)[];
@@ -30,8 +28,6 @@ type CodebookOwner = Readonly<{
   definitions: Readonly<Record<string, unknown>>;
   /** How the owner's text names its definitions (`DynamicAttributeOwner`). */
   definitionOwner: DynamicAttributeOwner;
-  /** The owner's conditions, by id, as the protocol stores them. */
-  conditions: unknown;
 }>;
 
 const codebookOwnersOf = (
@@ -49,7 +45,6 @@ const codebookOwnersOf = (
           self: entityType.entity,
           functions: functionsContextOf(owner.functions) ?? {},
         },
-        conditions: owner.conditions,
       },
     ];
   });
@@ -81,44 +76,14 @@ const showsItselfProblem = (
     : undefined;
 };
 
-const LABEL_ASKS_PARTICIPANT =
-  'The Label cannot use logic whose rules ask whether the node is the participant. The Label is shown wherever the node appears, and whether a node is the participant is known only in a Family Pedigree stage’s person form.';
-
-/**
- * Whether `message`, the text of a node type's Label, uses a condition with
- * a rule that asks whether the node is the participant (`ParticipantRule`),
- * directly or through the dynamic attributes and functions it shows
- * (`valueNamesReadThrough`). A Label is read wherever its node appears, and
- * never knows whether the node is the participant.
- */
-const labelAsksParticipant = (message: string, owner: CodebookOwner): boolean =>
-  valueNamesReadThrough(
-    dynamicValueNamesIn(message),
-    owner.definitions,
-    owner.definitionOwner,
-  ).some((name) => {
-    const parsed = parseDynamicValueName(name);
-    if (parsed?.kind !== 'condition' || !isRecord(owner.conditions)) {
-      return false;
-    }
-    const condition = readOwnProperty(owner.conditions, parsed.conditionId);
-    return (
-      isRecord(condition) &&
-      Array.isArray(condition.rules) &&
-      condition.rules.some(
-        (rule) => isRecord(rule) && rule.type === 'participant',
-      )
-    );
-  });
-
 /**
  * The problems of the definitions of a codebook entity type: the text of
  * a dynamic attribute or of a node type's own Label that shows itself, in
  * any language. The default Label is Network Canvas's wording, which reads
- * none of its owner's definitions. A node type's own Label may not ask
- * whether the node is the participant (`labelAsksParticipant`). Everything
- * else about the text (what it may show, its inline logic, its languages)
- * is checked as any text's is.
+ * none of its owner's definitions. Everything else about the text (what it
+ * may show, its inline logic, its languages) is checked as any text's is:
+ * no codebook text may ask whether the node is the participant
+ * (`codebookDefinitionValueContext`).
  */
 const codebookDefinitionProblems = (
   owner: CodebookOwner,
@@ -144,15 +109,7 @@ const codebookDefinitionProblems = (
             owner.definitions,
             owner.definitionOwner,
           );
-          const asksParticipant =
-            key === LABEL_DEFINITION_KEY &&
-            labelAsksParticipant(message, owner);
-          return [
-            ...(problem === undefined ? [] : [{ path, message: problem }]),
-            ...(asksParticipant
-              ? [{ path, message: LABEL_ASKS_PARTICIPANT }]
-              : []),
-          ];
+          return problem === undefined ? [] : [{ path, message: problem }];
         },
       );
     },

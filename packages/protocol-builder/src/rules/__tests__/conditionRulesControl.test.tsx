@@ -231,9 +231,8 @@ describe('the rules of skip logic and filters', () => {
 
 /**
  * Whether a node is the participant is known only where the node may be the
- * participant: in a node type's dynamic attributes, and in the questions of
- * a Family Pedigree stage's person form. A node type's Label is shown
- * everywhere, so it never asks.
+ * participant: in the fields of a Family Pedigree stage's person form. No
+ * codebook text (a node type's Label or any dynamic attribute) asks.
  */
 describe('a rule that asks whether the node is the participant', () => {
   const NODE_SCOPE = {

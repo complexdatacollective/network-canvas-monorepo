@@ -206,8 +206,11 @@ const withFunctions = (
 /**
  * What any text on `stage` can show, for a place that shows the stage's text
  * rather than editing one site of it (a collapsed preview, the protocol
- * summary): every value its prompts or its forms' fields could show, the
- * ends of a Network Composer edge type's form included.
+ * summary): every value its prompts or its forms' fields could show. Only
+ * the forms that the stage has count: the form about the stage's subject,
+ * and the form of each Network Composer edge type that has one (whose
+ * ends, First node and Second node, its text can show). A stage with no edge
+ * form never offers the ends of an edge.
  */
 export const stageDynamicValueContext = ({
   codebook,
@@ -216,21 +219,31 @@ export const stageDynamicValueContext = ({
   codebook: unknown;
   stage: unknown;
 }): DynamicValueSiteContext => {
-  const contextAt = (site: DynamicValueSite) =>
-    dynamicValueContextFor({ codebook, stage, sitePath: [], site });
+  const contextAt = (
+    site: DynamicValueSite,
+    sitePath: readonly (string | number)[] = [],
+  ) => dynamicValueContextFor({ codebook, stage, sitePath, site });
   const prompt = contextAt('prompt');
   const formField = contextAt('formField');
-  const edgeForm = dynamicValueRolesAt(
-    dynamicValueStageOf(stage),
-    'formField',
-    {
-      entity: 'edge',
-      isStageSubject: false,
-    },
+  const edges = isRecord(stage) ? stage.edges : undefined;
+  const edgeForms = (Array.isArray(edges) ? edges : []).flatMap(
+    (edge: unknown, index) =>
+      isRecord(edge) && edge.form !== undefined
+        ? [
+            ...contextAt('formField', [
+              'edges',
+              index,
+              'form',
+              'fields',
+              0,
+              'label',
+            ]).roles,
+          ]
+        : [],
   );
   return {
     ...prompt,
-    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForm]),
+    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForms]),
     participantRoles: formField.participantRoles,
   };
 };
@@ -248,6 +261,61 @@ type SiteHit = Readonly<{
   lines?: 'single' | 'multiple';
   fieldBlocks?: true;
 }>;
+
+/**
+ * The roles that some text on a stage refers to (`roles`), and those among
+ * them whose node may be the participant (`participantRoles`): what the
+ * stage's conditions and functions may be about. A condition or a function
+ * about any other role could never be used during the interview.
+ */
+export type StageRoles = Readonly<{
+  roles: ReadonlySet<DynamicValueRole>;
+  participantRoles: ReadonlySet<DynamicValueRole>;
+}>;
+
+const NO_STAGE_ROLES: StageRoles = {
+  roles: new Set<DynamicValueRole>(),
+  participantRoles: new Set<DynamicValueRole>(),
+};
+
+/**
+ * The roles of each stage of a protocol (`StageRoles`), by its index: the
+ * union of what each site of the stage's text can show
+ * (`dynamicValueContextFor`), over the text that the stage has. A stage
+ * with no text has none. `hits` are the protocol's localized strings
+ * (`collectLocalizedStrings`).
+ */
+export const stageRolesOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  hits: readonly Pick<SiteHit, 'path' | 'dynamicValues'>[],
+): ((stageIndex: number) => StageRoles) => {
+  const byStage = new Map<
+    number,
+    { roles: Set<DynamicValueRole>; participantRoles: Set<DynamicValueRole> }
+  >();
+  for (const hit of hits) {
+    const [root, stageIndex] = hit.path;
+    if (
+      root !== 'stages' ||
+      typeof stageIndex !== 'number' ||
+      hit.dynamicValues === undefined
+    ) {
+      continue;
+    }
+    const context = siteContextOf(protocol, hit.path, hit.dynamicValues);
+    if (context === undefined) continue;
+    const roles = byStage.get(stageIndex) ?? {
+      roles: new Set<DynamicValueRole>(),
+      participantRoles: new Set<DynamicValueRole>(),
+    };
+    for (const role of context.roles) roles.roles.add(role);
+    for (const role of context.participantRoles ?? []) {
+      roles.participantRoles.add(role);
+    }
+    byStage.set(stageIndex, roles);
+  }
+  return (stageIndex) => byStage.get(stageIndex) ?? NO_STAGE_ROLES;
+};
 
 /**
  * Why `message` cannot be text at a site described by `context`, or

@@ -319,6 +319,9 @@ export function useStageDynamicValues(): Readonly<{
   const { codebook } = useProtocolContext();
   const subject = useStageValue('subject');
   const behaviours = useStageValue('behaviours');
+  // A Network Composer's edge types, whose forms can show the ends of an
+  // edge.
+  const edges = useStageValue('edges');
   const rawConditions = useStageValue(CONDITIONS_PATH);
   const rawFunctions = useStageValue(FUNCTIONS_PATH);
   return useMemo(
@@ -329,6 +332,7 @@ export function useStageDynamicValues(): Readonly<{
           type: identity.type,
           subject,
           behaviours,
+          edges,
           conditions: rawConditions,
           functions: rawFunctions,
         },
@@ -340,7 +344,15 @@ export function useStageDynamicValues(): Readonly<{
         allowEgoRules: true,
       },
     }),
-    [identity.type, subject, behaviours, codebook, rawConditions, rawFunctions],
+    [
+      identity.type,
+      subject,
+      behaviours,
+      edges,
+      codebook,
+      rawConditions,
+      rawFunctions,
+    ],
   );
 }
 

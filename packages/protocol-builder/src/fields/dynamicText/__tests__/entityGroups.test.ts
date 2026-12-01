@@ -17,6 +17,7 @@ import {
   opensFunctionSettings,
   parseFunctionRow,
 } from '../entityGroups.ts';
+import { textValueChoices } from '../FunctionPopover.tsx';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
 
@@ -213,8 +214,11 @@ describe('the groups of the Insert attribute menu', () => {
     ]);
   });
 
-  it('offers the ends of an edge the functions that need no attribute', () => {
-    const groups = entityGroups(enIntl, sourceAt(['edgeFrom', 'edgeTo']), {
+  // Validation accepts First letters and Initials of an edge end's Label,
+  // and the interview reads them, so the menu offers them too.
+  it('offers the ends of an edge First letters and Initials of their Label', () => {
+    const source = sourceAt(['edgeFrom', 'edgeTo']);
+    const groups = entityGroups(enIntl, source, {
       values: true,
       functions: true,
     });
@@ -223,7 +227,12 @@ describe('the groups of the Insert attribute menu', () => {
     ).toEqual([
       expect.objectContaining({ label: 'Node number' }),
       expect.objectContaining({ label: 'Find attribute (text to look for)' }),
+      expect.objectContaining({ label: 'First letters (attribute, how many)' }),
+      expect.objectContaining({ label: 'Initials (attribute)' }),
     ]);
+    expect(
+      textValueChoices(source, 'edgeFrom').map((option) => option.value),
+    ).toEqual(['edgeFrom_label']);
   });
 });
 

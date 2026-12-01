@@ -73,7 +73,8 @@ const isLocalizedStringValue = (value: unknown): value is LocalizedString =>
   Object.values(value).every((text) => typeof text === 'string');
 
 // A pipe is read from its input side, which carries the same tags at the same
-// paths as its narrowed output and still matches an in-progress edit. The
+// paths as its narrowed output (`narrowed-variant-tags.test.ts` checks it)
+// and still matches an in-progress edit. The
 // schema is static, so each node is unwrapped once: reading its metadata and
 // running zod's `instanceof` checks at every node of every walk was most of a
 // walk's cost.

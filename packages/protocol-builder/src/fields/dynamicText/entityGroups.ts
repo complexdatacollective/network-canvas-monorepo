@@ -159,9 +159,10 @@ const entityFunctions = (
     const { reads } = FUNCTION_CATALOG[kind];
     if (reads === 'node') return entity.entity === 'node';
     // First letters and Initials, where there is something on the entity
-    // that they can read. The ends of an edge can be of any type, and offer
-    // only the functions that need none.
-    if (entity.role === 'edgeFrom' || entity.role === 'edgeTo') return false;
+    // that they can read. On the ends of an edge that is only their Label
+    // (and a function read on them whose result is text): the ends can be of
+    // any type, so their attributes and other dynamic attributes are not
+    // offered.
     return textValueChoices(source, entity.role).length > 0;
   });
 

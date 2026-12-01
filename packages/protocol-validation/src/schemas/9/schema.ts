@@ -32,7 +32,12 @@ import {
 } from './conditions.ts';
 import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
-import { findDynamicValueProblems } from './dynamic-value-validation.ts';
+import {
+  findDynamicValueProblems,
+  type StageRoles,
+  stageRolesOf,
+} from './dynamic-value-validation.ts';
+import { stageRoleName } from './dynamic-values.ts';
 import {
   FilterOperandKinds,
   OperatorsByVariableType,
@@ -112,7 +117,9 @@ type IssueReporter = (issue: {
  * protocol.
  *
  * `allowEgoRules` is false for stage NODE/EDGE filters, where an ego rule has no
- * meaning as a node/edge filter (it is silently dropped at runtime).
+ * meaning as a node/edge filter, and for a side panel that lists the rows of a
+ * data file, which has no participant to test. `egoRuleRefusal` is the
+ * message for an ego rule there, when it is not a stage filter's.
  *
  * `readsInterview` is false for an external-data panel, whose rules read the
  * researcher's own rows. Those rows are never encrypted, so a rule there may
@@ -126,7 +133,12 @@ const validateFilterRules = (
   {
     allowEgoRules,
     readsInterview,
-  }: { allowEgoRules: boolean; readsInterview: boolean },
+    egoRuleRefusal = 'Ego rules are not valid inside a stage node/edge filter; use a node or edge rule.',
+  }: {
+    allowEgoRules: boolean;
+    readsInterview: boolean;
+    egoRuleRefusal?: string;
+  },
 ) => {
   rules.forEach((rule, ruleIndex) => {
     const rulePath = [...basePath, ruleIndex];
@@ -134,8 +146,7 @@ const validateFilterRules = (
     // An ego rule inside a node/edge filter is degenerate.
     if (rule.type === 'ego' && !allowEgoRules) {
       addIssue({
-        message:
-          'Ego rules are not valid inside a stage node/edge filter; use a node or edge rule.',
+        message: egoRuleRefusal,
         path: [...rulePath, 'type'],
       });
       return;
@@ -295,19 +306,21 @@ const validateFunctionRule = (
 /**
  * Who declares a set of conditions, which decides what their rules may ask:
  * - `stage`, a stage, whose rules are asked of its subject (`subject`) and
- *   of the participant. A participant rule needs a node that may be the
- *   participant: only a Family Pedigree's person form shows one.
+ *   of the participant. A condition may be about only a role that some text
+ *   on the stage refers to (`roles`, `stageRolesOf`). A participant rule
+ *   needs a node that may be the participant (`roles.participantRoles`):
+ *   only the fields of a Family Pedigree's person form have one.
  * - `codebook`, a codebook entity type, whose rules are asked of the entity
  *   itself (`subject`, absent for the participant, whose conditions have
- *   only rules about the participant's own attributes; a participant rule is
- *   refused there). A node type's may ask whether the node is the
- *   participant.
+ *   only rules about the participant's own attributes). Codebook text never
+ *   asks whether the node is the participant, so a participant rule is
+ *   refused in every codebook entity type's conditions.
  */
 type ConditionsOwner =
   | Readonly<{
       kind: 'stage';
-      stageType: string;
       subject: { entity: 'node' | 'edge'; type: string } | undefined;
+      roles: StageRoles;
     }>
   | Readonly<{
       kind: 'codebook';
@@ -344,6 +357,9 @@ const conditionVariablesFor =
     const entity = role === 'edge' ? 'edge' : 'node';
     return subject?.entity === entity ? [subjectVariables ?? {}] : [];
   };
+
+const PARTICIPANT_RULE_REFUSAL =
+  'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.';
 
 /**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
@@ -383,6 +399,19 @@ const validateConditions = (
       });
       continue;
     }
+    // A stage's condition is about a role that some text on the stage
+    // refers to; any other could never be used during the interview.
+    if (
+      owner.kind === 'stage' &&
+      condition.about !== undefined &&
+      !owner.roles.roles.has(condition.about)
+    ) {
+      addIssue({
+        message: `This condition is about ${stageRoleName(condition.about)}, but no wording on this stage refers to that ${condition.about === 'edge' ? 'edge' : 'node'}.`,
+        path: [...conditionPath, 'about'],
+      });
+      continue;
+    }
     // A codebook entity type's definitions read only the entity itself.
     if (
       owner.kind === 'codebook' &&
@@ -404,19 +433,32 @@ const validateConditions = (
         return;
       }
       if (rule.type === 'participant') {
+        // The one table of where a node may be the participant
+        // (`dynamicValueParticipantRolesAt`): a codebook entity type's
+        // definitions have none.
         const mayBeParticipant =
+          owner.kind === 'stage' &&
           condition.about !== undefined &&
-          condition.about !== 'edge' &&
-          (owner.kind === 'codebook'
-            ? subject?.entity === 'node'
-            : owner.stageType === 'FamilyPedigree');
+          owner.roles.participantRoles.has(condition.about);
         if (!mayBeParticipant) {
           addIssue({
-            message:
-              'A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.',
+            message: PARTICIPANT_RULE_REFUSAL,
             path: [...rulePath, 'type'],
           });
         }
+        return;
+      }
+      // A node or an edge type's definitions read only the entity itself,
+      // never the participant; a stage filter's message would name a stage
+      // that is not there.
+      if (rule.type === 'ego' && owner.kind === 'codebook' && !allowEgoRules) {
+        addIssue({
+          message:
+            subject?.entity === 'edge'
+              ? 'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.'
+              : 'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+          path: [...rulePath, 'type'],
+        });
         return;
       }
       if (isEdgeCountRule(rule)) {
@@ -1019,10 +1061,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
 
   // The uses of functions of the stages and codebook entity types: each one
   // usable by its owner, reading text that it can read, and never itself.
-  for (const problem of findFunctionProblems({
-    codebook: protocol.codebook,
-    stages: protocol.stages,
-  })) {
+  for (const problem of findFunctionProblems(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    localizedStrings,
+  )) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
@@ -1039,7 +1081,12 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   // entity type's are asked of the entity itself, and never of the
   // participant unless the entity is the participant: its definitions are
   // shown on every stage. A stage's are asked of its subject and of the
-  // participant.
+  // participant, and only about a role that some text on the stage refers
+  // to.
+  const stageRoles = stageRolesOf(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    localizedStrings,
+  );
   const reportIssue: IssueReporter = (issue) =>
     ctx.addIssue({ code: 'custom' as const, ...issue });
   for (const [nodeType, definition] of Object.entries(
@@ -1085,11 +1132,11 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       protocol.codebook,
       {
         kind: 'stage',
-        stageType: stage.type,
         subject:
           subject === undefined
             ? undefined
             : { entity: subject.entity, type: subject.type },
+        roles: stageRoles(stageIndex),
       },
       { allowEgoRules: true },
       reportIssue,
@@ -1825,7 +1872,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // Filter rules validation (comprehensive)
     if ('filter' in stage && stage.filter?.rules) {
       // A stage NODE/EDGE filter cannot use ego rules (degenerate at
-      // runtime); ego rules remain valid in skipLogic/panel/query filters.
+      // runtime); ego rules remain valid in skip logic and in the filters
+      // of side panels that list the interview's own network.
       validateFilterRules(
         stage.filter.rules,
         protocol.codebook,
@@ -1863,18 +1911,24 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       );
     }
 
-    // 3g.iii. panels[].filter rules — same validation per panel.
+    // 3g.iii. panels[].filter rules — same validation per panel. A panel
+    // that lists the interview's network can test the participant, who is
+    // there while it is shown; one that lists the rows of a data file has
+    // no participant to test.
     if ('panels' in stage && stage.panels) {
       stage.panels.forEach((panel, panelIndex) => {
         if (panel.filter?.rules) {
+          const readsInterview = panel.dataSource === 'existing';
           validateFilterRules(
             panel.filter.rules,
             protocol.codebook,
             ['stages', stageIndex, 'panels', panelIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
             {
-              allowEgoRules: true,
-              readsInterview: panel.dataSource === 'existing',
+              allowEgoRules: readsInterview,
+              readsInterview,
+              egoRuleRefusal:
+                'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
             },
           );
         }

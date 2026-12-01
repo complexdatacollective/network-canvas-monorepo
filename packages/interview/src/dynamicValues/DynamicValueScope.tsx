@@ -36,12 +36,14 @@ import {
   isNumberArray,
   readCachedOutcome,
   readEncryptedAttribute,
+  type StoredEncryptedAttribute,
 } from '../interfaces/Anonymisation/decryptionScope';
 import { useDecryptionScope } from '../interfaces/Anonymisation/useDecryptionScope';
 import { getConnectivityIndex } from '../nodeLabels/connectivity';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { useOnLockedAnswer } from './lockedAnswers';
 import {
   type DynamicValueSources,
   showsDynamicValues,
@@ -148,13 +150,18 @@ const networkReadBy = (
  * How text reads an attribute of an entity on screen that may be stored
  * encrypted: the plaintext of one that the interview's key has decrypted,
  * and an encrypted answer without plaintext otherwise, which text shows as
- * the lock. Text never decrypts anything itself: what shows a node decrypts
- * what its label shows (`useNodeLabel`).
+ * the lock. Reading never decrypts anything: it tells `onLocked` of each
+ * stored answer that it read without plaintext, which the interview then
+ * decrypts (`DecryptLockedAnswers`), as what shows a node decrypts what its
+ * label shows (`useNodeLabel`). A node type's dynamic attributes may show
+ * its encrypted answers wherever the node is on screen, so this is how they
+ * are decrypted there.
  */
 const storedAttributeReader =
   (
     nodesOf: () => readonly NcNode[],
     scope: DecryptionScope | undefined,
+    onLocked: (stored: StoredEncryptedAttribute) => void,
   ): NonNullable<DynamicValueSources['readStoredAttribute']> =>
   (sources, role, variableId) => {
     const value = readOwnProperty(
@@ -187,8 +194,12 @@ const storedAttributeReader =
       variables,
     );
     if (stored === undefined) return { kind: 'value', value };
-    if (stored.status === 'unreadable') return { kind: 'encrypted' };
+    if (stored.status === 'unreadable') {
+      onLocked(stored);
+      return { kind: 'encrypted' };
+    }
     const outcome = scope ? readCachedOutcome(scope, stored.value) : undefined;
+    if (outcome === undefined) onLocked(stored);
     return {
       kind: 'encrypted',
       plaintext: outcome?.readable === true ? outcome.plaintext : undefined,
@@ -259,17 +270,20 @@ export function StageDynamicValues({
   );
 
   // Text reads an encrypted answer only once it is decrypted, so it is read
-  // again when an outcome is recorded. The nodes are read when an encrypted
+  // again when an outcome is recorded; what it reads without plaintext is
+  // decrypted (`DecryptLockedAnswers`). The nodes are read when an encrypted
   // answer is, rather than followed, since that is rare.
   const scope = useDecryptionScope();
   const store = useStore<RootState>();
+  const onLocked = useOnLockedAnswer();
   const readStoredAttribute = useMemo(
     () =>
       storedAttributeReader(
         () => store.getState().session.network?.nodes ?? NO_NODES,
         scope,
+        onLocked,
       ),
-    [store, scope],
+    [store, scope, onLocked],
   );
 
   const sources = useMemo((): DynamicValueSources | null => {
@@ -339,10 +353,12 @@ type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 export type DynamicValueEntities = Readonly<{
   attributes?: RoleValues<Readonly<Record<string, unknown>>>;
   /**
-   * The label each node on screen shows (`useNodeLabel`), which its text
-   * shows as its Label, so that the text names a node as the node shows
-   * itself, decrypted where the node is. A node an interface shows by a
-   * label of its own (the Family Pedigree's person form) is given that.
+   * The label each node on screen shows (`useNodeLabel`), which the
+   * stage's own text shows as its Label, so that the text names a node as
+   * the node shows itself, decrypted where the node is. A node an interface
+   * shows by a label of its own (the Family Pedigree's person form) is given
+   * that. Codebook text (a node type's dynamic attributes) never reads it,
+   * and shows the node type's own Label on every stage.
    */
   labels?: RoleValues<string>;
   /**
@@ -361,7 +377,10 @@ export type DynamicValueEntities = Readonly<{
    * (a node a form is adding).
    */
   nodeNumbers?: RoleValues<number>;
-  /** Whether each node that may be the participant is. */
+  /**
+   * Whether each node that may be the participant is. Only the stage's own
+   * text and logic read it; codebook text never does.
+   */
   participants?: RoleValues<boolean>;
 }>;
 

@@ -13,7 +13,7 @@ family.
 
 **Protocols (`@codaco/protocol-validation`)**
 
-- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed in the questions of a Family Pedigree person form and in a node type's dynamic attributes, but not in a node type's Label, and it chooses wording without being shown.
+- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed only in the text, questions and hints of a Family Pedigree person form, and it chooses wording without being shown.
 - Exports `dynamicValueParticipantRolesAt`.
 
 **Interview runtime (`@codaco/interview`)**
@@ -21,6 +21,10 @@ family.
 - The Family Pedigree person form tells its questions whether the person is
   the participant, so the right version shows. `useProtocolForm` takes
   `isParticipant` for this.
+- When the participant leaves a Family Pedigree stage, "You" is saved as the
+  name of their own node, in the participant's language, unless the node
+  already has a name. It is saved and encrypted in the same way as the
+  labels of unnamed relatives.
 
 **Architect**
 

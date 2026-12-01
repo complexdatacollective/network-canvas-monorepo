@@ -52,15 +52,18 @@ export type LogicSources = ConditionSubjects &
     /**
      * The label that the host shows for a node on screen in place of its
      * codebook Label, by role: the Family Pedigree's person form names a
-     * person who is not added yet, and the participant as "You". Text and
-     * logic read it wherever they read that node's Label.
+     * person who is not added yet, and the participant as "You". Only the
+     * text and logic of the place that shows the node read it; codebook text
+     * (a node type's Label and dynamic attributes) never does, and reads the
+     * node type's own Label.
      */
     labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
     /**
      * Whether each node on screen that may be the participant is. A node
      * on screen whose role has no entry is not the participant: the rule
      * "is the participant" is false of it, and "is not the participant"
-     * true.
+     * true. Only the text and logic of the place that shows the node read
+     * it; codebook text never does.
      */
     participants?: Readonly<Partial<Record<DynamicValueRole, boolean>>>;
     /** The conditions that logic can choose by, by id. */

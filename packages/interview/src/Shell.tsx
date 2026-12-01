@@ -54,6 +54,7 @@ import type {
   StepChangeMeta,
   SyncHandler,
 } from './contract/types';
+import { DecryptLockedAnswers } from './dynamicValues/DecryptLockedAnswers';
 import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
 import useMediaQuery from './hooks/useMediaQuery';
@@ -269,14 +270,16 @@ function CompletedShell({
           id="stage"
           data-interview-completed=""
         >
-          <StageDynamicValues stage={stage}>
-            <CompletedInterview
-              stage={stage}
-              focusOnMount={focusOnMount}
-              finished={finished}
-              actions={actions}
-            />
-          </StageDynamicValues>
+          <DecryptLockedAnswers>
+            <StageDynamicValues stage={stage}>
+              <CompletedInterview
+                stage={stage}
+                focusOnMount={focusOnMount}
+                finished={finished}
+                actions={actions}
+              />
+            </StageDynamicValues>
+          </DecryptLockedAnswers>
         </div>
       </DirectionProvider>
     </ThemedRegion>
@@ -430,12 +433,14 @@ function ActiveInterview({
                         )}
                         <StageErrorBoundary>
                           {canRenderStage && CurrentInterface && (
-                            <StageDynamicValues key={stage.id} stage={stage}>
-                              <CurrentInterface
-                                stage={stage}
-                                getNavigationHelpers={getNavigationHelpers}
-                              />
-                            </StageDynamicValues>
+                            <DecryptLockedAnswers key={stage.id}>
+                              <StageDynamicValues stage={stage}>
+                                <CurrentInterface
+                                  stage={stage}
+                                  getNavigationHelpers={getNavigationHelpers}
+                                />
+                              </StageDynamicValues>
+                            </DecryptLockedAnswers>
                           )}
                         </StageErrorBoundary>
                       </div>

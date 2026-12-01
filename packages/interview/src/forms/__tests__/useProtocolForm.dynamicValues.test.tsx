@@ -116,6 +116,8 @@ function renderForm(
   prompt: string,
   /** The node type's own Label, where the test gives it one. */
   label?: Label,
+  /** The node type's dynamic attributes, where the test gives it some. */
+  dynamicAttributes?: NodeDefinition['dynamicAttributes'],
 ) {
   const stage = stageShowing(prompt);
   const store = configureStore({
@@ -140,6 +142,7 @@ function renderForm(
             [NODE_TYPE]: {
               ...nodeTypeFixture({ name: 'person' }),
               ...(label === undefined ? {} : { label }),
+              ...(dynamicAttributes === undefined ? {} : { dynamicAttributes }),
               variables: {
                 [NAME]: { name: 'name', type: 'text', component: 'Text' },
                 [CLOSE]: { name: 'close', type: 'boolean' },
@@ -320,6 +323,35 @@ describe('useProtocolForm dynamic values', () => {
       screen.getByText('An aunt', { selector: 'bdi' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Someone', { selector: 'bdi' })).toBeNull();
+  });
+
+  // Codebook text has no stage context: the interface's own label (the
+  // Family Pedigree's "You") names the node only in the stage's own text.
+  it('shows the codebook Label, not the interface’s own label, in a dynamic attribute of the node’s type', () => {
+    const CALLED = testId('dynamic called');
+    const called = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'node',
+      id: CALLED,
+    });
+    renderForm(
+      { precedingVariables: [NAME], labelNode: () => 'You' },
+      `{${NAMES.label}} / {${called}}`,
+      {
+        en: `{${NAMES.name}, select, missing {Someone} other {{${NAMES.name}}}}`,
+      },
+      {
+        [CALLED]: { name: 'called', text: { en: `called {${NAMES.label}}` } },
+      },
+    );
+    const prompt = () =>
+      screen.getByText('You', { selector: 'bdi' }).closest('label');
+    expect(prompt()).toHaveTextContent(/^You \/ called Someone/);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+      target: { value: 'Ada' },
+    });
+    expect(prompt()).toHaveTextContent(/^You \/ called Ada/);
   });
 
   it('shows what a new person will be created with', () => {

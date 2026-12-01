@@ -380,9 +380,13 @@ const entryFor = <T>(
 /**
  * What a codebook entity type's definitions read on the entity in `role`:
  * the entity itself, under the owner's own role, with its attributes, id,
- * type, whether it is the participant and its Node number; the owner's
- * conditions and functions; the network; and today's date. Nothing else of
- * the place they are shown: no other entity, no interview attribute.
+ * type and Node number; the owner's conditions and functions; the network;
+ * and today's date. Nothing else of the place they are shown, because
+ * codebook text has no stage context: no other entity, no interview
+ * attribute, not whether the entity is the participant, and not a label
+ * that the host shows for the node in place of its Label
+ * (`labelOverrides`). A definition reads its node's Label from the node
+ * type's own Label, so it shows the same words on every stage.
  */
 const sourcesOfOwner = (
   role: DynamicValueRole,
@@ -400,8 +404,6 @@ const sourcesOfOwner = (
     nodeType: self === 'node' ? type : undefined,
     connectivity: sources.connectivity,
     intrinsics: intrinsics?.now === undefined ? {} : { now: intrinsics.now },
-    participants: entryFor(self, sources.participants?.[role]),
-    labelOverrides: entryFor(self, sources.labelOverrides?.[role]),
     nodeNumbers: entryFor(self, nodeNumberOf(sources, role)),
     types: entryFor(self, type),
     conditions,
@@ -453,7 +455,9 @@ type Definition = Readonly<{
  *
  * Undefined, too, for a Label that the host overrides (`labelOverrides`),
  * and for one where the sources say nothing of the node's type: text reads
- * both as logic does, from `labelOverrides`.
+ * both as logic does, from `labelOverrides`. Only text outside codebook
+ * definitions (a stage's own text) can have an override: the sources of a
+ * codebook definition never carry one (`sourcesOfOwner`).
  */
 const definitionNamed = (
   parsed: ParsedDynamicValuePath,

@@ -15,6 +15,7 @@ import {
   GENDER_IDENTITY_OPTIONS,
   GENDER_IDENTITY_TERMS,
 } from '../../__tests__/pedigreeGenderFixtures.ts';
+import { dynamicValueNameFor } from '../../dynamic-value-names.ts';
 import {
   PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
@@ -878,4 +879,104 @@ describe('FamilyPedigree in a whole protocol', () => {
       },
     ]);
   });
+});
+
+// "Is the participant" is available only in the fields of a Family Pedigree
+// stage's person form, and a stage's condition only about a node or edge that
+// some text on the stage refers to (design §18).
+describe('the conditions of a Family Pedigree stage', () => {
+  const CONDITION = testId('is-you');
+  const conditionName = dynamicValueNameFor({
+    kind: 'condition',
+    conditionId: CONDITION,
+  });
+  const choosing = `{${conditionName}, select, true {you} other {them}}`;
+  const participantRule = {
+    type: 'participant',
+    id: testId('participant-rule'),
+    options: { is: true },
+  };
+  const nodeRule = {
+    type: 'node',
+    id: testId('node-rule'),
+    options: { type: 'person', attribute: 'hd', operator: 'EXISTS' },
+  };
+
+  /** The issues of a stage with `condition`, whose person form asks `prompt`. */
+  const issuesOf = (
+    condition: Readonly<Record<string, unknown>>,
+    { prompt = 'Draw your family', field = 'How old are they?' } = {},
+  ) => {
+    const protocol = protocolWith({
+      ...base,
+      prompt: localized(prompt),
+      form: formOf([
+        { id: testId('field-1'), variable: 'age', prompt: localized(field) },
+      ]),
+      conditions: { [CONDITION]: condition },
+    });
+    const person = protocol.codebook.node.person;
+    const result = ProtocolSchemaV9.safeParse(
+      withFinishStage({
+        ...protocol,
+        codebook: {
+          ...protocol.codebook,
+          node: {
+            person: {
+              ...person,
+              variables: {
+                ...person.variables,
+                age: { name: 'Age', type: 'text', component: 'Text' },
+              },
+            },
+          },
+        },
+      }),
+    );
+    return result.success
+      ? []
+      : result.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        }));
+  };
+
+  it('may ask whether the node in the person form is the participant', () => {
+    expect(
+      issuesOf(
+        { about: 'node', rules: [participantRule] },
+        { field: `How old are ${choosing}?` },
+      ),
+    ).toEqual([]);
+  });
+
+  it('cannot be shown by the stage’s prompt, which no node is in', () => {
+    expect(
+      issuesOf(
+        { about: 'node', rules: [participantRule] },
+        { prompt: `Draw ${choosing} family` },
+      ),
+    ).toEqual([
+      {
+        path: 'stages.0.prompt.en',
+        message: expect.stringContaining('has logic whose rules are about'),
+      },
+    ]);
+  });
+
+  it.each(['dyadSource', 'dyadTarget', 'focal'])(
+    'cannot be about %s, which no text on the stage refers to',
+    (about) => {
+      for (const rule of [participantRule, nodeRule]) {
+        expect(issuesOf({ about, rules: [rule] })).toEqual([
+          {
+            path: `stages.0.conditions.${CONDITION}.about`,
+            message: expect.stringContaining(
+              'but no wording on this stage refers to that node',
+            ),
+          },
+        ]);
+      }
+    },
+  );
 });

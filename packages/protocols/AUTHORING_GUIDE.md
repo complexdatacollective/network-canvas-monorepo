@@ -163,8 +163,9 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   condition with more than one rule needs `join` (`"AND"` or `"OR"`). Besides filter rules, a
   condition's rules can be:
   - `{"id", "type": "participant", "options": {"is": true}}`: whether the node that `about`
-    names is the participant. It is allowed only in a Family Pedigree's form and in a node type's
-    Label and dynamic attributes.
+    names is the participant. It is allowed only in the conditions of a Family Pedigree stage, and
+    only the fields of that stage's person form can use it. A node type's Label and every dynamic
+    attribute cannot use it.
   - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
     compares the result of one of the stage's `functions`.
 

@@ -11,6 +11,7 @@ import {
   generateLabels,
   labelEveryone,
   labelWrites,
+  participantLabel,
 } from '../generatedLabels';
 import { nameFingerprint, readFamily, type PedigreeConfig } from '../model';
 import { config, configWithoutGenderIdentity, link, person } from './fixtures';
@@ -76,7 +77,7 @@ describe('generateLabels', () => {
     });
   });
 
-  test('the participant is never given a label, named or not', () => {
+  test('the participant is never given a kinship label, named or not', () => {
     const labels = labelsOf(parents, parentLinks);
     expect(labels).not.toHaveProperty('ego');
     expect(labels).toEqual({ mum: 'Mother', dad: 'Father' });
@@ -657,6 +658,57 @@ describe('labelEveryone', () => {
     expect(labelEveryone(family, 'gendered', intl, words).get('sis1')).toBe(
       'Sister (partner of Sam)',
     );
+  });
+});
+
+// The Family Pedigree saves "You" as the name of the participant's node
+// (Josh, 1 Dec 2026), as it saves a label for each unnamed relative.
+describe('participantLabel', () => {
+  test('saves "You" for the participant when their node holds no name', () => {
+    const family = readFamily(parents, parentLinks, config);
+    const labels = participantLabel(family, words);
+    expect(Object.fromEntries(labels)).toEqual({ ego: 'You' });
+    expect([
+      ...labelWrites(family, labels, config.nameAttribute, new Map()).toWrite,
+    ]).toEqual([['ego', 'You']]);
+  });
+
+  test('keeps a name that the participant’s node already holds', () => {
+    const family = readFamily(
+      [person('ego', { isEgo: true, name: 'Ari' }), woman('mum'), man('dad')],
+      parentLinks,
+      config,
+    );
+    expect(participantLabel(family, words).size).toBe(0);
+  });
+
+  test('saves "You" again over a label that it saved on an earlier visit, and keeps one that is still current', () => {
+    const family = readFamily(
+      [person('ego', { isEgo: true, name: 'You' }), woman('mum'), man('dad')],
+      parentLinks,
+      config,
+      { ego: nameFingerprint('You') },
+    );
+    const labels = participantLabel(family, words);
+    expect(Object.fromEntries(labels)).toEqual({ ego: 'You' });
+    expect(
+      Object.fromEntries(
+        labelWrites(family, labels, config.nameAttribute, new Map()).held,
+      ),
+    ).toEqual({ ego: 'You' });
+  });
+
+  test('gives no label for a name that the stage cannot read', () => {
+    const family = readFamily(
+      [
+        person('ego', { isEgo: true, name: [1, 22, 9, 240, 77, 3] }),
+        woman('mum'),
+        man('dad'),
+      ],
+      parentLinks,
+      config,
+    );
+    expect(participantLabel(family, words).size).toBe(0);
   });
 });
 

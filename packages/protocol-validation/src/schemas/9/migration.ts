@@ -658,6 +658,42 @@ const removeEncryptedAttributeComparisons = (protocol: unknown) => {
   }
 };
 
+// Removes a filter's rules about the participant (ego rules), and says
+// whether that left it with none. A filter that already had no rules is not
+// this step's to remove.
+const emptiedOfEgoRules = (filter: unknown) => {
+  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
+  const rules = filter.rules.filter(
+    (rule: unknown) => !isRecord(rule) || rule.type !== 'ego',
+  );
+  if (rules.length === filter.rules.length) return false;
+  filter.rules = rules;
+  return rules.length === 0;
+};
+
+// Schema 9 refuses a rule about the participant in a filter that has no
+// participant to test: a stage's filter (and so a Narrative preset's, which
+// is copied from it), which keeps nodes and edges, and a side panel that
+// lists the rows of a data file. Schema 8 accepted one there, and the
+// interview ignored it, so removing it changes nothing that a participant
+// sees. A filter that this leaves with no rules goes.
+const removeEgoRulesFromNetworkFilters = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage)) continue;
+    if (emptiedOfEgoRules(stage.filter)) {
+      Reflect.deleteProperty(stage, 'filter');
+    }
+    if (!Array.isArray(stage.panels)) continue;
+    for (const panel of stage.panels) {
+      if (!isRecord(panel) || panel.dataSource === 'existing') continue;
+      if (emptiedOfEgoRules(panel.filter)) {
+        Reflect.deleteProperty(panel, 'filter');
+      }
+    }
+  }
+};
+
 /**
  * A schema 8 Narrative filtered the whole stage. Schema 9 lets each preset
  * show a different part of the network, so the stage's filter is copied to
@@ -1159,6 +1195,8 @@ const migrateDocument = (
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
+  // Before the Narrative's filter is copied into its presets below.
+  removeEgoRulesFromNetworkFilters(migrated);
   // Before the pedigree conversion, which reads the options it keeps.
   remapMergedOptionValues(migrated, mergedOptionValuesOf(migrated.codebook));
   removeDuplicateOptionValues(migrated.codebook);

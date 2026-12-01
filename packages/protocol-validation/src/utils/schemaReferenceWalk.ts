@@ -133,8 +133,9 @@ const isZodType = (value: unknown): value is z.ZodType =>
 // Peel optional / nullable / default wrappers to reach the meaningful node.
 // A pipe (loose-shape-with-refine piped into a narrowing union) is peeled to
 // its INPUT side: it carries the same reference tags at the same paths as the
-// union branches, and — being the permissive stage — still matches in-progress
-// edits that the narrowed union would reject.
+// union branches (each field is declared once and used on both sides, and
+// `narrowed-variant-tags.test.ts` checks it), and — being the permissive stage
+// — still matches in-progress edits that the narrowed union would reject.
 const unwrap = (schema: z.ZodType): z.ZodType => {
   let current = schema;
   for (;;) {

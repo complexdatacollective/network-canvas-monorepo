@@ -70,17 +70,21 @@ const whenTrue = (
   },
 });
 
-/** The condition "The node is the participant", which every Ego Form declares. */
-const IS_PARTICIPANT = testId('condition/is-participant');
+/** An attribute of the participant that no form asks for. */
+const NEVER_ASKED = testId('never-asked');
 
-/** A logic block that shows `content` only to the participant. */
-const onlyForTheParticipant = (
-  content: ContentNodes,
-): ContentNodes[number] => ({
+/**
+ * The condition "The participant has answered never_asked", which every Ego
+ * Form declares. No form asks for that attribute, so it is never met.
+ */
+const NEVER_MET = testId('condition/never-met');
+
+/** A logic block that shows `content` only when `NEVER_MET` is met. */
+const onlyWhenNeverMet = (content: ContentNodes): ContentNodes[number] => ({
   kind: 'logic',
   logic: {
     kind: 'conditions',
-    versions: [{ conditionId: IS_PARTICIPANT, when: 'met', content }],
+    versions: [{ conditionId: NEVER_MET, when: 'met', content }],
     otherwise: [],
   },
 });
@@ -93,6 +97,7 @@ const codebook: Codebook = {
       [AGE]: { name: 'age', type: 'number' },
       [NEVER_SHOWN]: { name: 'never_shown', type: 'boolean' },
       [READS_NEVER_SHOWN]: { name: 'reads_never_shown', type: 'text' },
+      [NEVER_ASKED]: { name: 'never_asked', type: 'boolean' },
     },
   },
   node: {
@@ -127,13 +132,12 @@ const egoForm = (
     label: en('About you'),
     type: 'EgoForm',
     conditions: {
-      [IS_PARTICIPANT]: {
-        about: 'node',
+      [NEVER_MET]: {
         rules: [
           {
-            type: 'participant',
-            id: testId('rule/is-participant'),
-            options: { is: true },
+            type: 'ego',
+            id: testId('rule/never-met'),
+            options: { attribute: NEVER_ASKED, operator: 'EXISTS' },
           },
         ],
       },
@@ -238,10 +242,10 @@ describe('generateNetwork answers only the fields a participant sees', () => {
   });
 
   it('never stores an answer to a field that logic always hides', () => {
-    // An Ego Form describes no node, so a version for the participant (a
-    // Family Pedigree's logic) is never shown on it.
+    // No form asks for the attribute that the logic tests, so its version
+    // is never shown.
     const stage = egoForm(
-      [field(AGE), onlyForTheParticipant([field(NEVER_SHOWN)])],
+      [field(AGE), onlyWhenNeverMet([field(NEVER_SHOWN)])],
       [AGE, NEVER_SHOWN],
     );
 
@@ -259,7 +263,7 @@ describe('generateNetwork answers only the fields a participant sees', () => {
     const stage = egoForm(
       [
         field(AGE),
-        onlyForTheParticipant([field(NEVER_SHOWN)]),
+        onlyWhenNeverMet([field(NEVER_SHOWN)]),
         whenTrue('ego', NEVER_SHOWN, [field(READS_NEVER_SHOWN)]),
       ],
       [AGE, NEVER_SHOWN, READS_NEVER_SHOWN],

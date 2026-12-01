@@ -77,9 +77,9 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
  * `network` gives Node number and Number of nodes, `connectivity` the edges
  * that rules ask about, `nodeNumber` the number of a node that is not in the
  * network yet, and `readAttribute` how an attribute that may be encrypted is
- * read. A Label never knows whether its node is the participant: the rule
- * "is the participant" is false of every node there, and "is not the
- * participant" true (protocol validation refuses either in a Label).
+ * read. A Label never knows whether its node is the participant: protocol
+ * validation refuses the rule "is the participant" in every codebook
+ * entity type's conditions, so no Label or dynamic attribute uses it.
  */
 export const evaluateNodeLabel = ({
   node,

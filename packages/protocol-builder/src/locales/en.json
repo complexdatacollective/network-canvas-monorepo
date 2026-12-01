@@ -1572,8 +1572,8 @@
     "description": "Problem shown under the rules of an “If” in a dynamic attribute or a logic block that has no rules yet."
   },
   "protocolBuilder.conditionRules.participantNotKnown": {
-    "defaultMessage": "A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.",
-    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used: anywhere other than a node type’s dynamic attributes and the questions of a Family Pedigree stage’s person form (a form about one person in the participant’s family). A node type’s Label is shown everywhere, so it cannot use the rule."
+    "defaultMessage": "A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.",
+    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their text, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s Label and every dynamic attribute."
   },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
@@ -5952,8 +5952,8 @@
     "description": "Title of the dialog that creates a new text attribute for family members’ names."
   },
   "protocolBuilder.pedigree.nameHint": {
-    "defaultMessage": "Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label from their relationship to the participant, such as “Maternal aunt” or “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”. The attribute’s validation rules apply to names the participant types.",
-    "description": "Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of what the interview generates for an unnamed person, and are translated like the rest of the sentence; Tom is a person’s name. “You” is how the interview labels the participant in their family tree."
+    "defaultMessage": "Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label from their relationship to the participant, such as “Maternal aunt” or “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names the participant types.",
+    "description": "Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of what the interview generates for an unnamed person, and are translated like the rest of the sentence; Tom is a person’s name. “You” is how the interview labels the participant in their family tree, and is saved as the participant’s name when they have none."
   },
   "protocolBuilder.pedigree.nameHintTextHint": {
     "defaultMessage": "Shown under the name box, for example to say that a nickname will do. It starts with wording Network Canvas supplies, which you can change.",
