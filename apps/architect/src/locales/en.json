@@ -3951,17 +3951,21 @@
     "defaultMessage": "Edge Strength Attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge variable that records the strength of a connection."
   },
-  "architect.summary.prompt.focalRole": {
-    "defaultMessage": "Direction of each edge",
-    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed; its value says whether each created edge points from the focal node to the selected node or the other way."
+  "architect.summary.prompt.edgesCreated": {
+    "defaultMessage": "Edges created on this prompt",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value completes the sentence that the label begins, for example “go from the focal node to the listed nodes”."
   },
-  "architect.summary.prompt.focalRoleSource": {
-    "defaultMessage": "From the focal node to each selected node",
-    "description": "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select."
+  "architect.summary.prompt.edgesFromFocal": {
+    "defaultMessage": "go from the focal node to the listed nodes",
+    "description": "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list."
   },
-  "architect.summary.prompt.focalRoleTarget": {
-    "defaultMessage": "From each selected node to the focal node",
-    "description": "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list)."
+  "architect.summary.prompt.edgesToFocal": {
+    "defaultMessage": "go from the listed nodes to the focal node",
+    "description": "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about)."
+  },
+  "architect.summary.prompt.focalTypes": {
+    "defaultMessage": "Focal node types",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt names its focal node types; its value is those node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
   },
   "architect.summary.prompt.highlightattribute": {
     "defaultMessage": "Nomination attribute",

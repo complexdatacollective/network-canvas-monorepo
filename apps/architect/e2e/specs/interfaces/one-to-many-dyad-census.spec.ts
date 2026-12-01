@@ -5,6 +5,13 @@ import { loadAllInterfacesFixture } from '../../helpers/load-fixture.js';
 import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readStageJson } from '../../helpers/read-store.js';
 import { selectOrCreateNodeType } from '../../pageobjects/editor-sections/entity-types.js';
+import {
+  chooseEdgeDirection,
+  directionChoice,
+  edgeDirection,
+  focalNodeTypes,
+  setFocalNodeTypes,
+} from '../../pageobjects/editor-sections/one-to-many-prompts.js';
 import { addPrompt } from '../../pageobjects/editor-sections/prompts.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
@@ -33,11 +40,12 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
   // DyadCensus uses — rendered bare inside the "Prompt configuration" group,
   // whose picker offers "Create new edge type", opening the codebook entity
   // editor ("Edge type name", then "Save entity"). The dialog also renders the
-  // two `SortOrderRows` groups ("Bucket order" / "Bin order", the bins' own
-  // two sections, which Architect mounts here unchanged), both disabled until a
+  // two `SortRulesSection` groups ("Bucket order" / "Bin order"), each a single
+  // list of sort rules covering every node type, both disabled until a
   // connection type is chosen and entirely optional
-  // (`NodeTypeSortOrderSchema.optional()` in protocol-validation), so left untouched
-  // here.
+  // (`NodeTypeSortOrderSchema.optional()` in protocol-validation), so left
+  // untouched here. A stage with one node type has no "Focal node types"
+  // field.
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Who does this person know?');
     // Scoped to the entity editor's own dialog: the prompt dialog behind it is
@@ -78,10 +86,11 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
 });
 
 // On the fixture's directed edge type (`asks_for_advice`), the prompt asks
-// which way each edge points. Choosing "From each selected node to the focal
+// which way each edge points. Choosing "go from the listed nodes to the focal
 // node" saves the focal role `target`. The control is absent for an
-// undirected type, and the edge type picker leaves out `lives_with`, whose
-// allowed connections do not include person.
+// undirected type. The edge type picker offers every edge type, including
+// `lives_with`, whose allowed connections do not include person: choosing it
+// shows why it does not work on this stage instead.
 test('saves a prompt that makes the focal node the target of a directed edge type', async ({
   architectPage,
   seed,
@@ -102,36 +111,42 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
       'Who goes to this person for advice?',
     );
     const dialog = architectPage.getByRole('dialog');
-    const direction = dialog.getByRole('radiogroup', {
-      name: 'Direction of each edge',
-    });
     const edgeTypes = editor.field('createEdge');
-    for (const name of ['family_edge', 'knows', 'asks_for_advice']) {
+    for (const name of [
+      'family_edge',
+      'knows',
+      'asks_for_advice',
+      'lives_with',
+    ]) {
       await expect(
         edgeTypes.getByRole('radio', { name, exact: true }),
       ).toHaveCount(1);
     }
-    await expect(edgeTypes.getByRole('radio')).toHaveCount(3);
+    await expect(edgeTypes.getByRole('radio')).toHaveCount(4);
+    await expect(focalNodeTypes(dialog)).toHaveCount(0);
+
+    await edgeTypes
+      .getByRole('radio', { name: 'lives_with', exact: true })
+      .locator('xpath=ancestor::label[1]')
+      .click();
+    await expect(
+      dialog.getByText(
+        'This edge type cannot connect two nodes of type person. Choose another edge type, or change the allowed connections of this one.',
+      ),
+    ).toBeVisible();
 
     await edgeTypes
       .getByRole('radio', { name: 'knows', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(direction).toHaveCount(0);
+    await expect(edgeDirection(dialog)).toHaveCount(0);
 
     await edgeTypes
       .getByRole('radio', { name: 'asks_for_advice', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(
-      direction.getByRole('radio', {
-        name: 'From the focal node to each selected node',
-      }),
-    ).toBeChecked();
-    await direction
-      .getByRole('radio', { name: 'From each selected node to the focal node' })
-      .locator('xpath=ancestor::label[1]')
-      .click();
+    await expect(directionChoice(dialog, 'fromFocal')).toBeChecked();
+    await chooseEdgeDirection(dialog, 'toFocal');
   });
 
   await editor.expectNoIssues();
@@ -146,6 +161,97 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
   expect(stage.prompts).toHaveLength(1);
   expect(stage.prompts[0]).toMatchObject({
     createEdge: advice,
+    focalRole: 'target',
+  });
+});
+
+// On a stage with two node types, a prompt names its focal node types. A new
+// prompt starts with both; choosing `lives_with`, which connects only family
+// members, leaves only family member ticked. Ticking person again keeps it
+// with an error, because `lives_with` cannot connect a person to anything,
+// and the prompt is saved once it is unticked. On `asks_for_advice`, whose
+// edges can only go to a family member, a prompt about family members has
+// one working direction, which is chosen for the researcher.
+test('saves the focal node types of prompts on a stage with two node types', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const familyMember = typeIdNamed(protocol, 'node', 'family member');
+  const livesWith = typeIdNamed(protocol, 'edge', 'lives_with');
+  const advice = typeIdNamed(protocol, 'edge', 'asks_for_advice');
+  await seed(protocol, { assets });
+  await gotoProtocol(architectPage);
+
+  const editor = new StageEditor(architectPage);
+  await editor.createNew('OneToManyDyadCensus');
+  await editor.setStageName('Who lives with whom?');
+  await selectOrCreateNodeType(architectPage, 'person');
+  await selectOrCreateNodeType(architectPage, 'family member');
+
+  await addPrompt(editor.field('prompts'), async () => {
+    await editor.fillRichText('Prompt text', 'Who does this person live with?');
+    const dialog = architectPage.getByRole('dialog');
+    const focal = focalNodeTypes(dialog);
+    await expect(focal.getByRole('checkbox', { name: 'person' })).toBeChecked();
+    await expect(
+      focal.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+
+    await editor
+      .field('createEdge')
+      .getByRole('radio', { name: 'lives_with', exact: true })
+      .locator('xpath=ancestor::label[1]')
+      .click();
+    await expect(
+      focal.getByRole('checkbox', { name: 'person' }),
+    ).not.toBeChecked();
+    await expect(
+      dialog.getByText('Each family member is asked about: family member.'),
+    ).toBeVisible();
+
+    await setFocalNodeTypes(dialog, ['person', 'family member']);
+    await expect(
+      dialog.getByText(
+        'This edge type cannot connect person to any node type on this stage.',
+      ),
+    ).toBeVisible();
+    await setFocalNodeTypes(dialog, ['family member']);
+  });
+
+  await addPrompt(editor.field('prompts'), async () => {
+    await editor.fillRichText(
+      'Prompt text',
+      'Who does this family member go to for advice?',
+    );
+    const dialog = architectPage.getByRole('dialog');
+    await editor
+      .field('createEdge')
+      .getByRole('radio', { name: 'asks_for_advice', exact: true })
+      .locator('xpath=ancestor::label[1]')
+      .click();
+    await setFocalNodeTypes(dialog, ['family member']);
+    await expect(directionChoice(dialog, 'toFocal')).toBeChecked();
+  });
+
+  await editor.expectNoIssues();
+  await editor.save();
+
+  const stage = await readStageJson(architectPage, 0, (candidate) =>
+    JSON.stringify(candidate.label).includes('lives with'),
+  );
+  if (stage.type !== 'OneToManyDyadCensus') {
+    throw new Error('expected a One to Many Dyad Census');
+  }
+  expect(stage.prompts).toHaveLength(2);
+  expect(stage.prompts[0]).toMatchObject({
+    createEdge: livesWith,
+    focalTypes: [familyMember],
+  });
+  expect(stage.prompts[0]).not.toHaveProperty('focalRole');
+  expect(stage.prompts[1]).toMatchObject({
+    createEdge: advice,
+    focalTypes: [familyMember],
     focalRole: 'target',
   });
 });

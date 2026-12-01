@@ -359,14 +359,16 @@ const renderCensusPrompt = (prompt: Record<string, unknown>) =>
 
 describe('Protocol Summary One to Many Dyad Census prompt', () => {
   it.each([
-    [undefined, 'From the focal node to each selected node'],
-    ['target', 'From each selected node to the focal node'],
+    [undefined, 'go from the focal node to the listed nodes'],
+    ['target', 'go from the listed nodes to the focal node'],
   ])(
     'prints the direction of a directed prompt with focal role %s',
     (focalRole, label) => {
       renderCensusPrompt({ createEdge: ADVICE, focalRole });
 
-      expect(rowLabelled('Direction of each edge')).toHaveTextContent(label);
+      expect(rowLabelled('Edges created on this prompt')).toHaveTextContent(
+        label,
+      );
     },
   );
 
@@ -374,8 +376,22 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
     renderCensusPrompt({ createEdge: KNOWS });
 
     expect(
-      screen.queryByText('Direction of each edge'),
+      screen.queryByText('Edges created on this prompt'),
     ).not.toBeInTheDocument();
+  });
+
+  it('prints the focal node types of a prompt that names them', () => {
+    renderCensusPrompt({ createEdge: KNOWS, focalTypes: [PLACE] });
+
+    const row = rowLabelled('Focal node types');
+    expect(row).toHaveTextContent('Place');
+    expect(row).not.toHaveTextContent('Person');
+  });
+
+  it('prints no focal node types for a prompt that does not name them', () => {
+    renderCensusPrompt({ createEdge: KNOWS });
+
+    expect(screen.queryByText('Focal node types')).not.toBeInTheDocument();
   });
 
   it('prints the node type rule of each sort order', () => {

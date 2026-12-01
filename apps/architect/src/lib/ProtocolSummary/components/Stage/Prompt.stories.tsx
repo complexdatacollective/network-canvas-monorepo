@@ -249,7 +249,7 @@ export const OneToManyDyadCensusDirection: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(
-      rowLabelled(canvasElement, 'Direction of each edge'),
-    ).toHaveTextContent('From each selected node to the focal node');
+      rowLabelled(canvasElement, 'Edges created on this prompt'),
+    ).toHaveTextContent('go from the listed nodes to the focal node');
   },
 };

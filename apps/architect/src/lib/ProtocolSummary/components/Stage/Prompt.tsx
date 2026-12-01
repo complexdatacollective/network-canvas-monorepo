@@ -148,23 +148,29 @@ const extraMessages = defineMessages({
     description:
       "Row label in a prompt's table in the printable protocol summary; its value lists how nodes are sorted in the bucket of nodes not yet placed.",
   },
-  focalRole: {
-    id: 'architect.summary.prompt.focalRole',
-    defaultMessage: 'Direction of each edge',
+  focalTypes: {
+    id: 'architect.summary.prompt.focalTypes',
+    defaultMessage: 'Focal node types',
     description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed; its value says whether each created edge points from the focal node to the selected node or the other way.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt names its focal node types; its value is those node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about.",
   },
-  focalRoleSource: {
-    id: 'architect.summary.prompt.focalRoleSource',
-    defaultMessage: 'From the focal node to each selected node',
+  edgesCreated: {
+    id: 'architect.summary.prompt.edgesCreated',
+    defaultMessage: 'Edges created on this prompt',
     description:
-      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the focal node (the node shown above the list) and ends at the node they select.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value completes the sentence that the label begins, for example “go from the focal node to the listed nodes”.",
   },
-  focalRoleTarget: {
-    id: 'architect.summary.prompt.focalRoleTarget',
-    defaultMessage: 'From each selected node to the focal node',
+  edgesFromFocal: {
+    id: 'architect.summary.prompt.edgesFromFocal',
+    defaultMessage: 'go from the focal node to the listed nodes',
     description:
-      "Value of the Direction of each edge row in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol: each edge the participant creates starts at the node they select and ends at the focal node (the node shown above the list).",
+      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list.",
+  },
+  edgesToFocal: {
+    id: 'architect.summary.prompt.edgesToFocal',
+    defaultMessage: 'go from the listed nodes to the focal node',
+    description:
+      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
@@ -397,6 +403,35 @@ const highlightRows = (highlight: unknown, intl: IntlShape): ReactNode[][] =>
 
 type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
 
+/** The focal node types that a One to Many Dyad Census prompt names. */
+const focalTypeRows = (
+  stageType: string | undefined,
+  prompt: Record<string, unknown>,
+  intl: IntlShape,
+): ReactNode[][] =>
+  stageType === 'OneToManyDyadCensus' && Array.isArray(prompt.focalTypes)
+    ? [
+        [
+          intl.formatMessage(extraMessages.focalTypes),
+          <span key="focal-types" className="inline-flex flex-wrap gap-2">
+            {prompt.focalTypes.flatMap((type: unknown) =>
+              typeof type === 'string'
+                ? [
+                    <EntityBadge
+                      key={type}
+                      entity="node"
+                      type={type}
+                      tiny
+                      link
+                    />,
+                  ]
+                : [],
+            )}
+          </span>,
+        ],
+      ]
+    : [];
+
 /** The direction of a One to Many Dyad Census prompt's directed edges. */
 const focalRoleRows = (
   stageType: string | undefined,
@@ -409,11 +444,11 @@ const focalRoleRows = (
   isDirectedEdgeType(codebook, prompt.createEdge)
     ? [
         [
-          intl.formatMessage(extraMessages.focalRole),
+          intl.formatMessage(extraMessages.edgesCreated),
           intl.formatMessage(
             prompt.focalRole === 'target'
-              ? extraMessages.focalRoleTarget
-              : extraMessages.focalRoleSource,
+              ? extraMessages.edgesToFocal
+              : extraMessages.edgesFromFocal,
           ),
         ],
       ]
@@ -504,6 +539,7 @@ const Prompt = ({
     ],
     ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
+    ...focalTypeRows(stageType, prompt, intl),
     ...focalRoleRows(stageType, prompt, codebook, intl),
     ...highlightRows(prompt.highlight, intl),
   ];

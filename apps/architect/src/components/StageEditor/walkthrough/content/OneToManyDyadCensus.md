@@ -60,9 +60,13 @@ Each prompt asks about one kind of relationship. Each prompt cycles through ever
 
 The **Created edge type** controls what is created by nominating an alter. If the edge type only allows some node types at each end, the list shows only the alters that the edge type can connect to the focal node.
 
-When the edge type is directed, **Direction of each edge** sets which way the edges point: from the focal node to each selected alter, or from each selected alter to the focal node.
+When the stage shows more than one node type, **Focal node types** sets which alters take a turn as the focal node. Only the alters of the ticked types take a turn.
 
-When the stage shows more than one node type, each node type has its own sort rules for the focal nodes and for the list. You can also set the order of the node types: all the alters of the first type come before the alters of the next.
+When the edge type is directed, **Edges created on this prompt** sets which way the edges point. They either go from the focal node to the listed alters, or go from the listed alters to the focal node. If only one direction works for the focal node types, Architect chooses it for you.
+
+The summary **Who is asked about whom** lists, for each focal node type, the node types that its alters are asked about. It warns you if a node type on the stage is not part of the prompt. When the edge type is undirected, it also notes when a pair of focal nodes is asked about twice, once from each alter.
+
+**Bucket order** sets the order of the focal nodes, and **Bin order** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
 
 When the stage shows more than one node type, piped text can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types.
 
