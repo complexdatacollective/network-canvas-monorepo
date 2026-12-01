@@ -27,7 +27,7 @@ Under the prompt's settings, the summary **Who is asked about whom** lists, for 
 
 If you change the allowed connections of an edge type so that a focal node type of a prompt could no longer be asked about anyone, Architect does not save the change, and names the stage that it would affect.
 
-When the stage shows more than one node type, **Bucket order** and **Bin order** each contain a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next.
+When the stage shows more than one node type, **Bucket order** and **Bin order** each contain a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next. Rules apply in the order that they are listed, and a rule about an attribute puts nodes of its node type before nodes of every other type, so put the **Node type** rule first.
 
 When the stage shows more than one node type, [piped text](/en/design-protocols/key-concepts/piped-text) can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 

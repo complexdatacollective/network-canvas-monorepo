@@ -78,7 +78,7 @@ Consider customizing the background to orient participants to the activity or to
 
 <AppOnly app="current">
 
-To sort the nodes that have not been placed yet, turn on the prompt's **Sort unplaced nodes** section. The section is closed on a new prompt and open on a prompt that already has sort rules. When the stage shows several node types, the section contains a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To set the order in which the types are listed in the bucket, choose **Node type** in the **Attribute** picker. If you do not set an order, the types follow the order in which the stage lists them.
+To sort the nodes that have not been placed yet, turn on the prompt's **Sort unplaced nodes** section. The section is closed on a new prompt and open on a prompt that already has sort rules. When the stage shows several node types, the section contains a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To set the order in which the types are listed in the bucket, choose **Node type** in the **Attribute** picker. Rules apply in the order that they are listed, and a rule about an attribute puts nodes of its node type before nodes of every other type, so put the **Node type** rule first. If you do not set an order, the types follow the order in which the stage lists them.
 
 </AppOnly>
 
