@@ -1138,23 +1138,7 @@ export const submit = Effect.fn('protocolBuilder.submit')(function* (
         });
       }
       if (write.retire !== undefined) {
-        const documents = yield* headDocuments(session, head);
-        for (const [id, written] of writes) {
-          if (written === undefined) delete documents[id];
-          else documents[id] = written;
-        }
-        const retired = new Set(
-          retirableAssetsInSections(documents, write.retire),
-        );
-        const manifest = documents[ASSETS];
-        if (retired.size > 0 && manifest !== undefined) {
-          writes.set(
-            ASSETS,
-            Object.fromEntries(
-              Object.entries(manifest).filter(([id]) => !retired.has(id)),
-            ),
-          );
-        }
+        yield* withRetired(session, head, write.retire, writes);
       }
       if (write.interfaceText !== undefined) {
         // Taken on the same terms as the manifest: an editor holding the
@@ -1234,7 +1218,8 @@ export const submit = Effect.fn('protocolBuilder.submit')(function* (
  * promoted it with. It and the pointer section are taken on the same terms —
  * this call holds no lock, so an editor holding either blocks it, whoever they
  * are, since their next whole-section submit would take the new pointer or the
- * new manifest entry straight back out.
+ * new manifest entry straight back out. A retirement (`retire`) writes the
+ * manifest too, and is taken on the same terms.
  *
  * The ego codebook is the one creatable singleton: a protocol whose researcher
  * has given the participant no attributes yet has no such section, and adding
@@ -1289,7 +1274,9 @@ export const create = Effect.fn('protocolBuilder.create')(function* (
       }
       const touched = [
         ...(input.kind === 'stage' ? [STAGE_ORDER] : []),
-        ...(input.assetEntries === undefined ? [] : [ASSETS]),
+        ...(input.assetEntries === undefined && input.retire === undefined
+          ? []
+          : [ASSETS]),
         ...(input.interfaceText === undefined ? [] : [SETTINGS]),
       ];
       if (touched.length > 0) {
@@ -1380,6 +1367,9 @@ export const create = Effect.fn('protocolBuilder.create')(function* (
           ...input.assetEntries,
         });
       }
+      if (input.retire !== undefined) {
+        yield* withRetired(session, head, input.retire, writes);
+      }
       if (input.interfaceText !== undefined) {
         const settings = yield* settingsWith(session, input.interfaceText);
         const refused = shapeIssues(SETTINGS, settings);
@@ -1433,6 +1423,36 @@ export const create = Effect.fn('protocolBuilder.create')(function* (
       );
     }),
   );
+});
+
+/**
+ * Deletes from the manifest in `writes` each retired resource that no section
+ * names once `writes` are applied (`retirableAssetsInSections`), so the
+ * deletion lands in the write's own revision.
+ */
+const withRetired: (
+  session: ProtocolBuilderSession,
+  head: HeadState,
+  retire: readonly string[],
+  writes: Map<ProtocolSectionId, SectionDoc | undefined>,
+) => Effect.Effect<void, SqlError.SqlError, Transaction> = Effect.fn(
+  'protocolBuilder.withRetired',
+)(function* (session, head, retire, writes) {
+  const documents = yield* headDocuments(session, head);
+  for (const [id, written] of writes) {
+    if (written === undefined) delete documents[id];
+    else documents[id] = written;
+  }
+  const retired = new Set(retirableAssetsInSections(documents, retire));
+  const manifest = documents[ASSETS];
+  if (retired.size > 0 && manifest !== undefined) {
+    writes.set(
+      ASSETS,
+      Object.fromEntries(
+        Object.entries(manifest).filter(([id]) => !retired.has(id)),
+      ),
+    );
+  }
 });
 
 type RefactorPlan = {

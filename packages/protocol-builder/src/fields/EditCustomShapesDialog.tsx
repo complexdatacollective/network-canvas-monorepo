@@ -104,7 +104,7 @@ type ShapeListContextValue = Readonly<{
   color: NodeColorSequence;
   shapeSvgs: Readonly<Record<string, string>>;
   usage: Readonly<Record<string, CustomShapeUsage>>;
-  onAdded: (shape: CustomNodeShape, imported: boolean) => void;
+  onAdded: (shape: CustomNodeShape) => void;
   onExisting: (shapeId: string) => void;
 }>;
 
@@ -286,8 +286,8 @@ function AddShapeEditor({
       shapes={shapes}
       nodeColor={color}
       disabled={onSave === undefined}
-      onAdd={(shape, imported) => {
-        onAdded(shape, imported);
+      onAdd={(shape) => {
+        onAdded(shape);
         onSave?.({ id: newCustomShapeId(shapes), ...shape });
       }}
       onExisting={(shapeId) => {
@@ -310,8 +310,8 @@ export type EditCustomShapesDialogProps = Readonly<{
   onChange: (shapes: CustomShapes) => void;
   /** Called with the image of each deleted shape that no other shape uses. */
   onImageReleased: (asset: string) => void;
-  /** Called when a shape is added, with whether its image was imported. */
-  onAdded: (shape: CustomNodeShape, imported: boolean) => void;
+  /** Called when a shape is added. */
+  onAdded: (shape: CustomNodeShape) => void;
   /** Called when the image chosen to add already draws one of the shapes. */
   onExisting: (shapeId: string) => void;
   onClose: () => void;

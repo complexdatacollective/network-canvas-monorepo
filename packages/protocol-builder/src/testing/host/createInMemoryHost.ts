@@ -374,6 +374,7 @@ function buildHandlers(
         input.interfaceText,
         input.codebook,
         principal,
+        input.retire,
       );
       if (outcome.status === 'exists') {
         return yield* new SectionExists({ sectionId: outcome.sectionId });

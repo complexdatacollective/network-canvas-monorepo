@@ -487,6 +487,11 @@ export const CreateInputSchema = Schema.Struct({
    */
   promote: Schema.optionalKey(ResourcePromotionRequestSchema),
   /**
+   * For a stage: committed resources its codebook changes stop using
+   * (`ResourceRetirementSchema`).
+   */
+  retire: Schema.optionalKey(ResourceRetirementSchema),
+  /**
    * For a stage: the shared words it brings in, written in the same revision
    * (`StageInterfaceTextSchema`).
    */

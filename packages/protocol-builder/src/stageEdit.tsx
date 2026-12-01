@@ -49,6 +49,7 @@ import { NOTHING_STAGED, type StagedCodebook } from './state/stagedCodebook.ts';
 import {
   readSavedCodebook,
   codebookPayload,
+  retirePayload,
   stageAskHash,
   withStagedCodebook,
   type CodebookSave,
@@ -369,6 +370,7 @@ function CreatingStage({
           ? undefined
           : nonEmpty(interfaceText);
       const changes = codebookPayload(codebook);
+      const retire = retirePayload(codebook);
       const requestId = addKey.forAsk(
         stageAskHash(document, words, codebook?.staged),
       );
@@ -381,6 +383,7 @@ function CreatingStage({
         ...(promotion === undefined ? {} : { promote: promotion }),
         ...(words === undefined ? {} : { interfaceText: words }),
         ...(changes === undefined ? {} : { codebook: changes }),
+        ...(retire === undefined ? {} : { retire }),
       });
       if (created.answered) addKey.settled(requestId);
       if (!created.isSuccess) {

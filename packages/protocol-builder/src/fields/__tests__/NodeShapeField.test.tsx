@@ -73,22 +73,31 @@ function Harness({
   onState: (state: FieldState) => void;
 }>) {
   const [state, setState] = useState(initial);
+  // Closing and reopening the node type editor gives the field a new instance
+  // within the same edit.
+  const [instance, setInstance] = useState(0);
   const update = (next: FieldState) => {
     setState(next);
     onState(next);
   };
   return (
-    <NodeShapeField
-      name="shape"
-      aria-label="Shape"
-      customShapes={state.shapes}
-      usage={customShapeUsage(state.defaultShape, undefined)}
-      value={state.defaultShape}
-      onChange={(defaultShape) => update({ ...state, defaultShape })}
-      onCustomShapesChange={(shapes, selected) =>
-        update({ shapes, defaultShape: selected ?? state.defaultShape })
-      }
-    />
+    <>
+      <button type="button" onClick={() => setInstance((count) => count + 1)}>
+        Reopen the node type
+      </button>
+      <NodeShapeField
+        key={instance}
+        name="shape"
+        aria-label="Shape"
+        customShapes={state.shapes}
+        usage={customShapeUsage(state.defaultShape, undefined)}
+        value={state.defaultShape}
+        onChange={(defaultShape) => update({ ...state, defaultShape })}
+        onCustomShapesChange={(shapes, selected) =>
+          update({ shapes, defaultShape: selected ?? state.defaultShape })
+        }
+      />
+    </>
   );
 }
 
@@ -397,5 +406,39 @@ describe('NodeShapeField', () => {
 
     await waitFor(() => expect(discarded).toEqual([asset]));
     expect(states.at(-1)?.shapes).toBeUndefined();
+  });
+
+  it('discards an image imported earlier in the edit, after the node type was reopened', async () => {
+    const user = userEvent.setup();
+    const { states, discarded } = renderField();
+
+    const addDialog = await openAddDialog(user);
+    await user.upload(
+      within(addDialog).getByLabelText(CHOOSE_FILE),
+      svgFile('home.svg', HOME_SVG),
+    );
+    await within(addDialog).findByLabelText(/Shape name/);
+    await user.click(
+      within(addDialog).getByRole('button', { name: 'Add shape' }),
+    );
+    await waitFor(() => expect(states).toHaveLength(1));
+    const asset = Object.values(states[0]?.shapes ?? {})[0]?.asset;
+
+    await user.click(
+      screen.getByRole('button', { name: 'Reopen the node type' }),
+    );
+    await user.click(screen.getByRole('radio', { name: /circle/i }));
+    const dialog = await openEditDialog(user);
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete shape home' }),
+    );
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Delete this shape?',
+    });
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Delete shape' }),
+    );
+
+    await waitFor(() => expect(discarded).toEqual([asset]));
   });
 });

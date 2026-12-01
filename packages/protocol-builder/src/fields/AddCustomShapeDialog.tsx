@@ -118,11 +118,8 @@ export type AddCustomShapeDialogProps = Readonly<{
   shapes: CustomShapes | undefined;
   nodeColor?: string;
   disabled?: boolean;
-  /**
-   * Called with the new shape. `imported` says that the image was imported
-   * while the dialog was open, so it is not used anywhere else yet.
-   */
-  onAdd: (shape: CustomNodeShape, imported: boolean) => void;
+  /** Called with the new shape. */
+  onAdd: (shape: CustomNodeShape) => void;
   /** Called when the image chosen already draws one of the type's shapes. */
   onExisting: (shapeId: string) => void;
   onClose: () => void;
@@ -254,7 +251,7 @@ export default function AddCustomShapeDialog({
       nameInput.current?.focus();
       return;
     }
-    onAdd({ name: name.trim(), asset: chosen.descriptor.id }, chosen.imported);
+    onAdd({ name: name.trim(), asset: chosen.descriptor.id });
     setChosen(undefined);
     setNameIssue(undefined);
   };

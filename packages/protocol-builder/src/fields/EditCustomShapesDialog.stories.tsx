@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import type {
   CustomShapes,
@@ -154,7 +154,12 @@ export const DeletingAShape: Story = {
       confirm.getByRole('button', { name: 'Delete shape' }),
     );
 
-    await expect(dialog.queryByText('Cabin')).toBeNull();
+    await waitFor(() =>
+      expect(
+        dialog.queryByRole('button', { name: 'Delete shape Cabin' }),
+      ).toBeNull(),
+    );
+    await expect(dialog.queryByDisplayValue('Cabin')).toBeNull();
     await expect(args.onImageReleased).not.toHaveBeenCalled();
   },
 };

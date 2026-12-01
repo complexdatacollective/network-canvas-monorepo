@@ -2702,6 +2702,49 @@ describe('codebook sections saved with a stage', () => {
     expect(undoDepth(store)).toBe(1);
   });
 
+  it('deletes a retired resource with a created stage, as one undoable step', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+    const before = stageIds(store);
+    const template = await client.call('GetSection', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    const { id: _id, ...withoutId } = Redacted.value(template.document);
+
+    await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'stage',
+      document: Redacted.make(withoutId),
+      position: 0,
+      codebook: [{ sectionId: NEW_TYPE, document: Redacted.make(INVENTED) }],
+      retire: [id, 'geo_data'],
+    });
+
+    const manifest = getAssetManifest(store.getState());
+    expect(manifest[id]).toBeUndefined();
+    expect(manifest.geo_data).toBeDefined();
+    expect(stageIds(store)).toHaveLength(before.length + 1);
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(stageIds(store)).toEqual(before);
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
   it('writes nothing when a codebook section is malformed', async () => {
     const { store, client } = openProtocol();
     const held = await client.call('AcquireLock', {

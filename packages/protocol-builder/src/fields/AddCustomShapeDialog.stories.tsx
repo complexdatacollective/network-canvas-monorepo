@@ -84,10 +84,10 @@ export const NamingTheShape: Story = {
     await userEvent.type(name, 'Place of study');
     await userEvent.click(dialog.getByRole('button', { name: 'Add shape' }));
 
-    await expect(args.onAdd).toHaveBeenCalledWith(
-      { name: 'Place of study', asset: 'school-image' },
-      false,
-    );
+    await expect(args.onAdd).toHaveBeenCalledWith({
+      name: 'Place of study',
+      asset: 'school-image',
+    });
   },
 };
 

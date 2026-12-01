@@ -517,6 +517,7 @@ export const ProtocolBuilderHandlers: Layer.Layer<
         document,
         position,
         promote,
+        retire,
         interfaceText,
         codebook,
       }) {
@@ -559,6 +560,7 @@ export const ProtocolBuilderHandlers: Layer.Layer<
                 ...(position === undefined ? {} : { position }),
                 ...(interfaceText === undefined ? {} : { interfaceText }),
                 ...(codebook === undefined ? {} : { codebook }),
+                ...(retire === undefined ? {} : { retire }),
                 ...(planned === undefined || promote === undefined
                   ? {}
                   : {

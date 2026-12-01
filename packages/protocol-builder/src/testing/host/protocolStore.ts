@@ -330,7 +330,8 @@ export class InMemoryProtocolStore {
    * The entries are the create's promotion, and the manifest is taken on the
    * same terms as the pointer section: a create holds no lock, so an editor
    * holding the manifest blocks it, whoever they are. The shared words a stage
-   * brings in are written into the settings on those terms too.
+   * brings in are written into the settings on those terms too, and so is the
+   * deletion of each retired resource that nothing names after the write.
    */
   create(
     kind: CreatableSectionKind,
@@ -340,6 +341,7 @@ export class InMemoryProtocolStore {
     interfaceText?: readonly InterfaceTextUpdate[],
     codebook?: readonly StageCodebookSection[],
     principal?: HostPrincipal,
+    retire?: readonly string[],
   ): CreateOutcome {
     // The stage order is the created stage's pointer section, and this write
     // registers it there. An editor holding the order has a whole-section
@@ -350,7 +352,7 @@ export class InMemoryProtocolStore {
     // there is none it could be writing through.
     const touched = [
       ...(kind === 'stage' ? [STAGE_ORDER] : []),
-      ...(assetEntries === undefined ? [] : [ASSETS]),
+      ...(assetEntries === undefined && retire === undefined ? [] : [ASSETS]),
       ...(interfaceText === undefined ? [] : [SETTINGS]),
     ];
     if (touched.length > 0) {
@@ -394,12 +396,20 @@ export class InMemoryProtocolStore {
       }
       codebookWrites = planned.writes;
     }
+    const order =
+      kind === 'stage' && id !== undefined
+        ? this.#orderWithStage(id, position)
+        : undefined;
+    const writes: SectionWrite[] = [[target, created], ...codebookWrites];
+    if (order !== undefined) writes.push([STAGE_ORDER, order]);
+    if (assetEntries !== undefined) {
+      writes.push([ASSETS, { ...this.read(ASSETS).document, ...assetEntries }]);
+    }
+    const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
     const revision = this.#write(target, created, sequence);
-    if (kind === 'stage' && id !== undefined) {
-      this.#registerStagePointer(id, position, sequence);
-    }
-    if (assetEntries !== undefined) this.#mergeAssets(assetEntries, sequence);
+    if (order !== undefined) this.#write(STAGE_ORDER, order, sequence);
+    if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
     if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
     for (const [codebookId, codebookDocument] of codebookWrites) {
       this.#write(codebookId, codebookDocument, sequence);
@@ -744,16 +754,12 @@ export class InMemoryProtocolStore {
     return blocked;
   }
 
-  #registerStagePointer(
-    stageId: string,
-    position: number | undefined,
-    sequence: bigint,
-  ): void {
+  #orderWithStage(stageId: string, position: number | undefined): SectionDoc {
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order);
     const at = position === undefined ? stages.length : position;
     stages.splice(at, 0, stageId);
-    this.#write(STAGE_ORDER, { ...order, stages }, sequence);
+    return { ...order, stages };
   }
 
   #write(
@@ -785,17 +791,6 @@ export class InMemoryProtocolStore {
       ...settings,
       interfaceText: interfaceTextWithUpdates(settings.interfaceText, updates),
     };
-  }
-
-  #mergeAssets(
-    entries: Readonly<Record<string, unknown>>,
-    sequence: bigint,
-  ): void {
-    this.#write(
-      ASSETS,
-      { ...this.read(ASSETS).document, ...entries },
-      sequence,
-    );
   }
 
   #remove(id: ProtocolSectionId, sequence: bigint): Revision {

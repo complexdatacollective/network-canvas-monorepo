@@ -16,7 +16,7 @@ import {
   type CustomShapeUsage,
   newCustomShapeId,
 } from '../codebook/customShapes.ts';
-import { useResourceClient } from '../resources/client.tsx';
+import { useResourceClient, useStagedResources } from '../resources/client.tsx';
 import AddCustomShapeDialog from './AddCustomShapeDialog.tsx';
 import EditCustomShapesDialog from './EditCustomShapesDialog.tsx';
 import ShapePickerField, {
@@ -85,14 +85,13 @@ export default function NodeShapeField({
 }: NodeShapeFieldProps) {
   const intl = useAppIntl();
   const resources = useResourceClient();
+  const { staged } = useStagedResources();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const picker = useRef<HTMLDivElement>(null);
   const addTile = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  /** Images imported in this edit, which a deleted shape gives up. */
-  const imported = useRef(new Set<string>());
 
   const shapes = customShapes ?? {};
   const locked = disabled || readOnly;
@@ -100,12 +99,10 @@ export default function NodeShapeField({
 
   const nameOf = (shapeId: string) => shapes[shapeId]?.name.trim() ?? '';
 
-  const trackImport = (asset: string, wasImported: boolean) => {
-    if (wasImported) imported.current.add(asset);
-  };
-
   const releaseImage = (asset: string) => {
-    if (!imported.current.delete(asset)) return;
+    // The edit, not this field, knows what it staged: a shape imported
+    // before the node type editor was last closed is still in it.
+    if (!staged.some((descriptor) => descriptor.id === asset)) return;
     void resources.discardStaged(asset);
   };
 
@@ -128,8 +125,7 @@ export default function NodeShapeField({
     setAnnouncement(announcements.alreadyListed(nameOf(shapeId)));
   };
 
-  const handleAddedToList = (shape: CustomNodeShape, wasImported: boolean) => {
-    trackImport(shape.asset, wasImported);
+  const handleAddedToList = (shape: CustomNodeShape) => {
     setAnnouncement(announcements.addedToList(shape.name));
   };
 
@@ -190,9 +186,8 @@ export default function NodeShapeField({
         shapes={shapes}
         {...(nodeColor === undefined ? {} : { nodeColor })}
         disabled={locked}
-        onAdd={(shape, wasImported) => {
+        onAdd={(shape) => {
           setAdding(false);
-          trackImport(shape.asset, wasImported);
           const shapeId = newCustomShapeId(shapes);
           onCustomShapesChange(
             { ...shapes, [shapeId]: shape },
@@ -219,7 +214,7 @@ export default function NodeShapeField({
         finalFocus={() => editButton.current ?? addTile.current}
       />
 
-      <span className="sr-only" aria-live="polite" aria-atomic="true">
+      <span className="sr-only" aria-live="polite" aria-atomic="true" lang="en">
         {announcement}
       </span>
     </div>

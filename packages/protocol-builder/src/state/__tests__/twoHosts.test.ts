@@ -19,6 +19,7 @@ import {
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../../testing/host/websocketHost.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import { testTypeId } from '../../testing/testId.ts';
 import { attempt } from '../attempt.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';
@@ -500,6 +501,49 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
     expect(entries).toHaveProperty('geo_data');
     expect(entries).not.toHaveProperty('no-such-resource');
     expect(manifest.revision.sequence).toBe(written.revision.sequence);
+  });
+
+  it('deletes a retired resource that nothing uses with a created stage, in its revision', async () => {
+    const served = await open();
+    const { host, adapter } = served;
+    const resourceId = await commitImage(served);
+    const template = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: INFORMATION,
+    });
+    const { id: _id, ...withoutId } = Redacted.value(template.document);
+
+    const created = await adapter.rpcCall('Create', {
+      protocolId: host.protocolId,
+      requestId: nextRequestId(),
+      kind: 'stage',
+      document: Redacted.make(withoutId),
+      codebook: [
+        {
+          sectionId: sectionId({
+            kind: 'codebookNode',
+            typeId: testTypeId('invented'),
+          }),
+          document: Redacted.make({
+            name: 'Invented',
+            color: 'node-color-seq-2',
+            icon: 'add-a-person',
+            shape: { default: 'circle' },
+            variables: {},
+          }),
+        },
+      ],
+      retire: [resourceId, 'geo_data'],
+    });
+
+    const manifest = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: ASSETS,
+    });
+    const entries = Redacted.value(manifest.document);
+    expect(entries).not.toHaveProperty(resourceId);
+    expect(entries).toHaveProperty('geo_data');
+    expect(manifest.revision.sequence).toBe(created.revision.sequence);
   });
 
   it('retires nothing while another editor holds the asset manifest', async () => {
