@@ -1125,27 +1125,32 @@ const LANGUAGE_BUTTON = 'Interview language';
 // a dozen frames. Returns the furthest the exit button was moved from its
 // place, which should be nowhere: the language button comes after it. A bar
 // measured in the wrong place while the stages change would send every
-// control flying back. Also returns whether the progress bar glided to make
-// room.
+// control flying back. Also returns the furthest Back moved, which should be
+// nowhere too: the space between the options and Back and Next takes up the
+// button's room.
 const followLanguageArrival = async (nav: HTMLElement) => {
   let exitMoved = 0;
-  const progressOffsets: number[] = [];
+  let backMoved = 0;
+  let backStart: DOMRect | undefined;
   let framesWithButton = 0;
   for (let frame = 0; frame < 240 && framesWithButton < 12; frame++) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const exit = transformOf(barSlot(nav, 'Exit interview'));
     exitMoved = Math.max(exitMoved, Math.hypot(exit.e, exit.f));
-    const progress = transformOf(barSlot(nav, 'Progress indicator'));
-    progressOffsets.push(Math.hypot(progress.e, progress.f));
+    const back = within(nav)
+      .getByRole('button', { name: 'Previous Step' })
+      .getBoundingClientRect();
+    backStart ??= back;
+    backMoved = Math.max(
+      backMoved,
+      Math.hypot(back.x - backStart.x, back.y - backStart.y),
+    );
     if (barSlot(nav, LANGUAGE_BUTTON)) framesWithButton++;
   }
-  const distance = Math.max(...progressOffsets);
   return {
     sawButton: framesWithButton > 0,
     exitMoved,
-    progressGlided: progressOffsets.some(
-      (offset) => offset > 0.5 && offset < distance - 0.5,
-    ),
+    backMoved,
   };
 };
 
@@ -1174,14 +1179,13 @@ const languageButtonStory = (
     await settled(nav, true);
     await expect(barSlot(nav, LANGUAGE_BUTTON)).toBeUndefined();
 
-    // On the next screen the language button grows in after Text size, the
-    // progress bar glides to give it room, and the buttons before it stay
-    // where they are.
+    // On the next screen the language button grows in after Text size, and
+    // neither the buttons before it nor Back and Next move.
     await userEvent.click(canvas.getByRole('button', { name: 'Next Step' }));
     const arrival = await followLanguageArrival(nav);
     await expect(arrival.sawButton).toBe(true);
     await expect(arrival.exitMoved).toBeLessThan(0.5);
-    await expect(arrival.progressGlided).toBe(true);
+    await expect(arrival.backMoved).toBeLessThan(0.5);
 
     // Back on the Language Chooser stage it shrinks away again.
     await userEvent.click(
