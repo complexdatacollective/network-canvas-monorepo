@@ -17,6 +17,7 @@ import { useNodeShapeSvgs } from '../../codebook/useNodeShapeSvgs.ts';
 import {
   sortAttributeOptions,
   sortRuleKey,
+  sortRuleMessages,
   sortRulesIssue,
   type SortSubjectChoice,
   unusableSortAttributeOptions,
@@ -165,6 +166,15 @@ export default function SortRulesSection({
     [committed, intl, live, offered, subjects, typed],
   );
   const options = useMemo(() => [...offered, ...unusable], [offered, unusable]);
+  const offersNodeTypeRule = offered.some(
+    ({ key }) => key === NODE_TYPE_SORT_KEY,
+  );
+  const hints = [
+    hint,
+    offersNodeTypeRule
+      ? intl.formatMessage(sortRuleMessages.nodeTypeRuleHint)
+      : undefined,
+  ].filter((text) => text !== undefined);
   const validation = useMemo(
     () => ({
       custom: messageRuleValidation([
@@ -195,7 +205,7 @@ export default function SortRulesSection({
       <Field<typeof SortRulesField>
         name={name}
         label={label}
-        hint={hint}
+        hint={hints.length === 0 ? undefined : hints.join(' ')}
         component={SortRulesField}
         addButtonLabel={addButtonLabel}
         emptyStateMessage={emptyStateMessage}

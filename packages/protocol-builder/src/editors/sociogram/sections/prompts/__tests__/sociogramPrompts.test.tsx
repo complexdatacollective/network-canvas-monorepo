@@ -1070,6 +1070,21 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
   const openWithSortOrder = () => sociogramHolding(SORTED_PROMPT);
 
+  it('does not mention Node type rules on a stage with one node type', async () => {
+    const harness = renderStageEditor(openEditor());
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    await prompt.findByRole('button', { name: 'Add new sort rule' });
+    expect(
+      prompt.queryByText(
+        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   it('saves a rule the researcher added to a prompt that had none', async () => {
     const harness = renderStageEditor(openEditor());
 
@@ -1495,6 +1510,20 @@ describe('a sociogram that shows several node types', () => {
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SORTED_PROMPT);
+  });
+
+  it('explains that a Node type rule only decides the order of the types when it comes first', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    expect(
+      await prompt.findByText(
+        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('saves a rule added for one type as a rule about that type', async () => {

@@ -49,6 +49,13 @@ export const sortRuleMessages = defineMessages({
     description:
       'Visible text and accessible name of the reorderable list in a sort rule that puts the node types of a stage in order. Nodes of the first type in the list come first.',
   },
+  nodeTypeRuleHint: {
+    id: 'protocolBuilder.sortOrder.nodeTypeRuleHint',
+    defaultMessage:
+      'Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.',
+    description:
+      'Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the Attribute picker that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol.',
+  },
   reorderValue: {
     id: 'protocolBuilder.sortOrder.reorderValue',
     defaultMessage: 'Reorder “{value}” ({position} of {count})',
