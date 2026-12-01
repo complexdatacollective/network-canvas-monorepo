@@ -636,5 +636,53 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         await expect.poll(() => census.getTargetLabels()).toContain('Park');
       },
     },
+
+    {
+      id: 'focal-types-remove-after-consideration',
+      covers: ['prompts[].focalTypes', 'behaviours.removeAfterConsideration'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth, 'Person');
+        const { nt: place, nameVarId: placeNameVarId } = addPersonType(
+          synth,
+          'Place',
+        );
+        const linked = synth.addEdgeType({ name: 'Linked' });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [place.id, person.id] },
+          behaviours: { removeAfterConsideration: true },
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-park', {
+          [placeNameVarId]: 'Park',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-bob', {
+          [nameVarId]: 'Bob',
+        });
+        stage.addPrompt({
+          text: 'Which of these is this person linked to?',
+          createEdge: linked.id,
+          focalTypes: [person.id],
+        });
+        return synth;
+      },
+      run: async ({ page, interview }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        // The place comes before the people but never takes a turn, so it is
+        // never removed as considered.
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+        await expect
+          .poll(() => census.getTargetLabels())
+          .toEqual(['Park', 'Bob']);
+
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Bob');
+        // Alice took a turn before Bob, so she has been considered with him.
+        await expect.poll(() => census.getTargetLabels()).toEqual(['Park']);
+      },
+    },
   ],
 };

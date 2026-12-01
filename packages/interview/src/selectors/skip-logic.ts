@@ -155,6 +155,12 @@ const oneToManySettings = (
     prompt.focalRole === 'target' && { focalRole: 'target' as const }),
 });
 
+// The removeAfterConsideration setting of a stage of any shape.
+const removesAfterConsideration = (stage: RoutableStage): boolean =>
+  stage.behaviours !== undefined &&
+  'removeAfterConsideration' in stage.behaviours &&
+  stage.behaviours.removeAfterConsideration === true;
+
 // Whether any prompt of a census can ask about a pair of `nodes`: its edge
 // type's endpoint rules may allow no pair of the types the network holds. A
 // One-to-Many prompt also needs a node of one of its focal types with
@@ -174,6 +180,7 @@ const censusHasAStep = (
           codebook,
           { createEdge, ...oneToManySettings(prompt) },
           nodes,
+          removesAfterConsideration(stage),
         ).length > 0
       : getCensusSteps(codebook, { createEdge }, nodes).length > 0;
   });

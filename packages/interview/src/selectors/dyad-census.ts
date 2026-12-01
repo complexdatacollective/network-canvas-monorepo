@@ -87,16 +87,51 @@ export const getListedNodes = (
 };
 
 /**
- * The nodes of `nodes` that take a turn as the focal node of `prompt`: those
- * of its focal types that have somebody among `nodes` to be asked about.
+ * Whether `prompt` stops listing a node once it has been considered, given the
+ * stage's removeAfterConsideration setting. Only an undirected prompt does: a
+ * directed prompt asks each direction of a pair on its own turn.
+ */
+export const removesConsideredNodes = (
+  codebook: EdgeRulesCodebook,
+  prompt: OneToManyPrompt,
+  removeAfterConsideration: boolean,
+): boolean =>
+  removeAfterConsideration && !isDirectedEdgeType(codebook, prompt.createEdge);
+
+/**
+ * The nodes of `nodes` that take a turn as the focal node of `prompt`, in the
+ * order of `nodes`: those of its focal types that have somebody among `nodes`
+ * to be asked about.
+ *
+ * When the prompt removes considered nodes, a node that took a turn earlier
+ * has already been considered with each node listed beside it, so it is not
+ * asked about again. A focal node whose only partners took a turn before it
+ * gets no turn. Nodes that never take a turn are never considered. Whether
+ * the result is empty does not depend on the order of `nodes`, because the
+ * first focal node that has a partner has lost none of its partners.
  */
 export const getOneToManyFocalNodes = (
   codebook: EdgeRulesCodebook,
   prompt: OneToManyPrompt,
   nodes: readonly NcNode[],
-): NcNode[] =>
-  nodes.filter(
-    (focal) =>
-      isFocalNodeType(prompt, focal.type) &&
-      getListedNodes(codebook, prompt, focal, nodes).length > 0,
+  removeAfterConsideration = false,
+): NcNode[] => {
+  const removes = removesConsideredNodes(
+    codebook,
+    prompt,
+    removeAfterConsideration,
   );
+  const turns: NcNode[] = [];
+  const turnIds = new Set<string>();
+  for (const focal of nodes) {
+    if (!isFocalNodeType(prompt, focal.type)) continue;
+    const candidates = removes
+      ? nodes.filter((node) => !turnIds.has(node[entityPrimaryKeyProperty]))
+      : nodes;
+    if (getListedNodes(codebook, prompt, focal, candidates).length > 0) {
+      turns.push(focal);
+      turnIds.add(focal[entityPrimaryKeyProperty]);
+    }
+  }
+  return turns;
+};

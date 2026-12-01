@@ -32,7 +32,7 @@ import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getListedNodes,
   getOneToManyFocalNodes,
-  isFocalNodeType,
+  removesConsideredNodes,
 } from '../../selectors/dyad-census';
 import {
   getNetworkEdges,
@@ -45,10 +45,6 @@ import type { StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
-
-const countFocalNodes = (
-  ...args: Parameters<typeof getOneToManyFocalNodes>
-): number => getOneToManyFocalNodes(...args).length;
 
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
@@ -90,6 +86,16 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const codebook = useSelector(getCodebook);
   // A prompt is shown only when one of its focal nodes has somebody to be
   // asked about.
+  const countFocalNodes = useCallback(
+    (
+      ...[census, censusPrompt, censusNodes]: Parameters<
+        typeof getOneToManyFocalNodes
+      >
+    ) =>
+      getOneToManyFocalNodes(census, censusPrompt, censusNodes, removeSetting)
+        .length,
+    [removeSetting],
+  );
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     prompts,
     nodes,
@@ -103,9 +109,11 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // would be.
   const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
   const listNameId = useId();
-  // A directed prompt asks each direction on its own turn, so a node that has
-  // been focal is still listed for the others.
-  const removeAfterConsideration = removeSetting && !directed;
+  const removeAfterConsideration = removesConsideredNodes(
+    codebook,
+    prompt,
+    removeSetting,
+  );
 
   // The nodes the rules allow the focal node to connect to, in the prompt's
   // direction.
@@ -127,23 +135,13 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
   // Each node of the prompt's focal types takes a turn as focal unless it has
   // nobody to be asked about: none the rules allow, or, with
-  // removeAfterConsideration, only people who were focal before it and so
+  // removeAfterConsideration, only people who took a turn before it and so
   // have been considered with it already.
   const focalPeople = useMemo(
     () =>
-      bucketOrder?.filter(
-        (focal, index) =>
-          isFocalNodeType(prompt, focal.type) &&
-          partnersOf(
-            focal,
-            removeAfterConsideration
-              ? nodes.filter(
-                  (node) => !bucketOrder.slice(0, index).includes(node),
-                )
-              : nodes,
-          ).length > 0,
-      ),
-    [bucketOrder, nodes, partnersOf, prompt, removeAfterConsideration],
+      bucketOrder &&
+      getOneToManyFocalNodes(codebook, prompt, bucketOrder, removeSetting),
+    [bucketOrder, codebook, prompt, removeSetting],
   );
 
   // The index of the last step.
@@ -268,19 +266,19 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     [dispatch, edgeBetween, stageStep],
   );
 
+  // The people who took a turn before the focal node have been considered
+  // with it already.
   const filteredTargets = useMemo(() => {
-    if (!removeAfterConsideration || !bucketOrder || !source) {
-      return sortedTargets;
-    }
+    if (!removeAfterConsideration || !focalPeople) return sortedTargets;
     const considered = new Set(
-      bucketOrder
-        .slice(0, bucketOrder.indexOf(source))
+      focalPeople
+        .slice(0, currentStep)
         .map((node) => node[entityPrimaryKeyProperty]),
     );
     return sortedTargets.filter(
       (node) => !considered.has(node[entityPrimaryKeyProperty]),
     );
-  }, [sortedTargets, bucketOrder, removeAfterConsideration, source]);
+  }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
 
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => {

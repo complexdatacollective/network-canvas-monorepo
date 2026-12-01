@@ -533,3 +533,64 @@ describe('OneToManyDyadCensus with focal node types', () => {
     expect(screen.getByText('Question 2')).toBeTruthy();
   });
 });
+
+describe('OneToManyDyadCensus with focal node types and removeAfterConsideration', () => {
+  const park = venue('v2', 'Park');
+  const undirectedWith = (
+    endpointRules: { sourceType: string; targetType: string }[],
+  ): ProtocolPayload['codebook'] => ({
+    ...codebookWith(),
+    edge: {
+      [EDGE_TYPE]: {
+        name: 'Visits',
+        color: 'edge-color-seq-1',
+        variables: {},
+        endpointRules,
+      },
+    },
+  });
+
+  it('still lists a node that comes earlier but never takes a turn', async () => {
+    const { listed, focal, forwards } = renderInterface({
+      stage: stageWith({
+        types: [VENUE, PERSON],
+        removeAfterConsideration: true,
+        prompt: { focalTypes: [PERSON] },
+      }),
+      codebook: undirectedWith([
+        { sourceType: PERSON, targetType: VENUE },
+        { sourceType: PERSON, targetType: PERSON },
+      ]),
+      nodes: [alice, cafe, bob],
+    });
+    // The venue comes first but is not focal, so nobody has been asked
+    // about it yet.
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe', 'Bob']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    // Alice has been considered with Bob on her own turn.
+    expect(listed()).toEqual(['Cafe']);
+    expect(await forwards()).toEqual([true]);
+  });
+
+  it('gives a turn to each focal node whose partners all come earlier but never take a turn', async () => {
+    const { listed, focal, forwards } = renderInterface({
+      stage: stageWith({
+        types: [PERSON, VENUE],
+        removeAfterConsideration: true,
+        prompt: { focalTypes: [VENUE] },
+      }),
+      codebook: undirectedWith([{ sourceType: PERSON, targetType: VENUE }]),
+      nodes: [alice, cafe, bob, park],
+    });
+    await waitFor(() => expect(focal()).toBe('Cafe'));
+    expect(listed()).toEqual(['Alice', 'Bob']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Park'));
+    expect(listed()).toEqual(['Alice', 'Bob']);
+    expect(await forwards()).toEqual([true]);
+  });
+});
