@@ -5,7 +5,10 @@ import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { nodeTypeCapabilityOf } from '@codaco/protocol-validation';
-import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
+import {
+  edgeTypeAllowsAnyPair,
+  getListedNodeTypes,
+} from '@codaco/protocol-validation/edge-type-rules';
 
 import {
   type EntitySubject,
@@ -25,6 +28,7 @@ import type { SectionKey } from '../sectionKeys.ts';
 import {
   presetsDescribeNodeType,
   promptsDescribeNodeType,
+  promptsNameFocalType,
   promptsNeedingNodeType,
 } from './subjectReset.ts';
 import {
@@ -136,6 +140,13 @@ const messages = defineMessages({
     description:
       'Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
   },
+  nodeRemoveFocalDescription: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveFocalDescription',
+    defaultMessage:
+      'Prompts on this stage use this node type as a focal node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+    description:
+      'Body of the confirmation raised when a researcher removes one of several kinds of network member that a One-to-Many Dyad Census stage shows. Prompts are the questions that the stage asks the participant. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about. To highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
+  },
   nodeRemovePresetsDescription: {
     id: 'protocolBuilder.subjectSection.nodeRemovePresetsDescription',
     defaultMessage:
@@ -187,6 +198,13 @@ const messages = defineMessages({
       '{count, plural, one {Prompt {prompts} creates} other {Prompts {prompts} create}} edges that cannot join the node types this stage would still show. Choose another edge type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
     description:
       'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram, or by answering the question of a Dyad Census, Tie Strength Census or One-to-Many Dyad Census. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
+  },
+  nodeRemoveBlockedFocal: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveBlockedFocal',
+    defaultMessage:
+      '{count, plural, one {Prompt {prompts} would have} other {Prompts {prompts} would have}} no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
+    description:
+      'Shown to the researcher in the stage editor of a One-to-Many Dyad Census when they try to remove a kind of network member from the stage, and some prompts depend on that kind. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about; each one needs another kind on the stage that its edge type (a kind of relationship) can connect it to. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
   },
   edgeTitle: {
     id: 'protocolBuilder.subjectSection.edgeTitle',
@@ -414,11 +432,13 @@ export default function SubjectSection({
     (typeId: string) => {
       const answerAt = (key: string) =>
         stageAnswerAt(storeApi.getState(), committedFields, key);
-      const description = promptsDescribeNodeType(answerAt('prompts'), typeId)
-        ? messages.nodeRemoveDescription
-        : presetsDescribeNodeType(answerAt('presets'), typeId)
-          ? messages.nodeRemovePresetsDescription
-          : undefined;
+      const description = promptsNameFocalType(answerAt('prompts'), typeId)
+        ? messages.nodeRemoveFocalDescription
+        : promptsDescribeNodeType(answerAt('prompts'), typeId)
+          ? messages.nodeRemoveDescription
+          : presetsDescribeNodeType(answerAt('presets'), typeId)
+            ? messages.nodeRemovePresetsDescription
+            : undefined;
       return description === undefined
         ? undefined
         : {
@@ -455,10 +475,21 @@ export default function SubjectSection({
         remaining,
         (edgeType, types) =>
           edgeTypeAllowsAnyPair(protocolContext.codebook, edgeType, types),
+        identity.type === 'OneToManyDyadCensus'
+          ? (edgeType, focalType, focalRole, types) =>
+              getListedNodeTypes(
+                protocolContext.codebook,
+                edgeType,
+                focalType,
+                types,
+                focalRole,
+              ).length > 0
+          : undefined,
       );
       const reasons = [
         [messages.nodeRemoveBlockedHighlight, needing.highlight],
         [messages.nodeRemoveBlockedConnect, needing.connect],
+        [messages.nodeRemoveBlockedFocal, needing.focal],
       ] as const;
       const sentences = reasons.flatMap(([message, positions]) =>
         positions.length === 0
@@ -479,7 +510,7 @@ export default function SubjectSection({
             description: sentences.join(' '),
           };
     },
-    [committedFields, intl, protocolContext, storeApi],
+    [committedFields, identity.type, intl, protocolContext, storeApi],
   );
   const fieldHint = !multiple
     ? words.fieldHint

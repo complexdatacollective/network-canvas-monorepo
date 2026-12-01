@@ -1518,6 +1518,162 @@ describe('the node types a Sociogram shows', () => {
   });
 });
 
+describe('the focal node types of a One-to-Many Dyad Census', () => {
+  const census = (
+    types: readonly string[],
+    prompts: readonly Record<string, unknown>[],
+  ) => ({
+    stage: {
+      id: testId('several-types-census'),
+      type: 'OneToManyDyadCensus' as const,
+      fields: {
+        label: en('Census'),
+        subject: { entity: 'node', types },
+        behaviours: { removeAfterConsideration: false },
+        prompts,
+      },
+    },
+    sections: nodeSubjectAndPrompts,
+  });
+  const knowsPrompt = (fields: Record<string, unknown> = {}) => ({
+    id: testId('census-prompt'),
+    text: en('Who knows whom?'),
+    createEdge: KNOWS,
+    ...fields,
+  });
+  const savedPrompts = async (harness: Harness) =>
+    ((await harness.submit())?.stageDocument ?? {}).prompts;
+  const addPlace = (harness: Harness) =>
+    harness.receiveCodebookUpdate({
+      node: {
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-3',
+          shape: { default: 'square' },
+          variables: {},
+        },
+      },
+    });
+
+  it('keeps the focal nodes of a prompt that names no focal types when a type is added', async () => {
+    const harness = renderStageEditor(census([PERSON], [knowsPrompt()]));
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).toBeChecked(),
+    );
+
+    expect(await savedPrompts(harness)).toEqual([
+      knowsPrompt({ focalTypes: [PERSON] }),
+    ]);
+  });
+
+  it('asks first, then takes a removed type out of the focal node types', async () => {
+    const harness = renderStageEditor(
+      census(
+        [PERSON, FAMILY_MEMBER, PLACE],
+        [knowsPrompt({ focalTypes: [PERSON, PLACE] })],
+      ),
+    );
+    addPlace(harness);
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'place' }),
+    );
+    expect(
+      await screen.findByText(
+        'Prompts on this stage use this node type as a focal node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Remove the node type' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'place' })).not.toBeChecked(),
+    );
+
+    expect(await savedPrompts(harness)).toEqual([
+      knowsPrompt({ focalTypes: [PERSON] }),
+    ]);
+  });
+
+  it('removes the focal node types when the stage is left showing one type', async () => {
+    const harness = renderStageEditor(
+      census([PERSON, FAMILY_MEMBER], [knowsPrompt({ focalTypes: [PERSON] })]),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+
+    expect(await savedPrompts(harness)).toEqual([knowsPrompt()]);
+  });
+
+  it('refuses to remove the only focal node type of a prompt', async () => {
+    const prompts = [knowsPrompt({ focalTypes: [FAMILY_MEMBER] })];
+    const harness = renderStageEditor(census([PERSON, FAMILY_MEMBER], prompts));
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    expect(
+      await screen.findByText(
+        'Prompt 1 would have no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in that prompt, or delete it, first.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      screen.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+    expect(await savedPrompts(harness)).toEqual(prompts);
+  });
+
+  it('refuses to remove the only type that a focal node type can be connected to', async () => {
+    const prompts = [knowsPrompt({ focalTypes: [PERSON] })];
+    const harness = renderStageEditor(
+      census([PERSON, FAMILY_MEMBER, PLACE], prompts),
+    );
+    addPlace(harness);
+    // A person may know a place, and family members know each other, so
+    // the edge type still joins the types left.
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          endpointRules: [
+            { sourceType: PERSON, targetType: PLACE },
+            { sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER },
+          ],
+        },
+      },
+    });
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'place' }),
+    );
+    expect(
+      await screen.findByText(
+        'Prompt 1 would have no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in that prompt, or delete it, first.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByRole('checkbox', { name: 'place' })).toBeChecked();
+    expect(await savedPrompts(harness)).toEqual(prompts);
+  });
+});
+
 describe('the node types a Narrative shows', () => {
   const FLAGGED = fixtureVariableId(
     { entity: 'node', typeName: 'person' },
