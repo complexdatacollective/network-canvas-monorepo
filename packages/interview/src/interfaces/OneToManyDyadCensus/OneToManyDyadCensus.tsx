@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { SortRule } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -319,18 +318,13 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     ids: { focal: focalId },
   });
 
-  // The focal person is joined to the card that contains the list: beside its
-  // start edge while the stage is wider than it is tall, and above it
-  // otherwise (see JoinedHeader).
+  // The focal person is joined to the top edge of the card that contains the
+  // list, whatever the shape of the stage, as on the original census: the
+  // prompt, then the focal person, then the list (see JoinedHeader). Unlike
+  // the per-alter forms, the census never puts them beside the card.
   const stageRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
-  const {
-    measured,
-    landscape: beside,
-    rtl,
-    width,
-    height,
-  } = useJoinedFrame(stageRef, pinRef);
+  const { measured, rtl, width, height } = useJoinedFrame(stageRef, pinRef);
   const { skip, reduced } = useJoinedMotionMode();
 
   const listed = useMemo(
@@ -345,7 +339,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const change = {
     ...changeStyle({
       direction: changeDirection,
-      beside,
+      beside: false,
       rtl,
       reduced,
     }),
@@ -377,20 +371,12 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           <Prompts />
         </DynamicValueEntity>
       )}
+      {/* The gap is the one that the join is drawn for (see JoinedHeader). */}
       <div
         ref={stageRef}
-        className={cx(
-          'flex min-h-0 w-full flex-1',
-          // The gaps are those the join is drawn for (see JoinedHeader).
-          beside ? 'flex-row gap-x-3' : 'flex-col items-center gap-2',
-        )}
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-2"
       >
-        <div
-          className={cx(
-            'pointer-events-none flex shrink-0 justify-center',
-            beside && 'flex-col',
-          )}
-        >
+        <div className="pointer-events-none flex shrink-0 justify-center">
           <JoinedHeader
             ref={pinRef}
             join={join}
@@ -398,7 +384,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
             width={width}
             height={height}
             rtl={rtl}
-            beside={beside}
+            beside={false}
           >
             <AnimatePresence
               custom={change}

@@ -841,37 +841,41 @@ const forgetMeasurements = () => {
 describe('OneToManyDyadCensus joined layout', () => {
   afterEach(forgetMeasurements);
 
-  // The join is drawn towards the card's start edge, and turned a quarter to
-  // reach its top edge instead.
+  // The join is drawn towards the card's start edge, turned a quarter to reach
+  // its top edge instead, and mirrored to reach a start edge on the right.
   const joinFacing = () =>
     document
       .querySelector('[data-slide-header] svg g')
       ?.getAttribute('transform') ?? '';
+  const TOP_EDGE = 'rotate(90)';
 
-  it('joins the focal person to the start edge of the card when the stage is wider than it is tall', async () => {
-    measureAs(1200, 700);
-    const { getFocalLabel } = renderInterface();
-    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+  // Whatever the shape of the stage, the focal person is above the card, as
+  // in the original census: the per-alter forms put them beside the card
+  // while the stage is wider than it is tall, and the census does not.
+  it.each([
+    ['wider than it is tall', 1200, 700],
+    ['taller than it is wide', 700, 1200],
+    ['square', 900, 900],
+  ])(
+    'joins the focal person to the top edge of the card when the stage is %s',
+    async (_, width, height) => {
+      measureAs(width, height);
+      const { getFocalLabel } = renderInterface();
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
 
-    expect(joinFacing()).not.toContain('rotate(90)');
-    expect(joinFacing()).not.toContain('scale(-1 1)');
-  });
+      expect(joinFacing()).toContain(TOP_EDGE);
+      expect(joinFacing()).not.toContain('scale(-1 1)');
+    },
+  );
 
-  it('joins the focal person to the start edge on the right in a right-to-left layout', async () => {
+  it('joins the focal person to the top edge of the card in a right-to-left layout, even when the stage is wider than it is tall', async () => {
     measureAs(1200, 700);
     document.documentElement.setAttribute('dir', 'rtl');
     const { getFocalLabel } = renderInterface();
     await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
 
-    expect(joinFacing()).toContain('scale(-1 1)');
-  });
-
-  it('joins the focal person to the top edge of the card when the stage is taller than it is wide', async () => {
-    measureAs(700, 1200);
-    const { getFocalLabel } = renderInterface();
-    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
-
-    expect(joinFacing()).toContain('rotate(90)');
+    expect(joinFacing()).toContain(TOP_EDGE);
+    expect(joinFacing()).not.toContain('scale(-1 1)');
   });
 
   it('keeps the list in place between focal people, changing only who is selected', async () => {
@@ -894,38 +898,30 @@ describe('OneToManyDyadCensus joined layout', () => {
 });
 
 describe('OneToManyDyadCensus focal people coming and going', () => {
-  // jsdom measures the stage as 0 by 0 px, which is not wider than it is
-  // tall: the focal person is joined to the top of the card, and moves
-  // across. Moving on, they arrive from the reading end.
+  // The focal person is joined to the top of the card, and moves across it.
+  // Moving on, they arrive from the reading end.
   const ACROSS = 'translateX';
 
   afterEach(forgetMeasurements);
 
-  it('brings the first focal person in across the top edge of the card, when the stage is taller than it is wide', async () => {
-    await withAnimationsEnabled(async () => {
-      measureAs(700, 1200);
-      renderInterface();
-      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+  it.each([
+    ['taller than it is wide', 700, 1200],
+    ['wider than it is tall', 1200, 700],
+  ])(
+    'brings the first focal person in across the top edge of the card, when the stage is %s',
+    async (_, width, height) => {
+      await withAnimationsEnabled(async () => {
+        measureAs(width, height);
+        renderInterface();
+        await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
 
-      expect(headerPerson('Alice').style.opacity).toBe('0');
-      expect(headerPerson('Alice').style.transform).toBe(
-        'translateX(56px) scale(0.7)',
-      );
-    });
-  });
-
-  it('brings the first focal person in down the start edge of the card, when the stage is wider than it is tall', async () => {
-    await withAnimationsEnabled(async () => {
-      measureAs(1200, 700);
-      renderInterface();
-      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
-
-      expect(headerPerson('Alice').style.opacity).toBe('0');
-      expect(headerPerson('Alice').style.transform).toBe(
-        'translateY(56px) scale(0.7)',
-      );
-    });
-  });
+        expect(headerPerson('Alice').style.opacity).toBe('0');
+        expect(headerPerson('Alice').style.transform).toBe(
+          'translateX(56px) scale(0.7)',
+        );
+      });
+    },
+  );
 
   it('moves a focal person who was listed out of the list, rather than bringing them in along the join', async () => {
     await withAnimationsEnabled(async () => {

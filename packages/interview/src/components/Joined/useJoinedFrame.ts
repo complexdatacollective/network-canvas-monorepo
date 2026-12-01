@@ -21,10 +21,12 @@ export type JoinedFrame = {
 
 /**
  * Measures the stage that a header and its card are laid out in, so the
- * layout and the direction people move in follow the same reading of it: the
- * header sits beside the card while the stage is wider than it is tall, and
- * above it otherwise. `bodyRef` is the content of a stage that scrolls; a
- * stage that never scrolls leaves it out.
+ * layout and the direction people move in follow the same reading of it. A
+ * header that can sit beside its card (the per-alter forms) sits beside it
+ * while the stage is wider than it is tall, and above it otherwise; a header
+ * that is always above its card (the census) does not read `landscape`.
+ * `bodyRef` is the content of a stage that scrolls; a stage that never
+ * scrolls leaves it out.
  */
 export function useJoinedFrame(
   stageRef: RefObject<HTMLElement | null>,
