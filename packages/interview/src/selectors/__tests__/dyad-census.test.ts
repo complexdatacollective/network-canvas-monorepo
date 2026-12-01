@@ -6,7 +6,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { getCensusSteps, getOneToManyFocalNodes } from '../dyad-census';
+import { getCensusSteps, getOneToManyTurns } from '../dyad-census';
 
 type Codebook = Parameters<typeof getCensusSteps>[0];
 
@@ -68,11 +68,21 @@ describe('getCensusSteps', () => {
   });
 });
 
-describe('getOneToManyFocalNodes', () => {
+describe('getOneToManyTurns', () => {
   const cafe = node('cafe', 'place');
   const park = node('park', 'place');
+  const PEOPLE = ['person'];
+  const PEOPLE_AND_PLACES = ['person', 'place'];
   const ids = (nodes: readonly NcNode[]) =>
     nodes.map((focal) => focal[entityPrimaryKeyProperty]);
+  const turnsOf = (
+    ...args: Parameters<typeof getOneToManyTurns>
+  ): [string, string, string[]][] =>
+    getOneToManyTurns(...args).map(({ focal, focalRole, listed }) => [
+      focal[entityPrimaryKeyProperty],
+      focalRole,
+      ids(listed),
+    ]);
   const peopleAndPlaces: Codebook = {
     edge: {
       knows: {
@@ -83,59 +93,159 @@ describe('getOneToManyFocalNodes', () => {
       },
     },
   };
+  // Edges go from a person to a place, and never the other way.
+  const visits: Codebook = {
+    edge: {
+      visits: {
+        directed: true,
+        endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+      },
+    },
+  };
+
+  it('takes turns in the turn order and lists each turn in node order', () => {
+    // Added to the network as c, a, b; the turns go a, b, c.
+    expect(
+      turnsOf(
+        { edge: { knows: {} } },
+        { createEdge: 'knows' },
+        PEOPLE,
+        [c, a, b],
+        [a, b, c],
+      ),
+    ).toEqual([
+      ['a', 'source', ['c', 'b']],
+      ['b', 'source', ['c', 'a']],
+      ['c', 'source', ['a', 'b']],
+    ]);
+  });
 
   it('with removeAfterConsideration, gives no turn to a node whose partners all took a turn before it', () => {
     expect(
-      ids(
-        getOneToManyFocalNodes(
-          { edge: { knows: {} } },
-          { createEdge: 'knows' },
-          [a, b, c],
-          true,
-        ),
+      turnsOf(
+        { edge: { knows: {} } },
+        { createEdge: 'knows', removeAfterConsideration: true },
+        PEOPLE,
+        [a, b, c],
       ),
-    ).toEqual(['a', 'b']);
+    ).toEqual([
+      ['a', 'source', ['b', 'c']],
+      ['b', 'source', ['c']],
+    ]);
+    expect(
+      turnsOf({ edge: { knows: {} } }, { createEdge: 'knows' }, PEOPLE, [
+        a,
+        b,
+        c,
+      ]),
+    ).toEqual([
+      ['a', 'source', ['b', 'c']],
+      ['b', 'source', ['a', 'c']],
+      ['c', 'source', ['a', 'b']],
+    ]);
   });
 
   it('with removeAfterConsideration, does not count a node that never takes a turn as considered', () => {
     expect(
-      ids(
-        getOneToManyFocalNodes(
-          {
-            edge: {
-              knows: {
-                endpointRules: [{ sourceType: 'person', targetType: 'place' }],
-              },
+      turnsOf(
+        {
+          edge: {
+            knows: {
+              endpointRules: [{ sourceType: 'person', targetType: 'place' }],
             },
           },
-          { createEdge: 'knows', focalTypes: ['place'] },
-          [a, b, cafe, park],
-          true,
-        ),
-      ),
+        },
+        {
+          createEdge: 'knows',
+          focalTypes: ['place'],
+          removeAfterConsideration: true,
+        },
+        PEOPLE_AND_PLACES,
+        [a, b, cafe, park],
+      ).map(([focal]) => focal),
     ).toEqual(['cafe', 'park']);
     expect(
-      ids(
-        getOneToManyFocalNodes(
-          peopleAndPlaces,
-          { createEdge: 'knows', focalTypes: ['person'] },
-          [cafe, a, b],
-          true,
-        ),
-      ),
+      turnsOf(
+        peopleAndPlaces,
+        {
+          createEdge: 'knows',
+          focalTypes: ['person'],
+          removeAfterConsideration: true,
+        },
+        PEOPLE_AND_PLACES,
+        [cafe, a, b],
+      ).map(([focal]) => focal),
     ).toEqual(['a', 'b']);
   });
 
-  it('ignores removeAfterConsideration on a directed edge type', () => {
+  it('asks a directed type with one allowed direction from both ends', () => {
+    // A person's turn lists places, and a place's turn lists people, but every
+    // edge goes from a person to a place.
     expect(
-      ids(
-        getOneToManyFocalNodes(
-          { edge: { knows: { directed: true } } },
-          { createEdge: 'knows' },
-          [a, b, c],
-          true,
-        ),
+      turnsOf(visits, { createEdge: 'visits' }, PEOPLE_AND_PLACES, [
+        a,
+        cafe,
+        b,
+      ]),
+    ).toEqual([
+      ['a', 'source', ['cafe']],
+      ['cafe', 'target', ['a', 'b']],
+      ['b', 'source', ['cafe']],
+    ]);
+  });
+
+  it('with removeAfterConsideration, removes a node at the other end of a directed type once it has taken its turn', () => {
+    expect(
+      turnsOf(
+        visits,
+        { createEdge: 'visits', removeAfterConsideration: true },
+        PEOPLE_AND_PLACES,
+        [a, cafe, b, park],
       ),
-    ).toEqual(['a', 'b', 'c']);
+    ).toEqual([
+      ['a', 'source', ['cafe', 'park']],
+      ['cafe', 'target', ['b']],
+      ['b', 'source', ['park']],
+    ]);
+  });
+
+  it('never removes a node at the same end of a directed type', () => {
+    expect(
+      turnsOf(
+        { edge: { knows: { directed: true } } },
+        { createEdge: 'knows', removeAfterConsideration: true },
+        PEOPLE,
+        [a, b, c],
+      ),
+    ).toEqual([
+      ['a', 'source', ['b', 'c']],
+      ['b', 'source', ['a', 'c']],
+      ['c', 'source', ['a', 'b']],
+    ]);
+  });
+
+  it('uses the stored focal role only for a focal type that works at both ends', () => {
+    expect(
+      turnsOf(
+        visits,
+        { createEdge: 'visits', focalRole: 'target' },
+        PEOPLE_AND_PLACES,
+        [a, cafe],
+      ),
+    ).toEqual([
+      ['a', 'source', ['cafe']],
+      ['cafe', 'target', ['a']],
+    ]);
+    expect(
+      turnsOf(
+        { edge: { knows: { directed: true } } },
+        { createEdge: 'knows', focalRole: 'target' },
+        PEOPLE,
+        [a, b],
+      ),
+    ).toEqual([
+      ['a', 'target', ['b']],
+      ['b', 'target', ['a']],
+    ]);
   });
 });

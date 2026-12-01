@@ -3197,6 +3197,59 @@ describe('Migrating layouts from schema 8 to 9', () => {
     }
   });
 
+  it("copies a One-to-Many stage's removeAfterConsideration to each of its prompts only when it is true", () => {
+    const stageWith = (id: string, removeAfterConsideration: boolean) => ({
+      id: testId(id),
+      type: 'OneToManyDyadCensus',
+      label: id,
+      subject: { entity: 'node', type: 'person' },
+      behaviours: { removeAfterConsideration },
+      prompts: [
+        {
+          id: testId(`${id} prompt 0`),
+          text: 'Who knows whom?',
+          createEdge: 'knows',
+        },
+        {
+          id: testId(`${id} prompt 1`),
+          text: 'Who else?',
+          createEdge: 'knows',
+        },
+      ],
+    });
+    const migrated = migrateReadable(
+      schema8({
+        node: { person: nodeType('Person', {}) },
+        edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
+        stages: [
+          nameGenerator('names'),
+          stageWith('removes', true),
+          stageWith('keeps', false),
+        ],
+      }),
+      9,
+    );
+
+    const censuses = migrated.stages.filter(
+      (stage): stage is Extract<Stage, { type: 'OneToManyDyadCensus' }> =>
+        stage.type === 'OneToManyDyadCensus',
+    );
+    expect(
+      censuses.map((census) =>
+        census.prompts.map((prompt) => prompt.removeAfterConsideration),
+      ),
+    ).toEqual([
+      [true, true],
+      [undefined, undefined],
+    ]);
+    for (const prompt of censuses[1]?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('removeAfterConsideration');
+    }
+    for (const census of censuses) {
+      expect(census).not.toHaveProperty('behaviours');
+    }
+  });
+
   it('a rule naming a layout variable stays valid when the migrated Sociogram only connects nodes', () => {
     const migrated = migrateReadable(
       withSociogramPrompts([{ edges: { create: 'knows' } }], {}, [

@@ -641,16 +641,14 @@
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
       },
-      "behaviours": {
-        "removeAfterConsideration": true
-      },
       "prompts": [
         {
           "id": "87c3fca2-a16a-5238-9155-8bde2bcb60a9",
           "text": {
             "en-US": "Tap on all the people who this person knows"
           },
-          "createEdge": "be546dd6-d6dc-5f85-b821-974abd0845e5"
+          "createEdge": "be546dd6-d6dc-5f85-b821-974abd0845e5",
+          "removeAfterConsideration": true
         },
         {
           "id": "5d7b3e19-2c84-4a6f-b0d1-9e2f6a8c4b37",

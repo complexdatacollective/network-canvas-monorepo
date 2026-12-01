@@ -912,16 +912,6 @@ export class SyntheticInterview {
       }
     }
 
-    // OneToManyDyadCensus requires behaviours.removeAfterConsideration
-    const behaviours =
-      type === 'OneToManyDyadCensus'
-        ? {
-            removeAfterConsideration:
-              opts?.behaviours?.removeAfterConsideration ?? false,
-            ...opts?.behaviours,
-          }
-        : opts?.behaviours;
-
     const entry: StageEntry = {
       id: stageId,
       type,
@@ -939,7 +929,7 @@ export class SyntheticInterview {
         type === 'NetworkComposer'
           ? (opts?.background ?? { concentricCircles: 4 })
           : opts?.background,
-      behaviours,
+      behaviours: opts?.behaviours,
       initialEdges: opts?.initialEdges ?? [],
       ...(opts?.wording && { wording: opts.wording }),
       ...(type === 'EgoForm' && {
@@ -2014,6 +2004,9 @@ export class SyntheticInterview {
       createEdge,
       ...(opts?.focalTypes ? { focalTypes: opts.focalTypes } : {}),
       ...(opts?.focalRole ? { focalRole: opts.focalRole } : {}),
+      ...(opts?.removeAfterConsideration
+        ? { removeAfterConsideration: true }
+        : {}),
       ...(opts?.bucketSortOrder
         ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, nodeTypeId) }
         : {}),

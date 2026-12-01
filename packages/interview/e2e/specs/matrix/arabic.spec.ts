@@ -228,10 +228,7 @@ function arabicInterview() {
   stages.push({ name: 'DyadCensus', shows: 'هل يعرف أحدهما الآخر؟' });
 
   synth
-    .addStage('OneToManyDyadCensus', {
-      subject,
-      behaviours: { removeAfterConsideration: false },
-    })
+    .addStage('OneToManyDyadCensus', { subject })
     .addPrompt({ text: 'من يعرف هذا الشخص؟', createEdge: friendship.id });
   stages.push({ name: 'OneToManyDyadCensus', shows: 'من يعرف هذا الشخص؟' });
 

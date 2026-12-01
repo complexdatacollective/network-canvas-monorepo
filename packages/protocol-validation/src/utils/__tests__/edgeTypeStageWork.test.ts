@@ -136,26 +136,20 @@ describe('findUnworkableFocalTypes', () => {
     ).toEqual([]);
   });
 
-  it('finds a focal type for which the focal role no longer works', () => {
+  it('accepts a focal type at either end of a directed type, whatever the prompt stores', () => {
     const codebook = directedWith([
       { sourceType: relative, targetType: person },
     ]);
     expect(
       findUnworkableFocalTypes(
-        withPrompts({ focalTypes: [relative] }),
+        withPrompts(
+          { focalTypes: [relative, person] },
+          { focalTypes: [relative, person], focalRole: 'target' },
+        ),
         knows,
         codebook,
       ),
     ).toEqual([]);
-    expect(
-      found(
-        findUnworkableFocalTypes(
-          withPrompts({ focalTypes: [relative], focalRole: 'target' }),
-          knows,
-          codebook,
-        ),
-      ),
-    ).toEqual([[testId('oneToMany'), prompt.id, relative]]);
   });
 
   it('leaves a prompt whose edge type allows no pair to the other check', () => {

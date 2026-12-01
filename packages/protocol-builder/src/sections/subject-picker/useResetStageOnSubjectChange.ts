@@ -169,7 +169,7 @@ export function useResetStageOnSubjectChange(): void {
    * or parked field beneath it under the name that field registered.
    *
    * A section registers the LEAVES of a container it configures
-   * (`behaviours.removeAfterConsideration`, not `behaviours`), and the store
+   * (`behaviours.automaticLayout`, not `behaviours`), and the store
    * keys fields by exact name. Writing the container alone parks a dormant
    * value that never reaches those controls, so each nested value is written
    * under the name its own field registered.

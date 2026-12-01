@@ -20,7 +20,7 @@ type CensusType = 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus';
 const CENSUS_FIELDS: Record<CensusType, Fields> = {
   DyadCensus: {},
   TieStrengthCensus: {},
-  OneToManyDyadCensus: { behaviours: { removeAfterConsideration: true } },
+  OneToManyDyadCensus: {},
 };
 
 const PROMPT_FIELDS: Record<CensusType, Fields> = {
@@ -148,7 +148,7 @@ describe('a census showing several node types', () => {
     path: 'stages.1.prompts.0.createEdge',
     code: 'custom',
     message:
-      'Edge type "Knows" allows no connection between the node types this stage shows.',
+      'Edge type "Knows" cannot connect any two of the node types shown on this stage. Choose another edge type, or change the allowed connections of edge type "Knows".',
   };
 
   it('rejects a dyad prompt whose edge type allows no pair', () => {
@@ -175,6 +175,18 @@ describe('a census showing several node types', () => {
     expect(
       issuesOf({ stageType: 'OneToManyDyadCensus', knows: PERSON_TO_VENUE }),
     ).toContainEqual(noPairIssue);
+    // On a stage with one node type, the message names that type.
+    expect(
+      issuesOf({
+        stageType: 'OneToManyDyadCensus',
+        types: ['person'],
+        knows: PERSON_TO_VENUE,
+      }),
+    ).toContainEqual({
+      ...noPairIssue,
+      message:
+        'Edge type "Knows" cannot connect two nodes of type "Person". Choose another edge type, or change the allowed connections of edge type "Knows".',
+    });
     // A type paired with itself counts, since the stage has two nodes of it.
     expect(
       issuesOf({
@@ -187,23 +199,17 @@ describe('a census showing several node types', () => {
     ).toEqual([]);
   });
 
-  it('rejects focalRole on an undirected type', () => {
-    const focalIssue = {
-      path: 'stages.1.prompts.0.focalRole',
-      code: 'custom',
-      message:
-        'Edge type "Knows" is not directed, so the focal node cannot be chosen as the source or the target.',
-    };
+  it('accepts focalRole and removeAfterConsideration where they change nothing', () => {
     expect(
       issuesOf({
         stageType: 'OneToManyDyadCensus',
-        prompts: [{ focalRole: 'target' }],
+        prompts: [{ focalRole: 'target', removeAfterConsideration: true }],
       }),
-    ).toContainEqual(focalIssue);
+    ).toEqual([]);
     expect(
       issuesOf({
         stageType: 'OneToManyDyadCensus',
-        prompts: [{ focalRole: 'target' }],
+        prompts: [{ focalRole: 'target', removeAfterConsideration: false }],
         knows: { directed: true },
       }),
     ).toEqual([]);
@@ -449,7 +455,7 @@ describe('the focal node types of a One-to-Many prompt', () => {
       path: 'stages.1.prompts.0.createEdge',
       code: 'custom',
       message:
-        'Edge type "Knows" cannot connect node type "Colleague" to any node type this stage shows, so it cannot be a focal node type.',
+        'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any type shown on this stage, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, or change the allowed connections of edge type "Knows".',
     });
   });
 
@@ -467,7 +473,7 @@ describe('the focal node types of a One-to-Many prompt', () => {
       path: 'stages.1.prompts.0.focalTypes.1',
       code: 'custom',
       message:
-        'Focal node type "Colleague" is not one of the node types this stage shows.',
+        'Focal node type "Colleague" is not one of the node types shown on this stage. Remove it from the focal node types, or add it to the stage.',
     });
   });
 
@@ -475,7 +481,8 @@ describe('the focal node types of a One-to-Many prompt', () => {
     expect(oneToMany({ focalTypes: ['person', 'person'] })).toContainEqual({
       path: 'stages.1.prompts.0.focalTypes.1',
       code: 'custom',
-      message: 'Focal node type "Person" is listed more than once.',
+      message:
+        'Focal node type "Person" appears more than once in the focal node types. Remove the repeated entry.',
     });
   });
 
@@ -493,36 +500,23 @@ describe('the focal node types of a One-to-Many prompt', () => {
         path: 'stages.1.prompts.0.focalTypes.1',
         code: 'custom',
         message:
-          'Edge type "Knows" cannot connect node type "Colleague" to any node type this stage shows, so it cannot be a focal node type.',
+          'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any type shown on this stage, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, or change the allowed connections of edge type "Knows".',
       },
     ]);
   });
 
-  it('rejects a focal role that does not work for every focal node type', () => {
-    // Person is a source only, and Colleague a target only.
+  it('infers the end of the edge that each focal node type is on', () => {
+    // Edges go from a person to a colleague only, so a person is the source
+    // of its edges and a colleague the target, whatever the prompt stores.
     expect(
       oneToMany({ focalTypes: ['person', 'colleague'] }, PERSON_TO_COLLEAGUE),
-    ).toEqual([
-      {
-        path: 'stages.1.prompts.0.focalRole',
-        code: 'custom',
-        message:
-          'The edges created on this prompt go from the focal node to the listed nodes, and edge type "Knows" cannot connect a node of type "Colleague" to any node type this stage shows in that direction.',
-      },
-    ]);
+    ).toEqual([]);
     expect(
       oneToMany(
         { focalTypes: ['person'], focalRole: 'target' },
         PERSON_TO_COLLEAGUE,
       ),
-    ).toEqual([
-      {
-        path: 'stages.1.prompts.0.focalRole',
-        code: 'custom',
-        message:
-          'The edges created on this prompt go from the listed nodes to the focal node, and edge type "Knows" cannot connect a node of type "Person" to any node type this stage shows in that direction.',
-      },
-    ]);
+    ).toEqual([]);
     expect(
       oneToMany(
         { focalTypes: ['colleague'], focalRole: 'target' },

@@ -174,9 +174,6 @@
         "es": "Censo de díadas de uno a muchos"
       },
       "type": "OneToManyDyadCensus",
-      "behaviours": {
-        "removeAfterConsideration": true
-      },
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -203,7 +200,8 @@
               "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
               "direction": "desc"
             }
-          ]
+          ],
+          "removeAfterConsideration": true
         },
         {
           "id": "5ffa94ae-5281-57f5-b8c5-22b23f11d7f3",
@@ -211,7 +209,8 @@
             "en": "Tap on all the people who work with this person.",
             "es": "Toca a todas las personas que trabajan con esta persona."
           },
-          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "removeAfterConsideration": true
         },
         {
           "id": "3bc4a033-558a-4334-bcee-a22f886e2e86",

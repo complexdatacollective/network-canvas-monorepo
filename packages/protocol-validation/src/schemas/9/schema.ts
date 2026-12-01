@@ -1645,9 +1645,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     }
 
     // 3d.iii. Census stages: each prompt's edge type must allow some pair
-    // among the stage's node types, a focal role is a choice only for a
-    // directed edge type, and a One-to-Many prompt's sort rules follow the
-    // stage's node types.
+    // among the stage's node types, each focal node type of a One-to-Many
+    // prompt must have a node type to be asked about, and a One-to-Many
+    // prompt's sort rules follow the stage's node types.
     if (
       stage.type === 'DyadCensus' ||
       stage.type === 'TieStrengthCensus' ||
@@ -1666,33 +1666,26 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           nodeTypes,
         );
         if (!allowsAnyPair) {
+          const [onlyNodeType] = nodeTypes;
+          const cannotConnect =
+            nodeTypes.length === 1 && onlyNodeType !== undefined
+              ? `cannot connect two nodes of type "${entityTypeName(protocol.codebook, 'node', onlyNodeType)}"`
+              : 'cannot connect any two of the node types shown on this stage';
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Edge type "${edgeTypeName}" allows no connection between the node types this stage shows.`,
+            message: `Edge type "${edgeTypeName}" ${cannotConnect}. Choose another edge type, or change the allowed connections of edge type "${edgeTypeName}".`,
             path: [...promptPath, 'createEdge'],
           });
         }
         if (stage.type !== 'OneToManyDyadCensus') return;
         const oneToManyPrompt = stage.prompts[promptIndex];
         if (oneToManyPrompt === undefined) return;
-        const directed = isDirectedEdgeType(protocol.codebook, edgeType);
-        if (oneToManyPrompt.focalRole !== undefined && !directed) {
-          ctx.addIssue({
-            code: 'custom' as const,
-            message: `Edge type "${edgeTypeName}" is not directed, so the focal node cannot be chosen as the source or the target.`,
-            path: [...promptPath, 'focalRole'],
-          });
-        }
         for (const issue of findFocalTypeProblems({
           codebook: protocol.codebook,
           edgeType,
           edgeTypeName,
           nodeTypes,
           focalTypes: oneToManyPrompt.focalTypes,
-          focalRole:
-            directed && oneToManyPrompt.focalRole === 'target'
-              ? 'target'
-              : 'source',
           // A prompt whose edge type connects nothing is refused above, and
           // every focal type would repeat it.
           judgeConnections: allowsAnyPair,

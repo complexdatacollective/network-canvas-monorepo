@@ -42,7 +42,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           label: 'INTERNAL LABEL SHOULD NOT SHOW',
           interviewScript: 'INTERNAL SCRIPT SHOULD NOT SHOW',
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
 
         synth.addManualNode(stage.id, person.id, 'p-carol', {
@@ -124,7 +123,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         const focal = dynamicValueNameFor({
           kind: 'attribute',
@@ -169,7 +167,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'remove-after-consideration-true',
-      covers: ['behaviours.removeAfterConsideration'],
+      covers: ['prompts[].removeAfterConsideration'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -177,7 +175,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: true },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -188,7 +185,10 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, person.id, 'p-bob', {
           [nameVarId]: 'Bob',
         });
-        stage.addPrompt({ createEdge: friendship.id });
+        stage.addPrompt({
+          createEdge: friendship.id,
+          removeAfterConsideration: true,
+        });
         return synth;
       },
       run: async ({ page, interview }) => {
@@ -201,8 +201,8 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         await interview.nextButton.click();
         await expect.poll(() => census.getSourceLabel()).toBe('Alice');
 
-        // Carol was already the focal/considered node — pruned from Alice's
-        // target list (OneToManyDyadCensus.tsx:154-162).
+        // Carol has already taken her turn as the focal node, so she is
+        // removed from Alice's list.
         await expect(census.getTargetNode('Carol')).toHaveCount(0);
         await expect(census.getTargetNode('Bob')).toBeVisible();
       },
@@ -210,7 +210,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'remove-after-consideration-false',
-      covers: ['behaviours.removeAfterConsideration'],
+      covers: ['prompts[].removeAfterConsideration'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -218,7 +218,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -257,7 +256,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const advice = synth.addEdgeType({ name: 'Advice' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -350,7 +348,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -388,7 +385,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         // Deliberately non-alphabetical creation order so binSortOrder is
         // observable in the target list.
@@ -428,7 +424,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -467,7 +462,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-alice', {
           [nameVarId]: 'Alice',
@@ -505,6 +499,72 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
+      id: 'focal-role-inferred-per-type',
+      covers: ['focal-role-inferred-per-type'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const { nt: person, nameVarId } = addPersonType(synth, 'Person');
+        const { nt: place, nameVarId: placeNameVarId } = addPersonType(
+          synth,
+          'Place',
+        );
+        const visits = synth.addEdgeType({
+          name: 'Visits',
+          directed: true,
+          endpointRules: [{ sourceType: person.id, targetType: place.id }],
+        });
+        const stage = synth.addStage('OneToManyDyadCensus', {
+          subject: { entity: 'node', types: [person.id, place.id] },
+        });
+        synth.addManualNode(stage.id, person.id, 'p-alice', {
+          [nameVarId]: 'Alice',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-bob', {
+          [nameVarId]: 'Bob',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-park', {
+          [placeNameVarId]: 'Park',
+        });
+        stage.addPrompt({
+          text: 'Which of these are linked by a visit?',
+          createEdge: visits.id,
+          focalTypes: [person.id, place.id],
+        });
+        return synth;
+      },
+      run: async ({ page, interview, protocol }) => {
+        const census = new OneToManyDyadCensusFixture(page);
+        // A person can only be the source of a visit, so each person is asked
+        // about the place.
+        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
+        await expect.poll(() => census.getTargetLabels()).toEqual(['Park']);
+        await census.toggleTarget('Park');
+        await expect.poll(() => census.isTargetSelected('Park')).toBe(true);
+
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Bob');
+
+        // A place can only be the target of a visit, so the place is asked
+        // about the people, and the visit chosen on Alice's turn is selected.
+        await interview.nextButton.click();
+        await expect.poll(() => census.getSourceLabel()).toBe('Park');
+        await expect
+          .poll(() => census.getTargetLabels())
+          .toEqual(['Alice', 'Bob']);
+        await expect.poll(() => census.isTargetSelected('Alice')).toBe(true);
+
+        await census.toggleTarget('Bob');
+        await expect.poll(() => census.isTargetSelected('Bob')).toBe(true);
+        const network = await protocol.getNetworkState(interview.interviewId);
+        expect(network?.edges.map(({ from, to }) => [from, to])).toEqual([
+          ['p-alice', 'pl-park'],
+          ['p-bob', 'pl-park'],
+        ]);
+      },
+    },
+
+    {
       id: 'remove-after-consideration-directed',
       covers: ['remove-after-consideration-directed'],
       seedNetwork: true,
@@ -514,7 +574,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const admires = synth.addEdgeType({ name: 'Admires', directed: true });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id] },
-          behaviours: { removeAfterConsideration: true },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -525,15 +584,19 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, person.id, 'p-bob', {
           [nameVarId]: 'Bob',
         });
-        stage.addPrompt({ createEdge: admires.id });
+        stage.addPrompt({
+          createEdge: admires.id,
+          removeAfterConsideration: true,
+        });
         return synth;
       },
       run: async ({ page, interview }) => {
         const census = new OneToManyDyadCensusFixture(page);
         await expect.poll(() => census.getSourceLabel()).toBe('Carol');
 
-        // A directed type asks each direction from its own focal node, so the
-        // setting is ignored: Carol stays in Alice's list.
+        // Every person is the source of the edges on their own turn, so
+        // Alice's turn asks about the other direction of the pair with Carol,
+        // and Carol stays in Alice's list.
         await interview.nextButton.click();
         await expect.poll(() => census.getSourceLabel()).toBe('Alice');
         await expect(census.getTargetNode('Carol')).toBeVisible();
@@ -558,7 +621,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const linked = synth.addEdgeType({ name: 'Linked' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [person.id, place.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
@@ -606,7 +668,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const visits = synth.addEdgeType({ name: 'Visits' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [place.id, person.id] },
-          behaviours: { removeAfterConsideration: false },
         });
         synth.addManualNode(stage.id, place.id, 'pl-park', {
           [placeNameVarId]: 'Park',
@@ -639,7 +700,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'focal-types-remove-after-consideration',
-      covers: ['prompts[].focalTypes', 'behaviours.removeAfterConsideration'],
+      covers: ['prompts[].focalTypes', 'prompts[].removeAfterConsideration'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -651,7 +712,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const linked = synth.addEdgeType({ name: 'Linked' });
         const stage = synth.addStage('OneToManyDyadCensus', {
           subject: { entity: 'node', types: [place.id, person.id] },
-          behaviours: { removeAfterConsideration: true },
         });
         synth.addManualNode(stage.id, place.id, 'pl-park', {
           [placeNameVarId]: 'Park',
@@ -666,6 +726,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           text: 'Which of these is this person linked to?',
           createEdge: linked.id,
           focalTypes: [person.id],
+          removeAfterConsideration: true,
         });
         return synth;
       },

@@ -429,8 +429,8 @@ export const OfferingSomeTypes: Story = {
 /**
  * Several node types picked from among a stage's own, for a setting that names
  * some of them, such as the focal node types of a One-to-Many Dyad Census
- * prompt. Only the types on offer are shown, no type can be made here, and
- * each ticked type has a button that opens its editor.
+ * prompt. Only the types on offer are shown, and no type can be made or
+ * edited here.
  */
 export const SomeOfTheStageTypes: Story = {
   args: {
@@ -457,15 +457,10 @@ export const SomeOfTheStageTypes: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Create new node type' }),
     ).toBeNull();
-    await expect(
-      canvas.getByRole('button', { name: 'Edit the node type “person”' }),
-    ).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
 
     await userEvent.click(family);
-    await expect(
-      await canvas.findByRole('button', {
-        name: 'Edit the node type “family member”',
-      }),
-    ).toBeInTheDocument();
+    await expect(family).toBeChecked();
+    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
   },
 };

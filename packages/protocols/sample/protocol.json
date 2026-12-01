@@ -1217,30 +1217,12 @@
       "label": {
         "en": "People Visiting Clinics"
       },
-      "skipLogic": {
-        "action": "SKIP",
-        "filter": {
-          "rules": [
-            {
-              "type": "node",
-              "id": "6c6d76b0-ccb3-4cd1-8eba-2bcd639a9551",
-              "options": {
-                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
-                "operator": "NOT_EXISTS"
-              }
-            }
-          ]
-        }
-      },
       "subject": {
         "entity": "node",
         "types": [
           "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
           "14a93cae-06c6-4d40-9c19-66c9ac434d34"
         ]
-      },
-      "behaviours": {
-        "removeAfterConsideration": false
       },
       "prompts": [
         {
@@ -1258,21 +1240,6 @@
       "type": "Sociogram",
       "label": {
         "en": "People and Clinics Sociogram"
-      },
-      "skipLogic": {
-        "action": "SKIP",
-        "filter": {
-          "rules": [
-            {
-              "type": "node",
-              "id": "8f473a37-4df6-4e35-911e-cbaa4b7e4a17",
-              "options": {
-                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
-                "operator": "NOT_EXISTS"
-              }
-            }
-          ]
-        }
       },
       "subject": {
         "entity": "node",
@@ -1345,21 +1312,6 @@
       "id": "b267f9e0-32ff-11eb-8982-61526ca14943",
       "label": {
         "en": "Classmates Dyad Census"
-      },
-      "skipLogic": {
-        "action": "SKIP",
-        "filter": {
-          "rules": [
-            {
-              "type": "node",
-              "id": "d4f36eb3-b59f-5887-9e10-9b695de88985",
-              "options": {
-                "type": "83c596f7-2244-425c-b2ed-4186dbf4c815",
-                "operator": "NOT_EXISTS"
-              }
-            }
-          ]
-        }
       },
       "type": "DyadCensus",
       "subject": {

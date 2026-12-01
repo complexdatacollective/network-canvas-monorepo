@@ -387,6 +387,10 @@
     "defaultMessage": "Several places that accepted empty text, or text made up only of spaces, now require some text:",
     "description": "Introduces a nested Markdown list in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded: the bullets that follow list the places that now require text. End with a colon."
   },
+  "protocolValidation.migrationNotes.schema9.oneToManyRemoval": {
+    "defaultMessage": "On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.",
+    "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"One-to-Many Dyad Census\" is the name Architect gives the interface; use the same name Architect uses for it. On this stage, nodes take turns as the focal node, which is the node that the participant is asked about, and the other nodes are shown in a list below it. A prompt is one question that the stage asks."
+  },
   "protocolValidation.migrationNotes.schema9.optionLabels": {
     "defaultMessage": "The label of each option of a categorical, ordinal or Boolean attribute must now contain some text. Where it was empty or contained only spaces, it now shows the option's value; on a Boolean attribute it reads \"Yes\" for the true choice and \"No\" for the false one instead. Answers already recorded are not changed.",
     "description": "One nested Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol. A categorical, ordinal or Boolean attribute offers a fixed list of options; each option has a label the participant reads and a value stored as the answer. A Boolean attribute is a yes-or-no question, and each of its two options is a choice. \"Yes\" and \"No\" are literal English defaults written into protocol data: keep them in English and in double quotes."

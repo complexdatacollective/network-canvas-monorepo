@@ -348,11 +348,6 @@ function EntityEditorDialog({
         return refusedWrite({
           kind: 'endpointRulesLeaveFocalTypesUnworkable',
           stages: unworkable,
-          direction: !isDirectedDraft(document)
-            ? 'undirected'
-            : isDirectedDraft(editedDocument)
-              ? 'staysDirected'
-              : 'madeDirected',
         });
       }
     }

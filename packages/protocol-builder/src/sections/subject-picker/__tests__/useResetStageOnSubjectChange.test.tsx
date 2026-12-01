@@ -32,12 +32,12 @@ const en = (text: string) => ({ 'en-US': text });
 /**
  * A family's own section for one nested behaviour.
  *
- * Registers the LEAF (`behaviours.removeAfterConsideration`) rather than the
+ * Registers the LEAF (`behaviours.automaticLayout`) rather than the
  * container, which is what every real behaviours section does — the schema
  * holds several unrelated switches in one object, and a control per switch is
  * the only way to render them.
  */
-function RemoveAfterConsiderationSection() {
+function AutomaticLayoutSection() {
   return (
     <BuilderSection
       sectionKey="placing-nodes"
@@ -45,9 +45,9 @@ function RemoveAfterConsiderationSection() {
       description="How this task behaves."
     >
       <Field<typeof ToggleField>
-        name="behaviours.removeAfterConsideration"
+        name="behaviours.automaticLayout"
         component={ToggleField}
-        label="Remove alters after they have been considered"
+        label="Lay out the nodes automatically"
       />
     </BuilderSection>
   );
@@ -116,20 +116,14 @@ const writeAPrompt = async (
  * so a reset back to the template is visible, which the fixture's own stage
  * (already holding the default) could never be.
  */
-const censusHoldingNonDefault = {
-  id: fixtureStageId('one-to-many-dyad-census-1'),
-  type: 'OneToManyDyadCensus' as const,
+const narrativeHoldingNonDefault = {
+  id: fixtureStageId('narrative-1'),
+  type: 'Narrative' as const,
   fields: {
-    label: en('One to Many Dyad Census'),
+    label: en('Narrative'),
     subject: { entity: 'node', types: [PERSON] },
-    behaviours: { removeAfterConsideration: false },
-    prompts: [
-      {
-        id: testId('one-to-many-dyad-census-prompt-1'),
-        text: en('Tap on all the people who this person knows'),
-        createEdge: KNOWS,
-      },
-    ],
+    behaviours: { allowRepositioning: true, automaticLayout: false },
+    presets: [],
   },
 };
 
@@ -138,22 +132,22 @@ describe('resetting a stage whose interface has nested defaults', () => {
    * A section registers the LEAVES of a container it configures, and the store
    * keys fields by exact name. Writing the container alone parks a value at
    * `behaviours` that never reaches the control registered at
-   * `behaviours.removeAfterConsideration`, so the switch would go on showing
+   * `behaviours.automaticLayout`, so the switch would go on showing
    * the previous type's setting while the stage claimed otherwise.
    */
   it('writes each nested default under the name its own control registered', async () => {
     const harness = renderStageEditor({
-      stage: censusHoldingNonDefault,
+      stage: narrativeHoldingNonDefault,
       sections: (
         <>
           <SubjectSection entity="node" />
-          <RemoveAfterConsiderationSection />
+          <AutomaticLayoutSection />
         </>
       ),
     });
 
     const toggle = await screen.findByRole('switch', {
-      name: 'Remove alters after they have been considered',
+      name: 'Lay out the nodes automatically',
     });
     expect(toggle).not.toBeChecked();
 

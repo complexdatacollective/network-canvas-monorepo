@@ -345,13 +345,12 @@ export const promptsNameFocalType = (prompts: unknown, type: string): boolean =>
 
 /**
  * Whether a focal node of `focalType` on a One-to-Many Dyad Census prompt
- * creating `edgeType` has a node type of `types` to be asked about, with the
- * focal node at the `focalRole` end of each edge.
+ * creating `edgeType` has a node type of `types` to be asked about, at either
+ * end of the edge.
  */
 type FocalTypeIsAskedAbout = (
   edgeType: string,
   focalType: string,
-  focalRole: 'source' | 'target',
   types: readonly string[],
 ) => boolean;
 
@@ -370,7 +369,6 @@ const removalBreaksFocalTypes = (
   isAskedAbout: FocalTypeIsAskedAbout,
 ): boolean => {
   const before = [...remaining, type];
-  const focalRole = prompt.focalRole === 'target' ? 'target' : 'source';
   const focalTypes = Array.isArray(prompt.focalTypes)
     ? prompt.focalTypes.filter(isString)
     : before;
@@ -380,8 +378,8 @@ const removalBreaksFocalTypes = (
     focalTypesLeft.some(
       (focal) =>
         remaining.includes(focal) &&
-        isAskedAbout(edgeType, focal, focalRole, before) &&
-        !isAskedAbout(edgeType, focal, focalRole, remaining),
+        isAskedAbout(edgeType, focal, before) &&
+        !isAskedAbout(edgeType, focal, remaining),
     )
   );
 };

@@ -18,6 +18,7 @@ const CLOSE = testVariableId('close');
 const KIN = testVariableId('kin');
 const VISITED = testVariableId('visited');
 const ADVICE = testTypeId('advice');
+const VISITS = testTypeId('visits');
 
 const protocol: CurrentProtocol = {
   name: 'Sociogram',
@@ -62,6 +63,12 @@ const protocol: CurrentProtocol = {
         name: 'Asks for advice',
         color: 'edge-color-seq-1',
         directed: true,
+      },
+      [VISITS]: {
+        name: 'Visits',
+        color: 'edge-color-seq-2',
+        directed: true,
+        endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
       },
     },
   },
@@ -237,13 +244,15 @@ export const ConnectTaskOnADirectedEdgeType: Story = {
 };
 
 /**
- * A One to Many Dyad Census prompt on a directed edge type says which way
- * each created edge points.
+ * A One to Many Dyad Census prompt on a directed edge type that lets a focal
+ * node type be at either end of an edge says which way each created edge
+ * points.
  */
 export const OneToManyDyadCensusDirection: Story = {
   args: {
     text: { en: 'Who does this person ask for advice?' },
     stageType: 'OneToManyDyadCensus',
+    stageNodeTypes: [PERSON],
     createEdge: ADVICE,
     focalRole: 'target',
   },
@@ -251,5 +260,34 @@ export const OneToManyDyadCensusDirection: Story = {
     await expect(
       rowLabelled(canvasElement, 'Edges created on this prompt'),
     ).toHaveTextContent('From the listed nodes to the focal node');
+    await expect(
+      within(canvasElement).queryByText(
+        'Nodes that have already been the focal node',
+      ),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * A prompt whose focal node types are at opposite ends of a directed edge
+ * type has no direction to print, and says whether a node is removed from
+ * the list after its turn, because a later turn asks about the same edges.
+ */
+export const OneToManyDyadCensusRemoval: Story = {
+  args: {
+    text: { en: 'Which of these are linked by a visit?' },
+    stageType: 'OneToManyDyadCensus',
+    stageNodeTypes: [PERSON, PLACE],
+    createEdge: VISITS,
+    focalTypes: [PERSON, PLACE],
+    removeAfterConsideration: true,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      rowLabelled(canvasElement, 'Nodes that have already been the focal node'),
+    ).toHaveTextContent('Remove them from the list');
+    await expect(
+      within(canvasElement).queryByText('Edges created on this prompt'),
+    ).not.toBeInTheDocument();
   },
 };

@@ -225,6 +225,7 @@ export type OneToManyDyadCensusPromptEntry = {
   createEdge: string;
   focalTypes?: string[];
   focalRole?: 'target';
+  removeAfterConsideration?: boolean;
   bucketSortOrder?: NodeTypeSortRuleEntry[];
   binSortOrder?: NodeTypeSortRuleEntry[];
 };
@@ -391,7 +392,6 @@ export type StageEntry = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
     requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
@@ -639,7 +639,6 @@ export type AddStageInput = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
     requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
@@ -778,9 +777,13 @@ export type AddOneToManyDyadCensusPromptInput = {
   // The node types whose nodes take a turn as the focal node. Absent, every
   // node type of the stage does.
   focalTypes?: string[];
-  // With a directed edge type, 'target' makes the focal node the target of
-  // the edges the prompt creates.
+  // With a directed edge type, 'target' makes a focal node of a type that
+  // could be at either end of the edge the target of the edges the prompt
+  // creates.
   focalRole?: 'target';
+  // Removes a node from the list once it has taken its turn as the focal
+  // node, where the later turn would ask about the same edge again.
+  removeAfterConsideration?: boolean;
   bucketSortOrder?: NodeTypeSortRuleInput[];
   binSortOrder?: NodeTypeSortRuleInput[];
 };

@@ -326,6 +326,7 @@ describe('Protocol Summary sort rules that repeat a node type and property', () 
 
 const ADVICE = testTypeId('advice');
 const KNOWS = testTypeId('knows');
+const VISITS = testTypeId('visits');
 
 const censusProtocol: CurrentProtocol = {
   ...protocol,
@@ -334,6 +335,12 @@ const censusProtocol: CurrentProtocol = {
     edge: {
       [ADVICE]: { name: 'advice', color: 'edge-color-seq-1', directed: true },
       [KNOWS]: { name: 'knows', color: 'edge-color-seq-2' },
+      [VISITS]: {
+        name: 'visits',
+        color: 'edge-color-seq-3',
+        directed: true,
+        endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
+      },
     },
   },
 };
@@ -351,6 +358,7 @@ const renderCensusPrompt = (prompt: Record<string, unknown>) =>
         <Prompt
           text={{ en: 'Who does this person ask for advice?' }}
           stageType="OneToManyDyadCensus"
+          stageNodeTypes={[PERSON]}
           {...prompt}
         />
       </SummaryContext.Provider>
@@ -377,6 +385,54 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
 
     expect(
       screen.queryByText('Edges created on this prompt'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('prints no direction where each focal node type can be at one end only', () => {
+    renderCensusPrompt({
+      createEdge: VISITS,
+      stageNodeTypes: [PERSON, PLACE],
+      focalTypes: [PERSON, PLACE],
+      focalRole: 'target',
+    });
+
+    expect(
+      screen.queryByText('Edges created on this prompt'),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [undefined, 'Keep them in the list'],
+    [true, 'Remove them from the list'],
+  ])(
+    'prints the removal setting %s of a prompt whose turns ask about the same edges',
+    (removeAfterConsideration, label) => {
+      renderCensusPrompt({ createEdge: KNOWS, removeAfterConsideration });
+
+      expect(
+        rowLabelled('Nodes that have already been the focal node'),
+      ).toHaveTextContent(label);
+    },
+  );
+
+  it('prints the removal setting where focal node types are at opposite ends of a directed edge', () => {
+    renderCensusPrompt({
+      createEdge: VISITS,
+      stageNodeTypes: [PERSON, PLACE],
+      focalTypes: [PERSON, PLACE],
+      removeAfterConsideration: true,
+    });
+
+    expect(
+      rowLabelled('Nodes that have already been the focal node'),
+    ).toHaveTextContent('Remove them from the list');
+  });
+
+  it('prints no removal setting where every turn asks about different edges', () => {
+    renderCensusPrompt({ createEdge: ADVICE, removeAfterConsideration: true });
+
+    expect(
+      screen.queryByText('Nodes that have already been the focal node'),
     ).not.toBeInTheDocument();
   });
 

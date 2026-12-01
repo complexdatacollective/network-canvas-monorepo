@@ -113,11 +113,14 @@ export const edgeTypeAllowsAnyPair = (
 
 /**
  * Which end of each edge the focal node of a One-to-Many Dyad Census prompt
- * is. A prompt that stores no role makes it the source.
+ * is. See `resolveFocalRole` for how it is decided for each focal node type.
  */
 export type FocalRole = 'source' | 'target';
 
 const FOCAL_ROLES: readonly FocalRole[] = ['source', 'target'];
+
+// An undirected edge type has no ends, so its focal node is called the source.
+const UNDIRECTED_FOCAL_ROLES: readonly FocalRole[] = ['source'];
 
 /**
  * Whether an edge of `edgeType` may join a focal node of `focalType` to a
@@ -157,24 +160,108 @@ export const getListedNodeTypes = (
     ),
   );
 
-/**
- * The focal roles under which every one of `focalTypes` has a node type of
- * `nodeTypes` to be asked about. An undirected type answers both roles or
- * neither.
- */
-export const getWorkingFocalRoles = (
+const workingFocalRoles = (
   codebook: EdgeRulesCodebook,
   edgeType: string,
-  focalTypes: readonly string[],
+  focalType: string,
   nodeTypes: readonly string[],
 ): FocalRole[] =>
-  FOCAL_ROLES.filter((focalRole) =>
-    focalTypes.every(
-      (focalType) =>
-        getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
-          .length > 0,
-    ),
+  (isDirectedEdgeType(codebook, edgeType)
+    ? FOCAL_ROLES
+    : UNDIRECTED_FOCAL_ROLES
+  ).filter(
+    (focalRole) =>
+      getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
+        .length > 0,
   );
+
+/**
+ * Whether a focal node of `focalType` could be at either end of the edges
+ * that a One-to-Many Dyad Census prompt creating `edgeType` asks about, so
+ * that the prompt's stored focal role decides which end it is.
+ */
+export const focalRoleIsAChoice = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalType: string,
+  nodeTypes: readonly string[],
+): boolean =>
+  workingFocalRoles(codebook, edgeType, focalType, nodeTypes).length > 1;
+
+/**
+ * The end of each edge that a focal node of `focalType` is on a One-to-Many
+ * Dyad Census prompt creating `edgeType`, among the node types `nodeTypes`.
+ * On a directed type, a focal type that some node type can be listed for in
+ * only one role takes that role, and one that works in both takes
+ * `preferredRole`, the role stored on the prompt. An undirected type has no
+ * ends, so it answers `'source'`. Undefined when a focal node of the type has
+ * nothing to be asked about.
+ */
+export const resolveFocalRole = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalType: string,
+  nodeTypes: readonly string[],
+  preferredRole: FocalRole = 'source',
+): FocalRole | undefined => {
+  const roles = workingFocalRoles(codebook, edgeType, focalType, nodeTypes);
+  return roles.includes(preferredRole) ? preferredRole : roles[0];
+};
+
+/**
+ * Whether the turn of a focal node in `focalRole` and the turn of a node it
+ * lists, which is focal in `listedRole`, ask about the same edge between the
+ * two. On an undirected type they always do. On a directed type they do when
+ * the two are at opposite ends: an edge from one to the other is asked about
+ * on both turns. At the same end, each turn asks about a different direction.
+ */
+export const focalTurnsAskAboutSameEdge = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalRole: FocalRole,
+  listedRole: FocalRole,
+): boolean =>
+  !isDirectedEdgeType(codebook, edgeType) || focalRole !== listedRole;
+
+/**
+ * Whether a One-to-Many Dyad Census prompt creating `edgeType` can ask about
+ * the same edge twice, once on the turn of each of its two nodes: some focal
+ * type lists another focal type (or itself) whose turns ask about the same
+ * edge (see `focalTurnsAskAboutSameEdge`). Only then does the prompt's
+ * `removeAfterConsideration` setting change anything. `focalTypes` undefined
+ * makes every type of `nodeTypes` focal.
+ */
+export const oneToManyAsksAboutAnEdgeTwice = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalTypes: readonly string[] | undefined,
+  nodeTypes: readonly string[],
+  preferredRole: FocalRole = 'source',
+): boolean => {
+  const focal = (focalTypes ?? nodeTypes).filter((type) =>
+    nodeTypes.includes(type),
+  );
+  const roleOf = (type: string) =>
+    resolveFocalRole(codebook, edgeType, type, nodeTypes, preferredRole);
+  return focal.some((focalType) => {
+    const focalRole = roleOf(focalType);
+    if (focalRole === undefined) return false;
+    return getListedNodeTypes(
+      codebook,
+      edgeType,
+      focalType,
+      nodeTypes,
+      focalRole,
+    ).some((listedType) => {
+      if (!focal.includes(listedType)) return false;
+      const listedRole = roleOf(listedType);
+      return (
+        listedRole !== undefined &&
+        focalTurnsAskAboutSameEdge(codebook, edgeType, focalRole, listedRole)
+      );
+    });
+  });
+};
 
 /**
  * The pairs of `nodes` an edge of `edgeType` may join, as `[source, target]`.

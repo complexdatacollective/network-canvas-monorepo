@@ -85,10 +85,15 @@ const byName: NodeTypeSortRule[] = [
   },
 ];
 
-const prompt = (id: string, sorted = true) => ({
+const prompt = (
+  id: string,
+  removeAfterConsideration: boolean,
+  sorted = true,
+) => ({
   id: testId(id),
   text: { en: 'Who do they know?' },
   createEdge: EDGE_TYPE,
+  ...(removeAfterConsideration ? { removeAfterConsideration } : {}),
   ...(sorted ? { bucketSortOrder: byName } : {}),
 });
 
@@ -100,8 +105,10 @@ const stageWith = (
   type: 'OneToManyDyadCensus',
   label: { en: 'One to many' },
   subject: { entity: 'node', types: [NODE_TYPE] },
-  behaviours: { removeAfterConsideration },
-  prompts: [prompt('first'), prompt('second', secondPromptSorted)],
+  prompts: [
+    prompt('first', removeAfterConsideration),
+    prompt('second', removeAfterConsideration, secondPromptSorted),
+  ],
 });
 
 // Stored out of alphabetical order: while the interview is locked the name
@@ -270,6 +277,13 @@ describe('OneToManyDyadCensus when the passphrase is entered part-way', () => {
     await waitFor(() => expect(focalLabel()).toBe('Alice'));
     await settle();
     expect(focal).toEqual(['alice']);
+  });
+
+  it('lists the people in the order they were added, not the order the focal people take their turns', async () => {
+    const { focalLabel, targets } = await renderCensus({ unlocked: true });
+
+    await waitFor(() => expect(focalLabel()).toBe('Alice'));
+    expect(targets()).toEqual(['carol', 'bob']);
   });
 
   it('resumes on the last focal person when going back to a prompt with removeAfterConsideration', async () => {

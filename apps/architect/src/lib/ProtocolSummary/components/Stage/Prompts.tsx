@@ -24,9 +24,15 @@ export type PromptType = {
 type PromptsProps = {
   prompts?: PromptType[] | null;
   stageType: string;
+  /** The node types of the stage that the prompts belong to. */
+  stageNodeTypes?: readonly string[];
 };
 
-const Prompts = ({ prompts = null, stageType }: PromptsProps) => {
+const Prompts = ({
+  prompts = null,
+  stageType,
+  stageNodeTypes = [],
+}: PromptsProps) => {
   const intl = useAppIntl();
   if (!prompts) {
     return null;
@@ -35,7 +41,12 @@ const Prompts = ({ prompts = null, stageType }: PromptsProps) => {
   return (
     <SectionFrame title={intl.formatMessage(messages.prompts)}>
       {prompts.map((prompt) => (
-        <Prompt key={prompt.id} {...prompt} stageType={stageType} />
+        <Prompt
+          key={prompt.id}
+          {...prompt}
+          stageType={stageType}
+          stageNodeTypes={stageNodeTypes}
+        />
       ))}
     </SectionFrame>
   );

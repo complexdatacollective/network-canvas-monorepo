@@ -48,7 +48,7 @@ describe('getInterfaceTemplate', () => {
    * `automaticLayout: false` as equivalent to the key being absent precisely
    * because the template seeds `true`.
    */
-  it('seeds the layout and consideration behaviours their interfaces are designed around', () => {
+  it('seeds the layout behaviours their interfaces are designed around', () => {
     expect(getInterfaceTemplate('Narrative')).toEqual({
       behaviours: { allowRepositioning: true, automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
@@ -56,9 +56,6 @@ describe('getInterfaceTemplate', () => {
     expect(getInterfaceTemplate('NetworkComposer')).toEqual({
       behaviours: { automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
-    });
-    expect(getInterfaceTemplate('OneToManyDyadCensus')).toEqual({
-      behaviours: { removeAfterConsideration: true },
     });
   });
 

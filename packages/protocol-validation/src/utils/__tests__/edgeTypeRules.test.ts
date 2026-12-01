@@ -6,9 +6,12 @@ import {
   edgeTypeAllowsFocalPair,
   getEligibleOrderedPairs,
   getEndpointRules,
+  focalRoleIsAChoice,
+  focalTurnsAskAboutSameEdge,
   getListedNodeTypes,
-  getWorkingFocalRoles,
   isDirectedEdgeType,
+  oneToManyAsksAboutAnEdgeTwice,
+  resolveFocalRole,
   validateNetworkAgainstEndpointRules,
 } from '../edgeTypeRules.ts';
 
@@ -382,21 +385,70 @@ describe('the focal node of a One-to-Many census', () => {
     ).toEqual(['person']);
   });
 
-  it('finds the roles that work for every focal type', () => {
-    expect(getWorkingFocalRoles(codebook, 'follows', types, types)).toEqual([
+  it('infers the role of each focal type from the edge type rules', () => {
+    // advice goes from person to org only: a person is the source of its
+    // edges and an org the target, whatever the prompt prefers.
+    expect(resolveFocalRole(codebook, 'advice', 'person', types)).toBe(
       'source',
-      'target',
-    ]);
-    expect(getWorkingFocalRoles(codebook, 'advice', ['person'], types)).toEqual(
-      ['source'],
     );
-    expect(getWorkingFocalRoles(codebook, 'advice', types, types)).toEqual([]);
-    expect(getWorkingFocalRoles(codebook, 'worksAt', types, types)).toEqual([
-      'source',
-      'target',
-    ]);
     expect(
-      getWorkingFocalRoles(codebook, 'supervises', ['org'], types),
-    ).toEqual([]);
+      resolveFocalRole(codebook, 'advice', 'person', types, 'target'),
+    ).toBe('source');
+    expect(resolveFocalRole(codebook, 'advice', 'org', types)).toBe('target');
+    expect(focalRoleIsAChoice(codebook, 'advice', 'person', types)).toBe(false);
+  });
+
+  it('takes the preferred role when a focal type works in both', () => {
+    expect(resolveFocalRole(codebook, 'follows', 'org', types)).toBe('source');
+    expect(resolveFocalRole(codebook, 'follows', 'org', types, 'target')).toBe(
+      'target',
+    );
+    expect(focalRoleIsAChoice(codebook, 'follows', 'org', types)).toBe(true);
+  });
+
+  it('calls the focal node the source on an undirected type', () => {
+    expect(resolveFocalRole(codebook, 'worksAt', 'org', types, 'target')).toBe(
+      'source',
+    );
+    expect(focalRoleIsAChoice(codebook, 'worksAt', 'org', types)).toBe(false);
+  });
+
+  it('gives no role to a focal type with nothing to be asked about', () => {
+    expect(resolveFocalRole(codebook, 'supervises', 'org', types)).toBe(
+      undefined,
+    );
+    expect(resolveFocalRole(codebook, 'worksAt', 'org', ['org'])).toBe(
+      undefined,
+    );
+  });
+
+  it('asks about the same edge on two turns at opposite ends of a directed type', () => {
+    expect(
+      focalTurnsAskAboutSameEdge(codebook, 'advice', 'source', 'target'),
+    ).toBe(true);
+    expect(
+      focalTurnsAskAboutSameEdge(codebook, 'supervises', 'source', 'source'),
+    ).toBe(false);
+    expect(
+      focalTurnsAskAboutSameEdge(codebook, 'knows', 'source', 'source'),
+    ).toBe(true);
+  });
+
+  it('finds the prompts that can ask about an edge twice', () => {
+    expect(
+      oneToManyAsksAboutAnEdgeTwice(codebook, 'advice', undefined, types),
+    ).toBe(true);
+    expect(
+      oneToManyAsksAboutAnEdgeTwice(codebook, 'advice', ['person'], types),
+    ).toBe(false);
+    expect(
+      oneToManyAsksAboutAnEdgeTwice(codebook, 'supervises', undefined, types),
+    ).toBe(false);
+    expect(
+      oneToManyAsksAboutAnEdgeTwice(codebook, 'worksAt', ['org'], types),
+    ).toBe(false);
+    expect(
+      oneToManyAsksAboutAnEdgeTwice(codebook, 'knows', ['org'], types),
+    ).toBe(true);
   });
 });

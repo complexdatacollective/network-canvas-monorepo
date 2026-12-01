@@ -83,7 +83,6 @@ const oneToManyCensus = {
   type: 'OneToManyDyadCensus',
   label: { en: 'Who knows whom' },
   subject: { entity: 'node', types: [PERSON] },
-  behaviours: { removeAfterConsideration: false },
   prompts: [
     {
       id: testId('otm-p1'),

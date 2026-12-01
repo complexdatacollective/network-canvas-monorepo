@@ -41,7 +41,6 @@ export const SECTION_KEYS = [
   'map-appearance',
   'map-layers',
   'map-view',
-  'node-availability',
   'node-type',
   'nomination-limits',
   'nomination-prompts',

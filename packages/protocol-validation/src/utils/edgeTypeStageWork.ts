@@ -5,8 +5,7 @@ import type { Stage } from '../schemas/9/stages/index.ts';
 import {
   edgeTypeAllowsAnyPair,
   edgeTypeAllowsEndpoints,
-  getListedNodeTypes,
-  isDirectedEdgeType,
+  resolveFocalRole,
 } from './edgeTypeRules.ts';
 
 type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
@@ -90,7 +89,6 @@ const unworkableFocalTypesOf = (
   prompt: Readonly<{
     createEdge: string;
     focalTypes?: readonly string[];
-    focalRole?: 'target';
   }>,
   nodeTypes: readonly string[],
   edgeType: string,
@@ -99,15 +97,10 @@ const unworkableFocalTypesOf = (
   if (prompt.createEdge !== edgeType) return [];
   // A prompt with no pair at all is `findStagesWithoutEligibleWork`'s.
   if (hasNoPair(codebook, edgeType, nodeTypes)) return [];
-  const focalRole =
-    prompt.focalRole === 'target' && isDirectedEdgeType(codebook, edgeType)
-      ? 'target'
-      : 'source';
   return (prompt.focalTypes ?? nodeTypes).filter(
     (focalType) =>
       nodeTypes.includes(focalType) &&
-      getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
-        .length === 0,
+      resolveFocalRole(codebook, edgeType, focalType, nodeTypes) === undefined,
   );
 };
 
@@ -122,7 +115,7 @@ type FocalTypeOnPrompt<S> = Readonly<{
  * The focal node types of One-to-Many Dyad Census prompts creating `edgeType`
  * that would have nothing to be asked about if `codebook` held the edge type
  * as it does: no node type of the stage that the edge type connects them to,
- * in the direction set on the prompt. A prompt whose edge type allows no pair
+ * at either end of the edge. A prompt whose edge type allows no pair
  * at all is left to `findStagesWithoutEligibleWork`. In stage, then prompt,
  * then focal type order.
  */

@@ -145,10 +145,6 @@ const SENTENCES_THAT_NAME_A_CONTROL = [
     ],
   },
   {
-    sentence: 'protocolBuilder.censusPrompts.oneToManyGuidance',
-    names: ['protocolBuilder.dynamicText.nodeLabel'],
-  },
-  {
     sentence: 'protocolBuilder.censusPrompts.tieStrengthPromptTextHint',
     names: [
       'protocolBuilder.dynamicText.firstNodeLabel',

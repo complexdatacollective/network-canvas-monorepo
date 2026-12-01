@@ -788,6 +788,31 @@ const oneToManySortRulesGainNodeType = (protocol: unknown) => {
 };
 
 /**
+ * A schema 9 One-to-Many Dyad Census decides for each prompt whether a node
+ * that has taken its turn is removed from the list. When the stage's
+ * `behaviours.removeAfterConsideration` is true, each of its prompts gets
+ * `removeAfterConsideration: true`; a prompt that keeps nodes in the list has
+ * no such key. The stage setting is removed, with `behaviours` when nothing
+ * else is left in it.
+ */
+const oneToManyRemovalMovesToPrompts = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') continue;
+    if (!isRecord(stage.behaviours)) continue;
+    const { removeAfterConsideration, ...otherBehaviours } = stage.behaviours;
+    if (removeAfterConsideration === true) {
+      for (const prompt of Array.isArray(stage.prompts) ? stage.prompts : []) {
+        if (isRecord(prompt)) prompt.removeAfterConsideration = true;
+      }
+    }
+    if (Object.keys(otherBehaviours).length === 0) delete stage.behaviours;
+    else stage.behaviours = otherBehaviours;
+  }
+};
+
+/**
  * A schema 9 Narrative highlight is a switch with a label that lights one
  * boolean attribute per node type, so each schema 8 highlight becomes an entry
  * naming the stage's one node type. The interview can light only a boolean
@@ -1415,6 +1440,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
   oneToManySortRulesGainNodeType(migrated);
+  oneToManyRemovalMovesToPrompts(migrated);
   // After the legend labels are added and repaired.
   narrativeHighlightEntries(migrated);
   // After every other step that reads a Composer's `subject.type`.
@@ -1505,6 +1531,7 @@ const migrationV8toV9 = createMigration({
 - Layout attributes of edge types and of the ego are removed, because only nodes can have positions and no stage could record one. Skip logic and filter rules that used these attributes are removed too.
 - Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.
 - A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.
+- On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
   migrate: migrateDocument,
 });

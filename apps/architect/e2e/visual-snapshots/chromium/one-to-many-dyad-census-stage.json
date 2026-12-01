@@ -1,7 +1,4 @@
 {
-  "behaviours": {
-    "removeAfterConsideration": true
-  },
   "id": "id-1",
   "label": {
     "en": "Who Knows This Person?"
@@ -10,6 +7,7 @@
     {
       "createEdge": "id-2",
       "id": "id-3",
+      "removeAfterConsideration": true,
       "text": {
         "en": "Who does this person know?"
       }

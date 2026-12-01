@@ -507,21 +507,6 @@
     "es": "Conjunto de preguntas",
     "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.promptCollection"
   },
-  "protocolBuilder.removeAfterConsideration.description": {
-    "en": "Choose whether a focal node remains available after it has been considered.",
-    "es": "Elige si un nodo focal sigue disponible después de evaluarlo.",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.chooseWhetherAFocalNodeRemains"
-  },
-  "protocolBuilder.removeAfterConsideration.fieldLabel": {
-    "en": "Removal behavior",
-    "es": "Comportamiento de eliminación",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.removalBehavior"
-  },
-  "protocolBuilder.removeAfterConsideration.title": {
-    "en": "Node availability",
-    "es": "Disponibilidad de nodos",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.nodeAvailability"
-  },
   "protocolBuilder.searchOptions.description": {
     "en": "Configure how participants find and select nodes from the roster.",
     "es": "Configura cómo quienes participan encuentran y seleccionan los nodos de la lista.",

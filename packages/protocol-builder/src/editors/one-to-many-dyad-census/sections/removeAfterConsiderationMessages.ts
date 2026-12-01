@@ -1,46 +1,34 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 
 /**
- * The words for a One-to-Many Dyad Census's one behaviour: whether a person
- * the participant has been asked about stays in the list. The stage editor
- * and the printable protocol summary both name it.
+ * The words for a One-to-Many Dyad Census prompt's removal setting: whether a
+ * node that has taken its turn as the focal node stays in the lists of later
+ * turns. The prompt dialog and the printable protocol summary both name it.
  */
 export const removeAfterConsiderationMessages = defineMessages({
-  title: {
-    id: 'protocolBuilder.removeAfterConsideration.title',
-    defaultMessage: 'Node availability',
-    description:
-      'Names this section of the stage editor, in the editor’s outline and to assistive technology. A node is one member of the network the participant is building; this section decides whether one they have already been asked about stays available to be asked about again.',
-  },
-  description: {
-    id: 'protocolBuilder.removeAfterConsideration.description',
-    defaultMessage:
-      'Choose whether a focal node remains available after it has been considered.',
-    description: 'Description of the section named above.',
-  },
   fieldLabel: {
     id: 'protocolBuilder.removeAfterConsideration.fieldLabel',
-    defaultMessage: 'Removal behavior',
+    defaultMessage: 'Nodes that have already been the focal node',
     description:
-      'Label of the two-answer control that decides what becomes of a person the participant has already been asked about.',
+      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether a node stays in the list after it has taken its turn as the focal node, and the name of the same setting in the printable protocol summary. The focal node is the node that the participant is asked about at that moment.',
   },
-  directedHint: {
-    id: 'protocolBuilder.removeAfterConsideration.directedHint',
+  hint: {
+    id: 'protocolBuilder.removeAfterConsideration.hint',
     defaultMessage:
-      'This choice applies only to prompts whose edge type is undirected. A prompt whose edge type is directed lists every node that the edge type allows on every turn.',
+      'When a node takes its turn as the focal node, the participant is asked about the edge between it and each node in the list. If the node stays in the list after its turn, the participant can be asked about the same edge again when another node is the focal node.',
     description:
-      'Guidance under the control that decides whether a node that the participant has already been asked about stays in the list, in the One-to-Many Dyad Census stage editor. Read by the researcher designing the stage. A directed edge type has a source and a target, so a node that was already asked about can still be connected in the other direction.',
+      'Guidance under the control that decides whether a node stays in the list after it has taken its turn as the focal node, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when a later turn could ask about an edge that an earlier turn asked about.',
   },
   removeLabel: {
     id: 'protocolBuilder.removeAfterConsideration.removeLabel',
     defaultMessage: 'Remove them from the list',
     description:
-      'The answer that takes a person out of the list the participant chooses from once they have been asked about.',
+      'The answer that takes a node out of the list that the participant chooses from once it has taken its turn as the focal node.',
   },
   keepLabel: {
     id: 'protocolBuilder.removeAfterConsideration.keepLabel',
     defaultMessage: 'Keep them in the list',
     description:
-      'The answer that leaves a person in the list the participant chooses from after they have been asked about, so an answer can be revisited.',
+      'The answer that leaves a node in the list that the participant chooses from after it has taken its turn as the focal node, so that an answer can be revisited.',
   },
 });

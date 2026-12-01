@@ -1208,16 +1208,14 @@
         "entity": "node",
         "types": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"]
       },
-      "behaviours": {
-        "removeAfterConsideration": true
-      },
       "prompts": [
         {
           "id": "5f545490-7a1e-5d85-b5f2-ad857b1728d0",
           "text": {
             "en": "Tap **everyone else who knows {focal_label}**, as far as you are aware."
           },
-          "createEdge": "f6ec9722-15d9-5b94-a240-8464ac326315"
+          "createEdge": "f6ec9722-15d9-5b94-a240-8464ac326315",
+          "removeAfterConsideration": true
         }
       ]
     },

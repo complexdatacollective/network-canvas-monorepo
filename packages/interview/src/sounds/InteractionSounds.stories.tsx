@@ -77,7 +77,6 @@ function buildInterview() {
   const census = interview.addStage('OneToManyDyadCensus', {
     label: 'Choose connections',
     subject: { entity: 'node', types: [person.id] },
-    behaviours: { removeAfterConsideration: false },
   });
   census.addPrompt({
     text: 'Tap the people this person knows, and tap again to undo.',

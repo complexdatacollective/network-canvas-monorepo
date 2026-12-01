@@ -255,12 +255,6 @@ const messages = defineMessages({
     description:
       'Name of the one chip standing for a node or edge type the protocol’s codebook no longer defines. typeId is the raw stored identifier of that type — there is no name left to show, because the definition it would have come from has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records.',
   },
-  editPickedNodeType: {
-    id: 'protocolBuilder.entitySelect.editPickedNodeType',
-    defaultMessage: 'Edit the node type “{nodeType}”',
-    description:
-      'Button beside a list of node types that a researcher can tick, one for each ticked type, which opens the editor of that node type in the codebook. nodeType is the name of the node type. A node type is a kind of network member the study records, such as a person or a place.',
-  },
   missingType: {
     id: 'protocolBuilder.entitySelect.missingType',
     defaultMessage:
@@ -1066,7 +1060,6 @@ function NodeTypesPicker({
   blockChangeReason,
   offerType,
   allowCreate = true,
-  editPickedTypes = false,
   disabled,
   readOnly: readOnlyProp,
   className,
@@ -1081,8 +1074,6 @@ function NodeTypesPicker({
   offerType?: OfferType;
   /** Whether a new node type can be made here. */
   allowCreate?: boolean;
-  /** Whether each ticked type has a button that opens its editor. */
-  editPickedTypes?: boolean;
   onChange: (types: readonly string[]) => void;
   onBlur?: EntitySubjectPickerFieldProps['onBlur'];
   onFocus?: EntitySubjectPickerFieldProps['onFocus'];
@@ -1276,18 +1267,7 @@ function NodeTypesPicker({
       )}
       <EntityTypeCodebookControls
         entityType="node"
-        editableTypes={
-          editPickedTypes
-            ? definedOptions
-                .filter((option) => types.includes(option.value))
-                .map((option) => ({
-                  typeId: option.value,
-                  label: intl.formatMessage(messages.editPickedNodeType, {
-                    nodeType: option.label,
-                  }),
-                }))
-            : []
-        }
+        editableTypes={[]}
         allowCreate={allowCreate}
         disabled={disabled}
         readOnly={readOnly}
@@ -1408,8 +1388,8 @@ export type NodeTypeListPickerFieldProps = CreateFormFieldProps<
 /**
  * Several node types, ticked from among those that `offerType` offers, for a
  * setting that names some of a stage's node types rather than the stage's
- * subject. No type can be made here, because the types on offer are the
- * stage's own, and each ticked type has a button that opens its editor.
+ * subject. No type can be made or edited here, because the types on offer
+ * are the stage's own.
  */
 export function NodeTypeListPickerField({
   value,
@@ -1427,7 +1407,6 @@ export function NodeTypeListPickerField({
       onFocus={props.onFocus}
       {...(offerType === undefined ? {} : { offerType })}
       allowCreate={false}
-      editPickedTypes
       disabled={props.disabled ?? false}
       readOnly={props.readOnly ?? false}
       className={props.className}

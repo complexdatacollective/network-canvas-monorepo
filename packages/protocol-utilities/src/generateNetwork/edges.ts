@@ -47,6 +47,9 @@ export type PairEdge = {
  * returned as `negativeIndices` so census stages can record explicit "no"
  * responses; reused pairs are returned apart from both, since they are neither
  * a new edge nor a negative answer.
+ *
+ * `asksAbout` limits the walk to the pairs that a stage asks about, such as
+ * those of a One-to-Many prompt's focal nodes.
  */
 export function createEdgesForPairs(
   ctx: GenerationContext,
@@ -54,6 +57,7 @@ export function createEdgesForPairs(
   edgeType: string,
   probability: number,
   existingEdges: NcEdge[],
+  asksAbout: (source: NcNode, target: NcNode) => boolean = () => true,
 ): {
   created: PairEdge[];
   reused: PairEdge[];
@@ -70,6 +74,7 @@ export function createEdgesForPairs(
     edgeType,
     nodes,
   )) {
+    if (!asksAbout(source, target)) continue;
     const i = indexOf.get(source)!;
     const j = indexOf.get(target)!;
     const from = source[entityPrimaryKeyProperty];

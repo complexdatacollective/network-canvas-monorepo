@@ -466,7 +466,6 @@ describe('worstCaseEntityCounts', () => {
         type: 'OneToManyDyadCensus',
         label: en('Census'),
         subject,
-        behaviours: { removeAfterConsideration: false },
         prompts: [prompt],
       },
     };

@@ -73,11 +73,11 @@ describe('what a subject change invalidates', () => {
 
   it('names a key only the interface template knows about', () => {
     const resets = subjectDependentResets(['prompts'], {
-      behaviours: { removeAfterConsideration: true },
+      behaviours: { automaticLayout: true },
     });
 
     expect(resets).toEqual([
-      { key: 'behaviours', value: { removeAfterConsideration: true } },
+      { key: 'behaviours', value: { automaticLayout: true } },
       { key: 'prompts', value: undefined },
     ]);
   });
@@ -318,13 +318,11 @@ describe('the One-to-Many Dyad Census prompts that need a node type', () => {
   const isAskedAbout = (
     _edgeType: string,
     focalType: string,
-    focalRole: 'source' | 'target',
     types: readonly string[],
-  ) => {
-    if (focalType === GROUP) return types.includes(GROUP);
-    if (focalRole === 'target') return false;
-    return types.includes(focalType === PERSON ? PLACE : PERSON);
-  };
+  ) =>
+    focalType === GROUP
+      ? types.includes(GROUP)
+      : types.includes(focalType === PERSON ? PLACE : PERSON);
 
   it('names a prompt that would be left with no focal node types', () => {
     expect(
@@ -355,20 +353,6 @@ describe('the One-to-Many Dyad Census prompts that need a node type', () => {
         isAskedAbout,
       ),
     ).toEqual({ highlight: [], connect: [], focal: [1, 3] });
-  });
-
-  it('judges a focal node type in the direction set on the prompt', () => {
-    // As a target, a person was never asked about anybody, so removing the
-    // place takes nothing from it.
-    expect(
-      promptsNeedingNodeType(
-        [{ createEdge: 'knows', focalTypes: [PERSON], focalRole: 'target' }],
-        PLACE,
-        [PERSON, GROUP],
-        allowsAnyPair,
-        isAskedAbout,
-      ),
-    ).toEqual({ highlight: [], connect: [], focal: [] });
   });
 
   it('judges focal node types only on a One-to-Many Dyad Census stage', () => {

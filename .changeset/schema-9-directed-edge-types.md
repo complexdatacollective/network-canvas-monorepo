@@ -32,13 +32,23 @@ layouts, and stages that show several node types.
   order names no node type, and a rule with `property: '@type'` and an
   `order` of node types sorts nodes by their node type. On these stages and
   on the bin stages, a rule about a categorical or ordinal attribute can give
-  an `order` of the attribute's values instead of a direction. A One-to-Many
-  Dyad Census prompt on a directed type can set `focalRole: 'target'`, and a
-  prompt on a stage with several node types lists its `focalTypes`, the node
-  types whose nodes take turns as the focal node. Validation reports a prompt
-  whose edge type cannot connect a focal type, in the prompt's direction, to
-  any node type on the stage. `findStagesWithUnworkableFocalTypes` finds the
-  stages that a change to an edge type would leave with such a prompt.
+  an `order` of the attribute's values instead of a direction.
+- A One-to-Many Dyad Census prompt on a stage with several node types lists
+  its `focalTypes`, the node types whose nodes take turns as the focal node.
+  On a directed type, each focal type is at the end of the edge that the
+  allowed connections permit, and `focalRole: 'target'` applies only to a
+  focal type that could be at either end. `resolveFocalRole`,
+  `focalRoleIsAChoice` and `oneToManyAsksAboutAnEdgeTwice` in
+  `@codaco/protocol-validation/edge-type-rules` answer these questions.
+  Validation reports a prompt whose edge type cannot connect a focal type to
+  any node type on the stage, at either end of an edge.
+  `findStagesWithUnworkableFocalTypes` finds the stages that a change to an
+  edge type would leave with such a prompt.
+- The setting that removes a node from the list after its turn as the focal
+  node moves from the One-to-Many Dyad Census stage's
+  `behaviours.removeAfterConsideration` to each prompt's
+  `removeAfterConsideration`, which is absent when nodes stay in the list.
+  Migration from schema 8 copies the stage's setting into each prompt.
 - Migration from schema 8 turns subjects into one-element lists, layout
   variables into layouts, a Sociogram prompt's edge creation or highlighting
   into `edges.create` or `highlight` (splitting a Sociogram whose prompts used

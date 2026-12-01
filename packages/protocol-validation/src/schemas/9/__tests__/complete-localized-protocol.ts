@@ -544,9 +544,12 @@ const protocolDocument = () => ({
       type: 'OneToManyDyadCensus',
       label: localized('One to many'),
       subject: { entity: 'node', types: ['person'] },
-      behaviours: { removeAfterConsideration: false },
       prompts: [
-        { id: 'p1', text: localized('Who knows whom?'), createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: localized('Who knows whom?'),
+          createEdge: 'knows',
+        },
       ],
     },
     {

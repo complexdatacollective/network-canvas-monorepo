@@ -460,7 +460,6 @@ const CASES: readonly EditorCase[] = [
       'Node setup',
       'Filter network',
       'Prompt collection',
-      'Node availability',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -469,12 +468,11 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
       subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       label: { 'en-US': 'Full one-to-many dyad census' },
-      behaviours: { removeAfterConsideration: false },
       prompts: [ONE_TO_MANY_PROMPT],
     },
     codebook: {

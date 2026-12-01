@@ -1529,7 +1529,6 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
       fields: {
         label: en('Census'),
         subject: { entity: 'node', types },
-        behaviours: { removeAfterConsideration: false },
         prompts,
       },
     },
@@ -1900,7 +1899,6 @@ describe('the node types a One-to-Many census shows', () => {
       fields: {
         label: en('Census'),
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
-        behaviours: { removeAfterConsideration: true },
         prompts,
       },
     },

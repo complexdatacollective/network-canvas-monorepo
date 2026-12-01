@@ -797,12 +797,10 @@
           "text": {
             "en": "Tap everyone who **studies with** this person."
           },
-          "createEdge": "bb033990-963c-5e4b-9630-51db1773684c"
+          "createEdge": "bb033990-963c-5e4b-9630-51db1773684c",
+          "removeAfterConsideration": true
         }
-      ],
-      "behaviours": {
-        "removeAfterConsideration": true
-      }
+      ]
     },
     {
       "id": "101ed902-71a8-5f3b-8302-067bf5dcabc2",

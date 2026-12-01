@@ -20,8 +20,10 @@ and stages with several node types.
   directed edge type on its own screen, and skip pairs that the edge type's
   allowed connections rule out. The One-to-Many Dyad Census gives a turn as
   the focal node only to nodes of the prompt's focal node types, lists only
-  nodes that the focal node can be connected to, and can make the focal node
-  the target of each edge.
+  nodes that the focal node can be connected to, and puts each focal node at
+  the end of the edge that the allowed connections permit. An edge created on
+  one focal node's turn shows as selected when the node at its other end has
+  its turn.
 - A Network Composer has a button for each node type that participants can
   add. Its inspector shows both edges of a pair that runs in both directions,
   and can reverse the direction of a directed edge.
@@ -42,10 +44,13 @@ and stages with several node types.
   a categorical or ordinal attribute can put the attribute's values in a
   custom order. In a One-to-Many Dyad Census prompt, **Focal node types**
   sets which node types take turns as the focal node on a stage with several
-  node types, **Edges created on this prompt** sets the direction of the
-  edges, and the summary **Who is asked about whom** shows the node types
-  that each focal node type is asked about. Architect shows an error on a
-  setting that leaves a focal node type with no nodes to be asked about, and
+  node types. **Edges created on this prompt** sets the direction of the
+  edges, and is shown only when the edge type's allowed connections let a
+  focal node type be at either end of an edge. **Nodes that have already
+  been the focal node** replaces the stage's **Node availability** section,
+  and is shown only on a prompt that could ask about the same edge twice.
+  Architect shows an error that names the edge type and the node types when
+  a setting leaves a focal node type with no nodes to be asked about, and
   does not save an edge type's allowed connections if they would do this to
   a prompt. Architect warns
   when a Sociogram's first prompt needs nodes that no earlier stage has

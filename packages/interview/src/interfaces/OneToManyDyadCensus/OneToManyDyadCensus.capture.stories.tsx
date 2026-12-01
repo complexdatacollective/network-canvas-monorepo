@@ -21,7 +21,6 @@ const build = () => {
     label: 'One-to-Many Dyad Census',
     initialNodes: { count: 8 },
     subject: { entity: 'node', types: [nt.id] },
-    behaviours: { removeAfterConsideration: false },
   });
   stage.addPrompt({
     text: 'Which of the people shown below go to this person for advice?',

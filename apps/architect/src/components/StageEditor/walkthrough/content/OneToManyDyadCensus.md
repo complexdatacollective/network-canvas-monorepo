@@ -62,9 +62,9 @@ The **Created edge type** controls what is created by nominating an alter. If th
 
 When the stage shows more than one node type, **Focal node types** sets which alters take a turn as the focal node. Only the alters of the ticked types take a turn.
 
-When the edge type is directed, **Edges created on this prompt** sets which way the edges point. Choose **From the focal node to the listed nodes** or **From the listed nodes to the focal node**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select. If only one direction works for the focal node types, Architect chooses it for you.
+When the edge type is directed, each focal node type is placed at the end of the edge that the edge type's allowed connections permit. For example, if a person can visit a place but a place cannot visit a person, a person who is the focal node is asked about places, and a place that is the focal node is asked about people. In both cases the edge goes from the person to the place.
 
-The summary **Who is asked about whom** lists, for each focal node type, the node types that its alters are asked about. It warns you if a node type on the stage is not part of the prompt. When the edge type is undirected, it also notes when a pair of focal nodes is asked about twice, once from each alter.
+If a focal node type could be at either end of a directed edge, **Edges created on this prompt** appears. Choose **From the focal node to the listed nodes** or **From the listed nodes to the focal node**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
 
 **Bucket order** sets the order of the focal nodes, and **Bin order** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
 
@@ -72,20 +72,17 @@ When the stage shows more than one node type, piped text can show only the focal
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
-## Behavior
+## Remove alters after their turn
 
-<!-- section: node-availability -->
-<!-- field: behaviours.removeAfterConsideration -->
+<!-- section: prompts -->
 <!-- scene: one-to-many-remove -->
 
-**Removal behavior** decides whether an alter stays in the list after it has been the focal node.
+A prompt shows **Nodes that have already been the focal node** when a later turn could ask about an edge that an earlier turn has already asked about. This happens when the list on a focal node's turn can include alters of a focal node type, and either the edge type is undirected or the two node types are at opposite ends of a directed edge. If both node types are at the same end of a directed edge, each turn asks about a different direction, so the prompt does not show the setting. The setting decides whether an alter stays in the list after it has been the focal node.
 
-- **Remove them from the list** asks about every pair only once. Each turn has a shorter list, and the last alter never takes a turn of its own.
-- **Keep them in the list** shows every other alter on every turn. Each pair comes up twice, once from each side, and edges already made show as selected.
+- **Remove them from the list** asks about every edge only once. Each turn has a shorter list, and an alter whose list would be empty does not take a turn.
+- **Keep them in the list** shows every alter on every turn. Each edge comes up twice, once from each end, and edges already made show as selected.
 
-New stages start with **Remove them from the list**.
-
-This setting applies only to prompts whose edge type is undirected. When the edge type is directed, an edge from one alter to another is different from an edge in the other direction, so the list shows every alter that the edge type allows on every turn.
+New prompts start with **Remove them from the list**.
 
 <!-- include: skip-logic -->
 

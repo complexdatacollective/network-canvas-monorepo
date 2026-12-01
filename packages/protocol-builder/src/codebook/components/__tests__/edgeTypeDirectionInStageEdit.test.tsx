@@ -23,7 +23,6 @@ const censusOnSpare = (prompt: Record<string, unknown> = {}) => ({
   fields: {
     label: { 'en-US': 'Spare census' },
     subject: { entity: 'node', types: [PERSON] },
-    behaviours: { removeAfterConsideration: true },
     prompts: [
       {
         id: testId('prompt-spare'),
@@ -273,7 +272,7 @@ describe('an edge type made from a stage’s edge picker', () => {
     expect(createdNamed(harness, 'Workmate')).toHaveLength(1);
     expect(
       await screen.findByText(
-        /This edge type cannot connect two nodes of type person\./,
+        /^The edge type Workmate cannot connect two nodes of type person\./,
       ),
     ).toBeInTheDocument();
   });

@@ -310,9 +310,15 @@ export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
     .array(entityTypeReference({ entity: 'node' }))
     .min(1)
     .optional(),
-  // On a directed edge type, whether the focal node is the target of the
-  // edges the prompt asks about. Absent, it is the source.
+  // On a directed edge type, whether a focal node whose type the edge type
+  // allows at either end is the target of the edges the prompt asks about.
+  // Absent, it is the source. A focal type that the edge type allows at one
+  // end only is always at that end.
   focalRole: z.literal('target').optional(),
+  // Whether a node that has taken its turn as the focal node is removed from
+  // the list on later turns that would ask about the same edge again. Absent,
+  // it stays in the list.
+  removeAfterConsideration: z.boolean().optional(),
   bucketSortOrder: NodeTypeSortOrderSchema.optional(),
   binSortOrder: NodeTypeSortOrderSchema.optional(),
 });

@@ -3953,7 +3953,7 @@
   },
   "architect.summary.prompt.edgesCreated": {
     "defaultMessage": "Edges created on this prompt",
-    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”."
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed and its allowed connections let a focal node type be at either end of an edge. Its value says which way the edges point for those focal node types, for example “From the focal node to the listed nodes”."
   },
   "architect.summary.prompt.edgesFromFocal": {
     "defaultMessage": "From the focal node to the listed nodes",

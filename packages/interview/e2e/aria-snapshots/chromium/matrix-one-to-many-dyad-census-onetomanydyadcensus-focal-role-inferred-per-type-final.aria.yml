@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Which of these are linked by a visit?" [level=2]
+  - button "Park"
+  - text: Source nodes
+  - listbox "Source nodes":
+    - option "Alice"
+    - option "Bob"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

@@ -29,11 +29,7 @@ import useNodeTypeSortedList, {
   useNodeTypeStepOrder,
 } from '../../hooks/useNodeTypeSortedList';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import {
-  getListedNodes,
-  getOneToManyFocalNodes,
-  removesConsideredNodes,
-} from '../../selectors/dyad-census';
+import { getOneToManyTurns } from '../../selectors/dyad-census';
 import {
   getNetworkEdges,
   getNetworkNodesForType,
@@ -50,7 +46,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
     stage: {
       subject: { types: subjectTypes },
-      behaviours: { removeAfterConsideration: removeSetting },
       prompts,
     },
   } = props;
@@ -76,10 +71,11 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     createEdge: string;
     focalTypes?: string[];
     focalRole?: 'target';
+    removeAfterConsideration?: boolean;
     bucketSortOrder?: NodeTypeSortRule[];
     binSortOrder?: NodeTypeSortRule[];
   }>();
-  const { createEdge, focalRole, bucketSortOrder, binSortOrder } = prompt;
+  const { createEdge, bucketSortOrder, binSortOrder } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
@@ -88,13 +84,12 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // asked about.
   const countFocalNodes = useCallback(
     (
-      ...[census, censusPrompt, censusNodes]: Parameters<
-        typeof getOneToManyFocalNodes
-      >
+      census: Parameters<typeof getOneToManyTurns>[0],
+      censusPrompt: Parameters<typeof getOneToManyTurns>[1],
+      censusNodes: readonly NcNode[],
     ) =>
-      getOneToManyFocalNodes(census, censusPrompt, censusNodes, removeSetting)
-        .length,
-    [removeSetting],
+      getOneToManyTurns(census, censusPrompt, subjectTypes, censusNodes).length,
+    [subjectTypes],
   );
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     prompts,
@@ -102,26 +97,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     countFocalNodes,
   );
   const directed = isDirectedEdgeType(codebook, createEdge);
-  // On a directed prompt the focal node is the source of the edges it asks
-  // about, unless the prompt makes it the target.
-  const focalIsTarget = directed && focalRole === 'target';
-  // Screen-reader-only English, naming the end of each edge the listed people
-  // would be.
-  const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
   const listNameId = useId();
-  const removeAfterConsideration = removesConsideredNodes(
-    codebook,
-    prompt,
-    removeSetting,
-  );
-
-  // The nodes the rules allow the focal node to connect to, in the prompt's
-  // direction.
-  const partnersOf = useCallback(
-    (focal: NcNode, candidates: readonly NcNode[]) =>
-      getListedNodes(codebook, prompt, focal, candidates),
-    [codebook, prompt],
-  );
 
   // The focal people are stepped through by position, so each prompt keeps the
   // order it began with even when the list re-sorts, such as once the
@@ -136,16 +112,17 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // Each node of the prompt's focal types takes a turn as focal unless it has
   // nobody to be asked about: none the rules allow, or, with
   // removeAfterConsideration, only people who took a turn before it and so
-  // have been considered with it already.
-  const focalPeople = useMemo(
+  // have been asked about with it already. The turns follow the bucket order,
+  // and each lists its people in the order they were added to the network.
+  const turns = useMemo(
     () =>
       bucketOrder &&
-      getOneToManyFocalNodes(codebook, prompt, bucketOrder, removeSetting),
-    [bucketOrder, codebook, prompt, removeSetting],
+      getOneToManyTurns(codebook, prompt, subjectTypes, nodes, bucketOrder),
+    [bucketOrder, codebook, nodes, prompt, subjectTypes],
   );
 
   // The index of the last step.
-  const lastStep = (focalPeople ?? []).length - 1;
+  const lastStep = (turns ?? []).length - 1;
 
   // `opensOnLast` marks a prompt entered backwards before its order settled:
   // it has no last step yet, so the stage moves there once the order is known.
@@ -162,11 +139,11 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     setStep({
       prompt: promptIndex,
       index: backwards ? Math.max(lastStep, 0) : 0,
-      opensOnLast: backwards && focalPeople === undefined,
+      opensOnLast: backwards && turns === undefined,
     });
     setCrossingDirection('forwards');
     setIsTransitioning(true);
-  } else if (step.opensOnLast && focalPeople !== undefined) {
+  } else if (step.opensOnLast && turns !== undefined) {
     setStep({
       prompt: promptIndex,
       index: Math.max(lastStep, 0),
@@ -175,7 +152,14 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   }
   const currentStep = step.index;
 
-  const source = focalPeople?.[currentStep];
+  const turn = turns?.[currentStep];
+  const source = turn?.focal;
+  // On a directed edge type, a focal node at the target end lists the
+  // sources of its edges.
+  const focalIsTarget = directed && turn?.focalRole === 'target';
+  // Screen-reader-only English, naming the end of each edge the listed people
+  // would be.
+  const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
 
   const track = useTrack();
   useEffect(() => {
@@ -184,12 +168,9 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     }
   }, [source, track]);
 
-  const targets = useMemo(
-    () => (source ? partnersOf(source, nodes) : []),
-    [nodes, source, partnersOf],
-  );
+  const listedNodes = useMemo(() => [...(turn?.listed ?? [])], [turn]);
   const sortedTargets = useNodeTypeSortedList(
-    targets,
+    listedNodes,
     binSortOrder,
     subjectTypes,
   );
@@ -208,7 +189,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     }
 
     // Nobody is shown until the order settles, so there is no step to leave.
-    if (!focalPeople) return false;
+    if (!turns) return false;
 
     if (direction === 'forwards') {
       if (currentStep < lastStep) {
@@ -243,8 +224,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     return () => clearTimeout(timer);
   }, [isTransitioning]);
 
-  // The edge between the focal node and a listed one, in the prompt's
-  // direction.
+  // The edge between the focal node and a listed one, in the direction that
+  // the focal node's end gives it.
   const edgeBetween = useCallback(
     (focal: NcNode, listed: NcNode) => {
       const [from, to] = focalIsTarget ? [listed, focal] : [focal, listed];
@@ -266,24 +247,10 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     [dispatch, edgeBetween, stageStep],
   );
 
-  // The people who took a turn before the focal node have been considered
-  // with it already.
-  const filteredTargets = useMemo(() => {
-    if (!removeAfterConsideration || !focalPeople) return sortedTargets;
-    const considered = new Set(
-      focalPeople
-        .slice(0, currentStep)
-        .map((node) => node[entityPrimaryKeyProperty]),
-    );
-    return sortedTargets.filter(
-      (node) => !considered.has(node[entityPrimaryKeyProperty]),
-    );
-  }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
-
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => {
       if (!source) return null;
-      // The edge a click toggles, in the prompt's direction.
+      // The edge a click toggles, in the direction of the focal node's turn.
       const selected =
         findEdge(edges, edgeBetween(source, node), directed) !== undefined;
       return (
@@ -333,7 +300,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
             key={source[entityPrimaryKeyProperty]}
             onLayoutAnimationComplete={() => setIsTransitioning(false)}
           />
-        ) : focalPeople ? (
+        ) : turns ? (
           <div key="missing" className="h-24" />
         ) : null}
       </AnimatePresence>
@@ -345,7 +312,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
         </span>
         <NodeList
           id="dyad-census-targets"
-          items={filteredTargets}
+          items={sortedTargets}
           renderItem={renderItem}
           selectionMode="none"
           layoutGroupId={null}

@@ -7,7 +7,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { nodeTypeCapabilityOf } from '@codaco/protocol-validation';
 import {
   edgeTypeAllowsAnyPair,
-  getListedNodeTypes,
+  resolveFocalRole,
 } from '@codaco/protocol-validation/edge-type-rules';
 
 import {
@@ -476,14 +476,13 @@ export default function SubjectSection({
         (edgeType, types) =>
           edgeTypeAllowsAnyPair(protocolContext.codebook, edgeType, types),
         identity.type === 'OneToManyDyadCensus'
-          ? (edgeType, focalType, focalRole, types) =>
-              getListedNodeTypes(
+          ? (edgeType, focalType, types) =>
+              resolveFocalRole(
                 protocolContext.codebook,
                 edgeType,
                 focalType,
                 types,
-                focalRole,
-              ).length > 0
+              ) !== undefined
           : undefined,
       );
       const reasons = [

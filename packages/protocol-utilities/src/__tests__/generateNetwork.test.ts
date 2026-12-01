@@ -2630,7 +2630,6 @@ describe('a census showing several node types', () => {
       label: en('One to many'),
       type: 'OneToManyDyadCensus',
       subject: { entity: 'node', types: ['node-type-2', 'node-type-1'] },
-      behaviours: { removeAfterConsideration: false },
       prompts: [
         {
           id: testId('prompt-otm'),
@@ -2675,4 +2674,47 @@ describe('a census showing several node types', () => {
     ).toEqual([]);
     expect(pairs(generate(undefined))).toEqual(pairs(asTarget));
   });
+
+  /**
+   * A One-to-Many prompt asks only about the edges of its focal nodes, at the
+   * end of the edge that each focal type takes, so no other pair gets an edge.
+   */
+  it.each([
+    [undefined, 'from'],
+    ['target', 'to'],
+  ] as const)(
+    'One-to-Many with focal role %s joins only the pairs of its focal type',
+    (focalRole, focalEnd) => {
+      const { network } = generateNetwork({
+        codebook,
+        stages: [
+          ...generators,
+          {
+            id: testId('stage-otm-focal'),
+            label: en('One to many'),
+            type: 'OneToManyDyadCensus',
+            subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+            prompts: [
+              {
+                id: testId('prompt-otm-focal'),
+                text: en('Who does this place send people to?'),
+                createEdge: 'edge-type-2',
+                focalTypes: ['node-type-2'],
+                ...(focalRole === undefined ? {} : { focalRole }),
+              },
+            ],
+          },
+        ],
+        seed: 3,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+
+      // Each of three places is joined to three people and two other places.
+      expect(network.edges).toHaveLength(15);
+      const types = typeOf(network);
+      for (const edge of network.edges) {
+        expect(types.get(edge[focalEnd])).toBe('node-type-2');
+      }
+    },
+  );
 });

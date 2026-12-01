@@ -20,7 +20,7 @@ import {
 
 import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
-import { getCensusSteps, getOneToManyFocalNodes } from './dyad-census';
+import { getCensusSteps, getOneToManyTurns } from './dyad-census';
 import { getNetwork, getStageIndex } from './session';
 
 type RoutableStage = {
@@ -140,11 +140,16 @@ const narrativeSubjectsShown = (
   return most;
 };
 
-// The focal node types and focal role of a One-to-Many census prompt read
-// from a prompt of any shape: only the settings that it carries.
+// The focal node types, focal role and removal setting of a One-to-Many
+// census prompt read from a prompt of any shape: only the settings that it
+// carries.
 const oneToManySettings = (
   prompt: object,
-): { focalTypes?: string[]; focalRole?: 'target' } => ({
+): {
+  focalTypes?: string[];
+  focalRole?: 'target';
+  removeAfterConsideration?: boolean;
+} => ({
   ...('focalTypes' in prompt &&
     Array.isArray(prompt.focalTypes) && {
       focalTypes: prompt.focalTypes.filter(
@@ -153,13 +158,11 @@ const oneToManySettings = (
     }),
   ...('focalRole' in prompt &&
     prompt.focalRole === 'target' && { focalRole: 'target' as const }),
+  ...('removeAfterConsideration' in prompt &&
+    prompt.removeAfterConsideration === true && {
+      removeAfterConsideration: true,
+    }),
 });
-
-// The removeAfterConsideration setting of a stage of any shape.
-const removesAfterConsideration = (stage: RoutableStage): boolean =>
-  stage.behaviours !== undefined &&
-  'removeAfterConsideration' in stage.behaviours &&
-  stage.behaviours.removeAfterConsideration === true;
 
 // Whether any prompt of a census can ask about a pair of `nodes`: its edge
 // type's endpoint rules may allow no pair of the types the network holds. A
@@ -167,6 +170,7 @@ const removesAfterConsideration = (stage: RoutableStage): boolean =>
 // somebody to be asked about.
 const censusHasAStep = (
   stage: RoutableStage,
+  stageNodeTypes: readonly string[],
   codebook: CensusCodebook,
   nodes: readonly NcNode[],
 ): boolean =>
@@ -176,11 +180,11 @@ const censusHasAStep = (
     }
     const { createEdge } = prompt;
     return stage.type === 'OneToManyDyadCensus'
-      ? getOneToManyFocalNodes(
+      ? getOneToManyTurns(
           codebook,
           { createEdge, ...oneToManySettings(prompt) },
+          stageNodeTypes,
           nodes,
-          removesAfterConsideration(stage),
         ).length > 0
       : getCensusSteps(codebook, { createEdge }, nodes).length > 0;
   });
@@ -224,7 +228,7 @@ const hasNothingToAsk = (
     const shown = visible.nodes.filter((node) =>
       subjectTypes.includes(node.type),
     );
-    return !censusHasAStep(stage, codebook, shown);
+    return !censusHasAStep(stage, subjectTypes, codebook, shown);
   }
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;

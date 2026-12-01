@@ -91,8 +91,15 @@ means:
 - `getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)`,
   for the node types that a One-to-Many Dyad Census prompt lists for a focal
   node type
-- `getWorkingFocalRoles(codebook, edgeType, focalTypes, nodeTypes)`, for the
-  focal roles that a One-to-Many Dyad Census prompt can use
+- `resolveFocalRole(codebook, edgeType, focalType, nodeTypes, preferredRole)`,
+  for the end of each edge that a focal node of a One-to-Many Dyad Census
+  prompt is on
+- `focalRoleIsAChoice(codebook, edgeType, focalType, nodeTypes)`, for whether
+  the prompt's stored focal role decides that end
+- `focalTurnsAskAboutSameEdge(codebook, edgeType, focalRole, listedRole)`, for
+  whether the turns of two focal nodes ask about the same edge
+- `oneToManyAsksAboutAnEdgeTwice(codebook, edgeType, focalTypes, nodeTypes, preferredRole)`,
+  for whether a prompt's `removeAfterConsideration` setting changes anything
 - `getEligibleOrderedPairs(codebook, edgeType, nodes)`
 - `validateNetworkAgainstEndpointRules(network, codebook)`
 - `collapseUndirectedEndpointRules(rules)`

@@ -11,13 +11,19 @@ import {
   OrderedList,
   UnorderedList,
 } from '@codaco/fresco-ui/typography/UnorderedList';
+import { removeAfterConsiderationMessages } from '@codaco/protocol-builder/editors/one-to-many-dyad-census/removeAfterConsiderationMessages';
 import {
   type CurrentProtocol,
   type LocalizedString,
   NODE_TYPE_SORT_KEY,
   NOMINATION_ORDER_SORT_KEY,
 } from '@codaco/protocol-validation';
-import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
+import {
+  type FocalRole,
+  focalRoleIsAChoice,
+  isDirectedEdgeType,
+  oneToManyAsksAboutAnEdgeTwice,
+} from '@codaco/protocol-validation/edge-type-rules';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import EntityBadge from '../EntityBadge';
@@ -158,7 +164,7 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.edgesCreated',
     defaultMessage: 'Edges created on this prompt',
     description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed and its allowed connections let a focal node type be at either end of an edge. Its value says which way the edges point for those focal node types, for example “From the focal node to the listed nodes”.",
   },
   edgesFromFocal: {
     id: 'architect.summary.prompt.edgesFromFocal',
@@ -432,27 +438,73 @@ const focalTypeRows = (
       ]
     : [];
 
-/** The direction of a One to Many Dyad Census prompt's directed edges. */
-const focalRoleRows = (
+const stringsOf = (value: unknown): string[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : undefined;
+
+/**
+ * The settings of a One to Many Dyad Census prompt that change what it asks:
+ * the direction of its directed edges, where a focal node type could be at
+ * either end of one, and whether a node is removed from the list after its
+ * turn, where a later turn could ask about an edge that an earlier turn asked
+ * about.
+ */
+const oneToManyRows = (
   stageType: string | undefined,
   prompt: Record<string, unknown>,
+  stageNodeTypes: readonly string[],
   codebook: EdgeRulesCodebook,
   intl: IntlShape,
-): ReactNode[][] =>
-  stageType === 'OneToManyDyadCensus' &&
-  typeof prompt.createEdge === 'string' &&
-  isDirectedEdgeType(codebook, prompt.createEdge)
-    ? [
-        [
-          intl.formatMessage(extraMessages.edgesCreated),
-          intl.formatMessage(
-            prompt.focalRole === 'target'
-              ? extraMessages.edgesToFocal
-              : extraMessages.edgesFromFocal,
-          ),
-        ],
-      ]
-    : [];
+): ReactNode[][] => {
+  const edgeType = prompt.createEdge;
+  if (stageType !== 'OneToManyDyadCensus' || typeof edgeType !== 'string') {
+    return [];
+  }
+  const focalRole: FocalRole =
+    prompt.focalRole === 'target' ? 'target' : 'source';
+  const focalTypes = (stringsOf(prompt.focalTypes) ?? stageNodeTypes).filter(
+    (type) => stageNodeTypes.includes(type),
+  );
+  const asksDirection =
+    isDirectedEdgeType(codebook, edgeType) &&
+    focalTypes.some((type) =>
+      focalRoleIsAChoice(codebook, edgeType, type, stageNodeTypes),
+    );
+  const asksRemoval = oneToManyAsksAboutAnEdgeTwice(
+    codebook,
+    edgeType,
+    focalTypes,
+    stageNodeTypes,
+    focalRole,
+  );
+  return [
+    ...(asksDirection
+      ? [
+          [
+            intl.formatMessage(extraMessages.edgesCreated),
+            intl.formatMessage(
+              focalRole === 'target'
+                ? extraMessages.edgesToFocal
+                : extraMessages.edgesFromFocal,
+            ),
+          ],
+        ]
+      : []),
+    ...(asksRemoval
+      ? [
+          [
+            intl.formatMessage(removeAfterConsiderationMessages.fieldLabel),
+            intl.formatMessage(
+              prompt.removeAfterConsideration === true
+                ? removeAfterConsiderationMessages.removeLabel
+                : removeAfterConsiderationMessages.keepLabel,
+            ),
+          ],
+        ]
+      : []),
+  ];
+};
 
 /**
  * The task that a Sociogram prompt sets, derived from its shape, and for a
@@ -509,6 +561,8 @@ type PromptProps = {
   text: LocalizedString;
   /** The type of the stage the prompt belongs to. */
   stageType?: string;
+  /** The node types of the stage the prompt belongs to. */
+  stageNodeTypes?: readonly string[];
   additionalAttributes?: Array<{
     variable: string;
     value: unknown;
@@ -525,6 +579,7 @@ type PromptProps = {
 const Prompt = ({
   text,
   stageType,
+  stageNodeTypes = [],
   additionalAttributes = [],
   ...prompt
 }: PromptProps) => {
@@ -540,7 +595,7 @@ const Prompt = ({
     ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
     ...focalTypeRows(stageType, prompt, intl),
-    ...focalRoleRows(stageType, prompt, codebook, intl),
+    ...oneToManyRows(stageType, prompt, stageNodeTypes, codebook, intl),
     ...highlightRows(prompt.highlight, intl),
   ];
 

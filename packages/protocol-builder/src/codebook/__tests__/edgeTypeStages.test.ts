@@ -20,7 +20,6 @@ const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
   type: 'OneToManyDyadCensus',
   label: { 'en-US': id },
   subject: { entity: 'node', types: [PERSON] },
-  behaviours: { removeAfterConsideration: true },
   prompts: [
     {
       id: testId(`${id}/prompt`),

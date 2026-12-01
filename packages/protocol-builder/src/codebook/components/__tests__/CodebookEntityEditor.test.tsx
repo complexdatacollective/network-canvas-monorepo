@@ -1455,11 +1455,12 @@ describe('an edge type’s direction and allowed connections', () => {
     );
   });
 
-  it('refuses making the type directed when a focal node type of a One-to-Many prompt would have nobody to be asked about', async () => {
+  it('makes the type directed when a focal node type of a One-to-Many prompt can be asked about only from the other end', async () => {
     const host = createInMemoryHost({
       sections: seededSections((sections) => {
-        // Family members may know people. Undirected, that lets a person
-        // be asked about family members.
+        // Family members may know people. Once the type is directed, a person
+        // is at the target end of every edge, so a person who is the focal
+        // node is asked about family members from that end.
         layOver(sections, edgeSection(KNOWS), {
           endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: PERSON }],
         });
@@ -1487,14 +1488,9 @@ describe('an edge type’s direction and allowed connections', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
-    // The prompt has no direction to change while the type is undirected,
-    // so the refusal does not ask for one.
-    const alert = await within(dialog).findByText(/Nothing was saved\./);
-    expect(alert.textContent).toBe(
-      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage. Once the edge type is directed, the edges created on that prompt go from the focal node to the listed nodes, so each focal node type needs an allowed connection that starts at that node type. Nothing was saved. Change the focal node types of that prompt first, or change the allowed connections, for example by reversing a connection.',
-    );
-    expect(onClose).not.toHaveBeenCalled();
-    expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(undefined);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(within(dialog).queryByText(/Nothing was saved\./)).toBeNull();
+    expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(true);
   });
 
   it('saves a change that leaves no stage newly without work, even where one already was', async () => {

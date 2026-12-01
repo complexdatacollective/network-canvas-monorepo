@@ -7,4 +7,7 @@ allowed connections, layouts, the tasks on Sociogram prompts, and the stages
 that can show several node types, so its suggested fixes use the shapes that
 schema 9 stores. It also knows which layout names are refused because of the
 columns that an export writes for each layout, including the screen-space
-columns.
+columns. It knows that each One-to-Many Dyad Census prompt has its own
+setting for removing a node from the list after its turn, and that a prompt's
+direction applies only to a focal node type that could be at either end of an
+edge.

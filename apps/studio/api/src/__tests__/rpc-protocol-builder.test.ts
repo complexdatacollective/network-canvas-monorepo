@@ -843,7 +843,6 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
           type: 'OneToManyDyadCensus',
           label: inEnglish('Focal census'),
           subject: { entity: 'node', types: [PLACED_TYPE] },
-          behaviours: { removeAfterConsideration: true },
           prompts: [
             {
               id: randomUUID(),

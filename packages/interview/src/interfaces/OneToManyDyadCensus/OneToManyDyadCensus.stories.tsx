@@ -28,13 +28,13 @@ function buildInterview(args: StoryArgs) {
     label: 'One-to-Many Dyad Census',
     initialNodes: { count: args.initialNodeCount },
     subject: { entity: 'node', types: [nt.id] },
-    behaviours: { removeAfterConsideration: args.removeAfterConsideration },
   });
 
   for (let i = 0; i < args.promptCount; i++) {
     stage.addPrompt({
       text: `Prompt ${i + 1}: Does this person have a relationship with any of the people below?`,
       createEdge: et.id,
+      removeAfterConsideration: args.removeAfterConsideration,
     });
   }
 
@@ -173,7 +173,6 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
       entity: 'node',
       types: severalTypes ? [person.id, place.id] : [person.id],
     },
-    behaviours: { removeAfterConsideration: false },
   });
   si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
   si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });

@@ -1350,6 +1350,8 @@ export const compile = (
             text: prompt(s.id, i, p.text),
             createEdge: ek,
           };
+          if (type === 'OneToManyDyadCensus')
+            out.removeAfterConsideration = true;
           if (type === 'TieStrengthCensus')
             Object.assign(out, {
               edgeVariable: key(
@@ -1371,8 +1373,6 @@ export const compile = (
           subject: nodeSubject(s.nodeTypeId),
           prompts,
         });
-        if (type === 'OneToManyDyadCensus')
-          st.behaviours = { removeAfterConsideration: true };
         push(st, src);
         break;
       }

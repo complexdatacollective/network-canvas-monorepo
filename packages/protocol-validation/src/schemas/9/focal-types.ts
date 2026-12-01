@@ -1,9 +1,6 @@
-import {
-  type FocalRole,
-  getListedNodeTypes,
-} from '../../utils/edgeTypeRules.ts';
+import { resolveFocalRole } from '../../utils/edgeTypeRules.ts';
 
-type EdgeRulesCodebook = Parameters<typeof getListedNodeTypes>[0] & {
+type EdgeRulesCodebook = Parameters<typeof resolveFocalRole>[0] & {
   node?: Readonly<Record<string, { name?: string } | undefined>>;
 };
 
@@ -12,12 +9,8 @@ type FocalTypeIssue = { path: (string | number)[]; message: string };
 /**
  * The problems with the focal node types of a One-to-Many Dyad Census prompt:
  * each must be one of the stage's node types, named once, and each must have
- * a node type of the stage to be asked about in the prompt's direction.
- * Absent `focalTypes` makes every node type of the stage focal.
- *
- * A focal type that the edge type cannot connect to anything in either
- * direction is reported on the focal type; one that it connects only in the
- * other direction is reported on the focal role, which is what has to change.
+ * a node type of the stage to be asked about at one end of the edge type or
+ * the other. Absent `focalTypes` makes every node type of the stage focal.
  */
 export const findFocalTypeProblems = ({
   codebook,
@@ -25,7 +18,6 @@ export const findFocalTypeProblems = ({
   edgeTypeName,
   nodeTypes,
   focalTypes,
-  focalRole,
   judgeConnections,
   promptPath,
 }: {
@@ -34,7 +26,6 @@ export const findFocalTypeProblems = ({
   edgeTypeName: string;
   nodeTypes: readonly string[];
   focalTypes: readonly string[] | undefined;
-  focalRole: FocalRole;
   judgeConnections: boolean;
   promptPath: readonly (string | number)[];
 }): FocalTypeIssue[] => {
@@ -43,13 +34,6 @@ export const findFocalTypeProblems = ({
     Object.hasOwn(nodeTypeNames, type)
       ? (nodeTypeNames[type]?.name ?? type)
       : type;
-  const listed = (focalType: string, role: FocalRole) =>
-    getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, role);
-  const otherRole: FocalRole = focalRole === 'source' ? 'target' : 'source';
-  const direction =
-    focalRole === 'source'
-      ? 'from the focal node to the listed nodes'
-      : 'from the listed nodes to the focal node';
 
   const entries = (focalTypes ?? nodeTypes).map((type, index) => ({
     type,
@@ -62,11 +46,12 @@ export const findFocalTypeProblems = ({
   return entries.flatMap(({ type, path }): FocalTypeIssue[] => {
     const repeated = seen.has(type);
     seen.add(type);
+    const name = nameOf(type);
     if (!nodeTypes.includes(type)) {
       return [
         {
           path,
-          message: `Focal node type "${nameOf(type)}" is not one of the node types this stage shows.`,
+          message: `Focal node type "${name}" is not one of the node types shown on this stage. Remove it from the focal node types, or add it to the stage.`,
         },
       ];
     }
@@ -74,23 +59,20 @@ export const findFocalTypeProblems = ({
       return [
         {
           path,
-          message: `Focal node type "${nameOf(type)}" is listed more than once.`,
+          message: `Focal node type "${name}" appears more than once in the focal node types. Remove the repeated entry.`,
         },
       ];
     }
-    if (!judgeConnections || listed(type, focalRole).length > 0) return [];
-    if (listed(type, otherRole).length > 0) {
-      return [
-        {
-          path: [...promptPath, 'focalRole'],
-          message: `The edges created on this prompt go ${direction}, and edge type "${edgeTypeName}" cannot connect a node of type "${nameOf(type)}" to any node type this stage shows in that direction.`,
-        },
-      ];
+    if (
+      !judgeConnections ||
+      resolveFocalRole(codebook, edgeType, type, nodeTypes) !== undefined
+    ) {
+      return [];
     }
     return [
       {
         path,
-        message: `Edge type "${edgeTypeName}" cannot connect node type "${nameOf(type)}" to any node type this stage shows, so it cannot be a focal node type.`,
+        message: `Edge type "${edgeTypeName}" cannot connect a node of type "${name}" to a node of any type shown on this stage, so nodes of type "${name}" would have no nodes to be asked about. Remove "${name}" from the focal node types, or change the allowed connections of edge type "${edgeTypeName}".`,
       },
     ];
   });

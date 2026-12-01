@@ -101,13 +101,13 @@ export const stagesLeftWithoutWork = (
 
 /**
  * The names of the One-to-Many Dyad Census stages that would have a prompt
- * with a focal node type that the edge type cannot connect to anything in the
- * prompt's direction if the edge type were saved as `document` describes it,
- * and does not with the edge type as `stored` describes it. Each focal node
- * type of each prompt is judged on its own, so a change that breaks one is
- * refused even when another prompt of the same stage was already broken. As
- * with `stagesLeftWithoutWork`, a focal node type that already had the problem
- * is protocol validation's to report.
+ * with a focal node type that the edge type cannot connect to any node type of
+ * the stage, at either end of an edge, if the edge type were saved as
+ * `document` describes it, and does not with the edge type as `stored`
+ * describes it. Each focal node type of each prompt is judged on its own, so a
+ * change that breaks one is refused even when another prompt of the same stage
+ * was already broken. As with `stagesLeftWithoutWork`, a focal node type that
+ * already had the problem is protocol validation's to report.
  */
 export const stagesLeftWithUnworkableFocalTypes = (
   stages: readonly Readonly<Stage>[],

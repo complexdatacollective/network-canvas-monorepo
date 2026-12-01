@@ -11,9 +11,6 @@ export const oneToManyDyadCensusStage = withUniqueObjectIds(
     type: z.literal('OneToManyDyadCensus'),
     filter: FilterSchema.optional(),
     subject: nodeStageSubjectFor('OneToManyDyadCensus'),
-    behaviours: z.strictObject({
-      removeAfterConsideration: z.boolean(),
-    }),
     prompts: z.array(oneToManyDyadCensusPromptSchema).min(1),
   }),
 );

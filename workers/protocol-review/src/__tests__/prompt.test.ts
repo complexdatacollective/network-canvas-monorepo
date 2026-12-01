@@ -102,7 +102,16 @@ describe('the protocol reference', () => {
   // the focal node cannot be chosen as the source or the target".
   it('limits the focal role to a directed type', () => {
     expect(PROTOCOL_REFERENCE).toContain(
-      '"focalRole"?: "target" (only for a directed type; absent, the focal node is the source)',
+      '"focalRole"?: "target" (only for a directed type, and it applies only to a focal node type that the allowed connections put at either end of an edge',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts: the removal
+  // setting belongs to each One-to-Many prompt, not to its stage.
+  it('puts the One-to-Many removal setting on each prompt', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"removeAfterConsideration"?: true');
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"behaviours": { "removeAfterConsideration"',
     );
   });
 

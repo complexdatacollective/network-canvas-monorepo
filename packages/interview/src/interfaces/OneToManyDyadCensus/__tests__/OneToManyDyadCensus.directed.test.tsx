@@ -83,12 +83,12 @@ const stageWith = ({
   type: 'OneToManyDyadCensus',
   label: { en: 'One to Many' },
   subject: { entity: 'node', types },
-  behaviours: { removeAfterConsideration },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Prompt one' },
       createEdge: EDGE_TYPE,
+      ...(removeAfterConsideration && { removeAfterConsideration }),
       ...prompt,
     },
   ],
@@ -320,39 +320,9 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
     await waitFor(() => expect(edgePairs()).toEqual([['n2', 'n1']]));
   });
 
-  it('with focalRole target the list holds only nodes the rules allow as sources of the focal node', async () => {
-    const { listed, focal, forwards } = renderInterface({
-      stage: stageWith({
-        types: [VENUE, PERSON],
-        prompt: { focalRole: 'target' },
-      }),
-      codebook: codebookWith(PERSON_TO_VENUE),
-      nodes: [alice, cafe, bob],
-    });
-    await waitFor(() => expect(listed()).toEqual(['Alice', 'Bob']));
-    expect(focal()).toBe('Cafe');
-    // Nobody may be the source of an edge to a person, so neither person is
-    // ever focal.
-    expect(await forwards()).toEqual([true]);
-  });
-
-  it('a focal node with no valid partner is skipped', async () => {
-    const { listed, focal, forwards } = renderInterface({
-      stage: stageWith({ types: [VENUE, PERSON] }),
-      codebook: codebookWith(PERSON_TO_VENUE),
-      nodes: [alice, cafe, bob],
-    });
-    // The venue comes first but may not be the source of any edge.
-    await waitFor(() => expect(focal()).toBe('Alice'));
-    expect(listed()).toEqual(['Cafe']);
-
-    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
-    await waitFor(() => expect(focal()).toBe('Bob'));
-    expect(listed()).toEqual(['Cafe']);
-    expect(await forwards()).toEqual([true]);
-  });
-
-  it('removeAfterConsideration is ignored on a directed prompt', async () => {
+  it('never removes a node on a directed type whose focal nodes are all at the same end', async () => {
+    // Each person is the source of the edges on their own turn, so a later
+    // turn asks about the other direction of each pair.
     const { listed, focal, forwards } = renderInterface({
       stage: stageWith({ removeAfterConsideration: true }),
       nodes: [alice, bob, carol],
@@ -368,6 +338,99 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
     await waitFor(() => expect(focal()).toBe('Carol'));
     expect(listed()).toEqual(['Alice', 'Bob']);
     expect(await forwards()).toEqual([true]);
+  });
+});
+
+// Edges go from a person to a venue only, and both types are focal.
+describe('OneToManyDyadCensus with a directed edge type allowed in one direction', () => {
+  const stage = (removeAfterConsideration = false) =>
+    stageWith({
+      types: [PERSON, VENUE],
+      removeAfterConsideration,
+      prompt: { focalTypes: [PERSON, VENUE] },
+    });
+
+  // The stage shows people before venues, so the turns are Alice, Bob, Cafe.
+  it("asks each type from its own end of the edge, and creates the edge from the person on the venue's turn", async () => {
+    const { listed, focal, forwards, listItem, edgePairs } = renderInterface({
+      stage: stage(),
+      codebook: codebookWith(PERSON_TO_VENUE),
+      nodes: [alice, cafe, bob],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe']);
+    expect(screen.getByTestId('targets').dataset.announcedName).toBe(
+      'Target nodes',
+    );
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(listed()).toEqual(['Cafe']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Cafe'));
+    // The venue is the target of its edges, so it is asked about people.
+    expect(listed()).toEqual(['Alice', 'Bob']);
+    expect(screen.getByTestId('targets').dataset.announcedName).toBe(
+      'Source nodes',
+    );
+    fireEvent.click(listItem('Bob')!);
+    await waitFor(() => expect(edgePairs()).toEqual([['n2', 'v1']]));
+    expect(await forwards()).toEqual([true]);
+  });
+
+  it("shows an edge created on the person's turn as selected on the venue's turn", async () => {
+    const { focal, forwards, listItem, edgePairs } = renderInterface({
+      stage: stage(),
+      codebook: codebookWith(PERSON_TO_VENUE),
+      nodes: [alice, cafe, bob],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    fireEvent.click(listItem('Cafe')!);
+    await waitFor(() => expect(edgePairs()).toEqual([['n1', 'v1']]));
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Cafe'));
+    expect(listItem('Alice')?.getAttribute('aria-pressed')).toBe('true');
+    expect(listItem('Bob')?.getAttribute('aria-pressed')).toBe('false');
+
+    // Deselecting it on the venue's turn removes the same edge.
+    fireEvent.click(listItem('Alice')!);
+    await waitFor(() => expect(edgePairs()).toEqual([]));
+  });
+
+  it('with removeAfterConsideration, removes a node from the list once it has taken its turn', async () => {
+    const { listed, focal, forwards } = renderInterface({
+      stage: stage(true),
+      codebook: codebookWith(PERSON_TO_VENUE),
+      nodes: [alice, cafe, bob],
+    });
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(listed()).toEqual(['Cafe']);
+
+    // Alice and Bob were each asked about the cafe on their own turns, so
+    // the cafe has nobody left to be asked about and gets no turn.
+    expect(await forwards()).toEqual([true]);
+  });
+
+  it('uses the stored focal role only for a focal type that could be at either end', async () => {
+    const { listed, focal } = renderInterface({
+      stage: stageWith({
+        types: [VENUE, PERSON],
+        prompt: { focalRole: 'target', focalTypes: [PERSON] },
+      }),
+      codebook: codebookWith(PERSON_TO_VENUE),
+      nodes: [alice, cafe, bob],
+    });
+    // A person can only be the source of a visit, whatever the prompt says.
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe']);
   });
 });
 
