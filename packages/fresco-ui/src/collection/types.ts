@@ -75,14 +75,12 @@ export type ItemProps = {
   'data-focused'?: boolean;
   'data-disabled'?: boolean;
   'data-dragging'?: boolean;
-  'data-drop-target'?: boolean;
+  'data-holding'?: boolean;
   'onFocus'?: React.FocusEventHandler;
   'onClickCapture'?: React.MouseEventHandler;
   'onClick'?: React.MouseEventHandler;
   'onKeyDownCapture'?: React.KeyboardEventHandler;
   'onKeyDown'?: React.KeyboardEventHandler;
-  'onPointerDown'?: React.PointerEventHandler;
-  'onPointerMove'?: React.PointerEventHandler;
 };
 
 /**
