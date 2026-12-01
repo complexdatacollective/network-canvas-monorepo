@@ -259,7 +259,7 @@ describe('an edge type made from a stage’s edge picker', () => {
       (definition) => definition.name === name,
     );
 
-  it('is not made when its connections leave the stage nothing to connect', async () => {
+  it('is made when its connections leave the stage nothing to connect, and the prompt says so', async () => {
     const harness = renderStageEditor({
       stage: censusOnSpare(),
       sections: <OneToManyDyadCensusPromptsSection />,
@@ -269,13 +269,13 @@ describe('an edge type made from a stage’s edge picker', () => {
 
     const { dialog } = await createFromPrompt(harness, FAMILY_MEMBER);
 
-    await waitFor(() =>
-      expect(dialog).toHaveTextContent(
-        'With these allowed connections, the stage "Spare census" would have no two nodes it could connect. Nothing was saved.',
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(createdNamed(harness, 'Workmate')).toHaveLength(1);
+    expect(
+      await screen.findByText(
+        /This edge type cannot connect two nodes of type person\./,
       ),
-    );
-    expect(dialog).toBeInTheDocument();
-    expect(createdNamed(harness, 'Workmate')).toEqual([]);
+    ).toBeInTheDocument();
   });
 
   it('is made when its connections fit the stage', async () => {
