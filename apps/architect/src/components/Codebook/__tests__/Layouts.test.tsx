@@ -79,8 +79,7 @@ const renderCodebook = (protocol: CurrentProtocol = FIXTURE) => {
   return store;
 };
 
-const layoutEntry = (name: string) =>
-  screen.getByRole('region', { name: `${name} layout` });
+const layoutEntry = (name: string) => screen.getByRole('region', { name });
 
 /** The names listed after `term` in an entry. */
 const listed = (entry: HTMLElement, term: string) => {
@@ -135,17 +134,12 @@ describe('the layouts on the Codebook page', () => {
     renderCodebook();
 
     const closeness = layoutEntry('closenessLayout');
-    expect(listed(closeness, 'Stages that place nodes in it')).toEqual([
+    expect(listed(closeness, 'Created on')).toEqual([
       'Sociogram',
       'Network Composer',
     ]);
-    expect(listed(closeness, 'Stages that show its positions')).toEqual([
-      'Narrative',
-    ]);
-    expect(listed(closeness, 'Node types that have positions in it')).toEqual([
-      'person',
-      'venue',
-    ]);
+    expect(listed(closeness, 'Shown on')).toEqual(['Narrative']);
+    expect(listed(closeness, 'Applied to')).toEqual(['person', 'venue']);
     expect(
       within(closeness).getByRole('link', { name: 'Narrative' }),
     ).toHaveAttribute('href', `/protocol/stage/${stageId('Narrative')}`);
@@ -157,25 +151,18 @@ describe('the layouts on the Codebook page', () => {
     );
 
     const shared = layoutEntry('people_and_venues');
-    expect(listed(shared, 'Stages that place nodes in it')).toEqual([
+    expect(listed(shared, 'Created on')).toEqual([
       'Sociogram with people and venues',
     ]);
-    expect(listed(shared, 'Stages that show its positions')).toEqual([
+    expect(listed(shared, 'Shown on')).toEqual([
       'Narrative with people and venues',
     ]);
-    expect(listed(shared, 'Node types that have positions in it')).toEqual([
-      'person',
-      'venue',
-    ]);
+    expect(listed(shared, 'Applied to')).toEqual(['person', 'venue']);
 
     // A layout that is only read has no node types with positions in it.
     const shownOnly = layoutEntry(SHOWN_ONLY_LAYOUT.name);
-    expect(listed(shownOnly, 'Stages that show its positions')).toEqual([
-      'Narrative',
-    ]);
-    expect(
-      within(shownOnly).queryByText('Node types that have positions in it'),
-    ).not.toBeInTheDocument();
+    expect(listed(shownOnly, 'Shown on')).toEqual(['Narrative']);
+    expect(within(shownOnly).queryByText('Applied to')).not.toBeInTheDocument();
   });
 
   it('offers delete only for an unused layout', async () => {
@@ -368,7 +355,7 @@ describe('the layouts on the Codebook page', () => {
 
     expect(layoutEntry('closenessLayout')).toBeInTheDocument();
     expect(
-      screen.queryByRole('region', { name: 'manualLayout layout' }),
+      screen.queryByRole('region', { name: 'manualLayout' }),
     ).not.toBeInTheDocument();
   });
 
@@ -384,9 +371,7 @@ describe('the layouts on the Codebook page', () => {
       'Layout',
       'people_and_venues',
     ]) {
-      expect(
-        screen.queryByRole('region', { name: `${name} layout` }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
     }
   });
 

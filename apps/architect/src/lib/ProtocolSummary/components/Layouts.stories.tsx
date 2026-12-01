@@ -154,13 +154,13 @@ export const LayoutsPage: Story = {
     ).toBeVisible();
 
     const closeness = layoutSection(canvasElement, 'Closeness');
-    await expect(row(closeness, 'Placed on')).toHaveTextContent(
+    await expect(row(closeness, 'Created on')).toHaveTextContent(
       'Place your contacts',
     );
     await expect(row(closeness, 'Shown on')).toHaveTextContent(
       'Tell us about them',
     );
-    const nodeTypes = within(row(closeness, 'Node types')).getAllByRole('link');
+    const nodeTypes = within(row(closeness, 'Applied to')).getAllByRole('link');
     await expect(nodeTypes.map((link) => link.textContent)).toEqual([
       'Person',
       'Venue',
@@ -171,8 +171,8 @@ export const LayoutsPage: Story = {
     await expect(row(seating, 'Shown on')).toHaveTextContent(
       'Tell us about them',
     );
-    await expect(seating.queryByText('Placed on')).not.toBeInTheDocument();
-    await expect(seating.queryByText('Node types')).not.toBeInTheDocument();
+    await expect(seating.queryByText('Created on')).not.toBeInTheDocument();
+    await expect(seating.queryByText('Applied to')).not.toBeInTheDocument();
 
     const checked = layoutSection(canvasElement, 'Checked');
     await expect(row(checked, 'Named in rules on')).toHaveTextContent(

@@ -39,9 +39,9 @@ const messages = defineMessages({
   hint: {
     id: 'protocolBuilder.sociogram.layoutHint',
     defaultMessage:
-      "Stores each node's position on the canvas. Every prompt of this stage uses this layout. Choosing the same layout in other stages keeps the positions as the participant moves from one stage to the next.",
+      "This attribute will store each node's spatial position on the screen as an x/y coordinate. You can re-use this attribute throughout your interview to keep the same node positions, or you can create different layouts for different scenarios.",
     description:
-      'Guidance under the layout control of the sociogram stage. A prompt is one question that the stage asks the participant. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next.',
+      'Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. The attribute is the layout that the control chooses: a named set of node positions. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently.',
   },
 });
 

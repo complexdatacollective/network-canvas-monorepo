@@ -38,12 +38,6 @@ const messages = defineMessages({
     description:
       'Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol.',
   },
-  layout: {
-    id: 'architect.codebook.layouts.layout',
-    defaultMessage: '{name} layout',
-    description:
-      'Heading of the entry for one layout on the Codebook page of Architect. name is the name of the layout that the researcher chose, for example Closeness. A layout is a named set of node positions. Read by the researcher who designs the protocol.',
-  },
   notInUse: {
     id: 'architect.codebook.layouts.notInUse',
     defaultMessage: 'not in use',
@@ -52,21 +46,21 @@ const messages = defineMessages({
   },
   setBy: {
     id: 'architect.codebook.layouts.setBy',
-    defaultMessage: 'Stages that place nodes in it',
+    defaultMessage: 'Created on',
     description:
-      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol.',
   },
   readBy: {
     id: 'architect.codebook.layouts.readBy',
-    defaultMessage: 'Stages that show its positions',
+    defaultMessage: 'Shown on',
     description:
-      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. These stages (a Narrative, for example) show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
+      'Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol.',
   },
   nodeTypes: {
     id: 'architect.codebook.layouts.nodeTypes',
-    defaultMessage: 'Node types that have positions in it',
+    defaultMessage: 'Applied to',
     description:
-      'Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. Nodes of these types are given positions in the layout by a stage. Read by the researcher who designs the protocol.',
+      'Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol.',
   },
   namedByRules: {
     id: 'architect.codebook.layouts.namedByRules',
@@ -166,12 +160,7 @@ const LayoutEntry = ({ layout, focusAfterDelete }: LayoutEntryProps) => {
   };
 
   return (
-    <Section
-      id={layoutAnchorId(layout.id)}
-      title={intl.formatMessage(messages.layout, {
-        name: <bdi>{layout.name}</bdi>,
-      })}
-    >
+    <Section id={layoutAnchorId(layout.id)} title={<bdi>{layout.name}</bdi>}>
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-3">
           {!layout.inUse && (
@@ -231,9 +220,8 @@ type LayoutsProps = {
 };
 
 /**
- * The codebook's layouts, each with the stages that place nodes in it, the
- * stages that show its positions, the node types that have positions in it
- * and the stages whose rules name it. Only a layout that nothing uses can be
+ * The codebook's layouts, each with the stages it is created on and shown
+ * on, the node types it is applied to and the stages whose rules name it. Only a layout that nothing uses can be
  * deleted.
  */
 const Layouts = ({ search = '', unusedOnly = false }: LayoutsProps) => {

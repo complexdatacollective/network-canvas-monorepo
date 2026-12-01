@@ -135,7 +135,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const entry = (canvasElement: HTMLElement, name: string) =>
-  within(canvasElement).getByRole('region', { name: `${name} layout` });
+  within(canvasElement).getByRole('region', { name });
 
 /** Every layout: placed and shown, only shown, named by a rule, and unused. */
 export const AllLayouts: Story = {};
@@ -145,12 +145,8 @@ export const UsedLayout: Story = {
   args: { search: 'Closeness' },
   play: async ({ canvasElement }) => {
     const closeness = within(entry(canvasElement, 'Closeness'));
-    await expect(
-      closeness.getByText('Stages that place nodes in it'),
-    ).toBeVisible();
-    await expect(
-      closeness.getByText('Stages that show its positions'),
-    ).toBeVisible();
+    await expect(closeness.getByText('Created on')).toBeVisible();
+    await expect(closeness.getByText('Shown on')).toBeVisible();
     await expect(closeness.getByRole('link', { name: 'Person' })).toBeVisible();
     await expect(
       closeness.queryByRole('button', { name: 'Delete layout' }),
@@ -163,12 +159,8 @@ export const ReadOnlyLayout: Story = {
   args: { search: 'Seating' },
   play: async ({ canvasElement }) => {
     const seating = within(entry(canvasElement, 'Seating'));
-    await expect(
-      seating.getByText('Stages that show its positions'),
-    ).toBeVisible();
-    await expect(
-      seating.queryByText('Node types that have positions in it'),
-    ).not.toBeInTheDocument();
+    await expect(seating.getByText('Shown on')).toBeVisible();
+    await expect(seating.queryByText('Applied to')).not.toBeInTheDocument();
   },
 };
 
@@ -202,7 +194,7 @@ export const UnusedLayout: Story = {
     );
     await waitFor(() =>
       expect(
-        within(canvasElement).queryByRole('region', { name: 'Unused layout' }),
+        within(canvasElement).queryByRole('region', { name: 'Unused' }),
       ).not.toBeInTheDocument(),
     );
   },

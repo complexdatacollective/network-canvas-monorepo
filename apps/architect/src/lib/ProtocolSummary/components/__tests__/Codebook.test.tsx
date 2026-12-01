@@ -69,11 +69,11 @@ describe('the layouts in the printable codebook', () => {
     if (!(closeness instanceof HTMLElement)) {
       throw new Error('closenessLayout is not printed.');
     }
-    expect(rowValue(closeness, 'Placed on')).toHaveTextContent(
+    expect(rowValue(closeness, 'Created on')).toHaveTextContent(
       'SociogramNetwork Composer',
     );
     expect(rowValue(closeness, 'Shown on')).toHaveTextContent('Narrative');
-    expect(rowValue(closeness, 'Node types')).toHaveTextContent('person');
+    expect(rowValue(closeness, 'Applied to')).toHaveTextContent('person');
 
     const unused = container.querySelector(
       `#layout-${layoutId('manualLayout')}`,
@@ -200,8 +200,8 @@ describe('the layouts in the printable codebook', () => {
       throw new Error(`${SHOWN_ONLY_LAYOUT.name} is not printed.`);
     }
     expect(rowValue(shownOnly, 'Shown on')).toHaveTextContent('Narrative');
-    expect(within(shownOnly).queryByText('Placed on')).not.toBeInTheDocument();
-    expect(within(shownOnly).queryByText('Node types')).not.toBeInTheDocument();
+    expect(within(shownOnly).queryByText('Created on')).not.toBeInTheDocument();
+    expect(within(shownOnly).queryByText('Applied to')).not.toBeInTheDocument();
     expect(
       within(shownOnly).queryByText('Named in rules on'),
     ).not.toBeInTheDocument();

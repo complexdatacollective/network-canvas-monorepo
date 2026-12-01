@@ -18,8 +18,9 @@ export const canvasBehavioursMessages = defineMessages({
   layoutModeHint: {
     id: 'protocolBuilder.networkCanvas.layoutModeHint',
     defaultMessage:
-      'How the stage arranges nodes before the participant moves any of them.',
-    description: 'Guidance under the layout-mode control.',
+      'Choose between a participant-driven layout ("manual mode") or an automatic layout based on physical forces ("automatic mode") depending on the needs of your study.',
+    description:
+      'Guidance under the layout-mode control of a sociogram stage, read by the researcher designing the stage. The control has two options, Manual mode and Automatic mode. In manual mode the participant drags nodes into place; in automatic mode the stage arranges nodes with a simulation of physical forces that pull connected nodes together and push the others apart.',
   },
   layoutModeManualLabel: {
     id: 'protocolBuilder.networkCanvas.layoutModeManualLabel',

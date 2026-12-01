@@ -21,9 +21,9 @@ const messages = defineMessages({
   },
   setBy: {
     id: 'architect.protocolSummary.layouts.setBy',
-    defaultMessage: 'Placed on',
+    defaultMessage: 'Created on',
     description:
-      'Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages on which participants or the automatic layout place nodes in the layout. Read by the researcher and by anyone they share the printed summary with.',
+      'Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages on which participants or the automatic layout place nodes in the layout, so the layout is created there. Read by the researcher and by anyone they share the printed summary with.',
   },
   readBy: {
     id: 'architect.protocolSummary.layouts.readBy',
@@ -33,9 +33,9 @@ const messages = defineMessages({
   },
   nodeTypes: {
     id: 'architect.protocolSummary.layouts.nodeTypes',
-    defaultMessage: 'Node types',
+    defaultMessage: 'Applied to',
     description:
-      'Row label in the table for one layout in the printable protocol summary of Architect. The row lists the node types that have positions in the layout. Read by the researcher and by anyone they share the printed summary with.',
+      'Row label in the table for one layout in the printable protocol summary of Architect. The row lists the node types that the layout is applied to: nodes of these types have positions in the layout. Read by the researcher and by anyone they share the printed summary with.',
   },
   namedByRules: {
     id: 'architect.protocolSummary.layouts.namedByRules',
