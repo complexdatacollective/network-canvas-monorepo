@@ -100,6 +100,23 @@ type SortValueOrderListProps = CreateFormFieldProps<
 >;
 
 /**
+ * The value after the researcher reorders the shown entries. A stored value
+ * that is not shown, such as a node type that the prompt no longer asks about,
+ * is kept after them, because the researcher could not see it to remove it.
+ */
+const reorderedValue = (
+  value: unknown,
+  shown: readonly EntryItem[],
+  next: readonly EntryItem[] | undefined,
+): string[] => {
+  const shownIds = new Set(shown.map((item) => item.id));
+  const hidden = Array.isArray(value)
+    ? [...new Set(value.map(String))].filter((id) => !shownIds.has(id))
+    : [];
+  return [...(next ?? []).map((item) => item.id), ...hidden];
+};
+
+/**
  * The entries of one rule's order, which the researcher drags or moves with
  * the arrow keys. Its value is each entry's value as text, in order. Every
  * entry is listed: those that the value does not list follow the others.
@@ -124,7 +141,7 @@ function SortValueOrderList({
     <ArrayField<EntryItem>
       {...props}
       value={items}
-      onChange={(next) => onChange?.((next ?? []).map((item) => item.id))}
+      onChange={(next) => onChange?.(reorderedValue(value, items, next))}
       sortable
       maxItems={items.length}
       confirmDelete={false}
@@ -254,8 +271,15 @@ function SortRuleRow({
 
   const valueCell = () => {
     if (sortsByOrder(rule)) {
-      const values = new Map(
-        entries.map((entry) => [String(entry.value), entry.value]),
+      // A stored value that is no longer an entry keeps its stored form.
+      const values = new Map<string, string | number>(
+        [
+          ...(Array.isArray(rule.order) ? rule.order : []).filter(
+            (value: unknown): value is string | number =>
+              typeof value === 'string' || typeof value === 'number',
+          ),
+          ...entries.map((entry) => entry.value),
+        ].map((value) => [String(value), value]),
       );
       return (
         <UnconnectedField

@@ -63,6 +63,17 @@ const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
       )
     : [];
 
+const saveAndClose = async (
+  harness: ReturnType<typeof renderStageEditor>,
+): Promise<Record<string, unknown> | undefined> => {
+  await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  const request = await harness.submit();
+  return prompts(request?.stageDocument ?? {})[0];
+};
+
 // Architect mounts the bins' own `BucketSortOrderSection` and
 // `BinSortOrderSection` here, overriding only their descriptions, so the two
 // groups are headed exactly as they are in a bin prompt.
@@ -412,6 +423,87 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     },
   );
 
+  /**
+   * The order list offers only the node types that the prompt asks about, so
+   * a stored rule can name a type that the list does not show. Opening and
+   * saving the prompt must keep that entry, because the researcher never
+   * changed it.
+   */
+  it('keeps every entry of a node type order when the prompt is opened and saved', async () => {
+    const rule = {
+      id: testId('type-order-rule'),
+      property: '@type',
+      order: [FAMILY_MEMBER, PERSON],
+    };
+    const harness = renderStageEditor(
+      twoTypeStage({ focalTypes: [PERSON], bucketSortOrder: [rule] }),
+    );
+    await harness.user.click(await findFirstEditPrompt());
+    await screen.findByRole('region', { name: ASKED_ORDER });
+
+    expect(await saveAndClose(harness)).toMatchObject({
+      bucketSortOrder: [rule],
+    });
+  });
+
+  it('keeps the node types that the order list does not show when the researcher reorders it', async () => {
+    const PLACE = testId('place');
+    const harness = renderStageEditor({
+      stage: {
+        id: testId('OneToManyDyadCensus-three-types'),
+        type: 'OneToManyDyadCensus',
+        fields: {
+          label: { 'en-US': 'One to Many Dyad Census' },
+          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER, PLACE] },
+          behaviours: { removeAfterConsideration: true },
+          prompts: [
+            {
+              id: testId('prompt-three-types'),
+              text: { 'en-US': 'Who does this person know?' },
+              createEdge: KNOWS,
+              focalTypes: [PERSON, FAMILY_MEMBER],
+              bucketSortOrder: [
+                {
+                  id: testId('type-order-rule'),
+                  property: '@type',
+                  order: [PLACE, FAMILY_MEMBER, PERSON],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      sections: <OneToManyDyadCensusPromptsSection />,
+    });
+    harness.receiveCodebookUpdate({
+      node: {
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-3',
+          shape: { default: 'square' },
+          variables: {},
+        },
+      },
+    });
+    await harness.user.click(await findFirstEditPrompt());
+
+    const group = await screen.findByRole('region', { name: ASKED_ORDER });
+    within(within(group).getByRole('list', { name: 'Order of node types' }))
+      .getByRole('button', { name: 'Reorder “family member” (1 of 2)' })
+      .focus();
+    await harness.user.keyboard('{ArrowDown}');
+
+    expect(await saveAndClose(harness)).toMatchObject({
+      bucketSortOrder: [
+        {
+          id: testId('type-order-rule'),
+          property: '@type',
+          order: [PERSON, FAMILY_MEMBER, PLACE],
+        },
+      ],
+    });
+  });
+
   it('saves a bin rule about the second node type', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await harness.user.click(await findFirstEditPrompt());
@@ -507,17 +599,6 @@ describe('OneToManyDyadCensusPromptsSection', () => {
 });
 
 const focalTypesGroup = () => screen.getByRole('group', { name: FOCAL_TYPES });
-
-const saveAndClose = async (
-  harness: ReturnType<typeof renderStageEditor>,
-): Promise<Record<string, unknown> | undefined> => {
-  await harness.user.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-  );
-  const request = await harness.submit();
-  return prompts(request?.stageDocument ?? {})[0];
-};
 
 /** Whether `first` comes before `second` in the document. */
 const precedes = (first: Element, second: Element) =>
