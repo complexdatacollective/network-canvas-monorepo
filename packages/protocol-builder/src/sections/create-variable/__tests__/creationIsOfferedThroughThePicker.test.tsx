@@ -103,7 +103,7 @@ const SLOT_INVENT_LABEL_IDS = [
   'protocolBuilder.geospatial.createAttributeLabel',
   'protocolBuilder.networkCanvas.createHullLabel',
   'protocolBuilder.networkCanvas.createQuickAddLabel',
-  'protocolBuilder.networkCanvas.promptCreateHighlightLabel',
+  'protocolBuilder.nominationField.createAttribute',
   'protocolBuilder.pedigree.currentPartnerCreateLabel',
   'protocolBuilder.pedigree.egoCreateLabel',
   'protocolBuilder.pedigree.genderIdentityCreateLabel',
