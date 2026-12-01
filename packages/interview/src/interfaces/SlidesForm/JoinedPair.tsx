@@ -8,8 +8,8 @@ import {
   type ChangeStyle,
   MOTION,
   REDUCED,
-  useHeaderChange,
-} from './JoinedSlides';
+} from '../../components/Joined/motion';
+import { useHeaderChange } from './JoinedSlides';
 
 type Part = {
   /** Stays the same while the part is shown, from one pair to the next. */

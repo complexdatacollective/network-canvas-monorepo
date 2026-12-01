@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { motion } from 'motion/react';
+import { motion, MotionConfig } from 'motion/react';
 import { act, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import {
@@ -22,6 +22,7 @@ import {
   entityPrimaryKeyProperty,
   type NcEdge,
 } from '@codaco/shared-consts';
+import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
@@ -125,6 +126,8 @@ type RenderOptions = {
   /** The people in the network, in the order they were added. */
   names?: string[];
   removeAfterConsideration?: boolean;
+  /** Reduces motion, as the participant's setting does. */
+  reducedMotion?: boolean;
 };
 
 function renderInterface(
@@ -133,6 +136,7 @@ function renderInterface(
     showList = false,
     names = NODE_NAMES,
     removeAfterConsideration = false,
+    reducedMotion = false,
   }: RenderOptions = {},
 ) {
   const store = configureStore({
@@ -191,13 +195,17 @@ function renderInterface(
               <DndStoreProvider>
                 <DragFeedbackListener onDragStart={onDragStart}>
                   <StageMetadataContext.Provider value={registerBeforeNext}>
-                    {showList ? (
-                      <motion.div initial="initial" animate="animate">
-                        {children}
-                      </motion.div>
-                    ) : (
-                      children
-                    )}
+                    <MotionConfig
+                      reducedMotion={reducedMotion ? 'always' : 'never'}
+                    >
+                      {showList ? (
+                        <motion.div initial="initial" animate="animate">
+                          {children}
+                        </motion.div>
+                      ) : (
+                        children
+                      )}
+                    </MotionConfig>
                   </StageMetadataContext.Provider>
                 </DragFeedbackListener>
               </DndStoreProvider>
@@ -212,10 +220,13 @@ function renderInterface(
     wrapper: Wrapper,
   });
 
-  // The focal (source) node is rendered with className="z-10", distinguishing
-  // it from the target nodes in the list.
+  // The focal person is the one in the header joined to the list. While one
+  // focal person leaves and the next arrives both are there, the one arriving
+  // last.
   const getFocalLabel = () =>
-    container.querySelector('button.z-10')?.getAttribute('aria-label') ?? null;
+    [...container.querySelectorAll('[data-slide-header] button')]
+      .at(-1)
+      ?.getAttribute('aria-label') ?? null;
 
   // Drives the stage's registered beforeNext handler. When it returns true the
   // stage allows real navigation, which we simulate by dispatching updatePrompt
@@ -742,6 +753,280 @@ describe('OneToManyDyadCensus selecting the people listed', () => {
 
       await user.keyboard('{Escape}');
       expect(pairsIn(store)).toEqual([]);
+    });
+  });
+});
+
+/** The people in the header joined to the list, by name, in DOM order. */
+const headerPeople = () =>
+  [...document.querySelectorAll('[data-slide-header] button')].map((button) =>
+    button.getAttribute('aria-label'),
+  );
+
+/** The element that moves a person in the header as they come and go. */
+const headerPerson = (name: string) => {
+  const button = [
+    ...document.querySelectorAll<HTMLElement>('[data-slide-header] button'),
+  ].find((element) => element.getAttribute('aria-label') === name);
+  if (!button) throw new Error(`${name} is not in the header.`);
+  const mover = button.closest<HTMLElement>('[data-slide-header] > div');
+  if (!mover) throw new Error(`${name} has no element that moves them.`);
+  return mover;
+};
+
+/**
+ * The radius of the disc that joins the header to the card: the person's
+ * radius and the ring around it while joined, nothing once let go. jsdom
+ * measures the person as 0 px, so the joined radius is the ring alone.
+ */
+const JOINED_RADIUS = 14;
+const joinRadius = () => {
+  const disc = document.querySelector('[data-slide-header] svg circle');
+  if (!disc) throw new Error('The join is not drawn.');
+  return Number(disc.getAttribute('r'));
+};
+
+/** Runs the microtasks and React updates queued so far, and no timers. */
+const flushMicrotasks = () =>
+  act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+describe('OneToManyDyadCensus joined layout', () => {
+  // Every element measures as this size, the stage that the focal person and
+  // the card share included.
+  const measureAs = (width: number, height: number) => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => width,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get: () => height,
+    });
+  };
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+    document.documentElement.removeAttribute('dir');
+  });
+
+  // The join is drawn towards the card's start edge, and turned a quarter to
+  // reach its top edge instead.
+  const joinFacing = () =>
+    document
+      .querySelector('[data-slide-header] svg g')
+      ?.getAttribute('transform') ?? '';
+
+  it('joins the focal person to the start edge of the card when the stage is wider than it is tall', async () => {
+    measureAs(1200, 700);
+    const { getFocalLabel } = renderInterface();
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+
+    expect(joinFacing()).not.toContain('rotate(90)');
+    expect(joinFacing()).not.toContain('scale(-1 1)');
+  });
+
+  it('joins the focal person to the start edge on the right in a right-to-left layout', async () => {
+    measureAs(1200, 700);
+    document.documentElement.setAttribute('dir', 'rtl');
+    const { getFocalLabel } = renderInterface();
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+
+    expect(joinFacing()).toContain('scale(-1 1)');
+  });
+
+  it('joins the focal person to the top edge of the card when the stage is taller than it is wide', async () => {
+    measureAs(700, 1200);
+    const { getFocalLabel } = renderInterface();
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+
+    expect(joinFacing()).toContain('rotate(90)');
+  });
+
+  it('keeps the list in place between focal people, changing only who is selected', async () => {
+    const { getFocalLabel, navigate } = renderInterface(
+      [connection('e1', 'n1', 'n3')],
+      { showList: true },
+    );
+    await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+    const list = screen.getByRole('listbox', { name: 'Target nodes' });
+    const carol = await screen.findByRole('option', { name: 'Carol' });
+    expect(carol).toHaveAttribute('aria-selected', 'true');
+
+    await navigate('forwards');
+    await waitFor(() => expect(getFocalLabel()).toBe('Bob'));
+
+    expect(screen.getByRole('listbox', { name: 'Target nodes' })).toBe(list);
+    expect(screen.getByRole('option', { name: 'Carol' })).toBe(carol);
+    expect(carol).toHaveAttribute('aria-selected', 'false');
+  });
+});
+
+describe('OneToManyDyadCensus focal people coming and going', () => {
+  // jsdom measures the stage as 0 by 0 px, which is not wider than it is
+  // tall: the focal person is joined to the top of the card, and moves
+  // across. Moving on, they arrive from the reading end.
+  const ACROSS = 'translateX';
+
+  it('brings the first focal person in along the join as the stage appears', async () => {
+    await withAnimationsEnabled(async () => {
+      renderInterface();
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+
+      // Along the join, which edge it is joined to is read once the stage has
+      // been measured: after the first person has mounted.
+      expect(headerPerson('Alice').style.opacity).toBe('0');
+      expect(headerPerson('Alice').style.transform).toMatch(
+        /translate[XY]\(56px\) scale\(0\.7\)/,
+      );
+    });
+  });
+
+  it('moves a focal person who was listed out of the list, rather than bringing them in along the join', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface();
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+
+      await navigate('forwards');
+
+      // Bob arrives as he is: the layout animation that he shares with his
+      // place in the list moves him.
+      expect(headerPeople()).toContain('Bob');
+      expect(headerPerson('Bob').style.opacity).not.toBe('0');
+      expect(headerPerson('Bob').style.transform).not.toContain(ACROSS);
+    });
+  });
+
+  it('moves a focal person who is listed again into the list at once, rather than leaving where they are', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface();
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+
+      await navigate('forwards');
+      await flushMicrotasks();
+
+      // Alice is listed again, and her place in the list takes her there.
+      expect(headerPeople()).toEqual(['Bob']);
+    });
+  });
+
+  it('lets a focal person who is not listed again leave where they are', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface([], {
+        removeAfterConsideration: true,
+      });
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+
+      await navigate('forwards');
+      await flushMicrotasks();
+
+      // Alice has been considered and leaves the list: she shrinks away
+      // where she is, which has not yet begun.
+      expect(headerPeople()).toEqual(['Alice', 'Bob']);
+      await waitFor(() => expect(headerPeople()).toEqual(['Bob']));
+    });
+  });
+
+  it('brings a focal person who was not listed in along the join from the Back side, moving back', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface([], {
+        removeAfterConsideration: true,
+      });
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+      await navigate('forwards');
+      await waitFor(() => expect(headerPeople()).toEqual(['Bob']));
+
+      // Alice was not listed while Bob was focal.
+      await navigate('backwards');
+
+      expect(headerPerson('Alice').style.opacity).toBe('0');
+      expect(headerPerson('Alice').style.transform).toContain(
+        `${ACROSS}(-56px)`,
+      );
+    });
+  });
+
+  it('fades people in and out in place with reduced motion, even those who were listed', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface([], { reducedMotion: true });
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+      await waitFor(() =>
+        expect(headerPerson('Alice').style.opacity).toBe('1'),
+      );
+
+      await navigate('forwards');
+      await flushMicrotasks();
+
+      // Alice fades out where she is, and Bob fades in without moving.
+      expect(headerPeople()).toEqual(['Alice', 'Bob']);
+      expect(headerPerson('Bob').style.opacity).toBe('0');
+      expect(headerPerson('Bob').style.transform).not.toContain(ACROSS);
+      await waitFor(() => expect(headerPeople()).toEqual(['Bob']));
+    });
+  });
+
+  it('lets go of each focal person and takes hold of the next', async () => {
+    await withAnimationsEnabled(async () => {
+      const { navigate } = renderInterface();
+      await waitFor(() => expect(joinRadius()).toBe(JOINED_RADIUS));
+
+      await navigate('forwards');
+
+      await waitFor(() => expect(joinRadius()).toBe(0));
+      await waitFor(() => expect(joinRadius()).toBe(JOINED_RADIUS));
+    });
+  });
+
+  it.each([
+    ['skipped', false],
+    ['reduced', true],
+  ])(
+    'holds the focal person from the start, with motion %s',
+    async (_, reducedMotion) => {
+      const run = async () => {
+        renderInterface([], { reducedMotion });
+        await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+        expect(joinRadius()).toBe(JOINED_RADIUS);
+      };
+      // Unit tests skip motion unless a test enables it.
+      await (reducedMotion ? withAnimationsEnabled(run) : run());
+    },
+  );
+});
+
+describe('OneToManyDyadCensus people listed coming and going', () => {
+  it('keeps a person in the list while they leave it to become focal, and grows the person who was focal into it', async () => {
+    await withAnimationsEnabled(async () => {
+      const { getFocalLabel, navigate } = renderInterface([], {
+        showList: true,
+      });
+      await waitFor(() => expect(getFocalLabel()).toBe('Alice'));
+      await screen.findByRole('option', { name: 'Carol' });
+      // Bob's place in the list is hidden while he moves out of it.
+      const listed = () =>
+        screen
+          .getAllByRole('option', { hidden: true })
+          .map((option) => option.getAttribute('aria-label'));
+      expect(listed()).toEqual(['Bob', 'Carol']);
+
+      await navigate('forwards');
+      await flushMicrotasks();
+
+      // Bob is focal, and his place in the list is still there as it goes.
+      // (In jsdom it never finishes going: it shares Bob's layout id, and
+      // jsdom has no layout to finish the animation.)
+      expect(listed()).toContain('Bob');
+      // Alice grows into her place in the list, from 0.6 of her size.
+      const alice = screen.getByRole('option', { name: 'Alice', hidden: true });
+      const growing = alice.closest<HTMLElement>('[style*="scale"]');
+      const scale = Number(
+        /scale\(([\d.]+)\)/.exec(growing?.style.transform ?? '')?.[1],
+      );
+      expect(scale).toBeLessThan(0.7);
+      expect(Number(growing?.style.opacity)).toBeLessThan(0.5);
     });
   });
 });
