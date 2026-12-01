@@ -177,6 +177,8 @@ export function useDragSource(
   const elementRef = useRef<HTMLElement | null>(null);
   // Whether the drag under way was offered to drop targets through the store.
   const inStoreRef = useRef(false);
+  // The name of what the drag under way carries, fixed when it starts.
+  const draggedNameRef = useRef<string | undefined>(undefined);
 
   const [updatePosition] = useState(() =>
     rafThrottle((x: number, y: number) =>
@@ -209,6 +211,7 @@ export function useDragSource(
       const latest = latestRef.current;
       const carried = latest.payload?.();
       if (!carried || carried.items.length === 0) return false;
+      draggedNameRef.current = carried.announcedName ?? latest.announcedName;
       const rect = element.getBoundingClientRect();
       storeApi.getState().startDrag(
         {
@@ -289,7 +292,7 @@ export function useDragSource(
       // A successful drop is announced by the host of the target.
       if (droppedOn === null) {
         announce(
-          `Drop cancelled, ${latestRef.current.announcedName ?? 'Item'} returned to original position`,
+          `Drop cancelled, ${draggedNameRef.current ?? 'Item'} returned to original position`,
         );
       }
     },
@@ -308,7 +311,7 @@ export function useDragSource(
       setMode('keyboard');
       reportDragStart();
       announce(
-        `${latestRef.current.announcedName ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
+        `${draggedNameRef.current ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
       );
     },
     [startInStore, setMode, reportDragStart, announce],

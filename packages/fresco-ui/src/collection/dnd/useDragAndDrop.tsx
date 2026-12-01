@@ -91,14 +91,18 @@ export function useDragAndDrop(options: DragAndDropOptions): {
 
           // Disabled items cannot be dragged.
           const isDisabled = selectionManager?.isDisabled(key) ?? false;
-          // A selected item dragged while others are selected carries all of
-          // them, in the collection's order.
-          const draggesSelection =
-            (selectionManager?.isSelected(key) ?? false) &&
-            (selectionManager?.selectionSize ?? 0) > 1;
 
+          // A selected item dragged while others are selected carries all of
+          // them, in the collection's order. Read when the drag starts: an
+          // item renders again only when its own state changes, not when
+          // another item is selected.
           const draggedKeys = (): Key[] => {
-            if (!draggesSelection || !selectionManager) return [key];
+            if (
+              !selectionManager?.isSelected(key) ||
+              selectionManager.selectionSize <= 1
+            ) {
+              return [key];
+            }
             const selected = selectionManager.rawSelectedKeys;
             return collectionStore
               .getState()
@@ -108,10 +112,10 @@ export function useDragAndDrop(options: DragAndDropOptions): {
                   !selectionManager.isDisabled(candidate),
               );
           };
+          const nameOf = (keys: readonly Key[]) =>
+            optionsRef.current.drag?.getAnnouncedName?.(keys) ??
+            defaultAnnouncedName(keys);
 
-          // The name of what a keyboard drag carries. Only a selected item
-          // reads the selection for it.
-          const keysForName = draggesSelection ? draggedKeys() : [key];
           // Only a collection with its own preview looks the item up here.
           const pressedItem = drag?.renderPreview
             ? drag.getItem(key)
@@ -132,11 +136,12 @@ export function useDragAndDrop(options: DragAndDropOptions): {
                 sourceIds: carried.map(({ key: dragged }) =>
                   itemSourceId(collectionId, dragged),
                 ),
+                announcedName: nameOf(
+                  carried.map(({ key: dragged }) => dragged),
+                ),
               };
             },
-            announcedName:
-              drag?.getAnnouncedName?.(keysForName) ??
-              defaultAnnouncedName(keysForName),
+            announcedName: nameOf([key]),
             preview:
               drag?.renderPreview && pressedItem
                 ? drag.renderPreview(key, pressedItem)

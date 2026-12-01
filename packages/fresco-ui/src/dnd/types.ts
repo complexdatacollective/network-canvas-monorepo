@@ -18,6 +18,12 @@ export type DragPayload = {
    * the source that started the drag.
    */
   sourceIds?: readonly string[];
+  /**
+   * The name announced while a keyboard drag carries these things. Defaults
+   * to the source's `announcedName`. A source whose drags carry different
+   * things at different times names them here, when the drag starts.
+   */
+  announcedName?: string;
 };
 
 /** How a drag is being made. */

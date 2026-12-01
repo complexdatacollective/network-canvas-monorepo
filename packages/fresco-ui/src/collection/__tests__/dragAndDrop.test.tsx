@@ -298,6 +298,46 @@ describe('dragging several selected items', () => {
     );
   });
 
+  // An item renders again only when its own state changes, so a drag must
+  // read the selection when it starts, not when the item last rendered.
+  it('carries an item selected after the pressed one last rendered', async () => {
+    const state = renderFruits(
+      { drag },
+      { selectionMode: 'multiple', defaultSelectedKeys: ['apple'] },
+    );
+    const apple = await screen.findByRole('option', { name: 'Apple' });
+    fireEvent.click(option('Pear'));
+    expect(option('Pear')).toHaveAttribute('aria-selected', 'true');
+
+    pointer('pointerdown', apple);
+    pointer('pointermove', document, 40);
+
+    expect(state().dragItem?.items).toEqual([
+      fruitsById.get('apple'),
+      fruitsById.get('pear'),
+    ]);
+  });
+
+  it('names everything selected since the pressed item last rendered', async () => {
+    const state = renderFruits(
+      { drag },
+      { selectionMode: 'multiple', defaultSelectedKeys: ['apple'] },
+    );
+    const apple = await screen.findByRole('option', { name: 'Apple' });
+    act(() => apple.focus());
+    // Selecting everyone leaves the focused item selected and focused, so it
+    // does not render again.
+    fireEvent.keyDown(apple, { key: 'a', ctrlKey: true });
+    expect(option('Plum')).toHaveAttribute('aria-selected', 'true');
+
+    pickUp(apple);
+
+    expect(state().dragItem?.items).toHaveLength(3);
+    expect(announcements()).toContainEqual(
+      expect.stringContaining('3 items grabbed'),
+    );
+  });
+
   it('shows a pointer drag of several items as a stack with their number', async () => {
     renderFruits({ drag }, selected);
     const plum = await screen.findByRole('option', { name: 'Plum' });
