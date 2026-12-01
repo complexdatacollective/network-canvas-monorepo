@@ -399,7 +399,6 @@ describe("Architect's in-process protocol-builder host", () => {
               sortOrder: [
                 {
                   id: sortRule,
-                  type: PERSON_TYPE,
                   property: '*',
                   direction: 'sideways',
                 },
@@ -415,7 +414,7 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(error).toMatchObject({
       issues: [
         expect.objectContaining({
-          path: ['prompts', 0, 'sortOrder', 0, 'direction'],
+          path: ['prompts', 0, 'sortOrder', 0],
           objectId: sortRule,
         }),
       ],

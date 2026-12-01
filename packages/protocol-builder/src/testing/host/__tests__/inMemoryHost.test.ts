@@ -432,7 +432,6 @@ describe('the in-memory host', () => {
           sortOrder: [
             {
               id: sortRule,
-              type: PERSON_TYPE,
               property: '*',
               direction: 'sideways',
             },
@@ -455,7 +454,7 @@ describe('the in-memory host', () => {
       sectionId: SOCIOGRAM,
       issues: [
         expect.objectContaining({
-          path: ['prompts', 0, 'sortOrder', 0, 'direction'],
+          path: ['prompts', 0, 'sortOrder', 0],
           objectId: sortRule,
         }),
       ],
