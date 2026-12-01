@@ -4,7 +4,11 @@ import { type Stage, stageSchema } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
-import { heldByDraft, stagesWithDraft } from '../edgeTypeStages.ts';
+import {
+  heldByDraft,
+  stagesLeftWithUnworkableFocalTypes,
+  stagesWithDraft,
+} from '../edgeTypeStages.ts';
 
 const EDGE = testTypeId('edge');
 const PERSON = testTypeId('person');
@@ -83,5 +87,60 @@ describe('what a stage draft of any shape binds an edge type to', () => {
       focalRoles: false,
     });
     expect(heldByDraft(draft, testTypeId('another')).pedigree).toBe(false);
+  });
+});
+
+describe('the stages that an edge type change leaves with an unworkable focal node type', () => {
+  const PLACE = testTypeId('place');
+  const stage = asStage({
+    ...census(UNDER_EDIT),
+    subject: { entity: 'node', types: [PERSON, PLACE] },
+    prompts: [
+      {
+        id: testId('places-prompt'),
+        text: { 'en-US': 'Who visits this place?' },
+        createEdge: EDGE,
+        focalTypes: [PLACE],
+      },
+      {
+        id: testId('people-prompt'),
+        text: { 'en-US': 'Who does this person know?' },
+        createEdge: EDGE,
+        focalTypes: [PERSON],
+      },
+    ],
+  });
+  const rules = (sourceType: string, targetType: string): SectionDoc => ({
+    endpointRules: [{ sourceType, targetType }],
+  });
+  const leftUnworkable = (stored: SectionDoc, document: SectionDoc) =>
+    stagesLeftWithUnworkableFocalTypes(
+      [stage],
+      {
+        node: {},
+        edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
+      },
+      EDGE,
+      { stored, document },
+      ({ id }) => id,
+    );
+
+  it('names a stage when the change breaks a prompt, though another prompt of the stage was already broken', () => {
+    // Only people may know each other, so the places prompt is already
+    // broken. Letting only places connect breaks the people prompt as well.
+    expect(leftUnworkable(rules(PERSON, PERSON), rules(PLACE, PLACE))).toEqual([
+      UNDER_EDIT,
+    ]);
+  });
+
+  it('does not name a stage whose broken prompt stays as broken as it was', () => {
+    expect(
+      leftUnworkable(rules(PERSON, PERSON), {
+        endpointRules: [
+          { sourceType: PERSON, targetType: PERSON },
+          { sourceType: PERSON, targetType: PERSON },
+        ],
+      }),
+    ).toEqual([]);
   });
 });

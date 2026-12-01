@@ -30,11 +30,15 @@ export type CodebookRefusal =
   /**
    * The edge type's allowed connections or direction would leave a prompt on
    * each of these One-to-Many Dyad Census stages with a focal node type that
-   * it cannot connect to anything in the prompt's direction.
+   * it cannot connect to anything in the prompt's direction. `direction` says
+   * what the researcher can change: an undirected type's prompts have no
+   * direction, and a type that the change makes directed has prompts whose
+   * edges go from the focal node until the change is saved.
    */
   | Readonly<{
       kind: 'endpointRulesLeaveFocalTypesUnworkable';
       stages: readonly string[];
+      direction: 'undirected' | 'directed' | 'madeDirected';
     }>
   /**
    * The host would not take the files imported while the editor was open.

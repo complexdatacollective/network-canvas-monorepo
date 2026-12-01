@@ -510,7 +510,7 @@ export {
 } from './utils/layoutUsage.ts';
 export {
   findStagesWithoutEligibleWork,
-  findStagesWithUnworkableFocalTypes,
+  findUnworkableFocalTypes,
 } from './utils/edgeTypeStageWork.ts';
 export {
   getSingleStageNodeType,

@@ -2,7 +2,7 @@ import {
   type Codebook,
   collectEntityTypeReferences,
   findStagesWithoutEligibleWork,
-  findStagesWithUnworkableFocalTypes,
+  findUnworkableFocalTypes,
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
@@ -86,23 +86,28 @@ export const stagesLeftWithoutWork = (
   edgeTypeId: string,
   edits: Readonly<{ stored: SectionDoc; document: SectionDoc }>,
   nameStage: NameStage,
-): string[] =>
-  stagesNewlyFound(
-    (rulesCodebook) =>
-      findStagesWithoutEligibleWork({ stages }, edgeTypeId, rulesCodebook),
-    codebook,
-    edgeTypeId,
-    edits,
-    nameStage,
-  );
+): string[] => {
+  const found = (document: Readonly<SectionDoc>) =>
+    findStagesWithoutEligibleWork(
+      { stages },
+      edgeTypeId,
+      rulesCodebookWith(codebook, edgeTypeId, document),
+    );
+  const already = new Set(found(edits.stored).map((stage) => stage.id));
+  return found(edits.document)
+    .filter((stage) => !already.has(stage.id))
+    .map(nameStage);
+};
 
 /**
  * The names of the One-to-Many Dyad Census stages that would have a prompt
  * with a focal node type that the edge type cannot connect to anything in the
  * prompt's direction if the edge type were saved as `document` describes it,
- * and do not with the edge type as `stored` describes it. As with
- * `stagesLeftWithoutWork`, a stage that already had the problem is protocol
- * validation's to report.
+ * and does not with the edge type as `stored` describes it. Each focal node
+ * type of each prompt is judged on its own, so a change that breaks one is
+ * refused even when another prompt of the same stage was already broken. As
+ * with `stagesLeftWithoutWork`, a focal node type that already had the problem
+ * is protocol validation's to report.
  */
 export const stagesLeftWithUnworkableFocalTypes = (
   stages: readonly Readonly<Stage>[],
@@ -110,31 +115,26 @@ export const stagesLeftWithUnworkableFocalTypes = (
   edgeTypeId: string,
   edits: Readonly<{ stored: SectionDoc; document: SectionDoc }>,
   nameStage: NameStage,
-): string[] =>
-  stagesNewlyFound(
-    (rulesCodebook) =>
-      findStagesWithUnworkableFocalTypes({ stages }, edgeTypeId, rulesCodebook),
-    codebook,
-    edgeTypeId,
-    edits,
-    nameStage,
-  );
-
-const stagesNewlyFound = (
-  find: (
-    rulesCodebook: ReturnType<typeof rulesCodebookWith>,
-  ) => readonly Readonly<Stage>[],
-  codebook: Readonly<Codebook>,
-  edgeTypeId: string,
-  edits: Readonly<{ stored: SectionDoc; document: SectionDoc }>,
-  nameStage: NameStage,
 ): string[] => {
   const found = (document: Readonly<SectionDoc>) =>
-    find(rulesCodebookWith(codebook, edgeTypeId, document));
-  const already = new Set(found(edits.stored).map((stage) => stage.id));
-  return found(edits.document)
-    .filter((stage) => !already.has(stage.id))
-    .map(nameStage);
+    findUnworkableFocalTypes(
+      { stages },
+      edgeTypeId,
+      rulesCodebookWith(codebook, edgeTypeId, document),
+    );
+  const key = ({
+    stage,
+    promptId,
+    focalType,
+  }: ReturnType<typeof found>[number]) =>
+    JSON.stringify([stage.id, promptId, focalType]);
+  const already = new Set(found(edits.stored).map(key));
+  const stagesFound = new Set(
+    found(edits.document)
+      .filter((hit) => !already.has(key(hit)))
+      .map(({ stage }) => stage),
+  );
+  return [...stagesFound].map(nameStage);
 };
 
 /**

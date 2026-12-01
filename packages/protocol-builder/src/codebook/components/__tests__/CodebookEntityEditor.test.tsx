@@ -1447,12 +1447,54 @@ describe('an edge type’s direction and allowed connections', () => {
     // taking a turn as the focal node would have nobody to be asked about.
     const alert = await within(dialog).findByText(/Nothing was saved\./);
     expect(alert.textContent).toBe(
-      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage, in the direction that the prompt sets. Nothing was saved. Change the focal node types or the direction of that prompt first, or allow the connections that it needs.',
+      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage. Nothing was saved. Change the focal node types of that prompt first, or allow the connections that it needs.',
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(savedDocument(host, edgeSection(KNOWS)).endpointRules).toBe(
       undefined,
     );
+  });
+
+  it('refuses making the type directed when a focal node type of a One-to-Many prompt would have nobody to be asked about', async () => {
+    const host = createInMemoryHost({
+      sections: seededSections((sections) => {
+        // Family members may know people. Undirected, that lets a person
+        // be asked about family members.
+        layOver(sections, edgeSection(KNOWS), {
+          endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: PERSON }],
+        });
+        const prompts =
+          sections[stageSection('one-to-many-dyad-census-1')]?.prompts;
+        layOver(sections, stageSection('one-to-many-dyad-census-1'), {
+          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+          prompts: (Array.isArray(prompts) ? prompts : []).map(
+            (prompt: unknown) =>
+              isRecord(prompt)
+                ? { ...prompt, createEdge: KNOWS, focalTypes: [PERSON] }
+                : prompt,
+          ),
+        });
+      }),
+    });
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    await user.click(
+      await within(dialog).findByRole('switch', { name: 'Directed' }),
+    );
+    const { confirmation } = await confirmedStages(true);
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Make directed' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    // The prompt has no direction to change while the type is undirected,
+    // so the refusal does not ask for one.
+    const alert = await within(dialog).findByText(/Nothing was saved\./);
+    expect(alert.textContent).toBe(
+      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage. Once the edge type is directed, the edges created on that prompt go from the focal node to the listed nodes, so each focal node type needs an allowed connection that starts at that node type. Nothing was saved. Change the focal node types of that prompt first, or change the allowed connections, for example by reversing a connection.',
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(undefined);
   });
 
   it('saves a change that leaves no stage newly without work, even where one already was', async () => {

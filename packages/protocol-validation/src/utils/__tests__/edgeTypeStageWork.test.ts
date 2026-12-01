@@ -6,7 +6,7 @@ import { ProtocolSchemaV9 } from '../../schemas/9/schema.ts';
 import { collapseUndirectedEndpointRules } from '../edgeTypeRules.ts';
 import {
   findStagesWithoutEligibleWork,
-  findStagesWithUnworkableFocalTypes,
+  findUnworkableFocalTypes,
 } from '../edgeTypeStageWork.ts';
 
 const protocol = ProtocolSchemaV9.parse(withTestIds(completeProtocol()));
@@ -70,25 +70,34 @@ describe('findStagesWithoutEligibleWork', () => {
   });
 });
 
-describe('findStagesWithUnworkableFocalTypes', () => {
+describe('findUnworkableFocalTypes', () => {
   const oneToMany = protocol.stages.find(
     (stage) => stage.type === 'OneToManyDyadCensus',
   );
   if (oneToMany === undefined) throw new Error('No One-to-Many stage.');
   const [prompt] = oneToMany.prompts;
   if (prompt === undefined) throw new Error('No One-to-Many prompt.');
-  const withPrompt = (fields: {
-    focalTypes?: string[];
-    focalRole?: 'target';
-  }) => ({
+  const second = { ...prompt, id: testId('second-prompt') };
+  const withPrompts = (
+    ...fields: { focalTypes?: string[]; focalRole?: 'target' }[]
+  ) => ({
     stages: [
       {
         ...oneToMany,
         subject: { entity: 'node' as const, types: [person, relative] },
-        prompts: [{ ...prompt, ...fields }],
+        prompts: fields.map((field, index) => ({
+          ...(index === 0 ? prompt : second),
+          ...field,
+        })),
       },
     ],
   });
+  const found = (result: ReturnType<typeof findUnworkableFocalTypes>) =>
+    result.map(({ stage, promptId, focalType }) => [
+      stage.id,
+      promptId,
+      focalType,
+    ]);
   const directedWith = (
     endpointRules: { sourceType: string; targetType: string }[],
   ) => {
@@ -102,55 +111,60 @@ describe('findStagesWithUnworkableFocalTypes', () => {
     };
   };
 
-  it('finds a stage whose focal type has nothing to be asked about', () => {
+  it('finds each focal type that has nothing to be asked about, by prompt', () => {
     const codebook = withEdgeRules(knows, [
       { sourceType: person, targetType: person },
     ]);
     expect(
-      stageIds(
-        findStagesWithUnworkableFocalTypes(withPrompt({}), knows, codebook),
+      found(
+        findUnworkableFocalTypes(
+          withPrompts({}, { focalTypes: [person] }, { focalTypes: [relative] }),
+          knows,
+          codebook,
+        ),
       ),
-    ).toEqual(ids('oneToMany'));
+    ).toEqual([
+      [testId('oneToMany'), prompt.id, relative],
+      [testId('oneToMany'), second.id, relative],
+    ]);
     expect(
-      findStagesWithUnworkableFocalTypes(
-        withPrompt({ focalTypes: [person] }),
+      findUnworkableFocalTypes(
+        withPrompts({ focalTypes: [person] }),
         knows,
         codebook,
       ),
     ).toEqual([]);
   });
 
-  it('finds a stage whose focal role no longer works for a focal type', () => {
+  it('finds a focal type for which the focal role no longer works', () => {
     const codebook = directedWith([
       { sourceType: relative, targetType: person },
     ]);
     expect(
-      stageIds(
-        findStagesWithUnworkableFocalTypes(
-          withPrompt({ focalTypes: [relative] }),
-          knows,
-          codebook,
-        ),
+      findUnworkableFocalTypes(
+        withPrompts({ focalTypes: [relative] }),
+        knows,
+        codebook,
       ),
     ).toEqual([]);
     expect(
-      stageIds(
-        findStagesWithUnworkableFocalTypes(
-          withPrompt({ focalTypes: [relative], focalRole: 'target' }),
+      found(
+        findUnworkableFocalTypes(
+          withPrompts({ focalTypes: [relative], focalRole: 'target' }),
           knows,
           codebook,
         ),
       ),
-    ).toEqual(ids('oneToMany'));
+    ).toEqual([[testId('oneToMany'), prompt.id, relative]]);
   });
 
   it('leaves a prompt whose edge type allows no pair to the other check', () => {
     const codebook = withEdgeRules(knows, [
       { sourceType: 'org', targetType: 'org' },
     ]);
-    expect(
-      findStagesWithUnworkableFocalTypes(withPrompt({}), knows, codebook),
-    ).toEqual([]);
+    expect(findUnworkableFocalTypes(withPrompts({}), knows, codebook)).toEqual(
+      [],
+    );
   });
 });
 

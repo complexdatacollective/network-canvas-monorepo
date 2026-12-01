@@ -86,7 +86,7 @@ export const findStagesWithoutEligibleWork = <S extends Stage>(
 ): S[] =>
   protocol.stages.filter((stage) => stageHasNoWork(stage, edgeType, codebook));
 
-const promptHasUnworkableFocalType = (
+const unworkableFocalTypesOf = (
   prompt: Readonly<{
     createEdge: string;
     focalTypes?: readonly string[];
@@ -95,15 +95,15 @@ const promptHasUnworkableFocalType = (
   nodeTypes: readonly string[],
   edgeType: string,
   codebook: EdgeRulesCodebook,
-): boolean => {
-  if (prompt.createEdge !== edgeType) return false;
+): string[] => {
+  if (prompt.createEdge !== edgeType) return [];
   // A prompt with no pair at all is `findStagesWithoutEligibleWork`'s.
-  if (hasNoPair(codebook, edgeType, nodeTypes)) return false;
+  if (hasNoPair(codebook, edgeType, nodeTypes)) return [];
   const focalRole =
     prompt.focalRole === 'target' && isDirectedEdgeType(codebook, edgeType)
       ? 'target'
       : 'source';
-  return (prompt.focalTypes ?? nodeTypes).some(
+  return (prompt.focalTypes ?? nodeTypes).filter(
     (focalType) =>
       nodeTypes.includes(focalType) &&
       getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
@@ -111,28 +111,35 @@ const promptHasUnworkableFocalType = (
   );
 };
 
+/** A focal node type of a One-to-Many Dyad Census prompt, on its stage. */
+type FocalTypeOnPrompt<S> = Readonly<{
+  stage: S;
+  promptId: string;
+  focalType: string;
+}>;
+
 /**
- * The One-to-Many Dyad Census stages that would have a prompt creating
- * `edgeType` with a focal node type that has nothing to be asked about if
- * `codebook` held the edge type as it does: no node type of the stage that
- * the edge type connects it to, in the direction set on the prompt. A prompt
- * whose edge type allows no pair at all is left to
- * `findStagesWithoutEligibleWork`. In stage order.
+ * The focal node types of One-to-Many Dyad Census prompts creating `edgeType`
+ * that would have nothing to be asked about if `codebook` held the edge type
+ * as it does: no node type of the stage that the edge type connects them to,
+ * in the direction set on the prompt. A prompt whose edge type allows no pair
+ * at all is left to `findStagesWithoutEligibleWork`. In stage, then prompt,
+ * then focal type order.
  */
-export const findStagesWithUnworkableFocalTypes = <S extends Stage>(
+export const findUnworkableFocalTypes = <S extends Stage>(
   protocol: Readonly<{ stages: readonly S[] }>,
   edgeType: string,
   codebook: EdgeRulesCodebook,
-): S[] =>
-  protocol.stages.filter(
-    (stage) =>
-      stage.type === 'OneToManyDyadCensus' &&
-      stage.prompts.some((prompt) =>
-        promptHasUnworkableFocalType(
-          prompt,
-          getStageNodeTypes(stage),
-          edgeType,
-          codebook,
-        ),
-      ),
+): FocalTypeOnPrompt<S>[] =>
+  protocol.stages.flatMap((stage) =>
+    stage.type === 'OneToManyDyadCensus'
+      ? stage.prompts.flatMap((prompt) =>
+          unworkableFocalTypesOf(
+            prompt,
+            getStageNodeTypes(stage),
+            edgeType,
+            codebook,
+          ).map((focalType) => ({ stage, promptId: prompt.id, focalType })),
+        )
+      : [],
   );
