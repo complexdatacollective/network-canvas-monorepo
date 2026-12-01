@@ -170,7 +170,7 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
       return createMessageError(
         {
           undirected: messages.endpointRulesLeaveFocalTypesUnworkableUndirected,
-          directed: messages.endpointRulesLeaveFocalTypesUnworkable,
+          staysDirected: messages.endpointRulesLeaveFocalTypesUnworkable,
           madeDirected:
             messages.endpointRulesLeaveFocalTypesUnworkableMadeDirected,
         }[refusal.direction],

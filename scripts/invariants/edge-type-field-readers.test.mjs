@@ -289,7 +289,7 @@ const unexpectedReadersMessage = (offenders) =>
     ]),
     '',
     'For each read, do the first of these that applies:',
-    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, isDirectedEdgeTypeInRawCodebook (for a codebook that has not been validated yet), getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. Import them from \`@codaco/protocol-validation/edge-type-rules\`.`,
+    `  1. Read the field through the helpers in ${HELPERS_FILE}: isDirectedEdgeType, isDirectedEdgeTypeInRawCodebook (for a codebook that has not been validated yet), getEndpointRules, edgeTypeAllowsEndpoints, edgeTypeAllowsAnyPair, edgeTypeAllowsFocalPair, getListedNodeTypes, getWorkingFocalRoles (for a One-to-Many Dyad Census prompt), getEligibleOrderedPairs, validateNetworkAgainstEndpointRules or collapseUndirectedEndpointRules. Import them from \`@codaco/protocol-validation/edge-type-rules\`.`,
     '  2. If the name belongs to something unrelated to edge types, rename the identifier.',
     `  3. If the file writes the codebook field itself, add its full repository path to ALLOWED_FILES in ${THIS_FILE}, with a comment that says what it writes.`,
     `  4. If a string literal uses the word for something else, add that exact literal for that file to PERMITTED_LITERALS in ${THIS_FILE}, as { text, argumentOf }, where argumentOf names the method that the literal is the first argument of.`,

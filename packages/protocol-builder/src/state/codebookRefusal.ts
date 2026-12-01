@@ -38,7 +38,7 @@ export type CodebookRefusal =
   | Readonly<{
       kind: 'endpointRulesLeaveFocalTypesUnworkable';
       stages: readonly string[];
-      direction: 'undirected' | 'directed' | 'madeDirected';
+      direction: 'undirected' | 'staysDirected' | 'madeDirected';
     }>
   /**
    * The host would not take the files imported while the editor was open.

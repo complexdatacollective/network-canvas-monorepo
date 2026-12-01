@@ -17,7 +17,7 @@ type FocalTypesProblem =
 export type OneToManyPromptVerdict = Readonly<{
   /** Whether an edge type is chosen. */
   chosen: boolean;
-  directed: boolean;
+  edgeTypeIsDirected: boolean;
   /** The chosen edge type cannot connect any two of the stage's node types. */
   edgeTypeConnectsNothing: boolean;
   focalTypesProblem?: FocalTypesProblem;
@@ -61,7 +61,7 @@ export function judgeOneToManyPrompt({
   const notOnStage = picked.filter((type) => !stageNodeTypes.includes(type));
   const empty: OneToManyPromptVerdict = {
     chosen: false,
-    directed: false,
+    edgeTypeIsDirected: false,
     edgeTypeConnectsNothing: false,
     workingRoles: [],
     asked: [],
@@ -89,7 +89,7 @@ export function judgeOneToManyPrompt({
     return {
       ...empty,
       chosen: true,
-      directed,
+      edgeTypeIsDirected: directed,
       edgeTypeConnectsNothing: true,
       ...(stageProblem === undefined
         ? {}
@@ -139,7 +139,7 @@ export function judgeOneToManyPrompt({
 
   return {
     chosen: true,
-    directed,
+    edgeTypeIsDirected: directed,
     edgeTypeConnectsNothing: false,
     ...(focalTypesProblem === undefined ? {} : { focalTypesProblem }),
     workingRoles,

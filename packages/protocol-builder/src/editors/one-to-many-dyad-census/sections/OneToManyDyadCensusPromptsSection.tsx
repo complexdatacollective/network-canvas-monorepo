@@ -458,7 +458,7 @@ function OneToManyDyadCensusPromptEditor({ item, editIndex }: RowEditorProps) {
   // When only one direction works for every focal type, it is chosen for the
   // researcher; the field stays, so that the choice is visible.
   const onlyRole =
-    verdict.directed && verdict.workingRoles.length === 1
+    verdict.edgeTypeIsDirected && verdict.workingRoles.length === 1
       ? verdict.workingRoles[0]
       : undefined;
   const latestRole = useLatest(focalRole);
@@ -554,7 +554,7 @@ function OneToManyDyadCensusPromptEditor({ item, editIndex }: RowEditorProps) {
             {...focalTypesValidation}
           />
         )}
-        {verdict.directed && (
+        {verdict.edgeTypeIsDirected && (
           <Field<typeof RadioGroupField>
             name={FOCAL_ROLE_FIELD}
             label={intl.formatMessage(messages.directionLabel)}

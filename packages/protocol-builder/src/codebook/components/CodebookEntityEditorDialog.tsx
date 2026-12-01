@@ -351,7 +351,7 @@ function EntityEditorDialog({
           direction: !isDirectedDraft(document)
             ? 'undirected'
             : isDirectedDraft(editedDocument)
-              ? 'directed'
+              ? 'staysDirected'
               : 'madeDirected',
         });
       }

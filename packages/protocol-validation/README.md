@@ -85,6 +85,14 @@ means:
 - `getEndpointRules(codebook, edgeType)`
 - `edgeTypeAllowsEndpoints(codebook, edgeType, sourceNodeType, targetNodeType)`
 - `edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes)`
+- `edgeTypeAllowsFocalPair(codebook, edgeType, focalType, listedType, focalRole)`,
+  for whether an edge on a One-to-Many Dyad Census prompt may join a focal
+  node to a listed node
+- `getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)`,
+  for the node types that a One-to-Many Dyad Census prompt lists for a focal
+  node type
+- `getWorkingFocalRoles(codebook, edgeType, focalTypes, nodeTypes)`, for the
+  focal roles that a One-to-Many Dyad Census prompt can use
 - `getEligibleOrderedPairs(codebook, edgeType, nodes)`
 - `validateNetworkAgainstEndpointRules(network, codebook)`
 - `collapseUndirectedEndpointRules(rules)`
