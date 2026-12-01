@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   edgeTypeAllowsAnyPair,
   edgeTypeAllowsEndpoints,
+  edgeTypeAllowsFocalPair,
   getEligibleOrderedPairs,
   getEndpointRules,
+  getListedNodeTypes,
+  getWorkingFocalRoles,
   isDirectedEdgeType,
   validateNetworkAgainstEndpointRules,
 } from '../edgeTypeRules.ts';
@@ -340,5 +343,60 @@ describe('validateNetworkAgainstEndpointRules', () => {
     ).toEqual([
       { kind: 'missingEndpoint', edgeIndex: 0, edgeType: 'knows', end: 'from' },
     ]);
+  });
+});
+
+describe('the focal node of a One-to-Many census', () => {
+  const types = ['person', 'org'];
+
+  it('ignores the focal role on an undirected type', () => {
+    expect(
+      edgeTypeAllowsFocalPair(codebook, 'worksAt', 'org', 'person', 'source'),
+    ).toBe(true);
+    expect(
+      edgeTypeAllowsFocalPair(codebook, 'worksAt', 'org', 'person', 'target'),
+    ).toBe(true);
+  });
+
+  it('puts the focal node at the end its role names on a directed type', () => {
+    expect(
+      edgeTypeAllowsFocalPair(codebook, 'advice', 'person', 'org', 'source'),
+    ).toBe(true);
+    expect(
+      edgeTypeAllowsFocalPair(codebook, 'advice', 'person', 'org', 'target'),
+    ).toBe(false);
+    expect(
+      edgeTypeAllowsFocalPair(codebook, 'advice', 'org', 'person', 'target'),
+    ).toBe(true);
+  });
+
+  it('lists the node types a focal type is asked about', () => {
+    expect(
+      getListedNodeTypes(codebook, 'knows', 'org', types, 'source'),
+    ).toEqual(['person', 'org']);
+    expect(
+      getListedNodeTypes(codebook, 'supervises', 'org', types, 'source'),
+    ).toEqual([]);
+    expect(
+      getListedNodeTypes(codebook, 'advice', 'org', types, 'target'),
+    ).toEqual(['person']);
+  });
+
+  it('finds the roles that work for every focal type', () => {
+    expect(getWorkingFocalRoles(codebook, 'follows', types, types)).toEqual([
+      'source',
+      'target',
+    ]);
+    expect(getWorkingFocalRoles(codebook, 'advice', ['person'], types)).toEqual(
+      ['source'],
+    );
+    expect(getWorkingFocalRoles(codebook, 'advice', types, types)).toEqual([]);
+    expect(getWorkingFocalRoles(codebook, 'worksAt', types, types)).toEqual([
+      'source',
+      'target',
+    ]);
+    expect(
+      getWorkingFocalRoles(codebook, 'supervises', ['org'], types),
+    ).toEqual([]);
   });
 });

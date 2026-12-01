@@ -304,6 +304,12 @@ asExclusiveVariants(categoricalBinPromptSchema);
 
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
+  // The stage's node types whose nodes take a turn as the focal node. Absent,
+  // every node type of the stage does.
+  focalTypes: z
+    .array(entityTypeReference({ entity: 'node' }))
+    .min(1)
+    .optional(),
   // On a directed edge type, whether the focal node is the target of the
   // edges the prompt asks about. Absent, it is the source.
   focalRole: z.literal('target').optional(),

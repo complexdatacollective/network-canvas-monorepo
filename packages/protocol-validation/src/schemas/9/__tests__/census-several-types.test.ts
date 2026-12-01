@@ -130,6 +130,11 @@ describe('a census showing several node types', () => {
       expect(
         issuesOf({
           stageType,
+          // A colleague has nobody to be asked about as the source of these
+          // edges, so it cannot take a turn as the focal node.
+          ...(stageType === 'OneToManyDyadCensus' && {
+            prompts: [{ focalTypes: ['person'] }],
+          }),
           knows: {
             directed: true,
             endpointRules: [{ sourceType: 'person', targetType: 'colleague' }],
@@ -415,5 +420,122 @@ describe('a census showing several node types', () => {
       message:
         'A condition about the focal node cannot test its attributes when the stage has several node types.',
     });
+  });
+});
+
+describe('the focal node types of a One-to-Many prompt', () => {
+  const PERSON_TO_COLLEAGUE = {
+    directed: true,
+    endpointRules: [{ sourceType: 'person', targetType: 'colleague' }],
+  };
+  const PERSON_WITH_PERSON = {
+    endpointRules: [{ sourceType: 'person', targetType: 'person' }],
+  };
+  const oneToMany = (
+    prompt: Fields,
+    knows: Fields = {},
+    types: string[] = ['person', 'colleague'],
+  ) =>
+    issuesOf({
+      stageType: 'OneToManyDyadCensus',
+      types,
+      prompts: [prompt],
+      knows,
+    });
+
+  it('makes every node type of the stage focal when the prompt names none', () => {
+    expect(oneToMany({})).toEqual([]);
+    expect(oneToMany({}, PERSON_WITH_PERSON)).toContainEqual({
+      path: 'stages.1.prompts.0.createEdge',
+      code: 'custom',
+      message:
+        'Edge type "Knows" cannot connect node type "Colleague" to any node type this stage shows, so it cannot be a focal node type.',
+    });
+  });
+
+  it('accepts focal node types that each have a node type to be asked about', () => {
+    expect(oneToMany({ focalTypes: ['person'] }, PERSON_WITH_PERSON)).toEqual(
+      [],
+    );
+    expect(oneToMany({ focalTypes: ['colleague', 'person'] })).toEqual([]);
+  });
+
+  it('rejects a focal node type that the stage does not show', () => {
+    expect(
+      oneToMany({ focalTypes: ['person', 'colleague'] }, {}, ['person']),
+    ).toContainEqual({
+      path: 'stages.1.prompts.0.focalTypes.1',
+      code: 'custom',
+      message:
+        'Focal node type "Colleague" is not one of the node types this stage shows.',
+    });
+  });
+
+  it('rejects a focal node type listed twice', () => {
+    expect(oneToMany({ focalTypes: ['person', 'person'] })).toContainEqual({
+      path: 'stages.1.prompts.0.focalTypes.1',
+      code: 'custom',
+      message: 'Focal node type "Person" is listed more than once.',
+    });
+  });
+
+  it('rejects an empty list of focal node types', () => {
+    expect(
+      oneToMany({ focalTypes: [] }).map(({ path }) => path),
+    ).toContainEqual('stages.1.prompts.0.focalTypes');
+  });
+
+  it('rejects a focal node type that the edge type connects to nothing', () => {
+    expect(
+      oneToMany({ focalTypes: ['person', 'colleague'] }, PERSON_WITH_PERSON),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalTypes.1',
+        code: 'custom',
+        message:
+          'Edge type "Knows" cannot connect node type "Colleague" to any node type this stage shows, so it cannot be a focal node type.',
+      },
+    ]);
+  });
+
+  it('rejects a focal role that does not work for every focal node type', () => {
+    // Person is a source only, and Colleague a target only.
+    expect(
+      oneToMany({ focalTypes: ['person', 'colleague'] }, PERSON_TO_COLLEAGUE),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalRole',
+        code: 'custom',
+        message:
+          'The edges created on this prompt go from the focal node to the listed nodes, and edge type "Knows" cannot connect a node of type "Colleague" to any node type this stage shows in that direction.',
+      },
+    ]);
+    expect(
+      oneToMany(
+        { focalTypes: ['person'], focalRole: 'target' },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalRole',
+        code: 'custom',
+        message:
+          'The edges created on this prompt go from the listed nodes to the focal node, and edge type "Knows" cannot connect a node of type "Person" to any node type this stage shows in that direction.',
+      },
+    ]);
+    expect(
+      oneToMany(
+        { focalTypes: ['colleague'], focalRole: 'target' },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([]);
+  });
+
+  it('judges no focal node type on a prompt whose edge type allows no pair', () => {
+    expect(
+      oneToMany({ focalTypes: ['person'] }, PERSON_TO_VENUE)
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith('stages.')),
+    ).toEqual(['stages.1.prompts.0.createEdge']);
   });
 });

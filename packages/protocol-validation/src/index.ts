@@ -508,7 +508,10 @@ export {
   getNodeTypesWithLayout,
   getStageLayoutUses,
 } from './utils/layoutUsage.ts';
-export { findStagesWithoutEligibleWork } from './utils/edgeTypeStageWork.ts';
+export {
+  findStagesWithoutEligibleWork,
+  findStagesWithUnworkableFocalTypes,
+} from './utils/edgeTypeStageWork.ts';
 export {
   getSingleStageNodeType,
   getStageNodeTypes,

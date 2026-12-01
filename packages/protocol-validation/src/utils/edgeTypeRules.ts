@@ -112,6 +112,71 @@ export const edgeTypeAllowsAnyPair = (
   );
 
 /**
+ * Which end of each edge the focal node of a One-to-Many Dyad Census prompt
+ * is. A prompt that stores no role makes it the source.
+ */
+export type FocalRole = 'source' | 'target';
+
+const FOCAL_ROLES: readonly FocalRole[] = ['source', 'target'];
+
+/**
+ * Whether an edge of `edgeType` may join a focal node of `focalType` to a
+ * listed node of `listedType`, with the focal node at the `focalRole` end. An
+ * undirected type has no ends, so the role makes no difference to it.
+ */
+export const edgeTypeAllowsFocalPair = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalType: string,
+  listedType: string,
+  focalRole: FocalRole,
+): boolean =>
+  focalRole === 'target' && isDirectedEdgeType(codebook, edgeType)
+    ? edgeTypeAllowsEndpoints(codebook, edgeType, listedType, focalType)
+    : edgeTypeAllowsEndpoints(codebook, edgeType, focalType, listedType);
+
+/**
+ * The node types of `nodeTypes` that a focal node of `focalType` is asked
+ * about on a One-to-Many Dyad Census prompt creating `edgeType`, in the
+ * order of `nodeTypes`.
+ */
+export const getListedNodeTypes = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalType: string,
+  nodeTypes: readonly string[],
+  focalRole: FocalRole,
+): string[] =>
+  nodeTypes.filter((listedType) =>
+    edgeTypeAllowsFocalPair(
+      codebook,
+      edgeType,
+      focalType,
+      listedType,
+      focalRole,
+    ),
+  );
+
+/**
+ * The focal roles under which every one of `focalTypes` has a node type of
+ * `nodeTypes` to be asked about. An undirected type answers both roles or
+ * neither.
+ */
+export const getWorkingFocalRoles = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  focalTypes: readonly string[],
+  nodeTypes: readonly string[],
+): FocalRole[] =>
+  FOCAL_ROLES.filter((focalRole) =>
+    focalTypes.every(
+      (focalType) =>
+        getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
+          .length > 0,
+    ),
+  );
+
+/**
  * The pairs of `nodes` an edge of `edgeType` may join, as `[source, target]`.
  * For a directed type every allowed ordered pair, ordered by the source's then
  * the target's position in `nodes`, so the two directions of one pair are not
