@@ -60,19 +60,35 @@ jobs:
       # share its version (see scripts/ci/effect-catalog.mjs). Align them and
       # refresh the lockfile here, unprivileged; the apply stage pushes the
       # result. A failure here must not hold back the age-gate request above.
+      # It works on the PR head, the tree the apply stage pushes to, not on the
+      # merge commit this job checked out. The script comes from the merge
+      # commit, so a branch cut before it existed is aligned too. Resolving a
+      # young release makes pnpm add age exemptions for it; the apply stage
+      # adds them as well.
       - name: Align the @effect/* catalog entries with effect
         id: effect
         continue-on-error: true
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          node scripts/ci/effect-catalog.mjs check && exit 0
-          node scripts/ci/effect-catalog.mjs write
+          git worktree add --detach "$RUNNER_TEMP/effect-head" "$HEAD_SHA"
+          cd "$RUNNER_TEMP/effect-head"
+          node "$GITHUB_WORKSPACE/scripts/ci/effect-catalog.mjs" check && exit 0
+          node "$GITHUB_WORKSPACE/scripts/ci/effect-catalog.mjs" write
+          # The exemptions the age-gate step found, which the apply stage
+          # pushes first. Without them a young `effect` fails the install.
+          if [ -f "$GITHUB_WORKSPACE/age-exempt/additions.txt" ]; then
+            node "$GITHUB_WORKSPACE/scripts/ci/effect-catalog.mjs" exempt pnpm-workspace.yaml "$GITHUB_WORKSPACE/age-exempt/additions.txt"
+          fi
+          cp pnpm-workspace.yaml "$RUNNER_TEMP/aligned-workspace.yaml"
           pnpm install --lockfile-only --ignore-scripts
-          mkdir -p effect-sync
-          cp pnpm-lock.yaml effect-sync/pnpm-lock.yaml
-          node -e 'console.log(JSON.stringify({ number: Number(process.env.PR_NUMBER), headRef: process.env.HEAD_REF }))' > effect-sync/pr.json
+          out="$GITHUB_WORKSPACE/effect-sync"
+          mkdir -p "$out"
+          cp pnpm-lock.yaml "$out/pnpm-lock.yaml"
+          node "$GITHUB_WORKSPACE/scripts/ci/effect-catalog.mjs" exemptions "$RUNNER_TEMP/aligned-workspace.yaml" pnpm-workspace.yaml > "$out/age-exempt.txt"
+          node -e 'console.log(JSON.stringify({ number: Number(process.env.PR_NUMBER), headRef: process.env.HEAD_REF }))' > "$out/pr.json"
       - name: Upload the @effect/* alignment
         if: ${{ steps.effect.outcome == 'success' && hashFiles('effect-sync/pr.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

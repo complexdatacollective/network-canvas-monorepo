@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
-import { alignEffectCatalog } from './effect-catalog.mjs';
+import {
+  ageExemptions,
+  alignEffectCatalog,
+  withAgeExemptions,
+} from './effect-catalog.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -76,4 +80,43 @@ test('refuses a catalog without an exact effect version', () => {
     () => alignEffectCatalog(workspace(['  effect: ^4.1.6'])),
     /exact version/,
   );
+});
+
+test('adds age exemptions after the existing ones, once each', () => {
+  const before = [
+    'minimumReleaseAge: 1440',
+    'minimumReleaseAgeExclude:',
+    "  - '@next/env@16.3.8'",
+    '  - effect@4.0.6',
+    '',
+  ].join('\n');
+  const after = withAgeExemptions(before, [
+    'effect@4.0.6',
+    '@effect/sql-pg@4.1.6',
+    '@effect/sql-pg@4.1.6',
+  ]);
+  assert.deepEqual(ageExemptions(after), [
+    '@next/env@16.3.8',
+    'effect@4.0.6',
+    '@effect/sql-pg@4.1.6',
+  ]);
+  assert.equal(after.split('\n').at(-2), "  - '@effect/sql-pg@4.1.6'");
+});
+
+test('reads the entries pnpm writes for several versions of a package', () => {
+  const text = [
+    'minimumReleaseAgeExclude:',
+    "  - '@effect/platform-node@4.0.6 || 4.1.6'",
+    '  - effect@4.0.6 || 4.1.6',
+    "  - '@effect/sql-pg@4.1.6'",
+    'trustPolicy: no-downgrade',
+  ].join('\n');
+  assert.deepEqual(ageExemptions(text), [
+    '@effect/platform-node@4.0.6',
+    '@effect/platform-node@4.1.6',
+    'effect@4.0.6',
+    'effect@4.1.6',
+    '@effect/sql-pg@4.1.6',
+  ]);
+  assert.equal(withAgeExemptions(text, ['effect@4.1.6']), text);
 });

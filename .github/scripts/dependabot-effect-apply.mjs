@@ -12,7 +12,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-import { alignEffectCatalog } from '../../scripts/ci/effect-catalog.mjs';
+import {
+  alignEffectCatalog,
+  withAgeExemptions,
+} from '../../scripts/ci/effect-catalog.mjs';
 
 const REQUEST_DIR = 'effect-sync';
 const WORKSPACE = 'pnpm-workspace.yaml';
@@ -98,23 +101,47 @@ const resolutions = (lockfileText) => {
   return found;
 };
 
-// The artifact was resolved in an unprivileged job. It may add Effect
-// packages, but it must resolve every package the branch already has exactly
-// as the branch does, and add no other package.
+// The artifact was resolved in an unprivileged job. Outside Effect's own
+// packages it must resolve exactly the packages the branch has, each as the
+// branch does: nothing added, removed or resolved differently.
 const before = resolutions(readFileSync(LOCKFILE, 'utf8'));
 const after = resolutions(lockfile);
 const isEffect = (key) => /^(?:effect|@effect\/[a-z0-9-]+)@[^@]+$/.test(key);
-const unexpected = [...after].filter(([key, resolution]) =>
-  before.has(key) ? before.get(key) !== resolution : !isEffect(key),
-);
+const differs = (from, to) =>
+  [...from]
+    .filter(([key]) => !isEffect(key))
+    .filter(([key, resolution]) => to.get(key) !== resolution)
+    .map(([key]) => key);
+const unexpected = [
+  ...new Set([...differs(before, after), ...differs(after, before)]),
+];
 if (after.size === 0 || unexpected.length > 0) {
   console.error(
-    `Refusing to apply — the lockfile changes packages other than Effect's: ${unexpected.map(([key]) => key).join(', ') || 'it lists none'}.`,
+    `Refusing to apply — the lockfile changes packages other than Effect's: ${unexpected.join(', ') || 'it lists none'}.`,
   );
   process.exit(1);
 }
 
-writeFileSync(WORKSPACE, text);
+// Age exemptions pnpm added while resolving a young Effect release. Only
+// exact Effect versions that the new lockfile resolves are accepted.
+const exemptionsFile = `${REQUEST_DIR}/age-exempt.txt`;
+const exemptions = existsSync(exemptionsFile)
+  ? readFileSync(exemptionsFile, 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+  : [];
+const invalidExemptions = exemptions.filter(
+  (entry) => !isEffect(entry) || !after.has(entry),
+);
+if (invalidExemptions.length > 0) {
+  console.error(
+    `Refusing to apply — unexpected age exemptions: ${invalidExemptions.join(', ')}.`,
+  );
+  process.exit(1);
+}
+
+writeFileSync(WORKSPACE, withAgeExemptions(text, exemptions));
 writeFileSync(LOCKFILE, lockfile);
 
 const list = moved.map(({ name }) => name).join(', ');
