@@ -8,8 +8,8 @@
 Interviews run schema 9's directed edge types, allowed connections, layouts
 and stages with several node types.
 
-- On a Sociogram, each prompt sets a task: position nodes, highlight nodes or
-  connect nodes. Participants can also position nodes during a highlight or
+- On a Sociogram, each prompt sets a task: position nodes, nominate nodes or
+  connect nodes. Participants can also position nodes during a nomination or
   connect task, unless the prompt turns that off. Nodes that cannot be tapped
   during the current task are dimmed. For a directed edge type, the first
   node tapped is the source and the second is the target, and the edge is
@@ -29,9 +29,17 @@ and stages with several node types.
   editor. The codebook lists layouts and shows each edge type's direction and
   allowed connections. The Sociogram, Narrative, Network Composer and census
   editors accept several node types, and a Sociogram's layout and layout mode
-  are set in one **Layout** section. Each Sociogram prompt has a **Task**
-  setting. For a highlight or connect task, **Allow positioning** controls
-  whether participants can also move nodes. Architect warns
+  are set in one **Layout** section. Each Sociogram prompt has a **Task type**
+  setting: **Position nodes**, **Nominate nodes** or **Connect nodes**. For a
+  nomination or connect task, **Allow nodes to be repositioned** controls
+  whether participants can also move nodes. **Nomination configuration** sets
+  the attribute that each node type's nominations are stored in, and the
+  **Edges** section sets the edges to display and the edge type to create.
+  The **Sort unplaced nodes** section of a Sociogram prompt, and the sort
+  sections of the census and bin editors, contain a single list of sort rules
+  that covers every node type. A rule can sort by node type, and a rule about
+  a categorical or ordinal attribute can put the attribute's values in a
+  custom order. Architect warns
   when a Sociogram's first prompt needs nodes that no earlier stage has
   placed, and when a stage shows positions from a layout in which no stage
   places some of its nodes.

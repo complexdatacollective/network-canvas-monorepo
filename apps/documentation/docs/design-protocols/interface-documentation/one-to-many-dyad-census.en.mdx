@@ -21,7 +21,7 @@ The interface allows for configuring whether or not the "focal node" returns to 
 
 In a schema 9 protocol, a One-To-Many Dyad Census can use nodes of more than one type. Each node takes a turn as the focal node. If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list shows only the nodes that the edge type can connect to the focal node, and a node that the edge type cannot connect to any other node does not take a turn.
 
-When the stage shows more than one node type, each node type has its own sort rules for the focal nodes and for the list. You can also set the order of the node types under **Order of node types for focal nodes** and **Order of node types in the bin**: all the nodes of the first type come before the nodes of the next.
+When the stage shows more than one node type, **Bucket order** and **Bin order** each contain a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next.
 
 When the stage shows more than one node type, [piped text](/en/design-protocols/key-concepts/piped-text) can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 
