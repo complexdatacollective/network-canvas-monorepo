@@ -131,8 +131,8 @@ type Control = Readonly<{
   /** Its accessible name, as the researcher reads it. */
   name: string;
   /**
-   * Only inside the group of this name. Two open sort orders offer a
-   * `Property` and a `Direction` each, so the name alone names two controls.
+   * Only inside the group of this name. Two open sort orders offer an
+   * `Attribute` and a `Direction` each, so the name alone names two controls.
    */
   within?: string;
   /**
@@ -193,7 +193,7 @@ type EditorCase = Readonly<{
 /** The two controls one open sort-order group offers, inside that group. */
 const sortRuleControls = (group: string): readonly Control[] => [
   { role: 'switch', name: group, checked: true },
-  { role: 'combobox', name: 'Property', within: group },
+  { role: 'combobox', name: 'Attribute', within: group },
   { role: 'combobox', name: 'Direction', within: group },
 ];
 
@@ -215,9 +215,10 @@ const TIE_STRENGTH_PROMPT = {
 };
 
 /**
- * Every key a One-to-Many Dyad Census prompt allows. Its sort rules each name
- * the node type they order, and the two node type orders and the focal setting
- * need a stage that shows two node types and a directed edge type.
+ * Every key a One-to-Many Dyad Census prompt allows. Its sort rules about an
+ * attribute each name the node type that they order, and a rule that sorts by
+ * node type and the focal setting need a stage that shows two node types and a
+ * directed edge type.
  */
 const ONE_TO_MANY_PROMPT = {
   id: testId('p1'),
@@ -231,17 +232,24 @@ const ONE_TO_MANY_PROMPT = {
       property: personVariable('name'),
       direction: 'asc',
     },
+    {
+      id: testId('bucket-sort-rule-2'),
+      property: '@type',
+      order: [FAMILY_MEMBER, PERSON],
+    },
   ],
-  bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
   binSortOrder: [
     {
       id: testId('bin-sort-rule-1'),
       type: FAMILY_MEMBER,
-      property: '*',
-      direction: 'desc',
+      property: fixtureVariableId(
+        { entity: 'node', typeName: 'family member' },
+        'genderIdentity',
+      ),
+      order: ['man', 'woman'],
     },
+    { id: testId('bin-sort-rule-2'), property: '*', direction: 'desc' },
   ],
-  binNodeTypeOrder: [FAMILY_MEMBER, PERSON],
 };
 
 const ORDINAL_BIN_PROMPT = {
@@ -477,15 +485,15 @@ const CASES: readonly EditorCase[] = [
           checked: true,
         },
       ],
-      // The bins' two sections verbatim, one for each node type: Architect
-      // mounts the same two here and overrides only their descriptions.
-      bucketSortOrder: sortRuleControls('Bucket order for person'),
-      bucketNodeTypeOrder: [
-        { role: 'list', name: 'Order of node types for focal nodes' },
+      // The bins' two sections: Architect mounts the same two here and
+      // overrides only their descriptions.
+      bucketSortOrder: [
+        ...sortRuleControls('Bucket order'),
+        { role: 'list', name: 'Order of node types', within: 'Bucket order' },
       ],
-      binSortOrder: sortRuleControls('Bin order for family member'),
-      binNodeTypeOrder: [
-        { role: 'list', name: 'Order of node types in the bin' },
+      binSortOrder: [
+        ...sortRuleControls('Bin order'),
+        { role: 'list', name: 'Order of values', within: 'Bin order' },
       ],
     },
     rewrite: {
@@ -497,11 +505,14 @@ const CASES: readonly EditorCase[] = [
           property: personVariable('name'),
           direction: 'desc',
         },
+        {
+          id: testId('bucket-sort-rule-2'),
+          property: '@type',
+          order: [FAMILY_MEMBER, PERSON],
+        },
       ],
       write: async (harness) => {
-        const group = screen.getByRole('region', {
-          name: 'Bucket order for person',
-        });
+        const group = screen.getByRole('region', { name: 'Bucket order' });
         await harness.user.selectOptions(
           within(group).getByRole('combobox', { name: 'Direction' }),
           'desc',
@@ -537,7 +548,9 @@ const CASES: readonly EditorCase[] = [
     prompt: ORDINAL_BIN_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
-      variable: [{ role: 'attribute', name: 'Attribute' }],
+      variable: [
+        { role: 'attribute', name: 'Attribute', within: 'Ordinal response' },
+      ],
       // `ord-color-seq-1` is the first swatch of the schema's own sequence.
       color: [{ role: 'radio', name: 'Sea Green', checked: true }],
       bucketSortOrder: sortRuleControls('Bucket order'),
@@ -581,7 +594,13 @@ const CASES: readonly EditorCase[] = [
     prompt: CATEGORICAL_BIN_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
-      variable: [{ role: 'attribute', name: 'Attribute' }],
+      variable: [
+        {
+          role: 'attribute',
+          name: 'Attribute',
+          within: 'Categorical response',
+        },
+      ],
       otherVariable: [
         { role: 'switch', name: 'Follow-up other option', checked: true },
         {

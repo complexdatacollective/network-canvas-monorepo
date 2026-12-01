@@ -131,40 +131,61 @@ describe('what a subject change invalidates', () => {
 
 describe('fitting prompts to the node types a stage shows', () => {
   const [A, B, C] = ['type-a', 'type-b', 'type-c'];
-
-  it('takes a removed type out of a longer order and keeps the rest', () => {
-    expect(
-      fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', nodeTypeOrder: [C, B, A] }],
-        [B],
-      ),
-    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [C, A] }]);
+  const byType = (order: readonly string[]) => ({
+    id: 'rule-type',
+    property: '@type',
+    order,
+  });
+  const byAttribute = (type: string) => ({
+    id: `rule-${type}`,
+    type,
+    property: 'attribute',
+    direction: 'asc',
   });
 
-  it('puts an added type at the end of an order', () => {
+  it('takes a removed type out of a node type rule and keeps the rest', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', nodeTypeOrder: [B, A] }],
+        [{ id: 'prompt-1', sortOrder: [byType([C, B, A])] }],
+        [B],
+        [A, C],
+      ),
+    ).toEqual([{ id: 'prompt-1', sortOrder: [byType([C, A])] }]);
+  });
+
+  it('does not put an added type into a node type rule', () => {
+    expect(
+      fitPromptsToNodeTypes(
+        [{ id: 'prompt-1', bucketSortOrder: [byType([B, A])] }],
         [],
-        [C],
+        [A, B, C],
       ),
-    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [B, A, C] }]);
+    ).toBeUndefined();
   });
 
-  it('keeps an order that names two types after one goes and another comes', () => {
+  it('removes a node type rule when the stage is left showing one type', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', nodeTypeOrder: [B, A] }],
+        [
+          {
+            id: 'prompt-1',
+            sortOrder: [byType([B, A]), byAttribute(A), byAttribute(B)],
+          },
+        ],
         [B],
-        [C],
+        [A],
       ),
-    ).toEqual([{ id: 'prompt-1', nodeTypeOrder: [A, C] }]);
+    ).toEqual([{ id: 'prompt-1', sortOrder: [byAttribute(A)] }]);
   });
 
-  it('writes nothing when adding a type to prompts that have no order', () => {
+  it('removes a list that is left empty', () => {
     expect(
-      fitPromptsToNodeTypes([{ id: 'prompt-1' }], [], [C]),
-    ).toBeUndefined();
+      fitPromptsToNodeTypes(
+        [{ id: 'prompt-1', binSortOrder: [byType([B]), byAttribute(B)] }],
+        [B],
+        [A, C],
+      ),
+    ).toEqual([{ id: 'prompt-1' }]);
   });
 });
 

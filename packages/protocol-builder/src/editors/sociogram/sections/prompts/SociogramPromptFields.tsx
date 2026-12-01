@@ -20,8 +20,6 @@ import type { EdgeRulesCodebook } from '../../../../codebook/edgeTypeDraft.ts';
 import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
-import NodeTypeOrderField from '../../../../fields/NodeTypeOrderField.tsx';
-import type { SortableProperty } from '../../../../fields/sortOrderOptions.ts';
 import VariablePickerField from '../../../../fields/VariablePickerField.tsx';
 import type {
   RowEditorProps,
@@ -30,10 +28,7 @@ import type {
 import { asLocalizedString } from '../../../../localization/localizedText.ts';
 import { useLocalizedText } from '../../../../localization/ProtocolLocalization.tsx';
 import { markdownTextShapeAt } from '../../../../localization/textShape.ts';
-import {
-  type CodebookSubject,
-  variablesForSubject,
-} from '../../../../protocol-context.ts';
+import type { CodebookSubject } from '../../../../protocol-context.ts';
 import { canvasMessages } from '../../../../sections/canvas/canvasMessages.ts';
 import {
   BOOLEAN_TYPE,
@@ -43,7 +38,6 @@ import {
 } from '../../../../sections/canvas/codebookChoices.ts';
 import OptionalTickList from '../../../../sections/canvas/OptionalTickList.tsx';
 import {
-  asIdList,
   asNestedIdList,
   asNestedText,
   asText,
@@ -51,11 +45,10 @@ import {
 } from '../../../../sections/canvas/rowValues.ts';
 import { useLostReferences } from '../../../../sections/canvas/useLostReferences.ts';
 import { useCreateAttributeForSlot } from '../../../../sections/create-variable/useCreateAttributeForSlot.ts';
-import SortOrderRows from '../../../../sections/prompts/SortOrderRows.tsx';
-import { typedSortFieldName } from '../../../../sections/prompts/typedSortRules.ts';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../../state/protocolContext.ts';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
+import SociogramSortRules from './SociogramSortRules.tsx';
 
 const PROMPT_TEXT_SHAPE = markdownTextShapeAt(sociogramStage, [
   'prompts',
@@ -64,7 +57,6 @@ const PROMPT_TEXT_SHAPE = markdownTextShapeAt(sociogramStage, [
 ]);
 
 const TEXT_FIELD = 'text';
-export const NODE_TYPE_ORDER_FIELD = 'nodeTypeOrder';
 const DISPLAY_EDGES_FIELD = 'edges.display';
 const CREATE_EDGE_FIELD = 'edges.create';
 /**
@@ -97,13 +89,6 @@ export const highlightFieldName = (index: number): string =>
   index === 0
     ? HIGHLIGHT_VARIABLE_FIELD
     : `${HIGHLIGHT_VARIABLE_FIELD}${index + 1}`;
-
-/**
- * The dialog field holding the sort rules for the stage's node type at
- * `index`. The saved prompt keeps every type's rules in one `sortOrder` list,
- * each rule naming its type; `SociogramPromptsSection` splits and joins them.
- */
-const sortFieldName = (index: number) => typedSortFieldName('sortOrder', index);
 
 /** Both pickers take an open prop bag from the field wrapper. */
 const VariablePicker = VariablePickerField as ComponentType<
@@ -222,55 +207,6 @@ function HighlightField({ item, index, nodeType, several }: PerTypeProps) {
 }
 
 /**
- * The rules that order the unplaced nodes of one of the stage's node types.
- *
- * The package's shared sort-order group, told which key this type's rules
- * are kept at. What a sort order IS — an ordered list of property-and-direction
- * rules, cleared altogether by closing the group, and refused while a rule
- * still names an attribute the codebook has lost — is the same question a bin
- * or a census prompt asks. What the sociogram owns is the key, the attributes
- * on offer and the words.
- *
- * `properties` is therefore the LIVE codebook and nothing else. Folding a
- * deleted attribute into it would read as a fix and be a regression: the
- * shared helper judges "no longer in the codebook" against exactly this list.
- * It is `undefined` until the stage has been told WHAT it collects, which
- * `SortOrderRows` reads as "this family does not know its properties yet".
- */
-function TypeSortRows({ item, index, nodeType, several }: PerTypeProps) {
-  const intl = useAppIntl();
-  const protocolContext = useProtocolContext();
-  const name = sortFieldName(index);
-  const sortableProperties = useMemo<SortableProperty[] | undefined>(() => {
-    const subject = subjectOf(nodeType);
-    return subject === undefined
-      ? undefined
-      : Object.entries(variablesForSubject(protocolContext, subject)).map(
-          ([value, variable]) => ({ value, label: variable.name }),
-        );
-  }, [nodeType, protocolContext]);
-
-  return (
-    <SortOrderRows
-      name={name}
-      title={
-        several && nodeType !== undefined
-          ? intl.formatMessage(messages.promptSortTitleForType, {
-              nodeType: nodeType.label,
-            })
-          : intl.formatMessage(messages.promptSortTitle)
-      }
-      description={intl.formatMessage(messages.promptSortDescription)}
-      label={intl.formatMessage(messages.promptSortLabel)}
-      addButtonLabel={intl.formatMessage(messages.promptSortAddLabel)}
-      emptyStateMessage={intl.formatMessage(messages.promptSortEmptyState)}
-      properties={sortableProperties}
-      committedRules={item[name]}
-    />
-  );
-}
-
-/**
  * One task this sociogram sets, and everything the canvas does while it is on
  * screen.
  *
@@ -281,8 +217,7 @@ function TypeSortRows({ item, index, nodeType, several }: PerTypeProps) {
  * are read from the protocol
  * here, so a collaborator's change to the codebook changes what this dialog
  * offers. On a stage that shows several node types, the highlight attribute
- * and the sort rules are set for each type, and the order the types are
- * handed over in is set too.
+ * is set for each type.
  */
 export function SociogramPromptFields({ item }: RowEditorProps) {
   const intl = useAppIntl();
@@ -300,8 +235,7 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
     [nodeTypeIds, protocolContext],
   );
   const several = nodeTypes.length > 1;
-  // A stage with no node type yet still shows one picker and one sort group,
-  // which wait for it.
+  // A stage with no node type yet still shows one picker, which waits for it.
   const perType: (NodeTypeChoice | undefined)[] =
     nodeTypes.length === 0 ? [undefined] : nodeTypes;
 
@@ -314,9 +248,6 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
         : (edgeType: string, codebook: EdgeRulesCodebook) =>
             edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypeIds),
     [nodeTypeIds],
-  );
-  const committedNodeTypeOrder = useStableIdList(
-    asIdList(item[NODE_TYPE_ORDER_FIELD]),
   );
 
   // Held as the same array while its contents do not change: a field's
@@ -511,30 +442,7 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
         )}
       </Section>
 
-      <Section
-        title={intl.formatMessage(messages.promptPositionsTitle)}
-        description={intl.formatMessage(messages.promptPositionsDescription)}
-      >
-        {several && (
-          <Field<typeof NodeTypeOrderField>
-            name={NODE_TYPE_ORDER_FIELD}
-            label={intl.formatMessage(messages.promptNodeTypeOrderLabel)}
-            hint={intl.formatMessage(messages.promptNodeTypeOrderHint)}
-            component={NodeTypeOrderField}
-            types={nodeTypes}
-            initialValue={committedNodeTypeOrder}
-          />
-        )}
-        {perType.map((nodeType, index) => (
-          <TypeSortRows
-            key={nodeType?.id ?? index}
-            item={item}
-            index={index}
-            nodeType={nodeType}
-            several={several}
-          />
-        ))}
-      </Section>
+      <SociogramSortRules item={item} />
 
       <Section
         title={intl.formatMessage(messages.promptEdgesTitle)}

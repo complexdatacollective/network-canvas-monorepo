@@ -126,8 +126,15 @@ export const RemovingATypeThePromptsDescribe: Story = {
         {
           id: testId('subject-story-prompt'),
           text: { 'en-US': 'Place everyone.' },
-          sortOrder: [personSort, familySort],
-          nodeTypeOrder: [FAMILY_MEMBER, PERSON],
+          sortOrder: [
+            personSort,
+            familySort,
+            {
+              id: testId('subject-story-by-type'),
+              property: '@type',
+              order: [FAMILY_MEMBER, PERSON],
+            },
+          ],
         },
       ],
     ),
@@ -159,9 +166,7 @@ export const RemovingATypeThePromptsDescribe: Story = {
     await expect(committed(canvasElement)).not.toHaveTextContent(
       familySort.property,
     );
-    await expect(committed(canvasElement)).not.toHaveTextContent(
-      'nodeTypeOrder',
-    );
+    await expect(committed(canvasElement)).not.toHaveTextContent('@type');
   },
 };
 

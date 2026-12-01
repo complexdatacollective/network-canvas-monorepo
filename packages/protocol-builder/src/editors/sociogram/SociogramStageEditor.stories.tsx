@@ -282,8 +282,12 @@ export const SeveralNodeTypes: Story = {
                 ),
                 direction: 'asc',
               },
+              {
+                id: testId('several-types-sort-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
             ],
-            nodeTypeOrder: [FAMILY_MEMBER, PERSON],
           },
         ],
       },
@@ -312,16 +316,16 @@ export const SeveralNodeTypes: Story = {
       dialog.getByText('Boolean attribute for family member'),
     ).toBeVisible();
     await expect(
-      dialog.getByRole('switch', {
-        name: 'Sort unplaced nodes of type person',
-      }),
-    ).not.toBeChecked();
-    await expect(
-      dialog.getByRole('switch', {
-        name: 'Sort unplaced nodes of type family member',
-      }),
+      dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
-    await expect(dialog.getByText('Order of node types')).toBeVisible();
+    const sortAttributes = dialog.getAllByRole('combobox', {
+      name: 'Attribute',
+    });
+    await expect(sortAttributes[0]).toHaveDisplayValue('fm_name');
+    await expect(sortAttributes[1]).toHaveDisplayValue('Node type');
+    await expect(
+      dialog.getByRole('list', { name: 'Order of node types' }),
+    ).toBeVisible();
 
     // Choosing an attribute for a second type, then emptying it again, leaves
     // that type out of the task.

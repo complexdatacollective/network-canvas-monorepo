@@ -28,11 +28,6 @@ import {
   variablesForSubject,
 } from '../../../../protocol-context.ts';
 import { asNestedText, asText } from '../../../../sections/canvas/rowValues.ts';
-import {
-  collapseTypedSortRules,
-  expandTypedSortRules,
-  nodeTypeOrderToSave,
-} from '../../../../sections/prompts/typedSortRules.ts';
 import PromptsSection from '../../../../sections/PromptsSection.tsx';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../../state/protocolContext.ts';
@@ -40,7 +35,6 @@ import { useDraftSociogram } from '../useDraftSociogram.ts';
 import {
   ALLOW_POSITIONING_FIELD,
   highlightFieldName,
-  NODE_TYPE_ORDER_FIELD,
   SociogramPromptFields,
   SociogramPromptPreview,
   TASK_CONNECT,
@@ -76,9 +70,8 @@ const taskOf = (row: RowValues): string => {
 
 /**
  * Opens a prompt with its task in its own dialog field, and with each node
- * type's highlight attribute and sort rules in that type's own dialog fields,
- * so each picker edits one value and each sort group edits one type's rules
- * rather than the saved lists of every type.
+ * type's highlight attribute in that type's own dialog field, so each picker
+ * edits one value rather than the saved list of every type.
  */
 const expandPromptFor =
   (types: readonly string[]) =>
@@ -87,10 +80,8 @@ const expandPromptFor =
       ...saved,
       [TASK_FIELD]: taskOf(saved),
     };
-    // Until the stage has a node type, its rules stay as they are for the
-    // one sort group that waits for it.
     if (types.length === 0) return row;
-    const expanded = expandTypedSortRules(row, 'sortOrder', types);
+    const expanded = { ...row };
     types.forEach((type, index) => {
       const variable = asText(entryForType(row.highlight, type)?.variable);
       if (variable !== undefined) {
@@ -204,9 +195,7 @@ export default function SociogramPromptsSection() {
    * task the researcher switched away from are dropped, and the task itself
    * is not saved: it is read from the prompt's shape. A highlight task gets
    * an entry for each node type it marks, and a highlight or connect task
-   * keeps `allowPositioning` only when it is off. The sort rules of every
-   * type are joined into one list with each rule naming its type, and the
-   * order of the node types is kept only on a stage that shows several.
+   * keeps `allowPositioning` only when it is off.
    */
   const collapseRow = useCallback(
     (row: unknown): unknown => {
@@ -220,11 +209,10 @@ export default function SociogramPromptsSection() {
       const {
         highlight,
         edges,
-        [NODE_TYPE_ORDER_FIELD]: nodeTypeOrder,
         [TASK_FIELD]: task,
         [ALLOW_POSITIONING_FIELD]: allowPositioning,
         ...others
-      } = collapseTypedSortRules(row, 'sortOrder', types);
+      } = row;
       const rest = Object.fromEntries(
         Object.entries(others).filter(([key]) => !perTypeFields.has(key)),
       );
@@ -253,7 +241,6 @@ export default function SociogramPromptsSection() {
           },
         ];
       });
-      const order = nodeTypeOrderToSave(nodeTypeOrder, types);
       return {
         ...rest,
         ...(Object.keys(keptEdges).length === 0 ? {} : { edges: keptEdges }),
@@ -263,7 +250,6 @@ export default function SociogramPromptsSection() {
         ...(task !== TASK_LAYOUT && allowPositioning === false
           ? { [ALLOW_POSITIONING_FIELD]: false }
           : {}),
-        ...(order === undefined ? {} : { [NODE_TYPE_ORDER_FIELD]: order }),
       };
     },
     [types],

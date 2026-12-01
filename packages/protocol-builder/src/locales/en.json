@@ -643,30 +643,6 @@
     "defaultMessage": "Order focal nodes before they are presented for evaluation.",
     "description": "Description of the group holding the rules that order the people the participant is asked about, one at a time."
   },
-  "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderHint": {
-    "defaultMessage": "The nodes that the participant selects from are listed by type in this order, and the nodes of each type are sorted by the rules for that type.",
-    "description": "Guidance under the reorderable list of node types that sets the order of the nodes in the bin, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing a stage that shows several node types."
-  },
-  "protocolBuilder.censusPrompts.oneToManyBinNodeTypeOrderLabel": {
-    "defaultMessage": "Order of node types in the bin",
-    "description": "Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The nodes that the participant selects from are listed by type in this order."
-  },
-  "protocolBuilder.censusPrompts.oneToManyBinOrderTitleForType": {
-    "defaultMessage": "Bin order for {nodeType}",
-    "description": "Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the nodes of one type that the participant selects from. {nodeType} is the name that the researcher gave that type, such as \"Person\" or \"Place\"."
-  },
-  "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderHint": {
-    "defaultMessage": "Focal nodes are presented by type in this order, and the nodes of each type are sorted by the rules for that type.",
-    "description": "Guidance under the reorderable list of node types that sets the order in which focal nodes are presented, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing a stage that shows several node types."
-  },
-  "protocolBuilder.censusPrompts.oneToManyBucketNodeTypeOrderLabel": {
-    "defaultMessage": "Order of node types for focal nodes",
-    "description": "Label of a reorderable list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. Focal nodes of the first type in the list are presented first, then those of the next type."
-  },
-  "protocolBuilder.censusPrompts.oneToManyBucketOrderTitleForType": {
-    "defaultMessage": "Bucket order for {nodeType}",
-    "description": "Heading of one optional group in the One-to-Many Dyad Census prompt dialog, read by the researcher designing a stage that shows several node types. The group contains the rules that order the focal nodes of one type before they are presented. {nodeType} is the name that the researcher gave that type, such as \"Person\" or \"Place\"."
-  },
   "protocolBuilder.censusPrompts.oneToManyChoiceOrderDescription": {
     "defaultMessage": "Order target nodes after they are placed in the bin.",
     "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
@@ -4791,22 +4767,6 @@
     "defaultMessage": "{edgeTypeId} — this edge type is no longer in the codebook",
     "description": "Name of the tick-list choice standing for an edge type a stage still names — a sociogram prompt displays it, a network composer draws it, a narrative preset draws it — and the protocol’s codebook no longer defines. edgeTypeId is the raw stored identifier: there is no name left to show, because the definition it would have come from has been deleted. An edge type is a kind of relationship between two network members."
   },
-  "protocolBuilder.networkCanvas.promptNodeTypeOrderHint": {
-    "defaultMessage": "Unplaced nodes are listed by type in this order, and each type is sorted by its own rules.",
-    "description": "Guidance under the reorderable list of kinds of network member in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member."
-  },
-  "protocolBuilder.networkCanvas.promptNodeTypeOrderLabel": {
-    "defaultMessage": "Order of node types",
-    "description": "Label of the reorderable list in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member. The participant is handed the unplaced nodes of the first kind in the list first, then those of the next kind."
-  },
-  "protocolBuilder.networkCanvas.promptPositionsDescription": {
-    "defaultMessage": "Configure the initial order of unplaced nodes.",
-    "description": "Description of the group inside the sociogram prompt dialog deciding the order of the nodes the participant has not placed yet."
-  },
-  "protocolBuilder.networkCanvas.promptPositionsTitle": {
-    "defaultMessage": "Unplaced nodes",
-    "description": "Heading of the group inside the sociogram prompt dialog deciding the order of the nodes the participant has not placed yet."
-  },
   "protocolBuilder.networkCanvas.promptSortAddLabel": {
     "defaultMessage": "Add new sort rule",
     "description": "Button that adds one more sort rule. Whole rather than a generic \"Add\", because a stage editor shows several lists at once and they would otherwise be indistinguishable to anyone navigating by a list of buttons."
@@ -4821,15 +4781,11 @@
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "defaultMessage": "Sort rules",
-    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule is one attribute and a direction."
+    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, the order of nomination or the node type."
   },
   "protocolBuilder.networkCanvas.promptSortTitle": {
     "defaultMessage": "Sort unplaced nodes",
     "description": "Heading of the optional group inside the sociogram prompt dialog holding the rules that order the nodes the participant has not placed yet."
-  },
-  "protocolBuilder.networkCanvas.promptSortTitleForType": {
-    "defaultMessage": "Sort unplaced nodes of type {nodeType}",
-    "description": "Heading of one optional group inside the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member, holding the rules that order the unplaced nodes of one kind. {nodeType} is the name the researcher gave that kind, such as \"Person\" or \"Place\"."
   },
   "protocolBuilder.networkCanvas.promptTextLabel": {
     "defaultMessage": "Prompt text",
@@ -8371,6 +8327,14 @@
     "defaultMessage": "Ascending",
     "description": "Direction offered for one sort rule: lowest or earliest first."
   },
+  "protocolBuilder.sortOrder.attributeLabel": {
+    "defaultMessage": "Attribute",
+    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute of a node type, the order of nomination, or the node type."
+  },
+  "protocolBuilder.sortOrder.deleteRule": {
+    "defaultMessage": "Delete sort rule",
+    "description": "Accessible name of the button that deletes one sort rule from a list of sort rules."
+  },
   "protocolBuilder.sortOrder.descending": {
     "defaultMessage": "Descending",
     "description": "Direction offered for one sort rule: highest or latest first."
@@ -8378,6 +8342,10 @@
   "protocolBuilder.sortOrder.directionLabel": {
     "defaultMessage": "Direction",
     "description": "Visible text and accessible name of the column of a sort rule that chooses whether it sorts ascending or descending."
+  },
+  "protocolBuilder.sortOrder.incompleteRule": {
+    "defaultMessage": "Choose an attribute and a direction for every sort rule.",
+    "description": "Shown above a list of sort rules when the researcher tries to save with a rule that has no attribute, or that sorts in a direction and has no direction chosen."
   },
   "protocolBuilder.sortOrder.missingProperty": {
     "defaultMessage": "{property} — this attribute is no longer in the codebook",
@@ -8387,13 +8355,33 @@
     "defaultMessage": "This rule points at an attribute no longer in the codebook. Choose another or delete the rule.",
     "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not."
   },
+  "protocolBuilder.sortOrder.noValues": {
+    "defaultMessage": "This attribute has no options to put in order.",
+    "description": "Shown in place of the reorderable list in a sort rule when the chosen categorical or ordinal attribute has no options in the codebook."
+  },
+  "protocolBuilder.sortOrder.nodeType": {
+    "defaultMessage": "Node type",
+    "description": "A choice in the Attribute control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses."
+  },
+  "protocolBuilder.sortOrder.nodeTypeOrderLabel": {
+    "defaultMessage": "Order of node types",
+    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the node types of a stage in order. Nodes of the first type in the list come first."
+  },
+  "protocolBuilder.sortOrder.nominationOrder": {
+    "defaultMessage": "Order of nomination",
+    "description": "A choice in the Attribute control of a sort rule. It sorts nodes by the order in which the participant added them, rather than by an attribute."
+  },
   "protocolBuilder.sortOrder.originalOrder": {
     "defaultMessage": "*",
     "description": "The choice a sort rule offers for \"leave these in the order they already have\" — the order network members were placed in, or the order a data file lists them in. Written as an asterisk because that is the value the protocol stores and the shorthand researchers already read in Architect; a language that has a better one-character shorthand may use it."
   },
-  "protocolBuilder.sortOrder.propertyLabel": {
-    "defaultMessage": "Property",
-    "description": "Visible text and accessible name of the column of a sort rule that chooses what the rule sorts by — an attribute of the node, or one of the orders the interview itself can supply."
+  "protocolBuilder.sortOrder.reorderValue": {
+    "defaultMessage": "Reorder “{value}” ({position} of {count})",
+    "description": "Accessible name of the drag handle beside one entry of the reorderable list in a sort rule. value is the option label or node type name of the entry. position and count are numbers."
+  },
+  "protocolBuilder.sortOrder.valueOrderLabel": {
+    "defaultMessage": "Order of values",
+    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute in order. Nodes with the first option in the list come first."
   },
   "protocolBuilder.stageEdit.addFailed": {
     "defaultMessage": "This stage could not be added. Wait a moment and try again.",

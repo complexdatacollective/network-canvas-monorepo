@@ -69,7 +69,7 @@ const originalOrderOption = (intl: IntlShape): SortableProperty => ({
   label: intl.formatMessage(messages.originalOrder),
 });
 
-const directionOptions = (intl: IntlShape): SortableProperty[] => [
+export const directionOptions = (intl: IntlShape): SortableProperty[] => [
   { value: 'desc', label: intl.formatMessage(messages.descending) },
   { value: 'asc', label: intl.formatMessage(messages.ascending) },
 ];

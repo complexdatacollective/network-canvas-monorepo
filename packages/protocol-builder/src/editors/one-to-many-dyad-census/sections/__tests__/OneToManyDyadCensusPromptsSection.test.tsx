@@ -127,14 +127,16 @@ describe('the questions a one-to-many dyad census asks', () => {
       }),
     );
 
-    const property = within(group).getByRole('combobox', { name: 'Property' });
-    const offered = [...property.querySelectorAll('option')].map(
-      (option) => option.value,
+    const attribute = within(group).getByRole('combobox', {
+      name: 'Attribute',
+    });
+    const offered = [...attribute.querySelectorAll('option')].map(
+      (option) => option.textContent,
     );
-    // The wildcard the interview supplies, plus the person's own attributes —
-    // including `name`, which the stage's form collects and validates.
-    expect(offered).toContain('*');
-    expect(offered).toContain(NAME);
+    // The order of nomination, plus the person's own attributes — including
+    // `name`, which the stage's form collects and validates.
+    expect(offered).toContain('Order of nomination');
+    expect(offered).toContain('name');
   });
 
   it('saves the two orders a researcher wrote, and nothing else', async () => {
@@ -151,8 +153,8 @@ describe('the questions a one-to-many dyad census asks', () => {
       }),
     );
     await harness.user.selectOptions(
-      within(asked).getByRole('combobox', { name: 'Property' }),
-      NAME,
+      within(asked).getByRole('combobox', { name: 'Attribute' }),
+      'name',
     );
     await harness.user.selectOptions(
       within(asked).getByRole('combobox', { name: 'Direction' }),
@@ -358,23 +360,34 @@ describe('OneToManyDyadCensusPromptsSection', () => {
 
   it.each([
     {
-      list: 'Order of node types for focal nodes',
-      key: 'bucketNodeTypeOrder',
-      other: 'binNodeTypeOrder',
+      order: 'Bucket order',
+      addLabel: 'Add new bucket sort rule',
+      key: 'bucketSortOrder',
+      other: 'binSortOrder',
     },
     {
-      list: 'Order of node types in the bin',
-      key: 'binNodeTypeOrder',
-      other: 'bucketNodeTypeOrder',
+      order: 'Bin order',
+      addLabel: 'Add new bin sort rule',
+      key: 'binSortOrder',
+      other: 'bucketSortOrder',
     },
   ])(
-    'saves the order of node types set in "$list"',
-    async ({ list, key, other }) => {
+    'saves a rule in "$order" that sorts by node type',
+    async ({ order, addLabel, key, other }) => {
       const harness = renderStageEditor(twoTypeStage({}));
       await harness.user.click(await findFirstEditPrompt());
 
-      within(await screen.findByRole('list', { name: list }))
-        .getByRole('button', { name: 'Reorder item 1 of 2' })
+      await harness.user.click(screen.getByRole('switch', { name: order }));
+      const group = await screen.findByRole('region', { name: order });
+      await harness.user.click(
+        within(group).getByRole('button', { name: addLabel }),
+      );
+      await harness.user.selectOptions(
+        within(group).getByRole('combobox', { name: 'Attribute' }),
+        'Node type',
+      );
+      within(within(group).getByRole('list', { name: 'Order of node types' }))
+        .getByRole('button', { name: 'Reorder “person” (1 of 2)' })
         .focus();
       await harness.user.keyboard('{ArrowDown}');
       await harness.user.click(screen.getByRole('button', { name: 'Save' }));
@@ -384,34 +397,34 @@ describe('OneToManyDyadCensusPromptsSection', () => {
 
       const request = await harness.submit();
       const saved = prompts(request?.stageDocument ?? {})[0];
-      expect(saved?.[key]).toEqual([FAMILY_MEMBER, PERSON]);
-      // The list the researcher left in subject order says nothing the
-      // interview would not do without it.
+      expect(saved?.[key]).toEqual([
+        {
+          id: expect.any(String),
+          property: '@type',
+          order: [FAMILY_MEMBER, PERSON],
+        },
+      ]);
       expect(saved).not.toHaveProperty(other);
     },
   );
 
-  it('saves a bin rule for the second node type under that type', async () => {
+  it('saves a bin rule about the second node type', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await harness.user.click(await findFirstEditPrompt());
 
+    await harness.user.click(screen.getByRole('switch', { name: 'Bin order' }));
+    const binOrder = await screen.findByRole('region', { name: 'Bin order' });
     await harness.user.click(
-      screen.getByRole('switch', { name: 'Bin order for family member' }),
-    );
-    const familyOrder = await screen.findByRole('region', {
-      name: 'Bin order for family member',
-    });
-    await harness.user.click(
-      within(familyOrder).getByRole('button', {
+      within(binOrder).getByRole('button', {
         name: 'Add new bin sort rule',
       }),
     );
     await harness.user.selectOptions(
-      within(familyOrder).getByRole('combobox', { name: 'Property' }),
-      FAMILY_MEMBER_NAME,
+      within(binOrder).getByRole('combobox', { name: 'Attribute' }),
+      'fm_name',
     );
     await harness.user.selectOptions(
-      within(familyOrder).getByRole('combobox', { name: 'Direction' }),
+      within(binOrder).getByRole('combobox', { name: 'Direction' }),
       'desc',
     );
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
@@ -432,13 +445,12 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     expect(saved).not.toHaveProperty('bucketSortOrder');
   });
 
-  it('saves each node type’s sort rules under that type on a two-type stage', async () => {
+  it('saves rules about several node types in one list on a two-type stage', async () => {
     const harness = renderStageEditor(
       twoTypeStage({
         bucketSortOrder: [
           {
-            id: testId('family-rule'),
-            type: FAMILY_MEMBER,
+            id: testId('nomination-rule'),
             property: '*',
             direction: 'desc',
           },
@@ -447,31 +459,27 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     );
     await harness.user.click(await findFirstEditPrompt());
 
-    const familyOrder = await screen.findByRole('region', {
-      name: 'Bucket order for family member',
+    const bucketOrder = await screen.findByRole('region', {
+      name: 'Bucket order',
     });
     expect(
-      within(familyOrder).getByRole('combobox', { name: 'Direction' }),
+      within(bucketOrder).getByRole('combobox', { name: 'Direction' }),
     ).toHaveValue('desc');
     await harness.user.click(
-      screen.getByRole('switch', { name: 'Bucket order for person' }),
-    );
-    const personOrder = await screen.findByRole('region', {
-      name: 'Bucket order for person',
-    });
-    await harness.user.click(
-      within(personOrder).getByRole('button', {
+      within(bucketOrder).getByRole('button', {
         name: 'Add new bucket sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      within(personOrder).getByRole('combobox', { name: 'Property' }),
-      NAME,
-    );
-    await harness.user.selectOptions(
-      within(personOrder).getByRole('combobox', { name: 'Direction' }),
-      'asc',
-    );
+    const [, added] = within(bucketOrder).getAllByRole('combobox', {
+      name: 'Attribute',
+    });
+    if (added === undefined) throw new Error('No rule was added.');
+    await harness.user.selectOptions(added, 'name');
+    const [, direction] = within(bucketOrder).getAllByRole('combobox', {
+      name: 'Direction',
+    });
+    if (direction === undefined) throw new Error('The rule has no direction.');
+    await harness.user.selectOptions(direction, 'asc');
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -480,16 +488,15 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     const request = await harness.submit();
     expect(prompts(request?.stageDocument ?? {})[0]?.bucketSortOrder).toEqual([
       {
+        id: testId('nomination-rule'),
+        property: '*',
+        direction: 'desc',
+      },
+      {
         id: expect.any(String),
         type: PERSON,
         property: NAME,
         direction: 'asc',
-      },
-      {
-        id: testId('family-rule'),
-        type: FAMILY_MEMBER,
-        property: '*',
-        direction: 'desc',
       },
     ]);
   });

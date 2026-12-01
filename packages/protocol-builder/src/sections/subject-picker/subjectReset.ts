@@ -1,6 +1,7 @@
 import { isEqual } from 'es-toolkit';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
+import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
 
 /**
  * Everything a stage keeps when its subject changes.
@@ -143,20 +144,49 @@ const isAboutOneOf = (row: unknown, types: readonly string[]): boolean =>
   isRecord(row) && typeof row.type === 'string' && types.includes(row.type);
 
 /**
+ * One highlight entry or sort rule once the node types in `removed` are no
+ * longer shown and the stage shows `after`. An entry or rule about a removed
+ * type goes. A rule that sorts by node type loses each removed type from its
+ * order, and goes when its order is left empty or when the stage is left
+ * showing one type.
+ */
+const fitRow = (
+  row: unknown,
+  removed: readonly string[],
+  after: readonly string[] | undefined,
+): unknown[] => {
+  if (isAboutOneOf(row, removed)) return [];
+  if (
+    !isRecord(row) ||
+    row.property !== NODE_TYPE_SORT_KEY ||
+    !Array.isArray(row.order)
+  ) {
+    return [row];
+  }
+  const order = row.order.filter(
+    (type) => typeof type !== 'string' || !removed.includes(type),
+  );
+  if (order.length === 0 || (after !== undefined && after.length <= 1)) {
+    return [];
+  }
+  return order.length === row.order.length ? [row] : [{ ...row, order }];
+};
+
+/**
  * A stage's prompts once the node types in `removed` are no longer shown and
- * those in `added` are: the highlight entries and sort rules about a removed
- * type removed, each removed type taken out of a node type order, and each
- * added type put at the end of one, in the order given. An order must name
- * every type the stage shows, so one a prompt already has is completed rather
- * than left short. A list left empty goes, as does an order left naming one
- * type, because absence is how the schema spells "none".
+ * the stage shows `after`: the highlight entries and sort rules about a
+ * removed type removed, and each removed type taken out of a rule that sorts
+ * by node type (see `fitRow`). A type that is added is not put into such a
+ * rule, because a type that the rule does not list sorts after the types that
+ * it lists. A list left empty goes, because absence is how the schema spells
+ * "none".
  *
  * `undefined` when nothing in the prompts changes, so a caller writes nothing.
  */
 export function fitPromptsToNodeTypes(
   prompts: unknown,
   removed: readonly string[],
-  added: readonly string[] = [],
+  after?: readonly string[],
 ): Record<string, FieldValue>[] | undefined {
   if (!Array.isArray(prompts)) return undefined;
   const records = prompts.filter(isRecord);
@@ -173,30 +203,11 @@ export function fitPromptsToNodeTypes(
     ]) {
       const rows = prompt[key];
       if (!Array.isArray(rows)) continue;
-      const kept = rows.filter((row) => !isAboutOneOf(row, removed));
-      if (kept.length === rows.length) continue;
+      const kept = rows.flatMap((row) => fitRow(row, removed, after));
+      if (isEqual(kept, rows)) continue;
       changed = true;
       if (kept.length === 0) delete next[key];
       else next[key] = kept;
-    }
-    for (const key of [
-      'nodeTypeOrder',
-      'bucketNodeTypeOrder',
-      'binNodeTypeOrder',
-    ]) {
-      const order = prompt[key];
-      if (!Array.isArray(order)) continue;
-      const kept = order.filter(
-        (type) => typeof type !== 'string' || !removed.includes(type),
-      );
-      const fitOrder = [
-        ...kept,
-        ...added.filter((type) => !kept.includes(type)),
-      ];
-      if (isEqual(fitOrder, order)) continue;
-      changed = true;
-      if (fitOrder.length <= 1) delete next[key];
-      else next[key] = fitOrder;
     }
     return next;
   });
