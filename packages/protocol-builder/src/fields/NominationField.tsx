@@ -30,12 +30,6 @@ import { useLatest } from '../state/useLatest.ts';
 import VariablePickerField from './VariablePickerField.tsx';
 
 const messages = defineMessages({
-  toggleLabel: {
-    id: 'protocolBuilder.nominationField.toggleLabel',
-    defaultMessage: 'Nominate nodes of type {nodeType}',
-    description:
-      'Accessible name of the switch on one row of the nomination settings of a Sociogram prompt in Architect. When it is on, participants can tap nodes of this type to nominate them. {nodeType} is the name that the researcher gave the node type, such as "Person". Read by the researcher who designs the protocol.',
-  },
   attributeLabel: {
     id: 'protocolBuilder.nominationField.attributeLabel',
     defaultMessage: 'Boolean attribute for {nodeType}',
@@ -196,7 +190,7 @@ function NominationRow({
         <Toggle
           checked={on}
           onCheckedChange={(checked) => onToggle(type, checked)}
-          aria-label={intl.formatMessage(messages.toggleLabel, { nodeType })}
+          aria-label={`Nominate nodes of type ${nodeType}`}
           disabled={disabled}
           readOnly={readOnly}
         />

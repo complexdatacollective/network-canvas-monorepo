@@ -249,7 +249,7 @@ export const sociogramPromptMessages = defineMessages({
   nominationDescription: {
     id: 'protocolBuilder.networkCanvas.nominationDescription',
     defaultMessage:
-      'Configure the behaviour of node attribute nomination. If this stage shows multiple node types, you can choose to specify or omit configuration for each type.',
+      'Participants nominate a node by tapping it, and tapping it again removes the nomination. If this stage shows several node types, you can turn on nomination for some types and leave it off for others.',
     description:
       "Description of the Nomination configuration group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
   },

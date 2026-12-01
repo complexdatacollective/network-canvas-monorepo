@@ -204,7 +204,8 @@ export const CategoricalValueOrder: Story = {
 
 /**
  * A rule that names a deleted attribute is shown as it is, and the prompt
- * cannot be saved until the rule is changed or deleted.
+ * cannot be saved until the rule is changed or deleted. Deleting the rule asks
+ * for confirmation first.
  */
 export const RuleNamingDeletedAttribute: Story = {
   args: {
@@ -236,6 +237,17 @@ export const RuleNamingDeletedAttribute: Story = {
     await userEvent.click(
       dialog.getByRole('button', { name: 'Delete sort rule' }),
     );
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Delete this item?',
+    });
+    await userEvent.click(
+      within(confirm).getByRole('button', { name: 'Delete item' }),
+    );
+    await waitFor(async () => {
+      await expect(
+        dialog.queryByRole('combobox', { name: 'Attribute' }),
+      ).toBeNull();
+    });
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {
       await expect(committedText(committed)).toContain('"Placeeveryone."');

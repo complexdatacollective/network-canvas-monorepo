@@ -4544,7 +4544,7 @@
     "description": "Heading of the sub-section of a network composer holding the attribute that stores where each member of the network sits on the canvas. Also names the group to assistive technology."
   },
   "protocolBuilder.networkCanvas.nominationDescription": {
-    "defaultMessage": "Configure the behaviour of node attribute nomination. If this stage shows multiple node types, you can choose to specify or omit configuration for each type.",
+    "defaultMessage": "Participants nominate a node by tapping it, and tapping it again removes the nomination. If this stage shows several node types, you can turn on nomination for some types and leave it off for others.",
     "description": "Description of the Nomination configuration group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.nominationHint": {
@@ -5162,10 +5162,6 @@
   "protocolBuilder.nominationField.noNodeTypes": {
     "defaultMessage": "Choose the node types that this stage shows before you configure nomination.",
     "description": "Shown in place of the nomination settings of a Sociogram prompt in Architect while the stage does not show any node type yet. Read by the researcher who designs the protocol."
-  },
-  "protocolBuilder.nominationField.toggleLabel": {
-    "defaultMessage": "Nominate nodes of type {nodeType}",
-    "description": "Accessible name of the switch on one row of the nomination settings of a Sociogram prompt in Architect. When it is on, participants can tap nodes of this type to nominate them. {nodeType} is the name that the researcher gave the node type, such as \"Person\". Read by the researcher who designs the protocol."
   },
   "protocolBuilder.operators.contains": {
     "defaultMessage": "contains",
@@ -8414,10 +8410,6 @@
   "protocolBuilder.sortOrder.attributeLabel": {
     "defaultMessage": "Attribute",
     "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute of a node type, the order of nomination, or the node type."
-  },
-  "protocolBuilder.sortOrder.deleteRule": {
-    "defaultMessage": "Delete sort rule",
-    "description": "Accessible name of the button that deletes one sort rule from a list of sort rules."
   },
   "protocolBuilder.sortOrder.descending": {
     "defaultMessage": "Descending",

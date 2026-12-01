@@ -452,47 +452,10 @@
     "es": "Vistas predefinidas",
     "from": "74a07e626 architect.sections.narrativePresets.narrativePresets.visualizationPresets; es revised in the 2026-09-17 Spanish translation pass"
   },
-  "protocolBuilder.networkCanvas.promptCreateEdgeLabel": {
-    "en": "Created edge type",
-    "es": "Tipo de vínculo creado",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.createdEdgeType"
-  },
-  "protocolBuilder.networkCanvas.promptDisplayEdgesLabel": {
-    "en": "Edge types",
-    "es": "Tipos de vínculo",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.edgeTypes; es revised in the 2026-09-17 Spanish translation pass"
-  },
-  "protocolBuilder.networkCanvas.promptEdgesDescription": {
-    "en": "Choose the edge types shown on this prompt.",
-    "es": "Elige los tipos de vínculo que se muestran en esta pregunta.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.chooseTheEdgeTypesShownOn; es revised in the 2026-09-17 Spanish translation pass"
-  },
-  "protocolBuilder.networkCanvas.promptEdgesTitle": {
-    "en": "Displayed edges",
-    "es": "Vínculos mostrados",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.displayedEdges"
-  },
-  "protocolBuilder.networkCanvas.promptHighlightHint": {
-    "en": "Select the attribute toggled when a participant taps a node.",
-    "es": "Selecciona el atributo que cambia cuando una persona participante pulsa un nodo.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.selectTheAttributeToggledWhenA",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.networkCanvas.promptHighlightLabel": {
-    "en": "Boolean attribute",
-    "es": "Atributo booleano",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.booleanAttribute"
-  },
   "protocolBuilder.networkCanvas.promptSortAddLabel": {
     "en": "Add new sort rule",
     "es": "Añadir nueva regla de orden",
     "from": "74a07e626 architect.additional.sections.sociogramPrompts.promptFieldsLayout.addNewSortRule"
-  },
-  "protocolBuilder.networkCanvas.promptSortDescription": {
-    "en": "Control the order of the stack participants use to position nodes.",
-    "es": "Controla el orden de la pila que usan quienes participan para colocar nodos.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.controlTheOrderOfTheStack; es revised in the 2026-09-17 Spanish translation pass",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "en": "Sort rules",
@@ -513,18 +476,6 @@
     "en": "Enter your prompt...",
     "es": "Introduce la pregunta...",
     "from": "74a07e626 architect.sections.promptText.enterYourPrompt"
-  },
-  "protocolBuilder.networkCanvas.promptTextSectionDescription": {
-    "en": "Write the instruction or question participants see for this task.",
-    "es": "Escribe, para esta tarea, la pregunta o instrucción que ven quienes participan.",
-    "from": "74a07e626 architect.sections.promptText.writeTheInstructionOrQuestionParticipants",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.networkCanvas.promptTextTitle": {
-    "en": "Participant prompt",
-    "es": "Pregunta para la persona participante",
-    "from": "74a07e626 architect.sections.promptText.participantPrompt",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
   "protocolBuilder.networkCanvas.quickAddLabel": {
     "en": "Create or select an attribute for the quick-add form",

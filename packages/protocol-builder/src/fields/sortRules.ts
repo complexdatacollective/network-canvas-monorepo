@@ -62,12 +62,6 @@ export const sortRuleMessages = defineMessages({
     description:
       'Accessible name of the drag handle beside one entry of the reorderable list in a sort rule. value is the option label or node type name of the entry. position and count are numbers.',
   },
-  deleteRule: {
-    id: 'protocolBuilder.sortOrder.deleteRule',
-    defaultMessage: 'Delete sort rule',
-    description:
-      'Accessible name of the button that deletes one sort rule from a list of sort rules.',
-  },
   noValues: {
     id: 'protocolBuilder.sortOrder.noValues',
     defaultMessage: 'This attribute has no options to put in order.',

@@ -363,7 +363,8 @@ function SortRuleRow({
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
-          aria-label={intl.formatMessage(sortRuleMessages.deleteRule)}
+          aria-label="Delete sort rule"
+          lang="en"
           color="destructive"
           disabled={interactionDisabled}
           className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
