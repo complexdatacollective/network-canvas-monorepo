@@ -40,10 +40,7 @@ import {
 } from '@codaco/shared-consts';
 import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
-import CustomShapesField, {
-  customShapesGuidance,
-} from '../../fields/CustomShapesField.tsx';
-import ShapePickerField from '../../fields/ShapePickerField.tsx';
+import NodeShapeField from '../../fields/NodeShapeField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import {
   codebookDefinitionProblems,
@@ -64,6 +61,7 @@ import {
   customShapeForAsset,
   customShapesIssue,
   customShapeUsage,
+  type CustomShapes,
   defaultShapeIssue,
   isNodeShapeReference,
   mappedShapesIssue,
@@ -184,12 +182,6 @@ const codebookEntityMessages = defineMessages({
     description:
       'Guidance under the shape field. A node is a member of the interview network.',
   },
-  customShapesLabel: {
-    id: 'protocolBuilder.codebookEntity.customShapesLabel',
-    defaultMessage: 'Custom shapes',
-    description:
-      'Label of the part of the node type editor where the researcher adds their own shapes for the node type from SVG image files.',
-  },
   iconLabel: {
     id: 'protocolBuilder.codebookEntity.iconLabel',
     defaultMessage: 'Icon',
@@ -237,16 +229,16 @@ const codebookEntityMessages = defineMessages({
   shapeImageUnavailable: {
     id: 'protocolBuilder.codebookEntity.shapeImageUnavailable',
     defaultMessage:
-      'The image for the shape "{name}" is no longer available. Remove this shape and add it again.',
+      'The image for the shape "{name}" is no longer available. Delete this shape and add it again.',
     description:
-      'Refusal shown under the custom shapes field of the node type editor when saving fails because the SVG image one custom shape is drawn from can no longer be kept with the protocol. name is the name the researcher gave that shape.',
+      'Refusal shown under the shape field of the node type editor when saving fails because the SVG image one custom shape is drawn from can no longer be kept with the protocol. name is the name the researcher gave that shape.',
   },
   imageUnavailable: {
     id: 'protocolBuilder.codebookEntity.imageUnavailable',
     defaultMessage:
-      'An image added to this node type is no longer available. Remove the shape that uses it, then add the shape again.',
+      'An image added to this node type is no longer available. Delete the shape that uses it, then add the shape again.',
     description:
-      'Refusal shown under the custom shapes field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified.',
+      'Refusal shown under the shape field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified.',
   },
   failureTitle: {
     id: 'protocolBuilder.codebookEntity.failureTitle',
@@ -319,12 +311,7 @@ const colorOptions = (
  * renders them, so they follow the formatter while they wait.
  */
 type EntityFieldErrors = Readonly<
-  Partial<
-    Record<
-      'name' | 'color' | 'customShapes' | 'shape' | 'shape.dynamic' | 'icon',
-      string
-    >
-  >
+  Partial<Record<'name' | 'color' | 'shape' | 'shape.dynamic' | 'icon', string>>
 >;
 
 /** The default shape a type holds, where it holds one this picker knows. */
@@ -357,6 +344,15 @@ const replaceDefaultShape = (
     ...structuredClone(currentShape),
     default: value,
   });
+};
+
+const replaceCustomShapes = (
+  draft: CodebookEntityDraft,
+  shapes: CustomShapes | undefined,
+  selected: NodeShapeReference | undefined,
+): CodebookEntityDraft => {
+  const next = replaceDraftProperty(draft, 'customShapes', shapes);
+  return selected === undefined ? next : replaceDefaultShape(next, selected);
 };
 
 /**
@@ -412,12 +408,12 @@ const validateFields = (
   if (subject.entity === 'node') {
     const shape = isRecord(draft.shape) ? stringValue(draft.shape.default) : '';
     const customShapes = readCustomShapes(draft.customShapes);
-    const shapesIssue = customShapesIssue(customShapes);
-    if (shapesIssue !== undefined) errors.customShapes = shapesIssue;
     const missingDefault = defaultShapeIssue(shape, customShapes);
-    if (shape === '')
-      errors.shape = createMessageError(codebookEntityMessages.shapeRequired);
-    else if (missingDefault !== undefined) errors.shape = missingDefault;
+    const shapeIssue =
+      shape === ''
+        ? createMessageError(codebookEntityMessages.shapeRequired)
+        : (missingDefault ?? customShapesIssue(customShapes));
+    if (shapeIssue !== undefined) errors.shape = shapeIssue;
     const mapping = isRecord(draft.shape) ? draft.shape.dynamic : undefined;
     const mappingIssue =
       mapping === undefined
@@ -438,7 +434,7 @@ const validateFields = (
 };
 
 /**
- * What to say under the custom shapes field when the host would not keep an
+ * What to say under the shape field when the host would not keep an
  * image imported in this edit, naming the shape drawn from it where the host
  * said which image it stopped at.
  */
@@ -610,34 +606,16 @@ function CodebookEntityFields({
             />
 
             <UnconnectedField
-              name="customShapes"
-              label={intl.formatMessage(
-                codebookEntityMessages.customShapesLabel,
-              )}
-              hint={customShapesGuidance(intl)}
-              component={CustomShapesField}
-              nodeColor={currentColor}
-              usage={customShapeUsage(currentDefaultShape, currentMapping)}
-              value={customShapes}
-              onChange={(value) =>
-                onChange(replaceDraftProperty(draft, 'customShapes', value))
-              }
-              disabled={disabled}
-              errors={
-                errors.customShapes === undefined
-                  ? undefined
-                  : [errors.customShapes]
-              }
-              showErrors
-            />
-
-            <UnconnectedField
               name="shape"
               label={intl.formatMessage(codebookEntityMessages.shapeLabel)}
               hint={intl.formatMessage(codebookEntityMessages.shapeHint)}
-              component={ShapePickerField}
+              component={NodeShapeField}
               nodeColor={currentColor}
               customShapes={customShapes}
+              usage={customShapeUsage(currentDefaultShape, currentMapping)}
+              onCustomShapesChange={(shapes, selected) =>
+                onChange(replaceCustomShapes(draft, shapes, selected))
+              }
               value={currentDefaultShape}
               onChange={(value) =>
                 onChange(replaceDefaultShape(draft, String(value)))
@@ -914,12 +892,13 @@ function EntityEditor({
 
     setBusy(true);
     try {
-      const outcome = await onSubmit(document, staged.promotion());
+      const promotion = staged.promotion();
+      const outcome = await onSubmit(document, promotion);
       if (outcome.status === 'applied') {
         // Kept with a stage's draft, the files are still the stage's to
         // promote when it is saved.
         if (partOfStageEdit) keepUploads();
-        else staged.promoted();
+        else staged.promoted(promotion);
         if (modeProps.mode === 'create') modeProps.onApplied(outcome);
         else modeProps.onApplied?.(outcome);
         return;
@@ -929,13 +908,10 @@ function EntityEditor({
         subject.entity === 'node'
       ) {
         // The one promotion failure the researcher fixes in a field: the
-        // image behind a custom shape has gone, and removing the shape is
+        // image behind a custom shape has gone, and deleting the shape is
         // what lets the save through.
         setErrors({
-          customShapes: unavailableImageIssue(
-            draft,
-            outcome.refusal.resourceId,
-          ),
+          shape: unavailableImageIssue(draft, outcome.refusal.resourceId),
         });
         return;
       }

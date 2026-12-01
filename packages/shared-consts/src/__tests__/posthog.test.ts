@@ -100,6 +100,7 @@ describe('sendAnonymousPostHogEvent', () => {
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://ph-relay.networkcanvas.com/i/v0/e/');
+    expect(init?.keepalive).toBe(true);
     if (typeof init?.body !== 'string') throw new Error('Expected a JSON body');
     const body: unknown = JSON.parse(init.body);
     expect(body).toEqual({

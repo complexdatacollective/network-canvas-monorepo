@@ -1,4 +1,40 @@
 {
+  "protocolBuilder.addCustomShape.add": {
+    "defaultMessage": "Add shape",
+    "description": "Button that adds the named SVG image as a custom node shape and closes the dialog."
+  },
+  "protocolBuilder.addCustomShape.centredLabel": {
+    "defaultMessage": "This image has no label area, so the label will be placed in the center of the shape.",
+    "description": "Notice shown when a researcher chooses an SVG image for a custom node shape that does not say where the node’s label goes."
+  },
+  "protocolBuilder.addCustomShape.chooseAnother": {
+    "defaultMessage": "Choose a different image",
+    "description": "Button that returns from naming a new custom node shape to choosing its SVG image."
+  },
+  "protocolBuilder.addCustomShape.description": {
+    "defaultMessage": "Choose an SVG image that is already in this protocol, or import a new SVG file. To learn how to design an SVG file for a custom shape, see <link>Using Custom Node Shapes</link> in the documentation.",
+    "description": "Description under the title of the dialog for adding a custom node shape. The text inside the link tags is the title of a documentation page and opens it. SVG is a file format name and is not translated."
+  },
+  "protocolBuilder.addCustomShape.imageLabel": {
+    "defaultMessage": "Image",
+    "description": "Small label above the file name of the SVG image chosen for a new custom node shape."
+  },
+  "protocolBuilder.addCustomShape.nameHint": {
+    "defaultMessage": "This name is shown in the shape picker and in the shape mapping.",
+    "description": "Guidance under the name field of a new custom node shape. The shape picker chooses the default shape of the node type; the shape mapping chooses a shape for each value of one of its attributes."
+  },
+  "protocolBuilder.addCustomShape.nameLabel": {
+    "defaultMessage": "Shape name",
+    "description": "Label of the field that names a new custom node shape. A custom shape is an SVG image the researcher added to draw nodes of one node type."
+  },
+  "protocolBuilder.addCustomShape.previewLabel": {
+    "defaultMessage": "Label",
+    "description": "Sample text drawn inside the preview of a new custom node shape, to show where and in what color a node’s label will appear. Keep it short."
+  },
+  "protocolBuilder.addCustomShape.title": {
+    "defaultMessage": "Add a custom shape",
+    "description": "Title of the dialog where a researcher chooses or imports an SVG image and names it, to add it as a custom node shape. A custom shape is an SVG image the researcher added to draw nodes of one node type."
+  },
   "protocolBuilder.alterLimits.clearConfirm": {
     "defaultMessage": "Clear limits",
     "description": "Action that confirms switching the nomination limits off and discarding them."
@@ -975,10 +1011,6 @@
     "defaultMessage": "Create node type",
     "description": "Button that adds a new node type to the codebook. A node is a member of the interview network."
   },
-  "protocolBuilder.codebookEntity.customShapesLabel": {
-    "defaultMessage": "Custom shapes",
-    "description": "Label of the part of the node type editor where the researcher adds their own shapes for the node type from SVG image files."
-  },
   "protocolBuilder.codebookEntity.defaultLabel": {
     "defaultMessage": "Default label",
     "description": "Beside “Label” in a node type’s list of dynamic attributes, while the node type uses the label that Network Canvas provides."
@@ -1032,8 +1064,8 @@
     "description": "Heading of the group of the entity editor holding the name this type is known by."
   },
   "protocolBuilder.codebookEntity.imageUnavailable": {
-    "defaultMessage": "An image added to this node type is no longer available. Remove the shape that uses it, then add the shape again.",
-    "description": "Refusal shown under the custom shapes field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified."
+    "defaultMessage": "An image added to this node type is no longer available. Delete the shape that uses it, then add the shape again.",
+    "description": "Refusal shown under the shape field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified."
   },
   "protocolBuilder.codebookEntity.issuesTitle": {
     "defaultMessage": "Some codebook data could not be displayed",
@@ -1136,8 +1168,8 @@
     "description": "Guidance under the shape field. A node is a member of the interview network."
   },
   "protocolBuilder.codebookEntity.shapeImageUnavailable": {
-    "defaultMessage": "The image for the shape \"{name}\" is no longer available. Remove this shape and add it again.",
-    "description": "Refusal shown under the custom shapes field of the node type editor when saving fails because the SVG image one custom shape is drawn from can no longer be kept with the protocol. name is the name the researcher gave that shape."
+    "defaultMessage": "The image for the shape \"{name}\" is no longer available. Delete this shape and add it again.",
+    "description": "Refusal shown under the shape field of the node type editor when saving fails because the SVG image one custom shape is drawn from can no longer be kept with the protocol. name is the name the researcher gave that shape."
   },
   "protocolBuilder.codebookEntity.shapeLabel": {
     "defaultMessage": "Shape",
@@ -1615,25 +1647,9 @@
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
     "description": "Guidance under the description control of a video placed in the text of a page."
   },
-  "protocolBuilder.customShapes.addShape": {
-    "defaultMessage": "Add a shape",
-    "description": "Button that opens the dialog for choosing or importing an SVG image to use as a custom node shape. A custom shape is an SVG image the researcher added to draw nodes of this type."
-  },
-  "protocolBuilder.customShapes.centredLabel": {
-    "defaultMessage": "This image has no label area, so the label will be placed in the center of the shape.",
-    "description": "Notice shown under a custom node shape whose SVG image does not say where the node’s label goes."
-  },
-  "protocolBuilder.customShapes.guidance": {
-    "defaultMessage": "Add your own shapes for this node type from SVG files. To choose where the label goes, draw a rectangle with the id {labelAreaId}; its fill sets the color of the label. To draw part of a shape in this node type’s color, use {nodeColorToken} as its fill or stroke.",
-    "description": "Guidance under the custom shapes heading in the node type editor. labelAreaId is the literal text label-area and nodeColorToken is the literal text var(--node-color), both shown as code and never translated. SVG is a file format name and is not translated."
-  },
   "protocolBuilder.customShapes.ignoredContent": {
     "defaultMessage": "Some content in this image cannot be used in a node shape and will not be drawn: {removed}.",
     "description": "Notice shown under a custom node shape made from an SVG image already stored in the protocol. The image is kept as it is, but the listed content is skipped when a node is drawn. removed is a list of the kinds of content, such as \"scripts, embedded images and filters\"."
-  },
-  "protocolBuilder.customShapes.inUse": {
-    "defaultMessage": "{usage, select, default {Used as the default shape. To remove this shape, choose another default shape.} mapping {Used in the shape mapping. To remove this shape, choose other shapes there.} other {Used as the default shape and in the shape mapping. To remove this shape, choose other shapes in both places.}}",
-    "description": "Shown beside a custom node shape that cannot be removed because the node type uses it. usage says where: as the default shape, in the mapping from an attribute to shapes, or both."
   },
   "protocolBuilder.customShapes.missingDefaultShape": {
     "defaultMessage": "The chosen shape is no longer available. Choose another default shape.",
@@ -1642,10 +1658,6 @@
   "protocolBuilder.customShapes.missingMappedShape": {
     "defaultMessage": "The shape mapping uses a shape that is no longer available. Choose another shape for each value that uses it.",
     "description": "Refusal shown under the shape mapping of the node type editor when one of its rows names a custom shape the node type no longer has."
-  },
-  "protocolBuilder.customShapes.nameLabel": {
-    "defaultMessage": "Shape name",
-    "description": "Label of the name field of one custom node shape. A custom shape is an SVG image the researcher added to draw nodes of this type; the name identifies it in the shape pickers."
   },
   "protocolBuilder.customShapes.nameRequired": {
     "defaultMessage": "Enter a name for this shape.",
@@ -1670,10 +1682,6 @@
   "protocolBuilder.customShapes.nothingToDraw": {
     "defaultMessage": "\"{file}\" has nothing that can be drawn once unsupported content is removed.",
     "description": "Shown when an SVG file chosen as a custom node shape contains no drawing that a node shape can use. file is the name of the file."
-  },
-  "protocolBuilder.customShapes.previewLabel": {
-    "defaultMessage": "Label",
-    "description": "Sample text drawn inside the preview of a custom node shape, to show where and in what color a node’s label will appear. Keep it short."
   },
   "protocolBuilder.customShapes.removedContent": {
     "defaultMessage": "Some content in this file cannot be used in a node shape and was left out: {removed}.",
@@ -1958,6 +1966,42 @@
   "protocolBuilder.dynamicText.yes": {
     "defaultMessage": "Yes",
     "description": "Label of the version of a piece of text shown when a yes-or-no attribute is yes."
+  },
+  "protocolBuilder.editCustomShapes.add": {
+    "defaultMessage": "Add custom shape",
+    "description": "Button below the list of custom node shapes that opens the dialog for adding another one."
+  },
+  "protocolBuilder.editCustomShapes.confirmAction": {
+    "defaultMessage": "Delete shape",
+    "description": "Confirm button of the confirmation shown before a custom node shape is deleted."
+  },
+  "protocolBuilder.editCustomShapes.confirmDescription": {
+    "defaultMessage": "The shape ‘{name}’ will be deleted. The SVG image will also be deleted from the resources of this protocol, unless it is used elsewhere.",
+    "description": "Body of the confirmation shown before a custom node shape is deleted. name is the shape’s name. SVG is a file format name and is not translated."
+  },
+  "protocolBuilder.editCustomShapes.confirmTitle": {
+    "defaultMessage": "Delete this shape?",
+    "description": "Title of the confirmation shown before a custom node shape is deleted."
+  },
+  "protocolBuilder.editCustomShapes.description": {
+    "defaultMessage": "Rename or delete the custom shapes for this node type. To learn how to design an SVG file for a custom shape, see <link>Using Custom Node Shapes</link> in the documentation.",
+    "description": "Description under the title of the dialog that lists the custom node shapes of one node type. The text inside the link tags is the title of a documentation page and opens it. SVG is a file format name and is not translated."
+  },
+  "protocolBuilder.editCustomShapes.done": {
+    "defaultMessage": "Done",
+    "description": "Button that closes the dialog listing the custom node shapes. The changes are part of the node type, and are saved with it."
+  },
+  "protocolBuilder.editCustomShapes.empty": {
+    "defaultMessage": "This node type has no custom shapes.",
+    "description": "Shown in place of the list of custom node shapes when the researcher has deleted all of them."
+  },
+  "protocolBuilder.editCustomShapes.inUse": {
+    "defaultMessage": "{usage, select, default {This shape is the default shape. To delete it, choose another default shape.} mapping {This shape is used in the shape mapping. To delete it, choose other shapes there.} other {This shape is the default shape and is used in the shape mapping. To delete it, choose other shapes in both places.}}",
+    "description": "Tooltip on the disabled delete button of a custom node shape that cannot be deleted because the node type uses it. usage says where: as the default shape, in the mapping from an attribute to shapes, or both."
+  },
+  "protocolBuilder.editCustomShapes.title": {
+    "defaultMessage": "Edit custom shapes",
+    "description": "Title of the dialog that lists the custom node shapes of one node type, where they can be renamed, deleted or added. A custom shape is an SVG image the researcher added to draw nodes of one node type."
   },
   "protocolBuilder.entityGroups.addsToEdgeType": {
     "defaultMessage": "Adds it to the {type} edge type.",
@@ -5514,6 +5558,14 @@
   "protocolBuilder.nodePanels.waitingDescription": {
     "defaultMessage": "Select a node type to configure side panels.",
     "description": "Shown in place of the side-panels section’s description while the researcher has not yet chosen which node type the stage is about, so a panel would have nothing to be about."
+  },
+  "protocolBuilder.nodeShape.addShape": {
+    "defaultMessage": "Add custom shape",
+    "description": "Button drawn after the shapes in the node shape picker, which opens the dialog for adding a custom shape from an SVG image. A custom shape is an SVG image the researcher added to draw nodes of one node type."
+  },
+  "protocolBuilder.nodeShape.editShapes": {
+    "defaultMessage": "Edit custom shapes",
+    "description": "Button below the node shape picker, shown once the node type has custom shapes, which opens the dialog for renaming and deleting them."
   },
   "protocolBuilder.operators.contains": {
     "defaultMessage": "contains",

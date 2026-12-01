@@ -1225,6 +1225,139 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(stageIds(store)).toEqual(before);
   });
 
+  it('deletes a retired resource with the submit, as one undoable step', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    // The document is unchanged: the retirement alone is the write.
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      retire: [id, 'geo_data'],
+    });
+
+    const manifest = getAssetManifest(store.getState());
+    expect(manifest[id]).toBeUndefined();
+    expect(manifest.geo_data).toBeDefined();
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
+  it('deletes a retired resource in the same undoable step as the edit', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+    const label = stageLabel(store, INFORMATION_STAGE_ID);
+
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+      }),
+      revision: held.revision,
+      retire: [id],
+    });
+
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe('Edited');
+    expect(getAssetManifest(store.getState())[id]).toBeUndefined();
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe(label);
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
+  it('discards an import the save left out in the same undoable step as the save', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const label = stageLabel(store, INFORMATION_STAGE_ID);
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+      }),
+      revision: held.revision,
+    });
+    const depth = undoDepth(store);
+
+    await client.call('ResourcesDiscard', {
+      protocolId: PROTOCOL_ID,
+      editId: EDIT,
+      resourceId: id,
+    });
+
+    expect(getAssetManifest(store.getState())[id]).toBeUndefined();
+    expect(undoDepth(store)).toBe(depth);
+    store.dispatch(timelineActions.undo());
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe(label);
+  });
+
+  it('keeps a retired resource that an open edit has imported', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client, OTHER_EDIT);
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      retire: [id],
+    });
+
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
   it('refuses a promoting submit while an editor holds the asset manifest', async () => {
     const { store, client } = openProtocol();
     const id = await importResource(client);
@@ -2600,6 +2733,49 @@ describe('codebook sections saved with a stage', () => {
     });
     expect(type.revision.sequence).toBe(created.revision.sequence);
     expect(undoDepth(store)).toBe(1);
+  });
+
+  it('deletes a retired resource with a created stage, as one undoable step', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+    const before = stageIds(store);
+    const template = await client.call('GetSection', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    const { id: _id, ...withoutId } = Redacted.value(template.document);
+
+    await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'stage',
+      document: Redacted.make(withoutId),
+      position: 0,
+      codebook: [{ sectionId: NEW_TYPE, document: Redacted.make(INVENTED) }],
+      retire: [id, 'geo_data'],
+    });
+
+    const manifest = getAssetManifest(store.getState());
+    expect(manifest[id]).toBeUndefined();
+    expect(manifest.geo_data).toBeDefined();
+    expect(stageIds(store)).toHaveLength(before.length + 1);
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(stageIds(store)).toEqual(before);
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
   });
 
   it('writes nothing when a codebook section is malformed', async () => {

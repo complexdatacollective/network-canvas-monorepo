@@ -9,11 +9,13 @@ import {
 import { Effect, Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { translationText } from '../../localization/localizedText.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
@@ -36,6 +38,7 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
+import { useStageEditorForm } from '../stageEditorContext.ts';
 import StageEditorShell from '../StageEditorShell.tsx';
 
 const STAGE_ID = fixtureStageId('information-1');
@@ -576,28 +579,33 @@ describe('a stage the protocol does not hold yet', () => {
 });
 
 /**
- * Imports a file and lists what the edit is holding, so a test can watch the
- * staging land without driving a picker.
+ * Imports a file, shows it on the page, and lists what the edit is holding, so
+ * a test can watch the staging land without driving a picker. The page names
+ * the file because a stage's save commits only the files the stage names.
  */
 function StagedFileProbe() {
   const resources = useResourceClient();
   const { staged } = useStagedResources();
+  const { storeApi } = useStageEditorForm();
+  const importAndShow = async () => {
+    const result = await resources.stageUpload({
+      requestId: 'probe-request',
+      kind: 'network',
+      name: 'A roster',
+      source: 'roster.csv',
+      contentType: 'text/csv',
+      // jsdom's `TextEncoder` answers with another realm's `Uint8Array`.
+      bytes: new Uint8Array(new TextEncoder().encode('{}')),
+    });
+    if (result.status !== 'ok') return;
+    storeApi
+      ?.getState()
+      .setFieldValue('content', en(`![](asset:${result.data.id})`));
+  };
   return (
     <BuilderSection sectionKey="form-fields" title="Import">
-      <button
-        type="button"
-        onClick={() => {
-          void resources.stageUpload({
-            requestId: 'probe-request',
-            kind: 'network',
-            name: 'A roster',
-            source: 'roster.csv',
-            contentType: 'text/csv',
-            // jsdom's `TextEncoder` answers with another realm's `Uint8Array`.
-            bytes: new Uint8Array(new TextEncoder().encode('{}')),
-          });
-        }}
-      >
+      <Field name="content" label="Content" component={LocalizedInputField} />
+      <button type="button" onClick={() => void importAndShow()}>
         Import a file
       </button>
       <ul>

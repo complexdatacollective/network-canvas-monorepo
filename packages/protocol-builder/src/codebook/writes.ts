@@ -20,13 +20,14 @@ import {
   useProtocolBuilderContext,
   type ProtocolBuilderAdapter,
 } from '../state/context.ts';
-import type { ResourcePromotion } from '../state/hooks.ts';
+import { nonEmpty, type ResourcePromotion } from '../state/hooks.ts';
 import { useKeptRequestId, type KeptRequestId } from '../state/requestKey.ts';
 import {
   useStagedCodebookStore,
   type StagedCodebookStore,
 } from '../state/stagedCodebook.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
+import { retiredShapeAssets } from './customShapes.ts';
 import {
   draftRefusalMessage,
   DuplicateVariableNameError,
@@ -252,12 +253,16 @@ async function rewriteSection(
   }
 
   try {
+    const authoritative = Redacted.value(acquired.data.document);
     let document: SectionDoc;
     try {
-      document = next(Redacted.value(acquired.data.document));
+      document = next(authoritative);
     } catch (error: unknown) {
       return builderRefusal(error);
     }
+    // Worked out against the section as the lock hands it back, so an image
+    // is deleted only when this save is what stops the type using it.
+    const retired = retiredShapeAssets(authoritative, document);
 
     const submitted = await attempt(adapter, 'Submit', {
       protocolId,
@@ -266,6 +271,7 @@ async function rewriteSection(
       document: Redacted.make(document),
       revision: acquired.data.revision,
       ...(promote === undefined ? {} : { promote }),
+      ...(retired.length === 0 ? {} : { retire: nonEmpty(retired) }),
     });
     if (submitted.isSuccess) return { status: 'applied', sectionId: id };
     return refused(writeRefusal(submitted.refusal));

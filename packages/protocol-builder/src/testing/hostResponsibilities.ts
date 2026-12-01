@@ -49,9 +49,9 @@ const RESPONSIBILITIES: Readonly<Record<string, string>> = {
   WatchProtocol:
     'Stream every section revision, lock change and presence change for the open protocol, in the protocol’s own order, from the cursor the client resumes at.',
   Submit:
-    'Accept a section’s new document only from the editor holding its lock and only against the revision that editor read; refuse it otherwise rather than merging.',
+    'Accept a section’s new document only from the editor holding its lock and only against the revision that editor read; refuse it otherwise rather than merging. Delete each resource the submit retires that no section names once it is written, in the same revision, and keep one that is still used.',
   Create:
-    'Add a section the protocol does not hold yet — a stage, an entity type — and place it where the editor asked.',
+    'Add a section the protocol does not hold yet — a stage, an entity type — and place it where the editor asked. Delete each resource the create retires that no section names once it is written, in the same revision, and keep one that is still used.',
   Delete:
     'Remove a section, and refuse while any section the removal would touch is held elsewhere.',
   RefactorDeleteVariable:

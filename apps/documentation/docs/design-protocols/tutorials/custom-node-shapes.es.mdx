@@ -2,7 +2,7 @@
 title: Usar formas de nodo personalizadas
 navOrder: 5
 toc: true
-translatedFrom: 33200299f22389c276a109d34a7b456e30f28907
+translatedFrom: 79f3f30b04aef4796bfd17e2787c44ed33e301a0
 ---
 
 <Definition>
@@ -38,20 +38,23 @@ más detalles.
 
 ## Añadir formas a un tipo de nodo {#add-shapes-to-a-node-type}
 
-Las formas personalizadas pertenecen a un único tipo de nodo. Para añadirlas:
+Las formas personalizadas pertenecen a un único tipo de nodo. Para añadir una:
 
 1. Abre el libro de códigos y edita el tipo de nodo, o crea uno nuevo.
-2. Busca **Formas personalizadas** en la sección **Apariencia de los nodos**.
-3. Haz clic en **Añadir una forma**. Se abre una ventana en la que puedes
-   importar un archivo SVG nuevo o elegir una imagen SVG que ya sea uno de los
-   recursos del protocolo.
+2. Busca el campo **Forma** en la sección **Apariencia de los nodos**.
+3. Haz clic en **Añadir forma personalizada**, que aparece después de las formas
+   integradas. Se abre una ventana en la que puedes importar un archivo SVG
+   nuevo o elegir una imagen SVG que ya sea uno de los recursos del protocolo.
 4. Ponle un nombre a la forma. Architect propone el nombre del archivo. Cada
-   forma del tipo de nodo necesita un nombre distinto del de las demás formas de ese tipo.
+   forma del tipo de nodo necesita un nombre distinto del de las demás formas
+   de ese tipo.
+5. Haz clic en **Añadir forma**. La nueva forma queda elegida como forma
+   predeterminada del tipo de nodo.
 
-![El cuadro de diálogo Editar tipo de nodo de Architect. La sección Formas personalizadas muestra las formas del tipo de nodo, cada una con una vista previa que indica dónde irá la etiqueta, un campo Nombre de la forma y un botón para eliminarla, encima de un botón Añadir una forma.](/assets/img/custom-node-shapes/architect-custom-shapes.png)
+![El cuadro de diálogo Editar tipo de nodo de Architect. El campo Forma ofrece el círculo, el cuadrado y el rombo, seguidos de las formas personalizadas del tipo de nodo y de un botón Añadir forma personalizada. Debajo de las formas hay un botón Editar formas personalizadas.](/assets/img/custom-node-shapes/architect-custom-shapes.png)
 
-Cada forma se muestra con una vista previa que incluye una etiqueta de ejemplo,
-para que puedas comprobar dónde quedará la etiqueta antes de usar la forma.
+Antes de añadir una forma, Architect muestra una vista previa con una etiqueta
+de ejemplo, para que puedas comprobar dónde quedará la etiqueta.
 
 Architect comprueba cada archivo cuando lo añades. Si un archivo no se puede
 usar como forma, se rechaza con un mensaje que indica qué hay que cambiar.
@@ -68,9 +71,14 @@ todos los lugares donde eliges una forma para ese tipo de nodo:
 
 ![Los ajustes de Asignar formas según un atributo en Architect. Bajo el encabezado Forma para cada valor, cada valor de un atributo categórico llamado type muestra su etiqueta encima de un conjunto de casillas que ofrecen el círculo, el cuadrado y el rombo, seguidos de las formas personalizadas del tipo de nodo, con la casilla elegida resaltada.](/assets/img/custom-node-shapes/architect-shape-mapping.png)
 
-Para eliminar una forma, haz clic en su botón de eliminar. Una forma que se usa
-como forma predeterminada o en la asignación de formas no se puede eliminar
-hasta que elijas otra forma en su lugar.
+Para cambiar el nombre de las formas personalizadas de un tipo de nodo o para
+eliminarlas, haz clic en **Editar formas personalizadas**, debajo de las formas.
+Una forma que se usa como forma predeterminada o en la asignación de formas no
+se puede eliminar hasta que elijas otra forma en su lugar.
+
+Cuando guardas el tipo de nodo, Architect también elimina de los recursos del
+protocolo la imagen SVG de cada forma eliminada, a menos que otra parte del
+protocolo use la imagen.
 
 ## Preparar un archivo SVG {#prepare-an-svg-file}
 
