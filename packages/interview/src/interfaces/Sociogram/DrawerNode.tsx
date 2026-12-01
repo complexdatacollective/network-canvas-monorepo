@@ -4,15 +4,16 @@ import { useDragSource } from '@codaco/fresco-ui/dnd/dnd';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import { ConnectedMotionNode } from '../../components/ConnectedNode';
+import type { DragSourceProp } from '../../components/dragAndDropProps';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type DrawerNodeProps = {
   node: NcNode;
   /**
-   * The drag type of the person. They can be dragged only when it is given;
-   * otherwise they can be tapped.
+   * Makes the person a drag source. Without it, the person can be tapped
+   * instead.
    */
-  itemType?: string;
+  dragSource?: DragSourceProp;
   onLayoutAnimationComplete?: () => void;
   selected?: boolean;
   /** Called when a person who cannot be dragged is tapped. */
@@ -21,17 +22,18 @@ type DrawerNodeProps = {
 
 function DraggableDrawerNode({
   node,
-  itemType,
+  dragSource,
   onLayoutAnimationComplete,
   selected,
-}: Omit<DrawerNodeProps, 'itemType' | 'onClick'> & { itemType: string }) {
+}: Omit<DrawerNodeProps, 'dragSource' | 'onClick'> & {
+  dragSource: DragSourceProp;
+}) {
   const nodeId = node[entityPrimaryKeyProperty];
   // A drag names the person by the label the drawer shows them with.
   const label = useNodeLabel(node);
 
   const { dragProps } = useDragSource({
-    type: itemType,
-    metadata: { ...node, nodeId, id: nodeId },
+    payload: () => ({ type: dragSource.type, items: [node] }),
     announcedName: label,
   });
 
@@ -50,16 +52,16 @@ function DraggableDrawerNode({
 
 export default function DrawerNode({
   node,
-  itemType,
+  dragSource,
   onLayoutAnimationComplete,
   selected,
   onClick,
 }: DrawerNodeProps) {
-  if (itemType !== undefined) {
+  if (dragSource !== undefined) {
     return (
       <DraggableDrawerNode
         node={node}
-        itemType={itemType}
+        dragSource={dragSource}
         onLayoutAnimationComplete={onLayoutAnimationComplete}
         selected={selected}
       />

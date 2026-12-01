@@ -98,7 +98,7 @@ const pickUp = (target: HTMLElement) => {
 };
 
 describe('NodeDrawer people', () => {
-  it('cannot be dragged when the drawer is given no itemType, and can be tapped', async () => {
+  it('cannot be dragged when the drawer is given no drag source, and can be tapped', async () => {
     const onNodeClick = vi.fn();
     const dnd = renderDrawer({ onNodeClick });
     const alice = await screen.findByRole('button', { name: 'Alice' });
@@ -112,14 +112,16 @@ describe('NodeDrawer people', () => {
     expect(onNodeClick).toHaveBeenCalledWith(people[0]);
   });
 
-  it('can be dragged, as that type, when the drawer is given an itemType', async () => {
-    const dnd = renderDrawer({ itemType: 'UNPOSITIONED_NODE' });
+  it('can be dragged, as that type, when the drawer is given a drag source', async () => {
+    const dnd = renderDrawer({ dragSource: { type: 'UNPOSITIONED_NODE' } });
     const alice = await screen.findByRole('button', { name: 'Alice' });
 
     pickUp(alice);
 
     expect(dnd().isDragging).toBe(true);
     expect(dnd().dragItem?.type).toBe('UNPOSITIONED_NODE');
+    // The drag carries the person, as they are in the network.
+    expect(dnd().dragItem?.items).toEqual([people[0]]);
     expect(alice).toHaveAttribute('data-dragging', 'true');
   });
 });

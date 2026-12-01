@@ -49,6 +49,12 @@ type OrdinalBinItemProps = {
   };
 };
 
+/**
+ * What makes the people on the stage drag sources, in the drawer and in the
+ * bins alike.
+ */
+export const BIN_NODE_DRAG_SOURCE = { type: 'NODE' };
+
 const itemVariants = {
   initial: { opacity: 0, y: '20%' },
   animate: {
@@ -188,11 +194,14 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
     return 'placed';
   };
 
-  // Resolves whether the person was placed, so a refused write is not heard.
-  const handleDrop = async (metadata?: Record<string, unknown>) => {
-    if (!metadata) return false;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dropped node, set by the Node drag source (fresco-ui types it as a record)
-    return (await place(metadata as NcNode)) === 'placed';
+  // Places each person dropped, one after another. Resolves whether anyone
+  // was placed, so that a drop whose writes were all refused is not heard.
+  const handleDrop = async (nodes: readonly NcNode[]) => {
+    let placed = false;
+    for (const node of nodes) {
+      placed = (await place(node)) === 'placed' || placed;
+    }
+    return placed;
   };
 
   const handleSelect = async () => {
@@ -315,11 +324,13 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
               selectedItemId: select.focalNode?.[entityPrimaryKeyProperty],
             }
           : {
-              itemType: 'NODE',
-              onDrop: handleDrop,
-              dropSound: 'toggle-on' as const,
-              accepts: ['NODE'],
-              announcedName: `Container for the value '${spokenLabel}'`,
+              dragSource: BIN_NODE_DRAG_SOURCE,
+              dropTarget: {
+                accepts: [BIN_NODE_DRAG_SOURCE.type],
+                announcedName: `Container for the value '${spokenLabel}'`,
+                onDrop: handleDrop,
+                dropSound: 'toggle-on',
+              },
             })}
       />
     </motion.div>

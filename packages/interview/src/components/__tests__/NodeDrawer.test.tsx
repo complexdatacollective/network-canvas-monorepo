@@ -22,6 +22,13 @@ import NodeDrawer from '../NodeDrawer';
 
 const PERSON = testTypeId('person');
 
+/** A person placed on the canvas, dragged back to the drawer. */
+const placed: NcNode = {
+  [entityPrimaryKeyProperty]: 'n1',
+  type: PERSON,
+  [entityAttributesProperty]: {},
+};
+
 // The drawer sits inside a stage, whose node type its drop hint may name.
 vi.mock('../../hooks/useStageSubjectName', () => ({
   useStageSubjectName: () => 'Person',
@@ -367,7 +374,14 @@ describe('NodeDrawer', () => {
       getDndStore()
         .getState()
         .startDrag(
-          { id: 'n1', type: 'PLACED_NODE', metadata: {}, _sourceZone: null },
+          {
+            id: 'n1',
+            type: 'PLACED_NODE',
+            items: [placed],
+            sourceIds: ['n1'],
+            mode: 'pointer',
+            _sourceZone: null,
+          },
           { x: 0, y: 0, width: 10, height: 10 },
         );
     });
@@ -399,14 +413,14 @@ describe('NodeDrawer', () => {
     expect(drawer).not.toHaveAttribute('data-zone-id');
 
     act(() => {
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
     await waitFor(() => {
       expect(tab).not.toHaveAttribute('data-drop-target-valid');
     });
   });
 
-  it('calls onDrop with the drag metadata when a compatible item is dropped on it', async () => {
+  it('calls onDrop with the people dragged when a compatible drag is dropped on it', async () => {
     const onDrop = vi.fn();
     const { getDndStore } = renderDrawer({
       dropTarget: {
@@ -424,7 +438,9 @@ describe('NodeDrawer', () => {
           {
             id: 'n1',
             type: 'PLACED_NODE',
-            metadata: { nodeId: 'n1' },
+            items: [placed],
+            sourceIds: ['n1'],
+            mode: 'pointer',
             _sourceZone: null,
           },
           { x: 0, y: 0, width: 10, height: 10 },
@@ -439,11 +455,11 @@ describe('NodeDrawer', () => {
 
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
 
     await waitFor(() => {
-      expect(onDrop).toHaveBeenCalledWith({ nodeId: 'n1' });
+      expect(onDrop).toHaveBeenCalledWith([placed]);
     });
   });
 
@@ -463,7 +479,14 @@ describe('NodeDrawer', () => {
       getDndStore()
         .getState()
         .startDrag(
-          { id: 'x', type: 'OTHER_TYPE', metadata: {}, _sourceZone: null },
+          {
+            id: 'x',
+            type: 'OTHER_TYPE',
+            items: [placed],
+            sourceIds: ['x'],
+            mode: 'pointer',
+            _sourceZone: null,
+          },
           { x: 0, y: 0, width: 10, height: 10 },
         );
     });
@@ -473,7 +496,7 @@ describe('NodeDrawer', () => {
     expect(tab).toHaveAttribute('aria-expanded', 'false');
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
     await waitFor(() => {
       expect(getDndStore().getState().isDragging).toBe(false);

@@ -12,7 +12,7 @@ import {
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import { type DragMetadata, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
+import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
 import useTokenRadius from '@codaco/fresco-ui/hooks/useTokenRadius';
 import { exitTween, springs } from '@codaco/fresco-ui/motion';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
@@ -23,6 +23,7 @@ import type { Stage } from '@codaco/protocol-validation';
 import type { NcNode } from '@codaco/shared-consts';
 
 import BinLabel from '../../../components/BinLabel';
+import { toDropTargetOptions } from '../../../components/dragAndDropProps';
 import NodeList from '../../../components/NodeList';
 import { usePrompts } from '../../../components/Prompts/usePrompts';
 import { useCelebrate } from '../../../hooks/useCelebrate';
@@ -51,8 +52,11 @@ type CategoricalBinItemProps = {
   isClosingFromPanel?: boolean;
   onToggleExpand: () => void;
   catColor: string | null;
-  /** Resolves true only when the drop commits a bin assignment. */
-  onDropNode: (node: NcNode) => Promise<boolean>;
+  /**
+   * Places the people dropped on the bin. Resolves true only when the drop
+   * commits a bin assignment for at least one of them.
+   */
+  onDropNodes: (nodes: readonly NcNode[]) => Promise<boolean>;
   nodes: NcNode[];
   /**
    * 1-based position among in-flow (non-expanded) bins. Drives the
@@ -75,6 +79,12 @@ type CategoricalBinItemProps = {
     onChoose: (node: NcNode) => void;
   };
 };
+
+/**
+ * What makes the people on the stage drag sources, in the drawer and in the
+ * bins alike.
+ */
+export const BIN_NODE_DRAG_SOURCE = { type: 'NODE' };
 
 const binItemVariants = {
   initial: { opacity: 0, scale: 0.4 },
@@ -176,7 +186,7 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     isClosingFromPanel = false,
     onToggleExpand,
     catColor,
-    onDropNode,
+    onDropNodes,
     nodes,
     flowOrdinal,
     select,
@@ -232,10 +242,8 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     particleColor: catColor ?? 'random',
   });
 
-  const handleDrop = async (metadata?: DragMetadata) => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dragged node, set by the Node drag source (fresco-ui types it as a record)
-    const node = metadata as NcNode;
-    const committed = await onDropNode(node);
+  const handleDrop = async (dropped: readonly NcNode[]) => {
+    const committed = await onDropNodes(dropped);
     if (committed) celebrate();
     // The bin's drop sound plays only for a placement that was saved: not
     // for a refused write, nor for an "other" question that was cancelled.
@@ -257,10 +265,12 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     willAccept,
   } = useDropTarget({
     id: getCatBinDropTargetId(stageId, promptId, index),
-    accepts: ['NODE'],
-    announcedName: `Category: ${spokenLabel}`,
-    dropFeedback: 'toggle-on' satisfies DropSound,
-    onDrop: handleDrop,
+    ...toDropTargetOptions({
+      accepts: [BIN_NODE_DRAG_SOURCE.type],
+      announcedName: `Category: ${spokenLabel}`,
+      dropSound: 'toggle-on' satisfies DropSound,
+      onDrop: handleDrop,
+    }),
     disabled: !!select,
   });
 
@@ -368,7 +378,7 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
                     onItemClick: select.onChoose,
                     selectedItemId: select.focalNodeId,
                   }
-                : { itemType: 'NODE' })}
+                : { dragSource: BIN_NODE_DRAG_SOURCE })}
             />
           </motion.div>
         </div>

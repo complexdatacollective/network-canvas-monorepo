@@ -79,7 +79,9 @@ import { readNodeLabelSource } from '../Anonymisation/nodeLabel';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useNodeLabel, useNodeLabeller } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
-import CategoricalBinItem from './components/CategoricalBinItem';
+import CategoricalBinItem, {
+  BIN_NODE_DRAG_SOURCE,
+} from './components/CategoricalBinItem';
 import { useCategoricalBins } from './useCategoricalBins';
 
 type CategoricalBinStageProps = StageProps<'CategoricalBin'>;
@@ -542,6 +544,23 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
   };
 
   /**
+   * Places the people dropped on a bin, one after another. The "other" bin
+   * asks its question about each of them in turn, and cancelling the
+   * question for a person leaves that person where they were. Resolves
+   * whether anyone was placed.
+   */
+  const handleDropNodes = async (
+    nodes: readonly NcNode[],
+    binIndex: number,
+  ) => {
+    let placed = false;
+    for (const node of nodes) {
+      placed = (await handleDropNode(node, binIndex)) || placed;
+    }
+    return placed;
+  };
+
+  /**
    * Places the focal person in a bin when the participant taps it in select
    * mode, then moves on. Tapping the bin they are already in lets go of them;
    * cancelling the "other" question leaves them focal and unplaced.
@@ -609,7 +628,9 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
                   isExpanded
                   onToggleExpand={() => setExpandedBinIndex(null)}
                   catColor={getCatColor(expandedBinIndex)}
-                  onDropNode={(node) => handleDropNode(node, expandedBinIndex)}
+                  onDropNodes={(nodes) =>
+                    handleDropNodes(nodes, expandedBinIndex)
+                  }
                   select={selectFor(expandedBinIndex)}
                   nodes={expandedBin.nodes}
                   flowOrdinal={undefined}
@@ -637,7 +658,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
                         isClosingFromPanel={index === closingBinIndex}
                         onToggleExpand={() => setExpandedBinIndex(index)}
                         catColor={getCatColor(index)}
-                        onDropNode={(node) => handleDropNode(node, index)}
+                        onDropNodes={(nodes) => handleDropNodes(nodes, index)}
                         select={selectFor(index)}
                         nodes={bin.nodes}
                         flowOrdinal={flowOrdinal}
@@ -659,7 +680,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
         <NodeDrawer
           nodes={uncategorisedNodes}
           // In select mode the participant taps people instead of dragging them.
-          itemType={selectMode ? undefined : 'NODE'}
+          dragSource={selectMode ? undefined : BIN_NODE_DRAG_SOURCE}
           collapsible={!selectMode}
           selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
           onNodeClick={selectMode ? choose : undefined}
