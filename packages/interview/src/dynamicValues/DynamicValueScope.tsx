@@ -12,16 +12,13 @@ import { useSelector, useStore } from 'react-redux';
 import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import {
   type AttributeReading,
-  conditionReads,
   EMPTY_CONNECTIVITY,
   stageLogicSources,
+  stageNetworkReads,
   withLogicEntities,
 } from '@codaco/network-query';
 import type {
-  Codebook,
-  Conditions,
   DynamicValueRole,
-  Functions,
   IntrinsicDynamicValue,
   Stage,
 } from '@codaco/protocol-validation';
@@ -73,59 +70,6 @@ export const useStageShowsDynamicValues = (): boolean =>
   useContext(StageShowsValuesContext);
 
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
-
-/** What of an owner of definitions text can read: its conditions and functions. */
-type DefinitionOwner = Readonly<{
-  conditions?: Conditions | undefined;
-  functions?: Functions | undefined;
-}>;
-
-/**
- * The codebook entity types whose dynamic attributes text can show. A
- * type's Label is shown as each node on screen shows it (its label is
- * given), so only its other dynamic attributes are read here.
- */
-const ownersWithDynamicAttributes = (
-  codebook: Codebook | undefined,
-): DefinitionOwner[] =>
-  [
-    codebook?.ego,
-    ...Object.values(codebook?.node ?? {}),
-    ...Object.values(codebook?.edge ?? {}),
-  ].filter(
-    (owner): owner is NonNullable<typeof owner> =>
-      owner !== undefined &&
-      Object.keys(owner.dynamicAttributes ?? {}).length > 0,
-  );
-
-/**
- * What the text of `stage` reads of the network besides its entities'
- * answers: the edges that its conditions ask about, and the order and
- * number of the nodes that its functions read, directly or through the
- * codebook's dynamic attributes.
- */
-const networkReadBy = (
-  stage: Stage | undefined,
-  codebook: Codebook | undefined,
-): Readonly<{ edges: boolean; nodes: boolean }> => {
-  const owners: DefinitionOwner[] = [
-    ...(stage === undefined ? [] : [stage]),
-    ...ownersWithDynamicAttributes(codebook),
-  ];
-  let edges = false;
-  let nodes = false;
-  for (const { conditions, functions } of owners) {
-    for (const condition of Object.values(conditions ?? {})) {
-      const reads = conditionReads(condition, functions ?? {});
-      edges ||= reads.edges;
-    }
-    nodes ||= Object.values(functions ?? {}).some(
-      (use) =>
-        use.function === 'nodeNumber' || use.function === 'numberOfNodes',
-    );
-  }
-  return { edges, nodes };
-};
 
 /**
  * How text reads an attribute of an entity on screen that may be stored
@@ -202,6 +146,8 @@ const withStoredAttributes = (
 
 const NO_NODES: readonly NcNode[] = [];
 
+const NO_NETWORK_READS = { edges: false, nodes: false } as const;
+
 /**
  * Supplies a stage's dynamic values to the text inside it: the interview
  * attributes (today's date, the protocol's name, the interview language and
@@ -236,11 +182,15 @@ export function StageDynamicValues({
       state.session.network?.ego?.[entityAttributesProperty] ?? NO_ATTRIBUTES,
   );
 
-  // Followed only by a stage whose text asks about edges, or reads the order
-  // or number of the nodes, so that text elsewhere is not read again each
-  // time the network changes.
+  // Followed only by a stage whose text or logic asks about edges, or reads
+  // the order or number of the nodes, directly or through the dynamic
+  // attributes and node Labels it shows (`stageNetworkReads`), so that text
+  // elsewhere is not read again each time the network changes.
   const reads = useMemo(
-    () => networkReadBy(stage, codebook),
+    () =>
+      stage === undefined
+        ? NO_NETWORK_READS
+        : stageNetworkReads(stage, codebook),
     [stage, codebook],
   );
   const connectivity = useSelector((state: RootState) =>

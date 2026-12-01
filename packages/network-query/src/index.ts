@@ -56,6 +56,7 @@ export {
   type LogicEntities,
   type StageLogicSources,
   stageLogicSources,
+  stageNetworkReads,
   type VariablesCodebook,
   withLogicEntities,
 } from './stageSources.ts';

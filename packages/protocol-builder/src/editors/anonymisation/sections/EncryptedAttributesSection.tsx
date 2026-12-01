@@ -14,7 +14,11 @@ import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   attributesReadByFunction,
+  type ConditionRule,
   type DynamicValueRole,
+  type FilterRule,
+  type Functions,
+  type NodeDefinition,
   type Stage,
   type Variable,
   VariableTypes,
@@ -102,11 +106,45 @@ const typeVariablesFor =
   };
 
 /**
- * How many rules each stage holds that compare one node attribute's answers:
- * a rule on the attribute, or a rule on a function whose result may come
- * from it, directly or through other functions (`attributesReadByFunction`).
- * A rule that only checks whether there is an answer still works once it is
- * encrypted, so it does not count.
+ * Whether `rule` compares the answers of the node attribute `variableId` of
+ * the type `typeId`: a rule on the attribute, or a rule on a function of
+ * `functions` whose result may come from it, directly or through other
+ * functions (`attributesReadByFunction`). A rule that only checks whether
+ * there is an answer still works once it is encrypted, so it does not count.
+ */
+const comparesAttribute = (
+  rule: FilterRule | ConditionRule,
+  functions: Functions,
+  variablesFor: (role: DynamicValueRole) => readonly Variables[],
+  typeId: string,
+  variableId: string,
+): boolean => {
+  if (
+    !('operator' in rule.options) ||
+    isPresenceOperator(rule.options.operator)
+  ) {
+    return false;
+  }
+  if (rule.type === 'function') {
+    return attributesReadByFunction(
+      rule.options.function,
+      functions,
+      variablesFor,
+    ).some(
+      (read) => read.variableId === variableId && read.variable !== undefined,
+    );
+  }
+  return (
+    rule.type === 'node' &&
+    rule.options.type === typeId &&
+    'attribute' in rule.options &&
+    rule.options.attribute === variableId
+  );
+};
+
+/**
+ * How many rules each stage holds that compare one node attribute's answers
+ * (`comparesAttribute`).
  */
 const stagesWithComparisonsOn = (
   stages: readonly Readonly<Stage>[],
@@ -117,32 +155,35 @@ const stagesWithComparisonsOn = (
   stages.flatMap((stage) => {
     const functions = stage.functions ?? {};
     const variablesFor = typeVariablesFor(stage, typeId, variables);
-    const ruleCount = rulesReadingInterview(stage).filter((rule) => {
-      if (
-        !('operator' in rule.options) ||
-        isPresenceOperator(rule.options.operator)
-      ) {
-        return false;
-      }
-      if (rule.type === 'function') {
-        return attributesReadByFunction(
-          rule.options.function,
-          functions,
-          variablesFor,
-        ).some(
-          (read) =>
-            read.variableId === variableId && read.variable !== undefined,
-        );
-      }
-      return (
-        rule.type === 'node' &&
-        rule.options.type === typeId &&
-        'attribute' in rule.options &&
-        rule.options.attribute === variableId
-      );
-    }).length;
+    const ruleCount = rulesReadingInterview(stage).filter((rule) =>
+      comparesAttribute(rule, functions, variablesFor, typeId, variableId),
+    ).length;
     return ruleCount === 0 ? [] : [{ stage, ruleCount }];
   });
+
+/**
+ * How many rules in the conditions of the node type `typeId` compare one of
+ * its attributes' answers (`comparesAttribute`). Its Label and dynamic
+ * attributes choose their wording by those conditions, and the protocol
+ * schema refuses a comparison on an encrypted attribute there as it does on
+ * a stage. A node type's conditions read only the node itself, so no other
+ * entity type's conditions can compare its attributes.
+ */
+const typeComparisonsOn = (
+  definition: Partial<NodeDefinition> | undefined,
+  typeId: string,
+  variableId: string,
+): number => {
+  const functions = definition?.functions ?? {};
+  const variables = definition?.variables ?? {};
+  const variablesFor = (role: DynamicValueRole): readonly Variables[] =>
+    role === 'node' ? [variables] : [];
+  return Object.values(definition?.conditions ?? {})
+    .flatMap((condition) => condition.rules)
+    .filter((rule) =>
+      comparesAttribute(rule, functions, variablesFor, typeId, variableId),
+    ).length;
+};
 
 /**
  * Every attribute of one type carrying the flag, read from the AUTHORITATIVE
@@ -564,6 +605,25 @@ export default function EncryptedAttributesSection() {
             ),
             // Said as a notice, as a read-only refusal is: nothing is wrong
             // with the protocol, and the tick is fine once the rule is gone.
+            held: true,
+          });
+          continue;
+        }
+        const typeRuleCount = typeComparisonsOn(
+          protocolContext.codebook.node?.[view.typeId],
+          view.typeId,
+          value,
+        );
+        if (typeRuleCount > 0) {
+          setFailure({
+            message: createMessageError(
+              anonymisationMessages.attributeUsedByTypeRule,
+              {
+                attributeName: label,
+                ruleCount: typeRuleCount,
+                typeName: view.name,
+              },
+            ),
             held: true,
           });
           continue;

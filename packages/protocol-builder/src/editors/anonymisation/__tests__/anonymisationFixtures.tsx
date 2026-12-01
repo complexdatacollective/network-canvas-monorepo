@@ -170,3 +170,19 @@ export const withStageFields =
     }
     return inner(host);
   };
+
+/**
+ * The `person` type, revised by a COLLABORATOR before the editor opens: each
+ * of `fields` replaces the one that the type already has (its conditions and
+ * functions, say, which its Label and dynamic attributes read).
+ */
+export const withPersonTypeFields =
+  (fields: SectionDoc) =>
+  (host: InMemoryHost): ProtocolBuilderAdapter => {
+    const section = nodeSection(PERSON);
+    host.store.applyAsCollaborator(section, {
+      ...host.store.read(section).document,
+      ...fields,
+    });
+    return host.adapter;
+  };

@@ -35,6 +35,7 @@ import {
   personDocument,
   personRule,
   switchOnType,
+  withPersonTypeFields,
   withStageFields,
 } from './anonymisationFixtures.tsx';
 
@@ -852,6 +853,81 @@ describe('the attributes a passphrase protects', () => {
                   options: { function: FUNCTION, operator: 'EXISTS' },
                 },
               ],
+            },
+          },
+        });
+        await waitFor(() =>
+          expect(editorVariable(harness, NAME).encrypted).toBe(true),
+        );
+        expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+      });
+    });
+
+    /**
+     * A node type's Label and dynamic attributes choose their wording by the
+     * type's own conditions, whose rules read the node's answers, and the
+     * schema refuses a comparison on an encrypted attribute there too.
+     */
+    describe('in its node type’s conditions', () => {
+      const CONDITION = testId('type-condition');
+      const FUNCTION = testId('type-function');
+
+      const tickNameWithType = async (typeFields: SectionDoc) => {
+        const harness = renderStageEditor({
+          stageId: fixtureStageId('anonymisation-1'),
+          registry: anonymisationStageEditor,
+          adapter: withPersonTypeFields(typeFields),
+        });
+        await switchOnType(harness, 'person');
+        await harness.user.click(attributeCheckbox('person', 'name'));
+        return harness;
+      };
+
+      it('refuses to encrypt it, naming the type whose Label or dynamic attributes compare it', async () => {
+        await tickNameWithType({
+          functions: {
+            [FUNCTION]: {
+              function: 'initials',
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: NAME,
+              }),
+            },
+          },
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              join: 'OR',
+              rules: [
+                personRule(testId('type-rule-a'), NAME),
+                {
+                  id: testId('type-rule-b'),
+                  type: 'function',
+                  options: {
+                    function: FUNCTION,
+                    operator: 'EXACTLY',
+                    value: 'A',
+                  },
+                },
+              ],
+            },
+          },
+        });
+        expect(
+          await screen.findByText(
+            '"name" cannot be encrypted while 2 rules in the Label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+          ),
+        ).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('encrypts it when the type’s rules only ask whether it is answered', async () => {
+        const harness = await tickNameWithType({
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              rules: [answeredRule(testId('type-rule'), NAME)],
             },
           },
         });

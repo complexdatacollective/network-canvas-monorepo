@@ -296,38 +296,3 @@ export const dynamicAttributeMayShow = (
 ): boolean =>
   candidate !== id &&
   !dynamicAttributesShownBy(candidate, definitions, owner).has(id);
-
-/**
- * Every value name that the owner's definitions named in `names` read,
- * through their text, through the definitions their text shows and through
- * the parameters of the owner's functions, each once, with none of the
- * definitions' own names: what a text that shows them needs to be read. A
- * function's name is kept, as is the name of the value it reads. A
- * definition that `definitions` lacks reads nothing, and so does the default
- * Label, whose fixed definitions are not its owner's (see
- * `defaultNodeLabelValueNames`).
- */
-export const valueNamesReadThrough = (
-  names: readonly string[],
-  definitions: Definitions,
-  owner: DynamicAttributeOwner,
-): readonly string[] => {
-  const read = new Set<string>();
-  const visited = new Set<string>();
-  const pending = [...names];
-  while (pending.length > 0) {
-    const name = pending.shift();
-    if (name === undefined || visited.has(name)) continue;
-    visited.add(name);
-    const key = definitionKeyOf(name, owner);
-    if (key === undefined) {
-      read.add(name);
-      const input = functionInputOf(name, owner);
-      if (input !== undefined) pending.push(input);
-      continue;
-    }
-    if (!Object.hasOwn(definitions, key)) continue;
-    pending.push(...dynamicAttributeValueNames(definitions[key]));
-  }
-  return [...read];
-};

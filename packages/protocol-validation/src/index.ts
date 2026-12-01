@@ -346,8 +346,18 @@ export {
   type Label,
   LABEL_DEFINITION_KEY,
   LabelSchema,
-  valueNamesReadThrough,
 } from './schemas/9/dynamic-attributes.ts';
+// What text reads: the one walk of the names it reads, through the
+// conditions, functions, dynamic attributes and node Labels it names.
+export {
+  codebookDynamicAttributeStarts,
+  type TextRead,
+  type TextReadPlace,
+  type TextReadsCodebook,
+  type TextReadsDefinition,
+  type TextReadStart,
+  textReads,
+} from './schemas/9/text-reads.ts';
 // Functions: calculations that Network Canvas provides, each use stored by
 // id beside its owner's conditions.
 export {

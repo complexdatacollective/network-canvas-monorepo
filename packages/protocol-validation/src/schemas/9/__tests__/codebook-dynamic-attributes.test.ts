@@ -13,7 +13,6 @@ import {
   isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
   LabelSchema,
-  valueNamesReadThrough,
 } from '../dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { PERSON, protocolWithDefinitions } from './codebookFixtures.ts';
@@ -195,9 +194,6 @@ describe('the definitions of one codebook entity type', () => {
     expect(
       dynamicAttributeMayShow(LABEL_DEFINITION_KEY, TITLE, definitions, owner),
     ).toBe(true);
-    expect(
-      valueNamesReadThrough([LABEL], definitions, owner).toSorted(),
-    ).toEqual([initials, NICKNAME].toSorted());
   });
 
   it('find a definition that shows itself through the Label and a function', () => {
@@ -213,19 +209,5 @@ describe('the definitions of one codebook entity type', () => {
         LABEL_DEFINITION_KEY,
       ),
     ).toBe(true);
-    // Each name is read once, so a cycle ends.
-    expect(valueNamesReadThrough([LABEL], definitions, owner)).toEqual([
-      initials,
-    ]);
-  });
-
-  it('read nothing of their own through the default Label', () => {
-    expect(
-      valueNamesReadThrough(
-        [LABEL],
-        { [LABEL_DEFINITION_KEY]: 'default' },
-        owner,
-      ),
-    ).toEqual([]);
   });
 });

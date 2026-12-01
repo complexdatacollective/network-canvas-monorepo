@@ -1,17 +1,13 @@
 import {
   type Codebook,
-  codebookDefinitionsOf,
   type Conditions,
-  defaultNodeLabelValueNames,
   dynamicValueNameFor,
   findAttributeCandidates,
-  functionInputName,
   type Functions,
   type Label,
   type LocaleTag,
-  nodeLabelDefinition,
-  parseDynamicValueName,
-  valueNamesReadThrough,
+  type TextRead,
+  textReads,
   type Variable,
 } from '@codaco/protocol-validation';
 import {
@@ -20,7 +16,6 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-import { conditionReads } from './conditions.ts';
 import type { ConnectivityIndex } from './connectivity.ts';
 import {
   type DynamicValueFormatters,
@@ -28,9 +23,9 @@ import {
   labelPartOf,
   type TextSources,
 } from './entityText.ts';
-import { functionReads } from './functions.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import type { AttributeReading } from './sources.ts';
+import { networkReadThrough } from './textReads.ts';
 
 /** What of a node type its Label is read from. */
 type LabelOwner = Readonly<{
@@ -135,59 +130,25 @@ export const evaluateNodeLabel = ({
   };
 };
 
-/**
- * What a node type's Label reads (`nodeLabelDefinition`): the value names
- * that its text reads in any language, directly, through the dynamic
- * attributes it shows and through the parameters of the functions it shows
- * (`valueNamesReadThrough`), and the conditions and functions that those
- * names are read with. The default Label reads only its fixed definitions
- * (`defaultNodeLabelValueNames`).
- */
-const labelReads = (
-  definition: LabelOwner,
-): Readonly<{
-  names: readonly string[];
-  conditions: Conditions;
-  functions: Functions;
-}> => {
-  const label = nodeLabelDefinition(definition);
-  const { conditions, functions } = label;
-  return {
-    names:
-      label.kind === 'default'
-        ? defaultNodeLabelValueNames()
-        : valueNamesReadThrough(
-            [NODE_LABEL],
-            codebookDefinitionsOf(definition),
-            { self: 'node', functions },
-          ),
-    conditions,
-    functions,
-  };
-};
+/** The key under which `labelReads` gives a node type to `textReads`. */
+const LABELLED_TYPE = 'labelled';
 
 /**
- * The ids of the functions that `functionIds` name, with those whose results
- * they take, each once, in order.
+ * Everything that a node type's Label reads (`textReads`): its own text, in
+ * any language, or the default Label's fixed definitions, and everything
+ * that those read in turn, each with the conditions and functions of the
+ * definition that names it.
  */
-const withInputFunctions = (
-  functionIds: readonly string[],
-  functions: Functions,
-): string[] => {
-  const found: string[] = [];
-  const pending = [...functionIds];
-  while (pending.length > 0) {
-    const id = pending.shift();
-    if (id === undefined || found.includes(id)) continue;
-    found.push(id);
-    const use = readOwnProperty(functions, id);
-    const input = use === undefined ? undefined : functionInputName(use);
-    const parsed =
-      input === undefined ? undefined : parseDynamicValueName(input);
-    if (parsed?.kind === 'function') pending.push(parsed.id);
-  }
-  return found;
-};
+const labelReads = (definition: LabelOwner): readonly TextRead[] =>
+  textReads(
+    [
+      {
+        name: NODE_LABEL,
+        place: { kind: 'codebook', entity: 'node', type: LABELLED_TYPE },
+      },
+    ],
+    { node: { [LABELLED_TYPE]: definition } },
+  );
 
 /** What reading a node type's Label takes besides a node's own answers. */
 export type LabelPlan = Readonly<{
@@ -217,48 +178,34 @@ const plans = new WeakMap<object, LabelPlan>();
 /**
  * What reading `definition`'s Label takes (`LabelPlan`), worked out once
  * for a node type and kept. A type without a Label reads as the default
- * Label does.
+ * Label does. Its conditions and functions are those of the Label
+ * (`nodeLabelDefinition`): the node type's own, or the default Label's.
  */
 export const labelPlan = (definition: LabelOwner): LabelPlan => {
   const known = plans.get(definition);
   if (known !== undefined) return known;
 
-  const { names, conditions, functions } = labelReads(definition);
+  const reads = labelReads(definition);
   const conditionIds: string[] = [];
-  const shownFunctionIds: string[] = [];
-  for (const name of names) {
-    const parsed = parseDynamicValueName(name);
-    if (parsed?.kind === 'condition') conditionIds.push(parsed.conditionId);
-    if (parsed?.kind === 'function') shownFunctionIds.push(parsed.id);
-  }
-  let readsEdges = false;
-  const ruleFunctionIds: string[] = [];
-  for (const conditionId of conditionIds) {
-    const condition = readOwnProperty(conditions, conditionId);
-    if (condition === undefined) continue;
-    if (conditionReads(condition, functions).edges) readsEdges = true;
-    for (const rule of condition.rules) {
-      if (rule.type === 'function') ruleFunctionIds.push(rule.options.function);
+  const functionIds: string[] = [];
+  for (const { parsed, conditions, functions } of reads) {
+    if (
+      parsed.kind === 'condition' &&
+      Object.hasOwn(conditions, parsed.conditionId)
+    ) {
+      conditionIds.push(parsed.conditionId);
+    }
+    if (parsed.kind === 'function' && Object.hasOwn(functions, parsed.id)) {
+      functionIds.push(parsed.id);
     }
   }
-  const functionIds = withInputFunctions(
-    [...shownFunctionIds, ...ruleFunctionIds],
-    functions,
-  );
-  let readsNodeOrder = false;
-  let readsCounts = false;
-  for (const id of functionIds) {
-    const reads = functionReads(id, functions);
-    readsNodeOrder ||= reads.nodeOrder;
-    readsCounts ||= reads.counts;
-  }
-
+  const { edges, nodeOrder, counts } = networkReadThrough(reads);
   const plan: LabelPlan = {
     conditions: conditionIds,
     functions: functionIds,
-    readsEdges,
-    readsNodeOrder,
-    readsCounts,
+    readsEdges: edges,
+    readsNodeOrder: nodeOrder,
+    readsCounts: counts,
   };
   plans.set(definition, plan);
   return plan;
@@ -277,17 +224,15 @@ export const attributesLabelMayShow = (
   definition: LabelOwner,
   variables: Readonly<Record<string, Variable>>,
 ): readonly string[] => {
-  const { names, functions } = labelReads(definition);
   const shown = new Set<string>();
-  for (const name of names) {
-    const parsed = parseDynamicValueName(name);
-    if (parsed?.kind === 'attribute' && parsed.role === 'node') {
+  for (const { parsed, functions } of labelReads(definition)) {
+    if (parsed.kind === 'attribute' && parsed.role === 'node') {
       if (Object.hasOwn(variables, parsed.variableId)) {
         shown.add(parsed.variableId);
       }
       continue;
     }
-    if (parsed?.kind !== 'function') continue;
+    if (parsed.kind !== 'function') continue;
     const use = readOwnProperty(functions, parsed.id);
     if (use?.function !== 'findAttribute' || use.about !== 'node') continue;
     for (const id of findAttributeCandidates(use.search, variables)) {

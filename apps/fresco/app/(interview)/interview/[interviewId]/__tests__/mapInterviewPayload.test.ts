@@ -903,9 +903,147 @@ describe('mapInterviewForViewer', () => {
     });
   });
 
-  // The completed state's network is empty, so its logic can only be judged
+  it('keeps as many nodes as the finished screen counts, directly or through a dynamic attribute, with none of their answers', () => {
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd1';
+    const EGO_COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd2';
+    const PLACES = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd3';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd4';
+    const PLACE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd5';
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          finishStageShowing(
+            `You named {${functionName(COUNT)}} people. ${egoDynamic(PLACES)}`,
+            {
+              functions: {
+                [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+              },
+            },
+          ),
+        ],
+        codebook: {
+          node: {
+            [PERSON]: {
+              name: 'person',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+            [PLACE]: {
+              name: 'place',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+          },
+          edge: {},
+          ego: {
+            functions: {
+              [EGO_COUNT]: { function: 'numberOfNodes', nodeType: PLACE },
+            },
+            dynamicAttributes: {
+              [PLACES]: {
+                name: 'places',
+                text: { en: `{${functionName(EGO_COUNT)}} places` },
+              },
+            },
+          },
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          {
+            _uid: 'person-1',
+            type: PERSON,
+            attributes: { name: 'NODE_ANSWER' },
+          },
+          { _uid: 'person-2', type: PERSON, attributes: {} },
+          {
+            _uid: 'place-1',
+            type: PLACE,
+            attributes: { name: 'PLACE_ANSWER' },
+          },
+          { _uid: 'other-1', type: 'other', attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    // Two people, counted by the stage's own function; one place, counted by
+    // the participant's dynamic attribute; no node of a type nothing counts.
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PERSON, PLACE]);
+    for (const node of nodes) {
+      expect(node.attributes).toEqual({});
+      expect(['person-1', 'person-2', 'place-1']).not.toContain(node._uid);
+    }
+  });
+
+  it('reads each finish stage’s text with its own functions where the finish stage is not known', () => {
+    // Ids of functions are unique only within their owner, so two finish
+    // stages may give one id to functions that count different types.
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce1';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce2';
+    const PLACE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce3';
+    const counting = (id: string, nodeType: string) => ({
+      ...finishStageShowing(`You named {${functionName(COUNT)}}.`, {
+        functions: { [COUNT]: { function: 'numberOfNodes', nodeType } },
+      }),
+      id,
+    });
+    const nodeType = (name: string) => ({
+      name,
+      label: 'default',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    });
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      // Finished before finish stages were recorded.
+      finishStageId: null,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          counting('7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce4', PERSON),
+          counting('7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce5', PLACE),
+        ],
+        codebook: {
+          node: { [PERSON]: nodeType('person'), [PLACE]: nodeType('place') },
+          edge: {},
+          ego: {},
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          { _uid: 'person-1', type: PERSON, attributes: {} },
+          { _uid: 'place-1', type: PLACE, attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PLACE]);
+  });
+
+  // The completed state's network has only the participant's attributes and
+  // the nodes the finished screen counts, so its logic can only be judged
   // as the participant saw it while every condition of a finished screen
-  // reads the participant's attributes alone, which are kept above. A rule
+  // reads only those, which are kept above. A rule
   // about the network (a node's edges, say) must be about a node or edge on
   // screen, and a finish stage shows none: validation refuses it. Should
   // that change, the server must judge such conditions on the stored network.

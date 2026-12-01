@@ -6,16 +6,18 @@ import {
 } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
-  type Conditions,
-  dynamicAttributeValueNames,
-  dynamicValueNameFor,
   dynamicValueNamesIn,
-  type Functions,
-  functionInputName,
   getLocaleMetadata,
-  parseDynamicValueName,
+  type TextReadStart,
+  textReads,
 } from '@codaco/protocol-validation';
-import type { NcNetwork } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNetwork,
+  type NcNode,
+  readOwnProperty,
+} from '@codaco/shared-consts';
 import { parseStoredInterviewSession } from '~/lib/db/storedInterviewSession';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import type { GetInterviewByIdQuery } from '~/queries/interviews';
@@ -64,8 +66,9 @@ export type InterviewView = 'active' | 'editable-finished' | 'completed';
  * - An unfinished interview opens as it is, to anyone with its link.
  * - A finished interview opens on its completed state, from a payload with
  *   none of the interview's answers but the ego attributes its finished
- *   screen shows (`finishTextEgoAttributes`): no other network and no stage
- *   metadata. Nor
+ *   screen shows, and, for each node type whose nodes it counts, that many
+ *   nodes with no answers and ids of their own (`finishedScreenNetwork`): no
+ *   other network and no stage metadata. Nor
  *   does it carry the protocol's resources, whose entries can hold API keys
  *   and whose URLs open the files: the completed state shows only the finish
  *   stage's text. Only the protocol's design, where the interview ended, and
@@ -91,8 +94,7 @@ export function mapInterviewForViewer(
     return { ...mapped, view: 'editable-finished' };
   }
   const { stageMetadata: _stageMetadata, ...session } = mapped.payload.session;
-  const network = createInitialNetwork();
-  network.ego.attributes = finishTextEgoAttributes(mapped.payload);
+  const network = finishedScreenNetwork(mapped.payload);
   return {
     ...mapped,
     payload: {
@@ -105,122 +107,86 @@ export function mapInterviewForViewer(
 }
 
 /**
- * The ego attributes the finished screen of the finish stage the interview
- * ended on shows in its text, or chooses what it shows by, and no others:
- * each value the text shows, each that its logic (logic blocks and inline
- * logic) reads, directly or through the rules of a condition, each that a
- * function it shows or compares takes, and each that a dynamic attribute of
- * the participant (`codebook.ego`) that it shows reads: each value its text
- * shows in any language, each that its inline logic reads, and each read
- * through the participant's own conditions and functions. The completed
- * state shows that text whenever the interview is opened, and without them
- * a value the participant read when they finished would read as missing,
- * and logic would show another version. These are answers the protocol
- * chose to use on that screen; every other answer stays on the server,
- * including one only the closing screen before the Finish button uses,
- * which the completed state never renders. A finish stage recorded before
- * finish stages were tracked is not known, so every finish stage's finished
- * screen counts.
+ * The network of a finished interview's completed state: what the finished
+ * screen of the finish stage the interview ended on reads, and nothing else.
+ * That is every ego attribute that its text shows, or chooses what it shows
+ * by, in any language: directly, through the rules of a condition, through
+ * the functions that it shows or compares, and through the dynamic
+ * attributes of the participant (`codebook.ego`) that it shows, with
+ * everything they read in turn (`textReads`, the walk that every reader of
+ * text follows). For each node type whose nodes it counts (Number of
+ * nodes), it has as many nodes of that type as the interview has, each with
+ * an id of its own and no answers. The completed state shows that text
+ * whenever the interview is opened, and without them a value the
+ * participant read when they finished would read as missing, a count would
+ * read 0, and logic would show another version. These are answers the
+ * protocol chose to use on that screen; every other answer stays on the
+ * server, including one only the closing screen before the Finish button
+ * uses, which the completed state never renders. A finish stage recorded
+ * before finish stages were tracked is not known, so every finish stage's
+ * finished screen counts.
  *
- * The completed state's network is otherwise empty, and that is enough for
- * its logic to choose as it did when the participant finished: a condition
- * of a finish stage can read only the participant's attributes. A rule about
- * the network is about a node or an edge on screen, and validation refuses
- * one on a finish stage, which shows neither.
+ * Nothing else of the network is needed for its logic to choose as it did
+ * when the participant finished: a condition of a finish stage can read
+ * only the participant's attributes and functions. A rule about a node's
+ * edges is about a node or an edge on screen, and validation refuses one on
+ * a finish stage, which shows neither; nor can a finish stage read Node
+ * number, which is about a node on screen.
  */
-function finishTextEgoAttributes(
-  payload: InterviewPayload,
-): NcNetwork['ego']['attributes'] {
+function finishedScreenNetwork(payload: InterviewPayload): NcNetwork {
   const { finishStageId, network } = payload.session;
-  const participant = payload.protocol.codebook.ego;
-  const kept: NcNetwork['ego']['attributes'] = {};
-  const keep = (variableId: string) => {
-    // Attribute ids come from the protocol and may name a member every
-    // object inherits, so only an own value counts.
-    const value = Object.hasOwn(network.ego.attributes, variableId)
-      ? network.ego.attributes[variableId]
-      : undefined;
-    if (value !== undefined) kept[variableId] = value;
-  };
+  const { codebook } = payload.protocol;
+  const starts: TextReadStart[] = [];
   for (const stage of payload.protocol.stages) {
     if (stage.type !== 'FinishSession') continue;
     if (finishStageId !== null && stage.id !== finishStageId) continue;
-    // A name is read where it is written: the stage's text names the stage's
-    // conditions and functions, and a dynamic attribute of the participant
-    // names the participant's.
-    const owners: Readonly<
-      Record<'stage' | 'participant', ConditionsAndFunctions>
-    > = {
-      stage: { conditions: stage.conditions, functions: stage.functions },
-      participant: {
-        conditions: participant?.conditions,
-        functions: participant?.functions,
-      },
-    };
+    const place = {
+      kind: 'stage',
+      conditions: stage.conditions,
+      functions: stage.functions,
+    } as const;
     // Every language's version, since the browser picks the language.
-    const pending: { name: string; owner: 'stage' | 'participant' }[] =
-      Object.values(stage.finishedContent).flatMap((message) =>
-        dynamicValueNamesIn(message).map((name) => ({
-          name,
-          owner: 'stage' as const,
-        })),
-      );
-    const read = new Set<string>();
-    while (pending.length > 0) {
-      const next = pending.pop();
-      if (next === undefined) continue;
-      const { name, owner } = next;
-      if (read.has(`${owner} ${name}`)) continue;
-      read.add(`${owner} ${name}`);
-      const { conditions, functions } = owners[owner];
-      const parsed = parseDynamicValueName(name);
-      if (parsed?.kind === 'attribute' && parsed.role === 'ego') {
-        keep(parsed.variableId);
-      } else if (parsed?.kind === 'condition') {
-        const condition = ownEntry(conditions, parsed.conditionId);
-        for (const rule of condition?.rules ?? []) {
-          if (rule.type === 'ego' && 'attribute' in rule.options) {
-            keep(rule.options.attribute);
-          } else if (rule.type === 'function') {
-            pending.push({
-              name: dynamicValueNameFor({
-                kind: 'function',
-                id: rule.options.function,
-              }),
-              owner,
-            });
-          }
-        }
-      } else if (parsed?.kind === 'function') {
-        const use = ownEntry(functions, parsed.id);
-        const input = use === undefined ? undefined : functionInputName(use);
-        if (input !== undefined) pending.push({ name: input, owner });
-      } else if (parsed?.kind === 'dynamicAttribute' && parsed.role === 'ego') {
-        // What its text shows and its inline logic reads, in every
-        // language, other dynamic attributes included, which are read in
-        // turn.
-        const definition = ownEntry(participant?.dynamicAttributes, parsed.id);
-        for (const shown of dynamicAttributeValueNames(definition)) {
-          pending.push({ name: shown, owner: 'participant' });
-        }
+    for (const message of Object.values(stage.finishedContent)) {
+      for (const name of dynamicValueNamesIn(message)) {
+        starts.push({ name, place });
       }
     }
   }
-  return kept;
+
+  const egoVariables = new Set<string>();
+  const countedTypes = new Set<string>();
+  for (const { parsed, conditions, functions } of textReads(starts, codebook)) {
+    if (parsed.kind === 'attribute' && parsed.role === 'ego') {
+      egoVariables.add(parsed.variableId);
+    } else if (parsed.kind === 'condition') {
+      const condition = readOwnProperty(conditions, parsed.conditionId);
+      for (const rule of condition?.rules ?? []) {
+        if (rule.type === 'ego' && 'attribute' in rule.options) {
+          egoVariables.add(rule.options.attribute);
+        }
+      }
+    } else if (parsed.kind === 'function') {
+      const use = readOwnProperty(functions, parsed.id);
+      if (use?.function === 'numberOfNodes') countedTypes.add(use.nodeType);
+    }
+  }
+
+  const completed = createInitialNetwork();
+  for (const variableId of egoVariables) {
+    // Attribute ids come from the protocol and may name a member every
+    // object inherits, so only an own value counts.
+    const value = readOwnProperty(network.ego.attributes, variableId);
+    if (value !== undefined) completed.ego.attributes[variableId] = value;
+  }
+  completed.nodes = network.nodes
+    .filter((node) => countedTypes.has(node.type))
+    .map((node): NcNode => ({
+      [entityPrimaryKeyProperty]: crypto.randomUUID(),
+      type: node.type,
+      [entityAttributesProperty]: {},
+    }));
+  return completed;
 }
-
-/** The conditions and uses of functions that one owner's text names. */
-type ConditionsAndFunctions = Readonly<{
-  conditions: Conditions | undefined;
-  functions: Functions | undefined;
-}>;
-
-/** The entry `key` of `record`, read as an own property: ids come from text. */
-const ownEntry = <Value>(
-  record: Readonly<Record<string, Value>> | undefined,
-  key: string,
-): Value | undefined =>
-  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 
 export function mapInterviewPayload(
   source: NonNullable<GetInterviewByIdQuery>,

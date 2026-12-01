@@ -1,14 +1,20 @@
-import type {
-  DynamicValueRole,
-  IntrinsicDynamicValue,
-  Stage,
-  Variable,
+import {
+  codebookDynamicAttributeStarts,
+  type DynamicValueRole,
+  dynamicValueNameFor,
+  type IntrinsicDynamicValue,
+  type Stage,
+  type TextReadsCodebook,
+  type TextReadStart,
+  textReads,
+  type Variable,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ConnectivityIndex } from './connectivity.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import type { LogicSources } from './sources.ts';
+import { networkReadThrough } from './textReads.ts';
 
 type Variables = Readonly<Record<string, Variable>>;
 
@@ -46,7 +52,9 @@ export type StageLogicSources = LogicSources &
  * values, the participant's attributes), and everything else follows from
  * the stage: its conditions and functions, and the codebook variables of its
  * subject. A host that leaves the network out reads Node number and Number of
- * nodes as missing, so it may do that only for a stage that reads neither.
+ * nodes as missing, so it may do that only for a stage that reads neither,
+ * and one that leaves out how the network is connected may do that only for
+ * a stage that asks about no edges (`stageNetworkReads`).
  *
  * The node roles (a form's node, the nodes a census asks about) are nodes of
  * the stage's subject type; an edge's ends are nodes of any type, whose
@@ -166,4 +174,41 @@ export const withLogicEntities = <S extends LogicSources>(
         : readOwnProperty(codebook.node, type)?.variables;
     },
   };
+};
+
+/**
+ * What the text and logic on `stage` can read of the network besides its
+ * entities' answers (`textReads`): whether a condition asks about edges
+ * (`edges`), and whether a function reads the order or number of the nodes
+ * (`nodes`). Its logic may read any of its conditions and functions, and its
+ * text may show any dynamic attribute of any entity type that is on screen,
+ * so the walk starts from all of them. It follows them through the dynamic
+ * attributes and node Labels that they show, the default Label's Node
+ * number included. The label of each node on screen is given where the
+ * stage's own text shows it, so that is not followed.
+ */
+export const stageNetworkReads = (
+  stage: Stage,
+  codebook: TextReadsCodebook | undefined,
+): Readonly<{ edges: boolean; nodes: boolean }> => {
+  const place = {
+    kind: 'stage',
+    conditions: stage.conditions,
+    functions: stage.functions,
+  } as const;
+  const starts: TextReadStart[] = [
+    ...Object.keys(stage.conditions ?? {}).map((conditionId) => ({
+      name: dynamicValueNameFor({ kind: 'condition', conditionId }),
+      place,
+    })),
+    ...Object.keys(stage.functions ?? {}).map((id) => ({
+      name: dynamicValueNameFor({ kind: 'function', id }),
+      place,
+    })),
+    ...codebookDynamicAttributeStarts(codebook),
+  ];
+  const { edges, nodeOrder, counts } = networkReadThrough(
+    textReads(starts, codebook),
+  );
+  return { edges, nodes: nodeOrder || counts };
 };
