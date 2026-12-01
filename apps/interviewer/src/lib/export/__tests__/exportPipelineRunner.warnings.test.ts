@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { runPipelineWithData } from '../exportPipelineRunner';
 
@@ -24,14 +25,14 @@ const exportOptions: ExportOptions = {
 
 const codebook: Codebook = {
   node: {
-    person: {
+    person: nodeTypeFixture({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: {
         nickname: { name: 'Nickname', type: 'text' },
       },
-    },
+    }),
   },
 };
 

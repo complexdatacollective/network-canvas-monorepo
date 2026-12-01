@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
-import { NOMINATION_ORDER_SORT_KEY } from '../filters/sort.ts';
 
 type Path = (string | number)[];
 
@@ -64,8 +63,18 @@ const columnMappingIssues = (
   return problems;
 };
 
+/**
+ * A stage's column mapping. It is required on a Name Generator Roster stage
+ * and on a panel whose nodes come from a data file, because a stage that shows
+ * nodes from a data file stores none of the file's columns without one.
+ */
 export const ColumnMappingSchema = z
-  .array(ColumnMappingEntrySchema)
+  .array(ColumnMappingEntrySchema, {
+    error: (issue) =>
+      issue.input === undefined
+        ? 'This stage shows nodes from a data file, so it needs a column mapping, which says which attribute each column of the file is stored in.'
+        : undefined,
+  })
   .superRefine((mapping, ctx) => {
     for (const problem of columnMappingIssues(mapping)) {
       ctx.addIssue({ code: 'custom' as const, ...problem });
@@ -221,9 +230,14 @@ const rosterSettingVariables = (
 /**
  * What is wrong with the column mappings of a protocol, as far as it needs the
  * codebook to tell: a column mapped to an encrypted attribute, and, on a roster
- * stage that maps its columns, a card, sort or search setting that names an
- * attribute that no column is mapped to. Such an attribute is never stored on
- * the roster's nodes, so the setting would have nothing to show.
+ * stage, a card, sort or search setting that names an attribute that no
+ * column is mapped to. Such an attribute is never stored on the roster's
+ * nodes, so the setting would have nothing to show.
+ *
+ * A roster without a mapping is refused by its schema, so its settings are
+ * not checked here as well. A setting that names an attribute that does not
+ * exist is not reported here either: each setting is an existence-checked
+ * reference, so reference validation reports it.
  *
  * Reads the protocol defensively, so a document that fails its schema still
  * gets the problems this can find.
@@ -252,11 +266,10 @@ export const findColumnMappingProblems = (
         for (const { setting, variable, path } of rosterSettingVariables(
           stage,
         )) {
-          // Only the sort order may name the nomination order, which is not
-          // an attribute.
+          // A value that is not an attribute (one that does not exist, or the
+          // nomination order) is left to reference validation.
           if (
-            (setting === 'sortOrder' &&
-              variable === NOMINATION_ORDER_SORT_KEY) ||
+            ownRecord(variables, variable) === undefined ||
             mapped.has(variable)
           ) {
             continue;

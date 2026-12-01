@@ -6,11 +6,13 @@ import { localized } from '../test-utils.ts';
 import { validateEntityAttributeReferences } from '../validateEntityAttributeReferences.ts';
 
 /**
- * #1392: prompt sort keys and NameGeneratorRoster data-source columns hold
- * codebook variable ids, but are not GUARANTEED to. They are collected (so
- * "where is this variable used?" is complete and the Codebook's delete gate
- * agrees with it) and never existence-checked (so a protocol that has always
- * opened cannot newly fail to). See `AttributeExistence`.
+ * #1392: prompt sort keys hold codebook variable ids, but are not GUARANTEED
+ * to. They are collected (so "where is this variable used?" is complete and
+ * the Codebook's delete gate agrees with it) and never existence-checked (so
+ * a protocol that has always opened cannot newly fail to). See
+ * `AttributeExistence`. A NameGeneratorRoster's card, sort and search
+ * settings name attributes that its data file's columns are mapped to, and
+ * are checked like any other reference.
  */
 
 const NAME = 'name-variable-id';
@@ -70,10 +72,14 @@ const rosterStage = (matchProperty: string) =>
       id: 's1',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      unnamedLabel: localized('Unnamed {count}'),
       label: localized('Roster'),
       subject,
       dataSource: 'roster_data',
+      columnMapping: [
+        { column: 'name', variable: NAME },
+        { column: 'age', variable: AGE },
+        { column: 'abbreviated_name', variable: ROSTER_ONLY },
+      ],
       cardOptions: {
         additionalProperties: [{ label: localized('Age'), variable: AGE }],
       },
@@ -142,45 +148,32 @@ describe('prompt sort keys', () => {
   });
 });
 
-describe('NameGeneratorRoster data-source columns', () => {
-  it('collects card, sort and search columns as references', () => {
+describe('NameGeneratorRoster card, sort and search settings', () => {
+  it('collects card, sort and search attributes as checked references', () => {
     const hits = collectEntityAttributeReferences(rosterStage(ROSTER_ONLY));
     const byPath = new Map(hits.map((hit) => [hit.path.join('.'), hit]));
 
-    expect(
-      byPath.get('stages.0.cardOptions.additionalProperties.0.variable')
-        ?.variableId,
-    ).toBe(AGE);
-    expect(
-      byPath.get('stages.0.sortOptions.sortableProperties.0.variable')
-        ?.variableId,
-    ).toBe(NAME);
-    expect(
-      byPath.get('stages.0.searchOptions.matchProperties.0')?.variableId,
-    ).toBe(ROSTER_ONLY);
-    expect(
-      byPath.get('stages.0.sortOptions.sortOrder.0.property')?.variableId,
-    ).toBe(NAME);
+    const settings = [
+      ['stages.0.cardOptions.additionalProperties.0.variable', AGE],
+      ['stages.0.sortOptions.sortableProperties.0.variable', NAME],
+      ['stages.0.searchOptions.matchProperties.0', ROSTER_ONLY],
+      ['stages.0.sortOptions.sortOrder.0.property', NAME],
+    ] as const;
+    for (const [path, variableId] of settings) {
+      expect(byPath.get(path)).toMatchObject({
+        variableId,
+        subject: { entity: 'node', type: 'person' },
+        existence: undefined,
+      });
+    }
   });
 
-  it('collects a column that names no codebook variable but does not report it', () => {
-    // The shipped development protocol contains exactly this: a roster stage
-    // whose `matchProperties` includes the literal column name
-    // "variableNotInRegistry". Existence-checking these would make it fail to
-    // open, in Architect and in every interview host.
+  it('reports a setting that names an attribute that does not exist', () => {
     const protocol = rosterStage('variableNotInRegistry');
 
-    // As above: the collection half is what fails on pre-#1392 source, where
-    // the column was untagged and produced no hit for the empty issue list to
-    // be about.
-    expect(collectEntityAttributeReferences(protocol)).toContainEqual(
-      expect.objectContaining({
-        path: ['stages', 0, 'searchOptions', 'matchProperties', 0],
-        variableId: 'variableNotInRegistry',
-        existence: 'unchecked',
-      }),
-    );
-    expect(validateEntityAttributeReferences(protocol)).toEqual([]);
+    expect(
+      validateEntityAttributeReferences(protocol).map(({ path }) => path),
+    ).toEqual([['stages', 0, 'searchOptions', 'matchProperties', 0]]);
   });
 });
 

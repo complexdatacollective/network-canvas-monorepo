@@ -32,12 +32,14 @@ type Variables = NonNullable<
 
 const personCodebook = (variables: Variables): Codebook => ({
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables,
-    }),
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables,
+      },
+    ),
   },
 });
 
@@ -403,7 +405,9 @@ describe('a file with no nodes', () => {
   it('lists the columns of every node type, renamed as each type would be', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -412,7 +416,9 @@ describe('a file with no nodes', () => {
             [testVariableId('name')]: { name: 'name', type: 'text' },
           },
         }),
-        [testTypeId('place')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('place')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'square' },

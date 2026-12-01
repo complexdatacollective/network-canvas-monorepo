@@ -33,17 +33,12 @@ import {
 /** Where a stage's conditions live in the stage document. */
 const CONDITIONS_PATH = 'conditions';
 
-/** Where a stage's dynamic attributes live in the stage document. */
-const DYNAMIC_ATTRIBUTES_PATH = 'dynamicAttributes';
-
 /**
- * The dynamic attributes declared on the stage, which any of its text can
- * show, and how to write them.
+ * Where a stage's uses of functions live in the stage document: what its
+ * text shows as `function_<id>`, and what the rules of its conditions
+ * compare.
  */
-export type DynamicValueDynamicAttributes = Readonly<{
-  values: Readonly<Record<string, unknown>>;
-  set: (dynamicAttributes: Readonly<Record<string, unknown>>) => void;
-}>;
+const FUNCTIONS_PATH = 'functions';
 
 /**
  * The conditions text chooses its wording by, where the text can declare
@@ -121,12 +116,13 @@ export function useConditionsRegistration() {
 }
 
 /**
- * Registers the stage's dynamic attributes with the stage form, so one that
- * a text field declares is among what a save writes. Mounted once per stage
+ * Registers the stage's uses of functions with the stage form, so the stage
+ * keeps them through every save: the text that shows them and the
+ * conditions that compare them name them by id. Mounted once per stage
  * editor, beside `useConditionsRegistration`.
  */
-export function useDynamicAttributesRegistration() {
-  return useStageValueRegistration(DYNAMIC_ATTRIBUTES_PATH);
+export function useFunctionsRegistration() {
+  return useStageValueRegistration(FUNCTIONS_PATH);
 }
 
 function useStageValueRegistration(name: string) {
@@ -143,8 +139,6 @@ export type DynamicValueSiteState = Readonly<{
   context: DynamicValueSiteContext;
   /** The stage's conditions, which any of its text can test. */
   conditions: DynamicValueConditions;
-  /** The stage's dynamic attributes, which any of its text can show. */
-  dynamicAttributes: DynamicValueDynamicAttributes;
   /**
    * Whether the whole protocol has been read. Until it has, the codebook may
    * lack attributes that the text shows, and they would read as attributes
@@ -179,7 +173,7 @@ export function useDynamicValueSite(
   // A bin stage's prompt shows the node it is placing only in select mode.
   const behaviours = useStageValue('behaviours');
   const rawConditions = useStageValue(CONDITIONS_PATH);
-  const rawDynamicAttributes = useStageValue(DYNAMIC_ATTRIBUTES_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
   const listRoot =
     site === 'formField' && row !== null ? row.listPath[0] : undefined;
   const listRootValue = useStageValue(listRoot);
@@ -193,7 +187,7 @@ export function useDynamicValueSite(
       subject,
       behaviours,
       conditions: rawConditions,
-      dynamicAttributes: rawDynamicAttributes,
+      functions: rawFunctions,
     };
     let sitePath: (string | number)[] = [];
     if (site === 'formField' && row !== null && listRoot !== undefined) {
@@ -252,26 +246,7 @@ export function useDynamicValueSite(
     [rawConditions, setConditions, codebook, ownForm, subject],
   );
 
-  const setDynamicAttributes = useCallback(
-    (next: Readonly<Record<string, unknown>>) => {
-      storeApi
-        .getState()
-        .setFieldValue(
-          DYNAMIC_ATTRIBUTES_PATH,
-          Object.keys(next).length === 0 ? undefined : next,
-        );
-    },
-    [storeApi],
-  );
-  const dynamicAttributes = useMemo(
-    (): DynamicValueDynamicAttributes => ({
-      values: isRecord(rawDynamicAttributes) ? rawDynamicAttributes : {},
-      set: setDynamicAttributes,
-    }),
-    [rawDynamicAttributes, setDynamicAttributes],
-  );
-
-  return { context, conditions, dynamicAttributes, codebookRead };
+  return { context, conditions, codebookRead };
 }
 
 /**
@@ -284,14 +259,13 @@ export function useDynamicValueSite(
 export function useStageDynamicValues(): Readonly<{
   context: DynamicValueSiteContext;
   conditions: Omit<DynamicValueConditions, 'set'>;
-  dynamicAttributes: Omit<DynamicValueDynamicAttributes, 'set'>;
 }> {
   const { identity } = useStageEditorForm();
   const { codebook } = useProtocolContext();
   const subject = useStageValue('subject');
   const behaviours = useStageValue('behaviours');
   const rawConditions = useStageValue(CONDITIONS_PATH);
-  const rawDynamicAttributes = useStageValue(DYNAMIC_ATTRIBUTES_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
   return useMemo(
     () => ({
       context: stageDynamicValueContext({
@@ -301,7 +275,7 @@ export function useStageDynamicValues(): Readonly<{
           subject,
           behaviours,
           conditions: rawConditions,
-          dynamicAttributes: rawDynamicAttributes,
+          functions: rawFunctions,
         },
       }),
       conditions: {
@@ -310,34 +284,24 @@ export function useStageDynamicValues(): Readonly<{
         subject: subjectOf(subject),
         allowEgoRules: true,
       },
-      dynamicAttributes: {
-        values: isRecord(rawDynamicAttributes) ? rawDynamicAttributes : {},
-      },
     }),
-    [
-      identity.type,
-      subject,
-      behaviours,
-      codebook,
-      rawConditions,
-      rawDynamicAttributes,
-    ],
+    [identity.type, subject, behaviours, codebook, rawConditions, rawFunctions],
   );
 }
 
 /**
  * Called by a row dialog with whether it is open. The rules that logic tests,
- * and the dynamic attributes, are kept on the stage, and editing them in the
- * dialog changes them there at once. A dialog that closes without saving puts
- * the stage's conditions and dynamic attributes back exactly as they were
- * when it opened: what it edited goes back to what it was, and what it
- * declared goes. The dialog calls the function this answers with when it
- * saves.
+ * and the uses of functions that text shows, are kept on the stage, and
+ * editing them in the dialog changes them there at once. A dialog that
+ * closes without saving puts the stage's conditions and functions back
+ * exactly as they were when it opened: what it edited goes back to what it
+ * was, and what it declared goes. The dialog calls the function this answers
+ * with when it saves.
  *
  * A condition left unnamed by a saved row (an "If" removed from it) stays
  * with the stage until the stage is saved (`withoutUnusedTextDefinitions`).
  */
-const RELEASED_PATHS = [CONDITIONS_PATH, DYNAMIC_ATTRIBUTES_PATH] as const;
+const RELEASED_PATHS = [CONDITIONS_PATH, FUNCTIONS_PATH] as const;
 
 export function useReleaseRowConditions(open: boolean): () => void {
   const stageForm = useContext(StageEditorFormContext);

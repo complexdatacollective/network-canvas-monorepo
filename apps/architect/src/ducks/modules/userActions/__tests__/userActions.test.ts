@@ -183,6 +183,13 @@ const makeProtocol = (): CurrentProtocol => ({
 // A schema 8 protocol with a roster stage whose data file is `people.csv`,
 // and whose search names its `name` column.
 const ROSTER_CSV = 'name,age\nAda,36\nGrace,45\n';
+// The columns of `ROSTER_CSV`, as `collectDataFileColumns` reads them.
+const ROSTER_COLUMNS = {
+  roster: [
+    { heading: 'name', inferredType: { type: 'text' } },
+    { heading: 'age', inferredType: { type: 'number' } },
+  ],
+};
 const schema8Roster = () => ({
   schemaVersion: 8,
   name: 'Older study',
@@ -219,9 +226,11 @@ const schema8Roster = () => ({
 
 /**
  * The roster stage's column mapping in a migrated protocol, as each column
- * and the name of the attribute it is stored in.
+ * and the name and type of the attribute it is stored in.
  */
-const mappedColumns = (migrated: unknown): [string, string | undefined][] => {
+const mappedColumns = (
+  migrated: unknown,
+): [string, string | undefined, string | undefined][] => {
   const protocol = migrated as CurrentProtocol;
   const stage = protocol.stages.find(
     (candidate) => candidate.type === 'NameGeneratorRoster',
@@ -231,6 +240,7 @@ const mappedColumns = (migrated: unknown): [string, string | undefined][] => {
   return (stage.columnMapping ?? []).map(({ column, variable }) => [
     column,
     variables?.[variable]?.name,
+    variables?.[variable]?.type,
   ]);
 };
 
@@ -648,12 +658,13 @@ describe('userActions', () => {
         APP_SCHEMA_VERSION,
         {
           name: 'Older study',
-          dataFileColumns: { roster: ['name', 'age'] },
+          dataFileColumns: ROSTER_COLUMNS,
         },
       );
       expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
-        ['name', 'name'],
-        ['age', 'age'],
+        ['name', 'name', 'text'],
+        // The new attribute for `age` is a number, as every value is.
+        ['age', 'age', 'number'],
       ]);
     });
 
@@ -666,7 +677,7 @@ describe('userActions', () => {
         { name: 'Older study', dataFileColumns: {} },
       );
       expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
-        ['name', 'name'],
+        ['name', 'name', 'text'],
       ]);
     });
   });
@@ -1250,11 +1261,12 @@ describe('userActions', () => {
 
       expect(migrateProtocol).toHaveBeenCalledWith(roster, APP_SCHEMA_VERSION, {
         name: 'Older study',
-        dataFileColumns: { roster: ['name', 'age'] },
+        dataFileColumns: ROSTER_COLUMNS,
       });
       expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
-        ['name', 'name'],
-        ['age', 'age'],
+        ['name', 'name', 'text'],
+        // The new attribute for `age` is a number, as every value is.
+        ['age', 'age', 'number'],
       ]);
     });
 

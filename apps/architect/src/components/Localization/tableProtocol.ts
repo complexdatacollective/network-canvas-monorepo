@@ -23,7 +23,7 @@ import {
   type TextPath,
 } from './cellNames';
 import { findRow, withCellText } from './rowText';
-import { definitionDraftsIn, isWordingOfDrafted } from './tableDefinitions';
+import { definitionDraftsIn } from './tableDefinitions';
 
 type Values = Readonly<Record<string, FieldValue>>;
 
@@ -70,9 +70,8 @@ type TextUpdate = Readonly<{ path: TextPath; value: LocalizedString }>;
 
 /**
  * What saving `values`, the table's cells, would write: every text that a
- * cell changes (`updates`), and the conditions and dynamic attributes that
- * the cells' logic changes (`definitions`), whose versions' wording is
- * written with them rather than by the path of its row.
+ * cell changes (`updates`), and the conditions and uses of functions that
+ * the cells' logic changes (`definitions`).
  *
  * - `unknownRow`: a cell belongs to a text the protocol no longer has.
  * - `emptied`: the texts that the cells leave with no translation at all,
@@ -96,8 +95,7 @@ export const tableChanges = (
   const { drafts, unknownRow } = rowDrafts(state, cells);
   const definitions = definitionDraftsIn(state, values);
   const changed = Array.from(drafts.values()).filter(
-    ({ row, value }) =>
-      !isEqual(value, row.value) && !isWordingOfDrafted(definitions, row.place),
+    ({ row, value }) => !isEqual(value, row.value),
   );
   return {
     updates: changed.flatMap(({ row, value }) =>

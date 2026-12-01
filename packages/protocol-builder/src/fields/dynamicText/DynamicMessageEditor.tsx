@@ -1,11 +1,5 @@
 import { Split } from 'lucide-react';
-import {
-  type ReactNode,
-  type RefObject,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -22,7 +16,6 @@ import {
   dynamicValueNamesIn,
   findSiteMessageProblem,
   type LocaleTag,
-  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
@@ -44,22 +37,16 @@ import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { variablePillSpec } from '../VariablePill.tsx';
 import { AttributeMenu } from './AttributeMenu.tsx';
-import { newConditionVersion } from './dynamicAttributeDraft.ts';
-import { DynamicAttributePopover } from './DynamicAttributePopover.tsx';
-import { dynamicAttributeName } from './dynamicAttributeWrites.ts';
-import {
-  DynamicTextEnvironmentContext,
-  type WordingEditors,
-} from './editorEnvironment.ts';
+import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
 import {
   type LogicBlockState,
   logicBlockOf,
   logicBlockWithOption,
+  newConditionVersion,
 } from './logicBlockModel.ts';
 import { useLogicBlocks } from './LogicBlockView.tsx';
 import { firstAvailableLogicOption } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
-import { NumberWordingEditor } from './NumberWordingEditor.tsx';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const messages = defineMessages({
@@ -123,12 +110,6 @@ type DynamicMessageEditorProps = Readonly<{
   locale: LocaleTag;
   site: DynamicMessageSite;
   /**
-   * For the wording of a version of a dynamic attribute: its id, so that the
-   * Attribute menu does not offer the dynamic attribute itself, or one whose
-   * wording shows it (`dynamicAttributeMayShow`).
-   */
-  ownDynamicAttribute?: string;
-  /**
    * False where the host says what is wrong with the text itself, as the
    * translation table does once the researcher leaves the cell.
    */
@@ -162,16 +143,11 @@ const EMPTY_DOCUMENT: RichTextContent = {
   content: [{ type: 'paragraph' }],
 };
 
-/** The dynamic attribute whose popover is open, and the pill it points at. */
-type OpenPill = Readonly<{ id: string; element: HTMLElement }>;
-
 /**
  * One translation of text that a participant reads, with values that the
  * interview fills in. Values show as pills; the Attribute menu (the toolbar
- * button, or typing `{`) offers what this place can show and the dynamic
- * attributes declared beside the text, whose pills open their settings. Text
- * of several lines can also contain logic blocks: content shown only in some
- * cases.
+ * button, or typing `{`) offers what this place can show. Text of several
+ * lines can also contain logic blocks: content shown only in some cases.
  */
 export function DynamicMessageEditor({
   id,
@@ -192,7 +168,6 @@ export function DynamicMessageEditor({
   onMessageChange,
   locale,
   site,
-  ownDynamicAttribute,
   showsProblems = true,
   className,
   commandsRef,
@@ -209,10 +184,8 @@ export function DynamicMessageEditor({
   );
   const multiLine = markdown && !singleLine;
   const { context } = site;
-  const [openPill, setOpenPill] = useState<OpenPill | null>(null);
-  // The editor's commands, for a pill's settings, which stand outside the
-  // editor and can take the pill out of the text: the host's ref, if it
-  // asks for them too.
+  // The editor's commands, for the logic blocks the toolbar puts in: the
+  // host's ref, if it asks for them too.
   const ownCommands = useRef<RichTextCommands | null>(null);
   const commands = commandsRef ?? ownCommands;
 
@@ -227,8 +200,6 @@ export function DynamicMessageEditor({
       fields === undefined
         ? undefined
         : (fieldId: string) => fields.fieldText(fieldId)?.variable,
-    ownDynamicAttribute,
-    editors: WORDING_EDITORS,
   });
   const conditionValues = environment.conditions.values;
   const setConditions = environment.conditions.set;
@@ -249,11 +220,6 @@ export function DynamicMessageEditor({
       }),
     text: (valueName) => naming.pillFor(valueName).name,
     version: pillsKey,
-    onActivate: (valueName, element) => {
-      const parsed = parseDynamicValueName(valueName);
-      if (parsed?.kind !== 'dynamicAttribute') return;
-      setOpenPill({ id: parsed.id, element });
-    },
     written: choices
       .filter((choice: DynamicValueChoice) => !isFlagChoice(choice))
       .map((choice) => ({ id: choice.name, text: `{${choice.name}}` })),
@@ -275,10 +241,10 @@ export function DynamicMessageEditor({
       fields?.onFieldTextsChange?.(written.fieldTexts);
       return written.message;
     },
-    // A condition or a dynamic attribute that the text no longer uses stays
-    // with its owner until the owner is saved (`withoutUnusedTextDefinitions`),
-    // so logic cut from one text and pasted into another, or brought back by
-    // an undo, keeps its rules.
+    // A condition that the text no longer uses stays with its owner until
+    // the owner is saved (`withoutUnusedTextDefinitions`), so logic cut from
+    // one text and pasted into another, or brought back by an undo, keeps its
+    // rules.
     onWrite: onMessageChange,
   });
 
@@ -389,42 +355,7 @@ export function DynamicMessageEditor({
             {problem}
           </output>
         )}
-        {openPill !== null && (
-          <DynamicAttributePopover
-            id={openPill.id}
-            anchor={openPill.element}
-            onClose={() => setOpenPill(null)}
-            onRemove={() => {
-              setOpenPill(null);
-              // Every use of it in this wording, not only the pill that was
-              // clicked, as one edit: the wording no longer shows it anywhere.
-              commands.current?.removeInlineValues(
-                dynamicAttributeName(openPill.id),
-              );
-            }}
-          />
-        )}
       </div>
     </DynamicTextEnvironmentContext>
   );
 }
-
-/**
- * The editors of a dynamic attribute's wording (`WordingEditors`): a version
- * is one line of markdown that shows values, as other one-line text is; number
- * wording is `NumberWordingEditor`. For a host that draws number wording on
- * its own, as the translation table does.
- */
-export const WORDING_EDITORS: WordingEditors = {
-  version: ({ onMessageChange, ...props }) => (
-    <DynamicMessageEditor
-      {...props}
-      markdown
-      singleLine
-      onMessageChange={(message) => onMessageChange(message ?? '')}
-    />
-  ),
-  number: ({ placeholder: _placeholder, ...props }) => (
-    <NumberWordingEditor {...props} editors={WORDING_EDITORS} />
-  ),
-};

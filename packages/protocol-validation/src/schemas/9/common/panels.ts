@@ -23,9 +23,9 @@ export const panelSchema = z
       assetReference({ ignoreValues: ['existing'] }),
       z.literal('existing'),
     ]),
-    // For a panel whose nodes come from a data file: the columns that are stored
-    // on the nodes it adds, and the attribute of the stage's node type that each
-    // is stored in.
+    // For a panel whose nodes come from a data file, and only for one: the
+    // columns that are stored on the nodes it adds, and the attribute of the
+    // stage's node type that each is stored in.
     columnMapping: ColumnMappingSchema.optional(),
   })
   .superRefine((panel, ctx) => {
@@ -34,6 +34,14 @@ export const panelSchema = z
         code: 'custom' as const,
         message:
           'This panel shows nodes from the interview network rather than from a data file, so it cannot have a column mapping.',
+        path: ['columnMapping'],
+      });
+    }
+    if (panel.dataSource !== 'existing' && panel.columnMapping === undefined) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'This panel shows nodes from a data file, so it needs a column mapping, which says which attribute each column of the file is stored in.',
         path: ['columnMapping'],
       });
     }

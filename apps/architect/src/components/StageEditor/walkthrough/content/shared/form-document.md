@@ -47,6 +47,6 @@ When the participant submits the form, the answers to any fields that the logic 
 
 Choose **Attribute** in the toolbar to show the value of an attribute in the text or in a question, such as a name that the participant gave earlier.
 
-To show different wording in different cases, such as "their", "her" or "his", choose **Create dynamic attribute** in the **Dynamic attributes** group of the list.
+To show different wording in different cases, choose **Logic block** in the toolbar and write a version of the wording for each case.
 
 Read more about [piped text](https://documentation.networkcanvas.com/design-protocols/key-concepts/piped-text).

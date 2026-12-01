@@ -3,7 +3,10 @@ import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { InterfaceText } from '@codaco/protocol-validation';
+import {
+  asEntityAttributeReference,
+  type InterfaceText,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -68,11 +71,13 @@ function RosterLabels() {
       id: testId('stage'),
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}', es: 'Sin nombre {count}' },
       panelTitle: { en: 'Available to add' },
       label: { en: 'Authored stage' },
       subject: { entity: 'node', type: PERSON_TYPE },
       dataSource: 'source',
+      columnMapping: [
+        { column: 'name', variable: asEntityAttributeReference(NAME_VAR) },
+      ],
       prompts: [{ id: testId('prompt'), text: { en: 'Authored prompt' } }],
     },
     getNavigationHelpers: () => ({

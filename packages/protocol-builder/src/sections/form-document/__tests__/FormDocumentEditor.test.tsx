@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
-  dynamicAttributesContextOf,
   dynamicValueNameFor,
   type LocaleTag,
   fieldBlockMarkdown,
@@ -65,7 +64,6 @@ const SITE: DynamicMessageSite = {
   context: {
     roles: new Set(['ego']),
     variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-    dynamicAttributes: dynamicAttributesContextOf({}),
   },
 };
 

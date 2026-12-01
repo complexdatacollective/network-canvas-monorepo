@@ -211,14 +211,14 @@ export function buildInterview({
     stage.addFormField({ component: 'Number', prompt: 'Age' });
     // The question is worded for the participant when it is about them
     // (the condition `IS_PARTICIPANT`, added to the stage below).
-    const isParticipant = dynamicValueNameFor({
+    const aboutParticipant = dynamicValueNameFor({
       kind: 'condition',
       conditionId: IS_PARTICIPANT,
     });
     stage.addFormField({
       component: 'Boolean',
       prompt: {
-        'en-US': `{${isParticipant}, select, true {Are you still living?} other {Is this person still living?}}`,
+        'en-US': `{${aboutParticipant}, select, true {Are you still living?} other {Is this person still living?}}`,
       },
       validation: { required: true },
     });

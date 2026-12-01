@@ -311,9 +311,8 @@ export type LocaleRemovalImpact = {
  * `kept` says which texts the removal leaves in the protocol, once it is
  * stored as the stage editor saves it (`textKeptAfterRemoval`): the question
  * of a field that only the removed language's form places goes with the
- * field, and the wording of a dynamic attribute that only the removed
- * language's text shows goes with the dynamic attribute, so neither is
- * stranded. It is asked for only when some text would be stranded.
+ * field, so it is not stranded. It is asked for only when some text would
+ * be stranded.
  */
 export const getLocaleRemovalImpact = (
   texts: readonly LocalizedStringHit[],
@@ -348,39 +347,29 @@ export const getLocaleRemovalImpact = (
   };
 };
 
-/** Whether `owner` still has the form field or dynamic attribute of the text at `path`, relative to it. */
+/** Whether `owner` still has the form field of the text at `path`, relative to it. */
 const ownerKeeps = (
   before: unknown,
   after: unknown,
   path: readonly (string | number)[],
 ): boolean => {
   const place = textPlaceOf(path, 'owner');
-  if (place.kind === 'formFieldText') {
-    const id = valueAtPath(before, [
-      ...place.form,
-      'fields',
-      place.index,
-      'id',
-    ]);
-    const fields = valueAtPath(after, [...place.form, 'fields']);
-    return (
-      typeof id !== 'string' ||
-      (Array.isArray(fields) &&
-        fields.some((entry) => isRecord(entry) && entry.id === id))
-    );
-  }
-  if (place.kind !== 'dynamicAttributeWording') return true;
-  const definitions = valueAtPath(after, ['dynamicAttributes']);
-  return isRecord(definitions) && Object.hasOwn(definitions, place.id);
+  if (place.kind !== 'formFieldText') return true;
+  const id = valueAtPath(before, [...place.form, 'fields', place.index, 'id']);
+  const fields = valueAtPath(after, [...place.form, 'fields']);
+  return (
+    typeof id !== 'string' ||
+    (Array.isArray(fields) &&
+      fields.some((entry) => isRecord(entry) && entry.id === id))
+  );
 };
 
 /**
  * Which texts removing `locale` leaves in `protocol`, once it is stored as
  * the stage editor saves it (`removedLocale`): not the question or hint of a
- * form field that the clean-up removes, nor the wording of a dynamic
- * attribute that it removes. The paths of the stored protocol cannot say so,
- * as removing a field moves the fields after it, so each text's field or
- * dynamic attribute is looked for by its id.
+ * form field that the clean-up removes. The paths of the stored protocol
+ * cannot say so, as removing a field moves the fields after it, so each
+ * text's field is looked for by its id.
  *
  * `openStage` is a stage open in an editor, at its index in the protocol:
  * its texts are judged as that editor's save would store it once the
@@ -423,7 +412,7 @@ export const textKeptAfterRemoval = (
 /**
  * `protocol` without `locale` and every translation written in it, stored as
  * the stage editor saves it (`withoutUnusedTextDefinitions`): without the
- * form fields, dynamic attributes and conditions that only the deleted
+ * form fields, conditions and uses of functions that only the deleted
  * language's text used.
  */
 const removedLocale = (
@@ -448,13 +437,12 @@ const removedLocale = (
 /**
  * Deletes a language and every translation written in it. No other text
  * changes: no language is added, so none gains Network Canvas's wording.
- * Every stage and every node type's label is then written as the stage
- * editor saves it (`withoutUnusedTextDefinitions`): without the form fields,
- * dynamic attributes and conditions that only the deleted language's text
- * used, so that what is left is a valid protocol. It is refused when it
- * would leave a text with no translation, judged in the protocol as it is
- * then stored: a text that goes with its field or dynamic attribute does not
- * count.
+ * Every owner of text is then written as the stage editor saves it
+ * (`withoutUnusedTextDefinitions`): without the form fields, conditions and
+ * uses of functions that only the deleted language's text used, so that
+ * what is left is a valid protocol. It is refused when it would leave a text
+ * with no translation, judged in the protocol as it is then stored: a text
+ * that goes with its field does not count.
  */
 export const removeLocale = (
   protocol: CurrentProtocol,
@@ -650,13 +638,13 @@ export const setLocalizedStrings = (
 };
 
 /**
- * One kind of the text definitions of an owner of text (see
- * `withoutUnusedTextDefinitions`): its conditions, or its dynamic
- * attributes.
+ * One kind of the text definitions of an owner of text (a stage, or a
+ * codebook entity type) that its text can create: its conditions, or its
+ * uses of functions.
  */
-export type TextDefinitionKey = 'conditions' | 'dynamicAttributes';
+export type TextDefinitionKey = 'conditions' | 'functions';
 
-/** One owner's conditions or dynamic attributes, written whole. */
+/** One owner's conditions or uses of functions, written whole. */
 export type OwnerTextDefinitions = Readonly<{
   owner: TextOwnerPath;
   key: TextDefinitionKey;
@@ -665,7 +653,7 @@ export type OwnerTextDefinitions = Readonly<{
 }>;
 
 /**
- * `protocol` with each owner's conditions or dynamic attributes as
+ * `protocol` with each owner's conditions or uses of functions as
  * `definitions` give them, or undefined when an owner is not in it.
  */
 const withOwnerDefinitions = (
@@ -716,13 +704,13 @@ const withoutUnusedDefinitions = (
 };
 
 /**
- * What the translation table saves, in one step: the conditions and dynamic
- * attributes that its text declares (written first, so that a text can use a
- * dynamic attribute created with it), then every changed text
+ * What the translation table saves, in one step: the conditions and uses of
+ * functions that its text declares (written first, so that a text can test
+ * a condition created with it), then every changed text
  * (`setLocalizedStrings`). Each owner that changed is then written as the
  * stage editor saves it (`withoutUnusedTextDefinitions`): without the form
  * fields and translations of their questions and hints that its form does
- * not use, and the dynamic attributes and conditions that nothing uses.
+ * not use, and the conditions and uses of functions that nothing uses.
  */
 export const setTranslations = (
   protocol: CurrentProtocol,

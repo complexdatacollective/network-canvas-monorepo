@@ -90,6 +90,12 @@ const stage: StageProps<'NameGenerator'>['stage'] = {
       id: testId('panel-1'),
       title: { en: 'Roster' },
       dataSource: 'roster-asset',
+      // Validation refuses a column mapped to an encrypted attribute, because
+      // the data file is stored unencrypted. The stage still protects an
+      // encrypted answer that reaches it, which is what these tests check.
+      columnMapping: [
+        { column: 'name', variable: asEntityAttributeReference(NAME_VAR) },
+      ],
     },
   ],
   prompts: [{ id: testId('p1'), text: { en: 'Name the people you know' } }],

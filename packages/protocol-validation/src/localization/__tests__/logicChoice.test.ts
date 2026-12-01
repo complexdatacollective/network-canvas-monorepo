@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../__tests__/testIds.ts';
 import {
-  type DynamicAttribute,
-  logicOfDynamicAttribute,
-} from '../../schemas/9/dynamic-attributes.ts';
-import {
   dynamicValueNameFor,
   optionCaseKey,
 } from '../../schemas/9/dynamic-value-names.ts';
@@ -40,7 +36,6 @@ const COUNT = dynamicValueNameFor({
   role: 'ego',
   variableId: testVariableId('children'),
 });
-const PARTICIPANT = dynamicValueNameFor({ kind: 'participant', role: 'node' });
 
 const KIND_VARIABLE = {
   options: [
@@ -73,7 +68,7 @@ const logicOf = (message: string): ContentLogic => {
 };
 
 const shown = (message: string, given: LogicInputs) =>
-  printContentDocument(chooseVersion(logicOf(message), given).content);
+  printContentDocument(chooseVersion(logicOf(message), given));
 
 describe('chooseVersion: logic blocks', () => {
   const rows = `{${A}, select, true {First.} other {{${B}, select, false {Second.} other {Third.}}}}`;
@@ -131,7 +126,7 @@ describe('chooseVersion: logic blocks', () => {
       chooseVersion(
         logicOf(number),
         inputs({ values: { [COUNT]: { missing: false, value } }, locale }),
-      ).content;
+      );
     // Each `#` shows the number, as the value the block is on: the version
     // is shown outside the plural, where `#` would be only text.
     expect(printContentDocument(counted(1))).toBe(`{${COUNT}} child`);
@@ -140,23 +135,6 @@ describe('chooseVersion: logic blocks', () => {
     expect(printContentDocument(counted(3, 'cs'))).toBe(`{${COUNT}} kids`);
     expect(printContentDocument(counted('three'))).toBe('No number.');
     expect(shown(number, inputs({}))).toBe('No number.');
-  });
-
-  it('shows the version of a participant block for the participant', () => {
-    const message = `{${PARTICIPANT}, select, true {You.} other {Them.}}`;
-    expect(
-      shown(
-        message,
-        inputs({ values: { [PARTICIPANT]: { missing: false, value: true } } }),
-      ),
-    ).toBe('You.');
-    expect(
-      shown(
-        message,
-        inputs({ values: { [PARTICIPANT]: { missing: false, value: false } } }),
-      ),
-    ).toBe('Them.');
-    expect(shown(message, inputs({}))).toBe('Them.');
   });
 });
 
@@ -234,120 +212,7 @@ describe('shownFieldIds', () => {
   });
 });
 
-describe('chooseVersion: dynamic attributes', () => {
-  const chooseFor = (definition: DynamicAttribute, given: LogicInputs) =>
-    chooseVersion(logicOfDynamicAttribute(definition), given);
-  const en = (text: string) => ({ en: text });
-
-  it('chooses the wording of the first case whose condition is as it asks', () => {
-    const definition: DynamicAttribute = {
-      logic: 'conditions',
-      cases: [
-        { condition: CONDITION_A, when: 'met', wording: en('first') },
-        { condition: CONDITION_B, when: 'notMet', wording: en('second') },
-      ],
-      otherwise: en('otherwise'),
-    };
-    const choose = (met: readonly string[]) =>
-      chooseFor(definition, inputs({ met }));
-    expect(choose([CONDITION_A])).toEqual({
-      kind: 'version',
-      content: en('first'),
-    });
-    expect(choose([])).toEqual({ kind: 'version', content: en('second') });
-    expect(choose([CONDITION_B])).toEqual({
-      kind: 'version',
-      content: en('otherwise'),
-    });
-  });
-
-  it('chooses the wording for the answer, for no answer, or for any other answer', () => {
-    const definition: DynamicAttribute = {
-      logic: 'answers',
-      value: KIND,
-      missing: en('them'),
-      answers: [
-        { answer: optionCaseKey(FRIEND_ID), wording: en('your friend') },
-      ],
-      other: en('your relative'),
-    };
-    const choose = (value: LogicValue) =>
-      chooseFor(definition, inputs({ values: { [KIND]: value } }));
-    expect(
-      choose({ missing: false, value: 'friend', variable: KIND_VARIABLE }),
-    ).toEqual({ kind: 'version', content: en('your friend') });
-    expect(
-      choose({ missing: false, value: 'family', variable: KIND_VARIABLE }),
-    ).toEqual({ kind: 'version', content: en('your relative') });
-    expect(choose(MISSING)).toEqual({ kind: 'version', content: en('them') });
-  });
-
-  it('gives a number its plural wording and the number, and no number the wording for none', () => {
-    const definition: DynamicAttribute = {
-      logic: 'number',
-      value: COUNT,
-      missing: en('your children'),
-      wording: en('{count, plural, one {your child} other {your # children}}'),
-    };
-    expect(
-      chooseFor(
-        definition,
-        inputs({ values: { [COUNT]: { missing: false, value: 2 } } }),
-      ),
-    ).toEqual({ kind: 'counted', content: definition.wording, count: 2 });
-    expect(chooseFor(definition, inputs({}))).toEqual({
-      kind: 'version',
-      content: en('your children'),
-    });
-  });
-
-  it('chooses the wording for the participant or for anyone else', () => {
-    const definition: DynamicAttribute = {
-      logic: 'participant',
-      participant: en('you'),
-      otherwise: en('they'),
-    };
-    expect(
-      chooseFor(
-        definition,
-        inputs({ values: { [PARTICIPANT]: { missing: false, value: true } } }),
-      ),
-    ).toEqual({ kind: 'version', content: en('you') });
-    expect(chooseFor(definition, inputs({}))).toEqual({
-      kind: 'version',
-      content: en('they'),
-    });
-  });
-});
-
-describe('chooseVersion: one choice for both kinds of logic', () => {
-  const en = (text: string) => ({ en: text });
-
-  it('chooses the same version of a logic block and of a dynamic attribute with the same logic', () => {
-    const block = logicOf(
-      `{${A}, select, true {first} other {{${B}, select, false {second} other {otherwise}}}}`,
-    );
-    const attribute = logicOfDynamicAttribute({
-      logic: 'conditions',
-      cases: [
-        { condition: CONDITION_A, when: 'met', wording: en('first') },
-        { condition: CONDITION_B, when: 'notMet', wording: en('second') },
-      ],
-      otherwise: en('otherwise'),
-    });
-    for (const met of [
-      [],
-      [CONDITION_A],
-      [CONDITION_B],
-      [CONDITION_A, CONDITION_B],
-    ]) {
-      const given = inputs({ met });
-      expect(printContentDocument(chooseVersion(block, given).content)).toBe(
-        chooseVersion(attribute, given).content.en,
-      );
-    }
-  });
-
+describe('chooseVersion: any content', () => {
   it('chooses a version of any content, by the same rules', () => {
     const logic = {
       kind: 'answers',
@@ -365,49 +230,25 @@ describe('chooseVersion: one choice for both kinds of logic', () => {
           },
         }),
       );
-    expect(answered('family')).toEqual({ kind: 'version', content: 1 });
-    expect(answered('friend')).toEqual({ kind: 'version', content: 2 });
-    expect(chooseVersion(logic, inputs({}))).toEqual({
-      kind: 'version',
-      content: 0,
-    });
+    expect(answered('family')).toBe(1);
+    expect(answered('friend')).toBe(2);
+    expect(chooseVersion(logic, inputs({}))).toBe(0);
   });
 
-  it('gives a number by plural category its version, and a number by one message the message and the number', () => {
+  it('gives a number the version for its plural category, or other', () => {
     const byCategory = {
       kind: 'number',
       value: COUNT,
       missing: 'none',
       counted: {
-        by: 'category',
         versions: [{ category: 'one', content: 'one child' }],
         other: 'children',
       },
     } as const;
-    const byMessage = {
-      kind: 'number',
-      value: COUNT,
-      missing: 'none',
-      counted: { by: 'message', content: 'plural message' },
-    } as const;
     const count = (value: number) =>
       inputs({ values: { [COUNT]: { missing: false, value } } });
-    expect(chooseVersion(byCategory, count(1))).toEqual({
-      kind: 'version',
-      content: 'one child',
-    });
-    expect(chooseVersion(byCategory, count(4))).toEqual({
-      kind: 'version',
-      content: 'children',
-    });
-    expect(chooseVersion(byMessage, count(4))).toEqual({
-      kind: 'counted',
-      content: 'plural message',
-      count: 4,
-    });
-    expect(chooseVersion(byMessage, inputs({}))).toEqual({
-      kind: 'version',
-      content: 'none',
-    });
+    expect(chooseVersion(byCategory, count(1))).toBe('one child');
+    expect(chooseVersion(byCategory, count(4))).toBe('children');
+    expect(chooseVersion(byCategory, inputs({}))).toBe('none');
   });
 });

@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  asEntityAttributeReference,
   dynamicValueNameFor,
   type Panel as PanelType,
   type Stage,
@@ -126,6 +127,9 @@ const externalPanelConfig: PanelType = {
   id: testId('panel-1'),
   title: { en: 'External Panel' },
   dataSource: 'asset-1',
+  columnMapping: [
+    { column: 'Name', variable: asEntityAttributeReference(NAME_VAR) },
+  ],
 };
 
 const makeNode = (id: string): NcNode => ({
@@ -216,6 +220,21 @@ describe('NodePanel external-data status handling', () => {
     expect(list.textContent).toBe('2');
     expect(screen.queryByText('Loading…')).toBeNull();
     expect(screen.queryByText(/External data could not be loaded/i)).toBeNull();
+  });
+
+  it("reads the panel's data file through the panel's column mapping", () => {
+    externalDataMock.mockReturnValue({
+      externalData: null,
+      status: { state: 'loading' },
+    });
+
+    renderPanel();
+
+    expect(externalDataMock).toHaveBeenCalledWith(
+      'asset-1',
+      expect.anything(),
+      externalPanelConfig.columnMapping,
+    );
   });
 
   it('numbers each row by its position in the panel', () => {

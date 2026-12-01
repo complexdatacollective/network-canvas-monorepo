@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../../form/requiredField.ts';
@@ -136,11 +137,11 @@ describe('the entity type picker', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [ORGANISATION]: {
+        [ORGANISATION]: nodeTypeFixture({
           name: 'organisation',
           color: 'node-color-seq-3',
           shape: { default: 'square' },
-        },
+        }),
       },
     });
 
@@ -197,7 +198,7 @@ describe('the attribute picker', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -208,7 +209,7 @@ describe('the attribute picker', () => {
               component: 'Boolean',
             },
           },
-        },
+        }),
       },
     });
 

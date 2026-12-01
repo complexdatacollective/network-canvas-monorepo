@@ -59,7 +59,7 @@ const dataFilesBeside = (protocol, directory) => {
  * name in the manifest and, where the manifest gives one, its file name.
  *
  * @param {unknown} protocol
- * @param {Record<string, readonly string[]>} dataFileColumns
+ * @param {Record<string, readonly import('../src/utils/dataFileColumns.ts').DataFileColumn[]>} dataFileColumns
  * @returns {string[]}
  */
 const unreadDataFiles = (protocol, dataFileColumns) => {

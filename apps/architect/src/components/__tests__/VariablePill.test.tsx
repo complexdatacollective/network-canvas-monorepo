@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 type Subject = { entity: 'node' | 'edge' | 'ego'; type?: string };
 
@@ -24,7 +25,7 @@ const codebook = {
     },
   },
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       variables: {
         [testVariableId('node-subject')]: {
           name: 'subject_var',
@@ -46,7 +47,7 @@ const codebook = {
         },
         [testVariableId('node-canvas')]: { name: 'canvas', type: 'layout' },
       },
-    },
+    }),
   },
 } as unknown as Codebook;
 

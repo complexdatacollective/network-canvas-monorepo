@@ -729,6 +729,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       id: 'panel1',
       title: localized('From CSV'),
       dataSource: 'someAssetId',
+      columnMapping: [],
       filter: {
         rules: [
           {
@@ -842,7 +843,11 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       const result = stageSchema.safeParse(
         withStageTestIds(
           nameGeneratorWithPanels([
-            { ...panelReadingAFileWithAnEdgeRule, dataSource: 'existing' },
+            {
+              ...panelReadingAFileWithAnEdgeRule,
+              dataSource: 'existing',
+              columnMapping: undefined,
+            },
           ]),
         ),
       );

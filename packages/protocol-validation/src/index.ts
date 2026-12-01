@@ -136,7 +136,7 @@ export {
   fieldBlockMarkdown,
   renameFieldBlocks,
 } from './localization/fieldBlock.ts';
-// The owners of conditions and dynamic attributes, and what a save of one
+// The owners of conditions and functions, and what a save of one
 // leaves out: the one normalisation that the stage editor, the codebook, the
 // translation table and removing a language write an owner with.
 export {
@@ -148,7 +148,6 @@ export { withoutUnusedTextDefinitions } from './utils/withoutUnusedDefinitions.t
 // What a translatable string is, by where it sits: the one reading of a
 // string's path, so that no reader looks at the segments of the path.
 export {
-  isOwnTextOf,
   type TextPlace,
   textPlaceOf,
   type TextRoot,
@@ -159,19 +158,16 @@ export {
   fieldIdsInDocument,
   formFieldPlacement,
 } from './localization/formFieldLocales.ts';
-// Logic: the one model of a logic block and of a dynamic attribute, the one
-// choice between its versions, and what it reads.
+// Logic: the one model of a logic block and of inline logic, the one choice
+// between its versions, and what it reads.
 export {
   type Logic,
   logicReads,
-  logicValueNames,
   type LogicVersion,
   logicVersions,
-  type NumberVersionsByMessage,
 } from './localization/logic.ts';
 export {
   chooseVersion,
-  type LogicChoice,
   type LogicInputs,
   type LogicValue,
   type ShownContentBlock,
@@ -328,8 +324,7 @@ export {
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
 // Dynamic attributes: values of a codebook entity type, each a name and one
-// line of text with inline logic, among them every node type's Label; and,
-// LEGACY(W3-E), a stage's own, whose logic is stored as kinds with versions.
+// line of text with inline logic, among them every node type's Label.
 export {
   type CodebookDynamicAttribute,
   type CodebookDynamicAttributes,
@@ -340,25 +335,13 @@ export {
   codebookTextOf,
   createDynamicAttributeId,
   DEFAULT_LABEL,
-  type DynamicAttribute,
   type DynamicAttributeOwner,
-  type DynamicAttributes,
-  DynamicAttributeSchema,
-  DynamicAttributesSchema,
-  type DynamicAttributeVersion,
   dynamicAttributeMayShow,
-  dynamicAttributeOfLogic,
   dynamicAttributesShownBy,
   dynamicAttributeValueNames,
-  dynamicAttributeVersions,
-  dynamicAttributeWordingNames,
   type Label,
   LABEL_DEFINITION_KEY,
   LabelSchema,
-  logicOfDynamicAttribute,
-  NUMBER_WORDING_COUNT,
-  readDynamicAttributeLogic,
-  type StoredDynamicAttribute,
   valueNamesReadThrough,
 } from './schemas/9/dynamic-attributes.ts';
 // Functions: calculations that Network Canvas provides, each use stored by
@@ -395,17 +378,14 @@ export {
 // One line of markdown, with values between its pieces, as the words it
 // shows.
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
-// The protocol's check of its dynamic attributes, for an editor that checks
-// one stage before it saves it.
-export {
-  findDynamicAttributeProblems,
-  VERSION_WITHOUT_WORDING,
-} from './schemas/9/dynamic-attribute-validation.ts';
+// The protocol's check of its dynamic attributes.
+export { findDynamicAttributeProblems } from './schemas/9/dynamic-attribute-validation.ts';
 export {
   removedOptionIds,
   withoutRemovedOptionVersions,
 } from './localization/removedOptionVersions.ts';
-// The conditions text chooses its wording by: a stage's, or a node label's.
+// The conditions text chooses its wording by: a stage's, or a codebook
+// entity type's.
 export {
   type Condition,
   CONDITION_ROLES,
@@ -425,17 +405,8 @@ export {
   type ParticipantRule,
   ParticipantRuleSchema,
 } from './schemas/9/conditions.ts';
-// LEGACY(W3-E): a node type's own label (`dynamicLabel`): its schema, and
-// what it can show.
-export {
-  findNodeLabelProblems,
-  type NodeLabel,
-  NodeLabelSchema,
-  nodeLabelValueContext,
-} from './schemas/9/node-label.ts';
 export {
   conditionsContextOf,
-  dynamicAttributesContextOf,
   dynamicValueContextFor,
   type DynamicValueProblem,
   findDynamicValueProblems,
@@ -457,7 +428,6 @@ export {
   MAX_NODES_ARGUMENTS,
   MIN_NODES_ARGUMENTS,
 } from './schemas/9/stages/name-generator.ts';
-export { UNNAMED_LABEL_ARGUMENTS } from './schemas/9/stages/name-generator-roster.ts';
 export { SUBJECT_ARGUMENTS } from './schemas/9/stage-wording/subject.ts';
 // The Family Pedigree option labels Network Canvas supplies, written into a
 // protocol by Architect.

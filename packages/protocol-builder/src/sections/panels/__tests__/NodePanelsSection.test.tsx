@@ -3,6 +3,7 @@ import { type Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -28,6 +29,7 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
 );
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 
 const en = (text: string) => ({ 'en-US': text });
 
@@ -415,7 +417,93 @@ describe('the side panels a name generator shows', () => {
       id: testId('panel-1'),
       title: en('People you named earlier'),
       dataSource: 'roster_data',
+      // The file's columns, each stored in the attribute of the same name,
+      // in the order in which the file's columns are read.
+      columnMapping: [
+        { column: 'age', variable: AGE },
+        { column: 'name', variable: NAME },
+      ],
     });
+  });
+
+  /**
+   * A panel's column mapping follows its data file with no control of its
+   * own. A panel that lists the interview's own network has none, because the
+   * schema refuses one there.
+   */
+  it('drops the column mapping when the panel lists the interview’s own network instead of a data file', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: NAME }],
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      dialog.getByRole('radio', {
+        name: 'Use the network from the in-progress interview',
+      }),
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      id: testId('panel-1'),
+      title: en('People on the roster'),
+      dataSource: 'existing',
+    });
+  });
+
+  /**
+   * The mapping is made from the file's columns as the panel is saved. A file
+   * that cannot be read has no columns to map, and a mapping made without
+   * them would store none of the file's columns for as long as the panel reads
+   * that file, so the save is refused instead.
+   */
+  it('refuses to save a panel whose data file cannot be read', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'existing',
+        },
+      ]),
+      // Named in the manifest with no bytes behind it, so the host answers
+      // `inspect` about it with a failure.
+      assets: {
+        broken_roster: {
+          name: 'Broken Roster',
+          type: 'network',
+          source: 'broken.json',
+        },
+      },
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      dialog.getByRole('radio', { name: 'Use a network data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Broken Roster' }),
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await dialog.findByText(
+        'The data file could not be read, so its columns could not be matched to attributes. Try saving the panel again, or choose another data file.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   /**
@@ -847,13 +935,13 @@ describe('the side panels a name generator shows', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [PLACE]: {
+        [PLACE]: nodeTypeFixture({
           name: 'place',
           color: 'node-color-seq-2',
           icon: 'add-a-place',
           shape: { default: 'square' },
           variables: {},
-        },
+        }),
       },
     });
 
@@ -959,13 +1047,18 @@ describe('a panel filter on an encrypted attribute', () => {
     id: testId('panel-1'),
     title: en('People you named earlier'),
     dataSource,
+    // Only `name` of the file's two columns is mapped, so a mapping made
+    // afresh on save would differ from the one the panel has.
+    ...(dataSource === 'existing'
+      ? {}
+      : { columnMapping: [{ column: 'name', variable: NAME }] }),
     filter: {
       join: 'AND',
       rules: [personRule(testId('rule-1'), RELATIONSHIP_TO_EGO)],
     },
   });
 
-  it('saves a panel over an imported file that holds one', async () => {
+  it('saves a panel over an imported file that holds one, keeping its column mapping', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([panelReading('roster_data')]),
       sections: panels,

@@ -17,7 +17,10 @@ import {
   printContentDocument,
   type Stage,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entitySecureAttributesMeta,
@@ -185,7 +188,7 @@ function renderPersonForm(
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [config.personType]: {
+            [config.personType]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [config.nameAttribute]: {
@@ -207,7 +210,7 @@ function renderPersonForm(
                 },
                 [GENDER]: { name: 'gender', type: 'categorical', options: [] },
               },
-            },
+            }),
           },
         },
         stages: [stage],

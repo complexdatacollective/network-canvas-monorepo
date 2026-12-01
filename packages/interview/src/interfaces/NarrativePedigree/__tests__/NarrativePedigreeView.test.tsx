@@ -14,6 +14,7 @@ import {
   type PedigreeRelationshipKind,
   type PedigreeSexAssignedAtBirth,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -296,7 +297,7 @@ function TestHost({ children }: { children: ReactNode }) {
 function makeCodebook(encryptNames = false, customShape = false) {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         ...(customShape
@@ -316,7 +317,7 @@ function makeCodebook(encryptNames = false, customShape = false) {
               },
             }
           : {},
-      },
+      }),
     },
     edge: {
       [EDGE_TYPE]: {

@@ -67,7 +67,7 @@ export const APageWithLogic: Story = {
       summary.querySelector('data[value="Today’s date"]'),
     ).not.toBeNull();
     await expect(
-      summary.querySelector('data[data-attribute-type="dynamic"]'),
+      summary.querySelector('data[data-attribute-type="text"]'),
     ).not.toBeNull();
     const block = summary.querySelector('[data-logic-summary]');
     await expect(block).toHaveTextContent(SHOWN_WHEN_MET);

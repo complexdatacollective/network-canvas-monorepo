@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -281,12 +282,12 @@ function VariableEditorDemo({
   const [openId, setOpenId] = useState(1);
   const [completedId, setCompletedId] = useState<string | null>(null);
   const held: SurfaceCase = SURFACES[surface];
-  const authoritativeDocument: SectionDoc = {
+  const authoritativeDocument: SectionDoc = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
     variables: mode === 'update' ? { [held.variableId]: held.committed } : {},
-  };
+  });
   // Every surface here is accepted by the host: the one story named for a
   // contradiction is refused by the editor's own analyser before a host is
   // reached. `VariableEditor.test.tsx` drives a host's refusal directly.

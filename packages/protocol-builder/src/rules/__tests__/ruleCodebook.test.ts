@@ -6,6 +6,7 @@ import {
   type Variables,
   VariableTypesKeys,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { translationText } from '../../localization/localizedText.ts';
 import { enIntl } from '../../testing/i18n.ts';
@@ -508,7 +509,7 @@ describe('the date picker a rule’s operand inherits', () => {
 describe('codebook entries that are legal but sparse', () => {
   const sparseCodebook: Readonly<Codebook> = Object.freeze({
     node: {
-      [BLANK]: {
+      [BLANK]: nodeTypeFixture({
         name: '',
         color: 'node-color-seq-4',
         shape: { default: 'circle' },
@@ -530,7 +531,7 @@ describe('codebook entries that are legal but sparse', () => {
             ],
           },
         },
-      },
+      }),
     },
     // No colour: the schema leaves an edge's colour optional.
     edge: { [PLAIN]: { name: '' } },
@@ -691,7 +692,7 @@ describe('an operand naming an option the attribute no longer offers', () => {
     // identity, so the string "1" is not the option whose value is 1.
     const numericOptions: Readonly<Codebook> = {
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -713,7 +714,7 @@ describe('an operand naming an option the attribute no longer offers', () => {
               ],
             },
           },
-        },
+        }),
       },
     };
     const ordinal = ruleVariables(numericOptions, 'node', PERSON);

@@ -14,7 +14,7 @@ import VariablePickerList from './VariablePickerList.tsx';
 function ListHarness() {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const [closeRequests, setCloseRequests] = useState(0);
-  const groups = useAttributeGroups(() => undefined);
+  const groups = useAttributeGroups();
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-8">
       <Surface floating spacing="none" noContainer>

@@ -1,4 +1,5 @@
 import type { Codebook } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -30,7 +31,7 @@ const FLAG = testVariableId('flag');
  */
 export const testCodebook: Readonly<Codebook> = Object.freeze({
   node: {
-    [PERSON]: {
+    [PERSON]: nodeTypeFixture({
       name: 'Person',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
@@ -76,12 +77,12 @@ export const testCodebook: Readonly<Codebook> = Object.freeze({
           encrypted: true,
         },
       },
-    },
-    [PLACE]: {
+    }),
+    [PLACE]: nodeTypeFixture({
       name: 'Place',
       color: 'node-color-seq-3',
       shape: { default: 'circle' },
-    },
+    }),
   },
   edge: {
     [FRIEND]: {
@@ -132,7 +133,7 @@ const baseSections: Record<string, SectionDoc> = {
     title: { en: 'Welcome' },
     items: [],
   },
-  [personSection]: {
+  [personSection]: nodeTypeFixture({
     name: 'Person',
     color: 'node-color-seq-2',
     shape: { default: 'square' },
@@ -204,7 +205,7 @@ const baseSections: Record<string, SectionDoc> = {
         encrypted: true,
       },
     },
-  },
+  }),
   [friendSection]: {
     name: 'Friend',
     color: 'edge-color-seq-3',

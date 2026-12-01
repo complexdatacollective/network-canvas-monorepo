@@ -5,11 +5,15 @@ import { defineMessages } from '@codaco/app-i18n/messages';
  * Attribute menu in text, the field picker of a form and the rule pickers
  * name each group in the same words.
  *
- * Every list uses them in the order in which they are declared here: the
+ * Attribute lists use them in the order in which they are declared here: the
  * attributes of the node or edge that the text refers to, then the
- * participant's, then the stage's dynamic attributes, then the values that the
- * interview itself supplies. Rule pickers inside a form put the answers on the
- * form first.
+ * participant's, then the values that the interview itself supplies. Rule
+ * pickers inside a form put the answers on the form first.
+ *
+ * "Dynamic attributes" heads no attribute list. The menu of Network Canvas's
+ * supplied wording puts it above the values that the wording changes with,
+ * and the translation table names the dynamic attributes of a codebook entry
+ * with it.
  */
 export const attributeGroupMessages = defineMessages({
   formAnswers: {
@@ -58,7 +62,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading of a group in an attribute list, above the dynamic attributes of the stage. A dynamic attribute shows different wording depending on rules or on an answer, such as “their”, “her” or “his”.',
+      'Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
   interview: {
     id: 'protocolBuilder.attributeGroups.interview',

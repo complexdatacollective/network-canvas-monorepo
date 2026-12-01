@@ -6,10 +6,8 @@ import {
   isDefaultNodeLabel,
   withDefaultNodeLabel,
 } from '../../schemas/9/default-node-label.ts';
-import { findDynamicAttributeProblems } from '../../schemas/9/dynamic-attribute-validation.ts';
 import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
 import { nodeTypeFixture } from '../../testing/fixtures.ts';
-import { collectLocalizedStrings } from '../collectLocalizedStrings.ts';
 import { ownerOfTextPath, textOwnersOf } from '../textOwners.ts';
 import { withoutUnusedTextDefinitions } from '../withoutUnusedDefinitions.ts';
 
@@ -17,23 +15,13 @@ const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
 const BILINGUAL = { defaultLocale: 'en', locales: ['en', 'es'] };
 const TRILINGUAL = { defaultLocale: 'en', locales: ['en', 'es', 'fr'] };
 
-const USED = 'dynamic-used';
-const UNUSED = 'dynamic-unused';
 const TESTED = 'condition-tested';
 const OTHER = 'condition-other';
 const NAME_FIELD = 'field-name';
 const AGE_FIELD = 'field-age';
 
-const attribute = (id: string) =>
-  `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id })}}`;
 const testing = (conditionId: string) =>
   `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {Hi} other {Hello}}`;
-
-const testsCondition = (conditionId: string) => ({
-  logic: 'conditions',
-  cases: [{ condition: conditionId, when: 'met', wording: { en: 'they' } }],
-  otherwise: { en: 'you' },
-});
 
 const RULES = { rules: [] };
 
@@ -53,91 +41,6 @@ const egoForm = <Extra extends Readonly<Record<string, unknown>>>(
   ...extra,
 });
 
-describe('withoutUnusedTextDefinitions: dynamic attributes', () => {
-  it('keeps a dynamic attribute that the text names, and drops one that it does not', () => {
-    const stage = egoForm(
-      { en: `Hello ${attribute(USED)}` },
-      {
-        dynamicAttributes: {
-          [USED]: testsCondition(TESTED),
-          [UNUSED]: testsCondition(TESTED),
-        },
-        conditions: { [TESTED]: RULES },
-      },
-    );
-    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
-      ...stage,
-      dynamicAttributes: { [USED]: testsCondition(TESTED) },
-    });
-  });
-
-  it('counts only the names in the text that the protocol’s check reads', () => {
-    // `note` is not one of the stage's localized strings, so the check
-    // reports the dynamic attribute as unused: the save drops it.
-    const stage = egoForm(
-      { en: 'Hello' },
-      {
-        note: attribute(USED),
-        dynamicAttributes: { [USED]: testsCondition(TESTED) },
-        conditions: { [TESTED]: RULES },
-      },
-    );
-    const { dynamicAttributes: _d, conditions: _c, ...text } = stage;
-    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual(text);
-  });
-
-  it('leaves no dynamic attribute that the protocol’s check refuses as unused', () => {
-    const stage = egoForm(
-      { en: `Hello ${attribute(USED)}` },
-      {
-        note: attribute(UNUSED),
-        dynamicAttributes: {
-          [USED]: testsCondition(TESTED),
-          [UNUSED]: testsCondition(TESTED),
-        },
-        conditions: { [TESTED]: RULES },
-      },
-    );
-    const protocol = {
-      codebook: {},
-      stages: [withoutUnusedTextDefinitions(stage, ENGLISH)],
-      localization: ENGLISH,
-    };
-    const problems = findDynamicAttributeProblems(
-      protocol,
-      collectLocalizedStrings(protocol),
-    );
-    expect(
-      problems.filter(({ message }) => message.includes('not used anywhere')),
-    ).toEqual([]);
-  });
-
-  it('drops the dynamic attributes of a node type’s label that its text does not name', () => {
-    const label = {
-      text: { en: `Friend ${attribute(USED)}` },
-      dynamicAttributes: {
-        [USED]: testsCondition(TESTED),
-        [UNUSED]: testsCondition(OTHER),
-      },
-      conditions: { [TESTED]: RULES, [OTHER]: RULES },
-    };
-    expect(withoutUnusedTextDefinitions(label, ENGLISH)).toEqual({
-      text: label.text,
-      dynamicAttributes: { [USED]: testsCondition(TESTED) },
-      conditions: { [TESTED]: RULES },
-    });
-  });
-
-  it('leaves alone a stage in which no text can be found', () => {
-    const stage = {
-      type: 'NotAStage',
-      dynamicAttributes: { [UNUSED]: testsCondition(TESTED) },
-      conditions: { [TESTED]: RULES },
-    };
-    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
-  });
-});
-
 describe('withoutUnusedTextDefinitions: conditions', () => {
   it('keeps a condition while some text tests it, also in one translation only', () => {
     const stage = egoForm(
@@ -145,46 +48,6 @@ describe('withoutUnusedTextDefinitions: conditions', () => {
       { conditions: { [TESTED]: RULES } },
     );
     expect(withoutUnusedTextDefinitions(stage, BILINGUAL)).toBe(stage);
-  });
-
-  it('keeps a condition that only a dynamic attribute tests, and drops it with the last one', () => {
-    const used = egoForm(
-      { en: `Hello ${attribute(USED)}` },
-      {
-        dynamicAttributes: { [USED]: testsCondition(TESTED) },
-        conditions: { [TESTED]: RULES },
-      },
-    );
-    expect(withoutUnusedTextDefinitions(used, ENGLISH)).toBe(used);
-
-    const { dynamicAttributes: _d, conditions: _c, ...plain } = used;
-    expect(
-      withoutUnusedTextDefinitions(
-        { ...used, label: { en: 'Hello' } },
-        ENGLISH,
-      ),
-    ).toEqual({ ...plain, label: { en: 'Hello' } });
-  });
-
-  it('keeps a condition that a dynamic attribute tests while its wording is still being written', () => {
-    const stage = egoForm(
-      { en: `Hello ${attribute(USED)}` },
-      {
-        dynamicAttributes: {
-          [USED]: {
-            logic: 'conditions',
-            // The version has no wording yet, and "otherwise" is not text.
-            cases: [{ condition: TESTED, when: 'met' }],
-            otherwise: 7,
-          },
-        },
-        conditions: { [TESTED]: RULES, [OTHER]: RULES },
-      },
-    );
-    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
-      ...stage,
-      conditions: { [TESTED]: RULES },
-    });
   });
 
   // Conditions exist only in schema 9, which is unreleased: there is no
@@ -198,6 +61,11 @@ describe('withoutUnusedTextDefinitions: conditions', () => {
       ...stage,
       conditions: { [TESTED]: RULES },
     });
+  });
+
+  it('leaves alone a stage in which no text can be found', () => {
+    const stage = { type: 'NotAStage', conditions: { [TESTED]: RULES } };
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
   });
 });
 
@@ -370,9 +238,8 @@ describe('withoutUnusedTextDefinitions: form fields', () => {
 
 describe('withoutUnusedTextDefinitions: the order of a save', () => {
   // A question that a language's form no longer places is the last text to
-  // name a dynamic attribute, which is the last thing to test a condition:
-  // all three go in one save.
-  it('drops a field’s question, then the dynamic attribute only it named, then the condition only that tested', () => {
+  // test a condition: both go in one save.
+  it('drops a field’s question, then the condition only it tested', () => {
     const stage = {
       id: 'stage',
       type: 'EgoForm',
@@ -386,11 +253,10 @@ describe('withoutUnusedTextDefinitions: the order of a save', () => {
           {
             id: NAME_FIELD,
             variable: 'name',
-            prompt: { en: 'Name?', es: `¿Nombre de ${attribute(USED)}?` },
+            prompt: { en: 'Name?', es: testing(TESTED) },
           },
         ],
       },
-      dynamicAttributes: { [USED]: testsCondition(TESTED) },
       conditions: { [TESTED]: RULES },
     };
     expect(withoutUnusedTextDefinitions(stage, BILINGUAL)).toEqual({
@@ -412,7 +278,7 @@ describe('the owners of text', () => {
         stages: [{}, {}],
         codebook: {
           node: {
-            person: { dynamicLabel: { text: { en: 'P' } } },
+            person: { label: { en: 'P' } },
             place: {},
           },
           edge: { knows: {} },
@@ -426,8 +292,6 @@ describe('the owners of text', () => {
       ['codebook', 'node', 'place'],
       ['codebook', 'edge', 'knows'],
       ['codebook', 'ego'],
-      // LEGACY(W3-E)
-      ['codebook', 'node', 'person', 'dynamicLabel'],
     ]);
   });
 
@@ -436,9 +300,11 @@ describe('the owners of text', () => {
       'stages',
       2,
     ]);
-    expect(
-      ownerOfTextPath(['codebook', 'node', 'person', 'dynamicLabel', 'text']),
-    ).toEqual(['codebook', 'node', 'person', 'dynamicLabel']);
+    expect(ownerOfTextPath(['codebook', 'node', 'person', 'label'])).toEqual([
+      'codebook',
+      'node',
+      'person',
+    ]);
     expect(
       ownerOfTextPath(['codebook', 'node', 'person', 'variables', 'v']),
     ).toBeUndefined();

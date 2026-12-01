@@ -10,33 +10,18 @@ import {
 } from '@codaco/fresco-ui/PresentationalText';
 import {
   type Codebook,
-  type DynamicAttribute,
-  type DynamicAttributeVersion,
-  dynamicAttributeVersions,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
-  type LocaleTag,
-  dynamicMessageParts,
-  dynamicValueNamesIn,
-  inlineMarkdownText,
-  type MessagePart,
-  NUMBER_WORDING_COUNT,
   optionIdFromCaseKey,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
-  pluralCountExamples,
   TRUE_CASE,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import {
-  asLocalizedString,
-  type StoredTranslation,
-} from '../../localization/localizedText.ts';
-import {
-  dynamicAttributePillName,
   variablePillKindOf,
   type VariablePillProps,
 } from '../VariablePill.tsx';
@@ -66,35 +51,17 @@ export const valueNamingMessages = defineMessages({
     description:
       'Name of an inserted value, as it appears in the text and in the insert-a-value menu: the Label of a node, which the interview shows on the node. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person.',
   },
-  isParticipant: {
-    id: 'protocolBuilder.dynamicText.isParticipant',
-    defaultMessage: 'Participant or someone else',
-    description:
-      'Name of a value that a question on the Family Pedigree stage can choose its wording by: whether the family member the question is asked about is the participant themselves or someone else in their family. It chooses which version of the text is shown. It is never shown.',
-  },
-  defaultNodeLabel: {
-    id: 'protocolBuilder.dynamicText.defaultNodeLabel',
-    defaultMessage: 'Default label',
-    description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu of a node type’s own label: the label the interview would choose for the node if the node type had no label of its own, taken from the node’s name or another of its answers. A node is one entity in the network, which may not be a person.',
-  },
   deletedAttribute: {
     id: 'protocolBuilder.dynamicText.deletedAttribute',
     defaultMessage: 'Deleted attribute',
     description:
       'Shown in place of a value in a piece of text that a participant reads, when the attribute that the value comes from has been deleted from the codebook. The researcher should remove the value or insert another one.',
   },
-  showsNothing: {
-    id: 'protocolBuilder.dynamicText.showsNothing',
-    defaultMessage: 'Shows nothing',
-    description:
-      'Shown in the pill of a dynamic attribute whose versions are all empty, and as a muted hint inside an empty box for one version of a dynamic attribute. An empty version is allowed: nothing is shown in its place during the interview. A dynamic attribute is a word or phrase in a sentence that reads differently in different cases.',
-  },
   deletedDynamicAttribute: {
     id: 'protocolBuilder.dynamicText.deletedDynamicAttribute',
     defaultMessage: 'Deleted dynamic attribute',
     description:
-      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage or from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, or one that its logic chooses, such as “their”, “her” or “his”.',
+      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant.',
   },
   deletedOption: {
     id: 'protocolBuilder.dynamicText.deletedOption',
@@ -151,15 +118,8 @@ type NamingSources = Readonly<{
   codebook?: Readonly<Codebook> | undefined;
   /** The conditions declared beside the text, by id. */
   conditions?: Readonly<Record<string, unknown>> | undefined;
-  /** The dynamic attributes declared beside the text, by id. */
-  dynamicAttributes?: Readonly<Record<string, unknown>> | undefined;
   /** A translatable string in the language being read. */
   labelText?: (label: unknown) => string;
-  /**
-   * A dynamic attribute's wording in the language being read, as stored, with
-   * its language. Without it, the first translation that the wording has.
-   */
-  wordingOf?: (wording: unknown) => StoredTranslation | undefined;
   /**
    * The interface's language and direction, which a pill named in the
    * interface's own words (“Today’s date”) is read in. Without it, pills
@@ -174,9 +134,8 @@ export type ValueNaming = Readonly<{
   /**
    * What any name the text uses is called: an attribute by its name wherever
    * the codebook still has it, a deleted one as a deleted attribute, a node's
-   * Label as "Label", a dynamic attribute of a codebook entity type by its
-   * name, and a stage's own dynamic attribute (LEGACY(W3-E)) by its values.
-   * A value of one of two nodes says which node it belongs to.
+   * Label as "Label", and a dynamic attribute of a codebook entity type by
+   * its name. A value of one of two nodes says which node it belongs to.
    */
   recordedLabel: (name: string) => PresentationalText;
   /**
@@ -190,157 +149,6 @@ export type ValueNaming = Readonly<{
   /** The pill the editor draws for a value name. */
   pillFor: (name: string) => VariablePillProps;
 }>;
-
-/**
- * How a value that wording shows is written in a summary of it in words: by
- * what it is called, in square brackets, as in "[Name]’s doctor".
- */
-export type WordingValueText = (name: string) => string;
-
-/** Each value shown by its name alone, where nothing names it better. */
-const valueNamed: WordingValueText = (name) => `[${name}]`;
-
-/**
- * One version of wording, read as `dynamicMessageParts` gives it, as the
- * words it shows: its markdown without bold or italics, each value written
- * by `valueText`.
- */
-const wordsOf = (
-  parts: readonly MessagePart[],
-  valueText: WordingValueText,
-): string =>
-  inlineMarkdownText(parts)
-    .map((part) => (typeof part === 'string' ? part : valueText(part.argument)))
-    .join('');
-
-/** Every value present: a summary chooses no version by a value. */
-const PRESENT = () => ({ missing: false }) as const;
-
-/**
- * The wording of a version as it reads: its words, without bold or italics,
- * and each value it shows as `valueText` writes it.
- */
-export const versionWordingText = (
-  message: string,
-  locale: LocaleTag,
-  valueText: WordingValueText = valueNamed,
-): string => wordsOf(dynamicMessageParts(message, locale, PRESENT), valueText);
-
-/**
- * Number wording as it reads: each of its versions, in `locale`'s plural
- * forms, showing the first number it is for ("1 child", "2 children"), with
- * each other value as `valueText` writes it. Wording that does not change
- * with the number reads once.
- */
-export const numberWordingExamples = (
-  message: string,
-  locale: LocaleTag,
-  valueText: WordingValueText = valueNamed,
-): string[] => {
-  let format: (count: number) => string = String;
-  try {
-    const numbers = new Intl.NumberFormat(locale);
-    format = (count) => numbers.format(count);
-  } catch {
-    // A tag that Intl does not know shows the number in plain digits.
-  }
-  if (!dynamicValueNamesIn(message).includes(NUMBER_WORDING_COUNT)) {
-    return [versionWordingText(message, locale, valueText)];
-  }
-  return [...pluralCountExamples(locale)].flatMap(([, counts]) => {
-    const count = counts[0];
-    if (count === undefined) return [];
-    const parts = dynamicMessageParts(message, locale, (name) =>
-      name === NUMBER_WORDING_COUNT
-        ? { missing: false, count }
-        : { missing: false },
-    );
-    return [
-      wordsOf(parts, (name) =>
-        name === NUMBER_WORDING_COUNT ? format(count) : valueText(name),
-      ),
-    ];
-  });
-};
-
-/** The first translation that `wording` has, with its language. */
-const firstTranslation = (wording: unknown): StoredTranslation | undefined => {
-  const [first] = Object.entries(asLocalizedString(wording) ?? {});
-  return first === undefined
-    ? undefined
-    : { message: first[1], locale: first[0] };
-};
-
-/**
- * The wordings of a dynamic attribute in branch order, as `wordingOf` reads
- * each version (see `dynamicAttributeVersions`): number wording as each of
- * its plural versions with an example number, any other version as its
- * words, each value that a version shows written by `valueText`. What its
- * pill shows, joined by `dynamicAttributePillName`.
- */
-export const dynamicAttributeWordings = (
-  dynamicAttribute: DynamicAttribute,
-  wordingOf: (
-    wording: unknown,
-  ) => StoredTranslation | undefined = firstTranslation,
-  valueText: WordingValueText = valueNamed,
-): string[] =>
-  dynamicAttributeVersions(dynamicAttribute).flatMap((version) => {
-    const found = wordingOf(version.wording);
-    if (found === undefined) return [];
-    return version.role === 'number'
-      ? numberWordingExamples(found.message, found.locale, valueText)
-      : [versionWordingText(found.message, found.locale, valueText)];
-  });
-
-/** Whether `path` begins with every part of `prefix`. */
-const startsWith = (
-  path: readonly PropertyKey[],
-  prefix: readonly PropertyKey[],
-): boolean => prefix.every((part, index) => path[index] === part);
-
-/**
- * The version of `dynamicAttribute` that `path` (a path in the definition) is
- * about: the version whose wording it is in, or whose entry of a case or an
- * answer it is in, such as the condition that a case tests. Undefined for a
- * path outside every version.
- */
-export const dynamicAttributeVersionAt = (
-  dynamicAttribute: DynamicAttribute,
-  path: readonly PropertyKey[],
-): DynamicAttributeVersion | undefined =>
-  dynamicAttributeVersions(dynamicAttribute).find(
-    (version) =>
-      startsWith(path, version.path) ||
-      // The entry that contains the wording and what chooses it.
-      (version.keyPath !== undefined &&
-        startsWith(path, version.path.slice(0, -1))),
-  );
-
-/** The definition `value` is, read leniently, or undefined. */
-export const asDynamicAttribute = (
-  value: unknown,
-): DynamicAttribute | undefined => {
-  if (!isRecord(value)) return undefined;
-  switch (value.logic) {
-    case 'conditions':
-      return Array.isArray(value.cases)
-        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stage's own value, which only the editor writes; each part is read defensively where it is used
-          (value as DynamicAttribute)
-        : undefined;
-    case 'answers':
-      return typeof value.value === 'string' && Array.isArray(value.answers)
-        ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above
-          (value as DynamicAttribute)
-        : undefined;
-    case 'number':
-    case 'participant':
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above
-      return value as DynamicAttribute;
-    default:
-      return undefined;
-  }
-};
 
 export const namingFor = (
   intl: IntlShape,
@@ -395,33 +203,6 @@ export const namingFor = (
       : codebookVariable(sources.codebook, parsed.variableId);
   };
   const wordingText = (wording: unknown) => sources.labelText?.(wording) ?? '';
-  // `naming` are the dynamic attributes whose names are being written
-  // further out: wording that shows one of them again, which validation
-  // refuses, names it by an ellipsis rather than for ever.
-  const dynamicAttributeName = (
-    id: string,
-    naming: ReadonlySet<string> = new Set(),
-  ): string | undefined => {
-    const dynamicAttribute = asDynamicAttribute(
-      sources.dynamicAttributes !== undefined &&
-        Object.hasOwn(sources.dynamicAttributes, id)
-        ? sources.dynamicAttributes[id]
-        : undefined,
-    );
-    if (dynamicAttribute === undefined) return undefined;
-    const within = new Set([...naming, id]);
-    return dynamicAttributePillName(
-      dynamicAttributeWordings(dynamicAttribute, sources.wordingOf, (name) => {
-        const parsed = parseDynamicValueName(name);
-        if (parsed?.kind === 'dynamicAttribute' && parsed.role === undefined) {
-          if (within.has(parsed.id)) return '…';
-          const shown = dynamicAttributeName(parsed.id, within);
-          return shown === undefined ? '' : `[${shown}]`;
-        }
-        return `[${presentationalTextValue(recordedLabel(name))}]`;
-      }),
-    );
-  };
   const recordedLabel = (name: string): PresentationalText => {
     const parsed = parseDynamicValueName(name);
     if (parsed === undefined) return { text: name, dir: 'auto' };
@@ -429,13 +210,7 @@ export const namingFor = (
       case 'intrinsic':
         return intl.formatMessage(valueNamingMessages.today);
       case 'label':
-        // In a node type's own label, the label is the one the interview
-        // would otherwise have chosen.
-        return sources.context.nodeLabel === true
-          ? intl.formatMessage(valueNamingMessages.defaultNodeLabel)
-          : labelOf(parsed.role);
-      case 'participant':
-        return intl.formatMessage(valueNamingMessages.isParticipant);
+        return labelOf(parsed.role);
       case 'condition':
         return sources.conditions !== undefined &&
           Object.hasOwn(sources.conditions, parsed.conditionId)
@@ -443,24 +218,13 @@ export const namingFor = (
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
         // A codebook entity type's, by its name.
-        if (parsed.role !== undefined) {
-          const named = codebookDynamicAttributeName(parsed.role, parsed.id);
-          return named === undefined
-            ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
-            : attributeLabel(parsed.role, named);
-        }
-        // LEGACY(W3-E): a stage's own, by its versions.
-        const shown = dynamicAttributeName(parsed.id);
-        // The wording someone wrote, in its own direction. Every version
-        // empty is a dynamic attribute that shows nothing.
-        if (shown === undefined) {
-          return intl.formatMessage(
-            valueNamingMessages.deletedDynamicAttribute,
-          );
-        }
-        return shown === ''
-          ? intl.formatMessage(valueNamingMessages.showsNothing)
-          : { text: shown, dir: 'auto' };
+        const named =
+          parsed.role === undefined
+            ? undefined
+            : codebookDynamicAttributeName(parsed.role, parsed.id);
+        return parsed.role === undefined || named === undefined
+          ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
+          : attributeLabel(parsed.role, named);
       }
       // SHIM(W1-A): a function is named as a name that refers to nothing,
       // until the editor names functions.
@@ -482,12 +246,7 @@ export const namingFor = (
     if (choice.role === undefined) {
       return intl.formatMessage(valueNamingMessages.today);
     }
-    if (choice.kind === 'condition' || choice.kind === 'participant') {
-      return recordedLabel(choice.name);
-    }
-    if (choice.kind === 'label' && choice.defaultLabel === true) {
-      return intl.formatMessage(valueNamingMessages.defaultNodeLabel);
-    }
+    if (choice.kind === 'condition') return recordedLabel(choice.name);
     if (choice.kind === 'label') return labelOf(choice.role);
     return attributeLabel(
       choice.role,
@@ -541,13 +300,11 @@ export const namingFor = (
         return { ...shown, kind: 'datetime' };
       case 'label':
         return { ...shown, kind: 'text' };
-      case 'participant':
       case 'condition':
         return { ...shown, kind: 'boolean' };
       case 'dynamicAttribute':
-        return (parsed.role === undefined
-          ? dynamicAttributeName(parsed.id)
-          : codebookDynamicAttributeName(parsed.role, parsed.id)) === undefined
+        return parsed.role === undefined ||
+          codebookDynamicAttributeName(parsed.role, parsed.id) === undefined
           ? { ...shown, kind: 'dynamic', missing: true }
           : { ...shown, kind: 'dynamic' };
       case 'attribute': {

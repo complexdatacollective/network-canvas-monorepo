@@ -147,7 +147,9 @@ describe('processAttributes', () => {
   describe('encrypted variables', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },

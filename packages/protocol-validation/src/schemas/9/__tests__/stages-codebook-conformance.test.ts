@@ -6,6 +6,7 @@ import {
   testVariableId,
   withTestCodebookIds,
 } from '../../../__tests__/testIds.ts';
+import { withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import { assetSchema } from '../assets/index.ts';
 import { CodebookSchema } from '../codebook/codebook.ts';
@@ -458,8 +459,11 @@ describe('Side panel title and dataSource non-empty', () => {
 
   it('accepts a panel whose dataSource names an asset', () => {
     expect(
-      panelSchema.safeParse({ ...basePanel, dataSource: 'roster-asset' })
-        .success,
+      panelSchema.safeParse({
+        ...basePanel,
+        dataSource: 'roster-asset',
+        columnMapping: [{ column: 'name', variable: 'name' }],
+      }).success,
     ).toBe(true);
   });
 });
@@ -470,9 +474,9 @@ describe('NameGeneratorRoster dataSource and matchProperties non-empty', () => {
     label: localized('Roster'),
     type: 'NameGeneratorRoster' as const,
     allAddedNotice: localized('There is nothing left to add from this list.'),
-    unnamedLabel: localized('Unnamed {count}'),
     subject: { entity: 'node' as const, type: 'person' },
     dataSource: 'roster-asset',
+    columnMapping: [{ column: 'name', variable: 'name' }],
     panelTitle: localized('Available to add'),
     prompts: [{ id: testId('p1'), text: localized('Pick someone') }],
   };
@@ -519,14 +523,14 @@ describe('Codebook cross-entity record-key collision (#663)', () => {
   it('accepts the same record key reused within compatible definitions across entities only when distinct keys', () => {
     const result = parseCodebook({
       node: {
-        person: {
+        person: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
             v1: { name: 'Age', type: 'number' },
           },
-        },
+        }),
       },
       edge: {
         family: {
@@ -546,14 +550,14 @@ describe('Codebook cross-entity record-key collision (#663)', () => {
   it('rejects a variable record key reused across a node and an edge type', () => {
     const result = parseCodebook({
       node: {
-        person: {
+        person: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
             shared: { name: 'Age', type: 'number' },
           },
-        },
+        }),
       },
       edge: {
         family: {
@@ -579,22 +583,22 @@ describe('Codebook cross-entity record-key collision (#663)', () => {
   it('rejects a variable record key reused across two node types', () => {
     const result = parseCodebook({
       node: {
-        person: {
+        person: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
             shared: { name: 'Age', type: 'number' },
           },
-        },
-        place: {
+        }),
+        place: withDefaultNodeLabel({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'circle' },
           variables: {
             shared: { name: 'Label', type: 'text' },
           },
-        },
+        }),
       },
     });
     expect(parseIssues(result)).toEqual([
@@ -609,14 +613,14 @@ describe('Codebook cross-entity record-key collision (#663)', () => {
   it('rejects a variable record key reused across a node type and ego', () => {
     const result = parseCodebook({
       node: {
-        person: {
+        person: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
             shared: { name: 'Age', type: 'number' },
           },
-        },
+        }),
       },
       ego: {
         variables: {

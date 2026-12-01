@@ -13,7 +13,7 @@ import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import SummaryContext from '../../SummaryContext';
 import Stage from '../Stage';
@@ -340,14 +340,14 @@ describe('Protocol Summary form text that shows values', () => {
       ...protocol,
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: nodeTypeFixture({
             name: 'Person',
             color: 'node-color-seq-1',
             variables: {
               [NICK]: { name: 'Preferred name', type: 'text' },
               [testVariableId('age')]: { name: 'Age', type: 'number' },
             },
-          },
+          }),
         },
         edge: {},
         ego: {},

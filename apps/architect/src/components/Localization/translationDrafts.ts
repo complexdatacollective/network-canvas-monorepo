@@ -24,7 +24,6 @@ import {
   type FieldTextProblem,
   type FieldTextRule,
   findDynamicValueProblems,
-  findNodeLabelProblems,
   type LocaleTag,
   type LocalizedString,
   STAGE_LABEL_TOO_LONG,
@@ -38,16 +37,12 @@ import { getTranslationGroups, type TranslationRow } from '~/selectors/issues';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
-  type CellValue,
   cellValue,
-  hasWordingBy,
   pathKey,
   readCellValue,
   type TextPath,
   translationFieldName,
   useStablePath,
-  withoutWordingBy,
-  withWordingBy,
 } from './cellNames';
 import { fieldsLeftOut, formFieldsAt, formVariables } from './formTranslations';
 import {
@@ -201,22 +196,15 @@ const dynamicValueProblem = (
       path: [...row.path],
       value,
       dynamicValues: row.dynamicValues,
-      // Number wording may also show the number (`count`).
       ...(row.arguments !== undefined && { arguments: row.arguments }),
     },
   ];
-  // A node type's own label, and the wording of its dynamic attributes, are
-  // checked against its codebook entry; any other text against its stage.
-  const problems =
-    row.path[0] === 'codebook'
-      ? findNodeLabelProblems({ codebook: protocol.codebook }, hits)
-      : findDynamicValueProblems(
-          {
-            codebook: protocol.codebook,
-            stages: protocol.stages,
-          },
-          hits,
-        );
+  // The text of a codebook entity type's definitions is checked against its
+  // codebook entry, and any other text against its stage.
+  const problems = findDynamicValueProblems(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    hits,
+  );
   return problems.find((problem) => pathKey(problem.path) === at)?.message;
 };
 
@@ -340,9 +328,9 @@ const cellValidation =
             );
             return;
           }
-          // Checked against the conditions and dynamic attributes as the
-          // table holds them, so a dynamic attribute created in a cell is
-          // known to the text that shows it.
+          // Checked against the conditions and uses of functions as the
+          // table holds them, so a condition created in a cell is known to
+          // the text that tests it.
           const problem = dynamicValueProblem(
             protocolInTable(state, formValues) ?? protocol,
             row,
@@ -446,18 +434,6 @@ const recheckLeftCells = (formStore: FormStoreApi, except?: string) => {
 };
 
 /**
- * The fields of the cells of versions' wording into which the popover of the
- * cell whose field is `writer` wrote wording that they still keep as its.
- */
-const cellsWordedBy = (
-  state: ReturnType<FormStoreApi['getState']>,
-  writer: string,
-): string[] =>
-  [...state.fields.keys()].filter((fieldName) =>
-    hasWordingBy(readCellValue(state.getFieldState(fieldName)?.value), writer),
-  );
-
-/**
  * One cell, held in the translation table's form until the table is saved:
  * the translation it shows, whether it differs from what the protocol has
  * (its translation, or the logic its editor changed), and why it cannot be
@@ -486,11 +462,6 @@ export const useTranslationDraft = ({
   const text = field === undefined ? stored : readCellValue(field.value).text;
   const changed =
     field !== undefined && !isEqual(field.value, field.initialValue);
-  // Wording this cell's popovers wrote into versions' rows, which those rows
-  // show as unsaved, is this cell's to take back too.
-  const wroteWording = useFormStore(
-    (state) => cellsWordedBy(state, name).length > 0,
-  );
   const error =
     field?.meta.isBlurred === true && !field.meta.isValidating
       ? firstError
@@ -550,11 +521,7 @@ export const useTranslationDraft = ({
     }
   };
 
-  /**
-   * Writes `next` as the cell's text, keeping the logic it changed. Text
-   * typed in a version's row replaces the wording that popovers wrote there,
-   * so it is the row's own (see `WordingWrites`).
-   */
+  /** Writes `next` as the cell's text, keeping the logic it changed. */
   const writeText = (next: string) => {
     const state = formStore.getState();
     const held = readCellValue(state.getFieldState(name)?.value);
@@ -600,22 +567,9 @@ export const useTranslationDraft = ({
     recheckLeftCells(formStore, name);
   };
 
-  /**
-   * Puts back what the protocol has: the text, the logic it changed, and the
-   * wording its popovers wrote into versions' rows. A row typed in after a
-   * popover wrote it keeps what was typed.
-   */
+  /** Puts back what the protocol has: the text, and the logic it changed. */
   const revert = () => {
     const state = formStore.getState();
-    for (const worded of cellsWordedBy(state, name)) {
-      state.setFieldValue(
-        worded,
-        withoutWordingBy(
-          readCellValue(state.getFieldState(worded)?.value),
-          name,
-        ),
-      );
-    }
     if (state.fields.has(name)) state.resetField(name);
     recheckLeftCells(formStore);
   };
@@ -623,9 +577,8 @@ export const useTranslationDraft = ({
   return {
     name,
     text,
+    /** Whether the cell differs from the protocol: Escape puts it back. */
     changed,
-    /** Whether Escape in the cell has anything to put back. */
-    revertible: changed || wroteWording,
     error,
     change,
     leave,
@@ -638,8 +591,7 @@ export const useTranslationDraft = ({
  * protocol (`protocolInTable`): whether the protocol's rule for where a
  * localized string is needed (`expectedLocalesOf`) expects it there. So the
  * question of a field is used where the form in that language, or the form
- * that the language falls back to, places the field, and a version of a
- * dynamic attribute where its owner's text shows the dynamic attribute.
+ * that the language falls back to, places the field.
  */
 export const useUsedInTable = (row: TranslationRow, locale: LocaleTag) => {
   const appStore = useAppStore();
@@ -669,7 +621,7 @@ export const useInTableAt = (path: readonly (string | number)[]): unknown => {
   );
 };
 
-/** The conditions or dynamic attributes of one owner, and how to write them. */
+/** The conditions or uses of functions of one owner, and how to write them. */
 type DefinitionsInTable = Readonly<{
   values: Readonly<Record<string, unknown>>;
   /** Undefined where they are only read. */
@@ -703,15 +655,12 @@ const useFieldValues = (
 };
 
 /**
- * The conditions and dynamic attributes of the owner of a cell's text, as
- * the table holds them (`definitionsInTable`), and how its cell writes them:
- * as the stage editor writes a stage's, so a cell's logic block can test new
- * rules and its text can show a new dynamic attribute. A change is kept with
- * the cell that made it (see `logicEdits`) until the table is saved, which
- * writes it with the text that uses it, and Cancel discards it.
- *
- * A saved version's wording is a row of its own, so a change to it is
- * written to that row's cell, which shows it. Undefined without an owner.
+ * The conditions and uses of functions of the owner of a cell's text, as the
+ * table holds them (`definitionsInTable`), and how its cell writes them: as
+ * the stage editor writes a stage's, so a cell's logic block can test new
+ * rules. A change is kept with the cell that made it (see `logicEdits`)
+ * until the table is saved, which writes it with the text that uses it, and
+ * Cancel discards it. Undefined without an owner.
  */
 export const useDefinitionsInTable = (
   owner: TextOwnerPath | undefined,
@@ -723,7 +672,7 @@ export const useDefinitionsInTable = (
 ):
   | Readonly<{
       conditions: DefinitionsInTable;
-      dynamicAttributes: DefinitionsInTable;
+      functions: DefinitionsInTable;
     }>
   | undefined => {
   const formStore = useTableForm();
@@ -752,51 +701,26 @@ export const useDefinitionsInTable = (
     (key: TextDefinitionKey, next: Readonly<Record<string, unknown>>) => {
       if (cellPath === undefined || cellLocale === undefined) return;
       const appState = appStore.getState();
-      const register = (path: TextPath, locale: LocaleTag) => {
-        const row = findRow(appState, path);
-        if (row === undefined) return false;
-        registerTranslationCell(
-          formStore,
-          row,
-          locale,
-          () => appStore.getState(),
-          () => words.current,
-        );
-        return true;
-      };
-      const { logic, wordings } = logicWrite(
+      const row = findRow(appState, cellPath);
+      if (row === undefined) return;
+      registerTranslationCell(
+        formStore,
+        row,
+        cellLocale,
+        () => appStore.getState(),
+        () => words.current,
+      );
+      const logic = logicWrite(
         appState,
         formStore.getState().getFormValues(),
         { path: cellPath, locale: cellLocale },
         key,
         next,
       );
-      /**
-       * Gives the cell at `path` in `locale` what `change` makes of what it
-       * holds, registering it first.
-       */
-      const writeCell = (
-        path: TextPath,
-        locale: LocaleTag,
-        change: (was: CellValue) => CellValue,
-      ) => {
-        if (!register(path, locale)) return;
-        const name = translationFieldName(path, locale);
-        const state = formStore.getState();
-        state.setFieldValue(
-          name,
-          change(readCellValue(state.getFieldState(name)?.value)),
-        );
-      };
-      // Kept as the wording of the cell whose popover wrote it, so Escape
-      // there takes it back.
-      const writer = translationFieldName(cellPath, cellLocale);
-      for (const wording of wordings) {
-        writeCell(wording.path, wording.locale, (was) =>
-          withWordingBy(was, writer, wording.text),
-        );
-      }
-      writeCell(cellPath, cellLocale, (was) => cellValue(was.text, logic));
+      const name = translationFieldName(cellPath, cellLocale);
+      const state = formStore.getState();
+      const was = readCellValue(state.getFieldState(name)?.value);
+      state.setFieldValue(name, cellValue(was.text, logic));
       recheckLeftCells(formStore);
     },
     [appStore, cellLocale, cellPath, formStore, words],
@@ -812,26 +736,15 @@ export const useDefinitionsInTable = (
     );
     const appState = appStore.getState();
     const writable = cellPath !== undefined;
+    const definitionsOf = (key: TextDefinitionKey): DefinitionsInTable => ({
+      values: definitionsInTable(appState, values, stableOwner, key),
+      ...(writable && {
+        set: (next: Readonly<Record<string, unknown>>) => write(key, next),
+      }),
+    });
     return {
-      conditions: {
-        values: definitionsInTable(appState, values, stableOwner, 'conditions'),
-        ...(writable && {
-          set: (next: Readonly<Record<string, unknown>>) =>
-            write('conditions', next),
-        }),
-      },
-      dynamicAttributes: {
-        values: definitionsInTable(
-          appState,
-          values,
-          stableOwner,
-          'dynamicAttributes',
-        ),
-        ...(writable && {
-          set: (next: Readonly<Record<string, unknown>>) =>
-            write('dynamicAttributes', next),
-        }),
-      },
+      conditions: definitionsOf('conditions'),
+      functions: definitionsOf('functions'),
     };
     // `names` follows the protocol, which the stored definitions are read
     // from.

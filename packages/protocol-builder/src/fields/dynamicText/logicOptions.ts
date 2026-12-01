@@ -7,14 +7,13 @@ import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.
  * control lists it. `if` and `ifNot` are both `conditions`, with the first
  * row's rules met or not met.
  */
-export type LogicOption = 'if' | 'ifNot' | 'answers' | 'number' | 'participant';
+export type LogicOption = 'if' | 'ifNot' | 'answers' | 'number';
 
 export const LOGIC_OPTIONS: readonly LogicOption[] = [
   'if',
   'ifNot',
   'answers',
   'number',
-  'participant',
 ];
 
 /** What the logic chooses: a word or phrase in a sentence, or content. */
@@ -25,7 +24,7 @@ export const logicMessages = defineMessages({
     id: 'protocolBuilder.logic.logicLabel',
     defaultMessage: 'Logic',
     description:
-      'Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, by a number, or by whether a person is the participant.',
+      'Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, or by a number.',
   },
   if: {
     id: 'protocolBuilder.dynamicText.logicIf',
@@ -62,12 +61,6 @@ export const logicMessages = defineMessages({
     defaultMessage: 'Content for singular or plural numbers',
     description:
       'Choice of logic for a logic block: content that suits the number in an attribute, with one version for each number form that the language distinguishes.',
-  },
-  participant: {
-    id: 'protocolBuilder.logic.participant',
-    defaultMessage: 'Participant or someone else',
-    description:
-      'Choice of logic for a dynamic attribute or a logic block on the form of a Family Pedigree: one version when the family member that the form asks about is the participant, and another for everyone else.',
   },
   ifWordingDescription: {
     id: 'protocolBuilder.logic.ifWordingDescription',
@@ -111,26 +104,6 @@ export const logicMessages = defineMessages({
     description:
       'Explains the logic that gives one version for each plural form of a number, under the Logic control of a dynamic attribute or a logic block.',
   },
-  participantWordingDescription: {
-    id: 'protocolBuilder.logic.participantWordingDescription',
-    defaultMessage:
-      'Different wording for the participant and for everyone else.',
-    description:
-      'Explains the “Participant or someone else” logic of a dynamic attribute, under the Logic control.',
-  },
-  participantContentDescription: {
-    id: 'protocolBuilder.logic.participantContentDescription',
-    defaultMessage:
-      'Different content for the participant and for everyone else.',
-    description:
-      'Explains the “Participant or someone else” logic of a logic block, under the Logic control.',
-  },
-  participantUnavailable: {
-    id: 'protocolBuilder.logic.participantUnavailable',
-    defaultMessage: 'Only in the form of a Family Pedigree.',
-    description:
-      'Why the “Participant or someone else” logic cannot be chosen here: it is only available in the form of a Family Pedigree stage, which asks about each family member, one of whom is the participant.',
-  },
   noRulesUnavailable: {
     id: 'protocolBuilder.logic.noRulesUnavailable',
     defaultMessage: 'There is nothing here that rules can be about.',
@@ -170,14 +143,12 @@ export const logicOptionLabel = (
           : logicMessages.answersContent,
       );
     case 'number':
+    default:
       return intl.formatMessage(
         subject === 'wording'
           ? logicMessages.numberWording
           : logicMessages.numberContent,
       );
-    case 'participant':
-    default:
-      return intl.formatMessage(logicMessages.participant);
   }
 };
 
@@ -204,14 +175,8 @@ export const logicOptionDescription = (
     case 'answers':
       return intl.formatMessage(logicMessages.answersDescription);
     case 'number':
-      return intl.formatMessage(logicMessages.numberDescription);
-    case 'participant':
     default:
-      return intl.formatMessage(
-        wording
-          ? logicMessages.participantWordingDescription
-          : logicMessages.participantContentDescription,
-      );
+      return intl.formatMessage(logicMessages.numberDescription);
   }
 };
 
@@ -258,14 +223,10 @@ export const logicOptionUnavailableReason = (
         ? undefined
         : intl.formatMessage(logicMessages.noAnswersUnavailable);
     case 'number':
+    default:
       return numberChoices(choices).length > 0
         ? undefined
         : intl.formatMessage(logicMessages.noNumbersUnavailable);
-    case 'participant':
-    default:
-      return choices.some((choice) => choice.kind === 'participant')
-        ? undefined
-        : intl.formatMessage(logicMessages.participantUnavailable);
   }
 };
 

@@ -31,6 +31,7 @@ import {
   createProtocolObjectId,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   addLocales,
@@ -90,7 +91,7 @@ const protocolIn = (
     assetManifest: {},
     codebook: {
       node: {
-        [NODE_TYPE]: {
+        [NODE_TYPE]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -113,7 +114,7 @@ const protocolIn = (
               ],
             },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},
@@ -211,7 +212,7 @@ const withPedigree = (
     ...monolingual(),
     codebook: {
       node: {
-        [RELATIVE]: {
+        [RELATIVE]: nodeTypeFixture({
           name: 'relative',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -226,7 +227,7 @@ const withPedigree = (
               })),
             },
           },
-        },
+        }),
       },
       edge: {
         [FAMILY]: {
@@ -508,22 +509,28 @@ describe('removeLocale', () => {
     expect(removed.interfaceText).toBeUndefined();
   });
 
-  it('removes the dynamic attributes and conditions that only text in the removed language used, on stages and node labels', async () => {
+  it('removes the functions and conditions that only text in the removed language used, on stages and node types', async () => {
     const NAME_FIELD = testId('field-name');
     const NAME = testVariableId('name');
     const ASKED = testId('condition/asked');
-    const GREETING = testId('dynamic/greeting');
-    const GREETING_NAME = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      id: GREETING,
+    const ASKED_NAME = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: ASKED,
+    });
+    const INITIALS = testId('function/initials');
+    const INITIALS_NAME = dynamicValueNameFor({
+      kind: 'function',
+      id: INITIALS,
     });
     const PERSON = testTypeId('labelled-person');
     const LINKED = testId('condition/linked');
-    const STAR = testId('dynamic/star');
+    const LINKED_NAME = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: LINKED,
+    });
     const localization = { defaultLocale: 'en', locales: ['en', 'es'] };
     const field = fieldBlockMarkdown(NAME_FIELD);
-    // Only the Spanish heading shows the greeting, and only the greeting
-    // tests the condition.
+    // Only the Spanish heading shows the initials and tests the condition.
     const protocol = {
       name: 'Study',
       schemaVersion: 9,
@@ -531,40 +538,25 @@ describe('removeLocale', () => {
       assetManifest: {},
       codebook: {
         node: {
-          // Only the Spanish label shows the star.
+          // Only the Spanish Label tests whether the node is linked.
           [PERSON]: {
             name: 'person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
-            dynamicLabel: {
-              text: {
-                en: '{node_label}',
-                es: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: STAR })}} {node_label}`,
-              },
-              conditions: {
-                [LINKED]: {
-                  about: 'node',
-                  rules: [
-                    {
-                      type: 'edge',
-                      id: testId('rule/linked'),
-                      options: { count: 'GREATER_THAN', value: 0 },
-                    },
-                  ],
-                },
-              },
-              dynamicAttributes: {
-                [STAR]: {
-                  logic: 'conditions',
-                  cases: [
-                    {
-                      condition: LINKED,
-                      when: 'met',
-                      wording: { en: '*', es: '*' },
-                    },
-                  ],
-                  otherwise: { en: '-', es: '-' },
-                },
+            label: {
+              en: 'Person',
+              es: `{${LINKED_NAME}, select, true {Persona enlazada} other {Persona}}`,
+            },
+            conditions: {
+              [LINKED]: {
+                about: 'node',
+                rules: [
+                  {
+                    type: 'edge',
+                    id: testId('rule/linked'),
+                    options: { count: 'GREATER_THAN', value: 0 },
+                  },
+                ],
               },
             },
           },
@@ -596,23 +588,23 @@ describe('removeLocale', () => {
               ],
             },
           },
-          dynamicAttributes: {
-            [GREETING]: {
-              logic: 'conditions',
-              cases: [
-                {
-                  condition: ASKED,
-                  when: 'met',
-                  wording: { en: 'Sam', es: 'Sam' },
-                },
-              ],
-              otherwise: { en: 'friend', es: 'amigo' },
+          functions: {
+            [INITIALS]: {
+              function: 'initials',
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: NAME,
+              }),
             },
           },
           form: {
             content: {
               en: ['# About you', field].join('\n\n'),
-              es: [`# Hola, {${GREETING_NAME}}`, field].join('\n\n'),
+              es: [
+                `# Hola, {${ASKED_NAME}, select, true {Sam} other {{${INITIALS_NAME}}}}`,
+                field,
+              ].join('\n\n'),
             },
             fields: [
               {
@@ -631,11 +623,11 @@ describe('removeLocale', () => {
     const removed = protocolOf(removeLocale(protocol, 'es'));
 
     const [stage] = removed.stages;
-    expect(stage).not.toHaveProperty('dynamicAttributes');
+    expect(stage).not.toHaveProperty('functions');
     expect(stage).not.toHaveProperty('conditions');
-    expect(removed.codebook.node?.[PERSON]?.dynamicLabel).toEqual({
-      text: { en: '{node_label}' },
-    });
+    const person = removed.codebook.node?.[PERSON];
+    expect(person?.label).toEqual({ en: 'Person' });
+    expect(person).not.toHaveProperty('conditions');
     expect((await validateProtocol(removed)).success).toBe(true);
   });
 

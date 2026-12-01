@@ -11,8 +11,12 @@ import {
   type FormField,
   type Variable,
   VARIABLE_REFERENCE_VALIDATIONS,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -128,12 +132,12 @@ const unmarkedVariables: Record<string, Variable> = {
 
 const codebookWith = (nodeVariables: Record<string, Variable>): Codebook => ({
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: nodeVariables,
-    },
+    }),
   },
   edge: {},
   ego: { variables: {} },

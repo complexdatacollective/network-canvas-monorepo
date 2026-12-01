@@ -2,16 +2,12 @@ import {
   collectLocalizedStringsFromSchema,
   dynamicValueReferencesIn,
   type LocalizationDeclaration,
-  logicReads,
   optionIdFromCaseKey,
-  parseDynamicValueName,
-  readDynamicAttributeLogic,
   removedOptionIds,
   stageSchema,
   withoutRemovedOptionVersions,
   withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import {
@@ -28,15 +24,14 @@ import type { StagedCodebook } from '../state/stagedCodebook.ts';
  *
  * 1. holding exactly the wording settings that apply to the stage
  *    (`savedStageFields`), so the schema judges what is saved;
- * 2. without the versions that its text and dynamic attributes write for
- *    options that the stage's codebook changes leave out
- *    (`withoutVersionsForStagedRemovals`);
- * 3. without the form fields, dynamic attributes and conditions that nothing
+ * 2. without the versions that its text writes for options that the stage's
+ *    codebook changes leave out (`withoutVersionsForStagedRemovals`);
+ * 3. without the form fields, conditions and uses of functions that nothing
  *    uses any more, however their last use went
  *    (`withoutUnusedTextDefinitions`).
  *
  * The order is the contract: a version taken out in step 2 may have been the
- * last use of a field or a dynamic attribute, which step 3 then leaves out.
+ * last use of a field or a condition, which step 3 then leaves out.
  */
 export function stageAsSaved(
   identity: StageIdentity,
@@ -77,12 +72,12 @@ function withoutUnusedTextDefinitionsIn(
 }
 
 /**
- * `fields` without the versions that the stage's text and dynamic attributes
- * write for options that a variable in the stage's changed codebook sections
- * does not have (see `withoutRemovedOptionVersions`). An option can be
- * deleted from inside a stage editor (the Family Pedigree manages its gender
- * identity options there), and the stage's own text or one of its dynamic
- * attributes may have a version for it. That version names an option that
+ * `fields` without the versions that the stage's text writes for options
+ * that a variable in the stage's changed codebook sections does not have
+ * (see `withoutRemovedOptionVersions`). An option can be deleted from inside
+ * a stage editor (the Family Pedigree manages its gender identity options
+ * there), and the stage's own text may have a version for it, in a logic
+ * block or in inline logic. That version names an option that
  * no longer exists, so the stage's check would refuse the save until the
  * researcher found and removed it.
  *
@@ -118,11 +113,11 @@ function withoutVersionsForStagedRemovals(
 
 /**
  * The options that the stage's text gives a version for, in any translation,
- * by the variable whose select chooses them, and the options that the
- * stage's dynamic attributes give a version for, by the variable whose
- * answers they read. They are returned in the shape of a codebook record
- * that holds variables, so that `removedOptionIds` can compare them with the
- * options the changed sections have.
+ * by the variable whose select chooses them: the logic blocks and the inline
+ * logic of every translatable string of the stage. They are returned in the
+ * shape of a codebook record that contains variables, so that
+ * `removedOptionIds` can compare them with the options that the changed
+ * sections have.
  */
 function optionsTheTextChooses(
   identity: StageIdentity,
@@ -147,22 +142,6 @@ function optionsTheTextChooses(
     for (const message of Object.values(value)) {
       for (const { parsed, caseKeys } of dynamicValueReferencesIn(message)) {
         if (parsed?.kind === 'attribute') chooses(parsed.variableId, caseKeys);
-      }
-    }
-  }
-  // A dynamic attribute of the stage gives a version for an answer outside
-  // any text: in its logic (`logicReads`), read leniently, as a dynamic
-  // attribute that is still being written has it.
-  const definitions: unknown = fields.dynamicAttributes;
-  if (isRecord(definitions)) {
-    for (const definition of Object.values(definitions)) {
-      const logic = readDynamicAttributeLogic(definition);
-      if (logic === undefined) continue;
-      for (const { name, caseKeys } of logicReads(logic).values) {
-        const value = parseDynamicValueName(name);
-        if (value?.kind === 'attribute' && caseKeys.length > 0) {
-          chooses(value.variableId, caseKeys);
-        }
       }
     }
   }

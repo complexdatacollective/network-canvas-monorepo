@@ -37,6 +37,13 @@ const messages = defineMessages({
     description:
       'Label of the control under the rules of an “If” where a researcher chooses whether all of the rules must match or any one rule can match.',
   },
+  participantNotKnown: {
+    id: 'protocolBuilder.conditionRules.participantNotKnown',
+    defaultMessage:
+      'Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.',
+    description:
+      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the interview cannot know it: anywhere other than a node type’s Label and dynamic attributes, and the questions of a Family Pedigree stage’s person form (a form about one person in the participant’s family).',
+  },
   noRules: {
     id: 'protocolBuilder.conditionRules.noRules',
     defaultMessage: 'Add at least one rule.',
@@ -89,6 +96,11 @@ export type ConditionScope = Readonly<{
   codebook: Readonly<Codebook> | undefined;
   subject: ConditionSubject;
   allowEgoRules: boolean;
+  /**
+   * The roles among `aboutChoices` whose node may be the participant, which
+   * a rule may ask about; absent, none.
+   */
+  participantRoles?: ReadonlySet<ConditionRole>;
 }>;
 
 const aboutOf = (
@@ -99,17 +111,36 @@ const aboutOf = (
     ? value
     : aboutChoices[0];
 
+/** Whether the node that a condition is about may be the participant. */
+const mayBeParticipant = (
+  about: ConditionRole | undefined,
+  participantRoles: ReadonlySet<ConditionRole> | undefined,
+): boolean => about !== undefined && participantRoles?.has(about) === true;
+
 /**
  * Why a condition cannot be saved as it is, or undefined when it can: no
- * rules, or a rule that its codebook or its targets refuse.
+ * rules, a rule that asks whether a node is the participant where no node
+ * may be, or a rule that its codebook or its targets refuse.
  */
 export const conditionProblem = (
   condition: ConditionDraft,
-  { aboutChoices, codebook, subject, allowEgoRules }: ConditionScope,
+  {
+    aboutChoices,
+    codebook,
+    subject,
+    allowEgoRules,
+    participantRoles,
+  }: ConditionScope,
   intl: IntlShape,
 ): string | undefined => {
   if (condition.rules.length === 0) return intl.formatMessage(messages.noRules);
   const about = aboutOf(condition.about, aboutChoices);
+  if (
+    !mayBeParticipant(about, participantRoles) &&
+    condition.rules.some((rule) => rule.type === 'participant')
+  ) {
+    return intl.formatMessage(messages.participantNotKnown);
+  }
   return ruleSetValidationMessage(
     {
       rules: [...condition.rules],
@@ -171,6 +202,7 @@ export function ConditionRulesControl({
   codebook,
   subject,
   allowEgoRules,
+  participantRoles,
 }: ConditionRulesControlProps) {
   const intl = useAppIntl();
   const about = aboutOf(condition.about, aboutChoices);
@@ -209,6 +241,7 @@ export function ConditionRulesControl({
           component={ConditionRuleSetField}
           targets={targets}
           aboutEdge={about === 'edge'}
+          participantRules={mayBeParticipant(about, participantRoles)}
           joinLabel={intl.formatMessage(messages.match)}
           readOnly={readOnly}
           value={

@@ -7,7 +7,10 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -424,7 +427,7 @@ describe('the name generator editor', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [testTypeId('colleague')]: {
+        [testTypeId('colleague')]: withDefaultNodeLabel({
           name: 'colleague',
           color: 'node-color-seq-3',
           icon: 'add-a-person',
@@ -436,7 +439,7 @@ describe('the name generator editor', () => {
               component: 'Text',
             },
           },
-        },
+        }),
       },
     });
 

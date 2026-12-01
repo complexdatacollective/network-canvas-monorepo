@@ -7,11 +7,9 @@ import {
   CodebookDynamicAttributeSchema,
   codebookDefinitionsOf,
   codebookTextOf,
-  DynamicAttributeSchema,
   dynamicAttributeMayShow,
   dynamicAttributesShownBy,
   dynamicAttributeValueNames,
-  dynamicAttributeWordingNames,
   isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
   LabelSchema,
@@ -131,19 +129,6 @@ describe('a codebook dynamic attribute', () => {
       }).success,
     ).toBe(true);
   });
-
-  it('is not a stage’s own dynamic attribute, whose logic has kinds (LEGACY(W3-E))', () => {
-    const participant = {
-      logic: 'participant',
-      participant: { en: 'you' },
-      otherwise: { en: 'they' },
-    };
-    expect(DynamicAttributeSchema.safeParse(participant).success).toBe(true);
-    expect(
-      DynamicAttributeSchema.safeParse({ name: 'Pronoun', text: { en: 'a' } })
-        .success,
-    ).toBe(false);
-  });
 });
 
 describe('the definitions of one codebook entity type', () => {
@@ -184,11 +169,6 @@ describe('the definitions of one codebook entity type', () => {
         fr: `{${initials}}`,
       },
     };
-    expect(dynamicAttributeWordingNames(definition)).toEqual([
-      known,
-      NICKNAME,
-      initials,
-    ]);
     expect(dynamicAttributeValueNames(definition)).toEqual([
       known,
       NICKNAME,
@@ -209,10 +189,6 @@ describe('the definitions of one codebook entity type', () => {
         ...dynamicAttributesShownBy(LABEL_DEFINITION_KEY, definitions, owner),
       ].toSorted(),
     ).toEqual([PRONOUN, TITLE].toSorted());
-    // Without its owner, a name that has a role is no stage's own.
-    expect([
-      ...dynamicAttributesShownBy(LABEL_DEFINITION_KEY, definitions),
-    ]).toEqual([]);
     expect(
       dynamicAttributeMayShow(TITLE, LABEL_DEFINITION_KEY, definitions, owner),
     ).toBe(false);

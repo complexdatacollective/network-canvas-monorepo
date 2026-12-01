@@ -31,24 +31,29 @@ import {
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
 import VariablePickerField from '../VariablePickerField.tsx';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
+import { variablePillKindOf } from '../VariablePill.tsx';
 import { ConditionVersions } from './ConditionVersions.tsx';
-import { attributeOptionsFor } from './DynamicAttributeControls.tsx';
-import { newConditionVersion } from './dynamicAttributeDraft.ts';
-import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  type DynamicTextEnvironment,
+  useDynamicTextEnvironment,
+} from './editorEnvironment.ts';
 import {
   caseKeysOf,
   type LogicBlockState,
   logicBlockOf,
   logicBlockWithOption,
   logicBlockWithValue,
+  newConditionVersion,
 } from './logicBlockModel.ts';
 import {
+  answerChoices,
   isLogicOption,
   LOGIC_OPTIONS,
   logicMessages,
   logicOptionDescription,
   logicOptionLabel,
   logicOptionUnavailableReason,
+  numberChoices,
 } from './logicOptions.ts';
 
 export const logicBlockMessages = defineMessages({
@@ -116,6 +121,26 @@ export const logicBlockMessages = defineMessages({
       'Explanation in the dialog that asks a researcher to confirm deleting a logic block that contains content, such as text or fields, in its versions.',
   },
 });
+
+/**
+ * The attribute options of a logic block that reads an attribute's answers
+ * or number.
+ */
+const attributeOptionsFor = (
+  environment: DynamicTextEnvironment,
+  kind: 'answers' | 'number',
+): VariablePickerOption[] =>
+  (kind === 'answers'
+    ? answerChoices(environment.choices)
+    : numberChoices(environment.choices)
+  ).map((choice) => {
+    const type = variablePillKindOf(choice.variableType);
+    return {
+      value: choice.name,
+      label: presentationalTextValue(environment.naming.valueLabel(choice)),
+      ...(type !== undefined && { type }),
+    };
+  });
 
 /**
  * Deletes the logic block, asking first when any of its versions contains

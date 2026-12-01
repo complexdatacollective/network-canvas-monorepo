@@ -17,7 +17,7 @@ import {
   type Form as TForm,
   type Variable,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -87,13 +87,13 @@ const stage: NameGeneratorStage = {
 function buildProtocol(variable: Variable): ProtocolPayload {
   const codebook: Codebook = {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         icon: 'add-a-person',
         variables: { [VARIABLE]: variable },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },

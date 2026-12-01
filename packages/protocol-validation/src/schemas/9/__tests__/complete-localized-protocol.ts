@@ -2,7 +2,7 @@ import {
   familyPedigreeWordingIn,
   interfaceTextAsShown,
 } from '../../../__tests__/suppliedWording.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { localized, localizedOptions } from '../../../utils/test-utils.ts';
 import {
   PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
@@ -109,7 +109,7 @@ const protocolDocument = () => ({
       },
     },
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape,
@@ -167,8 +167,8 @@ const protocolDocument = () => ({
             type: 'location',
           },
         },
-      },
-      relative: {
+      }),
+      relative: withDefaultNodeLabel({
         name: 'Relative',
         color: 'node-color-seq-2',
         shape,
@@ -202,7 +202,7 @@ const protocolDocument = () => ({
             type: 'boolean',
           },
         },
-      },
+      }),
     },
     edge: {
       knows: {
@@ -301,6 +301,7 @@ const protocolDocument = () => ({
           id: 'external',
           title: localized('From the roster'),
           dataSource: 'roster',
+          columnMapping: [{ column: 'name', variable: 'name' }],
         },
       ],
       prompts: [{ id: 'p1', text: localized('Who do you know?') }],
@@ -321,6 +322,7 @@ const protocolDocument = () => ({
       label: localized('Roster'),
       subject: { entity: 'node', type: 'person' },
       dataSource: 'roster',
+      columnMapping: [{ column: 'name', variable: 'name' }],
       panelTitle: localized('Available to add'),
       behaviours: { minNodes: 1, maxNodes: 5 },
       minNodesNotice: localized(
@@ -338,7 +340,6 @@ const protocolDocument = () => ({
       sortOptions: {
         sortableProperties: [{ label: localized('Sort by'), variable: 'name' }],
       },
-      unnamedLabel: localized('Unnamed {count}'),
       prompts: [{ id: 'p1', text: localized('Pick from the roster') }],
     },
     {

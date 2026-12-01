@@ -6,6 +6,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -47,7 +48,7 @@ const stageOrderSection = sectionId({ kind: 'stageOrder' });
 const RULE_SET_FIELD = 'skipLogic.filter';
 const ADD_RULE = 'Add new skip logic rule';
 
-const personDefinition: SectionDoc = {
+const personDefinition: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
@@ -66,7 +67,7 @@ const personDefinition: SectionDoc = {
       ],
     },
   },
-};
+});
 
 const baseSections: Record<string, SectionDoc> = {
   [settingsSection]: {
@@ -704,11 +705,14 @@ describe('a codebook that changes underneath the editor', () => {
     expect(await screen.findByRole('radio', { name: 'Person' })).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Place' })).toBeNull();
 
-    harness.collaboratorWrites(placeSection, {
-      name: 'Place',
-      color: 'node-color-seq-3',
-      shape: { default: 'circle' },
-    });
+    harness.collaboratorWrites(
+      placeSection,
+      nodeTypeFixture({
+        name: 'Place',
+        color: 'node-color-seq-3',
+        shape: { default: 'circle' },
+      }),
+    );
 
     expect(
       await screen.findByRole('radio', { name: 'Place' }),

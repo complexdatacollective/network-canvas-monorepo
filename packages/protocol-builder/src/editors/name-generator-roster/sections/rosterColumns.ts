@@ -16,37 +16,47 @@ import type {
   OptionGetter,
 } from '../../../form/arrayFields/MultiSelect.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import { variablesForSubject } from '../../../protocol-context.ts';
 import { useResourceInspection } from '../../../resources/components/useResourceInspection.ts';
+import { useStageSubject } from '../../../sections/useStageSubject.ts';
+import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
 
 /** Where a roster stage records the data file it draws its people from. */
 export const DATA_SOURCE = 'dataSource';
 
+/**
+ * Where a roster stage records which column of its data file is stored in
+ * which attribute of its node type.
+ */
+export const COLUMN_MAPPING = 'columnMapping';
+
 const messages = defineMessages({
-  missingColumn: {
-    id: 'protocolBuilder.rosterColumns.missingColumn',
-    defaultMessage: '{column} — this attribute is not in the data file',
-    description:
-      'Label of the only choice left standing for a roster list that names a column the chosen data file does not carry. column is the heading the stage still holds, which is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
-  },
-  missingColumnRefusal: {
-    id: 'protocolBuilder.rosterColumns.missingColumnRefusal',
+  unmappedAttribute: {
+    id: 'protocolBuilder.rosterColumns.unmappedAttribute',
     defaultMessage:
-      'This row points at an attribute that is not in the data file. Choose another or delete the row.',
+      '{attribute} — no column of the data file is mapped to this attribute',
     description:
-      'Shown above a roster list when one of its rows names a column the chosen data file does not carry. Names both ways out, because the row looks complete and is not.',
+      'Label of the only choice left for a roster setting that names an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
   },
-  missingSearchColumnRefusal: {
-    id: 'protocolBuilder.rosterColumns.missingSearchColumnRefusal',
+  unmappedAttributeRefusal: {
+    id: 'protocolBuilder.rosterColumns.unmappedAttributeRefusal',
     defaultMessage:
-      'This search matches an attribute that is not in the data file. Uncheck it and choose another.',
+      'No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.',
     description:
-      'Shown above the roster-search checkboxes when a checked column is not in the chosen data file. Names the one way out — unchecking — because a checkbox has no row to delete and no cell to repoint.',
+      'Shown above a roster list when one of its rows names an attribute to which no column of the chosen data file is mapped. Names both ways out, because the row looks complete and is not.',
+  },
+  unmappedSearchAttributeRefusal: {
+    id: 'protocolBuilder.rosterColumns.unmappedSearchAttributeRefusal',
+    defaultMessage:
+      'This search matches an attribute to which no column of the data file is mapped. Uncheck it and choose another.',
+    description:
+      'Shown above the roster-search checkboxes when a checked attribute has no column of the chosen data file mapped to it. Names the one way out — unchecking — because a checkbox has no row to delete and no cell to repoint.',
   },
   unreadableDescription: {
     id: 'protocolBuilder.rosterColumns.unreadableDescription',
     defaultMessage:
-      'The chosen data file could not be read, so there is nothing to choose from. The settings this stage already holds are kept.',
+      'The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.',
     description:
       'Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that what the stage holds is not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words.',
   },
@@ -54,8 +64,22 @@ const messages = defineMessages({
 
 export type RosterColumns = Readonly<{
   /**
-   * One entry per attribute the data file's people carry, once the file has
-   * been read — and `undefined` until it has been.
+   * The attributes of the stage's node type that a column of the data file is
+   * mapped to (`columnMapping`), in the order of the mapping: everything a
+   * card, sort or search setting may name, because a roster's people carry
+   * only these attributes. Each has the attribute's id as its value, its name
+   * as its label and its type.
+   *
+   * `undefined` while no data file is chosen, while the stage has no node
+   * type, and while the stage has no mapping yet (the automatic mapping writes
+   * one once the file has been read, see `useAutomaticColumnMapping`). An
+   * EMPTY list is a real answer: no column is mapped, so every setting the
+   * stage holds names an attribute that its people do not carry.
+   */
+  attributes: readonly SortableProperty[] | undefined;
+  /**
+   * The headings of the data file's columns, once the file has been read —
+   * and `undefined` until it has been.
    *
    * The two are different answers and every reader has to tell them apart. An
    * EMPTY list is a real fact about a real file: its people carry nothing, so
@@ -73,33 +97,87 @@ export type RosterColumns = Readonly<{
   problem?: string;
 }>;
 
-const NO_NAMES: readonly string[] = Object.freeze([]);
+const NO_ATTRIBUTES: readonly SortableProperty[] = Object.freeze([]);
 const NO_ORPHANS: readonly SortableProperty[] = Object.freeze([]);
 const NO_COLUMNS: readonly string[] = Object.freeze([]);
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
- * The attributes the chosen roster's people carry.
+ * The attributes that a column mapping stores, as options: each attribute of
+ * `variables` that an entry names, once, in the order of the mapping. An entry
+ * naming an attribute that is no longer in the codebook offers nothing, so a
+ * setting that names it is reported like any other unmapped attribute.
+ */
+const mappedAttributes = (
+  mapping: unknown,
+  variables: Readonly<Record<string, Readonly<{ name: string; type: string }>>>,
+): readonly SortableProperty[] => {
+  if (!Array.isArray(mapping)) return NO_ATTRIBUTES;
+  const seen = new Set<string>();
+  const attributes: SortableProperty[] = [];
+  for (const entry of mapping) {
+    if (!isRecord(entry)) continue;
+    const { variable } = entry;
+    if (
+      typeof variable !== 'string' ||
+      seen.has(variable) ||
+      !Object.hasOwn(variables, variable)
+    ) {
+      continue;
+    }
+    seen.add(variable);
+    const definition = variables[variable];
+    if (definition === undefined) continue;
+    attributes.push({
+      value: variable,
+      label: definition.name,
+      type: definition.type,
+    });
+  }
+  return attributes;
+};
+
+/**
+ * The chosen data file, and the attributes that the roster's people carry.
  *
  * Everything a roster stage configures — which attributes appear on a card,
  * which the participant may sort by, which a search matches against — is
- * chosen from these, and they come from the file itself rather than from the
- * codebook: a roster is external data, and a column in it is not required to
- * be a codebook attribute at all.
+ * chosen from the attributes that the stage's column mapping stores, because
+ * a node created from the file carries those and nothing else.
  *
- * Read through the resource gateway, which is the only thing in this package
- * that reaches host storage. A stage editor never sees a URL, a path or the
- * bytes.
+ * The file is read through the resource gateway, which is the only thing in
+ * this package that reaches host storage. A stage editor never sees a URL, a
+ * path or the bytes.
  */
 export function useRosterColumns(): RosterColumns {
   const dataSource = useStageValue(DATA_SOURCE);
+  const mapping = useStageValue(COLUMN_MAPPING);
+  const subject = useStageSubject('node');
+  const protocolContext = useProtocolContext();
   const resourceId =
     typeof dataSource === 'string' && dataSource !== ''
       ? dataSource
       : undefined;
   const { inspection, failure } = useResourceInspection(resourceId);
 
+  const attributes = useMemo(
+    () =>
+      resourceId === undefined ||
+      subject === undefined ||
+      !Array.isArray(mapping)
+        ? undefined
+        : mappedAttributes(
+            mapping,
+            variablesForSubject(protocolContext, subject),
+          ),
+    [mapping, protocolContext, resourceId, subject],
+  );
+
   return useMemo(
     () => ({
+      attributes,
       // The inspection is dropped before a newly chosen file is asked about,
       // so this carries the `undefined` that `RosterColumns.names` documents
       // in every state where the file the stage holds NOW is unread.
@@ -110,7 +188,7 @@ export function useRosterColumns(): RosterColumns {
       waiting: resourceId === undefined,
       ...(failure === undefined ? {} : { problem: failure.message }),
     }),
-    [failure, inspection, resourceId],
+    [attributes, failure, inspection, resourceId],
   );
 }
 
@@ -171,25 +249,25 @@ export function useColumnSectionShell(
 }
 
 /**
- * The roster's columns as a list field's options: each offered once, and one
- * already chosen disabled rather than removed, so the list still reads as the
- * whole data file.
+ * The mapped attributes as a list field's options: each offered once, and one
+ * already chosen disabled rather than removed, so the list still reads as
+ * every attribute that the roster's people carry.
  *
- * Shared by the two roster sections that pick columns in rows — card details
- * and sortable properties are the same question asked twice — so a column
- * reads the same way wherever the researcher meets it.
+ * Shared by the two roster sections that pick attributes in rows — card
+ * details and sortable properties are the same question asked twice — so an
+ * attribute reads the same way wherever the researcher meets it.
  *
- * `orphans` are appended rather than mixed in: they are not columns of this
- * file, they are ids the rows still hold (see `useOrphanedColumns`), and they
- * arrive already disabled so nothing here can make one choosable.
+ * `orphans` are appended rather than mixed in: they are not mapped
+ * attributes, they are ids the rows still hold (see `useOrphanedColumns`), and
+ * they arrive already disabled so nothing here can make one choosable.
  *
- * Columns that are not known yet and a file with no columns are offered the
- * same way here — as nothing to choose — because a control cannot offer what
- * nobody knows. The difference between them is a judgement about the rows, and
- * it is `useOrphanedColumns` that makes it.
+ * Attributes that are not known yet and a mapping that maps nothing are
+ * offered the same way here — as nothing to choose — because a control cannot
+ * offer what nobody knows. The difference between them is a judgement about
+ * the rows, and it is `useOrphanedColumns` that makes it.
  */
 export function useColumnOptionGetter(
-  names: readonly string[] | undefined,
+  attributes: readonly SortableProperty[] | undefined,
   orphans: readonly SortableProperty[],
 ): OptionGetter {
   return useMemo<OptionGetter>(
@@ -197,10 +275,10 @@ export function useColumnOptionGetter(
       if (fieldName !== 'variable') return [];
       const used = chosenColumns(allValues);
       return [
-        ...(names ?? NO_NAMES).map((name) => ({
-          value: name,
-          label: name,
-          ...(used.includes(name) ? { disabled: true } : {}),
+        ...(attributes ?? NO_ATTRIBUTES).map(({ value, label }) => ({
+          value,
+          label,
+          ...(used.includes(value) ? { disabled: true } : {}),
         })),
         ...orphans.map(({ value, label }) => ({
           value,
@@ -209,33 +287,50 @@ export function useColumnOptionGetter(
         })),
       ];
     },
-    [names, orphans],
+    [attributes, orphans],
   );
 }
 
 /**
- * How a roster list names a column its data file does not carry, worded the
- * way the codebook's own missing-attribute options are worded.
+ * How a roster setting names an attribute to which no column is mapped.
  *
- * "Not in" rather than "no longer in": nobody deleted anything here. A roster
- * column goes missing because the file itself was replaced with one shaped
- * differently, or because the protocol was authored against another file
- * entirely — so the researcher is told what is true of the file in front of
- * them, not a history that may never have happened.
+ * The attribute is named by its codebook name while it is in the codebook,
+ * and by its stored id once it has been deleted, which is all that is left of
+ * it.
  *
  * Takes the reader's own formatter rather than reaching for one, exactly as
  * `missingSortPropertyLabel` does: this is a label the caller renders, and a
  * module-level English formatter here would make the one option a dangling row
  * can still show the one option nobody can read in their own language.
  */
-const missingColumnLabel = (column: string, intl: IntlShape): string =>
-  intl.formatMessage(messages.missingColumn, { column });
+const unmappedAttributeLabel = (attribute: string, intl: IntlShape): string =>
+  intl.formatMessage(messages.unmappedAttribute, { attribute });
 
 /**
- * What a researcher is told about a row left pointing at a lost column.
+ * The codebook name of each attribute of the stage's node type, by id, for
+ * naming an attribute that a setting holds.
+ */
+function useAttributeNameOf(): (variableId: string) => string {
+  const subject = useStageSubject('node');
+  const protocolContext = useProtocolContext();
+  return useMemo(() => {
+    const variables =
+      subject === undefined
+        ? undefined
+        : variablesForSubject(protocolContext, subject);
+    return (variableId) =>
+      variables !== undefined && Object.hasOwn(variables, variableId)
+        ? (variables[variableId]?.name ?? variableId)
+        : variableId;
+  }, [protocolContext, subject]);
+}
+
+/**
+ * What a researcher is told about a row left pointing at an unmapped
+ * attribute.
  *
- * The row is not half-filled — it holds a name, and the name is exactly the
- * problem — so "every row needs a value in each column" would be both wrong
+ * The row is not half-filled — it holds an attribute, and the attribute is
+ * exactly the problem — so "every row needs a value in each column" would be both wrong
  * and unhelpful. This one names the situation and both ways out.
  *
  * Encoded rather than formatted: it travels on `DanglingCells.message`, which
@@ -243,7 +338,7 @@ const missingColumnLabel = (column: string, intl: IntlShape): string =>
  * `FieldErrors` decodes it where it is read.
  */
 const MISSING_COLUMN_MESSAGE = createMessageError(
-  messages.missingColumnRefusal,
+  messages.unmappedAttributeRefusal,
 );
 
 /**
@@ -255,29 +350,30 @@ const MISSING_COLUMN_MESSAGE = createMessageError(
  * are not there. Unchecking is the whole of it, and the sentence says so.
  */
 const MISSING_SEARCH_COLUMN_MESSAGE = createMessageError(
-  messages.missingSearchColumnRefusal,
+  messages.unmappedSearchAttributeRefusal,
 );
 
 /**
- * Columns a list names that the chosen data file does not carry, deduped and in
- * the order the list names them.
+ * Attributes a list names to which no column is mapped, deduped and in the
+ * order the list names them.
  *
  * The list is read live from the stage's own value rather than from a committed
  * copy, because these lists are registered on the stage form itself: the moment
- * the researcher lets go of a lost column the orphan stops being offered, and
+ * the researcher lets go of an unmapped attribute the orphan stops being offered, and
  * an orphan must never become choosable again.
  *
  * `named` is what each entry of the list names, in order — a cell of a row for
  * the two list editors, the entry itself for the search checkboxes — and
  * `undefined` when the list holds nothing at all.
  *
- * Nothing is judged while `names` is `undefined` (see `RosterColumns.names`):
- * every entry would be reported dangling on the strength of a question nobody
- * has answered yet. An empty list is judged in full.
+ * Nothing is judged while `attributes` is `undefined` (see
+ * `RosterColumns.attributes`): every entry would be reported dangling on the
+ * strength of a question nobody has answered yet. An empty list is judged in
+ * full.
  */
 function useOrphanedColumnNames(
   named: readonly unknown[] | undefined,
-  names: readonly string[] | undefined,
+  attributes: readonly SortableProperty[] | undefined,
 ): readonly string[] {
   // Only the orphans' NAMES are wanted here, but the finder builds a label for
   // each as it goes and needs a formatter to write it in. Taken from the
@@ -286,18 +382,20 @@ function useOrphanedColumnNames(
   // controls these names reach.
   const intl = useAppIntl();
   return useMemo(() => {
-    // The sort-rule finder, asked the same question about a different column:
-    // naming each entry's column `property` reuses its dedupe, its "the caller
-    // does not know the columns yet" guard, and its skipping of the
+    // The sort-rule finder, asked the same question about a different list:
+    // naming each entry's attribute `property` reuses its dedupe, its "the
+    // caller does not know the attributes yet" guard, and its skipping of the
     // source-order sentinel, none of which differ here. `undefined` is handed
-    // straight through, because it means the same thing on both sides.
+    // straight through, because it means the same thing on both sides. Every
+    // mapped attribute counts as offered, whatever its type: here the
+    // question is only whether a column is mapped to it.
     const found = unusableSortProperties(
-      named?.map((column) => ({ property: column })),
-      names?.map((name) => ({ value: name, label: name })),
+      named?.map((attribute) => ({ property: attribute })),
+      attributes?.map(({ value, label }) => ({ value, label })),
       intl,
     ).map(({ option }) => option.value);
     return found.length === 0 ? NO_COLUMNS : found;
-  }, [intl, named, names]);
+  }, [attributes, intl, named]);
 }
 
 /**
@@ -335,26 +433,23 @@ function danglingCellsOf(
 }
 
 /**
- * Columns a roster list's rows name that the chosen data file does not carry,
- * as the two things a `MultiSelect` owner needs to hand them back.
+ * Attributes a roster list's rows name to which no column is mapped, as the
+ * two things a `MultiSelect` owner needs to hand them back.
  *
  * A roster's lists have the same hole a codebook sort rule has, for the same
  * reason: the value is the id itself, the cell renders from the option list,
  * so an id no option carries leaves the control BLANK while the value behind
  * it is untouched — the researcher sees an empty required cell, cannot find
- * out what it points at, and saves the dangling reference straight back. Only
- * the file changes here rather than the codebook, which changes the words and
- * nothing else.
+ * out what it points at, and saves the dangling reference straight back.
  *
- * `BuilderSection`'s `resetOn` does not cover this. It clears these lists when
- * the researcher swaps the file, which is a different event: a stage arriving
- * already holding a lost column never changes its `dataSource` at all, so
- * nothing fires and the rows stand.
+ * Choosing another data file does not clear these lists: the automatic
+ * mapping maps the new file's columns, a row whose attribute is still mapped
+ * stands, and a row whose attribute is no longer mapped is reported here.
  */
 export function useOrphanedColumns(
   fieldName: string,
   path: string,
-  names: readonly string[] | undefined,
+  attributes: readonly SortableProperty[] | undefined,
 ): Readonly<{
   /** Offered back so the cell shows what it holds. Never choosable. */
   options: readonly SortableProperty[];
@@ -374,8 +469,9 @@ export function useOrphanedColumns(
         : undefined,
     [fieldName, rows],
   );
-  const values = useOrphanedColumnNames(named, names);
+  const values = useOrphanedColumnNames(named, attributes);
   const liveOrphans = useLiveOrphans(values);
+  const nameOf = useAttributeNameOf();
 
   const dangling = useMemo<readonly DanglingCells[]>(
     () => [danglingCellsOf(fieldName, liveOrphans)],
@@ -388,10 +484,10 @@ export function useOrphanedColumns(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: missingColumnLabel(value, intl),
+            label: unmappedAttributeLabel(nameOf(value), intl),
             disabled: true,
           })),
-    [intl, values],
+    [intl, nameOf, values],
   );
 
   return useMemo(() => ({ options, dangling }), [dangling, options]);
@@ -432,16 +528,17 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
 }
 
 /**
- * The same question asked of a list whose entries ARE column names — the search
- * section's checkboxes — as the two things that list's owner needs.
+ * The same question asked of a list whose entries ARE attribute ids — the
+ * search section's checkboxes — as the two things that list's owner needs.
  *
  * `searchOptions.matchProperties` has the hole the two list editors have, for
- * the same reason: the value is the column name itself and the control renders
- * from its option list, so a name no option carries is not rendered at all. A
- * checkbox group is the worst place for that, because nothing is left behind —
- * a row at least shows an empty cell, whereas a checked attribute that has gone
- * missing simply is not on screen, and the researcher saves a search matching
- * against a column the file has not got without ever being told.
+ * the same reason: the value is the attribute id itself and the control
+ * renders from its option list, so an id no option carries is not rendered at
+ * all. A checkbox group is the worst place for that, because nothing is left
+ * behind — a row at least shows an empty cell, whereas a checked attribute
+ * that is no longer mapped simply is not on screen, and the researcher saves a
+ * search matching against an attribute that the roster's people do not carry
+ * without ever being told.
  *
  * Two things differ from `useOrphanedColumns`, and both follow from the control
  * rather than from the rule.
@@ -464,7 +561,7 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
  */
 export function useOrphanedColumnChoices(
   path: string,
-  names: readonly string[] | undefined,
+  attributes: readonly SortableProperty[] | undefined,
 ): Readonly<{
   /** Offered back so a checked column is on screen. Gone once unchecked. */
   options: readonly SortableProperty[];
@@ -474,8 +571,9 @@ export function useOrphanedColumnChoices(
   const intl = useAppIntl();
   const held = useStageValue(path);
   const named = useMemo(() => (Array.isArray(held) ? held : undefined), [held]);
-  const values = useOrphanedColumnNames(named, names);
+  const values = useOrphanedColumnNames(named, attributes);
   const liveOrphans = useLiveOrphans(values);
+  const nameOf = useAttributeNameOf();
   useFocusAfterVanishing(path, values);
 
   const refusal = useCallback<MessageRule>(
@@ -495,9 +593,9 @@ export function useOrphanedColumnChoices(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: missingColumnLabel(value, intl),
+            label: unmappedAttributeLabel(nameOf(value), intl),
           })),
-    [intl, values],
+    [intl, nameOf, values],
   );
 
   return useMemo(() => ({ options, refusal }), [options, refusal]);

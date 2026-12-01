@@ -10,12 +10,10 @@ import {
   type ConditionVersionMeta,
   MISSING_VERSION,
   OTHERWISE_VERSION,
-  PARTICIPANT_VERSION,
 } from '../../localization/messageDocument.ts';
-import { participantVersionMessages } from '../messageArgumentLabels.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
 
-export const versionLabelMessages = defineMessages({
+const versionLabelMessages = defineMessages({
   ifRow: {
     id: 'protocolBuilder.dynamicText.ifRow',
     defaultMessage: 'If: {rules}',
@@ -132,9 +130,8 @@ export type VersionLabelSources = ConditionLabelSources &
   Readonly<{ naming: ValueNaming; locale: LocaleTag }>;
 
 /**
- * What a branch of a logic block (or a version of a dynamic attribute) is
- * called: its rules, an answer, “If not known”, “Any other answer”, the
- * numbers it is for, “The participant” or “Someone else”.
+ * What a branch of a logic block is called: its rules, an answer, “If not
+ * known”, “Any other answer”, or the numbers it is for.
  */
 export const logicVersionLabel = (
   sources: VersionLabelSources,
@@ -156,16 +153,10 @@ export const logicVersionLabel = (
         ? intl.formatMessage(versionLabelMessages.otherAnswer)
         : (naming.answerLabel(meta.value, key) ?? key);
     case 'number':
+    default:
       return isPluralCategory(key)
         ? numberVersionLabel(intl, locale, key)
         : key;
-    case 'participant':
-    default:
-      return intl.formatMessage(
-        key === PARTICIPANT_VERSION
-          ? participantVersionMessages.aboutParticipant
-          : participantVersionMessages.aboutSomeoneElse,
-      );
   }
 };
 

@@ -12,7 +12,10 @@ import {
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
-import type { Variable } from '@codaco/protocol-validation';
+import {
+  asEntityAttributeReference,
+  type Variable,
+} from '@codaco/protocol-validation';
 import {
   entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
@@ -109,11 +112,17 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   id: testId('roster-stage'),
   type: 'NameGeneratorRoster',
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
-  unnamedLabel: { en: 'Unnamed {count}' },
   panelTitle: { en: 'Available to add' },
   label: { en: 'Roster' },
   subject: { entity: 'node', type: NODE_TYPE },
   dataSource: 'roster-data',
+  // Validation refuses a column mapped to an encrypted attribute, because the
+  // data file is stored unencrypted. The roster still protects an encrypted
+  // answer that reaches it, which is what these tests check.
+  columnMapping: [
+    { column: 'name', variable: asEntityAttributeReference(NAME_VARIABLE) },
+    { column: 'age', variable: asEntityAttributeReference(AGE_VARIABLE) },
+  ],
   prompts: [{ id: testId('prompt-1'), text: { en: 'Who do you know?' } }],
 };
 

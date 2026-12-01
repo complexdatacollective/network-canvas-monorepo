@@ -7,8 +7,8 @@ import { Button } from '@codaco/fresco-ui/Button';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { ConditionVersionMeta } from '../../localization/messageDocument.ts';
 import { ConditionRulesControl } from '../../rules/ConditionRulesControl.tsx';
-import { newConditionVersion } from './dynamicAttributeDraft.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import { newConditionVersion } from './logicBlockModel.ts';
 
 const conditionVersionsMessages = defineMessages({
   rules: {
@@ -71,8 +71,6 @@ type ConditionVersionsProps = Readonly<{
   ) => void;
   /** Each condition version's problem, by its condition id. */
   problems?: Readonly<Record<string, string>>;
-  /** Whether the “Add else if” button is drawn here. */
-  withAddElseIf?: boolean;
 }>;
 
 /**
@@ -86,7 +84,6 @@ export function ConditionVersions({
   conditions,
   onChange,
   problems = {},
-  withAddElseIf = true,
 }: ConditionVersionsProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
@@ -139,7 +136,7 @@ export function ConditionVersions({
           )}
         </div>
       ))}
-      {withAddElseIf && !readOnly && (
+      {!readOnly && (
         <AddElseIfButton
           onAdd={() => {
             const added = newConditionVersion();
@@ -154,7 +151,7 @@ export function ConditionVersions({
   );
 }
 
-export function AddElseIfButton({ onAdd }: Readonly<{ onAdd: () => void }>) {
+function AddElseIfButton({ onAdd }: Readonly<{ onAdd: () => void }>) {
   const intl = useAppIntl();
   return (
     <Button

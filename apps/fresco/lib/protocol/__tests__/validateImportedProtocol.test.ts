@@ -7,6 +7,7 @@ import {
   createProtocolObjectId,
   ProtocolValidationError,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { validateImportedProtocol } from '../validateImportedProtocol';
 
@@ -15,11 +16,11 @@ const protocolWithRawColor = {
   schemaVersion: 9,
   codebook: {
     node: {
-      [createEntityTypeId()]: {
+      [createEntityTypeId()]: withDefaultNodeLabel({
         name: 'Person',
         color: '#cc0000',
         shape: { default: 'circle' },
-      },
+      }),
     },
     edge: {},
     ego: {},

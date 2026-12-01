@@ -71,9 +71,12 @@ function rosterStage(overrides?: Record<string, unknown>) {
     label: 'Roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     subject: { entity: 'node', type: PERSON },
     dataSource: 'roster',
+    columnMapping: [
+      { column: 'Name', variable: NAME },
+      { column: 'Age', variable: AGE },
+    ],
     prompts: [{ id: 'p1', text: 'Pick people' }],
     ...overrides,
   };

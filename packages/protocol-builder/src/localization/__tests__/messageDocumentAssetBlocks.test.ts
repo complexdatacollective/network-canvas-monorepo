@@ -116,11 +116,11 @@ describe('a file written where the editor holds no block', () => {
     ['an item of a list', '- one\n- ![A](asset:one)'],
     [
       'a branch of a logic block',
-      '{node_isParticipant, select, true {![A](asset:one)} other {![B](asset:two)}}',
+      '{condition_11111111_1111_4111_8111_111111111111, select, true {![A](asset:one)} other {![B](asset:two)}}',
     ],
     [
       'the words beside a logic block',
-      '{node_isParticipant, select, true {One} other {Other}}\n\n![A](asset:one)',
+      '{condition_11111111_1111_4111_8111_111111111111, select, true {One} other {Other}}\n\n![A](asset:one)',
     ],
   ])('is shown in %s', (_where, message) => {
     expect(problemOf(message)).toBeUndefined();
@@ -129,7 +129,7 @@ describe('a file written where the editor holds no block', () => {
   it('is its description, as before, in text not declared to hold blocks', () => {
     expect(
       problemOf(
-        '{node_isParticipant, select, true {![A](asset:one)} other {B}}',
+        '{condition_11111111_1111_4111_8111_111111111111, select, true {![A](asset:one)} other {B}}',
         WITHOUT_BLOCKS,
       ),
     ).toBeUndefined();

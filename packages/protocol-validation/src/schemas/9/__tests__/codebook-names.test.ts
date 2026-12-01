@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
+import { withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import {
   EdgeDefinitionSchema,
@@ -38,11 +39,12 @@ const INVALID_NAMES = [
   ['a line break', 'Per\nson', control],
 ] as const;
 
-const nodeType = (name: string) => ({
-  name,
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-});
+const nodeType = (name: string) =>
+  withDefaultNodeLabel({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+  });
 
 const edgeType = (name: string) => ({ name });
 

@@ -1,9 +1,11 @@
 import {
+  createConditionId,
   type LocaleTag,
   type PluralCategory,
   pluralCategoriesOf,
 } from '@codaco/protocol-validation';
 
+import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import {
   answerBranches,
@@ -15,7 +17,6 @@ import {
   MISSING_VERSION,
   OTHERWISE_VERSION,
   numberBranches,
-  participantBranches,
   type ConditionVersionMeta,
 } from '../../localization/messageDocument.ts';
 import {
@@ -42,21 +43,9 @@ export const logicBlockStateOf = (
   branches: readonly Readonly<{ key: string; meta: unknown }>[],
 ): LogicBlockState => {
   const blockMeta: LogicBlockMeta = logicBlockMetaOf(meta) ?? {
-    kind: 'participant',
+    kind: 'conditions',
   };
   switch (blockMeta.kind) {
-    case 'conditions': {
-      const conditionVersions = branches.flatMap((branch) => {
-        const conditionVersion = conditionVersionMetaOf(branch.meta);
-        return conditionVersion === undefined ? [] : [conditionVersion];
-      });
-      return {
-        option: conditionVersions[0]?.when === 'notMet' ? 'ifNot' : 'if',
-        conditionVersions,
-        value: undefined,
-        answerKeys: [],
-      };
-    }
     case 'answers':
       return {
         option: 'answers',
@@ -75,14 +64,19 @@ export const logicBlockStateOf = (
         value: blockMeta.value,
         answerKeys: [],
       };
-    case 'participant':
-    default:
+    case 'conditions':
+    default: {
+      const conditionVersions = branches.flatMap((branch) => {
+        const conditionVersion = conditionVersionMetaOf(branch.meta);
+        return conditionVersion === undefined ? [] : [conditionVersion];
+      });
       return {
-        option: 'participant',
-        conditionVersions: [],
+        option: conditionVersions[0]?.when === 'notMet' ? 'ifNot' : 'if',
+        conditionVersions,
         value: undefined,
         answerKeys: [],
       };
+    }
   }
 };
 
@@ -92,17 +86,15 @@ const categoriesOf = (locale: LocaleTag): PluralCategory[] => [
 ];
 
 /** The logic that `state` is, as a logic block's `meta` records it. */
-export const logicMetaOf = (state: LogicBlockState): LogicBlockMeta => {
+const logicMetaOf = (state: LogicBlockState): LogicBlockMeta => {
   switch (state.option) {
-    case 'if':
-    case 'ifNot':
-      return { kind: 'conditions' };
     case 'answers':
     case 'number':
       return { kind: state.option, value: state.value ?? '' };
-    case 'participant':
+    case 'if':
+    case 'ifNot':
     default:
-      return { kind: 'participant' };
+      return { kind: 'conditions' };
   }
 };
 
@@ -113,16 +105,14 @@ export const logicBlockOf = (
 ): Readonly<{ meta: LogicBlockMeta; branches: LogicBranch[] }> => {
   const meta = logicMetaOf(state);
   switch (state.option) {
-    case 'if':
-    case 'ifNot':
-      return { meta, branches: conditionBranches(state.conditionVersions) };
     case 'answers':
       return { meta, branches: answerBranches(state.answerKeys) };
     case 'number':
       return { meta, branches: numberBranches(categoriesOf(locale)) };
-    case 'participant':
+    case 'if':
+    case 'ifNot':
     default:
-      return { meta, branches: participantBranches() };
+      return { meta, branches: conditionBranches(state.conditionVersions) };
   }
 };
 
@@ -171,8 +161,22 @@ export const caseKeysOf = (
     ?.options.map((option) => option.caseKey) ?? [];
 
 /**
- * `state` with the logic `option`: the settings of a logic block, or of a
- * dynamic attribute, whose other parts are kept. `newRow` makes the first
+ * A new condition version of an “If”, with a new condition that has no rules
+ * yet.
+ */
+export const newConditionVersion = (
+  when: ConditionVersionMeta['when'] = 'met',
+): Readonly<{
+  conditionVersion: ConditionVersionMeta;
+  condition: ConditionDraft;
+}> => ({
+  conditionVersion: { conditionId: createConditionId(), when },
+  condition: { rules: [] },
+});
+
+/**
+ * `state` with the logic `option`: the settings of a logic block, whose other
+ * parts are kept. `newRow` makes the first
  * condition version of an “If” where there is none (and writes its condition).
  * The condition versions of an “If” are kept between “If” and “If not” (the
  * first condition version's `when` follows the option), and the attribute
@@ -210,22 +214,20 @@ export const logicBlockWithOption = <State extends LogicBlockState>(
         answerKeys: caseKeysOf(choices, value),
       };
     }
-    case 'number': {
+    case 'number':
+    default: {
       const offered = numberChoices(choices);
       const value = offered.some((choice) => choice.name === state.value)
         ? state.value
         : offered[0]?.name;
       return { ...state, option, value, answerKeys: [] };
     }
-    case 'participant':
-    default:
-      return { ...state, option };
   }
 };
 
 /**
  * `state` reading the attribute `value`, with a version for each of its
- * answers: the settings of a logic block, or of a dynamic attribute.
+ * answers: the settings of a logic block.
  */
 export const logicBlockWithValue = <State extends LogicBlockState>(
   state: State,

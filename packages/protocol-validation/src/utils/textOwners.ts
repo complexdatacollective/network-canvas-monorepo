@@ -16,14 +16,8 @@ export type CodebookOwnerPath =
  * codebook entity type (`CodebookOwnerPath`), whose text is the text of
  * its own Label and of its dynamic attributes. An owner declares the conditions and
  * functions that its text uses, beside that text.
- *
- * LEGACY(W3-E): a node type's own label
- * (`['codebook', 'node', type, 'dynamicLabel']`), which the Label replaces.
  */
-export type TextOwnerPath =
-  | readonly ['stages', number]
-  | CodebookOwnerPath
-  | readonly ['codebook', 'node', string, 'dynamicLabel'];
+export type TextOwnerPath = readonly ['stages', number] | CodebookOwnerPath;
 
 /** The keys of a codebook entity type that contain its definitions. */
 const CODEBOOK_DEFINITION_KEYS: ReadonlySet<unknown> = new Set([
@@ -50,10 +44,6 @@ export const ownerOfTextPath = (
   if ((second !== 'node' && second !== 'edge') || typeof third !== 'string') {
     return undefined;
   }
-  // LEGACY(W3-E)
-  if (second === 'node' && fourth === 'dynamicLabel') {
-    return [root, second, third, fourth];
-  }
   // Only a node type has a Label.
   if (second === 'edge' && fourth === 'label') return undefined;
   return CODEBOOK_DEFINITION_KEYS.has(fourth)
@@ -61,10 +51,7 @@ export const ownerOfTextPath = (
     : undefined;
 };
 
-/**
- * The codebook entity type that an owner is, or undefined for a stage (and
- * LEGACY(W3-E), a node type's own label).
- */
+/** The codebook entity type that an owner is, or undefined for a stage. */
 export const codebookOwnerOf = (
   owner: readonly (string | number)[],
 ):
@@ -81,12 +68,9 @@ export const codebookOwnerOf = (
 };
 
 /**
- * Every owner of text in `protocol` that can declare conditions, functions
- * and dynamic attributes: each stage, each node type (every one has a
- * Label), each edge type, and the participant.
- *
- * LEGACY(W3-E): and each node type that has a label of its own
- * (`dynamicLabel`).
+ * Every owner of text in `protocol` that can declare conditions and
+ * functions: each stage, each node type (every one has a Label), each edge
+ * type, and the participant.
  */
 export const textOwnersOf = (protocol: unknown): TextOwnerPath[] => {
   if (!isRecord(protocol)) return [];
@@ -105,12 +89,5 @@ export const textOwnersOf = (protocol: unknown): TextOwnerPath[] => {
         isRecord(definition) ? [['codebook', 'edge', type]] : [],
     ),
     ...(isRecord(codebook.ego) ? [['codebook', 'ego'] as const] : []),
-    // LEGACY(W3-E)
-    ...Object.entries(nodeTypes).flatMap(
-      ([type, definition]): TextOwnerPath[] =>
-        isRecord(definition) && isRecord(definition.dynamicLabel)
-          ? [['codebook', 'node', type, 'dynamicLabel']]
-          : [],
-    ),
   ];
 };

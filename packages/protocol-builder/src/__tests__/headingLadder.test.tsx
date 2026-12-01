@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { CodebookEditorHost } from '../codebook/__tests__/codebookEditorHost.tsx';
@@ -40,14 +41,13 @@ const REFUSED = async (): Promise<CodebookWriteOutcome> => ({
   refusal: { kind: 'unexplained' },
 });
 
-const personDocument = (
-  variables: Record<string, unknown> = {},
-): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables,
-});
+const personDocument = (variables: Record<string, unknown> = {}): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 /**
  * Every heading in the document, as `level: text`, in the order a reader
@@ -234,12 +234,12 @@ describe('an editor opened in a dialog', () => {
           sessionKey="open-1"
           dialog={{ title: 'Create node type', open: true }}
           subject={SUBJECT}
-          initialDraft={{
+          initialDraft={withDefaultNodeLabel({
             name: 'Person',
             color: 'node-color-seq-1',
             icon: 'add-a-person',
             shape: { default: 'circle' },
-          }}
+          })}
           existingEntityNames={[]}
           onSubmit={REFUSED}
           onApplied={() => undefined}

@@ -139,8 +139,6 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
     groups?: VariablePickerListProps['groups'];
     /** See `VariablePickerList`. */
     unavailableDisplay?: VariablePickerListProps['unavailableDisplay'];
-    /** See `VariablePickerList`. */
-    actions?: VariablePickerListProps['actions'];
     /** See `VariablePickerList`; also draws the held attribute. */
     optionPill?: VariablePickerListProps['optionPill'];
   }
@@ -384,7 +382,6 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     options = [],
     groups,
     unavailableDisplay,
-    actions,
     optionPill,
     emptyMessage,
     nameScope,
@@ -462,9 +459,6 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
   const anyAvailable = everyOption.some(
     (option) => option.unavailableReason === undefined,
   );
-  const anyActions =
-    (actions?.length ?? 0) > 0 ||
-    (groups ?? []).some((group) => (group.actions?.length ?? 0) > 0);
 
   /**
    * Nothing to choose, nothing to create and nothing held, which is the one
@@ -476,10 +470,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
    * hide it and leave no way to change it.
    */
   const nothingToDo =
-    !held &&
-    everyOption.length === 0 &&
-    onCreateOption === undefined &&
-    !anyActions;
+    !held && everyOption.length === 0 && onCreateOption === undefined;
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -694,7 +685,6 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             {...(unavailableDisplay === undefined
               ? {}
               : { unavailableDisplay })}
-            {...(actions === undefined ? {} : { actions })}
             {...(optionPill === undefined ? {} : { optionPill })}
             {...(value === undefined ? {} : { value })}
             onSelect={handleSelect}

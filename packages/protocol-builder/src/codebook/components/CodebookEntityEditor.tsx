@@ -27,19 +27,11 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import {
-  type Codebook,
-  DynamicAttributeSchema,
   EdgeColorSequence,
-  findDynamicAttributeProblems,
-  findSiteMessageProblem,
-  type LocaleTag,
   NodeColorSequence,
-  nodeLabelValueContext,
   type NodeShapeReference,
-  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -51,14 +43,8 @@ import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 import CustomShapesField, {
   customShapesGuidance,
 } from '../../fields/CustomShapesField.tsx';
-import type { NodeLabelDraft } from '../../fields/NodeLabelField.tsx';
 import ShapePickerField from '../../fields/ShapePickerField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
-import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
-import type { DynamicAttributeOwner } from '../../localization/dynamicAttributeNames.ts';
-import { namedDynamicAttributeProblem } from '../../localization/dynamicAttributeProblems.ts';
-import type { ProtocolLocalization } from '../../localization/localizedText.ts';
-import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import {
   ResourceClientProvider,
@@ -85,7 +71,6 @@ import {
   InvalidCodebookDraftError,
   type CodebookEntityDraft,
 } from '../editing.ts';
-import { useNodeLabelField } from '../nodeLabelFieldSlot.ts';
 import {
   shapeMappingDraft,
   shapeMappingIssue,
@@ -262,52 +247,6 @@ const codebookEntityMessages = defineMessages({
     description:
       'Refusal shown under the custom shapes field of the node type editor when saving fails because an SVG image added for a custom shape can no longer be kept with the protocol, and the shape that uses it cannot be identified.',
   },
-  dynamicLabel: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabel',
-    defaultMessage: 'Dynamic label',
-    description:
-      'Heading of an optional section of the node type editor, switched on with a toggle. When it is on, the researcher writes the label shown on every node of this type, which can show the node’s attributes and change with them, in place of the label the interview would otherwise choose.',
-  },
-  dynamicLabelDescription: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelDescription',
-    defaultMessage:
-      'Enable this advanced feature to define node labels yourself for this type, including the ability to define labels that change according to node attributes or network structure.',
-    description:
-      'Description under the Dynamic label heading in the node type editor, beside the on/off toggle that enables the section. “This type” is the node type being edited. Node attributes are the variables recorded about each node; network structure means how the node is connected to others, such as how many edges it has.',
-  },
-  dynamicLabelField: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelField',
-    defaultMessage: 'Label',
-    description:
-      'Label of the text field in the Dynamic label section of the node type editor, where the researcher writes the label shown on every node of this type.',
-  },
-  dynamicLabelHint: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelHint',
-    defaultMessage:
-      'Define the label that nodes of this type should use. To show one of the node’s attributes, choose it from the Attribute menu in the toolbar. To show wording that changes, such as a different word for each answer, choose “Create dynamic attribute” from the same menu. See our <docs>documentation article</docs> for more information.',
-    description:
-      'Hint under the Label field in the Dynamic label section of the node type editor. The Attribute menu is the list that the Attribute button in the toolbar opens; “Attribute” and “Create dynamic attribute” must match the translations of that button and of that entry in the list. An attribute is shown in the label as the value that each node has. A dynamic attribute is a word or phrase that reads differently in different cases, such as a different word for each answer to an attribute. The docs tag wraps the link text for the documentation article about node labels.',
-  },
-  dynamicLabelTextRequired: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelTextRequired',
-    defaultMessage: 'Write the label, or turn off Dynamic label.',
-    description:
-      'Validation error on the Dynamic label section of the node type editor when the section is switched on but no label text has been written. Dynamic label is the name of the section and of its on/off toggle.',
-  },
-  dynamicLabelProblem: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelProblem',
-    defaultMessage:
-      'The label cannot be used as it is written. Correct the problem shown beneath it.',
-    description:
-      'Validation error on the Dynamic label section of the node type editor when the label text is not valid, for example because it shows a value in a place where the value could be missing. The specific problem is already shown directly beneath the label field.',
-  },
-  dynamicLabelRulesRequired: {
-    id: 'protocolBuilder.codebookEntity.dynamicLabelRulesRequired',
-    defaultMessage:
-      'Every “If” in the label needs at least one rule. Select the dynamic attribute in the label, then add a rule to the “If” or remove the “If”.',
-    description:
-      'Validation error on the Dynamic label section of the node type editor when an “If” of a dynamic attribute in the label has no rules. A dynamic attribute is a word in the label that reads differently in different cases; selecting it opens its settings, where each “If” has its rules.',
-  },
   failureTitle: {
     id: 'protocolBuilder.codebookEntity.failureTitle',
     defaultMessage: 'Could not save this entity',
@@ -321,25 +260,6 @@ const codebookEntityMessages = defineMessages({
       'Button that saves the codebook entity being edited. Named for the entity because the editor is commonly mounted inside another form that has a save of its own.',
   },
 });
-
-/**
- * How the label hint's markup is rendered: its link opens the documentation
- * in a new tab, so following it does not abandon the edit. Built once, at
- * module level: a tag function written inline is a component defined during
- * render, and would remount its link on every render.
- */
-const dynamicLabelHintTags = {
-  docs: (chunks: ReactNode) => (
-    <NativeLink
-      key="docs"
-      href={protocolAuthoringLinks.nodeLabelling}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {chunks}
-    </NativeLink>
-  ),
-};
 
 const NODE_COLOR_OPTIONS = NodeColorSequence.map((value, index) => ({
   value,
@@ -400,13 +320,7 @@ const colorOptions = (
 type EntityFieldErrors = Readonly<
   Partial<
     Record<
-      | 'name'
-      | 'color'
-      | 'customShapes'
-      | 'shape'
-      | 'shape.dynamic'
-      | 'icon'
-      | 'dynamicLabel',
+      'name' | 'color' | 'customShapes' | 'shape' | 'shape.dynamic' | 'icon',
       string
     >
   >
@@ -463,161 +377,6 @@ const replaceShapeMapping = (
   });
 };
 
-/** The draft property a node type's own label is kept in. */
-const DYNAMIC_LABEL = 'dynamicLabel';
-
-/**
- * `draft` as a save writes it: its own label without the dynamic attributes
- * and the conditions that no translation of the label uses any more
- * (`withoutUnusedTextDefinitions`). They stay in the draft while it is
- * edited, so a dynamic attribute cut from the label and pasted back, or
- * brought back by an undo, keeps its logic.
- */
-const withoutUnusedLabelDefinitions = (
-  draft: CodebookEntityDraft,
-  localization: ProtocolLocalization | undefined,
-): CodebookEntityDraft => {
-  const label = draft[DYNAMIC_LABEL];
-  if (!isRecord(label)) return draft;
-  const kept = withoutUnusedTextDefinitions(label, localization);
-  return kept === label ? draft : { ...draft, [DYNAMIC_LABEL]: kept };
-};
-
-/**
- * What a node type's label is checked against and written with: the
- * protocol's codebook, and the type the label is for (undefined while a new
- * type is being created, which has no attributes yet).
- */
-export type NodeLabelEditing = Readonly<{
-  codebook: Readonly<Codebook>;
-  nodeType: string | undefined;
-}>;
-
-/** What is wrong with a node type's own label, where something is. */
-const dynamicLabelIssue = (
-  label: Record<string, unknown>,
-  { codebook, nodeType }: NodeLabelEditing,
-): string | undefined => {
-  const text = isRecord(label.text) ? label.text : {};
-  const translations = Object.entries(text).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string',
-  );
-  if (translations.length === 0) {
-    return createMessageError(codebookEntityMessages.dynamicLabelTextRequired);
-  }
-
-  const conditions = isRecord(label.conditions) ? label.conditions : {};
-  for (const condition of Object.values(conditions)) {
-    const rules =
-      isRecord(condition) && Array.isArray(condition.rules)
-        ? condition.rules
-        : [];
-    if (rules.length === 0) {
-      return createMessageError(
-        codebookEntityMessages.dynamicLabelRulesRequired,
-      );
-    }
-  }
-
-  // The protocol's own check, against what a label of this type can show:
-  // its attributes, and its own dynamic attributes.
-  const context = nodeLabelValueContext({
-    codebook,
-    nodeType: nodeType ?? '',
-    conditions,
-    dynamicAttributes: isRecord(label.dynamicAttributes)
-      ? label.dynamicAttributes
-      : {},
-  });
-  return translations.some(
-    ([locale, message]) =>
-      findSiteMessageProblem(message, context, locale) !== undefined,
-  )
-    ? createMessageError(codebookEntityMessages.dynamicLabelProblem)
-    : undefined;
-};
-
-/** The key that a node type being created is checked under. */
-const NEW_NODE_TYPE = '';
-
-/**
- * What is wrong with the dynamic attributes of a node type's own label, as
- * the protocol's checks find it, named by the dynamic attribute and the
- * version that each problem is about: the definitions that the schema
- * refuses, and those whose rules, attribute or answers do not exist or whose
- * versions have no wording in a language whose label shows them. The first
- * problem, where there is one.
- *
- * Takes a formatter, unlike `validateFields`, because a version is named as
- * its settings label it: the sentence is encoded, but the label of the
- * version is read in the language of `intl`.
- */
-const dynamicLabelAttributeIssue = (
-  label: Record<string, unknown>,
-  {
-    codebook,
-    nodeType,
-    localization,
-    locale,
-  }: NodeLabelEditing &
-    Readonly<{
-      localization: ProtocolLocalization | undefined;
-      locale: LocaleTag | undefined;
-    }>,
-  intl: IntlShape,
-): string | undefined => {
-  const definitions = isRecord(label.dynamicAttributes)
-    ? label.dynamicAttributes
-    : {};
-  if (Object.keys(definitions).length === 0) return undefined;
-  const type = nodeType ?? NEW_NODE_TYPE;
-  const nodeTypes: Record<string, unknown> = { ...codebook.node };
-  const stored = nodeTypes[type];
-  const definition = {
-    ...(isRecord(stored) ? stored : {}),
-    dynamicLabel: label,
-  };
-  nodeTypes[type] = definition;
-  const owner: DynamicAttributeOwner = {
-    kind: 'nodeLabel',
-    place: definition,
-    codebook,
-    localization,
-    locale,
-  };
-  const named = (at: readonly PropertyKey[], problem: string) =>
-    namedDynamicAttributeProblem(intl, owner, at, problem);
-
-  for (const [id, raw] of Object.entries(definitions)) {
-    const parsed = DynamicAttributeSchema.safeParse(raw);
-    const [issue] = parsed.success ? [] : parsed.error.issues;
-    if (issue !== undefined) return named([id, ...issue.path], issue.message);
-  }
-
-  const labelPath = ['codebook', 'node', type, 'dynamicLabel'];
-  const text = isRecord(label.text) ? label.text : {};
-  const [problem] = findDynamicAttributeProblems(
-    {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stored codebook with this type's label replaced by the draft's; only its node types are read
-      codebook: { ...codebook, node: nodeTypes } as Codebook,
-      stages: [],
-      ...(localization !== undefined && { localization }),
-    },
-    [
-      {
-        path: [...labelPath, 'text'],
-        value: Object.fromEntries(
-          Object.entries(text).filter(
-            (entry): entry is [string, string] => typeof entry[1] === 'string',
-          ),
-        ),
-      },
-    ],
-  );
-  if (problem === undefined) return undefined;
-  return named(problem.path.slice(labelPath.length + 1), problem.message);
-};
-
 /**
  * Takes no formatter: every refusal it produces is encoded, so which words it
  * is read in is decided where it is rendered rather than where it is decided.
@@ -626,7 +385,6 @@ const validateFields = (
   subject: CodebookSubject,
   draft: CodebookEntityDraft,
   existingEntityNames: readonly string[],
-  nodeLabel: NodeLabelEditing | undefined,
 ): EntityFieldErrors => {
   if (subject.entity === 'ego') return {};
   const errors: Partial<Record<keyof EntityFieldErrors, string>> = {};
@@ -674,12 +432,6 @@ const validateFields = (
     else if (!isInterviewerIconName(icon)) {
       errors.icon = createMessageError(codebookEntityMessages.iconUnsupported);
     }
-    // Present only while the Dynamic label section is switched on.
-    const label = draft[DYNAMIC_LABEL];
-    if (nodeLabel !== undefined && isRecord(label)) {
-      const labelIssue = dynamicLabelIssue(label, nodeLabel);
-      if (labelIssue !== undefined) errors.dynamicLabel = labelIssue;
-    }
   }
   return errors;
 };
@@ -712,12 +464,6 @@ export type CodebookEntityFieldsProps = Readonly<{
   onChange(draft: CodebookEntityDraft): void;
   errors?: EntityFieldErrors;
   disabled?: boolean;
-  /**
-   * Given, a node type is offered the Dynamic label section, where the
-   * builder supplies the field it is written in (`NodeLabelFieldProvider`);
-   * a host with no codebook to write a label against leaves it out.
-   */
-  nodeLabel?: NodeLabelEditing;
 }>;
 
 /** Controlled entity-property fields, independent of any host or store. */
@@ -727,13 +473,8 @@ function CodebookEntityFields({
   onChange,
   errors = {},
   disabled = false,
-  nodeLabel,
 }: CodebookEntityFieldsProps) {
   const intl = useAppIntl();
-  const NodeLabelField = useNodeLabelField();
-  // The label as it was when its section was switched off, so that switching
-  // the section back on in the same edit does not start from nothing.
-  const closedLabel = useRef<unknown>(undefined);
 
   if (subject.entity === 'ego') {
     return (
@@ -928,60 +669,6 @@ function CodebookEntityFields({
               showErrors
             />
           </Section>
-
-          {nodeLabel !== undefined && NodeLabelField !== undefined && (
-            <Section
-              toggleable
-              disabled={disabled}
-              defaultOpen={draft[DYNAMIC_LABEL] !== undefined}
-              onOpenChange={(open) => {
-                // Switched off, the type holds no label of its own at all.
-                if (!open) closedLabel.current = draft[DYNAMIC_LABEL];
-                onChange(
-                  replaceDraftProperty(
-                    draft,
-                    DYNAMIC_LABEL,
-                    open ? (closedLabel.current ?? {}) : undefined,
-                  ),
-                );
-                return true;
-              }}
-              title={intl.formatMessage(codebookEntityMessages.dynamicLabel)}
-              description={intl.formatMessage(
-                codebookEntityMessages.dynamicLabelDescription,
-              )}
-            >
-              <UnconnectedField
-                name={DYNAMIC_LABEL}
-                label={intl.formatMessage(
-                  codebookEntityMessages.dynamicLabelField,
-                )}
-                hint={intl.formatMessage(
-                  codebookEntityMessages.dynamicLabelHint,
-                  dynamicLabelHintTags,
-                )}
-                component={NodeLabelField}
-                codebook={nodeLabel.codebook}
-                nodeType={nodeLabel.nodeType}
-                value={
-                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field's own value, which only it writes; it reads each part defensively
-                  draft[DYNAMIC_LABEL] as NodeLabelDraft | undefined
-                }
-                onChange={(value) =>
-                  onChange(
-                    replaceDraftProperty(draft, DYNAMIC_LABEL, value ?? {}),
-                  )
-                }
-                disabled={disabled}
-                errors={
-                  errors.dynamicLabel === undefined
-                    ? undefined
-                    : [errors.dynamicLabel]
-                }
-                showErrors
-              />
-            </Section>
-          )}
         </>
       )}
     </>
@@ -1030,8 +717,6 @@ type CommonEditorProps = Readonly<{
   existingEntityNames: readonly string[];
   /** Disables editing and submission without discarding the current draft. */
   readOnly?: boolean;
-  /** The protocol's codebook, for a node type's own label to be written against. */
-  codebook?: Readonly<Codebook>;
   /**
    * Writes the section, and answers with what became of it.
    *
@@ -1095,20 +780,11 @@ function EntityEditor({
   initialDraft,
   existingEntityNames,
   readOnly = false,
-  codebook,
   onSubmit,
   onCancel,
   ...modeProps
 }: CodebookEntityEditorProps) {
   const intl = useAppIntl();
-  const { localization, locale: editingLocale } = useEditingLanguage();
-  const nodeLabel: NodeLabelEditing | undefined =
-    codebook === undefined || subject.entity !== 'node'
-      ? undefined
-      : {
-          codebook,
-          nodeType: modeProps.mode === 'update' ? subject.type : undefined,
-        };
   const staged = useStagedResources();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   // Files imported here and abandoned with the dialog are not the stage's to
@@ -1163,30 +839,9 @@ function EntityEditor({
     // browser's own navigation, which is not what propagates here.
     event.stopPropagation();
     if (readOnly || busy || !dirty) return;
-    const submitted = withoutUnusedLabelDefinitions(draft, localization);
-    const fieldErrors = validateFields(
-      subject,
-      submitted,
-      existingEntityNames,
-      nodeLabel,
-    );
-    const label = submitted[DYNAMIC_LABEL];
-    // More precise than the label's own refusal, which a definition that the
-    // schema refuses also causes: it names the dynamic attribute.
-    const labelAttributeIssue =
-      nodeLabel === undefined || !isRecord(label)
-        ? undefined
-        : dynamicLabelAttributeIssue(
-            label,
-            { ...nodeLabel, localization, locale: editingLocale },
-            intl,
-          );
-    const nextErrors: EntityFieldErrors =
-      labelAttributeIssue === undefined
-        ? fieldErrors
-        : { ...fieldErrors, dynamicLabel: labelAttributeIssue };
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    const fieldErrors = validateFields(subject, draft, existingEntityNames);
+    if (Object.keys(fieldErrors).length > 0) {
+      setErrors(fieldErrors);
       return;
     }
     setErrors({});
@@ -1196,18 +851,16 @@ function EntityEditor({
     try {
       document =
         modeProps.mode === 'create'
-          ? documentForNewEntity({ subject, draft: submitted })
+          ? documentForNewEntity({ subject, draft })
           : documentWithEntityProperties({
               subject,
               authoritativeDocument: modeProps.authoritativeDocument,
-              draft: submitted,
+              draft,
               // Removing every custom shape leaves the draft without the key,
               // which would otherwise keep the stored shapes.
-              // which would otherwise keep the stored shapes; switching
-              // Dynamic label off does the same to the stored label.
-              unsetProperties: ['customShapes', DYNAMIC_LABEL].filter(
-                (key) => !Object.hasOwn(submitted, key),
-              ),
+              ...(Object.hasOwn(draft, 'customShapes')
+                ? {}
+                : { unsetProperties: ['customShapes'] }),
             });
     } catch (error: unknown) {
       // Everything the entity schema refuses past `validateFields` is written
@@ -1303,7 +956,6 @@ function EntityEditor({
         onChange={setDraft}
         errors={errors}
         disabled={interactionDisabled}
-        {...(nodeLabel === undefined ? {} : { nodeLabel })}
       />
     </>
   );

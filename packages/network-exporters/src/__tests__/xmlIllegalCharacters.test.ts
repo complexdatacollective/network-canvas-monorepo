@@ -42,35 +42,37 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      // A name with a character XML cannot hold, as protocol text can carry.
-      name: `Per${control}son`,
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-nick')]: { name: 'Nickname', type: 'text' },
-        [testVariableId('p-odd')]: {
-          name: `Odd${control}name`,
-          type: 'text',
-        },
-        [testVariableId('p-colour')]: {
-          name: 'Colour',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('Colour/red'),
-              label: { en: 'Red' },
-              value: 'red',
-            },
-            {
-              id: testOptionId('Colour/blue'),
-              label: { en: 'Blue' },
-              value: 'blue',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        // A name with a character XML cannot hold, as protocol text can carry.
+        name: `Per${control}son`,
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-nick')]: { name: 'Nickname', type: 'text' },
+          [testVariableId('p-odd')]: {
+            name: `Odd${control}name`,
+            type: 'text',
+          },
+          [testVariableId('p-colour')]: {
+            name: 'Colour',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('Colour/red'),
+                label: { en: 'Red' },
+                value: 'red',
+              },
+              {
+                id: testOptionId('Colour/blue'),
+                label: { en: 'Blue' },
+                value: 'blue',
+              },
+            ],
+          },
         },
       },
-    }),
+    ),
   },
   edge: {
     [testTypeId('knows')]: {

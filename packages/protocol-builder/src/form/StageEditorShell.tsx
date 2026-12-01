@@ -44,7 +44,7 @@ import {
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import {
   useConditionsRegistration,
-  useDynamicAttributesRegistration,
+  useFunctionsRegistration,
 } from '../localization/useDynamicValueSite.ts';
 import type {
   StageEditorActions,
@@ -295,9 +295,7 @@ function StageEditorFormBody({
   const writeRefusal =
     access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
   const intl = useAppIntl();
-  // The language being edited names the dynamic attributes that a refused
-  // save reports, as their pills on screen show them.
-  const { localization, locale: editingLocale } = useEditingLanguage();
+  const { localization } = useEditingLanguage();
   const protocol = useProtocolContext();
   const { codebook } = protocol;
   // Read by the shared words a save writes, which a host also reads from a
@@ -522,9 +520,7 @@ function StageEditorFormBody({
       // they are what a host's own issue surfacing is for.
       const { sections: stageIssues, whole } = stageProblems(identity, fields, {
         localization,
-        locale: editingLocale,
         codebook,
-        intl,
       });
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
@@ -635,7 +631,6 @@ function StageEditorFormBody({
       clearRefusedWrite,
       codebook,
       discardDraft,
-      editingLocale,
       identity,
       intl,
       latestProtocol,
@@ -850,17 +845,17 @@ function StageEditorFormBody({
 }
 
 /**
- * Puts the conditions the stage's text tests, and the dynamic attributes it
- * shows, among what a save writes, whichever sections the stage has: a text
- * field anywhere in it may add one.
+ * Puts the conditions that the stage's text tests, and the uses of functions
+ * that it shows or that its conditions compare, among what a save writes,
+ * whichever sections the stage has: a text field anywhere in it may add one.
  */
 function TextDefinitionsRegistration() {
   const conditions = useConditionsRegistration();
-  const dynamicAttributes = useDynamicAttributesRegistration();
+  const functions = useFunctionsRegistration();
   return (
     <>
       <div hidden {...conditions} />
-      <div hidden {...dynamicAttributes} />
+      <div hidden {...functions} />
     </>
   );
 }

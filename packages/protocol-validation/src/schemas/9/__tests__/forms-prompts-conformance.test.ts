@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import type { NodeDefinition } from '../codebook/definitions.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
@@ -35,7 +35,7 @@ const createProtocol = (stages: unknown[]) => ({
       },
     },
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' } as NodeDefinition['shape'],
@@ -66,7 +66,7 @@ const createProtocol = (stages: unknown[]) => ({
             ],
           },
         },
-      },
+      }),
     },
     edge: {
       knows: {

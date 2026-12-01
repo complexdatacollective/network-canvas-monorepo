@@ -1,20 +1,11 @@
+import { findContentDocumentTextProblem } from '../../localization/contentDocumentProblems.ts';
 import {
-  CONTENT_DOCUMENT_PROBLEMS,
-  findContentDocumentTextProblem,
-} from '../../localization/contentDocumentProblems.ts';
-import {
-  type DynamicValueArgument,
   type DynamicValueLookup,
   dynamicValueCaseKeysIn,
   findDynamicMessageSyntaxProblem,
   findDynamicValueProblem,
 } from '../../localization/dynamicValueMessages.ts';
-import {
-  findDeclaredArgumentProblem,
-  type MessageArguments,
-} from '../../localization/messageArguments.ts';
 import type { StageSubject } from './common/subjects.ts';
-import { DynamicAttributeSchema } from './dynamic-attributes.ts';
 import {
   codebookDefinitionValueContext,
   type DynamicValueForm,
@@ -194,11 +185,6 @@ export const dynamicValueContextFor = ({
   sitePath: readonly (string | number)[];
   site: DynamicValueSite;
 }): DynamicValueSiteContext => {
-  // A dynamic attribute's wording is shown wherever its stage's text shows
-  // the dynamic attribute.
-  if (site === 'dynamicAttribute') {
-    return stageDynamicValueContext({ codebook, stage });
-  }
   const stageSubject = stageSubjectOf(stage);
   const form =
     site === 'formField' ? formOf(stage, sitePath, stageSubject) : undefined;
@@ -213,10 +199,6 @@ export const dynamicValueContextFor = ({
     ),
     ...withFunctions(
       functionsContextOf(isRecord(stage) ? stage.functions : undefined),
-    ),
-    // LEGACY(W3-E): the stage's own dynamic attributes.
-    dynamicAttributes: dynamicAttributesContextOf(
-      isRecord(stage) ? stage.dynamicAttributes : undefined,
     ),
     dynamicAttributesFor: (role) =>
       dynamicAttributesOf(codebook, roleSubjectOf(role, stageSubject)),
@@ -313,11 +295,6 @@ type SiteHit = Readonly<{
   format?: 'plain' | 'markdown';
   lines?: 'single' | 'multiple';
   fieldBlocks?: true;
-  /**
-   * What the text may use besides dynamic values (see `localizedString`):
-   * the number of a dynamic attribute's number wording.
-   */
-  arguments?: MessageArguments;
 }>;
 
 /**
@@ -325,8 +302,7 @@ type SiteHit = Readonly<{
  * undefined when it can: the first name it uses that refers to nothing, is
  * not available there, or gives a version for a case it does not have, or
  * any other misuse `findDynamicValueProblem` finds, in the order the message
- * reads. `text` is how the problem names the string: "This wording",
- * "This label". Each problem names a value as a researcher knows it (see
+ * reads. Each problem names a value as a researcher knows it (see
  * `DynamicValueStatus`). Meant for messages `findDynamicMessageSyntaxProblem`
  * accepts.
  */
@@ -334,28 +310,12 @@ export const findSiteMessageProblem = (
   message: string,
   context: DynamicValueSiteContext,
   locale: string,
-  text = 'This wording',
-  declared: MessageArguments = {},
 ): string | undefined => {
   const caseKeys = dynamicValueCaseKeysIn(message);
   const looked = new Map<string, ReturnType<DynamicValueLookup>>();
   const argumentOf: DynamicValueLookup = (name) => {
     const known = looked.get(name);
     if (known !== undefined) return known;
-    // What the text declares besides its values: a number to choose a
-    // version by, shown where `#` is written in one of its versions.
-    if (Object.hasOwn(declared, name)) {
-      const number: DynamicValueArgument = {
-        description: 'the number',
-        cases: [],
-        numeric: true,
-        optional: false,
-        unshowable:
-          'Show it by writing “#” in a version of the wording for each number.',
-      };
-      looked.set(name, number);
-      return number;
-    }
     const status = dynamicValueStatus(
       parseDynamicValueName(name),
       context,
@@ -365,7 +325,7 @@ export const findSiteMessageProblem = (
     const found =
       status.status === 'available'
         ? status.argument
-        : `${text} ${status.problem}.`;
+        : `This wording ${status.problem}.`;
     looked.set(name, found);
     return found;
   };
@@ -373,8 +333,8 @@ export const findSiteMessageProblem = (
 };
 
 /**
- * The conditions a stage or a node type's label declares, as a site sees
- * them: by id, with the role each one's rules are about, and the functions
+ * The conditions that a stage or a codebook entity type declares, as a site
+ * sees them: by id, with the role each one's rules are about, and the functions
  * that its function rules compare.
  */
 export const conditionsContextOf = (
@@ -411,29 +371,11 @@ export const conditionsContextOf = (
 };
 
 /**
- * The dynamic attributes a stage or a node type's label declares, as a site
- * sees them: by id. A definition that the schema refuses is left out; the
- * schema reports it where it is declared.
- */
-export const dynamicAttributesContextOf = (
-  dynamicAttributes: unknown,
-): DynamicValueSiteContext['dynamicAttributes'] => {
-  if (!isRecord(dynamicAttributes)) return undefined;
-  return new Map(
-    Object.entries(dynamicAttributes).flatMap(([id, definition]) => {
-      const parsed = DynamicAttributeSchema.safeParse(definition);
-      return parsed.success ? [[id, parsed.data] as const] : [];
-    }),
-  );
-};
-
-/**
  * What the text at `path` (from the protocol's root) can show: a stage's
  * text, as its site says (`dynamicValueContextFor`), or the text of a
  * codebook entity type's dynamic attribute or of a node type's own Label
  * (`codebookDefinitionValidationContext`). Undefined for text that is
- * neither: LEGACY(W3-E) a node type's own label is checked by
- * `findNodeLabelProblems`.
+ * neither.
  */
 const siteContextOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
@@ -492,15 +434,8 @@ export const findDynamicValueProblems = (
       // that is not a logic block.
       if (
         findDynamicMessageSyntaxProblem(message) !== undefined ||
-        (hit.arguments !== undefined &&
-          findDeclaredArgumentProblem(
-            message,
-            hit.arguments,
-            CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
-          ) !== undefined) ||
         (hit.format !== undefined &&
           hit.lines !== undefined &&
-          hit.arguments === undefined &&
           findContentDocumentTextProblem(message, {
             format: hit.format,
             lines: hit.lines,
@@ -509,13 +444,7 @@ export const findDynamicValueProblems = (
       ) {
         continue;
       }
-      const problem = findSiteMessageProblem(
-        message,
-        context,
-        locale,
-        undefined,
-        hit.arguments,
-      );
+      const problem = findSiteMessageProblem(message, context, locale);
       if (problem !== undefined) {
         problems.push({ path: [...hit.path, locale], message: problem });
       }

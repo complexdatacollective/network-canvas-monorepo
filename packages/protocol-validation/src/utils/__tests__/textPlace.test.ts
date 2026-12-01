@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { formOf } from '../../testing/fixtures.ts';
 import { collectLocalizedStrings } from '../collectLocalizedStrings.ts';
-import { isOwnTextOf, textPlaceOf } from '../textPlace.ts';
+import { textPlaceOf } from '../textPlace.ts';
 
 const STAGE = ['stages', 2] as const;
-const LABEL = ['codebook', 'node', 'person', 'dynamicLabel'] as const;
 const FORM = [...STAGE, 'form'] as const;
 
 describe('textPlaceOf', () => {
@@ -31,30 +30,6 @@ describe('textPlaceOf', () => {
     });
   });
 
-  it('reads every version of a dynamic attribute as its wording', () => {
-    for (const version of [
-      ['cases', 0, 'wording'],
-      ['otherwise'],
-      ['missing'],
-      ['answers', 3, 'wording'],
-      ['other'],
-      ['participant'],
-      ['wording'],
-    ]) {
-      expect(
-        textPlaceOf([...STAGE, 'dynamicAttributes', 'id-1', ...version]),
-      ).toEqual({
-        kind: 'dynamicAttributeWording',
-        owner: STAGE,
-        id: 'id-1',
-        version,
-      });
-    }
-    expect(
-      textPlaceOf([...LABEL, 'dynamicAttributes', 'id-1', 'otherwise']),
-    ).toMatchObject({ kind: 'dynamicAttributeWording', owner: LABEL });
-  });
-
   it('reads a node type’s Label and the text of each codebook entity type’s dynamic attributes as text of the type', () => {
     const PERSON_TYPE = ['codebook', 'node', 'person'] as const;
     const KNOWS_TYPE = ['codebook', 'edge', 'knows'] as const;
@@ -77,10 +52,6 @@ describe('textPlaceOf', () => {
     expect(textPlaceOf([...STAGE, 'label'])).toEqual({
       kind: 'text',
       owner: STAGE,
-    });
-    expect(textPlaceOf([...LABEL, 'text'])).toEqual({
-      kind: 'text',
-      owner: LABEL,
     });
     // A field's other settings, text named like a field's outside a form,
     // and a form field's question outside any stage.
@@ -108,29 +79,6 @@ describe('textPlaceOf', () => {
       index: 0,
       text: 'prompt',
     });
-    expect(
-      textPlaceOf(['dynamicAttributes', 'id-1', 'otherwise'], 'owner'),
-    ).toEqual({
-      kind: 'dynamicAttributeWording',
-      owner: [],
-      id: 'id-1',
-      version: ['otherwise'],
-    });
-  });
-});
-
-describe('isOwnTextOf', () => {
-  it('is true of the owner’s texts, and not of its dynamic attributes’ wording', () => {
-    expect(isOwnTextOf(textPlaceOf([...FORM, 'content']), STAGE)).toBe(true);
-    expect(isOwnTextOf(textPlaceOf([...STAGE, 'label']), STAGE)).toBe(true);
-    expect(
-      isOwnTextOf(
-        textPlaceOf([...STAGE, 'dynamicAttributes', 'id-1', 'otherwise']),
-        STAGE,
-      ),
-    ).toBe(false);
-    expect(isOwnTextOf(textPlaceOf(['stages', 3, 'label']), STAGE)).toBe(false);
-    expect(isOwnTextOf(textPlaceOf(['name']), STAGE)).toBe(false);
   });
 });
 

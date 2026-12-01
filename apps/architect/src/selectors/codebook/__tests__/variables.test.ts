@@ -199,31 +199,6 @@ describe('getIsUsed', () => {
     expect(result[variable6]).toBe(false);
   });
 
-  it('returns true for a variable that only the live stage’s dynamic attribute chooses its wording by', () => {
-    // A dynamic attribute names its attribute as a value name on its own,
-    // outside any text, so neither the id nor a text search finds it.
-    openStageDraft({
-      dynamicAttributes: {
-        [testVariableId('dynamic')]: {
-          logic: 'answers',
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: variable6,
-          }),
-          missing: { en: 'someone' },
-          answers: [],
-          other: { en: 'them' },
-        },
-      },
-    });
-
-    const result = getIsUsed(asState(mockStateWithoutUse));
-
-    expect(result[variable6]).toBe(true);
-    expect(result[variable5]).toBe(false);
-  });
-
   it('returns true for a variable that only the live stage’s function reads', () => {
     // A function names the attribute that it reads as a value name on its
     // own, outside any text, so neither the id nor a text search finds it.

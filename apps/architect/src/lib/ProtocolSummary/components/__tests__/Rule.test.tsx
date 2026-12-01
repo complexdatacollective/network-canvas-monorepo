@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { Codebook, CurrentProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
 import Rule from '../Rule';
@@ -24,7 +25,7 @@ const EGO_AGE = testVariableId('egoAge');
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       iconVariant: 'add-a-person',
@@ -40,7 +41,7 @@ const codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {
     [FRIEND]: {

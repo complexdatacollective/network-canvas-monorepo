@@ -35,7 +35,6 @@ import {
   PEDIGREE_PERSON_ARGUMENTS,
   PEDIGREE_WORDING_ARGUMENTS,
 } from '../stages/family-pedigree.ts';
-import { UNNAMED_LABEL_ARGUMENTS } from '../stages/name-generator-roster.ts';
 import {
   MAX_NODES_ARGUMENTS,
   MIN_NODES_ARGUMENTS,
@@ -251,7 +250,6 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   messageSite(stage(5, 'allAddedNotice'), SUBJECT_ARGUMENTS),
   site(stage(5, 'cardOptions', 'additionalProperties', 0, 'label'), PLAIN_LINE),
   site(stage(5, 'sortOptions', 'sortableProperties', 0, 'label'), PLAIN_LINE),
-  messageSite(stage(5, 'unnamedLabel'), UNNAMED_LABEL_ARGUMENTS),
   site(stage(5, 'prompts', 0, 'text'), MARKDOWN_LINE),
 
   site(stage(6, 'prompts', 0, 'text'), MARKDOWN_LINE),

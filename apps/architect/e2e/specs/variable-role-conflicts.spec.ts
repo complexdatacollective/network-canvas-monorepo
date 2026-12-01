@@ -8,7 +8,10 @@ import {
   CurrentProtocolSchema,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
@@ -71,7 +74,7 @@ function conflictProtocol(): CurrentProtocol {
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            person: {
+            person: withDefaultNodeLabel({
               name: 'Person',
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
@@ -103,7 +106,7 @@ function conflictProtocol(): CurrentProtocol {
                   options: categoricalOptions,
                 },
               },
-            },
+            }),
           },
         },
         stages: [

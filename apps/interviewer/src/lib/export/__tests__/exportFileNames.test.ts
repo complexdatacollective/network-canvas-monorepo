@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -36,11 +37,11 @@ const codebook: Codebook = {
   node: Object.fromEntries(
     Object.entries(nodeTypeNames).map(([id, name]) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color: 'node-color-seq-1' as const,
         shape: { default: 'circle' as const },
-      },
+      }),
     ]),
   ),
   edge: {},

@@ -1,16 +1,12 @@
 import { z } from 'zod';
 
 import { assetBlocksInMessage } from '../localization/assetBlock.ts';
-import { logicReads } from '../localization/logic.ts';
 import {
   type AssetReferenceDescriptor,
   getAssetReferenceDescriptor,
 } from '../schemas/9/asset-reference.ts';
 import type { StageSubject } from '../schemas/9/common/index.ts';
-import {
-  isDynamicValueNameReference,
-  readDynamicAttributeLogic,
-} from '../schemas/9/dynamic-attributes.ts';
+import { isDynamicValueNameReference } from '../schemas/9/dynamic-value-names.ts';
 import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
@@ -55,8 +51,6 @@ export type EntityAttributeReferenceHit = {
   exclusive?: ExclusiveSlotDescriptor;
   ownedOptions?: InterfaceOwnedOptionSetKey;
   stageManagedOptions?: StageManagedOptionsDescriptor;
-  /** See `dataSourceColumn` on the reference descriptor. */
-  dataSourceColumn?: true;
   /**
    * Set when the attribute is named inside text that shows dynamic values
    * (see `dynamicValueNameFor`), rather than being the whole of the field at
@@ -67,7 +61,7 @@ export type EntityAttributeReferenceHit = {
   inMessage?: Readonly<{ name: string; optionIds: readonly string[] }>;
   /**
    * Set with `inMessage` when the field at `path` is the name itself, rather
-   * than text that contains it: what a dynamic attribute's logic reads (see
+   * than text that contains it: what a function's parameter reads (see
    * `dynamicValueNameReference`).
    */
   asName?: true;
@@ -521,7 +515,6 @@ const walkString = (
         exclusive: attributeDescriptor.exclusive,
         ownedOptions: attributeDescriptor.ownedOptions,
         stageManagedOptions: attributeDescriptor.stageManagedOptions,
-        dataSourceColumn: attributeDescriptor.dataSourceColumn,
       },
     ];
   }
@@ -557,8 +550,8 @@ const walkString = (
  * The attributes text that shows dynamic values names, each a use of that
  * attribute, so that deleting it is blocked like deleting any other
  * attribute in use. Every translation is read. A name in the text of a
- * codebook entity type's dynamic attribute or own Label (or LEGACY(W3-E) a
- * node type's own label) is about that entity type, which the codebook path
+ * codebook entity type's dynamic attribute or own Label is about that entity
+ * type, which the codebook path
  * names; any other is a stage's. Existence is checked where the text is,
  * with the rest of what it shows (`findDynamicValueProblems`).
  */
@@ -595,10 +588,9 @@ const dynamicTextHits = (
 };
 
 /**
- * The attribute a dynamic attribute's logic reads, named by the field at
- * `path` (see `dynamicValueNameReference`), with the options that the
- * definition's answers give a version for (`logicReads`, read leniently).
- * A use of the attribute, as a name in text is.
+ * The attribute that a function's parameter reads, named by the field at
+ * `path` (see `dynamicValueNameReference`). A use of the attribute, as a
+ * name in text is.
  */
 const dynamicNameHits = (
   name: string,
@@ -607,16 +599,6 @@ const dynamicNameHits = (
 ): ReferenceHit[] => {
   const parsed = parseDynamicValueName(name);
   if (parsed?.kind !== 'attribute') return [];
-  const logic = readDynamicAttributeLogic(ctx.parent);
-  const caseKeys =
-    logic === undefined
-      ? []
-      : (logicReads(logic).values.find((value) => value.name === name)
-          ?.caseKeys ?? []);
-  const optionIds = caseKeys.flatMap((key) => {
-    const optionId = optionIdFromCaseKey(key);
-    return optionId === undefined ? [] : [optionId];
-  });
   return [
     {
       kind: 'attribute',
@@ -626,7 +608,7 @@ const dynamicNameHits = (
         resolveSubject('owningVariable', path, ctx) ??
         dynamicValueSubject(parsed.role, ctx.stageSubject),
       existence: 'unchecked',
-      inMessage: { name, optionIds },
+      inMessage: { name, optionIds: [] },
       asName: true,
     },
   ];

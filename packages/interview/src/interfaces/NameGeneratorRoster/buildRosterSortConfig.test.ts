@@ -57,7 +57,7 @@ describe('buildRosterSortConfig', () => {
 
   it('returns initialSortRules undefined (data-file order) when sortOrder is absent', () => {
     const result = buildRosterSortConfig(
-      { sortableProperties: [{ label: 'Age', variable: 'age' }] },
+      { sortableProperties: [{ label: 'Age', variable: ageVariableId }] },
       nodeVariables,
     );
     // No initial sort => data-file order preserved (NOT defaulted to name).
@@ -87,8 +87,8 @@ describe('buildRosterSortConfig', () => {
     const result = buildRosterSortConfig(
       {
         sortOrder: [
-          { property: 'lastName', direction: 'asc' },
-          { property: 'firstName', direction: 'asc' },
+          { property: lastNameVariableId, direction: 'asc' },
+          { property: firstNameVariableId, direction: 'asc' },
         ],
       },
       nodeVariables,
@@ -101,7 +101,7 @@ describe('buildRosterSortConfig', () => {
 
   it('preserves ranked ordinal sorting with hierarchy instead of degrading to string', () => {
     const result = buildRosterSortConfig(
-      { sortOrder: [{ property: 'level', direction: 'asc' }] },
+      { sortOrder: [{ property: levelVariableId, direction: 'asc' }] },
       nodeVariables,
     );
     expect(result.initialSortRules).toEqual([
@@ -116,7 +116,7 @@ describe('buildRosterSortConfig', () => {
 
   it('carries hierarchy through ordinal sortableProperties', () => {
     const result = buildRosterSortConfig(
-      { sortableProperties: [{ label: 'Level', variable: 'level' }] },
+      { sortableProperties: [{ label: 'Level', variable: levelVariableId }] },
       nodeVariables,
     );
     expect(result.sortableProperties).toEqual([
@@ -126,6 +126,28 @@ describe('buildRosterSortConfig', () => {
         type: 'hierarchy',
         hierarchy: ['low', 'medium', 'high'],
       },
+    ]);
+  });
+
+  it('reads an attribute by its id only, never by its name', () => {
+    const result = buildRosterSortConfig(
+      { sortOrder: [{ property: 'age', direction: 'asc' }] },
+      nodeVariables,
+    );
+    // `age` is the attribute's name, not its id: it names no attribute, so
+    // it is sorted as text at the path of that id.
+    expect(result.initialSortRules).toEqual([
+      { property: path('age'), direction: 'asc', type: 'string' },
+    ]);
+  });
+
+  it('never reads a sort property from the prototype', () => {
+    const result = buildRosterSortConfig(
+      { sortOrder: [{ property: 'constructor', direction: 'asc' }] },
+      nodeVariables,
+    );
+    expect(result.initialSortRules).toEqual([
+      { property: path('constructor'), direction: 'asc', type: 'string' },
     ]);
   });
 });

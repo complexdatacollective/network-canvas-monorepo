@@ -172,17 +172,17 @@ const mapOptionsOfFixture = (): Record<string, unknown> => {
   return typeof options === 'object' && options !== null ? { ...options } : {};
 };
 
-const CONSENT_WORD = testId('dynamic/consent-word');
+const CONSENTED = testId('condition/consented');
+const NAME_INITIALS = testId('function/name-initials');
 
 /** What every stage may carry, and no fixture stage does. */
 const EVERY_STAGE = {
   interviewScript: 'Read this to the participant before you begin.',
   skipLogic,
-  // Tested by the dynamic attribute below, and by nothing else: a save keeps
-  // it while the stage's text shows the dynamic attribute
-  // (`withTheWordShown`), and drops it with the dynamic attribute otherwise.
+  // Tested by a logic block, and by nothing else: a save keeps it while the
+  // stage's text tests it (`withTheDefinitionsUsed`), and drops it otherwise.
   conditions: {
-    [testId('condition/consented')]: {
+    [CONSENTED]: {
       rules: [
         {
           id: testId('consented-rule'),
@@ -192,18 +192,16 @@ const EVERY_STAGE = {
       ],
     },
   },
-  // A version of a word that the stage's text shows (`withTheWordShown`).
-  dynamicAttributes: {
-    [CONSENT_WORD]: {
-      logic: 'conditions',
-      cases: [
-        {
-          condition: testId('condition/consented'),
-          when: 'met',
-          wording: { 'en-US': 'agreed' },
-        },
-      ],
-      otherwise: { 'en-US': 'not yet agreed' },
+  // The participant's initials, which the stage's text shows
+  // (`withTheDefinitionsUsed`).
+  functions: {
+    [NAME_INITIALS]: {
+      function: 'initials',
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'ego',
+        variableId: fixtureVariableId('ego', 'ego_name'),
+      }),
     },
   },
 };
@@ -226,7 +224,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Read this aloud.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
     },
     settle: stageName,
   },
@@ -238,7 +236,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about them.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
       form: formOf(
         [
           {
@@ -262,7 +260,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about each person.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
       filter: nodeFilter('stage'),
       subject: { entity: 'node', type: PERSON },
       form: formOf(
@@ -288,7 +286,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about each relationship.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
       filter: edgeFilter('stage'),
       subject: { entity: 'edge', type: KNOWS },
       form: formOf(
@@ -314,7 +312,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Guidance.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
       subject: { entity: 'node', type: PERSON },
       form: {
         title: { 'en-US': 'Add a person' },
@@ -355,6 +353,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
           id: testId('panel-2'),
           title: { 'en-US': 'From the roster' },
           dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: personVariable('name') }],
         },
       ],
       behaviours: { minNodes: 1, maxNodes: 8 },
@@ -400,6 +399,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
           id: testId('quick-add-panel-2'),
           title: { 'en-US': 'From the roster' },
           dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: personVariable('name') }],
         },
       ],
       minNodesNotice: {
@@ -415,12 +415,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NameGeneratorRoster',
     type: 'NameGeneratorRoster',
-    fields: fixtureMaximal('name-generator-roster-1', {
-      ...EVERY_STAGE,
-      // LEGACY(W3-E): the fixtures no longer set a roster's `unnamedLabel`,
-      // which the schema declares until W3-E removes it.
-      unnamedLabel: { 'en-US': 'Unnamed {count}' },
-    }),
+    fields: fixtureMaximal('name-generator-roster-1', EVERY_STAGE),
     // SHIM(W4-D): no section shows a roster's column mapping yet.
     unowned: ['columnMapping'],
   },
@@ -437,7 +432,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     fields: fixtureMaximal('finish', {
       interviewScript: EVERY_STAGE.interviewScript,
       conditions: EVERY_STAGE.conditions,
-      dynamicAttributes: EVERY_STAGE.dynamicAttributes,
+      functions: EVERY_STAGE.functions,
     }),
   },
   {
@@ -658,49 +653,24 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
  * stage has most of its content.
  */
 /**
- * `stage` with its dynamic attribute shown at the end of the first line of
- * the first text of the stage's own that can show one, and is not only a block (a field or an
- * asset alone in its paragraph). A save drops a dynamic attribute that no
- * text uses, so a stage that declares one has to show it.
+ * `fields` with `replace` made of the English of the text at `path`.
  */
-const withTheWordShown = (stage: MaximalStage): MaximalStage => {
-  const { fields, type } = stage;
-  if (fields.dynamicAttributes === undefined) return stage;
-  const shown = `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: CONSENT_WORD })}}`;
-  const hit = collectLocalizedStringsFromSchema(
-    stageSchema,
-    { ...fields, type },
-    'owner',
-  ).find(
-    ({ dynamicValues, place, value }) =>
-      dynamicValues !== undefined &&
-      // The wording of the dynamic attribute itself can show values too,
-      // but a dynamic attribute cannot show itself.
-      place.kind !== 'dynamicAttributeWording' &&
-      typeof value['en-US'] === 'string' &&
-      !value['en-US'].startsWith('!['),
-  );
-  if (hit === undefined) {
-    const {
-      dynamicAttributes: _unusable,
-      conditions: _testedOnlyByIt,
-      ...usable
-    } = fields;
-    return {
-      ...stage,
-      fields: usable,
-      unusable: ['dynamicAttributes', 'conditions'],
-    };
-  }
-  const message = hit.value['en-US'] ?? '';
-  const [first = '', ...rest] = message.split('\n');
-  const at = hit.path.map(String);
-  const write = (container: unknown, path: readonly string[]): unknown => {
-    const [head, ...tail] = path;
+const withTextAt = (
+  fields: SectionDoc,
+  path: readonly (string | number)[],
+  replace: (english: string) => string,
+): SectionDoc => {
+  const write = (container: unknown, at: readonly string[]): unknown => {
+    const [head, ...tail] = at;
     if (head === undefined) {
+      const value =
+        typeof container === 'object' && container !== null
+          ? (container as Record<string, unknown>)
+          : {};
+      const english = value['en-US'];
       return {
-        ...hit.value,
-        'en-US': [`${first} ${shown}`, ...rest].join('\n'),
+        ...value,
+        'en-US': replace(typeof english === 'string' ? english : ''),
       };
     }
     if (Array.isArray(container)) {
@@ -714,14 +684,75 @@ const withTheWordShown = (stage: MaximalStage): MaximalStage => {
         : {};
     return { ...record, [head]: write(record[head], tail) };
   };
-  return { ...stage, fields: write(fields, at) as SectionDoc };
+  return write(fields, path.map(String)) as SectionDoc;
+};
+
+/**
+ * `stage` with its function shown at the end of the first line of the first
+ * text of the stage's own that can show values, and is not only a block (a
+ * field or an asset alone in its paragraph), and its condition tested by a
+ * logic block after the first text of several lines that can show values. A
+ * save drops a function or a condition that no text uses, so a stage that
+ * declares one has to use it; a stage with no text that can is left without.
+ */
+const withTheDefinitionsUsed = (stage: MaximalStage): MaximalStage => {
+  const { type } = stage;
+  let { fields } = stage;
+  const unusable: string[] = [];
+  const hits = collectLocalizedStringsFromSchema(
+    stageSchema,
+    { ...fields, type },
+    'owner',
+  ).filter(({ dynamicValues }) => dynamicValues !== undefined);
+
+  if (fields.functions !== undefined) {
+    const shown = `{${dynamicValueNameFor({ kind: 'function', id: NAME_INITIALS })}}`;
+    const hit = hits.find(
+      ({ value }) =>
+        typeof value['en-US'] === 'string' && !value['en-US'].startsWith('!['),
+    );
+    if (hit === undefined) {
+      const { functions: _unusable, ...usable } = fields;
+      fields = usable;
+      unusable.push('functions');
+    } else {
+      fields = withTextAt(fields, hit.path, (english) => {
+        const [first = '', ...rest] = english.split('\n');
+        return [`${first} ${shown}`, ...rest].join('\n');
+      });
+    }
+  }
+
+  if (fields.conditions !== undefined) {
+    const tested = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: CONSENTED,
+    });
+    const hit = hits.find(
+      ({ format, lines }) => format === 'markdown' && lines === 'multiple',
+    );
+    if (hit === undefined) {
+      const { conditions: _testedByNothing, ...usable } = fields;
+      fields = usable;
+      unusable.push('conditions');
+    } else {
+      fields = withTextAt(fields, hit.path, (english) =>
+        [
+          english,
+          `{${tested}, select, true {Thank you for agreeing.} other {Please agree first.}}`,
+        ].join('\n\n'),
+      );
+    }
+  }
+
+  return { ...stage, fields, ...(unusable.length > 0 && { unusable }) };
 };
 
 /** Both kinds of case, as one list: nothing below cares which it is. */
 const EVERY_MAXIMAL_STAGE: MaximalStage[] = [
   ...MAXIMAL_STAGES,
   ...FIXTURE_MAXIMAL_STAGES,
-].map(withTheWordShown);
+].map(withTheDefinitionsUsed);
 
 describe('a maximal stage of each interface', () => {
   /**
@@ -752,14 +783,7 @@ describe('a maximal stage of each interface', () => {
     '$interfaceName: carries every key its schema declares',
     ({ type, fields, unusable = [] }) => {
       expect(Object.keys(fields).toSorted()).toEqual(
-        schemaKeysFor(type).filter(
-          (key) =>
-            !unusable.includes(key) &&
-            // SHIM(W1-gate): no editor shows a stage's functions yet, and a
-            // save drops the functions that no text uses. W3-A gives every
-            // maximal stage a function that its text shows.
-            key !== 'functions',
-        ),
+        schemaKeysFor(type).filter((key) => !unusable.includes(key)),
       );
     },
   );
@@ -795,17 +819,6 @@ describe('a maximal stage of each interface', () => {
       // Nothing is excused unless the case says so: a maximal stage is the one
       // case where every key the interface offers must be on screen, so an
       // empty `unowned` is the whole claim about the outline.
-      if (type === 'NameGeneratorRoster') {
-        // SHIM(W3-B): the card, sort and search sections still offer the data
-        // file's headings, so a roster whose settings name attribute ids (as
-        // every schema 9 roster now does) does not save. W3-B offers the mapped
-        // attributes instead; this then fails, and the case goes back to a
-        // plain round trip.
-        await expect(harness.roundTrip({ unowned })).rejects.toThrow(
-          'The stage did not save',
-        );
-        return;
-      }
       await harness.roundTrip({ unowned });
     },
     // Editing every key of the largest interface (Family Pedigree, with its

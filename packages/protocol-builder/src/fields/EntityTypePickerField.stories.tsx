@@ -4,6 +4,7 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 import { buttonVariants } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../form/requiredField.ts';
@@ -150,11 +151,11 @@ export const ATypeAddedElsewhere: Story = {
     seedEdit: (host) => {
       host.store.applyAsCollaborator(
         sectionId({ kind: 'codebookNode', typeId: ORGANISATION }),
-        {
+        nodeTypeFixture({
           name: 'organisation',
           color: 'node-color-seq-3',
           shape: { default: 'square' },
-        },
+        }),
       );
     },
   },

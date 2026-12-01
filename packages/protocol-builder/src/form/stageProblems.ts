@@ -1,21 +1,16 @@
-import type { IntlShape } from '@codaco/app-i18n/messages';
 import { getValue } from '@codaco/fresco-ui/form/utils/objectPath';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import {
   type Codebook,
   collectLocalizedStringsFromSchema,
   enclosingProtocolObjects,
-  findDynamicAttributeProblems,
   findDynamicValueProblems,
-  type LocaleTag,
   type LocalizationDeclaration,
   stageSchema,
   textPlaceOf,
 } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
-import type { DynamicAttributeOwner } from '../localization/dynamicAttributeNames.ts';
-import { namedDynamicAttributeProblem } from '../localization/dynamicAttributeProblems.ts';
 import {
   stageDocument,
   type StageFormDraft,
@@ -29,39 +24,23 @@ type StageProblems = Readonly<{
   whole: string[];
 }>;
 
-/** A problem's message, named by what it is about where that helps. */
-type Naming = (path: readonly (string | number)[], message: string) => string;
-
 const pathOf = (path: readonly PropertyKey[]): (string | number)[] =>
   path.map((part) => (typeof part === 'symbol' ? String(part) : part));
 
 /**
- * Whether a problem's path is inside one of the stage's dynamic attributes:
- * a version's wording, or the dynamic attribute itself (it is not used, or
- * its logic reads something that does not exist). A problem path is not a
- * translatable string's, so `textPlaceOf` cannot answer for all of these.
- */
-const isInDynamicAttribute = (path: readonly (string | number)[]) =>
-  path[0] === 'dynamicAttributes';
-
-/**
- * What the protocol's own checks ask of the values a stage's text shows, and
- * of the dynamic attributes it declares, which the stage's schema cannot:
- * that each value is bound and can be shown there, and that each dynamic
- * attribute reads conditions, an attribute and answers that exist. A stage
- * saved without asking would leave the protocol invalid until it is next
- * checked whole.
+ * What the protocol's own checks ask of the values a stage's text shows,
+ * which the stage's schema cannot: that each value is bound and can be shown
+ * there. A stage saved without asking would leave the protocol invalid until
+ * it is next checked whole.
  */
 function protocolRuleProblems(
   document: SectionDoc,
   {
     codebook,
     localization,
-    naming,
   }: Readonly<{
     codebook: Readonly<Codebook>;
     localization: LocalizationDeclaration | undefined;
-    naming: Naming;
   }>,
 ): StageProblems {
   // The stage's strings as the protocol has them, at its first stage.
@@ -84,22 +63,16 @@ function protocolRuleProblems(
     // A node type's label, which the codebook answers for, not the stage.
     if (root !== 'stages' || index !== 0) return;
     const path = pathOf(rest);
-    const message = naming(path, problem);
-    const key = JSON.stringify([path, message]);
+    const key = JSON.stringify([path, problem]);
     if (seen.has(key)) return;
     seen.add(key);
     if (path.length === 0) {
-      whole.push(message);
+      whole.push(problem);
       return;
     }
-    sections.push({ path, code: 'custom', message, absent: false });
+    sections.push({ path, code: 'custom', message: problem, absent: false });
   };
   for (const problem of findDynamicValueProblems(stageAsProtocol, hits)) {
-    report(problem.path, problem.message);
-  }
-  // A dynamic attribute that no text uses never gets here: the save drops it
-  // first (`stageAsSaved`).
-  for (const problem of findDynamicAttributeProblems(stageAsProtocol, hits)) {
     report(problem.path, problem.message);
   }
   return { sections, whole };
@@ -118,7 +91,7 @@ function protocolRuleProblems(
  */
 function schemaProblems(
   document: SectionDoc,
-  { fields, naming }: Readonly<{ fields: StageFormDraft; naming: Naming }>,
+  { fields }: Readonly<{ fields: StageFormDraft }>,
 ): StageProblems {
   const result = stageSchema.safeParse(document);
   if (result.success) return { sections: [], whole: [] };
@@ -134,18 +107,6 @@ function schemaProblems(
       // is a rule about the stage's own keys, which the researcher can act
       // on.
       if (issue.code !== 'unrecognized_keys') whole.push(issue.message);
-      continue;
-    }
-    // Said in the schema's words, named by the dynamic attribute and the
-    // version: the generic sentence about a setting that the editor does
-    // not show would not say which pill to fix.
-    if (isInDynamicAttribute(path)) {
-      sections.push({
-        path,
-        code: 'custom',
-        message: naming(path, issue.message),
-        absent: false,
-      });
       continue;
     }
     sections.push({
@@ -192,45 +153,21 @@ function withEnclosingObjects(
  * at for it, so it is read out in the schema's own words. Dropping either was
  * the same as accepting it: the save would have gone ahead with nothing on
  * screen to say why it should not have.
- *
- * A problem with one of the stage's dynamic attributes names it, as its pill
- * shows it, and the version that it is about: nothing on the stage editor
- * answers for a dynamic attribute but the pills in its text.
  */
 export function stageProblems(
   identity: StageIdentity,
   fields: StageFormDraft,
   {
     localization,
-    locale,
     codebook,
-    intl,
   }: Readonly<{
     localization: LocalizationDeclaration | undefined;
-    /** The language being edited. */
-    locale: LocaleTag | undefined;
     codebook: Readonly<Codebook>;
-    intl: IntlShape;
   }>,
 ): StageProblems {
   const document = stageDocument(identity, fields);
-  const owner: DynamicAttributeOwner = {
-    kind: 'stage',
-    place: document,
-    codebook,
-    localization,
-    locale,
-  };
-  const naming: Naming = (path, message) =>
-    isInDynamicAttribute(path)
-      ? namedDynamicAttributeProblem(intl, owner, path.slice(1), message)
-      : message;
-  const rules = protocolRuleProblems(document, {
-    codebook,
-    localization,
-    naming,
-  });
-  const schema = schemaProblems(document, { fields, naming });
+  const rules = protocolRuleProblems(document, { codebook, localization });
+  const schema = schemaProblems(document, { fields });
   return {
     sections: withEnclosingObjects(document, [
       ...rules.sections,

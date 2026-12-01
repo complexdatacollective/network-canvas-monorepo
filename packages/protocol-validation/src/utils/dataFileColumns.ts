@@ -1,5 +1,9 @@
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import {
+  isIsoDate,
+  isValidDateAtResolution,
+} from '../schemas/9/variables/date-resolution.ts';
 import { readRosterCsv } from './readRosterCsv.ts';
 
 type DataFileKind = 'csv' | 'json';
@@ -17,6 +21,102 @@ export class DataFileColumnsError extends Error {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The type that an attribute created for a column of a data file is given,
+ * inferred from the column's values (`inferColumnType`). A date is stored at
+ * the resolution of the column's values: a whole date (YYYY-MM-DD), or a
+ * month (YYYY-MM).
+ */
+export type InferredColumnType =
+  | Readonly<{ type: 'text' }>
+  | Readonly<{ type: 'number' }>
+  | Readonly<{ type: 'datetime'; resolution: 'full' | 'month' }>;
+
+/** One column of a data file: its heading, and the type of its values. */
+export type DataFileColumn = Readonly<{
+  heading: string;
+  inferredType: InferredColumnType;
+}>;
+
+const TEXT: InferredColumnType = Object.freeze({ type: 'text' });
+const NUMBER: InferredColumnType = Object.freeze({ type: 'number' });
+
+// A decimal number written out in full: digits with an optional sign, decimal
+// point and exponent. Not hexadecimal, not `Infinity`, and nothing before or
+// after it.
+const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+const isEmptyValue = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && value.trim() === '');
+
+/**
+ * Whether a value of a column is a number: a JSON number, or, in a CSV file,
+ * whose values are all text, text that is a whole decimal number such as
+ * `42`, `-3.5` or `1e3`. The interview reads such text with `Number` when it
+ * is stored in a number attribute. A value too large to be finite is not a
+ * number.
+ */
+const isNumberValue = (value: unknown, kind: DataFileKind): boolean => {
+  if (typeof value === 'number') return Number.isFinite(value);
+  return (
+    kind === 'csv' &&
+    typeof value === 'string' &&
+    DECIMAL_NUMBER.test(value.trim()) &&
+    Number.isFinite(Number(value))
+  );
+};
+
+/**
+ * The resolution of a value that is a date as a datetime attribute stores it,
+ * or `undefined` for any other value.
+ */
+const dateResolutionOf = (value: unknown): 'full' | 'month' | undefined => {
+  if (typeof value !== 'string') return undefined;
+  if (isIsoDate(value)) return 'full';
+  if (isValidDateAtResolution(value, 'month')) return 'month';
+  return undefined;
+};
+
+/**
+ * The type of a new attribute for a column of a data file, from the column's
+ * values (`kind` is the kind of file that they were read from).
+ *
+ * Empty values (an empty string, only spaces, or no value) are ignored. If
+ * every other value is a number (`isNumberValue`), the type is number; if
+ * every other value is a date that a datetime attribute stores, all at the
+ * same resolution (YYYY-MM-DD, or YYYY-MM), the type is datetime at that
+ * resolution; otherwise the type is text. A column with no values but empty
+ * ones is text. A year on its own (YYYY) is a number.
+ */
+export const inferColumnType = (
+  values: readonly unknown[],
+  kind: DataFileKind,
+): InferredColumnType => {
+  const present = values.filter((value) => !isEmptyValue(value));
+  if (present.length === 0) return TEXT;
+  if (present.every((value) => isNumberValue(value, kind))) return NUMBER;
+
+  const resolutions = new Set(present.map(dateResolutionOf));
+  const [resolution] = resolutions;
+  if (resolutions.size === 1 && resolution !== undefined) {
+    return { type: 'datetime', resolution };
+  }
+  return TEXT;
+};
+
+/** Each column of `columns`, with the type inferred from its values. */
+const typedColumns = (
+  columns: Iterable<string>,
+  valuesOf: (column: string) => readonly unknown[],
+  kind: DataFileKind,
+): DataFileColumn[] =>
+  Array.from(columns, (heading) => ({
+    heading,
+    inferredType: inferColumnType(valuesOf(heading), kind),
+  }));
 
 /**
  * The kind of data file a file name names, by its extension, or `undefined`
@@ -38,7 +138,8 @@ const notANetwork = (message: string, cause?: unknown) =>
 
 /**
  * The attribute names of a JSON network's nodes, in the order in which they
- * first appear. Read as the interview reads the file: only `nodes`, and only
+ * first appear, each with the type inferred from the values that the nodes
+ * have for it. Read as the interview reads the file: only `nodes`, and only
  * each node's attributes. Edge attributes never reach a node, so they are not
  * columns.
  *
@@ -46,7 +147,7 @@ const notANetwork = (message: string, cause?: unknown) =>
  * name that is a whole number comes before the others, as it does whenever
  * the interview reads the node.
  */
-const readJsonNetworkColumns = (content: string): string[] => {
+const readJsonNetworkColumns = (content: string): DataFileColumn[] => {
   let network: unknown;
   try {
     network = JSON.parse(content);
@@ -63,7 +164,7 @@ const readJsonNetworkColumns = (content: string): string[] => {
     throw notANetwork("The data file's nodes are not a list.");
   }
 
-  const columns = new Set<string>();
+  const valuesByColumn = new Map<string, unknown[]>();
   for (const node of nodes) {
     if (!isRecord(node)) {
       throw notANetwork('A node in the data file is not an object.');
@@ -75,12 +176,19 @@ const readJsonNetworkColumns = (content: string): string[] => {
         'The attributes of a node in the data file are not an object.',
       );
     }
-    for (const name of Object.keys(attributes)) {
+    for (const [name, value] of Object.entries(attributes)) {
       // A blank name cannot be a column of a mapping, so it is not a column.
-      if (name !== '') columns.add(name);
+      if (name === '') continue;
+      const values = valuesByColumn.get(name);
+      if (values === undefined) valuesByColumn.set(name, [value]);
+      else values.push(value);
     }
   }
-  return Array.from(columns);
+  return typedColumns(
+    valuesByColumn.keys(),
+    (column) => valuesByColumn.get(column) ?? [],
+    'json',
+  );
 };
 
 /**
@@ -94,6 +202,10 @@ const readJsonNetworkColumns = (content: string): string[] => {
  * for it in each row (the last one); a JSON attribute with a blank name is
  * left out.
  *
+ * Each column comes with the type that an attribute created for it is given
+ * (`inferColumnType`), inferred from the values that the interview reads for
+ * the column.
+ *
  * Rejects with a `DataFileColumnsError` when the content cannot be read as
  * its kind of file.
  */
@@ -103,12 +215,19 @@ export const readDataFileColumns = async ({
 }: {
   content: string;
   kind: DataFileKind;
-}): Promise<readonly string[]> => {
+}): Promise<readonly DataFileColumn[]> => {
   if (kind === 'json') return readJsonNetworkColumns(content);
 
   try {
-    const { columns } = await readRosterCsv(content);
-    return Array.from(new Set(columns));
+    const { columns, rows } = await readRosterCsv(content);
+    return typedColumns(
+      new Set(columns),
+      (column) =>
+        rows.map(({ values }) =>
+          Object.hasOwn(values, column) ? values[column] : undefined,
+        ),
+      'csv',
+    );
   } catch (cause) {
     throw new DataFileColumnsError(
       'csv',
@@ -167,7 +286,8 @@ const stringField = (
 
 /**
  * The columns of every data file that a stage of the protocol creates nodes
- * from, by asset id (the id that the stage names).
+ * from, by asset id (the id that the stage names), each with the type
+ * inferred from its values (`readDataFileColumns`).
  *
  * `assets` are the protocol's files as `extractProtocol` gives them: each has
  * its manifest id and its manifest name. An asset is found by its id only: a
@@ -181,7 +301,7 @@ const stringField = (
 export const collectDataFileColumns = async (
   protocol: unknown,
   assets: readonly DataFileAsset[],
-): Promise<Record<string, readonly string[]>> => {
+): Promise<Record<string, readonly DataFileColumn[]>> => {
   const manifest =
     isRecord(protocol) && isRecord(protocol.assetManifest)
       ? protocol.assetManifest
@@ -189,7 +309,7 @@ export const collectDataFileColumns = async (
 
   const read = await Promise.all(
     dataFileAssetIds(protocol).map(
-      async (assetId): Promise<[string, readonly string[]][]> => {
+      async (assetId): Promise<[string, readonly DataFileColumn[]][]> => {
         const definition = Object.hasOwn(manifest, assetId)
           ? manifest[assetId]
           : undefined;

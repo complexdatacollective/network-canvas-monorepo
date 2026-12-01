@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -17,7 +11,6 @@ import {
   fieldBlockMarkdown,
   printContentDocument,
 } from '@codaco/protocol-validation';
-import { timelineActions } from '~/ducks/middleware/timeline';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
@@ -84,15 +77,13 @@ const SMOKES_NAME = dynamicValueNameFor({
   role: 'ego',
   variableId: SMOKES,
 });
-const SMOKING_WORDING = testId('smoking-wording');
-const SMOKING_WORDING_NAME = dynamicValueNameFor({
-  kind: 'dynamicAttribute',
-  id: SMOKING_WORDING,
-});
+const INITIALS = testId('initials');
+const INITIALS_NAME = dynamicValueNameFor({ kind: 'function', id: INITIALS });
 
 /**
- * The form above, whose English text also has a logic block and a dynamic
- * attribute, each on an attribute that an earlier stage asked for.
+ * The form above, whose English text also has a logic block on an attribute
+ * that an earlier stage asked for, and shows the initials of the
+ * participant's name.
  */
 const protocolWithLogic = (() => {
   const [stage] = protocol.stages;
@@ -111,16 +102,14 @@ const protocolWithLogic = (() => {
     stages: [
       {
         ...stage,
-        dynamicAttributes: {
-          [SMOKING_WORDING]: {
-            logic: 'answers',
-            value: SMOKES_NAME,
-            missing: { en: 'you' },
-            answers: [
-              { answer: 'true', wording: { en: 'a smoker' } },
-              { answer: 'false', wording: { en: 'a non-smoker' } },
-            ],
-            other: { en: 'you' },
+        functions: {
+          [INITIALS]: {
+            function: 'initials',
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: 'name',
+            }),
           },
         },
         form: {
@@ -128,7 +117,7 @@ const protocolWithLogic = (() => {
           content: {
             ...stage.form.content,
             en: [
-              `# Your details, {${SMOKING_WORDING_NAME}}`,
+              `# Your details, {${INITIALS_NAME}}`,
               fieldBlockMarkdown(NAME_FIELD),
               printContentDocument([
                 {
@@ -154,27 +143,6 @@ const protocolWithLogic = (() => {
     ],
   } as unknown as CurrentProtocol;
 })();
-
-const DRINKS = testVariableId('drinks');
-const DRINKS_NAME = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'ego',
-  variableId: DRINKS,
-});
-
-/** The form above, with a second yes-or-no attribute its logic can read. */
-const withDrinking = {
-  ...protocolWithLogic,
-  codebook: {
-    ...protocolWithLogic.codebook,
-    ego: {
-      variables: {
-        ...protocolWithLogic.codebook.ego?.variables,
-        [DRINKS]: { name: 'drinks', type: 'boolean', component: 'Boolean' },
-      },
-    },
-  },
-} as unknown as CurrentProtocol;
 
 const renderTable = (initial: CurrentProtocol = protocol) =>
   renderTranslationTable(initial);
@@ -214,103 +182,11 @@ const formCell = (locale: string) => {
   return cell;
 };
 
-/** Whether `cell` is marked as changed and unsaved. */
-const isMarkedUnsaved = (cell: HTMLElement) =>
-  cell.querySelector('[data-unsaved-mark]') !== null;
-
-/**
- * Clicks the pill of a value in an editor. ProseMirror asks where the click
- * landed, which jsdom cannot say.
- */
-const clickPill = async (user: Rendered['user'], pill: HTMLElement) => {
-  const original = document.elementFromPoint.bind(document);
-  const target = pill.querySelector('data') ?? pill;
-  document.elementFromPoint = () => target;
-  try {
-    await user.click(target);
-  } finally {
-    document.elementFromPoint = original;
-  }
-};
-
-/** Opens the popover of the dynamic attribute on smoking in `editor`. */
-const openDynamicAttribute = async (
-  user: Rendered['user'],
-  editor: HTMLElement,
-) => {
-  const pill = await waitFor(() => {
-    const found = editor.querySelector<HTMLElement>(
-      `[data-inline-value="${SMOKING_WORDING_NAME}"]`,
-    );
-    if (found === null) throw new Error('The text shows no pill.');
-    return found;
-  });
-  await clickPill(user, pill);
-  return screen.findByRole('dialog', { name: 'Dynamic attribute' });
-};
-
-/**
- * Chooses the attribute whose value name is `valueName` in a dynamic
- * attribute's popover, from the keyboard and with one press on the option.
- */
-const chooseAttribute = async (
-  user: Rendered['user'],
-  popover: HTMLElement,
-  valueName: string,
-) => {
-  const picker = within(popover).getByRole('combobox', { name: /^Attribute/ });
-  act(() => picker.focus());
-  await user.keyboard('{ArrowDown}');
-  const option = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>(
-      `[role="option"][data-attribute-id="${valueName}"]`,
-    );
-    if (found === null)
-      throw new Error(`The list does not offer ${valueName}.`);
-    return found;
-  });
-  fireEvent.click(option);
-};
-
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (user: Rendered['user']) => {
   await user.click(
     screen.getByRole('textbox', { name: /Stage name English$/ }),
   );
-};
-
-/** The editor in `popover` of the version whose wording is `wording`. */
-const versionEditorIn = (popover: HTMLElement, wording: string) => {
-  const editor = within(popover)
-    .getAllByRole('textbox')
-    .find((box) => box.textContent === wording);
-  if (editor === undefined) throw new Error('No box has the wording.');
-  return editor;
-};
-
-/** Writes `wording` over all of the wording in `editor`. */
-const rewrite = async (
-  user: Rendered['user'],
-  editor: HTMLElement,
-  wording: string,
-) => {
-  await user.click(editor);
-  await user.keyboard('{Control>}a{/Control}');
-  await user.keyboard(wording);
-  await waitFor(() => expect(editor).toHaveTextContent(wording));
-};
-
-/**
- * The English cell of the row of the version whose wording is `wording`,
- * and its button, which opens its editor.
- */
-const englishWordingCell = (wording: string) => {
-  const [row] = new Set(screen.getAllByText(wording).map(rowOf));
-  if (row === undefined) throw new Error('No row has the wording.');
-  const button = within(row).getByRole('button', { name: /English$/ });
-  const cell = button.closest('td');
-  if (cell === null) throw new Error('The wording is not in a cell.');
-  return { button, cell };
 };
 
 /**
@@ -662,228 +538,7 @@ describe('editing the text of a form in the translation table', () => {
     expect(formOf(store)).toEqual(before);
   });
 
-  it("offers a dynamic attribute's wording in a language as soon as that language's text shows it, before the table is saved", async () => {
-    const { user } = renderTable(protocolWithLogic);
-    // The row of the wording for smokers, which only the English text shows.
-    const smokerRow = () => {
-      const [wording] = screen.getAllByText('a smoker');
-      if (wording === undefined) throw new Error('No row has the wording.');
-      return rowOf(wording);
-    };
-    expect(within(smokerRow()).getByText('Not used in Spanish')).toBeVisible();
-
-    await openFormText(user, 'English');
-    await user.keyboard('{Control>}a{/Control}');
-    const copied = await user.copy();
-    if (copied === undefined) throw new Error('Nothing was copied.');
-    await leaveCell(user);
-    const spanish = await openFormText(user, 'Spanish');
-    await user.keyboard('{Control>}a{/Control}');
-    await user.paste(copied);
-    await waitFor(() =>
-      expect(
-        spanish.querySelector(`[data-inline-value="${SMOKING_WORDING_NAME}"]`),
-      ).not.toBeNull(),
-    );
-
-    await waitFor(() =>
-      expect(
-        within(smokerRow()).queryByText('Not used in Spanish'),
-      ).not.toBeInTheDocument(),
-    );
-    // Its Spanish wording can be typed in the row.
-    await user.click(
-      within(smokerRow()).getByRole('button', { name: /Spanish$/ }),
-    );
-    const box = await within(smokerRow()).findByRole('textbox', {
-      name: /Spanish$/,
-    });
-    await waitFor(() => expect(box).toHaveFocus());
-    await user.keyboard('un fumador');
-    await waitFor(() => expect(box).toHaveTextContent('un fumador'));
-  });
-
-  it("writes a version's wording changed in a dynamic attribute's popover to the version's own row, which Escape there puts back", async () => {
-    const { store, user } = renderTable(protocolWithLogic);
-    const before = getProtocol(store.getState())?.stages[0];
-    const editor = await openFormText(user, 'English');
-
-    const popover = await openDynamicAttribute(user, editor);
-    const wording = versionEditorIn(popover, 'a smoker');
-    // Typed a key at a time: each key writes the version's row, and the
-    // cell's editor, and the popover in it, stay open while it is written.
-    await rewrite(user, wording, 'someone who smokes');
-    expect(wording).toHaveFocus();
-    await user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Dynamic attribute' }),
-      ).not.toBeInTheDocument(),
-    );
-    await leaveCell(user);
-
-    // The wording is the version's row's, which shows it as unsaved; the
-    // text of the form is as it was.
-    const { button, cell } = englishWordingCell('someone who smokes');
-    expect(isMarkedUnsaved(cell)).toBe(true);
-    expect(isMarkedUnsaved(formCell('en'))).toBe(false);
-
-    await user.click(button);
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(isMarkedUnsaved(cell)).toBe(false));
-    expect(cell).toHaveTextContent('a smoker');
-    await save(user);
-    expect(getProtocol(store.getState())?.stages[0]).toEqual(before);
-  });
-
-  describe("a version's wording changed in a dynamic attribute's popover", () => {
-    /**
-     * Changes the wording for smokers in the popover of the English text's
-     * dynamic attribute, typed a key at a time, and leaves the cell. The
-     * version's row's English cell, and the button that opens its editor.
-     */
-    const changeSmokerWording = async (user: Rendered['user']) => {
-      const editor = await openFormText(user, 'English');
-      const popover = await openDynamicAttribute(user, editor);
-      await rewrite(
-        user,
-        versionEditorIn(popover, 'a smoker'),
-        'someone who smokes',
-      );
-      await user.keyboard('{Escape}');
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Dynamic attribute' }),
-        ).not.toBeInTheDocument(),
-      );
-      await leaveCell(user);
-      const { button, cell } = englishWordingCell('someone who smokes');
-      expect(isMarkedUnsaved(cell)).toBe(true);
-      return { button, cell };
-    };
-
-    /** Presses Escape in the English text of the form. */
-    const escapeInFormText = async (user: Rendered['user']) => {
-      await openFormText(user, 'English');
-      await user.keyboard('{Escape}');
-    };
-
-    it('is put back by Escape in the cell the popover was opened from', async () => {
-      const { store, user } = renderTable(protocolWithLogic);
-      const before = getProtocol(store.getState())?.stages[0];
-      const { cell } = await changeSmokerWording(user);
-
-      await escapeInFormText(user);
-
-      await waitFor(() => expect(isMarkedUnsaved(cell)).toBe(false));
-      expect(cell).toHaveTextContent('a smoker');
-      await save(user);
-      expect(getProtocol(store.getState())?.stages[0]).toEqual(before);
-    });
-
-    it('is put back by Escape in that cell after its language was hidden and shown again', async () => {
-      const { user } = renderTable(protocolWithLogic);
-      await changeSmokerWording(user);
-      const toggleEnglish = async () => {
-        await user.click(screen.getByRole('button', { name: /^Languages/ }));
-        await user.click(
-          await screen.findByRole('menuitemcheckbox', { name: 'English' }),
-        );
-        await user.keyboard('{Escape}');
-      };
-      await toggleEnglish();
-      expect(
-        screen.queryByRole('button', { name: /Form English$/ }),
-      ).not.toBeInTheDocument();
-      await toggleEnglish();
-      expect(englishWordingCell('someone who smokes').cell).toBeVisible();
-
-      await escapeInFormText(user);
-
-      await waitFor(() =>
-        expect(
-          screen.queryByText('someone who smokes'),
-        ).not.toBeInTheDocument(),
-      );
-      expect(englishWordingCell('a smoker').cell).toBeVisible();
-    });
-
-    it("keeps what was typed in the version's row afterwards when Escape is pressed in the cell", async () => {
-      const { user } = renderTable(protocolWithLogic);
-      const { button, cell } = await changeSmokerWording(user);
-      await user.click(button);
-      await rewrite(
-        user,
-        await within(cell).findByRole('textbox', { name: /English$/ }),
-        'a person who smokes',
-      );
-
-      await escapeInFormText(user);
-      await leaveCell(user);
-
-      expect(cell).toHaveTextContent('a person who smokes');
-      expect(isMarkedUnsaved(cell)).toBe(true);
-      await user.click(within(cell).getByRole('button', { name: /English$/ }));
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(isMarkedUnsaved(cell)).toBe(false));
-      expect(cell).toHaveTextContent('a smoker');
-    });
-  });
-
-  describe('a cell whose text and logic both changed', () => {
-    const changeTextAndLogic = async (user: Rendered['user']) => {
-      const editor = await openFormText(user, 'English');
-      await user.paste('Welcome. ');
-      await waitFor(() => expect(editor).toHaveTextContent(/Welcome\./));
-      const popover = await openDynamicAttribute(user, editor);
-      await chooseAttribute(user, popover, DRINKS_NAME);
-      await user.keyboard('{Escape}');
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Dynamic attribute' }),
-        ).not.toBeInTheDocument(),
-      );
-      await waitFor(() => expect(isMarkedUnsaved(formCell('en'))).toBe(true));
-    };
-
-    it('puts back both with Escape in the cell', async () => {
-      const { store, user } = renderTable(withDrinking);
-      const before = getProtocol(store.getState())?.stages[0];
-      await changeTextAndLogic(user);
-
-      // Escape in the cell, whether or not it was left in between.
-      const reopened = screen.queryByRole('textbox', { name: /Form English$/ });
-      if (reopened === null) await openFormText(user, 'English');
-      else reopened.focus();
-      await user.keyboard('{Escape}');
-
-      await waitFor(() => expect(isMarkedUnsaved(formCell('en'))).toBe(false));
-      await save(user);
-      expect(getProtocol(store.getState())?.stages[0]).toEqual(before);
-    });
-
-    it('saves both as one change, which one undo takes back', async () => {
-      const { store, user } = renderTable(withDrinking);
-      const before = getProtocol(store.getState())?.stages[0];
-      await changeTextAndLogic(user);
-      await leaveCell(user);
-
-      await save(user);
-      const saved = getProtocol(store.getState())?.stages[0];
-      if (saved?.type !== 'EgoForm') throw new Error('The stage is a form.');
-      expect(saved.form.content.en).toContain('Welcome.');
-      expect(saved.dynamicAttributes?.[SMOKING_WORDING]).toMatchObject({
-        value: DRINKS_NAME,
-      });
-
-      act(() => {
-        store.dispatch(timelineActions.undo());
-      });
-      expect(getProtocol(store.getState())?.stages[0]).toEqual(before);
-    });
-  });
-
-  it('copies the text of one language into another with its fields, logic blocks and dynamic attributes', async () => {
+  it('copies the text of one language into another with its fields, logic blocks and functions', async () => {
     const { store, user } = renderTable(protocolWithLogic);
 
     await openFormText(user, 'English');
@@ -906,6 +561,6 @@ describe('editing the text of a form in the translation table', () => {
     expect(form?.content.es).toContain(fieldBlockMarkdown(NAME_FIELD));
     expect(form?.content.es).toContain(fieldBlockMarkdown(AGE_FIELD));
     expect(form?.content.es).toContain(`{${SMOKES_NAME}, select,`);
-    expect(form?.content.es).toContain(`{${SMOKING_WORDING_NAME}}`);
+    expect(form?.content.es).toContain(`{${INITIALS_NAME}}`);
   });
 });

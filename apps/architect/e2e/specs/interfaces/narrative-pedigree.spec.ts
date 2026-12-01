@@ -13,6 +13,7 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { expect, gotoProtocol, test } from '../../fixtures/architect-test.js';
 import { emptyProtocol } from '../../fixtures/seed.js';
@@ -91,7 +92,7 @@ function protocolWithFamilyPedigreeStage(): CurrentProtocol {
     ...emptyProtocol(),
     codebook: {
       node: {
-        person: {
+        person: nodeTypeFixture({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -111,7 +112,7 @@ function protocolWithFamilyPedigreeStage(): CurrentProtocol {
               type: 'boolean',
             },
           },
-        },
+        }),
       },
       edge: {
         family_edge: {

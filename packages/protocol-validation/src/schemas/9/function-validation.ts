@@ -148,8 +148,6 @@ const inputProblem = (
     case 'label':
       return isLabelledDynamicValueRole(parsed.role) ? undefined : NOT_TEXT;
     case 'dynamicAttribute': {
-      // LEGACY(W3-E): a stage's own dynamic attribute is not read by one.
-      if (parsed.role === undefined) return NOT_TEXT;
       const definitions = context.dynamicAttributesFor?.(parsed.role);
       return definitions !== undefined && Object.hasOwn(definitions, parsed.id)
         ? undefined
@@ -166,7 +164,6 @@ const inputProblem = (
     }
     case 'condition':
     case 'intrinsic':
-    case 'participant':
     default:
       return NOT_TEXT;
   }

@@ -411,7 +411,6 @@ describe('v8 to v9 localization migration', () => {
       .filter(
         (where) =>
           !where.includes('[type=LanguageChooser]') &&
-          !where.endsWith('.dynamicLabel.text') &&
           where !== 'protocol.codebook.node{}.label' &&
           !where.includes('.dynamicAttributes{}') &&
           !isSuppliedDeclaration(where),

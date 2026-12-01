@@ -11,8 +11,14 @@ import {
   asEntityAttributeReference,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 
@@ -52,7 +58,7 @@ const protocolIn = (
   assetManifest: {},
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -70,7 +76,7 @@ const protocolIn = (
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},

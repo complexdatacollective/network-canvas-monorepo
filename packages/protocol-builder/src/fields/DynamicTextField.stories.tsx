@@ -32,7 +32,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, today’s date, and the stage’s dynamic attributes. The Attribute button, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. A dynamic attribute is a word or phrase that reads differently in different cases; its pill opens its settings. Text of several lines can also contain logic blocks: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
+          'Text that a participant reads, which can show values that the interview fills in: the participant’s answers, the people a question is about, their Labels and dynamic attributes, and today’s date. The Attribute button, or typing `{`, opens the list of what the text can show here, grouped by whose it is; a chosen value shows as a pill among the words. Text of several lines can also contain logic blocks: content that is shown only in some cases. Fields reach this through `LocalizedInputField` and `LocalizedRichTextField` with `dynamicValues` set.',
       },
     },
   },

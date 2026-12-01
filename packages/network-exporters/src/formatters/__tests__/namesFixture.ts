@@ -72,59 +72,61 @@ export const namesCodebook = {
     },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Close Friend',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-name')]: {
-          name: 'Full name',
-          type: 'text',
-        },
-        [testVariableId('p-age')]: {
-          name: '年齢 (years)',
-          type: 'number',
-        },
-        [testVariableId('p-pos')]: {
-          name: 'map position',
-          type: 'layout',
-        },
-        [testVariableId('p-eyes')]: {
-          name: 'Eye colour, "natural"',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('Eye colour, "natural"/light blue'),
-              label: { en: 'Light blue' },
-              value: 'light blue',
-            },
-            {
-              id: testOptionId('Eye colour, "natural"/褐色'),
-              label: { en: 'Brown' },
-              value: '褐色',
-            },
-            {
-              id: testOptionId('Eye colour, "natural"/5'),
-              label: { en: 'Five' },
-              value: 5,
-            },
-          ],
-        },
-        [testVariableId('p-rank')]: {
-          name: 'Rank #',
-          type: 'ordinal',
-          options: [
-            { id: testOptionId('Rank #/1'), label: { en: 'Low' }, value: 1 },
-            { id: testOptionId('Rank #/2'), label: { en: 'High' }, value: 2 },
-          ],
-        },
-        [testVariableId('p-close')]: {
-          name: 'Is this person close?',
-          type: 'boolean',
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Close Friend',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-name')]: {
+            name: 'Full name',
+            type: 'text',
+          },
+          [testVariableId('p-age')]: {
+            name: '年齢 (years)',
+            type: 'number',
+          },
+          [testVariableId('p-pos')]: {
+            name: 'map position',
+            type: 'layout',
+          },
+          [testVariableId('p-eyes')]: {
+            name: 'Eye colour, "natural"',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('Eye colour, "natural"/light blue'),
+                label: { en: 'Light blue' },
+                value: 'light blue',
+              },
+              {
+                id: testOptionId('Eye colour, "natural"/褐色'),
+                label: { en: 'Brown' },
+                value: '褐色',
+              },
+              {
+                id: testOptionId('Eye colour, "natural"/5'),
+                label: { en: 'Five' },
+                value: 5,
+              },
+            ],
+          },
+          [testVariableId('p-rank')]: {
+            name: 'Rank #',
+            type: 'ordinal',
+            options: [
+              { id: testOptionId('Rank #/1'), label: { en: 'Low' }, value: 1 },
+              { id: testOptionId('Rank #/2'), label: { en: 'High' }, value: 2 },
+            ],
+          },
+          [testVariableId('p-close')]: {
+            name: 'Is this person close?',
+            type: 'boolean',
+          },
         },
       },
-    }),
-    [testTypeId('place')]: withDefaultNodeLabel<NodeDefinition>({
+    ),
+    [testTypeId('place')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: '場所',
       color: 'node-color-seq-2',
       shape: { default: 'square' },

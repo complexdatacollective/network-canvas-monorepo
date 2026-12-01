@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -174,12 +175,12 @@ const personVariables = {
   [NODE_NAME_VAR]: nodeNameVariable,
 };
 
-const personType = {
+const personType = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' as const },
   variables: personVariables,
-};
+});
 
 const codebook = {
   node: { [NODE_TYPE]: personType },

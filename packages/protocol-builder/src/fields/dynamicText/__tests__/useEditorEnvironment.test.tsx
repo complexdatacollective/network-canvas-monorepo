@@ -8,6 +8,7 @@ import type {
   DynamicValueRole,
   DynamicValueSiteContext,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { testId } from '../../../testing/testId.ts';
@@ -37,7 +38,34 @@ const siteWith = (name: string): DynamicMessageSite => {
   return { context };
 };
 
-const NO_EDITORS = { version: () => null, number: () => null };
+/**
+ * Text that shows one node of the type `person`, with rules about it; the
+ * node may be the participant where `participantRoles` says so.
+ */
+const siteAboutNode = (
+  participantRoles?: ReadonlySet<DynamicValueRole>,
+): DynamicMessageSite => ({
+  context: {
+    roles: new Set<DynamicValueRole>(['node']),
+    variablesFor: () => ({}),
+    ...(participantRoles !== undefined && { participantRoles }),
+  },
+  conditions: {
+    values: {},
+    codebook: {
+      node: {
+        person: nodeTypeFixture({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
+      },
+    },
+    subject: { entity: 'node', type: 'person' },
+    allowEgoRules: false,
+  },
+});
 
 describe('useEditorEnvironment', () => {
   it('redraws the pills when a dynamic attribute of the codebook is renamed', () => {
@@ -47,7 +75,6 @@ describe('useEditorEnvironment', () => {
           site,
           locale: 'en',
           readOnly: false,
-          editors: NO_EDITORS,
         }),
       { wrapper, initialProps: { site: siteWith('Nickname') } },
     );
@@ -58,5 +85,18 @@ describe('useEditorEnvironment', () => {
 
     rerender({ site: siteWith('Pet name') });
     expect(result.current.pillLabelsKey).not.toBe(before);
+  });
+
+  it('lets the rules ask whether the node is the participant only where it may be', () => {
+    const scopeFor = (site: DynamicMessageSite) =>
+      renderHook(
+        () => useEditorEnvironment({ site, locale: 'en', readOnly: false }),
+        { wrapper },
+      ).result.current.environment.conditions.scope;
+
+    expect([
+      ...(scopeFor(siteAboutNode(new Set(['node']))).participantRoles ?? []),
+    ]).toEqual(['node']);
+    expect([...(scopeFor(siteAboutNode()).participantRoles ?? [])]).toEqual([]);
   });
 });

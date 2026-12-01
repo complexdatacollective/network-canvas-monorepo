@@ -813,6 +813,7 @@ describe('the attributes a passphrase protects', () => {
                 id: testId('panel-roster'),
                 title: { 'en-US': 'Roster' },
                 dataSource: 'roster_data',
+                columnMapping: [{ column: 'name', variable: NAME }],
                 filter: {
                   rules: [personRule(testId('panel-b'), RELATIONSHIP_TO_EGO)],
                 },

@@ -1,14 +1,6 @@
-import { isRecord, valueAtPath } from '@codaco/shared-consts';
-
-import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
 import { wordingPresent } from '../schemas/9/protocol-wording.ts';
 import type { Protocol } from '../schemas/index.ts';
-import {
-  collectLocalizedStrings,
-  type LocalizedStringHit,
-} from '../utils/collectLocalizedStrings.ts';
-import { isOwnTextOf, textPlaceOf } from '../utils/textPlace.ts';
-import { localesShowingDynamicAttribute } from './dynamicAttributeLocales.ts';
+import { collectLocalizedStrings } from '../utils/collectLocalizedStrings.ts';
 import { localesPlacingFieldText } from './formFieldLocales.ts';
 import type { LocaleTag } from './localeTag.ts';
 import {
@@ -54,64 +46,21 @@ type LocalizedProtocol = Readonly<{
   }>;
 }>;
 
-// The localized strings of a protocol, read once for each protocol object:
-// Architect's translation table asks for every row.
-const hitsByProtocol = new WeakMap<object, readonly LocalizedStringHit[]>();
-const hitsOf = (protocol: object): readonly LocalizedStringHit[] => {
-  const known = hitsByProtocol.get(protocol);
-  if (known !== undefined) return known;
-  const hits = collectLocalizedStrings(protocol);
-  hitsByProtocol.set(protocol, hits);
-  return hits;
-};
-
-const expectedLocalesFrom = (
-  path: Path,
-  protocol: LocalizedProtocol,
-  hits: () => readonly LocalizedStringHit[],
-): readonly LocaleTag[] => {
-  const place = textPlaceOf(path);
-  if (place.kind !== 'dynamicAttributeWording') {
-    return (
-      localesPlacingFieldText(path, protocol, protocol.localization) ??
-      protocol.localization.locales
-    );
-  }
-  // LEGACY(W3-E): a stage's own dynamic attribute, or a node type label's.
-  const ownTexts = hits().filter((hit) =>
-    isOwnTextOf(textPlaceOf(hit.path), place.owner),
-  );
-  const definitions = valueAtPath(protocol, [
-    ...place.owner,
-    'dynamicAttributes',
-  ]);
-  return localesShowingDynamicAttribute(
-    dynamicValueNameFor({ kind: 'dynamicAttribute', id: place.id }),
-    ownTexts,
-    protocol,
-    protocol.localization,
-    isRecord(definitions) ? definitions : {},
-  );
-};
-
 /**
  * The languages a localized string at `path` is expected to have a
  * translation in. A missing translation is reported only in these; the
  * translation table shows the string as not used in any other language.
- * - A form field's question and hint: the languages whose form document
- *   places the field (`localesPlacingFieldText`).
- * - LEGACY(W3-E): a version of a stage's own dynamic attribute: the
- *   languages in which a text of the stage shows it
- *   (`localesShowingDynamicAttribute`).
- * - Every other string, the text of a codebook entity type's dynamic
- *   attributes and of a node type's own Label among them: all of the
- *   protocol's languages.
+ * A form field's question and hint are expected in the languages whose form
+ * document places the field (`localesPlacingFieldText`); every other string,
+ * the text of a codebook entity type's dynamic attributes and of a node
+ * type's own Label among them, in all of the protocol's languages.
  */
 export const expectedLocalesOf = (
   path: Path,
   protocol: LocalizedProtocol,
 ): readonly LocaleTag[] =>
-  expectedLocalesFrom(path, protocol, () => hitsOf(protocol));
+  localesPlacingFieldText(path, protocol, protocol.localization) ??
+  protocol.localization.locales;
 
 /**
  * Every declared language each participant-facing string lacks, with the
@@ -143,7 +92,7 @@ export function analyzeProtocolLocalization(
     wordingPresent.withSuppliedWording(protocol),
   );
   return hits.flatMap((hit) => {
-    const expected = expectedLocalesFrom(hit.path, protocol, () => hits);
+    const expected = expectedLocalesOf(hit.path, protocol);
     const missing = expected.filter(
       (locale) => !Object.hasOwn(hit.value, locale),
     );

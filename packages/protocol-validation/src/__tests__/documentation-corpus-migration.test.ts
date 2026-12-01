@@ -74,7 +74,9 @@ describe('documentation protocol corpus', () => {
       readFileSync(path.join(corpusRoot, file)),
     );
     const dataFileColumns = await collectDataFileColumns(protocol, assets);
-    const columns = Object.values(dataFileColumns).flat();
+    const columns = Object.values(dataFileColumns)
+      .flat()
+      .map(({ heading }) => heading);
     expect(columns.length).toBeGreaterThan(0);
 
     const migrated = migrateProtocol(protocol, CURRENT_SCHEMA_VERSION, {
@@ -83,7 +85,7 @@ describe('documentation protocol corpus', () => {
     });
     const mapped = migrated.stages.flatMap((stage) =>
       stage.type === 'NameGeneratorRoster'
-        ? (stage.columnMapping ?? []).map(({ column }) => column)
+        ? stage.columnMapping.map(({ column }) => column)
         : [],
     );
     expect(new Set(mapped)).toEqual(new Set(columns));

@@ -70,12 +70,19 @@ const whenTrue = (
   },
 });
 
+/** The condition "The node is the participant", which every Ego Form declares. */
+const IS_PARTICIPANT = testId('condition/is-participant');
+
 /** A logic block that shows `content` only to the participant. */
 const onlyForTheParticipant = (
   content: ContentNodes,
 ): ContentNodes[number] => ({
   kind: 'logic',
-  logic: { kind: 'participant', participant: content, otherwise: [] },
+  logic: {
+    kind: 'conditions',
+    versions: [{ conditionId: IS_PARTICIPANT, when: 'met', content }],
+    otherwise: [],
+  },
 });
 
 const codebook: Codebook = {
@@ -119,6 +126,18 @@ const egoForm = (
     id,
     label: en('About you'),
     type: 'EgoForm',
+    conditions: {
+      [IS_PARTICIPANT]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'participant',
+            id: testId('rule/is-participant'),
+            options: { is: true },
+          },
+        ],
+      },
+    },
     form: {
       content: en(printContentDocument(content)),
       fields: variables.map(formField),

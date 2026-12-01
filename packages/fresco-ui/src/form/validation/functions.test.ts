@@ -7,7 +7,8 @@ import {
   createMessageError,
   formatMessageError,
 } from '@codaco/app-i18n/messages';
-import type { StageSubject } from '@codaco/protocol-validation';
+import type { NodeDefinition, StageSubject } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   type NcNetwork,
@@ -28,7 +29,7 @@ describe('Validation Functions', () => {
     stageSubject: { entity: 'node', type: 'person' } as StageSubject,
     codebook: {
       node: {
-        person: {
+        person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -50,7 +51,7 @@ describe('Validation Functions', () => {
               type: 'number' as const,
             },
           },
-        },
+        }),
       },
     },
     network: {
@@ -1084,7 +1085,7 @@ describe('Validation Functions', () => {
           formValueAliases: { displayName: 'name' },
           codebook: {
             node: {
-              person: {
+              person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
@@ -1094,7 +1095,7 @@ describe('Validation Functions', () => {
                     type: 'text',
                   },
                 },
-              },
+              }),
             },
           },
         }),

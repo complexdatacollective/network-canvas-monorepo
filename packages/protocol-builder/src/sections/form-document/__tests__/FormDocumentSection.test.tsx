@@ -29,18 +29,18 @@ const fixtureForm = (stageId: Parameters<typeof loadFixtureStage>[0]) =>
   loadFixtureStage(stageId).fields.form as Form;
 
 describe('the form section', () => {
-  it('drops a field that no language places, and then the dynamic attribute and the condition that only its question used', async () => {
+  it('drops a field that no language places, and then the function and the condition that only its question used', async () => {
     const stage = loadFixtureStage('ego-form-1');
     const form = stage.fields.form as Form;
     const [first] = form.fields;
     if (first === undefined) throw new Error('The fixture has no field.');
     const asked = testId('condition/asked');
-    const greeting = testId('dynamic/greeting');
+    const initials = testId('function/initials');
     const unplaced = {
       id: testId('field/unplaced'),
       variable: first.variable,
       prompt: {
-        'en-US': `Hello {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: greeting })}}`,
+        'en-US': `Hello {${dynamicValueNameFor({ kind: 'function', id: initials })}}, {${dynamicValueNameFor({ kind: 'condition', conditionId: asked })}, select, true {welcome back} other {welcome}}`,
       },
     };
     const harness = renderStageEditor({
@@ -64,13 +64,14 @@ describe('the form section', () => {
               ],
             },
           },
-          dynamicAttributes: {
-            [greeting]: {
-              logic: 'conditions',
-              cases: [
-                { condition: asked, when: 'met', wording: { 'en-US': 'Sam' } },
-              ],
-              otherwise: { 'en-US': 'friend' },
+          functions: {
+            [initials]: {
+              function: 'initials',
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: fixtureVariableId('ego', 'ego_name'),
+              }),
             },
           },
         },
@@ -86,7 +87,7 @@ describe('the form section', () => {
     expect((saved?.stageDocument.form as Form | undefined)?.fields).toEqual([
       first,
     ]);
-    expect(saved?.stageDocument.dynamicAttributes ?? {}).toEqual({});
+    expect(saved?.stageDocument.functions ?? {}).toEqual({});
     expect(saved?.stageDocument.conditions ?? {}).toEqual({});
   });
 

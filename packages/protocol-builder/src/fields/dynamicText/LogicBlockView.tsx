@@ -207,7 +207,7 @@ function LogicBranchLabel({
 }: RichTextLogicBranchLabelProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
-  const meta = logicBlockMetaOf(blockMeta) ?? { kind: 'participant' };
+  const meta = logicBlockMetaOf(blockMeta) ?? { kind: 'conditions' };
   const conditionVersion = conditionVersionMetaOf(branch.meta);
   const label = logicVersionLabel(
     {

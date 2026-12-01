@@ -16,6 +16,7 @@ import {
   type Codebook,
   type Validation,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -94,7 +95,7 @@ function buildCodebook(
 ): Codebook {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -113,7 +114,7 @@ function buildCodebook(
             component: 'Toggle',
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },

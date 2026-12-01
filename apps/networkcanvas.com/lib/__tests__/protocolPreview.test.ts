@@ -170,10 +170,12 @@ describe('installPreviewProtocol', () => {
       (stage.columnMapping ?? []).map(({ column, variable }) => [
         column,
         variables?.[variable]?.name,
+        variables?.[variable]?.type,
       ]),
     ).toEqual([
-      ['name', 'name'],
-      ['age', 'age'],
+      ['name', 'name', 'text'],
+      // The new attribute for `age` is a number, as every value is.
+      ['age', 'age', 'number'],
     ]);
   });
 

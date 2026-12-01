@@ -2,6 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -50,11 +51,17 @@ vi.mock('react-redux', () => ({
     selector === 'getAssetManifest' ? assetManifest : codebook,
 }));
 
-import { testTypeId } from '../../__tests__/testIds';
+import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { InterviewQueryClientProvider } from '../../contexts/InterviewQueryClientProvider';
 import useExternalData, { type ExternalDataStatus } from '../useExternalData';
 
 const PERSON = testTypeId('person');
+const NAME = testVariableId('name');
+const AGE = testVariableId('age');
+
+const MAPPING = [
+  { column: 'Name', variable: asEntityAttributeReference(NAME) },
+];
 
 function withQueryClient(children: ReactNode) {
   return (
@@ -78,7 +85,11 @@ function observe(dataSource: string) {
   const observations: Observation[] = [];
 
   function Probe() {
-    const { externalData, status } = useExternalData(dataSource, SUBJECT);
+    const { externalData, status } = useExternalData(
+      dataSource,
+      SUBJECT,
+      MAPPING,
+    );
     observations.push({
       state: status.state,
       hasData: externalData !== null,
@@ -134,7 +145,11 @@ describe('useExternalData reports where the read has got to', () => {
 
     const observations: Observation[] = [];
     function Probe({ dataSource }: { dataSource: string }) {
-      const { externalData, status } = useExternalData(dataSource, SUBJECT);
+      const { externalData, status } = useExternalData(
+        dataSource,
+        SUBJECT,
+        MAPPING,
+      );
       observations.push({
         state: status.state,
         hasData: externalData !== null,
@@ -201,5 +216,50 @@ describe('useExternalData reports where the read has got to', () => {
       expect.objectContaining({ message: 'asset unavailable' }),
       { feature: 'external-data' },
     );
+  });
+});
+
+describe('useExternalData reads the columns that the mapping names', () => {
+  it('passes the mapping to the parse', async () => {
+    onRequestAsset.mockResolvedValue('blob:roster');
+    parseExternalNetworkAsset.mockResolvedValue([makeNode('a')]);
+
+    const observations = observe('asset-1');
+
+    await waitFor(() => {
+      expect(observations.at(-1)?.state).toBe('ready');
+    });
+    expect(parseExternalNetworkAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ columnMapping: MAPPING }),
+    );
+  });
+
+  it('reads the file again when the mapping changes', async () => {
+    onRequestAsset.mockResolvedValue('blob:roster');
+    parseExternalNetworkAsset.mockResolvedValue([makeNode('a')]);
+    const wider = [
+      ...MAPPING,
+      { column: 'Age', variable: asEntityAttributeReference(AGE) },
+    ];
+
+    const states: ExternalDataStatus['state'][] = [];
+    function Probe({ mapping }: { mapping: typeof wider }) {
+      const { status } = useExternalData('asset-1', SUBJECT, mapping);
+      states.push(status.state);
+      return null;
+    }
+    const { rerender } = render(withQueryClient(<Probe mapping={MAPPING} />));
+    await waitFor(() => {
+      expect(states.at(-1)).toBe('ready');
+    });
+
+    rerender(withQueryClient(<Probe mapping={wider} />));
+
+    await waitFor(() => {
+      expect(parseExternalNetworkAsset).toHaveBeenLastCalledWith(
+        expect.objectContaining({ columnMapping: wider }),
+      );
+    });
+    expect(parseExternalNetworkAsset).toHaveBeenCalledTimes(2);
   });
 });

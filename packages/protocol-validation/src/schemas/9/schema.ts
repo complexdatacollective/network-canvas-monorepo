@@ -44,7 +44,6 @@ import {
   functionReadsDynamicAttribute,
 } from './function-validation.ts';
 import { FUNCTION_RESULT_TYPES, type Functions } from './functions.ts';
-import { findNodeLabelProblems } from './node-label.ts';
 
 // Re-export all the split schemas
 export * from './assets/index.ts';
@@ -941,17 +940,11 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   }
 
   // The dynamic attributes of the codebook entity types (a node type's Label
-  // among them) and, LEGACY(W3-E), of the stages and node type labels:
-  // reading values, conditions and functions that exist, worded in each
-  // language in which they are shown, and never showing themselves.
-  for (const problem of findDynamicAttributeProblems(
-    {
-      codebook: protocol.codebook,
-      stages: protocol.stages,
-      localization: protocol.localization,
-    },
-    localizedStrings,
-  )) {
+  // among them): never showing themselves.
+  for (const problem of findDynamicAttributeProblems({
+    codebook: protocol.codebook,
+    stages: protocol.stages,
+  })) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
@@ -961,12 +954,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     { stages: protocol.stages },
     localizedStrings,
   )) {
-    ctx.addIssue({ code: 'custom' as const, ...problem });
-  }
-
-  // The values each node type's label shows, checked as a stage's text is.
-  // LEGACY(W3-E): the Label replaces `dynamicLabel`.
-  for (const problem of findNodeLabelProblems(protocol, localizedStrings)) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
@@ -1006,15 +993,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       { allowEgoRules: false },
       reportIssue,
       definition.functions,
-    );
-    // LEGACY(W3-E): a node type's own label.
-    validateConditions(
-      definition.dynamicLabel?.conditions,
-      ['codebook', 'node', nodeType, 'dynamicLabel', 'conditions'],
-      protocol.codebook,
-      { kind: 'codebook', subject: { entity: 'node', type: nodeType } },
-      { allowEgoRules: false },
-      reportIssue,
     );
   }
   for (const [edgeType, definition] of Object.entries(

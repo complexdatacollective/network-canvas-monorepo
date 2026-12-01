@@ -122,6 +122,10 @@ export const incompleteRulePart = (
       if (!isAnswered(options.attribute)) return 'attribute';
       return missingOperatorOrOperand(options);
     }
+    // Whether the node is the participant or someone else, which the editor
+    // asks with its operator control.
+    case 'participant':
+      return typeof options.is === 'boolean' ? undefined : 'operator';
     default:
       return 'target';
   }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -335,7 +336,7 @@ describe('what a quick-add name generator records', () => {
     const field = await findPicker();
     harness.receiveCodebookUpdate({
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel({
           name: 'person',
           color: 'node-color-seq-1',
           icon: 'add-a-person',
@@ -352,7 +353,7 @@ describe('what a quick-add name generator records', () => {
               component: 'Text',
             },
           },
-        },
+        }),
       },
     });
 

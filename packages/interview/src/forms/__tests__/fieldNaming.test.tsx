@@ -12,7 +12,10 @@ import {
   type LocalizationDeclaration,
   type LocalizedString,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
@@ -76,7 +79,7 @@ function makeWrapper(
         localization,
         codebook: {
           node: {
-            [NODE_TYPE]: {
+            [NODE_TYPE]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [AGE]: {
@@ -90,7 +93,7 @@ function makeWrapper(
                   component: 'Number',
                 },
               },
-            },
+            }),
           },
         },
         stages: [{ id: 'stage1', type: 'FamilyPedigree' }],

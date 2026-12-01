@@ -92,9 +92,8 @@ export const isAttributeDynamicValueRole = (
   role !== 'edgeFrom' && role !== 'edgeTo';
 
 /**
- * The case keys of a yes/no value: a yes/no attribute, a condition, and
- * whether a node is the participant. Text reads `other` for whichever it
- * gives no version.
+ * The case keys of a yes/no value: a yes/no attribute, or a condition. Text
+ * reads `other` for whichever it gives no version.
  */
 export const TRUE_CASE = 'true';
 export const FALSE_CASE = 'false';
@@ -105,11 +104,9 @@ export const BOOLEAN_CASES: readonly string[] = [TRUE_CASE, FALSE_CASE];
 // ids are UUIDs, so no attribute is called either, and `node_dynamic_<id>`
 // can never be the name of an attribute of the node.
 const LABEL_WORD = 'label';
-const PARTICIPANT_WORD = 'isParticipant';
 const CONDITION_WORD = 'condition';
-// The word that opens the name of a dynamic attribute: after a role, one of
-// that entity's type (`node_dynamic_<id>`); alone, one of a stage
-// (LEGACY(W3-E): `dynamic_<id>`).
+// The word that, after a role, opens the name of a dynamic attribute of that
+// entity's type (`node_dynamic_<id>`).
 const DYNAMIC_ATTRIBUTE_WORD = 'dynamic';
 // The word that opens the name of a use of a function (`function_<id>`).
 const FUNCTION_WORD = 'function';
@@ -152,8 +149,6 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
  * What one name in a message stands for:
  * - `intrinsic`, a value the interview knows (`now`);
  * - `label`, the label the interview shows on a node (`node_label`);
- * - `participant`, whether the node a form describes is the participant
- *   (`node_isParticipant`);
  * - `condition`, whether one of the conditions declared beside the text is
  *   met (`condition_<id>`);
  * - `function`, the result of one of the uses of a function declared beside
@@ -161,25 +156,18 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
  * - `dynamicAttribute`, a dynamic attribute of the entity type of someone on
  *   screen, which shows a wording that its logic chooses
  *   (`<role>_dynamic_<id>`, see `dynamic-attributes.ts`). An edge's two ends
- *   are nodes of any type, so text names only their label. LEGACY(W3-E):
- *   without a role, one of the stage's own dynamic attributes
- *   (`dynamic_<id>`);
+ *   are nodes of any type, so text names only their label;
  * - `attribute`, an attribute of someone on screen (`ego_<variable id>`).
- *
- * LEGACY(W3-E): `participant`, whether the node a form describes is the
- * participant (`node_isParticipant`); the rule "is the participant" replaces
- * it.
  */
 export type ParsedDynamicValuePath =
   | Readonly<{ kind: 'intrinsic'; name: IntrinsicDynamicValue }>
   | Readonly<{ kind: 'label'; role: LabelledDynamicValueRole }>
-  | Readonly<{ kind: 'participant'; role: 'node' }>
   | Readonly<{ kind: 'condition'; conditionId: string }>
   | Readonly<{ kind: 'function'; id: string }>
   | Readonly<{
       kind: 'dynamicAttribute';
       id: string;
-      role?: AttributeDynamicValueRole;
+      role: AttributeDynamicValueRole;
     }>
   | Readonly<{
       kind: 'attribute';
@@ -194,16 +182,12 @@ const nameOf = (value: ParsedDynamicValuePath): string => {
       return value.name;
     case 'label':
       return `${value.role}_${LABEL_WORD}`;
-    case 'participant':
-      return `${value.role}_${PARTICIPANT_WORD}`;
     case 'condition':
       return `${CONDITION_WORD}_${idAsName(value.conditionId)}`;
     case 'function':
       return `${FUNCTION_WORD}_${idAsName(value.id)}`;
     case 'dynamicAttribute':
-      return value.role === undefined
-        ? `${DYNAMIC_ATTRIBUTE_WORD}_${idAsName(value.id)}`
-        : `${value.role}_${DYNAMIC_ATTRIBUTE_WORD}_${idAsName(value.id)}`;
+      return `${value.role}_${DYNAMIC_ATTRIBUTE_WORD}_${idAsName(value.id)}`;
     case 'attribute':
     default:
       return `${value.role}_${idAsName(value.variableId)}`;
@@ -215,7 +199,7 @@ declare const DYNAMIC_VALUE_NAME: unique symbol;
 /**
  * The name that text uses for a value, as `dynamicValueNameFor` writes it:
  * a string that only that function makes, so that a name built by hand
- * (`'dynamic_' + id`) cannot be passed where a value's name is asked for.
+ * (`'node_dynamic_' + id`) cannot be passed where a value's name is asked for.
  * A name read from a message is a plain string until
  * `parseDynamicValueName` says what it stands for.
  */
@@ -240,9 +224,7 @@ const asDynamicValueName = (name: string) => name as DynamicValueName;
  * - a condition: `condition_<condition id>`;
  * - a use of a function: `function_<function id>`;
  * - today's date and the interview attributes: `now`, `protocolName`,
- *   `interviewLanguage`, `interviewId`;
- * - LEGACY(W3-E): whether the node is the participant, `node_isParticipant`,
- *   and a stage's dynamic attribute, `dynamic_<dynamic attribute id>`.
+ *   `interviewLanguage`, `interviewId`.
  */
 export const dynamicValueNameFor = (
   value: ParsedDynamicValuePath,
@@ -271,11 +253,6 @@ export const parseDynamicValueName = (
     const id = idFromName(rest);
     return id === undefined ? undefined : { kind: 'function', id };
   }
-  // LEGACY(W3-E): a stage's own dynamic attribute.
-  if (head === DYNAMIC_ATTRIBUTE_WORD) {
-    const id = idFromName(rest);
-    return id === undefined ? undefined : { kind: 'dynamicAttribute', id };
-  }
   if (!isDynamicValueRole(head)) return undefined;
   if (rest.startsWith(`${DYNAMIC_ATTRIBUTE_WORD}_`)) {
     const id = idFromName(rest.slice(DYNAMIC_ATTRIBUTE_WORD.length + 1));
@@ -288,10 +265,6 @@ export const parseDynamicValueName = (
       ? { kind: 'label', role: head }
       : undefined;
   }
-  // LEGACY(W3-E): the rule "is the participant" replaces it.
-  if (rest === PARTICIPANT_WORD) {
-    return head === 'node' ? { kind: 'participant', role: head } : undefined;
-  }
   const variableId = idFromName(rest);
   return isAttributeDynamicValueRole(head) && variableId !== undefined
     ? { kind: 'attribute', role: head, variableId }
@@ -302,8 +275,8 @@ const DYNAMIC_VALUE_NAME_REFERENCE = 'dynamicValueName' as const;
 
 /**
  * The name of a value that text can show (`<role>_<variable id>`,
- * `function_<id>` and the rest), stored outside any text: what a dynamic
- * attribute's logic, or a function's parameter, reads. Marked, so that the
+ * `function_<id>` and the rest), stored outside any text: what a
+ * function's parameter reads. Marked, so that the
  * walkers that find the attributes that a protocol uses find it (see
  * `schemaReferenceWalk.ts`).
  */

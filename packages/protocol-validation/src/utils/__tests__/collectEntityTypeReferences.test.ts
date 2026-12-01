@@ -145,7 +145,7 @@ describe('collectEntityTypeReferences', () => {
   });
 });
 
-describe('a node type’s own label', () => {
+describe('the conditions of a node type’s own Label', () => {
   const labelled = {
     schemaVersion: 9,
     stages: [],
@@ -156,29 +156,28 @@ describe('a node type’s own label', () => {
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: { name: { name: 'name', type: 'text' } },
-          dynamicLabel: {
-            text: localized(
-              `{condition_${testId('known').replaceAll('-', '_')}, select, true {Named} other {Unnamed}}`,
-            ),
-            conditions: {
-              [testId('known')]: {
-                rules: [
-                  {
-                    id: testId('own'),
-                    type: 'node',
-                    options: {
-                      type: 'person',
-                      attribute: 'name',
-                      operator: 'EXISTS',
-                    },
+          label: localized(
+            `{condition_${testId('known').replaceAll('-', '_')}, select, true {Named} other {Unnamed}}`,
+          ),
+          conditions: {
+            [testId('known')]: {
+              about: 'node',
+              rules: [
+                {
+                  id: testId('own'),
+                  type: 'node',
+                  options: {
+                    type: 'person',
+                    attribute: 'name',
+                    operator: 'EXISTS',
                   },
-                  {
-                    id: testId('tie'),
-                    type: 'edge',
-                    options: { type: 'friendship', operator: 'EXISTS' },
-                  },
-                ],
-              },
+                },
+                {
+                  id: testId('tie'),
+                  type: 'edge',
+                  options: { type: 'friendship', operator: 'EXISTS' },
+                },
+              ],
             },
           },
         },
@@ -187,7 +186,7 @@ describe('a node type’s own label', () => {
     },
   };
 
-  // A rule in a type's label names the type it belongs to. That is not a use
+  // A rule in a condition of a type names the type it belongs to. That is not a use
   // of the type by anything else, and counting it would keep a type that no
   // stage uses from ever being deleted.
   it('is not a use of that type, though the edge types its rules name are', () => {

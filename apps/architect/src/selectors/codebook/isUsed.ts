@@ -43,10 +43,9 @@ const getLiveStageValues = (_state: RootState) => readStageDraft().stage;
 /**
  * The attributes that anything in `value` shows or chooses its wording by:
  * text, and a value name on its own, outside any text, as a function's
- * parameter names the attribute that it reads (and LEGACY(W3-E) a stage's
- * dynamic attribute the attribute that it chooses its wording by). Either
- * names an attribute inside a longer name (`ego_<id>`, with the id's hyphens
- * written as underscores), which a search for the id cannot find.
+ * parameter names the attribute that it reads. Either names an attribute
+ * inside a longer name (`ego_<id>`, with the id's hyphens written as
+ * underscores), which a search for the id cannot find.
  */
 const attributesShownIn = (value: unknown, found: Set<string>): Set<string> => {
   if (typeof value === 'string') {

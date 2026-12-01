@@ -19,7 +19,9 @@ import {
   type Codebook,
   dynamicValueNameFor,
   type Label,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -138,7 +140,7 @@ const person = (id: string, name: string): NcNode => ({
 
 const codebook: Codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -158,7 +160,7 @@ const codebook: Codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {},
   ego: { variables: {} },

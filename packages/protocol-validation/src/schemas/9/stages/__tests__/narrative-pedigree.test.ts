@@ -5,6 +5,7 @@ import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
 import { testId } from '../../../../__tests__/testIds.ts';
 import { labelCollisionIssues } from '../../../../localization/labelCollisions.ts';
+import { withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
 import { narrativePedigreeWords } from '../../__tests__/canvas-stage-words.ts';
 import { pedigreeNameField } from '../../__tests__/family-pedigree-text.ts';
@@ -71,7 +72,7 @@ const makeProtocol = (overrides?: {
   },
   codebook: overrides?.codebook ?? {
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -98,7 +99,7 @@ const makeProtocol = (overrides?: {
             type: 'boolean',
           },
         },
-      },
+      }),
     },
     edge: {
       family: {

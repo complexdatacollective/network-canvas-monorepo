@@ -11,6 +11,7 @@ import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
@@ -62,7 +63,7 @@ const stage = {
 
 const codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
@@ -73,7 +74,7 @@ const codebook = {
           type: 'layout',
         },
       },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

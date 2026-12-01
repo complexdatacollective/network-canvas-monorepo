@@ -10,7 +10,7 @@ import {
   asEntityAttributeReference,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId } from '../__tests__/testIds';
@@ -71,12 +71,12 @@ const payload: InterviewPayload = {
     assets: [],
     codebook: {
       node: {
-        [NODE_TYPE]: {
+        [NODE_TYPE]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: encryptedVariables,
-        },
+        }),
       },
     },
     stages: [

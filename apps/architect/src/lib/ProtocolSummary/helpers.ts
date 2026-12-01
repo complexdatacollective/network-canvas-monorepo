@@ -1,7 +1,9 @@
 import { flatMap, get, reduce } from 'es-toolkit/compat';
 
-import type { LocalizedString } from '@codaco/protocol-validation';
-import { collectVariableReferences } from '~/utils/collectVariableReferences';
+import {
+  collectEntityAttributeReferences,
+  type LocalizedString,
+} from '@codaco/protocol-validation';
 
 type VariableConfiguration = {
   name: string;
@@ -99,7 +101,7 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     return [];
   }
 
-  const hits = collectVariableReferences(protocol);
+  const hits = collectEntityAttributeReferences(protocol);
   const variablePaths: Record<string, unknown> = {};
   for (const hit of hits) {
     variablePaths[hit.path.join('.')] = hit.variableId;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { testId } from '../../../__tests__/testIds.ts';
+import { testId, withTestIds } from '../../../__tests__/testIds.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import { validateEntityAttributeReferences } from '../../../utils/validateEntityAttributeReferences.ts';
@@ -10,7 +10,9 @@ import {
   findColumnMappingProblems,
 } from '../common/data-file-columns.ts';
 import { panelSchema } from '../common/panels.ts';
+import { ProtocolSchemaV9 } from '../schema.ts';
 import { nameGeneratorRosterStage } from '../stages/name-generator-roster.ts';
+import { completeProtocol } from './complete-localized-protocol.ts';
 
 const NAME = 'name-id';
 const AGE = 'age-id';
@@ -143,11 +145,20 @@ describe('ColumnMappingSchema', () => {
 });
 
 describe('where a column mapping is stored', () => {
-  it('is optional on a roster stage, and checked there', () => {
+  it('is required on a roster stage, and checked there', () => {
     expect(
-      nameGeneratorRosterStage.safeParse(roster({ columnMapping: undefined }))
-        .success,
-    ).toBe(true);
+      messages(
+        nameGeneratorRosterStage.safeParse(
+          roster({ columnMapping: undefined }),
+        ),
+      ),
+    ).toEqual([
+      {
+        path: 'columnMapping',
+        message:
+          'This stage shows nodes from a data file, so it needs a column mapping, which says which attribute each column of the file is stored in.',
+      },
+    ]);
     expect(nameGeneratorRosterStage.safeParse(roster()).success).toBe(true);
     expect(
       nameGeneratorRosterStage.safeParse(
@@ -161,12 +172,19 @@ describe('where a column mapping is stored', () => {
     ).toBe(false);
   });
 
-  it('is allowed on a panel whose nodes come from a data file', () => {
+  it('is required on a panel whose nodes come from a data file', () => {
     expect(
       panelSchema.safeParse(
         panel({ columnMapping: [{ column: 'Name', variable: NAME }] }),
       ).success,
     ).toBe(true);
+    expect(messages(panelSchema.safeParse(panel()))).toEqual([
+      {
+        path: 'columnMapping',
+        message:
+          'This panel shows nodes from a data file, so it needs a column mapping, which says which attribute each column of the file is stored in.',
+      },
+    ]);
   });
 
   it('is refused on a panel that shows the interview network', () => {
@@ -333,33 +351,43 @@ describe('findColumnMappingProblems', () => {
     ]);
   });
 
-  it('names a setting that is not an attribute by the value it gives', () => {
+  it('leaves a setting that names an attribute that does not exist, or the nomination order outside the sort order, to reference validation', () => {
+    const stages = [
+      roster({
+        sortOptions: { sortOrder: [{ property: '*', direction: 'asc' }] },
+        searchOptions: { fuzziness: 0.5, matchProperties: ['missing-id', '*'] },
+      }),
+    ];
+
+    expect(findColumnMappingProblems(protocolWith(stages))).toEqual([]);
     expect(
-      findColumnMappingProblems(
-        protocolWith([
-          roster({
-            searchOptions: {
-              fuzziness: 0.5,
-              matchProperties: ['variableNotInRegistry'],
-            },
-          }),
-        ]),
-      ).map(({ message }) => message),
+      validateEntityAttributeReferences(asProtocol(stages)).map((issue) =>
+        issue.path.join('.'),
+      ),
     ).toEqual([
-      'Participants can search the roster by the attribute "variableNotInRegistry", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.',
+      'stages.0.searchOptions.matchProperties.0',
+      'stages.0.searchOptions.matchProperties.1',
     ]);
   });
 
-  it('accepts the nomination order only in the sort order', () => {
-    expect(
-      findColumnMappingProblems(
-        protocolWith([
-          roster({
-            searchOptions: { fuzziness: 0.5, matchProperties: ['*'] },
-          }),
-        ]),
-      ).map(({ path }) => path.join('.')),
-    ).toEqual(['stages.0.searchOptions.matchProperties.0']);
+  it('reports a setting that names an attribute that does not exist once, as a missing attribute', () => {
+    const protocol = withTestIds(completeProtocol());
+    const rosterIndex = protocol.stages.findIndex(
+      (stage) => stage.type === 'NameGeneratorRoster',
+    );
+    const rosterStage = protocol.stages[rosterIndex];
+    if (rosterStage?.type !== 'NameGeneratorRoster') {
+      throw new Error('The complete protocol has no roster stage.');
+    }
+    rosterStage.searchOptions = { fuzziness: 0.5, matchProperties: ['nope'] };
+
+    const result = ProtocolSchemaV9.safeParse(protocol);
+    expect(messages(result)).toEqual([
+      {
+        path: `stages.${rosterIndex}.searchOptions.matchProperties.0`,
+        message: 'The attribute "nope" does not exist in the codebook',
+      },
+    ]);
   });
 
   it('does not check the settings of a roster that has no column mapping', () => {

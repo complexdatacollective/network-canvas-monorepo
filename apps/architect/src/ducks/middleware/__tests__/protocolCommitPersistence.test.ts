@@ -11,6 +11,7 @@ import {
   ProtocolValidationError,
   createProtocolObjectId,
   ProtocolObjectIdSchema,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
 import { takeProtocolValidationDialogEvents } from '~/utils/protocolValidationDialogQueue';
 
@@ -44,6 +45,8 @@ vi.mock('~/utils/assetDB', () => ({
 vi.mock('wouter/use-browser-location', () => ({
   navigate: vi.fn(),
 }));
+
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import activeProtocol, {
   setActiveProtocol,
@@ -329,7 +332,7 @@ describe('validated protocol commit persistence', () => {
     ];
     protocol.codebook = {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -345,7 +348,7 @@ describe('validated protocol commit persistence', () => {
               encrypted: true,
             },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},

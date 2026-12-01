@@ -2,7 +2,11 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createProtocolObjectId } from '@codaco/protocol-validation';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
   clearActiveProtocol,
@@ -46,14 +50,14 @@ const protocol = (name = 'Kinship Study'): CurrentProtocol => ({
   assetManifest: {},
   codebook: {
     node: {
-      [NODE_TYPE_ID]: {
+      [NODE_TYPE_ID]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {
           [VARIABLE_ID]: { name: 'Age', type: 'number' },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},

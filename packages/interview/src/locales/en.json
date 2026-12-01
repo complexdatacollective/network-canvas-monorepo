@@ -811,10 +811,6 @@
     "defaultMessage": "Available to add",
     "description": "The heading above the people a Name Generator Roster offers, in each language Network Canvas's apps ship in."
   },
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": {
-    "defaultMessage": "Unnamed {count}",
-    "description": "The label of an item the roster has no name for, numbered to tell unnamed items apart."
-  },
   "interview.stageWording.narrative.attributesHeading": {
     "defaultMessage": "Attributes",
     "description": "The legend heading over the attributes a preset can highlight."

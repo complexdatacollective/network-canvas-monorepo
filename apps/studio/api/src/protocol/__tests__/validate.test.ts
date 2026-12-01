@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { validateProtocol } from '@codaco/protocol-validation';
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
 import {
   sectionShapeIssues,
@@ -125,7 +127,9 @@ describe('validation layering', () => {
     // Legal per entity definition, illegal for the codebook as a whole.
     protocol.codebook.node = {
       ...protocol.codebook.node,
-      [testTypeId('colleague')]: {
+      [testTypeId('colleague')]: withDefaultNodeLabel<
+        Omit<NodeDefinition, 'label'>
+      >({
         name: 'Colleague',
         color: 'node-color-seq-2',
         shape: { default: 'circle' },
@@ -135,7 +139,7 @@ describe('validation layering', () => {
             type: 'text',
           },
         },
-      },
+      }),
     };
 
     const sections = sectionizeProtocol(protocol);

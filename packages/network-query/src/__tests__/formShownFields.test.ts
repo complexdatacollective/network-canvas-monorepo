@@ -81,7 +81,11 @@ describe('formShownFields reads what the interview always knows while a form is 
     expect(
       formShownFields(
         reading,
-        { attributes: {}, labels: { node: 'Ada' }, intrinsics: { now: 1 } },
+        {
+          attributes: {},
+          labelOverrides: { node: 'Ada' },
+          intrinsics: { now: 1 },
+        },
         'node',
       ).shown,
     ).toEqual([KNOWN]);

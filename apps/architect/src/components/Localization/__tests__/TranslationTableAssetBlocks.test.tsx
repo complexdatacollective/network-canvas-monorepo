@@ -9,6 +9,7 @@ import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { testProtocol } from '~/__tests__/helpers';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -25,11 +26,11 @@ const protocol = testProtocol({
   },
   codebook: {
     node: {
-      [testTypeId('person')]: {
+      [testTypeId('person')]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-      },
+      }),
     },
     edge: {},
     ego: {},

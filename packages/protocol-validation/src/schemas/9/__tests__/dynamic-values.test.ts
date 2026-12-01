@@ -85,11 +85,6 @@ const attribute = (role: AttributeDynamicValueRole, key: string) =>
 const labelOf = (role: LabelledDynamicValueRole) =>
   dynamicValueNameFor({ kind: 'label', role });
 
-const IS_PARTICIPANT = dynamicValueNameFor({
-  kind: 'participant',
-  role: 'node',
-});
-
 // The case key of an option the fixture writes without an id: `withTestIds`
 // gives it `testId` of its place in the codebook as written.
 const optionKey = (
@@ -195,7 +190,6 @@ describe('dynamic values in stage text', () => {
     `ego_`,
     'ego_label',
     'edge_label',
-    'ego_isParticipant',
     `edgeFrom_${testVariableId('nickname').replaceAll('-', '_')}`,
     'condition_',
   ])('refuses %s, which refers to nothing', (name) => {
@@ -791,97 +785,6 @@ describe('dynamic values in stage text', () => {
       });
     });
 
-    describe('whether the node is the participant', () => {
-      const choosing = `{${IS_PARTICIPANT}, select, true {What year were you born?} other {What year were they born?}}`;
-      const personForm = (text: string) =>
-        editing('familyPedigree', (stage) => {
-          (stage.form as { content: unknown }).content = {
-            en: formText(text),
-          };
-        });
-
-      it("lets a Family Pedigree's person form choose its wording by it", () => {
-        const protocol = personForm(choosing);
-        expect(issuesOf(protocol)).toEqual([]);
-        expect(
-          argumentsAt(
-            protocol,
-            'familyPedigree',
-            ['form', 'content'],
-            'formField',
-            [IS_PARTICIPANT],
-          ),
-        ).toEqual([IS_PARTICIPANT]);
-      });
-
-      it('needs no missing version, since it is never missing, and is written with one version for the participant and one for anyone else', () => {
-        expect(
-          issuesOf(
-            personForm(
-              `{${IS_PARTICIPANT}, select, true {Your birth year?} other {Their birth year?}}`,
-            ),
-          ),
-        ).toEqual([]);
-        expect(
-          issuesOf(
-            personForm(
-              `{${IS_PARTICIPANT}, select, true {} false {} other {Never shown.}}`,
-            ),
-          ),
-        ).toEqual([
-          expect.objectContaining({
-            message: expect.stringContaining('is not a logic block'),
-          }),
-        ]);
-      });
-
-      it('refuses to show it as words', () => {
-        expect(
-          issuesOf(personForm(`Participant: {${IS_PARTICIPANT}}`)),
-        ).toEqual([
-          expect.objectContaining({
-            message:
-              'Whether the node is the participant cannot be shown as words. It chooses which version of the wording is shown. Give the wording a version for the participant and a version for everyone else.',
-          }),
-        ]);
-      });
-
-      it('is not offered on any other node form, or outside the person form', () => {
-        const alterForm = askingInAlterForm(choosing);
-        expect(issuesOf(alterForm)).toEqual([
-          expect.objectContaining({
-            message: expect.stringContaining(
-              'known only in the questions of a Family Pedigree',
-            ),
-          }),
-        ]);
-        expect(
-          argumentsAt(
-            unedited('familyPedigree'),
-            'familyPedigree',
-            ['nominationPrompts', 0, 'text'],
-            'prompt',
-            [IS_PARTICIPANT],
-          ),
-        ).toEqual([]);
-      });
-
-      it('refuses any case but true and false', () => {
-        const protocol = personForm(
-          `{${IS_PARTICIPANT}, select, participant {You?} other {Them?}}`,
-        );
-        expect(issuesOf(protocol)).toEqual([
-          expect.objectContaining({
-            path:
-              'stages.' +
-              String(stageIndex(protocol, 'familyPedigree')) +
-              '.form.content.en',
-            message: expect.stringContaining('is not a logic block'),
-          }),
-        ]);
-      });
-    });
-
     it('reports a value used where it is not available', () => {
       const protocol = editing('sociogram', (stage) => {
         (stage.prompts as Stage[])[0]!.text = {
@@ -1099,22 +1002,12 @@ describe('dynamic values in stage text', () => {
     const allSites = schemaDynamicValueSites();
     // The sites outside stages are the text of each codebook entity type's
     // dynamic attributes and of a node type's own Label, which show values
-    // about the entity they are on; and, LEGACY(W3-E), a node type's
-    // `dynamicLabel` and the versions of its dynamic attributes
-    // (`findNodeLabelProblems`).
+    // about the entity they are on.
     const sites = allSites.filter((site) => site.startsWith('stages '));
     expect(allSites.filter((site) => !site.startsWith('stages '))).toEqual([
       'codebook.edge.*.dynamicAttributes.*.text codebookDefinition',
       'codebook.ego.dynamicAttributes.*.text codebookDefinition',
       'codebook.node.*.dynamicAttributes.*.text codebookDefinition',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.answers.#.wording dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.cases.#.wording dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.missing dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.other dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.otherwise dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.participant dynamicAttribute',
-      'codebook.node.*.dynamicLabel.dynamicAttributes.*.wording dynamicAttribute',
-      'codebook.node.*.dynamicLabel.text nodeLabel',
       'codebook.node.*.label codebookDefinition',
     ]);
     const inventory = sites.map((site) => site.slice('stages '.length));

@@ -157,10 +157,10 @@ const rosterStage = {
   id: testId('roster'),
   type: 'NameGeneratorRoster',
   allAddedNotice: localized('There is nothing left to add from this list.'),
-  unnamedLabel: localized('Unnamed {count}'),
   label: localized('Roster'),
   subject: { entity: 'node', type: 'person' },
   dataSource: 'rosterAsset',
+  columnMapping: [{ column: 'name', variable: 'name' }],
   panelTitle: localized('People'),
   prompts: [{ id: testId('p'), text: localized('Who do you know?') }],
 };

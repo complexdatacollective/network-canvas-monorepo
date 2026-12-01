@@ -1,22 +1,16 @@
-import {
-  dynamicValueNameFor,
-  TRUE_CASE,
-} from '../schemas/9/dynamic-value-names.ts';
 import type { PluralCategory } from './messageArguments.ts';
 
 /**
- * Logic: what chooses which one of several versions is shown. A logic
- * block, inline logic and a stage's own dynamic attribute (LEGACY(W3-E)) are
- * the same kinds of logic; they differ only in what a version is, which is
- * `T`: a document for a logic block (`ContentLogic`), part of a line for
- * inline logic (`InlineLogic`), wording for a stage's dynamic attribute
- * (`logicOfDynamicAttribute`).
+ * Logic: what chooses which one of several versions is shown. A logic block
+ * and inline logic are the same kinds of logic; they differ only in what a
+ * version is, which is `T`: a document for a logic block (`ContentLogic`),
+ * part of a line for inline logic (`InlineLogic`).
  *
  * The one choice between versions is `chooseVersion`; what logic reads is
  * `logicReads`; its versions, in the order they are written, are
  * `logicVersions`.
  */
-export type Logic<T, Counted extends NumberVersions<T> = NumberVersions<T>> =
+export type Logic<T> =
   /**
    * The version of the first condition whose result matches its `when`;
    * `otherwise` when none does.
@@ -38,13 +32,16 @@ export type Logic<T, Counted extends NumberVersions<T> = NumberVersions<T>> =
       versions: readonly AnswerVersion<T>[];
       other: T;
     }>
-  /** The versions for a number (`NumberVersions`); `missing` for none. */
-  | Readonly<{ kind: 'number'; value: string; missing: T; counted: Counted }>
   /**
-   * LEGACY(W3-E): one version for the participant, and one for anyone else.
-   * The rule "is the participant" replaces it.
+   * The versions for a number (`NumberVersions`); `missing` for
+   * none.
    */
-  | Readonly<{ kind: 'participant'; participant: T; otherwise: T }>;
+  | Readonly<{
+      kind: 'number';
+      value: string;
+      missing: T;
+      counted: NumberVersions<T>;
+    }>;
 
 /** A version chosen by a condition: met, or (`notMet`) not met. */
 export type ConditionVersion<T> = Readonly<{
@@ -63,27 +60,12 @@ type NumberVersion<T> = Readonly<{
 }>;
 
 /**
- * The versions of a number, in one of two forms:
- * - `category`: a version for each plural category, and `other` for any
- *   other number. A logic block is written this way, in its language.
- * - `message`: one message, a plural that the number is formatted with
- *   (`{count, plural, one {# child} other {# children}}`). A dynamic
- *   attribute is written this way, because its logic is the same in every
- *   language and each language has plural categories of its own.
+ * The versions of a number: a version for each plural category of the
+ * text's language, and `other` for any other number.
  */
-type NumberVersions<T> =
-  | NumberVersionsByCategory<T>
-  | NumberVersionsByMessage<T>;
-
-export type NumberVersionsByCategory<T> = Readonly<{
-  by: 'category';
+type NumberVersions<T> = Readonly<{
   versions: readonly NumberVersion<T>[];
   other: T;
-}>;
-
-export type NumberVersionsByMessage<T> = Readonly<{
-  by: 'message';
-  content: T;
 }>;
 
 /** What a version is shown for. */
@@ -93,8 +75,7 @@ export type LogicVersionRole =
   | 'missing'
   | 'answer'
   | 'other'
-  | 'number'
-  | 'participant';
+  | 'number';
 
 export type LogicVersion<T> = Readonly<{
   role: LogicVersionRole;
@@ -109,8 +90,7 @@ export type LogicVersion<T> = Readonly<{
 /**
  * Every version of `logic`, in the order they are written: a condition's
  * versions before `otherwise`; `missing`, each answer, then `other`;
- * `missing`, then the number's versions, `other` last; the participant's
- * version, then anyone else's.
+ * `missing`, then the number's versions, `other` last.
  */
 export const logicVersions = <T>(
   logic: Logic<T>,
@@ -136,26 +116,17 @@ export const logicVersions = <T>(
         { role: 'other', content: logic.other },
       ];
     case 'number':
-      return [
-        { role: 'missing', content: logic.missing },
-        ...(logic.counted.by === 'message'
-          ? [{ role: 'number' as const, content: logic.counted.content }]
-          : [
-              ...logic.counted.versions.map(
-                ({ category, content }): LogicVersion<T> => ({
-                  role: 'number',
-                  key: category,
-                  content,
-                }),
-              ),
-              { role: 'other' as const, content: logic.counted.other },
-            ]),
-      ];
-    case 'participant':
     default:
       return [
-        { role: 'participant', content: logic.participant },
-        { role: 'otherwise', content: logic.otherwise },
+        { role: 'missing', content: logic.missing },
+        ...logic.counted.versions.map(
+          ({ category, content }): LogicVersion<T> => ({
+            role: 'number',
+            key: category,
+            content,
+          }),
+        ),
+        { role: 'other', content: logic.counted.other },
       ];
   }
 };
@@ -169,19 +140,12 @@ type LogicValueRead = Readonly<{
 /**
  * What logic reads: the conditions its versions test, each once, in order;
  * and the values it chooses by besides those: the attribute whose answers
- * (with the case keys it gives a version, each once) or number it reads, or
- * whether the node is the participant.
+ * (with the case keys it gives a version, each once) or number it reads.
  */
 type LogicReads = Readonly<{
   conditionIds: readonly string[];
   values: readonly LogicValueRead[];
 }>;
-
-// LEGACY(W3-E): the participant kind of logic.
-const PARTICIPANT_NAME = dynamicValueNameFor({
-  kind: 'participant',
-  role: 'node',
-});
 
 /** What `logic` reads (see `LogicReads`). */
 export const logicReads = (logic: Logic<unknown>): LogicReads => {
@@ -206,30 +170,10 @@ export const logicReads = (logic: Logic<unknown>): LogicReads => {
         ],
       };
     case 'number':
+    default:
       return {
         conditionIds: [],
         values: [{ name: logic.value, caseKeys: [] }],
       };
-    case 'participant':
-    default:
-      return {
-        conditionIds: [],
-        values: [{ name: PARTICIPANT_NAME, caseKeys: [TRUE_CASE] }],
-      };
   }
-};
-
-/**
- * Every value name that `logic` reads (`logicReads`): its conditions'
- * (`condition_<id>`), then its values'. For the walkers that follow what a
- * text reads through the dynamic attributes it shows.
- */
-export const logicValueNames = (logic: Logic<unknown>): readonly string[] => {
-  const { conditionIds, values } = logicReads(logic);
-  return [
-    ...conditionIds.map((conditionId) =>
-      dynamicValueNameFor({ kind: 'condition', conditionId }),
-    ),
-    ...values.map(({ name }) => name),
-  ];
 };

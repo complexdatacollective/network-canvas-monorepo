@@ -156,7 +156,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
     (
       attributes: NcNode[EntityAttributesProperty],
       options?: {
-        allowUnknownAttributes?: boolean;
         modelData?: { [entityPrimaryKeyProperty]: NcNode[EntityPrimaryKey] };
       },
     ) =>
@@ -167,7 +166,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
           // Decided per node rather than by the stage's own fields: a node
           // from a panel's external data can carry encrypted values too.
           useEncryption: writesEncryptedValue(attributes, codebookForNodeType),
-          allowUnknownAttributes: options?.allowUnknownAttributes,
           modelData: options?.modelData,
           currentStep,
         }),
@@ -211,7 +209,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
       );
     }
 
-    // Panel nodes may come from external data with attributes not in the codebook
+    // A node from a panel's data file carries the attributes that the
+    // panel's column mapping stores.
     const attributes = {
       ...node[entityAttributesProperty],
       ...newNodeAttributes,
@@ -225,7 +224,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
     }
 
     const result = await dispatchAddNode(attributes, {
-      allowUnknownAttributes: true,
       modelData: {
         [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
       },

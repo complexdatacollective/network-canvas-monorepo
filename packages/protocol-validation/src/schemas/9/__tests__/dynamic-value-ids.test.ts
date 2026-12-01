@@ -41,34 +41,23 @@ const FRIEND_ID = testId(
   ]),
 );
 
-const dynamicAttributeName = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', id });
+// Inline logic with a version for one option of the attribute `value`, and
+// "Who?" for any other answer.
+const wordingForOption = (value: string, optionId: string, wording: string) =>
+  `{${value}, select, missing {Who?} ${optionCaseKey(optionId)} {${wording}} other {Who?}}`;
 
-// A dynamic attribute with a wording for one option of the attribute
-// `value`, and "Who?" for any other answer.
-const wordingForOption = (
-  value: string,
-  optionId: string,
-  wording: string,
-) => ({
-  logic: 'answers',
-  value,
-  missing: { en: 'Who?' },
-  answers: [{ answer: optionCaseKey(optionId), wording: { en: wording } }],
-  other: { en: 'Who?' },
-});
+/** The English question of the first field of an alter form. */
+const firstQuestionOf = (stage: Stage | undefined) =>
+  (stage?.form as { fields: Stage[] } | undefined)?.fields[0]?.prompt as
+    | Record<string, string>
+    | undefined;
 
-const FRIEND_WORDING_ID = testId('friend wording');
-const STRENGTH_WORDING_ID = testId('strength wording');
-
-// The option ids for which the dynamic attributes of a stage that read
-// `value` have a wording.
+// The case keys that the inline logic of an alter form's first question
+// gives a version for, where it chooses by `value`.
 const answerKeysOf = (stage: Stage | undefined, value: string) =>
-  Object.values((stage?.dynamicAttributes ?? {}) as Record<string, Stage>)
-    .filter((definition) => definition.value === value)
-    .flatMap((definition) =>
-      (definition.answers as { answer: string }[]).map(({ answer }) => answer),
-    );
+  dynamicValueReferencesIn(firstQuestionOf(stage)?.en ?? '').find(
+    (reference) => reference.name === value,
+  )?.caseKeys ?? [];
 
 const egoRule = (id: string) => ({
   id: testId(id),
@@ -79,8 +68,8 @@ const egoRule = (id: string) => ({
 /**
  * The complete protocol, given its ids, with an Information stage whose
  * text chooses between versions by each of `conditionIds`, and an alter form
- * question whose dynamic attribute chooses between versions by the first option of
- * an attribute.
+ * question whose inline logic chooses between versions by the first option
+ * of an attribute.
  */
 const protocolWith = (conditionIds: readonly string[]) => {
   const protocol = withFinishStage(completeProtocol());
@@ -101,11 +90,8 @@ const protocolWith = (conditionIds: readonly string[]) => {
       .map((id) => `{${conditionName(id)}, select, true {Yes.} other {No.}}`)
       .join(' '),
   };
-  alterForm.dynamicAttributes = {
-    [FRIEND_WORDING_ID]: wordingForOption(CATEGORY, FRIEND_ID, 'Your friend?'),
-  };
   (alterForm.form as { fields: Stage[] }).fields[0]!.prompt = {
-    en: `{${dynamicAttributeName(FRIEND_WORDING_ID)}}`,
+    en: wordingForOption(CATEGORY, FRIEND_ID, 'Your friend?'),
   };
   return { protocol, information, alterForm };
 };
@@ -192,7 +178,7 @@ describe('freshenProtocolFragmentIds and the text that names conditions and opti
     expect(issuesOf(withStages([firstCopy!, secondCopy!]))).toEqual([]);
   });
 
-  it('gives the options of a copied codebook new ids, and the dynamic attributes that choose by them their new keys', () => {
+  it('gives the options of a copied codebook new ids, and the inline logic that chooses by them their new keys', () => {
     const { protocol } = protocolWith([testId('condition')]);
     expect(issuesOf(protocol)).toEqual([]);
     const destination = collectProtocolObjectIds(protocol).map(({ id }) => id);
@@ -241,7 +227,7 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
     ['taken by the destination', true],
     ['free', false],
   ])(
-    'gives each variable’s dynamic attribute the new id of its own option, when the shared id is %s',
+    'gives the inline logic that chooses by each variable the new id of its own option, when the shared id is %s',
     (_, taken) => {
       const { protocol, alterForm } = protocolWith([testId('condition')]);
       const strengthOptions = (
@@ -249,13 +235,9 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
       ).options as Stage[];
       // Strength's first option has the id of Category's first option.
       strengthOptions[0]!.id = FRIEND_ID;
-      const prompt = (alterForm.form as { fields: Stage[] }).fields[0]!
-        .prompt as Record<string, string>;
-      prompt.en = `${prompt.en} {${dynamicAttributeName(STRENGTH_WORDING_ID)}}`;
-      alterForm.dynamicAttributes = {
-        ...(alterForm.dynamicAttributes as Stage),
-        [STRENGTH_WORDING_ID]: wordingForOption(STRENGTH, FRIEND_ID, 'Weak?'),
-      };
+      const prompt = firstQuestionOf(alterForm);
+      if (prompt === undefined) throw new Error('No question');
+      prompt.en = `${prompt.en} ${wordingForOption(STRENGTH, FRIEND_ID, 'Weak?')}`;
 
       const { fragment } = freshenProtocolFragmentIds(
         protocol,

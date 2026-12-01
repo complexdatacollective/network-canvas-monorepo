@@ -289,7 +289,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading of a group in an attribute list, above the dynamic attributes of the stage. A dynamic attribute shows different wording depending on rules or on an answer, such as “their”, “her” or “his”."
+    "description": "Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -327,13 +327,9 @@
     "defaultMessage": "Attribute",
     "description": "Button in the toolbar of a text editor that opens the list of attributes that can be put in the text, such as the name of the node or today’s date."
   },
-  "protocolBuilder.attributeMenu.createDynamicAttribute": {
-    "defaultMessage": "Create dynamic attribute",
-    "description": "Row at the end of the “Dynamic attributes” group of the attribute list in a text editor. It opens a dialog where the researcher creates a dynamic attribute: a word or phrase that reads differently in different cases, such as “his”, “her” or “their”."
-  },
   "protocolBuilder.attributeMenu.switchHasNoLabels": {
-    "defaultMessage": "A Toggle has no labels for its answers. Use a dynamic attribute instead.",
-    "description": "Shown under an entry in the attribute list of a text editor that cannot be chosen. The entry is a yes-or-no attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. A dynamic attribute can show different wording for each answer."
+    "defaultMessage": "A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.",
+    "description": "Shown under an entry in the attribute list of a text editor that cannot be chosen. The entry is a yes-or-no attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer."
   },
   "protocolBuilder.attributeUnavailable.draftUnvalidatedHere": {
     "defaultMessage": "Another field on this stage sets this attribute without validation, so it cannot also be collected here.",
@@ -460,8 +456,8 @@
     "description": "Heading of the section choosing what each card in a roster shows about a person besides their name. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.cardDisplay.titledByName": {
-    "defaultMessage": "Every card is titled with the person’s <strong>name</strong> from the data file. These attributes appear beneath it.",
-    "description": "Notice above the list saying which column titles a card, so a researcher does not add the name a second time. The strong tag emphasises the word for the column the interview reads as a person’s name; move the tag with the word it marks."
+    "defaultMessage": "Each card is titled with the node type’s <strong>Label</strong>. These attributes appear beneath it.",
+    "description": "Notice above the list saying what titles a card, so that a researcher does not add the same attribute a second time. Label is the name of the node type setting that says what each node is called; it is written with a capital letter as the name of that setting. The strong tag emphasises that word; move the tag with the word it marks."
   },
   "protocolBuilder.categoricalBin.otherValidationDescription": {
     "defaultMessage": "Enable validation of the other attribute.",
@@ -967,34 +963,6 @@
     "defaultMessage": "Custom shapes",
     "description": "Label of the part of the node type editor where the researcher adds their own shapes for the node type from SVG image files."
   },
-  "protocolBuilder.codebookEntity.dynamicLabel": {
-    "defaultMessage": "Dynamic label",
-    "description": "Heading of an optional section of the node type editor, switched on with a toggle. When it is on, the researcher writes the label shown on every node of this type, which can show the node’s attributes and change with them, in place of the label the interview would otherwise choose."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelDescription": {
-    "defaultMessage": "Enable this advanced feature to define node labels yourself for this type, including the ability to define labels that change according to node attributes or network structure.",
-    "description": "Description under the Dynamic label heading in the node type editor, beside the on/off toggle that enables the section. “This type” is the node type being edited. Node attributes are the variables recorded about each node; network structure means how the node is connected to others, such as how many edges it has."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelField": {
-    "defaultMessage": "Label",
-    "description": "Label of the text field in the Dynamic label section of the node type editor, where the researcher writes the label shown on every node of this type."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelHint": {
-    "defaultMessage": "Define the label that nodes of this type should use. To show one of the node’s attributes, choose it from the Attribute menu in the toolbar. To show wording that changes, such as a different word for each answer, choose “Create dynamic attribute” from the same menu. See our <docs>documentation article</docs> for more information.",
-    "description": "Hint under the Label field in the Dynamic label section of the node type editor. The Attribute menu is the list that the Attribute button in the toolbar opens; “Attribute” and “Create dynamic attribute” must match the translations of that button and of that entry in the list. An attribute is shown in the label as the value that each node has. A dynamic attribute is a word or phrase that reads differently in different cases, such as a different word for each answer to an attribute. The docs tag wraps the link text for the documentation article about node labels."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelProblem": {
-    "defaultMessage": "The label cannot be used as it is written. Correct the problem shown beneath it.",
-    "description": "Validation error on the Dynamic label section of the node type editor when the label text is not valid, for example because it shows a value in a place where the value could be missing. The specific problem is already shown directly beneath the label field."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelRulesRequired": {
-    "defaultMessage": "Every “If” in the label needs at least one rule. Select the dynamic attribute in the label, then add a rule to the “If” or remove the “If”.",
-    "description": "Validation error on the Dynamic label section of the node type editor when an “If” of a dynamic attribute in the label has no rules. A dynamic attribute is a word in the label that reads differently in different cases; selecting it opens its settings, where each “If” has its rules."
-  },
-  "protocolBuilder.codebookEntity.dynamicLabelTextRequired": {
-    "defaultMessage": "Write the label, or turn off Dynamic label.",
-    "description": "Validation error on the Dynamic label section of the node type editor when the section is switched on but no label text has been written. Dynamic label is the name of the section and of its on/off toggle."
-  },
   "protocolBuilder.codebookEntity.edgeTypesHeading": {
     "defaultMessage": "Edge types",
     "description": "Heading over the codebook’s edge types. An edge is a relationship between two network members."
@@ -1479,6 +1447,10 @@
     "defaultMessage": "Add at least one rule.",
     "description": "Problem shown under the rules of an “If” in a dynamic attribute or a logic block that has no rules yet."
   },
+  "protocolBuilder.conditionRules.participantNotKnown": {
+    "defaultMessage": "Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.",
+    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the interview cannot know it: anywhere other than a node type’s Label and dynamic attributes, and the questions of a Family Pedigree stage’s person form (a form about one person in the participant’s family)."
+  },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
     "description": "Guidance under the description control of an audio recording placed in the text of a page."
@@ -1607,106 +1579,6 @@
     "defaultMessage": "Keep editing",
     "description": "Button that dismisses the discard confirmation and leaves the editing dialog open with its unsaved work intact."
   },
-  "protocolBuilder.dynamicAttribute.attribute": {
-    "defaultMessage": "Attribute",
-    "description": "Label of the control where a researcher chooses the attribute whose answer (or number) decides which version of a dynamic attribute or a logic block is shown."
-  },
-  "protocolBuilder.dynamicAttribute.attributeAnswersHint": {
-    "defaultMessage": "The answer to this attribute decides which version is shown.",
-    "description": "Guidance under the Attribute control of a dynamic attribute or a logic block that has a version for each answer."
-  },
-  "protocolBuilder.dynamicAttribute.attributeNumberHint": {
-    "defaultMessage": "The number in this attribute decides which version is shown.",
-    "description": "Guidance under the Attribute control of a dynamic attribute or a logic block that has a version for singular or plural numbers."
-  },
-  "protocolBuilder.dynamicAttribute.chooseAttribute": {
-    "defaultMessage": "Choose an attribute.",
-    "description": "Problem shown under the Attribute control of a dynamic attribute or a logic block when no attribute is chosen."
-  },
-  "protocolBuilder.dynamicAttribute.createDescription": {
-    "defaultMessage": "A dynamic attribute is a word or phrase that changes during the interview. Choose how the version to show is decided, then write each version.",
-    "description": "Explanation at the top of the dialog where a researcher creates a dynamic attribute."
-  },
-  "protocolBuilder.dynamicAttribute.createSubmit": {
-    "defaultMessage": "Create dynamic attribute",
-    "description": "Button that creates the dynamic attribute described in the dialog and puts it in the text at the caret."
-  },
-  "protocolBuilder.dynamicAttribute.createTitle": {
-    "defaultMessage": "Create a dynamic attribute",
-    "description": "Title of the dialog where a researcher creates a dynamic attribute: a word or phrase in a sentence that reads differently in different cases, such as “his”, “her” or “their”."
-  },
-  "protocolBuilder.dynamicAttribute.editTitle": {
-    "defaultMessage": "Dynamic attribute",
-    "description": "Heading of the popover where a researcher edits a dynamic attribute that is already in the text."
-  },
-  "protocolBuilder.dynamicAttribute.noAttributes": {
-    "defaultMessage": "No attribute of this kind can be used here.",
-    "description": "Shown in the empty Attribute list of a dynamic attribute or a logic block when no attribute of the kind that its logic needs is available."
-  },
-  "protocolBuilder.dynamicAttribute.noReference": {
-    "defaultMessage": "{language}: (not written yet)",
-    "description": "Shown under a version of a dynamic attribute while it is edited in a language that is not the protocol’s default language, when the version has not been written in the default language yet. language is that language’s name, such as “English”."
-  },
-  "protocolBuilder.dynamicAttribute.numberWording": {
-    "defaultMessage": "If known",
-    "description": "Label of the version of a dynamic attribute that is shown when the number it depends on is known. It contains one version for each plural form, such as “1 child” and “3 children”."
-  },
-  "protocolBuilder.dynamicAttribute.otherLanguage": {
-    "defaultMessage": "The logic is the same in every language. The wording that you enter here is used only in {language}.",
-    "description": "Note in the popover of a dynamic attribute while the text is edited in a language that is not the protocol’s default language. language is the name of the language being edited, such as “Spanish”."
-  },
-  "protocolBuilder.dynamicAttribute.reference": {
-    "defaultMessage": "{language}: {wording}",
-    "description": "Shown under a version of a dynamic attribute while it is edited in a language that is not the protocol’s default language: the same version in the default language, for reference. language is that language’s name, such as “English”; wording is the version, such as “their”."
-  },
-  "protocolBuilder.dynamicAttribute.referenceShowsNothing": {
-    "defaultMessage": "{language}: (shows nothing)",
-    "description": "Shown under a version of a dynamic attribute while it is edited in a language that is not the protocol’s default language, when the version is empty in the default language, so that nothing is shown in its place. language is that language’s name, such as “English”."
-  },
-  "protocolBuilder.dynamicAttribute.removeFromText": {
-    "defaultMessage": "Remove from this wording",
-    "description": "Button in the popover of a dynamic attribute that removes every use of it from the wording being edited, in the language being edited. Other translatable strings that use it, and other languages, keep it."
-  },
-  "protocolBuilder.dynamicAttribute.usedInLabel": {
-    "defaultMessage": "Changes apply everywhere that this dynamic attribute is used in this label. It is used in {count, plural, one {# place} other {# places}}.",
-    "description": "Note in the popover of a dynamic attribute of a node type’s label. count is how many translations of the label use it."
-  },
-  "protocolBuilder.dynamicAttribute.usedOnStage": {
-    "defaultMessage": "Changes apply everywhere that this dynamic attribute is used on this stage. It is used in {count, plural, one {# place} other {# places}}.",
-    "description": "Note in the popover of a dynamic attribute of a stage. count is how many translatable strings of the stage use it."
-  },
-  "protocolBuilder.dynamicAttribute.versionUnreadable": {
-    "defaultMessage": "This wording cannot be saved as it is written. Write it again.",
-    "description": "Problem shown under a version of a dynamic attribute whose wording, in the language being edited, uses something that the wording cannot contain, such as a choice between versions inside its sentence. This can happen when the wording was imported from elsewhere."
-  },
-  "protocolBuilder.dynamicAttribute.wording": {
-    "defaultMessage": "Wording",
-    "description": "Heading above the versions of a dynamic attribute whose logic is singular or plural numbers, or participant or someone else."
-  },
-  "protocolBuilder.dynamicAttribute.wordingForEachAnswer": {
-    "defaultMessage": "Wording for each answer",
-    "description": "Heading above the versions of a dynamic attribute that has a version for each answer to an attribute."
-  },
-  "protocolBuilder.dynamicAttribute.wordingForEachCase": {
-    "defaultMessage": "Wording for each case",
-    "description": "Heading above the versions of a dynamic attribute whose logic is “If … else”: one short word or phrase for each case."
-  },
-  "protocolBuilder.dynamicAttribute.wordingHint": {
-    "defaultMessage": "Keep each version short. It is shown in place of the pill.",
-    "description": "Guidance under the heading above the versions of a dynamic attribute. The pill is how the dynamic attribute is drawn in the text being edited."
-  },
-  "protocolBuilder.dynamicAttribute.writeVersion": {
-    "defaultMessage": "Write this version.",
-    "description": "Problem shown under a version of a dynamic attribute that is empty in the language being edited, and in the list of problems of a stage or a node type label that has such a version."
-  },
-  "protocolBuilder.dynamicAttributeProblem.problem": {
-    "defaultMessage": "Dynamic attribute “{name}”: {problem}",
-    "description": "Shown in the list of problems of a stage, or under the label of a node type, when one of its dynamic attributes cannot be saved. name is the dynamic attribute as its pill in the text shows it: its versions joined by slashes, such as “their / her / his”. problem is a whole sentence saying what is wrong, such as “The rules that choose this version no longer exist.” A dynamic attribute is a word or phrase in a sentence that reads differently in different cases."
-  },
-  "protocolBuilder.dynamicAttributeProblem.versionProblem": {
-    "defaultMessage": "Dynamic attribute “{name}”, version “{version}”: {problem}",
-    "description": "Shown in the list of problems of a stage, or under the label of a node type, when one version of one of its dynamic attributes cannot be saved. name is the dynamic attribute as its pill in the text shows it: its versions joined by slashes, such as “their / her / his”. version is the label of the version, as the settings of the dynamic attribute show it, such as “Woman” or “Otherwise”. problem is a whole sentence saying what is wrong, such as “Write this version.” A dynamic attribute is a word or phrase in a sentence that reads differently in different cases."
-  },
   "protocolBuilder.dynamicText.addElseIf": {
     "defaultMessage": "Add else if",
     "description": "Button that adds an “Else if” to a dynamic attribute or a logic block: a version shown when the versions above it do not apply and new rules are met."
@@ -1714,10 +1586,6 @@
   "protocolBuilder.dynamicText.byAnswer": {
     "defaultMessage": "Different wording for each answer",
     "description": "Choice of logic for a dynamic attribute (a short word or phrase in a sentence that changes): one version of the wording for each answer to a categorical, ordinal or Boolean attribute."
-  },
-  "protocolBuilder.dynamicText.defaultNodeLabel": {
-    "defaultMessage": "Default label",
-    "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu of a node type’s own label: the label the interview would choose for the node if the node type had no label of its own, taken from the node’s name or another of its answers. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.deletedAttribute": {
     "defaultMessage": "Deleted attribute",
@@ -1729,7 +1597,7 @@
   },
   "protocolBuilder.dynamicText.deletedDynamicAttribute": {
     "defaultMessage": "Deleted dynamic attribute",
-    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the stage or from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, or one that its logic chooses, such as “their”, “her” or “his”."
+    "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant."
   },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
@@ -1758,10 +1626,6 @@
   "protocolBuilder.dynamicText.ifRow": {
     "defaultMessage": "If: {rules}",
     "description": "Label of the first version of a dynamic attribute or a logic block with “If” logic: the version shown when its rules are met. rules is those rules as a phrase, such as “Age is more than 30” or “Friend exists and Close is true”."
-  },
-  "protocolBuilder.dynamicText.isParticipant": {
-    "defaultMessage": "Participant or someone else",
-    "description": "Name of a value that a question on the Family Pedigree stage can choose its wording by: whether the family member the question is asked about is the participant themselves or someone else in their family. It chooses which version of the text is shown. It is never shown."
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "Label",
@@ -1794,10 +1658,6 @@
   "protocolBuilder.dynamicText.removeIfRow": {
     "defaultMessage": "Remove this case",
     "description": "Button that removes one “Else if” (its rules and its version) from a dynamic attribute or a logic block."
-  },
-  "protocolBuilder.dynamicText.showsNothing": {
-    "defaultMessage": "Shows nothing",
-    "description": "Shown in the pill of a dynamic attribute whose versions are all empty, and as a muted hint inside an empty box for one version of a dynamic attribute. An empty version is allowed: nothing is shown in its place during the interview. A dynamic attribute is a word or phrase in a sentence that reads differently in different cases."
   },
   "protocolBuilder.dynamicText.today": {
     "defaultMessage": "Today’s date",
@@ -1936,12 +1796,12 @@
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.externalDataSource.columnsDescription": {
-    "defaultMessage": "The people in it carry these attributes: {names}.",
-    "description": "Body of the notice listing the attributes the chosen data file’s people carry. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated."
+    "defaultMessage": "The data file has these columns: {names}.",
+    "description": "Body of the notice listing the columns of the chosen data file. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated."
   },
   "protocolBuilder.externalDataSource.columnsTitle": {
-    "defaultMessage": "What this data file holds",
-    "description": "Heading of the notice listing the attributes the chosen data file’s people carry."
+    "defaultMessage": "What this data file contains",
+    "description": "Heading of the notice listing the columns of the chosen data file."
   },
   "protocolBuilder.externalDataSource.description": {
     "defaultMessage": "Select the network data file that supplies nodes for this roster.",
@@ -1960,12 +1820,12 @@
     "description": "Refusal shown when a researcher saves a roster stage without choosing a data file, which leaves the stage with nobody to offer."
   },
   "protocolBuilder.externalDataSource.noColumnsDescription": {
-    "defaultMessage": "The people in it carry no attributes, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.",
-    "description": "Warning body shown when the chosen data file’s people carry no attributes, naming the three things the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated."
+    "defaultMessage": "The data file has no columns, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.",
+    "description": "Warning body shown when the chosen data file has no columns, naming the three things that the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated."
   },
   "protocolBuilder.externalDataSource.noColumnsTitle": {
-    "defaultMessage": "This data file has no attributes",
-    "description": "Warning heading shown when the chosen data file was read and its people carry no attributes at all. An attribute is one field the file records about a person."
+    "defaultMessage": "This data file has no columns",
+    "description": "Warning heading shown when the chosen data file was read and it has no columns at all. A column is one field that the file records about each person."
   },
   "protocolBuilder.externalDataSource.title": {
     "defaultMessage": "Roster source",
@@ -3317,15 +3177,7 @@
   },
   "protocolBuilder.localizedTextNames.dynamicAttribute": {
     "defaultMessage": "Dynamic attribute",
-    "description": "Names a dynamic attribute that has no wording yet, where a text is listed without its translation. A dynamic attribute is a word or phrase that reads differently in different cases, such as “their”, “her” or “his”."
-  },
-  "protocolBuilder.localizedTextNames.dynamicLabelSection": {
-    "defaultMessage": "Dynamic label",
-    "description": "Names the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table. The section holds the label a node type gives every one of its nodes."
-  },
-  "protocolBuilder.localizedTextNames.dynamicLabelText": {
-    "defaultMessage": "Label",
-    "description": "Names the Label field of the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table."
+    "description": "Names a dynamic attribute that has no name, where a translatable string is listed without its translation, such as in the translation table. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a nickname."
   },
   "protocolBuilder.localizedTextNames.fieldPosition": {
     "defaultMessage": "Field {position, number}",
@@ -3515,10 +3367,6 @@
     "defaultMessage": "Label",
     "description": "Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what the interview shows on every node of the type, such as the person’s name."
   },
-  "protocolBuilder.localizedTextNames.numberWording": {
-    "defaultMessage": "Wording for singular or plural numbers",
-    "description": "Names the wording of a dynamic attribute that shows a number, which has a version for each plural form of the language, where it is listed without a translation."
-  },
   "protocolBuilder.localizedTextNames.panelPosition": {
     "defaultMessage": "Panel {position, number}",
     "description": "Names one side panel of a name generator where its title is listed without a translation. position is the panel’s place in the stage’s list of side panels, counting from one."
@@ -3530,10 +3378,6 @@
   "protocolBuilder.localizedTextNames.promptPosition": {
     "defaultMessage": "Prompt {position, number}",
     "description": "Names one prompt of a stage where a text is listed without its translation. position is the prompt’s place in the stage’s list of prompts, counting from one."
-  },
-  "protocolBuilder.localizedTextNames.versionPosition": {
-    "defaultMessage": "Version {position, number}",
-    "description": "Names one version of a dynamic attribute, chosen by rules or by an answer, where its wording is listed without a translation. position is the version’s place among those versions, counting from one."
   },
   "protocolBuilder.logic.answersContent": {
     "defaultMessage": "Different content for each answer",
@@ -3561,7 +3405,7 @@
   },
   "protocolBuilder.logic.logicLabel": {
     "defaultMessage": "Logic",
-    "description": "Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, by a number, or by whether a person is the participant."
+    "description": "Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, or by a number."
   },
   "protocolBuilder.logic.noAnswersUnavailable": {
     "defaultMessage": "No categorical, ordinal or Boolean attribute can be used here.",
@@ -3586,22 +3430,6 @@
   "protocolBuilder.logic.numberWording": {
     "defaultMessage": "Wording for singular or plural numbers",
     "description": "Choice of logic for a dynamic attribute: wording that suits the number in an attribute, such as “1 child” or “3 children”."
-  },
-  "protocolBuilder.logic.participant": {
-    "defaultMessage": "Participant or someone else",
-    "description": "Choice of logic for a dynamic attribute or a logic block on the form of a Family Pedigree: one version when the family member that the form asks about is the participant, and another for everyone else."
-  },
-  "protocolBuilder.logic.participantContentDescription": {
-    "defaultMessage": "Different content for the participant and for everyone else.",
-    "description": "Explains the “Participant or someone else” logic of a logic block, under the Logic control."
-  },
-  "protocolBuilder.logic.participantUnavailable": {
-    "defaultMessage": "Only in the form of a Family Pedigree.",
-    "description": "Why the “Participant or someone else” logic cannot be chosen here: it is only available in the form of a Family Pedigree stage, which asks about each family member, one of whom is the participant."
-  },
-  "protocolBuilder.logic.participantWordingDescription": {
-    "defaultMessage": "Different wording for the participant and for everyone else.",
-    "description": "Explains the “Participant or someone else” logic of a dynamic attribute, under the Logic control."
   },
   "protocolBuilder.logicBlock.addAnswer": {
     "defaultMessage": "Add a version for another answer",
@@ -3734,14 +3562,6 @@
   "protocolBuilder.nameGeneratorWording.minNoticeLabel": {
     "defaultMessage": "Minimum not reached",
     "description": "Label of the field holding the message shown when the participant tries to continue having named fewer people than the stage’s minimum."
-  },
-  "protocolBuilder.nameGeneratorWording.unnamedLabelHint": {
-    "defaultMessage": "Label for a roster entry that has no name or other details to show. The number tells unnamed entries apart.",
-    "description": "Hint under the setting holding the unnamed label, in the Customize built-in wording section of a Name Generator for Roster Data stage editor. It tells the researcher where the participant sees this text and what it is for."
-  },
-  "protocolBuilder.nameGeneratorWording.unnamedLabelLabel": {
-    "defaultMessage": "Unnamed label",
-    "description": "Label of the field holding the label of a roster entry that has no name or other details to show."
   },
   "protocolBuilder.narrative.attributesHeadingHint": {
     "defaultMessage": "Heading of the panel that lists what the current preset highlights. Only used when a preset highlights nodes.",
@@ -4911,10 +4731,6 @@
     "defaultMessage": "Filter network",
     "description": "Heading of the section where a researcher narrows which parts of the interview network one stage works on, written as an instruction (“filter the network”). A stage is one step of an interview."
   },
-  "protocolBuilder.nodeLabel.placeholder": {
-    "defaultMessage": "Write the label, and insert attributes from the toolbar…",
-    "description": "Placeholder inside the text field where a researcher writes the label shown on every node of a node type. The Attribute button in the toolbar above the text puts in one of the node’s attributes, or a dynamic attribute: a word or phrase that reads differently for different nodes."
-  },
   "protocolBuilder.nodePanels.addLabel": {
     "defaultMessage": "Add new panel",
     "description": "Button that opens the dialog for adding one more side panel. Whole rather than a generic \"Add\", because a stage editor shows several lists at once and they would otherwise be indistinguishable to anyone navigating by a list of buttons."
@@ -4958,6 +4774,10 @@
   "protocolBuilder.nodePanels.fieldLabel": {
     "defaultMessage": "Panels",
     "description": "Label of the list of side panels inside the section."
+  },
+  "protocolBuilder.nodePanels.fileUnreadable": {
+    "defaultMessage": "The data file could not be read, so its columns could not be matched to attributes. Try saving the panel again, or choose another data file.",
+    "description": "Refusal shown above the fields of the side-panel dialog when the panel’s data file could not be read as the panel was saved. The columns of the file are matched to the attributes of the stage’s node type when a panel is saved, and that cannot be done without reading the file."
   },
   "protocolBuilder.nodePanels.filterClearConfirm": {
     "defaultMessage": "Clear filter",
@@ -7087,20 +6907,20 @@
     "defaultMessage": "Line {line} of this file contains a character that can’t be used ({character}). Delete it from the file, then import the file again.{others, plural, =0 {} one { The same problem appears in # other place in the file.} other { The same problem appears in # other places in the file.}}",
     "description": "Refusal shown when a data file (a roster, CSV or JSON) a researcher chose contains a character Network Canvas can’t store, somewhere that can only be pointed to by its line. line is the line number a text editor shows, counting from 1. character is the character’s Unicode code point, such as U+0007, and stays as written. It is usually an invisible control character pasted in from another program, which an exported file could not hold. others is how many more places in the file have the same problem; when it is 0 nothing more is said."
   },
-  "protocolBuilder.rosterColumns.missingColumn": {
-    "defaultMessage": "{column} — this attribute is not in the data file",
-    "description": "Label of the only choice left standing for a roster list that names a column the chosen data file does not carry. column is the heading the stage still holds, which is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label."
+  "protocolBuilder.rosterColumns.unmappedAttribute": {
+    "defaultMessage": "{attribute} — no column of the data file is mapped to this attribute",
+    "description": "Label of the only choice left for a roster setting that names an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label."
   },
-  "protocolBuilder.rosterColumns.missingColumnRefusal": {
-    "defaultMessage": "This row points at an attribute that is not in the data file. Choose another or delete the row.",
-    "description": "Shown above a roster list when one of its rows names a column the chosen data file does not carry. Names both ways out, because the row looks complete and is not."
+  "protocolBuilder.rosterColumns.unmappedAttributeRefusal": {
+    "defaultMessage": "No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.",
+    "description": "Shown above a roster list when one of its rows names an attribute to which no column of the chosen data file is mapped. Names both ways out, because the row looks complete and is not."
   },
-  "protocolBuilder.rosterColumns.missingSearchColumnRefusal": {
-    "defaultMessage": "This search matches an attribute that is not in the data file. Uncheck it and choose another.",
-    "description": "Shown above the roster-search checkboxes when a checked column is not in the chosen data file. Names the one way out — unchecking — because a checkbox has no row to delete and no cell to repoint."
+  "protocolBuilder.rosterColumns.unmappedSearchAttributeRefusal": {
+    "defaultMessage": "This search matches an attribute to which no column of the data file is mapped. Uncheck it and choose another.",
+    "description": "Shown above the roster-search checkboxes when a checked attribute has no column of the chosen data file mapped to it. Names the one way out — unchecking — because a checkbox has no row to delete and no cell to repoint."
   },
   "protocolBuilder.rosterColumns.unreadableDescription": {
-    "defaultMessage": "The chosen data file could not be read, so there is nothing to choose from. The settings this stage already holds are kept.",
+    "defaultMessage": "The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.",
     "description": "Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that what the stage holds is not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words."
   },
   "protocolBuilder.rosterPanel.description": {
@@ -7359,6 +7179,14 @@
     "defaultMessage": "that has selected options not equal to",
     "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
+  "protocolBuilder.ruleDescription.participantIs": {
+    "defaultMessage": "The node is the participant",
+    "description": "Describes a rule that a node meets when it is the participant (the person being interviewed), such as on the person form of a Family Pedigree stage, where the participant is one of the people in the family. Also a choice in the rule editor."
+  },
+  "protocolBuilder.ruleDescription.participantIsNot": {
+    "defaultMessage": "The node is not the participant",
+    "description": "Describes a rule that a node meets when it is anyone other than the participant (the person being interviewed). Also a choice in the rule editor."
+  },
   "protocolBuilder.ruleDescription.presenceExists": {
     "defaultMessage": "exists",
     "description": "The whole predicate of a rule that asks only whether any network member of a given type is present in the interview network: \"Person exists\". Follows the type name."
@@ -7595,6 +7423,14 @@
     "defaultMessage": "Select an operator…",
     "description": "Placeholder shown in the empty control where a researcher chooses the comparison a rule makes."
   },
+  "protocolBuilder.ruleEditor.participantOperatorHint": {
+    "defaultMessage": "Choose whether the rule matches when the node is the participant, or when it is someone else.",
+    "description": "Guidance under the control where a researcher chooses whether a rule matches a node that is the participant (the person being interviewed) or a node that is someone else."
+  },
+  "protocolBuilder.ruleEditor.participantSection": {
+    "defaultMessage": "Participant",
+    "description": "Heading of the part of the rule editor where a researcher says whether the rule matches the participant (the person being interviewed) or everyone else."
+  },
   "protocolBuilder.ruleEditor.presenceConditionSection": {
     "defaultMessage": "Presence condition",
     "description": "Heading of the section where a researcher says whether the rule matches when an entity type is present or when it is absent."
@@ -7702,6 +7538,14 @@
   "protocolBuilder.ruleEditor.ruleKindNodePresenceHint": {
     "defaultMessage": "Based on the presence or absence of this node type in the interview network.",
     "description": "Explains the \"Presence\" choice for a rule about a node — a member of the interview network."
+  },
+  "protocolBuilder.ruleEditor.ruleKindParticipant": {
+    "defaultMessage": "Participant",
+    "description": "One of the choices for what a rule about a node is based on: whether the node is the participant (the person being interviewed). Offered only where a node can be the participant, such as on the person form of a Family Pedigree stage."
+  },
+  "protocolBuilder.ruleEditor.ruleKindParticipantHint": {
+    "defaultMessage": "Based on whether this node is the participant.",
+    "description": "Explains the \"Participant\" choice for a rule about a node: the rule asks whether the node is the participant (the person being interviewed)."
   },
   "protocolBuilder.ruleEditor.ruleKindPresence": {
     "defaultMessage": "Presence",

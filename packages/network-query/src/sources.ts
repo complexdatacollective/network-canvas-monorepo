@@ -38,7 +38,8 @@ export type AttributeReading =
  * What logic can read at one place in an interview, or about one synthetic
  * participant: the attributes of each entity on screen by role, with the
  * codebook variables that describe them, the values that the interview itself
- * knows, the label of each node on screen, and the conditions and uses of
+ * knows, the label that the host shows for a node on screen in place of its
+ * Label, and the conditions and uses of
  * functions that logic can choose by, with what they are asked of (see
  * `ConditionSubjects`).
  *
@@ -48,12 +49,6 @@ export type AttributeReading =
 export type LogicSources = ConditionSubjects &
   Readonly<{
     intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    /**
-     * LEGACY(W3-E): the label of each node on screen, as the host worked it
-     * out. Where `codebook` and `types` say which node type a role is of,
-     * text reads the node's Label from the codebook instead.
-     */
-    labels?: Readonly<Partial<Record<DynamicValueRole, string>>>;
     /**
      * The label that the host shows for a node on screen in place of its
      * codebook Label, by role: the Family Pedigree's person form names a

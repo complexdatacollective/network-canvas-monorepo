@@ -5,7 +5,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 
 import {
   CONTENT_LABEL,
-  GREETING_NAME,
+  EGO_NAME_VALUE,
   INFORMATION_STAGE,
   pageContentField,
   seedPageWithLogic,
@@ -53,7 +53,7 @@ export const ValuesAndLogic: Story = {
       ).not.toBeNull();
     });
     await expect(
-      editor.querySelector(`[data-inline-value="${GREETING_NAME}"]`),
+      editor.querySelector(`[data-inline-value="${EGO_NAME_VALUE}"]`),
     ).not.toBeNull();
     await expect(
       editor.querySelector('[data-logic-block-view]'),
@@ -82,7 +82,7 @@ export const EditingAroundTheValues: Story = {
     await waitFor(async () => {
       await expect(status).toHaveTextContent('Hello');
     });
-    await expect(status).toHaveTextContent(`{${GREETING_NAME}}`);
+    await expect(status).toHaveTextContent(`{${EGO_NAME_VALUE}}`);
     await expect(status).toHaveTextContent('{now}');
     await expect(status).toHaveTextContent(SHOWN_WHEN_MET);
   },

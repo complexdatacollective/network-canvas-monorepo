@@ -60,6 +60,10 @@ const migrate = (document: unknown, dataFileColumns?: unknown) =>
     document,
   );
 
+/** Columns of a data file whose values are all text. */
+const textColumns = (...headings: string[]) =>
+  headings.map((heading) => ({ heading, inferredType: { type: 'text' } }));
+
 const personVariables = (migrated: unknown) =>
   recordAt(migrated, ['codebook', 'node', 'person', 'variables']);
 
@@ -97,7 +101,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
         { id: 'roster', name: source, data },
       ]);
       expect(dataFileColumns).toEqual({
-        roster: ['name', 'Nickname', 'email'],
+        roster: textColumns('name', 'Nickname', 'email'),
       });
 
       const migrated = migrate(document, dataFileColumns);
@@ -120,7 +124,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
 
   it('gives the attribute for a column the same id each time, and every stage that reads the file for that node type maps the column to it', () => {
     const document = schema8();
-    const dataFileColumns = { roster: ['email'] };
+    const dataFileColumns = { roster: textColumns('email') };
     const emailOf = (stage: Record<string, unknown>) =>
       (stage.columnMapping as { column: string; variable: string }[]).find(
         ({ column }) => column === 'email',
@@ -136,7 +140,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
 
   it('follows the codebook ids that the migration gives, and the result validates', () => {
     const migrated = migrateProtocol(schema8(), 9, {
-      dataFileColumns: { roster: ['name', 'Nickname', 'email'] },
+      dataFileColumns: { roster: textColumns('name', 'Nickname', 'email') },
     });
     const stage = roster(migrated);
     const subject = recordAt(stage, ['subject']);
@@ -177,7 +181,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     };
 
     const migrated = migrate(document, {
-      roster: ['name', 'Nickname', 'email'],
+      roster: textColumns('name', 'Nickname', 'email'),
     });
     const migratedRoster = roster(migrated);
 
@@ -209,7 +213,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
   });
 
   it('maps a column that a setting names even when the file does not have it', () => {
-    const migrated = migrate(schema8(), { roster: ['email'] });
+    const migrated = migrate(schema8(), { roster: textColumns('email') });
     expect(roster(migrated).columnMapping).toEqual([
       { column: 'email', variable: 'email' },
       { column: 'name', variable: 'name' },
@@ -255,7 +259,9 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
       };
 
       // `migrateProtocol` refuses a migrated protocol that does not validate.
-      const migrated = migrate(document, { roster: [heading, 'email'] });
+      const migrated = migrate(document, {
+        roster: textColumns(heading, 'email'),
+      });
       const migratedRoster = roster(migrated);
 
       expect(migratedRoster.columnMapping).toEqual([
@@ -280,7 +286,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
       fuzziness: 0.5,
       matchProperties: ['bell\u0007', 'Nickname'],
     };
-    const migrated = migrate(document, { roster: ['Nickname'] });
+    const migrated = migrate(document, { roster: textColumns('Nickname') });
     expect(roster(migrated).searchOptions).toEqual({
       fuzziness: 0.5,
       matchProperties: ['nickname'],
@@ -289,7 +295,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
 
   it.each([
     ['no columns are given', undefined],
-    ['the columns of another file are given', { other: ['email'] }],
+    ['the columns of another file are given', { other: textColumns('email') }],
   ])(
     'maps only the columns that the roster settings name when %s, and none on a side panel',
     (_case, dataFileColumns) => {
@@ -302,8 +308,42 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     },
   );
 
+  it('gives a new attribute the type inferred for its column, and text to one that a setting names but the file does not have', () => {
+    const document = schema8();
+    stageNamed(document, 'roster').searchOptions = {
+      fuzziness: 0.5,
+      matchProperties: ['missing'],
+    };
+    const migrated = migrate(document, {
+      roster: [
+        { heading: 'age', inferredType: { type: 'number' } },
+        {
+          heading: 'born',
+          inferredType: { type: 'datetime', resolution: 'full' },
+        },
+        {
+          heading: 'started',
+          inferredType: { type: 'datetime', resolution: 'month' },
+        },
+        { heading: 'email', inferredType: { type: 'text' } },
+      ],
+    });
+    const variables = personVariables(migrated);
+
+    expect(variables.age).toEqual({ name: 'age', type: 'number' });
+    expect(variables.born).toEqual({ name: 'born', type: 'datetime' });
+    expect(variables.started).toEqual({
+      name: 'started',
+      type: 'datetime',
+      component: 'DatePicker',
+      parameters: { type: 'month' },
+    });
+    expect(variables.email).toEqual({ name: 'email', type: 'text' });
+    expect(variables.missing).toEqual({ name: 'missing', type: 'text' });
+  });
+
   it('names a new attribute after its heading, made NFC and trimmed', () => {
-    const migrated = migrate(schema8(), { roster: [' Café '] });
+    const migrated = migrate(schema8(), { roster: textColumns(' Café ') });
     expect(personVariables(migrated)['Café']).toEqual({
       name: 'Café',
       type: 'text',
@@ -317,7 +357,9 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     const document = schema8();
     recordAt(document, ['codebook', 'node', 'person', 'variables'])['name-2'] =
       { name: 'NAME 2', type: 'text' };
-    const migrated = migrate(document, { roster: ['NAME', 'nickname'] });
+    const migrated = migrate(document, {
+      roster: textColumns('NAME', 'nickname'),
+    });
 
     // `NAME` is not the name "Name" exactly, so it does not match it.
     expect(personVariables(migrated)['NAME 3']).toEqual({
@@ -333,7 +375,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
 
   it('leaves a column unmapped when its heading cannot be the name of an attribute', () => {
     const migrated = migrate(schema8(), {
-      roster: ['   ', 'bell\u0007', 'email'],
+      roster: textColumns('   ', 'bell\u0007', 'email'),
     });
     expect(externalPanel(migrated).columnMapping).toEqual([
       { column: 'email', variable: 'email' },
@@ -367,7 +409,7 @@ describe('mapDataFileColumns', () => {
       secret: { name: 'Secret', type: 'text', encrypted: true },
       plain: { name: 'Plain', type: 'text' },
     });
-    mapDataFileColumns(protocol, { file: ['Secret', 'Plain'] });
+    mapDataFileColumns(protocol, { file: textColumns('Secret', 'Plain') });
     expect(panels(protocol)).toEqual([
       {
         dataSource: 'file',
@@ -379,12 +421,41 @@ describe('mapDataFileColumns', () => {
 
   it('reads the columns defensively, as a host passes them untyped', () => {
     const protocol = protocolWith({ plain: { name: 'Plain', type: 'text' } });
-    mapDataFileColumns(protocol, { file: ['Plain', 7, 'b', 'Plain', 'b'] });
-    const [panel] = panels(protocol) as { columnMapping: unknown[] }[];
+    mapDataFileColumns(protocol, {
+      file: [
+        'Plain',
+        { heading: 7 },
+        { heading: 'Plain', inferredType: { type: 'text' } },
+        { heading: 'b', inferredType: { type: 'number' } },
+        { heading: 'b', inferredType: { type: 'text' } },
+        { heading: 'c', inferredType: { type: 'datetime' } },
+        { heading: 'd', inferredType: 'number' },
+      ],
+    });
+    const [panel] = panels(protocol) as {
+      columnMapping: { column: string; variable: string }[];
+    }[];
+    // A heading given twice keeps its first type, and a type that is not
+    // one that `inferColumnType` gives is text.
+    const created = (column: string) => {
+      const entry = panel?.columnMapping.find((item) => item.column === column);
+      return valueAt(protocol, [
+        'codebook',
+        'node',
+        'person',
+        'variables',
+        String(entry?.variable),
+      ]);
+    };
     expect(panel?.columnMapping).toEqual([
       { column: 'Plain', variable: 'plain' },
       { column: 'b', variable: expect.toSatisfy(isVariableId) },
+      { column: 'c', variable: expect.toSatisfy(isVariableId) },
+      { column: 'd', variable: expect.toSatisfy(isVariableId) },
     ]);
+    expect(created('b')).toEqual({ name: 'b', type: 'number' });
+    expect(created('c')).toEqual({ name: 'c', type: 'text' });
+    expect(created('d')).toEqual({ name: 'd', type: 'text' });
 
     const other = protocolWith({});
     mapDataFileColumns(other, { file: 'a,b' });
@@ -398,7 +469,7 @@ describe('mapDataFileColumns', () => {
     const protocol = protocolWith({});
     const stage = recordAt(protocol, ['stages', 0]);
     stage.subject = { entity: 'node', type: 'missing' };
-    mapDataFileColumns(protocol, { file: ['a'] });
+    mapDataFileColumns(protocol, { file: textColumns('a') });
     expect(panels(protocol)).toEqual([
       { dataSource: 'file' },
       { dataSource: 'existing' },

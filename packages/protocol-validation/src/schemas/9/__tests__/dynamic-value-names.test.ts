@@ -34,10 +34,8 @@ describe('the names text uses for values', () => {
     { kind: 'intrinsic', name: 'protocolName' },
     { kind: 'intrinsic', name: 'interviewLanguage' },
     { kind: 'intrinsic', name: 'interviewId' },
-    { kind: 'participant', role: 'node' },
     { kind: 'condition', conditionId: CONDITION },
     { kind: 'function', id: FUNCTION },
-    { kind: 'dynamicAttribute', id: DYNAMIC_ATTRIBUTE },
     ...DYNAMIC_VALUE_ROLES.flatMap((role): ParsedDynamicValuePath[] => [
       ...(isLabelledDynamicValueRole(role)
         ? [{ kind: 'label' as const, role }]
@@ -69,9 +67,6 @@ describe('the names text uses for values', () => {
     expect(dynamicValueNameFor({ kind: 'label', role: 'dyadSource' })).toBe(
       'dyadSource_label',
     );
-    expect(dynamicValueNameFor({ kind: 'participant', role: 'node' })).toBe(
-      'node_isParticipant',
-    );
     expect(dynamicValueNameFor({ kind: 'function', id: FUNCTION })).toBe(
       `function_${asName(FUNCTION)}`,
     );
@@ -82,10 +77,6 @@ describe('the names text uses for values', () => {
         id: DYNAMIC_ATTRIBUTE,
       }),
     ).toBe(`dyadSource_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
-    // LEGACY(W3-E): a stage's own dynamic attribute has no role.
-    expect(
-      dynamicValueNameFor({ kind: 'dynamicAttribute', id: DYNAMIC_ATTRIBUTE }),
-    ).toBe(`dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
     expect(
       dynamicValueNameFor({ kind: 'intrinsic', name: 'interviewLanguage' }),
     ).toBe('interviewLanguage');
@@ -104,8 +95,8 @@ describe('the names text uses for values', () => {
     'stranger_label',
     'ego_label',
     'edge_label',
-    'ego_isParticipant',
-    'dyadSource_isParticipant',
+    // A dynamic attribute is always an entity's.
+    `dynamic_${asName(DYNAMIC_ATTRIBUTE)}`,
     `edgeFrom_${VARIABLE.replaceAll('-', '_')}`,
     'condition_',
     // The id part must be a whole UUID written with underscores.

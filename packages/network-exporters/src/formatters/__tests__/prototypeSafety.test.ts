@@ -58,12 +58,14 @@ const hazardValues = (ids: readonly string[]) =>
 const codebookFor = (nameOf: (id: string) => string): Codebook => ({
   ego: { variables: hazardVariables(nameOf) },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: hazardVariables(nameOf),
-    }),
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: hazardVariables(nameOf),
+      },
+    ),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -232,7 +234,9 @@ describe.each([
 describe('attributes the codebook does not declare, keyed by Object.prototype keys', () => {
   const codebook: Codebook = {
     node: {
-      [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
+      [testTypeId('person')]: withDefaultNodeLabel<
+        Omit<NodeDefinition, 'label'>
+      >({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -311,7 +315,9 @@ describe('categorical variables named after Object.prototype keys', () => {
   it('writes the option columns and values', () => {
     const codebook: Codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -371,12 +377,13 @@ describe('categorical variables named after Object.prototype keys', () => {
 });
 
 describe('entity types whose ids are Object.prototype keys', () => {
-  const nodeDefinition = (name: string) => ({
-    name,
-    color: 'node-color-seq-1' as const,
-    shape: { default: 'circle' as const },
-    variables: { [`${name}-var`]: textVariable('Name') },
-  });
+  const nodeDefinition = (name: string) =>
+    withDefaultNodeLabel({
+      name,
+      color: 'node-color-seq-1' as const,
+      shape: { default: 'circle' as const },
+      variables: { [`${name}-var`]: textVariable('Name') },
+    });
   const codebook: Codebook = {
     node: record([
       ['constructor', nodeDefinition('Constructor type')],

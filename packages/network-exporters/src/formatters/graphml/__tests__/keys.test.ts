@@ -472,7 +472,9 @@ describe('GraphML columns the export renames', () => {
   it('does not report a name made into a valid attr.name, or one shared by two types', async () => {
     const codebook = {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -483,7 +485,9 @@ describe('GraphML columns the export renames', () => {
             },
           },
         }),
-        [testTypeId('place')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('place')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'circle' },

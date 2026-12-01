@@ -16,7 +16,6 @@ import {
 } from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { FunctionsSchema } from '../functions.ts';
-import { NodeLabelSchema } from '../node-label.ts';
 import {
   EdgeVariablesSchema,
   EgoVariablesSchema,
@@ -186,13 +185,10 @@ const NodeDefinitionSchema = z.strictObject({
    * wherever the interview shows it. `'default'` for Network Canvas's
    * default Label, which the type does not store (see
    * `default-node-label.ts`), or the researcher's own text. Written when the
-   * type is created (`withDefaultNodeLabel`), and never removed. Absent is
-   * read as `'default'`; W3-D makes it required.
+   * type is created (`withDefaultNodeLabel`), and never removed.
    */
-  label: LabelSchema.optional(),
+  label: LabelSchema,
   ...entityDefinitions,
-  // LEGACY(W3-E): the Label replaces it.
-  dynamicLabel: NodeLabelSchema.optional(),
 });
 
 export { NodeDefinitionSchema };

@@ -106,20 +106,11 @@ const readValue = (
         : { missing: false, value, intrinsic: parsed.name };
     }
     case 'label': {
-      // A label that the host shows in place of the codebook Label; else,
-      // LEGACY(W3-E), the label that the host worked out. A node on screen
-      // always has one, shown as the node shows it, even when that is only
-      // spaces.
-      const label =
-        sources.labelOverrides?.[parsed.role] ?? sources.labels?.[parsed.role];
+      // A label that the host shows in place of the codebook Label, shown as
+      // the host shows it, even when that is only spaces. Text reads the
+      // codebook Label itself (`resolveTextParts`).
+      const label = sources.labelOverrides?.[parsed.role];
       return label === undefined ? MISSING : { missing: false, value: label };
-    }
-    case 'participant': {
-      // LEGACY(W3-E): the rule "is the participant" replaces it.
-      const isParticipant = sources.participants?.[parsed.role];
-      return isParticipant === undefined
-        ? MISSING
-        : { missing: false, value: isParticipant };
     }
     case 'condition': {
       const isMet = met(parsed.conditionId, sources, reading);

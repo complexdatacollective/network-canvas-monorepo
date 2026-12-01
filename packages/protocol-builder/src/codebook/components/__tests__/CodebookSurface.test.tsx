@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
 import { testTypeId, testVariableId } from '../../../testing/testId.ts';
 import CodebookSurface from '../CodebookSurface.tsx';
@@ -15,7 +17,7 @@ const CONSENT = testVariableId('consent');
 const context: ProtocolBuilderProtocolContext = {
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         icon: 'add-a-person',
@@ -27,7 +29,7 @@ const context: ProtocolBuilderProtocolContext = {
             component: 'Number',
           },
         },
-      },
+      }),
     },
     edge: {
       [KNOWS]: {

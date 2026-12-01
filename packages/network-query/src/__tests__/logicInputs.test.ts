@@ -74,6 +74,7 @@ const nodeKind = dynamicValueNameFor({
 });
 const dynamicAttribute = dynamicValueNameFor({
   kind: 'dynamicAttribute',
+  role: 'node',
   id: DYNAMIC_ATTRIBUTE,
 });
 const undeclaredCondition = dynamicValueNameFor({
@@ -115,28 +116,24 @@ describe('logicInputsFor', () => {
     // stands for nothing.
     expect(parseDynamicValueName(dynamicAttribute)).toEqual({
       kind: 'dynamicAttribute',
+      role: 'node',
       id: DYNAMIC_ATTRIBUTE,
     });
     expect(inputs.valueOf(dynamicAttribute)).toEqual({ missing: true });
-    // Nothing supplies the participant, a label or today's date here.
+    // Nothing supplies a label or today's date here.
     expect(
-      inputs.valueOf(
-        dynamicValueNameFor({ kind: 'participant', role: 'node' }),
-      ),
+      inputs.valueOf(dynamicValueNameFor({ kind: 'label', role: 'node' })),
     ).toEqual({ missing: true });
     expect(inputs.valueOf('now')).toEqual({ missing: true });
   });
 
-  it('reads a node’s label as the host overrides it, else as the host worked it out', () => {
+  it('reads a node’s label as the host overrides it', () => {
     const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
     const read = (extra: Partial<LogicSources>) =>
       logicInputsFor({ ...sources({}), ...extra }, 'en').valueOf(nodeLabel);
-    expect(
-      read({ labelOverrides: { node: 'You' }, labels: { node: 'Ada' } }),
-    ).toEqual({ missing: false, value: 'You' });
-    expect(read({ labels: { node: 'Ada' } })).toEqual({
+    expect(read({ labelOverrides: { node: 'You' } })).toEqual({
       missing: false,
-      value: 'Ada',
+      value: 'You',
     });
   });
 

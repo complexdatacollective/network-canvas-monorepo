@@ -54,3 +54,17 @@ export const EdgeCountRulesProvider = EdgeCountRulesContext.Provider;
 export function useOffersEdgeCountRules(): boolean {
   return useContext(EdgeCountRulesContext);
 }
+
+const ParticipantRulesContext = createContext(false);
+
+/**
+ * Lets the rule editors beneath build rules that ask whether a node is the
+ * participant. Only a condition holds one, and only where the node that its
+ * rules are about may be the participant: a node type's Label and dynamic
+ * attributes, and the questions of a Family Pedigree stage's person form.
+ */
+export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
+
+export function useOffersParticipantRules(): boolean {
+  return useContext(ParticipantRulesContext);
+}

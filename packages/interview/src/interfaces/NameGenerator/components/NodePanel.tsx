@@ -66,6 +66,7 @@ function NodePanel(props: NodePanelProps) {
   const { externalData, status } = useExternalData(
     panelConfig.dataSource,
     stageSubject,
+    panelConfig.columnMapping,
   );
 
   const isExternalData = panelConfig.dataSource !== 'existing';

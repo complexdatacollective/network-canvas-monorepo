@@ -2,7 +2,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type CurrentProtocol,
-  type LocaleTag,
   type StageType,
 } from '@codaco/protocol-validation';
 
@@ -29,7 +28,6 @@ import { composerMessages } from '../editors/network-composer/sections/composerM
 import { sociogramPromptMessages } from '../editors/sociogram/sections/prompts/sociogramPromptMessages.ts';
 import { tieStrengthPromptMessages } from '../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';
 import { attributeGroupMessages } from '../fields/attributeGroups.ts';
-import { asDynamicAttribute } from '../fields/dynamicText/valueNaming.ts';
 import { geospatialMessages } from '../fields/geospatial/geospatialMessages.ts';
 import { stageNameMessages } from '../naming/stageNameInternals.ts';
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
@@ -43,28 +41,16 @@ import { promptsSectionMessages } from '../sections/PromptsSection.tsx';
 import { stageWordingMessages } from '../sections/supplied-wording/stageWordingMessages.ts';
 import { isStageType } from '../stage-types.ts';
 import {
-  dynamicAttributeNameMessages,
-  dynamicAttributeVersionLabel,
-  dynamicAttributeWordingsName,
-} from './dynamicAttributeNames.ts';
-import {
   nameInterfaceText,
   nameInterfaceTextGroup,
 } from './interfaceTextNames.ts';
-import type { ProtocolLocalization } from './localizedText.ts';
 
 const messages = defineMessages({
-  dynamicLabelSection: {
-    id: 'protocolBuilder.localizedTextNames.dynamicLabelSection',
-    defaultMessage: 'Dynamic label',
+  dynamicAttribute: {
+    id: 'protocolBuilder.localizedTextNames.dynamicAttribute',
+    defaultMessage: 'Dynamic attribute',
     description:
-      'Names the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table. The section holds the label a node type gives every one of its nodes.',
-  },
-  dynamicLabelText: {
-    id: 'protocolBuilder.localizedTextNames.dynamicLabelText',
-    defaultMessage: 'Label',
-    description:
-      'Names the Label field of the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table.',
+      'Names a dynamic attribute that has no name, where a translatable string is listed without its translation, such as in the translation table. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a nickname.',
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
@@ -131,13 +117,6 @@ type Subject = Readonly<
 type NamingContext = Readonly<{
   intl: IntlShape;
   codebook: Codebook;
-  /** The protocol's languages, which a dynamic attribute is named in. */
-  localization: ProtocolLocalization | undefined;
-  /**
-   * The language that a dynamic attribute is named in: the language being
-   * edited, or the protocol's default language when it is unset.
-   */
-  locale: LocaleTag | undefined;
   /** The stage, or the codebook definition, the path starts in. */
   place: unknown;
   /** The segments a step names, from the start of the place. */
@@ -316,65 +295,6 @@ const formRules = (
     ]),
   ];
 };
-
-/** Names a dynamic attribute by its wordings, as its pill shows it. */
-const dynamicAttributeName: Label = (context) => {
-  const name = dynamicAttributeWordingsName(
-    asDynamicAttribute(valueAt(context.place, context.at)),
-    context.localization,
-    context.locale,
-    {
-      intl: context.intl,
-      codebook: context.codebook,
-      dynamicAttributes: valueAt(context.place, context.at.slice(0, -1)),
-    },
-  );
-  return name === ''
-    ? context.intl.formatMessage(dynamicAttributeNameMessages.dynamicAttribute)
-    : name;
-};
-
-/**
- * The versions of the dynamic attributes declared after `prefix` (a stage's,
- * or a node type label's), each named by the dynamic attribute, then by the
- * version, as the dynamic attribute's settings name them.
- */
-const dynamicAttributeRules = (
-  prefix: readonly string[],
-  sections: readonly Step[],
-): readonly Rule[] => {
-  const depth = prefix.length;
-  const owner = prefix.slice(0, -1);
-  const attribute: Step = [depth + 1, dynamicAttributeName];
-  const versionLabel: Label = ({ intl, codebook, place, at }) =>
-    dynamicAttributeVersionLabel(intl, {
-      codebook,
-      conditions: valueAt(place, [...owner, 'conditions']),
-      dynamicAttribute: asDynamicAttribute(
-        valueAt(place, at.slice(0, depth + 1)),
-      ),
-      versionPath: at.slice(depth + 1),
-    });
-  const version = (pattern: string, covers: number): Rule =>
-    rule([...prefix, '*', pattern].join('.'), ...sections, attribute, [
-      depth + covers,
-      versionLabel,
-    ]);
-  return [
-    version('cases.#.wording', 3),
-    version('answers.#.wording', 3),
-    version('otherwise', 2),
-    version('missing', 2),
-    version('other', 2),
-    version('participant', 2),
-    version('wording', 2),
-  ];
-};
-
-const STAGE_DYNAMIC_ATTRIBUTES = dynamicAttributeRules(
-  ['dynamicAttributes'],
-  [[1, words(attributeGroupMessages.dynamic)]],
-);
 
 const PANEL_RULES: readonly Rule[] = [
   rule(
@@ -641,7 +561,6 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     rule('panelTitle', [1, words(nodePanelsMessages.panelTitleLabel)]),
     ...NAME_GENERATOR_LIMIT_RULES,
     wordingRule('allAddedNotice', nameGeneratorWordingMessages.allAddedLabel),
-    wordingRule('unnamedLabel', nameGeneratorWordingMessages.unnamedLabelLabel),
     rule(
       'cardOptions.additionalProperties.#.label',
       [1, words(cardDisplayMessages.title)],
@@ -770,7 +689,7 @@ const VARIABLE: Step = [2, variableName];
 const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
   const named = textAt(place, [...at, 'name']);
   return named === undefined || named.trim() === ''
-    ? intl.formatMessage(dynamicAttributeNameMessages.dynamicAttribute)
+    ? intl.formatMessage(messages.dynamicAttribute)
     : named;
 };
 
@@ -805,20 +724,6 @@ const ENTITY_RULES: Readonly<Record<'node' | 'edge' | 'ego', readonly Rule[]>> =
       ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
       // A node type's own Label: one translatable string.
       rule('label', [1, words(messages.nodeTypeLabel)]),
-      // A node type's own label, as the node type editor shows it: its
-      // section, then the one text field in it.
-      rule(
-        'dynamicLabel.text',
-        [1, words(messages.dynamicLabelSection)],
-        [2, words(messages.dynamicLabelText)],
-      ),
-      ...dynamicAttributeRules(
-        ['dynamicLabel', 'dynamicAttributes'],
-        [
-          [1, words(messages.dynamicLabelSection)],
-          [2, words(attributeGroupMessages.dynamic)],
-        ],
-      ),
     ],
     edge: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
     ego: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
@@ -856,11 +761,7 @@ const locate = (protocol: CurrentProtocol, path: Path): Located | undefined => {
     if (!stage || !isStageType(stage.type)) return undefined;
     return {
       place: stage,
-      rules: [
-        STAGE_NAME,
-        ...STAGE_DYNAMIC_ATTRIBUTES,
-        ...STAGE_RULES[stage.type],
-      ],
+      rules: [STAGE_NAME, ...STAGE_RULES[stage.type]],
       rest: inScope,
     };
   }
@@ -902,8 +803,6 @@ export function nameLocalizedText(
       label: label({
         intl,
         codebook: protocol.codebook,
-        localization: protocol.localization,
-        locale: undefined,
         place,
         at,
       }),

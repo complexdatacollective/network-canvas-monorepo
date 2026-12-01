@@ -49,7 +49,7 @@ export type MessageDocumentFormat = Readonly<{
  * What the editor calls a switch of wording supplied by Network Canvas and
  * each of its versions. Only that wording has switches inside its lines (see
  * `MessageDocumentOptions.versions`); the text a researcher writes chooses
- * between versions with logic blocks and dynamic attributes instead.
+ * between versions with logic blocks and inline logic instead.
  */
 export type MessageDocumentLabels = Readonly<{
   switchLabel: (node: MessageSwitch) => string;
@@ -82,7 +82,7 @@ type MessageDocumentOptions = Readonly<{
    * How the switches of wording supplied by Network Canvas are shown, as
    * lines with a version for each case. Without it a switch inside a line is
    * refused (`inlineChoice`): researcher text chooses its wording with logic
-   * blocks and dynamic attributes.
+   * blocks and inline logic.
    */
   versions?: MessageDocumentLabels;
   /** The field each field block names, for the text of a form. */
@@ -153,8 +153,7 @@ const inlineValue = (id: string): RichTextContent => ({
 export type LogicBlockMeta =
   | Readonly<{ kind: 'conditions' }>
   | Readonly<{ kind: 'answers'; value: string }>
-  | Readonly<{ kind: 'number'; value: string }>
-  | Readonly<{ kind: 'participant' }>;
+  | Readonly<{ kind: 'number'; value: string }>;
 
 /**
  * What a branch of a `conditions` block records: the condition of its
@@ -177,20 +176,18 @@ export type LogicBranch = Readonly<{
 /**
  * The key of the last branch of a logic block: the one shown when no condition
  * version of a `conditions` block applies, or when an `answers` block's answer
- * has no branch. One key for both, so a block whose logic changes between “If”,
- * “Participant or someone else” and “Different content for each answer” keeps
- * the content of its last branch.
+ * has no branch. One key for both, so a block whose logic changes between
+ * “If” and “Different content for each answer” keeps the content of its last
+ * branch.
  */
 export const OTHERWISE_VERSION = 'otherwise';
 /** The key of the branch shown when the value is not known. */
 export const MISSING_VERSION = MISSING_CASE;
-/** The key of the participant's branch of a `participant` block. */
-export const PARTICIPANT_VERSION = 'participant';
 
 const CONDITION_VERSION_KEY_PREFIX = 'row:';
 
 /** The key of the branch for a condition version of a `conditions` block. */
-export const conditionVersionKey = (conditionId: string): string =>
+const conditionVersionKey = (conditionId: string): string =>
   `${CONDITION_VERSION_KEY_PREFIX}${conditionId}`;
 
 /** The logic a block's `meta` records, or undefined when it records none. */
@@ -199,8 +196,6 @@ export const logicBlockMetaOf = (meta: unknown): LogicBlockMeta | undefined => {
   switch (meta.kind) {
     case 'conditions':
       return { kind: 'conditions' };
-    case 'participant':
-      return { kind: 'participant' };
     case 'answers':
     case 'number':
       return typeof meta.value === 'string' && meta.value !== ''
@@ -253,67 +248,58 @@ export const numberBranches = (
   { key: 'other', meta: null },
 ];
 
-/** The branches of a `participant` block. */
-export const participantBranches = (): LogicBranch[] => [
-  { key: PARTICIPANT_VERSION, meta: null },
-  { key: OTHERWISE_VERSION, meta: null },
-];
+/**
+ * A message of several lines read as a document (`readContentDocument`),
+ * where the editor can show it: undefined for a message that it cannot read
+ * as one.
+ */
+export const editableContentDocument = (
+  message: string,
+): ContentNodes | undefined => {
+  const document = readContentDocument(message);
+  return document.problems.length === 0 ? document.nodes : undefined;
+};
 
 /** What a logic block's node records about `logic` (its `meta`). */
 export const metaOfLogic = (logic: ContentLogic): LogicBlockMeta => {
-  switch (logic.kind) {
-    case 'answers':
-    case 'number':
-      return { kind: logic.kind, value: logic.value };
-    case 'conditions':
-      return { kind: 'conditions' };
-    case 'participant':
-    default:
-      return { kind: 'participant' };
-  }
+  if (logic.kind === 'conditions') return { kind: 'conditions' };
+  return { kind: logic.kind, value: logic.value };
 };
 
 /** Each branch of `logic`, with the content it shows. */
 export const branchesOfLogic = (
   logic: ContentLogic,
 ): readonly (LogicBranch & Readonly<{ content: ContentNodes }>)[] => {
-  switch (logic.kind) {
-    case 'conditions':
-      return [
-        ...logic.versions.map(({ conditionId, when, content }) => ({
-          key: conditionVersionKey(conditionId),
-          meta: { conditionId, when },
-          content,
-        })),
-        { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
-      ];
-    case 'answers':
-      return [
-        { key: MISSING_VERSION, meta: null, content: logic.missing },
-        ...logic.versions.map(({ caseKey, content }) => ({
-          key: caseKey,
-          meta: null,
-          content,
-        })),
-        { key: OTHERWISE_VERSION, meta: null, content: logic.other },
-      ];
-    case 'number':
-      return [
-        { key: MISSING_VERSION, meta: null, content: logic.missing },
-        ...logic.counted.versions.map(({ category, content }) => ({
-          key: category,
-          meta: null,
-          content,
-        })),
-        { key: 'other', meta: null, content: logic.counted.other },
-      ];
-    case 'participant':
-    default:
-      return [
-        { key: PARTICIPANT_VERSION, meta: null, content: logic.participant },
-        { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
-      ];
+  if (logic.kind === 'conditions') {
+    return [
+      ...logic.versions.map(({ conditionId, when, content }) => ({
+        key: conditionVersionKey(conditionId),
+        meta: { conditionId, when },
+        content,
+      })),
+      { key: OTHERWISE_VERSION, meta: null, content: logic.otherwise },
+    ];
   }
+  if (logic.kind === 'answers') {
+    return [
+      { key: MISSING_VERSION, meta: null, content: logic.missing },
+      ...logic.versions.map(({ caseKey, content }) => ({
+        key: caseKey,
+        meta: null,
+        content,
+      })),
+      { key: OTHERWISE_VERSION, meta: null, content: logic.other },
+    ];
+  }
+  return [
+    { key: MISSING_VERSION, meta: null, content: logic.missing },
+    ...logic.counted.versions.map(({ category, content }) => ({
+      key: category,
+      meta: null,
+      content,
+    })),
+    { key: 'other', meta: null, content: logic.counted.other },
+  ];
 };
 
 type BranchContent = Readonly<{
@@ -357,12 +343,12 @@ const logicOfBranches = (
         other: contentOf(OTHERWISE_VERSION),
       };
     case 'number':
+    default:
       return {
         kind: 'number',
         value: meta.value,
         missing: contentOf(MISSING_VERSION),
         counted: {
-          by: 'category',
           versions: branches.flatMap(({ key, content }) =>
             isPluralCategory(key) && key !== 'other'
               ? [{ category: key, content }]
@@ -370,13 +356,6 @@ const logicOfBranches = (
           ),
           other: contentOf('other'),
         },
-      };
-    case 'participant':
-    default:
-      return {
-        kind: 'participant',
-        participant: contentOf(PARTICIPANT_VERSION),
-        otherwise: contentOf(OTHERWISE_VERSION),
       };
   }
 };

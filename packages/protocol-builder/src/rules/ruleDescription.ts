@@ -28,6 +28,7 @@ import {
   isEdgeCountComparison,
   isEdgeCountRuleDraft,
   isRuleDraft,
+  type RuleDraft,
   ruleDraftOptions,
 } from './rule.ts';
 import {
@@ -668,6 +669,25 @@ export const edgeCountMessages = defineMessages({
   },
 });
 
+/**
+ * A rule that asks whether a node is the participant, as one sentence, by
+ * the answer that it matches.
+ */
+export const participantRuleMessages = defineMessages({
+  is: {
+    id: 'protocolBuilder.ruleDescription.participantIs',
+    defaultMessage: 'The node is the participant',
+    description:
+      'Describes a rule that a node meets when it is the participant (the person being interviewed), such as on the person form of a Family Pedigree stage, where the participant is one of the people in the family. Also a choice in the rule editor.',
+  },
+  isNot: {
+    id: 'protocolBuilder.ruleDescription.participantIsNot',
+    defaultMessage: 'The node is not the participant',
+    description:
+      'Describes a rule that a node meets when it is anyone other than the participant (the person being interviewed). Also a choice in the rule editor.',
+  },
+});
+
 /** What each way of comparing a count of edges is called, for a list of them. */
 export const edgeCountComparisonText = (
   comparison: EdgeCountComparison,
@@ -737,6 +757,67 @@ const operandItems = (
 };
 
 /**
+ * A rule that asks whether a node is the participant, read back. It is a
+ * rule about a node, so it is refused where node rules are not offered;
+ * where the node may be the participant is for its condition to say.
+ */
+const describeParticipantRule = (
+  rule: RuleDraft,
+  {
+    targets,
+    duplicateIds,
+    intl,
+  }: Readonly<{
+    targets: DescribeRuleInput['targets'];
+    duplicateIds: DescribeRuleInput['duplicateIds'];
+    intl: IntlShape;
+  }>,
+): RuleDescription => {
+  const problems: RuleProblem[] = [];
+  if (targets !== undefined && !targets.includes('node')) {
+    problems.push({
+      code: 'targetNotOffered',
+      message: intl.formatMessage(TARGET_NOT_OFFERED_MESSAGES.node),
+    });
+  }
+  if (!isCompleteRule(rule)) {
+    problems.push({
+      code: 'incomplete',
+      message: intl.formatMessage(problemMessages.incomplete),
+    });
+  }
+  if (typeof rule.id !== 'string') {
+    problems.push({
+      code: 'missingId',
+      message: intl.formatMessage(problemMessages.missingId),
+    });
+  } else if (duplicateIds?.has(rule.id) === true) {
+    problems.push({
+      code: 'duplicateId',
+      message: intl.formatMessage(problemMessages.duplicateId),
+    });
+  }
+  const { is } = ruleDraftOptions(rule);
+  const text =
+    typeof is === 'boolean'
+      ? intl.formatMessage(
+          is ? participantRuleMessages.is : participantRuleMessages.isNot,
+        )
+      : '';
+  return Object.freeze({
+    target: 'node' as const,
+    entity: undefined,
+    attribute: undefined,
+    operator: Object.freeze({ id: undefined, text }),
+    operand: undefined,
+    attributePresence: false,
+    columns: false,
+    text,
+    problems: Object.freeze(problems),
+  });
+};
+
+/**
  * Reads a stored rule back as a sentence.
  *
  * Everything it needs is in the arguments: the rule as stored and the codebook
@@ -775,6 +856,10 @@ export function describeRule({
         },
       ]),
     });
+  }
+
+  if (rule.type === 'participant') {
+    return describeParticipantRule(rule, { targets, duplicateIds, intl });
   }
 
   const options = ruleDraftOptions(rule);

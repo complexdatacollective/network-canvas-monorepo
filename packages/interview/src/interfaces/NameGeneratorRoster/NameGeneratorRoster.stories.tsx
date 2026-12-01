@@ -194,42 +194,31 @@ export const MultiplePrompts: Story = {
 };
 
 /**
- * Builds a roster whose nodes are keyed by variable UUIDs that are NOT present
- * in the running codebook, mimicking data exported from a preview interview.
- * The "name" heuristic therefore finds nothing, exercising the fallback path.
+ * Builds a roster whose data file has more columns than the stage maps. The
+ * stage maps only the "Full name" column, to the node type's `name`
+ * attribute, so the other columns are not stored on the nodes.
  */
-function buildUuidMismatchInterview() {
+function buildColumnMappingInterview() {
   const si = new SyntheticInterview();
 
-  // addNodeType seeds a "name" text variable, so the codebook HAS a name
-  // attribute — but the roster nodes below are keyed under unrelated UUIDs, so
-  // the heuristic cannot match against it.
   const nodeType = si.addNodeType({ name: 'Person' });
+  const nameVar = nodeType.addVariable({ name: 'name', type: 'text' });
 
   si.addStage('NameGeneratorRoster', {
     label: 'Select People',
     subject: { entity: 'node', type: nodeType.id },
     dataSource: 'externalData',
+    columnMapping: [{ column: 'Full name', variable: nameVar.id }],
   }).addPrompt({
     text: 'Please select the people you know from this list.',
   });
 
   const rosterNodes = [
-    {
-      attributes: {
-        'mismatched-uuid-name': 'Alice Smith',
-        'mismatched-uuid-age': 30,
-      },
-    },
-    {
-      attributes: {
-        'mismatched-uuid-name': 'Bob Jones',
-        'mismatched-uuid-age': 42,
-      },
-    },
-    // A value-less node: no usable attribute values, so it must fall through to
-    // the "Person N" placeholder rather than showing its _uid hash.
-    { attributes: {} },
+    { attributes: { 'Full name': 'Alice Smith', 'nickname': 'Al' } },
+    { attributes: { 'Full name': 'Bob Jones', 'nickname': 'Bobby' } },
+    // A row whose mapped column is empty: the default Label shows the card's
+    // place in the roster list.
+    { attributes: { nickname: 'Cee' } },
   ];
 
   const url = `data:application/json;base64,${btoa(
@@ -248,8 +237,8 @@ function buildUuidMismatchInterview() {
   return si;
 }
 
-const UuidMismatchStoryWrapper = () => {
-  const interview = useMemo(() => buildUuidMismatchInterview(), []);
+const ColumnMappingStoryWrapper = () => {
+  const interview = useMemo(() => buildColumnMappingInterview(), []);
   const rawPayload = useMemo(
     () =>
       SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 0 })),
@@ -261,20 +250,6 @@ const UuidMismatchStoryWrapper = () => {
       <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
-};
-
-/**
- * Reproduces the preview-export roster bug. The asset is served inline via a
- * `data:` URL whose nodes are keyed by variable UUIDs absent from the codebook,
- * so the type's default Label finds no name among them.
- *
- * Before the fix, the cards fell back to the content-hash `_uid` and showed an
- * opaque random ID. After the fix, each card shows the first available value
- * ("Alice Smith", "Bob Jones"), and the value-less node shows the
- * "Person 3" placeholder.
- */
-export const PreviewExportUuidMismatch: Story = {
-  render: () => <UuidMismatchStoryWrapper />,
 };
 
 /**
@@ -311,13 +286,34 @@ const readSourceLabels = (sourceListbox: HTMLElement): string[] =>
   );
 
 /**
+ * Each card is labelled by the node type's default Label, which reads the
+ * attribute that the "Full name" column is mapped to. The unmapped
+ * "nickname" column is not stored, so no card shows it, and the row with no
+ * name is labelled by its place in the list.
+ */
+export const ColumnMapping: Story = {
+  render: () => <ColumnMappingStoryWrapper />,
+  play: async ({ canvasElement }) => {
+    const sourceListbox = await waitForSourceListbox(canvasElement);
+
+    await waitFor(async () => {
+      await expect(readSourceLabels(sourceListbox)).toEqual([
+        'Alice Smith',
+        'Bob Jones',
+        'Node 3',
+      ]);
+    });
+    await expect(sourceListbox.textContent).not.toContain('Bobby');
+  },
+};
+
+/**
  * Interaction test: the stage's `sortOrder` (Name asc) seeds the initial
  * sort, so the roster loads alphabetically with the "Sort by Name" button
  * already active; clicking it toggles to descending and back. Regression
- * guard for the UUID-keyed attribute path in sort rules — if
- * `useExternalData`'s UUID replacer or the type's default Label ever
- * silently breaks again, the items will not be in alphabetical
- * order and this test will fail.
+ * guard for the attribute path in sort rules — if the column mapping or the
+ * type's default Label ever silently breaks, the items will not be in
+ * alphabetical order and this test will fail.
  */
 export const SortInteraction: Story = {
   render: (args) => <NameGeneratorRosterStoryWrapper {...args} />,
@@ -389,9 +385,9 @@ export const SortInteraction: Story = {
 
 /**
  * Interaction test: typing into the filter input narrows the roster.
- * Regression guard for the filter-keys-by-UUID path. If the UUID
- * conversion ever breaks, the search worker will index against missing
- * properties and the result count will not change when typing. We
+ * Regression guard for the filter keys, which are the attribute ids that the
+ * column mapping stores. If they ever break, the search worker will index
+ * against missing properties and the result count will not change when typing. We
  * cannot count visible options because the source list is virtualized,
  * so we read the "N results" badge that CollectionFilterInput renders
  * once a filter query becomes active.

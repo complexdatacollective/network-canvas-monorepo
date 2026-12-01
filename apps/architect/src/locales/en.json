@@ -1815,14 +1815,6 @@
     "defaultMessage": "* Unless the participant’s browser also lists another language that has a translation.",
     "description": "Note under the translation table, explaining the asterisk on the tag that says which language participants see where a translation is missing. Begins with the same asterisk."
   },
-  "architect.localization.translationTable.versionNeedsWording": {
-    "defaultMessage": "Participants who read {language} see this dynamic attribute, so this version needs wording in {language}.",
-    "description": "Shown in an empty cell of the translation table that contains the wording of one version of a dynamic attribute (words that change with the answers given in the interview), when a translation in the cell’s language shows the dynamic attribute and neither the cell’s language nor the language it falls back to has wording for this version. language is the cell’s language."
-  },
-  "architect.localization.translationTable.versionWithoutWording": {
-    "defaultMessage": "A dynamic attribute in this translation has no wording in {language} for some of its versions. Select the dynamic attribute to write the missing wording.",
-    "description": "Shown in a cell of the translation table when its translation shows a dynamic attribute (words that change with the answers given in the interview) that was created in the table and has no wording in the cell’s language for some of its versions, nor in the language that the cell’s language falls back to. language is the cell’s language."
-  },
   "architect.localization.translationTableDialog.title": {
     "defaultMessage": "Translation table",
     "description": "Title of the dialog, opened from the Languages page, that shows every participant-facing localized string of a protocol beside its translation into each language."

@@ -8,7 +8,10 @@ import {
   asEntityAttributeReference,
   type TitlelessForm,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -102,12 +105,12 @@ const personVariables = {
   },
 };
 
-const personType = {
+const personType = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' },
   variables: personVariables,
-};
+});
 
 const codebook = {
   node: { [PERSON_TYPE]: personType },

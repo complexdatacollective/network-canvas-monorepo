@@ -4,9 +4,19 @@ import {
   collectDataFileColumns,
   DataFileColumnsError,
   dataFileKindOf,
+  inferColumnType,
   matchColumnsToVariables,
   readDataFileColumns,
 } from '../dataFileColumns.ts';
+
+/** The headings of a data file's columns, without their types. */
+const readHeadings = async (
+  file: Parameters<typeof readDataFileColumns>[0],
+): Promise<string[]> =>
+  (await readDataFileColumns(file)).map(({ heading }) => heading);
+
+const TEXT = { type: 'text' };
+const NUMBER = { type: 'number' };
 
 const cafe = `caf${String.fromCharCode(0xe9)}`;
 const cafeDecomposed = `cafe${String.fromCharCode(0x301)}`;
@@ -28,7 +38,7 @@ describe('dataFileKindOf', () => {
 describe('readDataFileColumns', () => {
   it('gives the headings of a CSV file in file order, naming a blank heading by its position', async () => {
     await expect(
-      readDataFileColumns({
+      readHeadings({
         content: 'surname,,age,name\nSmith,x,30,Ann\n',
         kind: 'csv',
       }),
@@ -37,13 +47,13 @@ describe('readDataFileColumns', () => {
 
   it('gives a repeated CSV heading once, where it first appears', async () => {
     await expect(
-      readDataFileColumns({ content: 'name,age,name\nA,1,B\n', kind: 'csv' }),
+      readHeadings({ content: 'name,age,name\nA,1,B\n', kind: 'csv' }),
     ).resolves.toEqual(['name', 'age']);
   });
 
   it('leaves out a JSON attribute with a blank name', async () => {
     await expect(
-      readDataFileColumns({
+      readHeadings({
         content: '{"nodes":[{"attributes":{"":"x","name":"Ann"}}]}',
         kind: 'json',
       }),
@@ -52,7 +62,7 @@ describe('readDataFileColumns', () => {
 
   it('gives the headings of a CSV file that has no rows', async () => {
     await expect(
-      readDataFileColumns({ content: 'name,age\n', kind: 'csv' }),
+      readHeadings({ content: 'name,age\n', kind: 'csv' }),
     ).resolves.toEqual(['name', 'age']);
   });
 
@@ -67,13 +77,13 @@ describe('readDataFileColumns', () => {
     };
 
     await expect(
-      readDataFileColumns({ content: JSON.stringify(network), kind: 'json' }),
+      readHeadings({ content: JSON.stringify(network), kind: 'json' }),
     ).resolves.toEqual(['name', 'age', 'nickname']);
   });
 
   it('keeps a JSON attribute called __proto__ as a column', async () => {
     await expect(
-      readDataFileColumns({
+      readHeadings({
         content: '{"nodes":[{"attributes":{"__proto__":"x"}}]}',
         kind: 'json',
       }),
@@ -82,7 +92,7 @@ describe('readDataFileColumns', () => {
 
   it('gives no columns for a JSON network without nodes', async () => {
     await expect(
-      readDataFileColumns({ content: '{"edges":[]}', kind: 'json' }),
+      readHeadings({ content: '{"edges":[]}', kind: 'json' }),
     ).resolves.toEqual([]);
   });
 
@@ -96,6 +106,55 @@ describe('readDataFileColumns', () => {
     const read = readDataFileColumns({ content, kind: 'json' });
     await expect(read).rejects.toBeInstanceOf(DataFileColumnsError);
     await expect(read).rejects.toMatchObject({ kind: 'json' });
+  });
+
+  it('gives each CSV column the type inferred from its values', async () => {
+    await expect(
+      readDataFileColumns({
+        content: [
+          'name,age,born,started,empty',
+          'Ann,30,1990-04-02,2020-01,',
+          'Bo,,1985-12-31,2021-11,',
+          ',4.5,,,',
+        ].join('\n'),
+        kind: 'csv',
+      }),
+    ).resolves.toEqual([
+      { heading: 'name', inferredType: TEXT },
+      { heading: 'age', inferredType: NUMBER },
+      {
+        heading: 'born',
+        inferredType: { type: 'datetime', resolution: 'full' },
+      },
+      {
+        heading: 'started',
+        inferredType: { type: 'datetime', resolution: 'month' },
+      },
+      { heading: 'empty', inferredType: TEXT },
+    ]);
+  });
+
+  it('gives each JSON column the type inferred from the values that the nodes have for it', async () => {
+    const network = {
+      nodes: [
+        { attributes: { name: 'Ann', age: 30, code: '42' } },
+        { attributes: { age: 31.5, code: '7', born: '1990-04-02' } },
+        { attributes: { name: 'Bo', born: '1991-05-03' } },
+      ],
+    };
+
+    await expect(
+      readDataFileColumns({ content: JSON.stringify(network), kind: 'json' }),
+    ).resolves.toEqual([
+      { heading: 'name', inferredType: TEXT },
+      { heading: 'age', inferredType: NUMBER },
+      // A JSON string is text even when it is spelled as a number.
+      { heading: 'code', inferredType: TEXT },
+      {
+        heading: 'born',
+        inferredType: { type: 'datetime', resolution: 'full' },
+      },
+    ]);
   });
 
   it('rejects a CSV file that cannot be read', async () => {
@@ -147,8 +206,11 @@ describe('collectDataFileColumns', () => {
     // The missing file and the unreadable one give no columns, and a file
     // that no stage creates nodes from is not read.
     expect(columns).toEqual({
-      roster: ['name', 'age'],
-      panelFile: ['service'],
+      roster: [
+        { heading: 'name', inferredType: TEXT },
+        { heading: 'age', inferredType: NUMBER },
+      ],
+      panelFile: [{ heading: 'service', inferredType: TEXT }],
     });
   });
 
@@ -173,7 +235,9 @@ describe('collectDataFileColumns', () => {
       ],
     );
 
-    expect(columns).toEqual({ b: ['fromB'] });
+    expect(columns).toEqual({
+      b: [{ heading: 'fromB', inferredType: NUMBER }],
+    });
   });
 
   it('reads a document with no manifest by the asset name', async () => {
@@ -182,7 +246,67 @@ describe('collectDataFileColumns', () => {
       [{ id: 'roster', name: 'people.csv', data: 'name\nAnn\n' }],
     );
 
-    expect(columns).toEqual({ roster: ['name'] });
+    expect(columns).toEqual({
+      roster: [{ heading: 'name', inferredType: TEXT }],
+    });
+  });
+});
+
+describe('inferColumnType', () => {
+  it.each([
+    ['whole numbers', ['1', '42', '-7']],
+    ['decimals and exponents', ['-3.5', '.5', '2.', '1e3', '+4E-2']],
+    ['numbers with surrounding spaces', [' 12 ', '3']],
+  ])('gives number for CSV text that is all %s', (_, values) => {
+    expect(inferColumnType(values, 'csv')).toEqual(NUMBER);
+  });
+
+  it.each([
+    ['letters after digits', ['12abc']],
+    ['hexadecimal', ['0x10']],
+    ['Infinity', ['Infinity']],
+    ['a number too large to be finite', ['1e999']],
+    ['a mixture of numbers and words', ['12', 'twelve']],
+  ])('gives text for CSV text with %s', (_, values) => {
+    expect(inferColumnType(values, 'csv')).toEqual(TEXT);
+  });
+
+  it('gives number for JSON numbers, and text for JSON strings spelled as numbers', () => {
+    expect(inferColumnType([1, 2.5, -3], 'json')).toEqual(NUMBER);
+    expect(inferColumnType(['42'], 'json')).toEqual(TEXT);
+    expect(inferColumnType([1, '2'], 'json')).toEqual(TEXT);
+  });
+
+  it('ignores empty values', () => {
+    expect(inferColumnType(['', '3', '  ', '4'], 'csv')).toEqual(NUMBER);
+    expect(inferColumnType([null, 3, undefined], 'json')).toEqual(NUMBER);
+  });
+
+  it('gives text for a column with only empty values, or none', () => {
+    expect(inferColumnType(['', ' '], 'csv')).toEqual(TEXT);
+    expect(inferColumnType([], 'csv')).toEqual(TEXT);
+  });
+
+  it('gives datetime at the resolution of the values for whole dates or months', () => {
+    expect(inferColumnType(['2020-01-31', '', '1999-12-01'], 'csv')).toEqual({
+      type: 'datetime',
+      resolution: 'full',
+    });
+    expect(inferColumnType(['2020-01', '1999-12'], 'json')).toEqual({
+      type: 'datetime',
+      resolution: 'month',
+    });
+  });
+
+  it('gives text for dates at different resolutions, impossible dates, or dates mixed with other values', () => {
+    expect(inferColumnType(['2020-01-31', '2020-02'], 'csv')).toEqual(TEXT);
+    expect(inferColumnType(['2020-02-31'], 'csv')).toEqual(TEXT);
+    expect(inferColumnType(['2020-13'], 'csv')).toEqual(TEXT);
+    expect(inferColumnType(['2020-01-31', 'soon'], 'csv')).toEqual(TEXT);
+  });
+
+  it('gives number for a column of years, because a year is a number', () => {
+    expect(inferColumnType(['1990', '2001'], 'csv')).toEqual(NUMBER);
   });
 });
 

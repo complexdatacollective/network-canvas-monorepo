@@ -74,16 +74,14 @@ const renamedFunctionName = (
  * new random id. Stage references inside the fragment that named a replaced
  * stage name its replacement.
  *
- * The conditions, functions and dynamic attributes of each stage (and
- * LEGACY(W3-E) node type label) in the fragment are treated alike, by their
- * keys, and so are the options of its categorical and ordinal variables, by
- * their ids. Text in the fragment that names a replaced condition
- * (`condition_<id>`), function (`function_<id>`) or dynamic attribute
- * (`dynamic_<id>`), or gives a version for a replaced option of an
- * attribute, names its replacement; so does a dynamic attribute that names
- * a replaced condition or option, a rule that compares a replaced function,
- * a function that reads a replaced function's result, and a form's text
- * that places a replaced field. `fragment` is not changed.
+ * The conditions and functions of each stage in the fragment are treated
+ * alike, by their keys, and so are the options of its categorical and
+ * ordinal variables, by their ids. Text in the fragment that names a
+ * replaced condition (`condition_<id>`) or function (`function_<id>`), or
+ * gives a version for a replaced option of an attribute, names its
+ * replacement; so does a rule that compares a replaced function, a function
+ * that reads a replaced function's result, and a form's text that places a
+ * replaced field. `fragment` is not changed.
  *
  * The conditions and functions of a codebook entity type are unique only
  * within it, and are named only by its own text: they keep their keys, and
@@ -150,19 +148,13 @@ export const freshenProtocolFragmentIds = <T>(
     rewriteFieldBlockReferences(copy, formPath, renames);
   }
 
-  // The texts that may name conditions and options, and the objects that
-  // declare conditions: each stage, and each node type's label.
+  // The texts that may name conditions and options. Each stage declares the
+  // conditions that its text names.
   const texts = collectLocalizedStringsFromSchema(schema, copy).filter(
     (hit) => hit.dynamicValues !== undefined,
   );
-  const owners = [
-    ...stagePaths,
-    ...texts.flatMap((hit) =>
-      hit.dynamicValues === 'nodeLabel' ? [hit.path.slice(0, -1)] : [],
-    ),
-  ];
-  // A condition's key is unique only among the conditions of its stage or
-  // node type label, not across the protocol: two stages may each declare a
+  // A condition's key is unique only among the conditions of its stage, not
+  // across the protocol: two stages may each declare a
   // condition with one key, and text names only the conditions declared
   // beside it. So each owner's renames are kept apart, and each text is
   // rewritten by the renames of the owner that declares its conditions. A
@@ -170,10 +162,9 @@ export const freshenProtocolFragmentIds = <T>(
   // destination or by an earlier object or condition in the fragment, so
   // that `idMap` names each replaced key once.
   const conditionRenames = new Map<string, Map<string, string>>();
-  // Functions and dynamic attributes are keyed like conditions, and kept
-  // apart by owner for the same reason.
+  // Functions are keyed like conditions, and kept apart by owner for the
+  // same reason.
   const functionRenames = new Map<string, Map<string, string>>();
-  const dynamicAttributeRenames = new Map<string, Map<string, string>>();
   const renameOwnKeys = (record: Record<string, unknown>) => {
     const renames = new Map<string, string>();
     for (const key of Object.keys(record)) {
@@ -189,7 +180,7 @@ export const freshenProtocolFragmentIds = <T>(
     renameKeys(record, renames);
     return renames;
   };
-  for (const owner of owners) {
+  for (const owner of stagePaths) {
     const conditions = valueAt(copy, [...owner, 'conditions']);
     if (isRecord(conditions)) {
       conditionRenames.set(JSON.stringify(owner), renameOwnKeys(conditions));
@@ -198,18 +189,11 @@ export const freshenProtocolFragmentIds = <T>(
     if (isRecord(functions)) {
       functionRenames.set(JSON.stringify(owner), renameOwnKeys(functions));
     }
-    const dynamicAttributes = valueAt(copy, [...owner, 'dynamicAttributes']);
-    if (isRecord(dynamicAttributes)) {
-      dynamicAttributeRenames.set(
-        JSON.stringify(owner),
-        renameOwnKeys(dynamicAttributes),
-      );
-    }
   }
 
   // A rule names a function of its owner, and a function the result of
   // another.
-  for (const owner of owners) {
+  for (const owner of stagePaths) {
     const renames = functionRenames.get(JSON.stringify(owner));
     if (renames === undefined || renames.size === 0) continue;
     const conditions = valueAt(copy, [...owner, 'conditions']);
@@ -237,42 +221,9 @@ export const freshenProtocolFragmentIds = <T>(
     }
   }
 
-  // A definition names its owner's conditions, and the options of the
-  // attribute whose answers it reads.
-  for (const owner of owners) {
-    const dynamicAttributes = valueAt(copy, [...owner, 'dynamicAttributes']);
-    if (!isRecord(dynamicAttributes)) continue;
-    const renames = conditionRenames.get(JSON.stringify(owner));
-    for (const definition of Object.values(dynamicAttributes)) {
-      if (!isRecord(definition)) continue;
-      if (Array.isArray(definition.cases)) {
-        for (const entry of definition.cases) {
-          if (!isRecord(entry) || typeof entry.condition !== 'string') continue;
-          entry.condition = renames?.get(entry.condition) ?? entry.condition;
-        }
-      }
-      const parsed =
-        typeof definition.value === 'string'
-          ? parseDynamicValueName(definition.value)
-          : undefined;
-      if (parsed?.kind !== 'attribute' || !Array.isArray(definition.answers)) {
-        continue;
-      }
-      for (const entry of definition.answers) {
-        if (!isRecord(entry) || typeof entry.answer !== 'string') continue;
-        const optionId = optionIdFromCaseKey(entry.answer);
-        const renamed =
-          optionId === undefined
-            ? undefined
-            : optionRenames.get(optionKey(parsed.variableId, optionId));
-        if (renamed !== undefined) entry.answer = optionCaseKey(renamed);
-      }
-    }
-  }
-
   for (const hit of texts) {
     // The innermost owner holding the text declares the conditions it names.
-    const owner = owners
+    const owner = stagePaths
       .filter((path) => startsWith(hit.path, path))
       .reduce<(string | number)[] | undefined>(
         (innermost, path) =>
@@ -285,10 +236,6 @@ export const freshenProtocolFragmentIds = <T>(
       owner === undefined
         ? undefined
         : conditionRenames.get(JSON.stringify(owner));
-    const attributeRenames =
-      owner === undefined
-        ? undefined
-        : dynamicAttributeRenames.get(JSON.stringify(owner));
     const ownFunctionRenames =
       owner === undefined
         ? undefined
@@ -302,17 +249,6 @@ export const freshenProtocolFragmentIds = <T>(
           const parsed = parseDynamicValueName(name);
           if (parsed?.kind === 'function') {
             return renamedFunctionName(name, ownFunctionRenames);
-          }
-          // LEGACY(W3-E): a stage's own dynamic attribute. One of a codebook
-          // entity type (`<role>_dynamic_<id>`) keeps its id.
-          if (
-            parsed?.kind === 'dynamicAttribute' &&
-            parsed.role === undefined
-          ) {
-            const renamed = attributeRenames?.get(parsed.id);
-            return renamed === undefined
-              ? undefined
-              : dynamicValueNameFor({ ...parsed, id: renamed });
           }
           if (parsed?.kind !== 'condition') return undefined;
           const renamed = renames?.get(parsed.conditionId);

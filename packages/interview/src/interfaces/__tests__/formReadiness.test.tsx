@@ -5,7 +5,10 @@ import { Provider } from 'react-redux';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -76,11 +79,11 @@ const fields = [
 ];
 const form = formOf(fields);
 
-const nodeType = {
+const nodeType = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' },
-};
+});
 
 const codebook = {
   node: { [PERSON_TYPE]: { ...nodeType, variables } },

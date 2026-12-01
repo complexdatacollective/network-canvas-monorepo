@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
 import type { Codebook, StageType } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId, type SectionRef } from '@codaco/studio-sync/taxonomy';
 
@@ -125,13 +126,14 @@ const fieldsOf = (document: SectionDoc): Record<string, unknown>[] => {
  */
 export const personDefinition = (
   variables: Record<string, unknown>,
-): SectionDoc => ({
-  name: 'person',
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape: { default: 'circle' },
-  variables,
-});
+): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'person',
+    color: 'node-color-seq-1',
+    icon: 'add-a-person',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 /** The same, for the fixture's `knows` edge type. */
 export const knowsDefinition = (

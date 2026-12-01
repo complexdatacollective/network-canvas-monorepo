@@ -106,11 +106,11 @@ const withWhatAFormAlwaysKnows = (
   sources: LogicSources,
   answers: DynamicValueRole,
 ): LogicSources => {
-  const labels: Partial<Record<DynamicValueRole, string>> = {
-    ...sources.labels,
+  const labelOverrides: Partial<Record<DynamicValueRole, string>> = {
+    ...sources.labelOverrides,
   };
   for (const role of LABELLED_ROLES[answers] ?? []) {
-    labels[role] ??= LABEL_AS_PRESENT;
+    labelOverrides[role] ??= LABEL_AS_PRESENT;
   }
   return {
     ...sources,
@@ -118,7 +118,7 @@ const withWhatAFormAlwaysKnows = (
       ...sources.intrinsics,
       now: sources.intrinsics?.now ?? DATE_AS_PRESENT,
     },
-    labels,
+    labelOverrides,
   };
 };
 

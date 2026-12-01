@@ -154,6 +154,7 @@ describe('Schema 9 rules on encrypted attributes', () => {
                 id: testId('panel-1'),
                 title: localized('People from before'),
                 dataSource: 'previous-people',
+                columnMapping: [],
                 filter: filterOn('panel', 'name'),
               },
             ],

@@ -10,10 +10,12 @@ import {
   deterministicProtocolObjectId,
   findValidationContradictions,
   type Codebook,
+  type NodeDefinition,
   type Variable,
   VARIABLE_REFERENCE_VALIDATIONS,
   type Variables,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   DATE_PICKER_DEFAULT_MIN,
   DATE_PICKER_LATEST_DATE,
@@ -226,12 +228,12 @@ function runtimeDomain(variable: Variable): FieldValue[] {
 function codebookFor(variables: Variables): Codebook {
   return {
     node: {
-      person: {
+      person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables,
-      },
+      }),
     },
   };
 }

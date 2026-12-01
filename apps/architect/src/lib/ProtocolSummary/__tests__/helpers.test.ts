@@ -8,6 +8,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { getCodebookIndex } from '../helpers';
 
@@ -71,11 +72,11 @@ describe('getCodebookIndex "Used In" stages', () => {
       name: 'p',
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: nodeTypeFixture({
             name: 'Person',
             color: 'node-color-seq-1',
             variables: { [AGE]: { name: 'age', type: 'number' } },
-          },
+          }),
         },
       },
       stages: [

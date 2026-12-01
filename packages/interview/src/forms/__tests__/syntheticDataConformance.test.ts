@@ -13,8 +13,12 @@ import {
   type Variable,
   type VariableOptions,
   type Variables,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -959,18 +963,18 @@ const friendVariables: Variables = keyedVariables({
 const codebook: Codebook = {
   ego: { variables: egoVariables },
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: personVariables,
-    },
-    [TOKEN]: {
+    }),
+    [TOKEN]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Token',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
       variables: tokenVariables,
-    },
+    }),
   },
   edge: {
     [FRIEND]: {
@@ -1204,12 +1208,12 @@ const hazardVariables: Variables = keyedVariables({
 
 const hazardCodebook: Codebook = {
   node: {
-    [BINNED]: {
+    [BINNED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Binned',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: hazardVariables,
-    },
+    }),
   },
 };
 
@@ -1754,12 +1758,12 @@ const rosterDateVariables: Variables = keyedVariables({
 
 const rosterDateCodebook: Codebook = {
   node: {
-    [ROSTER_PERSON]: {
+    [ROSTER_PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: rosterDateVariables,
-    },
+    }),
   },
 };
 
@@ -1768,7 +1772,6 @@ const rosterDateStages = [
     id: 'stage-roster-dates',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1840,12 +1843,12 @@ const rosterPinVariables: Variables = keyedVariables({
 
 const rosterPinCodebook: Codebook = {
   node: {
-    [ROSTER_PINNED]: {
+    [ROSTER_PINNED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: rosterPinVariables,
-    },
+    }),
   },
 };
 
@@ -1854,7 +1857,6 @@ const rosterPinStages = [
     id: 'stage-roster-pins',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1990,12 +1992,12 @@ const narrowVariables: Variables = keyedVariables({
 
 const narrowCodebook: Codebook = {
   node: {
-    [NARROW]: {
+    [NARROW]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Narrow',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: narrowVariables,
-    },
+    }),
   },
 };
 

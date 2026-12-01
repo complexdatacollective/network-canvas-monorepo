@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { familyPedigreeWordingIn } from '../../../__tests__/suppliedWording.ts';
 import { testId } from '../../../__tests__/testIds.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { localized, localizedOptions } from '../../../utils/test-utils.ts';
 import { getEntityAttributeReferenceDescriptor } from '../entity-attribute-reference.ts';
@@ -73,7 +73,7 @@ const protocolWith = (stages: Stage[]) => ({
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      family_member: {
+      family_member: withDefaultNodeLabel({
         name: 'Family member',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -100,7 +100,7 @@ const protocolWith = (stages: Stage[]) => ({
             component: 'Toggle',
           },
         },
-      },
+      }),
     },
     edge: {
       family_edge: {

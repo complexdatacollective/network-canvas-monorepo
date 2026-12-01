@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 
@@ -37,7 +38,7 @@ const state = {
           },
         },
         node: {
-          person: {
+          person: withDefaultNodeLabel({
             name: 'Person',
             color: 'node-color-seq-1' as const,
             shape: { default: 'circle' as const },
@@ -47,7 +48,7 @@ const state = {
                 type: 'text' as const,
               },
             },
-          },
+          }),
         },
         edge: {
           friend: {
@@ -284,7 +285,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
           name: 'test',
           codebook: {
             node: {
-              person: {
+              person: withDefaultNodeLabel({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
@@ -299,7 +300,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                     type: 'number',
                   },
                 },
-              },
+              }),
             },
           },
           stages: [],
@@ -327,7 +328,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
           name: 'test',
           codebook: {
             node: {
-              'person.v2': {
+              'person.v2': withDefaultNodeLabel({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: {
@@ -345,7 +346,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                     options: [{ label: { en: 'A' }, value: 'a' }],
                   },
                 },
-              },
+              }),
             },
           },
           stages: [],

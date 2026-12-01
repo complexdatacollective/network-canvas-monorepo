@@ -76,14 +76,13 @@ import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
-import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
 import { buildRosterSortConfig } from './buildRosterSortConfig';
 import DataCard from './DataCard';
 import DropOverlay from './DropOverlay';
-import { convertNamesToUUIDs, type NameGeneratorRosterProps } from './helpers';
+import type { NameGeneratorRosterProps } from './helpers';
 import useItems, { type UseItemElement } from './useItems';
 
 const ErrorMessage = () => (
@@ -192,13 +191,16 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const searchOptions = useStageSelector(getSearchOptions);
   const nodeVariables = useStageSelector(getNodeVariables);
 
-  const filterKeys = useMemo(() => {
-    if (!searchOptions) return undefined;
-    return convertNamesToUUIDs(
-      nodeVariables,
-      searchOptions.matchProperties,
-    ).map((uuid) => ['data', entityAttributesProperty, uuid]);
-  }, [searchOptions, nodeVariables]);
+  // The search settings name attributes that the column mapping stores.
+  const filterKeys = useMemo(
+    () =>
+      searchOptions?.matchProperties.map((variableId) => [
+        'data',
+        entityAttributesProperty,
+        variableId,
+      ]),
+    [searchOptions],
+  );
 
   const filterFuseOptions = useMemo(() => {
     if (!searchOptions) return undefined;
@@ -244,35 +246,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       return true;
     }
 
-    const itemAttributesWithCodebookMatches = items.reduce(
-      (codebookMatches, item) => {
-        const attributesWithCodebookMatches = Object.keys(
-          item.data[entityAttributesProperty],
-        ).reduce((acc, attribute) => {
-          const codebookKey = getParentKeyByNameValue(
-            codebookForNodeType,
-            attribute,
-          );
-
-          if (codebookKey) {
-            return [...acc, codebookKey];
-          }
-
-          return acc;
-        }, [] as string[]);
-
-        return [
-          ...codebookMatches,
-          ...attributesWithCodebookMatches.filter(
-            (codebookMatch) => !codebookMatches.includes(codebookMatch),
-          ),
-        ];
-      },
-      [] as string[],
-    );
-
-    return itemAttributesWithCodebookMatches.some(
-      (itemAttribute) => codebookForNodeType[itemAttribute]?.encrypted,
+    // A roster node carries only attributes that the column mapping stores.
+    return items.some((item) =>
+      Object.keys(item.data[entityAttributesProperty]).some(
+        (variableId) => codebookForNodeType[variableId]?.encrypted,
+      ),
     );
   }, [items, codebookForNodeType, newNodeAttributes]);
 
@@ -332,7 +310,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         },
         attributeData,
         useEncryption,
-        allowUnknownAttributes: true,
         currentStep,
       }),
     ).finally(() => {

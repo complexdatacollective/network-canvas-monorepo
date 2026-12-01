@@ -46,19 +46,6 @@ import {
 } from './VariablePill.tsx';
 
 /**
- * A row of the list that does something other than choose an attribute, such
- * as "Create dynamic attribute". Listed after the attributes of its group, or
- * at the end of the list.
- */
-type VariablePickerAction = Readonly<{
-  id: string;
-  label: string;
-  /** Decorative; a plus sign when absent. */
-  icon?: ReactNode;
-  onSelect: () => void;
-}>;
-
-/**
  * A titled group of attributes ("Node attributes", "Ego attributes"…). The
  * headings come from `attributeGroups.ts`, so every list names its groups in
  * the same words.
@@ -67,7 +54,6 @@ export type VariablePickerGroup = Readonly<{
   id: string;
   label: string;
   options: readonly VariablePickerOption[];
-  actions?: readonly VariablePickerAction[];
 }>;
 
 export type VariablePickerListProps = Readonly<{
@@ -84,8 +70,6 @@ export type VariablePickerListProps = Readonly<{
    * Defaults to `inPlace` when there are `groups`, and to `grouped` otherwise.
    */
   'unavailableDisplay'?: 'grouped' | 'inPlace';
-  /** Rows listed after every attribute. */
-  'actions'?: readonly VariablePickerAction[];
   /**
    * How a row draws its attribute, where the name and the type are not enough:
    * a dynamic attribute's row shows its values.
@@ -221,9 +205,6 @@ export const emptyAttributeListMessage = messages.emptyState;
  */
 const CREATE_VALUE = '\u0000create';
 
-/** The value of an action row: NUL, then the action's id. */
-const ACTION_PREFIX = '\u0000action:';
-
 /**
  * Marks the popup, so that the field's blur handling and tests can tell the
  * picker's own popup from any dialog that it is opened inside.
@@ -295,7 +276,6 @@ type Section = Readonly<{
   id: string;
   label?: string;
   rows: readonly VariablePickerOption[];
-  actions: readonly VariablePickerAction[];
 }>;
 
 /**
@@ -317,7 +297,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const {
     options = [],
     groups = [],
-    actions = [],
     optionPill,
     value,
     onSelect,
@@ -379,22 +358,15 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         (option) => option.label,
         intl.locale,
       );
-    const searching = query.trim() !== '';
+    // A group with nothing that matches the search is left out.
     return [
-      { id: '', rows: filtered(options), actions: [] },
+      { id: '', rows: filtered(options) },
       ...groups.map((group) => ({
         id: group.id,
         label: group.label,
         rows: filtered(group.options),
-        actions: group.actions ?? [],
       })),
-    ].filter(
-      (section) =>
-        section.rows.length > 0 ||
-        // A group with nothing that matches the search is left out; one with
-        // nothing at all still offers its actions.
-        (!searching && section.actions.length > 0),
-    );
+    ].filter((section) => section.rows.length > 0);
   }, [groups, intl.locale, options, query]);
 
   const matching = sections.flatMap((section) => section.rows);
@@ -513,16 +485,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       void requestCreate();
       return;
     }
-    if (next.startsWith(ACTION_PREFIX)) {
-      const id = next.slice(ACTION_PREFIX.length);
-      const action = [
-        ...actions,
-        ...groups.flatMap((group) => group.actions ?? []),
-      ].find((candidate) => candidate.id === id);
-      onOpenChange?.(false);
-      action?.onSelect();
-      return;
-    }
     const option = everyOption.find((candidate) => candidate.value === next);
     if (option?.unavailableReason !== undefined) {
       // Base UI does nothing at all for a `disabled` item, so an unavailable
@@ -621,24 +583,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       </Combobox.Item>
     );
   };
-
-  const actionRow = (action: VariablePickerAction) => (
-    <Combobox.Item
-      key={`action:${action.id}`}
-      value={`${ACTION_PREFIX}${action.id}`}
-      aria-disabled={busy || undefined}
-      data-picker-action={action.id}
-      className={cx(ITEM_CLASSES, 'items-center font-semibold')}
-    >
-      <span
-        aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center"
-      >
-        {action.icon ?? <Plus className="size-5" />}
-      </span>
-      <span className="min-w-0 break-words">{action.label}</span>
-    </Combobox.Item>
-  );
 
   const createRow = () => {
     if (!offersCreate) return null;
@@ -753,8 +697,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       if (onCreateOption !== undefined) {
         return intl.formatMessage(messages.firstAttribute, firstAttributeTags);
       }
-      // A list with nothing but actions has nothing to apologise for.
-      if (sections.length > 0 || actions.length > 0) return undefined;
       return emptyMessage ?? intl.formatMessage(messages.emptyState);
     }
     if (matching.length === 0 && !offersCreate) {
@@ -769,7 +711,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       ? section.rows
       : section.rows.filter((option) => option.unavailableReason === undefined);
 
-  const hasRows = offersCreate || sections.length > 0 || actions.length > 0;
+  const hasRows = offersCreate || sections.length > 0;
   // The create hint stands for the create row while there is no name to
   // create: shown once there are attributes to search, which the invitation to
   // create the first one does for an empty list.
@@ -781,7 +723,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   let drawnBefore = offersCreate;
   const sectionElements = sections.map((section) => {
     const rows = shownRows(section);
-    if (rows.length === 0 && section.actions.length === 0) return null;
+    if (rows.length === 0) return null;
     const separated = drawnBefore;
     drawnBefore = true;
     if (section.label === undefined) {
@@ -800,7 +742,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           {section.label}
         </Combobox.GroupLabel>
         {rows.map(attributeRow)}
-        {section.actions.map(actionRow)}
       </Combobox.Group>
     );
   });
@@ -874,17 +815,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   {intl.formatMessage(messages.unavailableHeading)}
                 </Combobox.GroupLabel>
                 {gathered.map(attributeRow)}
-              </Combobox.Group>
-            )}
-            {actions.length > 0 && (
-              <Combobox.Group
-                className={cx(
-                  'flex flex-col',
-                  (drawnBefore || gathered.length > 0) &&
-                    'border-outline mt-2 border-t pt-2',
-                )}
-              >
-                {actions.map(actionRow)}
               </Combobox.Group>
             )}
           </ScrollArea>

@@ -12,12 +12,12 @@ import {
   optionCaseKey,
   printContentDocument,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { emptyProtocol } from './seed.js';
 
 export const EGO_FIRST_NAME_ID = testVariableId('firstName');
-export const EGO_AGE_ID = testVariableId('age');
+const EGO_AGE_ID = testVariableId('age');
 export const EGO_MOOD_ID = testVariableId('mood');
 const NODE_NICKNAME_ID = testVariableId('nickname');
 const PERSON_TYPE_ID = testTypeId('person');
@@ -31,7 +31,7 @@ export const INFO_STAGE_ID = objectId('info');
 const ANSWERS_STAGE_ID = objectId('answers');
 
 /** The mood attribute's options, by the id text chooses each by. */
-export const MOOD_OPTION_IDS = {
+const MOOD_OPTION_IDS = {
   happy: objectId('mood-happy'),
   sad: objectId('mood-sad'),
   calm: objectId('mood-calm'),
@@ -84,10 +84,7 @@ export function pipedTextProtocol(
           },
         },
         node: {
-          [PERSON_TYPE_ID]: {
-            name: 'Person',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
+          [PERSON_TYPE_ID]: nodeTypeFixture({
             variables: {
               [NODE_NICKNAME_ID]: {
                 name: 'nickname',
@@ -95,7 +92,7 @@ export function pipedTextProtocol(
                 component: 'Text',
               },
             },
-          },
+          }),
         },
       },
       stages: [
@@ -208,58 +205,58 @@ export function protocolNamingUnknownValue(): CurrentProtocol {
   };
 }
 
-/** The dynamic attribute that `protocolWithDynamicAttribute` gives the stage. */
-export const MOOD_WORDING_ID = objectId('mood-wording');
+/**
+ * The participant's dynamic attribute "Mood wording", which
+ * `protocolWithDynamicAttribute` gives the codebook.
+ */
+const MOOD_WORDING_ID = objectId('mood-wording');
+
+/** The participant's mood, as text names it. */
+const MOOD_NAME = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: EGO_MOOD_ID,
+});
 
 /**
- * The protocol above in English and Spanish, with a dynamic attribute on the
- * Information stage that words the participant's mood. The English text
- * shows it; the Spanish text says nothing yet.
+ * The protocol above in English and Spanish, with a dynamic attribute of the
+ * participant, "Mood wording", that words the participant's mood, and an
+ * Information stage whose English text shows it. The Spanish text says
+ * nothing yet.
  */
-export function protocolWithDynamicAttribute(): CurrentProtocol {
+function protocolWithDynamicAttribute(): CurrentProtocol {
   const protocol = pipedTextProtocol({
     defaultLocale: 'en',
     locales: ['en', 'es'],
   });
-  const mood = dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: EGO_MOOD_ID,
-  });
   const wording = dynamicValueNameFor({
     kind: 'dynamicAttribute',
     id: MOOD_WORDING_ID,
+    role: 'ego',
   });
+  const { happy, sad, calm } = MOOD_OPTION_IDS;
   return CurrentProtocolSchema.parse({
     ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      ego: {
+        ...protocol.codebook.ego,
+        dynamicAttributes: {
+          [MOOD_WORDING_ID]: {
+            name: 'Mood wording',
+            text: {
+              en: `{${MOOD_NAME}, select, missing {well} ${optionCaseKey(happy)} {happy} ${optionCaseKey(sad)} {sad} ${optionCaseKey(calm)} {calm} other {well}}`,
+            },
+          },
+        },
+      },
+    },
     stages: protocol.stages.map((stage) =>
       stage.id === INFO_STAGE_ID && stage.type === 'Information'
         ? {
             ...stage,
             label: { en: 'Welcome', es: 'Bienvenida' },
             content: { en: `You seem {${wording}} today.`, es: 'Hola.' },
-            dynamicAttributes: {
-              [MOOD_WORDING_ID]: {
-                logic: 'answers',
-                value: mood,
-                missing: { en: 'well' },
-                answers: [
-                  {
-                    answer: optionCaseKey(MOOD_OPTION_IDS.happy),
-                    wording: { en: 'happy' },
-                  },
-                  {
-                    answer: optionCaseKey(MOOD_OPTION_IDS.sad),
-                    wording: { en: 'sad' },
-                  },
-                  {
-                    answer: optionCaseKey(MOOD_OPTION_IDS.calm),
-                    wording: { en: 'calm' },
-                  },
-                ],
-                other: { en: 'well' },
-              },
-            },
           }
         : stage,
     ),
@@ -311,45 +308,21 @@ export const FORM_FIELD_IDS = {
   mood: objectId('f3'),
 } as const;
 
-/** The dynamic attribute that `protocolWithFormLogic` gives the Ego Form. */
-const FORM_MOOD_WORDING_ID = objectId('form-mood-wording');
-
 /**
  * The protocol of `protocolWithSpanishForm`, whose English form text also
- * has a dynamic attribute in its heading and asks the age only of a happy
- * participant, in a logic block on the mood.
+ * has inline logic in its heading ("About you, happy friend" for a happy
+ * participant, "About you, friend" otherwise) and asks the age only of a
+ * happy participant, in a logic block on the mood.
  */
 export function protocolWithFormLogic(): CurrentProtocol {
   const protocol = protocolWithSpanishForm();
-  const mood = dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: EGO_MOOD_ID,
-  });
-  const wording = dynamicValueNameFor({
-    kind: 'dynamicAttribute',
-    id: FORM_MOOD_WORDING_ID,
-  });
+  const happy = optionCaseKey(MOOD_OPTION_IDS.happy);
   return CurrentProtocolSchema.parse({
     ...protocol,
     stages: protocol.stages.map((stage) =>
       stage.id === EGO_FORM_STAGE_ID && stage.type === 'EgoForm'
         ? {
             ...stage,
-            dynamicAttributes: {
-              [FORM_MOOD_WORDING_ID]: {
-                logic: 'answers',
-                value: mood,
-                missing: { en: 'friend' },
-                answers: [
-                  {
-                    answer: optionCaseKey(MOOD_OPTION_IDS.happy),
-                    wording: { en: 'happy friend' },
-                  },
-                ],
-                other: { en: 'friend' },
-              },
-            },
             form: {
               ...stage.form,
               content: {
@@ -359,7 +332,25 @@ export function protocolWithFormLogic(): CurrentProtocol {
                     kind: 'markdown',
                     nodes: [
                       { kind: 'text', text: '# About you, ' },
-                      { kind: 'argument', name: wording },
+                      {
+                        kind: 'switch',
+                        argument: MOOD_NAME,
+                        type: 'select',
+                        versions: [
+                          {
+                            key: 'missing',
+                            nodes: [{ kind: 'text', text: 'friend' }],
+                          },
+                          {
+                            key: happy,
+                            nodes: [{ kind: 'text', text: 'happy friend' }],
+                          },
+                          {
+                            key: 'other',
+                            nodes: [{ kind: 'text', text: 'friend' }],
+                          },
+                        ],
+                      },
                     ],
                   },
                   { kind: 'field', fieldId: objectId('f1') },
@@ -367,11 +358,11 @@ export function protocolWithFormLogic(): CurrentProtocol {
                     kind: 'logic',
                     logic: {
                       kind: 'answers',
-                      value: mood,
+                      value: MOOD_NAME,
                       missing: [],
                       versions: [
                         {
-                          caseKey: optionCaseKey(MOOD_OPTION_IDS.happy),
+                          caseKey: happy,
                           content: [{ kind: 'field', fieldId: objectId('f2') }],
                         },
                       ],

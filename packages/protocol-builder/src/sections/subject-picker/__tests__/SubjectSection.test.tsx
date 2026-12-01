@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { COLOR_SEQUENCE_HUE_NAMES } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import { NodeColorSequence } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { newEntityDraft } from '../../../codebook/components/CodebookEntityEditorDialog.tsx';
@@ -593,13 +594,13 @@ describe('a codebook that changes while the editor is open', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [PLACE]: {
+        [PLACE]: nodeTypeFixture({
           name: 'Place',
           color: 'node-color-seq-3',
           shape: { default: 'circle' },
           icon: 'Circle',
           variables: {},
-        },
+        }),
       },
     });
 

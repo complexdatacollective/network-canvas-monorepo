@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -54,7 +55,7 @@ const codebook: Codebook = {
   node: Object.fromEntries(
     Object.entries(nodeTypes).map(([id, name]) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color: 'node-color-seq-1' as const,
         shape: { default: 'circle' as const },
@@ -64,7 +65,7 @@ const codebook: Codebook = {
             type: 'text' as const,
           },
         },
-      },
+      }),
     ]),
   ),
   edge: Object.fromEntries(

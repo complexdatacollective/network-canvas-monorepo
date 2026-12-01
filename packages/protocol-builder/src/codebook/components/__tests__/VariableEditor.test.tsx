@@ -10,6 +10,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -130,12 +131,12 @@ const submitting = (
 function personDocument(
   variables: Readonly<Record<string, unknown>> = {},
 ): SectionDoc {
-  return {
+  return withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
     variables,
-  };
+  });
 }
 
 /** The attribute map of the section document a save handed over. */

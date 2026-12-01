@@ -11,7 +11,10 @@ import {
   asEntityAttributeReference,
   type FormField,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   dateWithinPickerRange,
   entityAttributesProperty,
@@ -65,7 +68,7 @@ function makeWrapper(
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [NODE_TYPE]: {
+            [NODE_TYPE]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [VAR]: {
@@ -75,7 +78,7 @@ function makeWrapper(
                   ...(parameters !== undefined ? { parameters } : {}),
                 },
               },
-            },
+            }),
           },
         },
         stages: [{ id: 'stage1', type: 'AlterForm' }],

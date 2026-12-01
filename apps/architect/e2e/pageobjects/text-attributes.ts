@@ -3,12 +3,11 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /**
  * The attributes in a text that participants read: the toolbar's
  * "Attribute" button and the `{` key, which open the "Insert an attribute"
- * menu of the values the text can show; the dialog that creates a dynamic
- * attribute from that menu; and the popover that a dynamic attribute's pill
- * opens, where it is edited or removed from the text.
+ * menu of the values the text can show, and the pills of the values that
+ * it shows.
  *
  * A text is found by the name of its rich text box, within the field that
- * holds it, so the toolbar, language menu and pills belong to that text and
+ * contains it, so the toolbar and pills belong to that text and
  * no other on the page.
  */
 export class TextAttributes {
@@ -76,21 +75,6 @@ export class TextAttributes {
     await expect(this.menu()).toBeHidden();
   }
 
-  /**
-   * Inserts an entry the way a keyboard user does: the `{` key opens the
-   * menu at the caret, typing narrows it and Enter chooses the first match.
-   */
-  async insertByKeyboard(search: string): Promise<void> {
-    // A keyboard user's pointer is not over the menu, which would move its
-    // highlight.
-    await this.page.mouse.move(0, 0);
-    await this.page.keyboard.type('{');
-    await expect(this.menu()).toBeVisible();
-    await this.search(search);
-    await this.page.keyboard.press('Enter');
-    await expect(this.menu()).toBeHidden();
-  }
-
   /** The pills in the text, one for each value it shows. */
   pills(label: string): Locator {
     return this.textbox(label).locator('[data-inline-value]');
@@ -109,58 +93,12 @@ export class TextAttributes {
     }
   }
 
-  createDialog(): Locator {
-    return this.page.getByRole('dialog', {
-      name: 'Create a dynamic attribute',
-      exact: true,
-    });
-  }
-
-  popover(): Locator {
-    return this.page.getByRole('dialog', {
-      name: 'Dynamic attribute',
-      exact: true,
-    });
-  }
-
-  /** Chooses how a dynamic attribute decides its version, in `within`. */
+  /** Chooses the logic of a logic block, in `within`. */
   async chooseLogic(within: Locator, logic: string): Promise<void> {
     await within.getByRole('combobox', { name: 'Logic' }).click();
     await this.page.getByRole('option', { name: logic, exact: true }).click();
     await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
       logic,
-    );
-  }
-
-  /**
-   * Creates a dynamic attribute at the caret with "Create dynamic attribute"
-   * in the Attribute menu: `fill` sets its logic and writes its versions.
-   */
-  async createDynamicAttribute(
-    label: string,
-    fill: (dialog: Locator) => Promise<void>,
-  ): Promise<void> {
-    await this.insert(label, 'Create dynamic attribute');
-    const dialog = this.createDialog();
-    await expect(dialog).toBeVisible();
-    await fill(dialog);
-    await dialog
-      .getByRole('button', { name: 'Create dynamic attribute', exact: true })
-      .click();
-    await expect(dialog).toBeHidden();
-  }
-
-  languageButton(label: string): Locator {
-    return this.field(label).getByRole('button', { name: /^Editing language/ });
-  }
-
-  async editIn(label: string, language: string): Promise<void> {
-    await this.languageButton(label).click();
-    await this.page
-      .getByRole('menuitemradio', { name: new RegExp(`^${language}\\b`) })
-      .click();
-    await expect(this.languageButton(label)).toHaveAccessibleName(
-      `Editing language ${language}`,
     );
   }
 }

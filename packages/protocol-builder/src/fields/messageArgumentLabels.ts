@@ -685,15 +685,6 @@ const messages = defineMessages({
   },
 });
 
-/**
- * The headings over a text's version for the participant and for anyone else
- * in their family, which the "Participant or someone else" value of stage text uses too.
- */
-export const participantVersionMessages = {
-  aboutParticipant: messages.aboutParticipant,
-  aboutSomeoneElse: messages.aboutSomeoneElse,
-};
-
 export type MessageArgumentLabels = Readonly<{
   /** Each select argument, which a text chooses its version by. */
   switchLabels: Readonly<Record<string, string>>;

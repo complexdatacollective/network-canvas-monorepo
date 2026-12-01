@@ -21,7 +21,10 @@ import {
   type Stage,
   type TitlelessForm,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -111,7 +114,7 @@ const namelessPerson: NcNode = {
   [entityAttributesProperty]: { [NAME_VAR]: '' },
 };
 
-const personType = {
+const personType = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' },
@@ -122,7 +125,7 @@ const personType = {
       component: 'Text',
     },
   },
-};
+});
 
 const codebook = {
   node: { [PERSON_TYPE]: personType },
@@ -167,7 +170,7 @@ describe('SlidesForm navigation ownership', () => {
           localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: {
             node: {
-              [PERSON_TYPE]: {
+              [PERSON_TYPE]: withDefaultNodeLabel({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
@@ -178,7 +181,7 @@ describe('SlidesForm navigation ownership', () => {
                     component: 'Text',
                   },
                 },
-              },
+              }),
             },
             edge: {},
             ego: { variables: {} },

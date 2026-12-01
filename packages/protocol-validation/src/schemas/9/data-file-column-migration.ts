@@ -4,17 +4,24 @@ import {
 } from '@codaco/shared-consts';
 
 import { labelComparisonKey } from '../../localization/duplicateLabels.ts';
-import { matchColumnsToVariables } from '../../utils/dataFileColumns.ts';
+import {
+  type DataFileColumn,
+  type InferredColumnType,
+  matchColumnsToVariables,
+} from '../../utils/dataFileColumns.ts';
 import { deterministicVariableId } from './codebook-ids.ts';
 import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 
 /**
  * The columns of each data file that a stage creates nodes from, by asset id,
- * as `collectDataFileColumns` reads them from the protocol's files. The 8→9
- * migration cannot read files, so a host that has them reads the columns
- * first and passes them as the migration's `dataFileColumns` dependency.
+ * each with the type inferred from its values, as `collectDataFileColumns`
+ * reads them from the protocol's files. The 8→9 migration cannot read files,
+ * so a host that has them reads the columns first and passes them as the
+ * migration's `dataFileColumns` dependency.
  */
-export type DataFileColumns = Readonly<Record<string, readonly string[]>>;
+export type DataFileColumns = Readonly<
+  Record<string, readonly DataFileColumn[]>
+>;
 
 /**
  * One column of a data file and the attribute that it is stored in, as a
@@ -28,6 +35,23 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Each item of `items` once, in the order in which it first appears. */
 const unique = (items: readonly string[]): string[] =>
   Array.from(new Set(items));
+
+const TEXT: InferredColumnType = { type: 'text' };
+
+/** A type that `inferColumnType` gives, read defensively. */
+const asInferredType = (value: unknown): InferredColumnType | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (value.type === 'text' || value.type === 'number') {
+    return { type: value.type };
+  }
+  if (
+    value.type === 'datetime' &&
+    (value.resolution === 'full' || value.resolution === 'month')
+  ) {
+    return { type: 'datetime', resolution: value.resolution };
+  }
+  return undefined;
+};
 
 // The namespace that the ids of the attributes created for columns are named
 // in. Changing it changes the id of every attribute that the migration
@@ -46,25 +70,49 @@ const createdVariableId = (assetId: string, type: string, column: string) =>
   createdVariableIdFor(JSON.stringify([assetId, type, column]));
 
 /**
- * The columns supplied for `assetId`, or `undefined` when none were: no
- * columns were passed, or the file could not be read. Read defensively, as
- * a host passes the dependency untyped.
+ * The headings of the columns supplied for `assetId`, each with the type
+ * inferred from its values, or `undefined` when none were: no columns were
+ * passed, or the file could not be read. Read defensively, as a host passes
+ * the dependency untyped. A heading given twice keeps its first type.
  */
 const suppliedColumns = (
   dataFileColumns: unknown,
   assetId: string,
-): readonly string[] | undefined => {
+): ReadonlyMap<string, InferredColumnType> | undefined => {
   if (!isRecord(dataFileColumns) || !Object.hasOwn(dataFileColumns, assetId)) {
     return undefined;
   }
   const columns = dataFileColumns[assetId];
-  return Array.isArray(columns)
-    ? unique(
-        columns.filter(
-          (column): column is string => typeof column === 'string',
-        ),
-      )
-    : undefined;
+  if (!Array.isArray(columns)) return undefined;
+  const typeByHeading = new Map<string, InferredColumnType>();
+  for (const column of columns) {
+    if (!isRecord(column) || typeof column.heading !== 'string') continue;
+    if (typeByHeading.has(column.heading)) continue;
+    typeByHeading.set(
+      column.heading,
+      asInferredType(column.inferredType) ?? TEXT,
+    );
+  }
+  return typeByHeading;
+};
+
+/**
+ * A new attribute called `name`, of the type inferred for its column. A date
+ * at month resolution is entered with a date picker that asks for a month.
+ */
+const createdVariable = (
+  name: string,
+  inferred: InferredColumnType,
+): Record<string, unknown> => {
+  if (inferred.type !== 'datetime') return { name, type: inferred.type };
+  return inferred.resolution === 'month'
+    ? {
+        name,
+        type: 'datetime',
+        component: 'DatePicker',
+        parameters: { type: 'month' },
+      }
+    : { name, type: 'datetime' };
 };
 
 /** A place in a roster stage's settings that names a column or attribute. */
@@ -82,17 +130,13 @@ const listOf = (options: unknown, list: string): unknown[] => {
   return Array.isArray(items) ? items : [];
 };
 
-// LEGACY(W3-E): exported for `renameCodebookIds` only until these settings
-// are checked attribute references, which the reference walker renames.
 /**
  * Every place in a roster stage's card, sort and search settings that names a
  * column of its data file or, once the stage maps its columns, an attribute.
  * In schema 8 each names a heading of the file. The nomination order sort key
  * names neither, so it is not listed.
  */
-export const rosterSettingSites = (
-  stage: Record<string, unknown>,
-): SettingSite[] => {
+const rosterSettingSites = (stage: Record<string, unknown>): SettingSite[] => {
   const sites: SettingSite[] = [];
   const addItems = (items: unknown[], key: string) => {
     for (const item of items) {
@@ -230,17 +274,19 @@ const newVariableName = (
  * A column matches an attribute as `matchColumnsToVariables` matches them: by
  * the attribute's id, or else by its name. A column that matches an encrypted
  * attribute is left unmapped, because a data file is stored without
- * encryption. Every other column that matches nothing gets a new text
- * attribute named after its heading (`newVariableName`), whose id names the
- * file, the node type and the column, so a second stage reading the same file
- * for the same node type maps the column to the same attribute. A heading
- * that cannot be a name is left unmapped.
+ * encryption. Every other column that matches nothing gets a new attribute
+ * named after its heading (`newVariableName`), of the type inferred from the
+ * column's values (`typeOf`, text for a column that the file does not have),
+ * whose id names the file, the node type and the column, so a second stage
+ * reading the same file for the same node type maps the column to the same
+ * attribute. A heading that cannot be a name is left unmapped.
  */
 const mapColumns = (
   assetId: string,
   type: string,
   definition: Record<string, unknown>,
   columns: readonly string[],
+  typeOf: (column: string) => InferredColumnType,
 ): MappedColumn[] => {
   if (!isRecord(definition.variables)) definition.variables = {};
   const variables = definition.variables;
@@ -265,7 +311,7 @@ const mapColumns = (
     if (!Object.hasOwn(variables, id)) {
       const name = newVariableName(column, variables);
       if (name === undefined) continue;
-      variables[id] = { name, type: 'text' };
+      variables[id] = createdVariable(name, typeOf(column));
     }
     taken.add(id);
     mapping.push({ column, variable: id });
@@ -280,8 +326,8 @@ const mapColumns = (
  * stage, and each side panel whose data source is a file. Schema 8 kept every
  * column on the node, under its heading, whether or not the codebook declared
  * it; schema 9 keeps only mapped columns, so every column is mapped
- * (`mapColumns`), and a column that the codebook did not declare gets a text
- * attribute named after its heading.
+ * (`mapColumns`), and a column that the codebook did not declare gets an
+ * attribute named after its heading, of the type inferred from its values.
  *
  * A roster's card, sort and search settings named headings in schema 8. Each
  * now names the attribute that its column is mapped to. A column that a
@@ -289,7 +335,8 @@ const mapColumns = (
  * setting still names an attribute. A setting item whose column cannot be
  * mapped (`dropUnmappedSettings`) is removed.
  *
- * `dataFileColumns` gives the columns of each file by asset id. Where a file's
+ * `dataFileColumns` gives the columns of each file by asset id, each with the
+ * type inferred from its values (`collectDataFileColumns`). Where a file's
  * columns are not given (the host could not read the file), only the columns
  * that the roster's settings name are mapped, and the migration notes ask the
  * researcher to check the mapping.
@@ -317,11 +364,15 @@ export const mapDataFileColumns = (
     ) {
       const sites = rosterSettingSites(stage);
       const named = sites.map(({ value }) => value);
-      const columns = unique([
-        ...(suppliedColumns(dataFileColumns, stage.dataSource) ?? []),
-        ...named,
-      ]);
-      const mapping = mapColumns(stage.dataSource, type, definition, columns);
+      const supplied = suppliedColumns(dataFileColumns, stage.dataSource);
+      const columns = unique([...(supplied?.keys() ?? []), ...named]);
+      const mapping = mapColumns(
+        stage.dataSource,
+        type,
+        definition,
+        columns,
+        (column) => supplied?.get(column) ?? TEXT,
+      );
       stage.columnMapping = mapping;
       const variableOf = new Map(
         mapping.map(({ column, variable }) => [column, variable]),
@@ -342,11 +393,13 @@ export const mapDataFileColumns = (
       ) {
         continue;
       }
+      const supplied = suppliedColumns(dataFileColumns, panel.dataSource);
       panel.columnMapping = mapColumns(
         panel.dataSource,
         type,
         definition,
-        suppliedColumns(dataFileColumns, panel.dataSource) ?? [],
+        [...(supplied?.keys() ?? [])],
+        (column) => supplied?.get(column) ?? TEXT,
       );
     }
   }

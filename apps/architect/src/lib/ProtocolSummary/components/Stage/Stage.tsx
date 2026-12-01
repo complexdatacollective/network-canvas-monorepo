@@ -461,8 +461,9 @@ const StageContent = ({
 };
 /**
  * A stage, and what its text that shows values can show: every value its
- * prompts or its form's fields could, so each value in its text reads as
- * the value it stands for wherever the summary prints it.
+ * prompts or its form's fields could, with the stage's conditions and uses
+ * of functions, so each value in its text reads as the value it stands for
+ * wherever the summary prints it.
  */
 const Stage = (props: StageProps) => {
   const { protocol } = useContext(SummaryContext);
@@ -470,10 +471,6 @@ const Stage = (props: StageProps) => {
   const site = useMemo(() => {
     const conditions: unknown =
       'conditions' in configuration ? configuration.conditions : undefined;
-    const dynamicAttributes: unknown =
-      'dynamicAttributes' in configuration
-        ? configuration.dynamicAttributes
-        : undefined;
     return {
       context: stageDynamicValueContext({
         codebook: protocol.codebook,
@@ -486,10 +483,6 @@ const Stage = (props: StageProps) => {
         codebook: protocol.codebook,
         subject: undefined,
         allowEgoRules: true,
-      },
-      // The stage's dynamic attributes, drawn as pills listing their values.
-      dynamicAttributes: {
-        values: isRecord(dynamicAttributes) ? dynamicAttributes : {},
       },
     };
   }, [configuration, type, protocol.codebook]);

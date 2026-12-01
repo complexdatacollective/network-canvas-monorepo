@@ -9,6 +9,7 @@ import {
   type Variable,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
@@ -58,7 +59,7 @@ const quickAddProtocol = (): CurrentProtocol => {
     ...base,
     codebook: {
       node: {
-        [PERSON_TYPE_ID]: {
+        [PERSON_TYPE_ID]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -69,7 +70,7 @@ const quickAddProtocol = (): CurrentProtocol => {
               validation: { required: true },
             },
           },
-        },
+        }),
       },
     },
     stages: [

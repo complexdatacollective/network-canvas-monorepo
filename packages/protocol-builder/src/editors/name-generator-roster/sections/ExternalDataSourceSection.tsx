@@ -9,6 +9,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
+import { useAutomaticColumnMapping } from '../useAutomaticColumnMapping.ts';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
 
 /**
@@ -58,28 +59,28 @@ const messages = defineMessages({
   },
   noColumnsTitle: {
     id: 'protocolBuilder.externalDataSource.noColumnsTitle',
-    defaultMessage: 'This data file has no attributes',
+    defaultMessage: 'This data file has no columns',
     description:
-      'Warning heading shown when the chosen data file was read and its people carry no attributes at all. An attribute is one field the file records about a person.',
+      'Warning heading shown when the chosen data file was read and it has no columns at all. A column is one field that the file records about each person.',
   },
   noColumnsDescription: {
     id: 'protocolBuilder.externalDataSource.noColumnsDescription',
     defaultMessage:
-      'The people in it carry no attributes, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.',
+      'The data file has no columns, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.',
     description:
-      'Warning body shown when the chosen data file’s people carry no attributes, naming the three things the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated.',
+      'Warning body shown when the chosen data file has no columns, naming the three things that the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated.',
   },
   columnsTitle: {
     id: 'protocolBuilder.externalDataSource.columnsTitle',
-    defaultMessage: 'What this data file holds',
+    defaultMessage: 'What this data file contains',
     description:
-      'Heading of the notice listing the attributes the chosen data file’s people carry.',
+      'Heading of the notice listing the columns of the chosen data file.',
   },
   columnsDescription: {
     id: 'protocolBuilder.externalDataSource.columnsDescription',
-    defaultMessage: 'The people in it carry these attributes: {names}.',
+    defaultMessage: 'The data file has these columns: {names}.',
     description:
-      'Body of the notice listing the attributes the chosen data file’s people carry. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated.',
+      'Body of the notice listing the columns of the chosen data file. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated.',
   },
 });
 
@@ -94,11 +95,13 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
  *
  * What the file contains is read through the resource gateway and summarised
  * here, so a researcher comparing two similarly named rosters can tell which
- * one they have chosen without opening it.
+ * one they have chosen without opening it. The same reading keeps the stage's
+ * column mapping in step with the file (`useAutomaticColumnMapping`).
  */
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
+  useAutomaticColumnMapping(columns.names);
 
   return (
     <BuilderSection

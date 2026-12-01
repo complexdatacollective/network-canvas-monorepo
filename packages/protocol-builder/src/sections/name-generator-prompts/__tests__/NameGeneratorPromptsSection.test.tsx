@@ -8,6 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -159,13 +160,14 @@ const searchBox = (window: HTMLElement): HTMLElement =>
     name: 'Find or create an attribute',
   });
 
-const personDefinition = (variables: Record<string, unknown>) => ({
-  name: 'person',
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape: { default: 'circle' },
-  variables,
-});
+const personDefinition = (variables: Record<string, unknown>) =>
+  withDefaultNodeLabel({
+    name: 'person',
+    color: 'node-color-seq-1',
+    icon: 'add-a-person',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 describe("a name generator's prompts", () => {
   it('shows what the stage asks, and saves it unchanged', async () => {
@@ -555,16 +557,16 @@ describe("a name generator's prompts", () => {
 
 describe("a name generator prompt's preview", () => {
   /**
-   * The preview reads a prompt as the participant will, with each value it
-   * fills in drawn as a pill: a value the interview supplies by its kind, and
-   * a dynamic attribute of the stage by the wordings it can show. The
-   * dynamic attribute is the stage's, so the preview can only name it if the
-   * section reads the stage's definitions.
+   * The preview reads a prompt as the participant will, with each set of
+   * versions folded into the pill of the value that chooses between them. The
+   * inline logic here chooses by a condition of the stage, so the preview can
+   * only name it if the section reads the stage's conditions.
    */
-  it('shows the values its text fills in as pills, and a dynamic attribute by its wordings', async () => {
+  it('shows inline logic as the pill of the condition it chooses by', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
     const named = testId('condition/named');
-    const word = testId('dynamic/people');
+    const sentence = (people: string) =>
+      `Who did you see **{now}**? Name the ${people} you saw.`;
     renderStageEditor({
       stage: {
         type,
@@ -581,20 +583,11 @@ describe("a name generator prompt's preview", () => {
               ],
             },
           },
-          dynamicAttributes: {
-            [word]: {
-              logic: 'conditions',
-              cases: [
-                { condition: named, when: 'met', wording: en('friends') },
-              ],
-              otherwise: en('people'),
-            },
-          },
           prompts: [
             {
               id: 'dated',
               text: en(
-                `Who did you see **{now}**? Name the {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: word })}} you saw.`,
+                `{${dynamicValueNameFor({ kind: 'condition', conditionId: named })}, select, true {${sentence('friends')}} other {${sentence('people')}}}`,
               ),
             },
           ],
@@ -603,16 +596,17 @@ describe("a name generator prompt's preview", () => {
       sections: prompts,
     });
 
-    await waitFor(() =>
-      expect(
-        document.querySelector('strong data[data-attribute-type="datetime"]'),
-      ).toHaveTextContent('Today’s date'),
-    );
-    const dynamic = document.querySelector(
-      'data[data-attribute-type="dynamic"]',
-    );
-    expect(dynamic).toHaveTextContent('friends / people');
-    expect(dynamic).not.toHaveAttribute('data-attribute-missing');
-    expect(screen.queryByText(/\{(now|dynamic_)/)).not.toBeInTheDocument();
+    // The logic is folded into the pill of the condition it chooses by, which
+    // names the condition only while the stage has it.
+    const logic = await waitFor(() => {
+      const pill = document.querySelector(
+        'data[data-attribute-type="boolean"]',
+      );
+      expect(pill).not.toBeNull();
+      return pill;
+    });
+    expect(logic).toHaveTextContent(/^Yes$/);
+    expect(logic).not.toHaveAttribute('data-attribute-missing');
+    expect(screen.queryByText(/\{(now|condition_)/)).not.toBeInTheDocument();
   });
 });

@@ -12,9 +12,10 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { getVariableTypeReplacements } from '../utils/externalData';
+import { withCodebookTypes } from '../utils/externalData';
 import loadExternalData, {
-  makeVariableUUIDReplacer,
+  applyColumnMapping,
+  type ColumnMappingEntries,
 } from '../utils/loadExternalData';
 
 type NodeSubject = Extract<StageSubject, { entity: 'node' }>;
@@ -42,7 +43,13 @@ export type ResolveRosterAsset = (
 
 /**
  * The runtime's external-data parse pipeline (single source of truth):
- * fetch → uuid-replace → type-replace. Mirrors `useExternalData`.
+ * fetch → keep the mapped columns, each under its attribute → type each value
+ * by its attribute. Mirrors `useExternalData`.
+ *
+ * `columnMapping` is the stage's (or the panel's) mapping of the file's
+ * columns to attributes of the subject's node type. A column it does not name
+ * is not stored on the nodes, so every node carries only attributes that the
+ * codebook declares. A stage without a mapping stores no columns.
  *
  * `subject` accepts any non-ego stage subject (node or edge) because the
  * hook this backs (`useExternalData`) is typed against the shared
@@ -55,19 +62,22 @@ export async function parseExternalNetworkAsset({
   url,
   codebook,
   subject,
+  columnMapping,
 }: {
   sourceFileName: string;
   url: string;
   codebook: Codebook;
   subject: Exclude<StageSubject, { entity: 'ego' }>;
+  columnMapping: ColumnMappingEntries | undefined;
 }): Promise<NcNode[]> {
   const { nodes } = await loadExternalData(sourceFileName, url);
-  const uuidData = nodes.map(makeVariableUUIDReplacer(codebook, subject.type));
-  const typedData = getVariableTypeReplacements(
+  const mapped = nodes.map(
+    applyColumnMapping(columnMapping ?? [], subject.type),
+  );
+  const typedData = withCodebookTypes(
     sourceFileName,
-    uuidData,
-    codebook,
-    subject,
+    mapped,
+    codebook[subject.entity]?.[subject.type]?.variables,
   );
 
   return typedData.map((node) => ({
@@ -102,6 +112,7 @@ export function filterExternalPanelNodes(
 
 type RosterSource = {
   assetId: string;
+  columnMapping: ColumnMappingEntries | undefined;
   filter?: Filter;
 };
 
@@ -122,7 +133,7 @@ function getRosterStage(stage: Stage): RosterStage | null {
   if (stage.type === 'NameGeneratorRoster') {
     const dataSource: string | undefined = stage.dataSource;
     if (typeof dataSource === 'string') {
-      sources.push({ assetId: dataSource });
+      sources.push({ assetId: dataSource, columnMapping: stage.columnMapping });
     }
   } else if (
     stage.type === 'NameGenerator' ||
@@ -131,7 +142,11 @@ function getRosterStage(stage: Stage): RosterStage | null {
     for (const panel of stage.panels ?? []) {
       const dataSource: string | undefined = panel.dataSource;
       if (typeof dataSource === 'string' && dataSource !== 'existing') {
-        sources.push({ assetId: dataSource, filter: panel.filter });
+        sources.push({
+          assetId: dataSource,
+          columnMapping: panel.columnMapping,
+          filter: panel.filter,
+        });
       }
     }
   } else {
@@ -157,7 +172,7 @@ function getRosterStage(stage: Stage): RosterStage | null {
 type SourceOutcome = { resolved: true; nodes: NcNode[] } | { resolved: false };
 
 async function parseRosterSource(
-  assetId: string,
+  { assetId, columnMapping }: RosterSource,
   subject: NodeSubject,
   codebook: Codebook,
   resolveAsset: ResolveRosterAsset,
@@ -173,6 +188,7 @@ async function parseRosterSource(
       url: resolved.url,
       codebook,
       subject,
+      columnMapping,
     });
     return { resolved: true, nodes };
   } finally {
@@ -209,7 +225,8 @@ export async function collectRosterExternalData({
   }
 
   // Cache parses per invocation so an asset shared by several stages (or
-  // panels) is only fetched and parsed once per subject type.
+  // panels) is only fetched and parsed once per subject type and mapping: two
+  // stages may map one file's columns differently.
   const parseCache = new Map<string, Promise<SourceOutcome>>();
   const result: Record<string, NcNode[]> = {};
 
@@ -217,12 +234,17 @@ export async function collectRosterExternalData({
     const byPrimaryKey = new Map<string, NcNode>();
     let anySourceResolved = false;
 
-    for (const { assetId, filter } of sources) {
-      const cacheKey = `${assetId}::${subject.type}`;
+    for (const source of sources) {
+      const { assetId, columnMapping, filter } = source;
+      const cacheKey = JSON.stringify([
+        assetId,
+        subject.type,
+        columnMapping ?? [],
+      ]);
       let parsed = parseCache.get(cacheKey);
       if (!parsed) {
         parsed = parseRosterSource(
-          assetId,
+          source,
           subject,
           codebook,
           resolveAsset,

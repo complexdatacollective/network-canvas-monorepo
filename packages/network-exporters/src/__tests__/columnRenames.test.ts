@@ -37,35 +37,37 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-id')]: { name: 'nodeID', type: 'text' },
-        [testVariableId('p-label')]: { name: 'label', type: 'text' },
-        [testVariableId('p-red')]: {
-          name: 'Colour_red',
-          type: 'text',
-        },
-        [testVariableId('p-colour')]: {
-          name: 'Colour',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('Colour/red'),
-              label: { en: 'Red' },
-              value: 'red',
-            },
-            {
-              id: testOptionId('Colour/blue'),
-              label: { en: 'Blue' },
-              value: 'blue',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-id')]: { name: 'nodeID', type: 'text' },
+          [testVariableId('p-label')]: { name: 'label', type: 'text' },
+          [testVariableId('p-red')]: {
+            name: 'Colour_red',
+            type: 'text',
+          },
+          [testVariableId('p-colour')]: {
+            name: 'Colour',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('Colour/red'),
+                label: { en: 'Red' },
+                value: 'red',
+              },
+              {
+                id: testOptionId('Colour/blue'),
+                label: { en: 'Blue' },
+                value: 'blue',
+              },
+            ],
+          },
         },
       },
-    }),
+    ),
   },
   edge: {
     [testTypeId('knows')]: {

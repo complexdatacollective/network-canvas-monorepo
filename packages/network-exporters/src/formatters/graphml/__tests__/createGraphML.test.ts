@@ -361,7 +361,9 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           ...representedNodeType,
           variables: {
             ...representedNodeType.variables,
@@ -387,7 +389,9 @@ describe('buildGraphML', () => {
             },
           },
         }),
-        [testTypeId('unanswered')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('unanswered')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'unanswered',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -570,18 +574,19 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('declared-shared-node')]:
-          withDefaultNodeLabel<NodeDefinition>({
-            name: 'declared shared node',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
-            variables: {
-              shared: {
-                name: 'declaredShared',
-                type: 'text',
-              },
+        [testTypeId('declared-shared-node')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
+          name: 'declared shared node',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {
+            shared: {
+              name: 'declaredShared',
+              type: 'text',
             },
-          }),
+          },
+        }),
       },
     };
     const collisionXml = await buildXML(

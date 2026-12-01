@@ -40,9 +40,9 @@ const NAME = dynamicValueNameFor({
   role: 'ego',
   variableId: testVariableId('name'),
 });
-const PARTICIPANT = dynamicValueNameFor({ kind: 'participant', role: 'node' });
 const DYNAMIC = dynamicValueNameFor({
   kind: 'dynamicAttribute',
+  role: 'node',
   id: testId('their-word'),
 });
 
@@ -215,17 +215,6 @@ describe('readContentDocument', () => {
     expect(textOf(select)).toBe(`{${A}, select, true {# met} other {}}`);
   });
 
-  it('reads a participant block, with a version for the participant and one for anyone else', () => {
-    const [block] = readContentDocument(
-      `{${PARTICIPANT}, select, true {You.} other {Them.}}`,
-    ).nodes;
-    if (block?.kind !== 'logic' || block.logic.kind !== 'participant') {
-      throw new Error('Not a participant block');
-    }
-    expect(texts(block.logic.participant)).toEqual(['You.']);
-    expect(texts(block.logic.otherwise)).toEqual(['Them.']);
-  });
-
   it('reads fields and logic blocks inside the versions of a logic block', () => {
     const message = [
       'Intro.',
@@ -294,10 +283,6 @@ describe('readContentDocument', () => {
       [
         'an attribute without a version for no answer',
         `{${KIND}, select, ${FRIEND} {x} other {y}}`,
-      ],
-      [
-        'the participant with a case other than true',
-        `{${PARTICIPANT}, select, false {x} other {y}}`,
       ],
       [
         'a number with an exact value',
@@ -418,10 +403,6 @@ describe('printContentDocument', () => {
       `{${COUNT}, select, missing {None.} other {{${COUNT}, plural, one {{${COUNT}} child} few {{${COUNT}} kids} other {{${COUNT}} children}}}}`,
     ],
     [
-      'a participant block',
-      `{${PARTICIPANT}, select, true {You.} other {Them.}}`,
-    ],
-    [
       'blocks inside versions',
       `Intro.\n\n{${A}, select, true {Then.\n\n${fieldBlockMarkdown(FIELD_1)}} other {{${KIND}, select, missing {} other {${fieldBlockMarkdown(FIELD_2)}}}}}`,
     ],
@@ -468,7 +449,6 @@ describe('printContentDocument', () => {
             value: COUNT,
             missing: [],
             counted: {
-              by: 'category',
               versions: [{ category: 'one', content: [one] }],
               other: [],
             },
@@ -546,7 +526,6 @@ describe('readInlineLogic', () => {
       value: COUNT,
       missing: [{ kind: 'text', text: 'your children' }],
       counted: {
-        by: 'category',
         versions: [
           { category: 'one', content: [{ kind: 'text', text: 'your child' }] },
         ],
@@ -583,10 +562,6 @@ describe('readInlineLogic', () => {
     [
       'a dynamic attribute, which has no answers',
       `{${DYNAMIC}, select, missing {x} other {y}}`,
-    ],
-    [
-      'whether the node is the participant, which the rule replaces',
-      `{${PARTICIPANT}, select, true {x} other {y}}`,
     ],
     [
       'logic inside a version that is not inline logic',

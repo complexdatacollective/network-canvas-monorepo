@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
-import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+  Stage,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
 import createTimeline from '~/ducks/middleware/timeline';
@@ -54,12 +59,14 @@ const closeDialogMock = globalThis.__architectDialogMocks.closeDialog;
 // carries is this protocol plus the stage the editor is still holding.
 const savedCodebook: CurrentProtocol['codebook'] = {
   node: {
-    [testTypeId('person')]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {},
-    },
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {},
+      },
+    ),
   },
 };
 

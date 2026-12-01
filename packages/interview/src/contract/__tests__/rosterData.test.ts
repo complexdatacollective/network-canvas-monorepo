@@ -5,10 +5,14 @@ import {
   type Codebook,
   type Filter,
   type FormField,
+  type NodeDefinition,
   type Panel,
   type Stage,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -44,7 +48,7 @@ const EMPTY_CSV = 'Name,Age\n';
 
 const codebook: Codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -56,17 +60,28 @@ const codebook: Codebook = {
           type: 'layout',
         },
       },
-    },
-    [PLACE]: {
+    }),
+    [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Place',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
       variables: {
         [PLACE_NAME]: { name: 'Name', type: 'text' },
       },
-    },
+    }),
   },
 };
+
+/** The columns of PEOPLE_CSV, each stored in the person attribute of its name. */
+const PEOPLE_MAPPING = [
+  { column: 'Name', variable: asEntityAttributeReference(NAME) },
+  { column: 'Age', variable: asEntityAttributeReference(AGE) },
+];
+
+/** The Name column, stored in the place's name attribute. */
+const PLACES_MAPPING = [
+  { column: 'Name', variable: asEntityAttributeReference(PLACE_NAME) },
+];
 
 const nameField: FormField = {
   id: testId('field-name'),
@@ -74,16 +89,20 @@ const nameField: FormField = {
   prompt: { en: 'Name' },
 };
 
-function rosterStage(id: string, dataSource: string): Stage {
+function rosterStage(
+  id: string,
+  dataSource: string,
+  columnMapping = PEOPLE_MAPPING,
+): Stage {
   return {
     id: testId(id),
     label: { en: 'Roster' },
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     panelTitle: { en: 'Available to add' },
     subject: { entity: 'node', type: PERSON },
     dataSource,
+    columnMapping,
     prompts: [{ id: testId(`${id}-p1`), text: { en: 'Pick people' } }],
   };
 }
@@ -171,101 +190,67 @@ afterEach(() => {
 });
 
 describe('parseExternalNetworkAsset', () => {
-  it('accepts a spaced CSV header and remaps it through the codebook name', async () => {
-    stubFetch({ 'stub://roster': 'Full Name,Age\nAda Lovelace,36\n' });
-    const spacedNameCodebook: Codebook = {
-      node: {
-        [PERSON]: {
-          name: 'Person',
-          color: 'node-color-seq-1',
-          shape: { default: 'circle' },
-          variables: {
-            [NAME]: {
-              name: 'Full Name',
-              type: 'text',
-            },
-            [AGE]: { name: 'Age', type: 'number' },
-          },
-        },
-      },
-    };
+  const parse = (
+    body: string,
+    columnMapping: { column: string; variable: string }[] | undefined,
+    rosterCodebook: Codebook = codebook,
+  ) => {
+    stubFetch({ 'stub://roster': body });
 
-    const [node] = await parseExternalNetworkAsset({
+    return parseExternalNetworkAsset({
       sourceFileName: 'roster.csv',
       url: 'stub://roster',
-      codebook: spacedNameCodebook,
+      codebook: rosterCodebook,
       subject: { entity: 'node', type: PERSON },
+      columnMapping,
     });
+  };
 
-    expect(node?.[entityAttributesProperty][NAME]).toBe('Ada Lovelace');
-  });
-
-  it('preserves valid unknown CSV attributes through type replacement', async () => {
-    stubFetch({ 'stub://roster': 'Name,Nickname\nAda,Countess\n' });
-
-    const [node] = await parseExternalNetworkAsset({
-      sourceFileName: 'roster.csv',
-      url: 'stub://roster',
-      codebook,
-      subject: { entity: 'node', type: PERSON },
-    });
+  it('stores each mapped column under its attribute, typed by the attribute', async () => {
+    const [node] = await parse('Full Name,Years\nAda Lovelace,36\n', [
+      { column: 'Full Name', variable: NAME },
+      { column: 'Years', variable: AGE },
+    ]);
 
     expect(node?.[entityAttributesProperty]).toEqual({
-      [NAME]: 'Ada',
-      Nickname: 'Countess',
+      [NAME]: 'Ada Lovelace',
+      [AGE]: 36,
     });
   });
 
-  it('preserves pass-through CSV attributes whose headers are not variable names', async () => {
-    stubFetch({
-      'stub://roster':
-        'Name,profile page\nAda,https://example.com/people/ada\n',
-    });
+  it('stores no column that the mapping does not name, even one named after an attribute', async () => {
+    const [node] = await parse('Name,Age,Nickname\nAda,36,Countess\n', [
+      { column: 'Name', variable: NAME },
+    ]);
 
-    const [node] = await parseExternalNetworkAsset({
-      sourceFileName: 'roster.csv',
-      url: 'stub://roster',
-      codebook,
-      subject: { entity: 'node', type: PERSON },
-    });
-
-    expect(node?.[entityAttributesProperty]).toEqual({
-      [NAME]: 'Ada',
-      'profile page': 'https://example.com/people/ada',
-    });
+    expect(node?.[entityAttributesProperty]).toEqual({ [NAME]: 'Ada' });
   });
 
-  it('rejects a malformed number created by CSV type replacement', async () => {
-    stubFetch({ 'stub://roster': 'Name,Age\nAda,not-a-number\n' });
+  it('stores no column without a mapping', async () => {
+    const [node] = await parse('Name,Age\nAda,36\n', undefined);
 
+    expect(node?.[entityAttributesProperty]).toEqual({});
+  });
+
+  it('rejects a malformed number in a column mapped to a number attribute', async () => {
     await expect(
-      parseExternalNetworkAsset({
-        sourceFileName: 'roster.csv',
-        url: 'stub://roster',
-        codebook,
-        subject: { entity: 'node', type: PERSON },
-      }),
+      parse('Name,Age\nAda,not-a-number\n', PEOPLE_MAPPING),
     ).rejects.toThrow();
   });
 
-  it('rejects an arbitrary object created by CSV JSON conversion', async () => {
-    const body = 'Name,Position\nAda,"{""unexpected"":true}"\n';
-    stubFetch({ 'stub://roster': body });
-
+  it('rejects an arbitrary object in a column mapped to a layout attribute', async () => {
     await expect(
-      parseExternalNetworkAsset({
-        sourceFileName: 'roster.csv',
-        url: 'stub://roster',
-        codebook,
-        subject: { entity: 'node', type: PERSON },
-      }),
+      parse('Name,Position\nAda,"{""unexpected"":true}"\n', [
+        { column: 'Name', variable: NAME },
+        { column: 'Position', variable: POSITION },
+      ]),
     ).rejects.toThrow();
   });
 
   describe('with names a researcher may now choose', () => {
     const unrestrictedCodebook: Codebook = {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -277,6 +262,7 @@ describe('parseExternalNetworkAsset', () => {
             [AGE]: { name: '年龄', type: 'number' },
             [CAFE]: { name: 'Café', type: 'text' },
             [DOTTED]: { name: 'a.b', type: 'text' },
+            [PROTO]: { name: '__proto__', type: 'text' },
             [CLOSENESS]: {
               name: 'Closeness',
               type: 'categorical',
@@ -304,28 +290,21 @@ describe('parseExternalNetworkAsset', () => {
               ],
             },
           },
-        },
+        }),
       },
     };
 
-    const parseRoster = (body: string, rosterCodebook: Codebook) => {
-      stubFetch({ 'stub://roster': body });
-
-      return parseExternalNetworkAsset({
-        sourceFileName: 'roster.csv',
-        url: 'stub://roster',
-        codebook: rosterCodebook,
-        subject: { entity: 'node', type: PERSON },
-      });
-    };
-
-    it('remaps columns named with spaces, other scripts, dots and decomposed letters', async () => {
-      const nodes = await parseRoster(
+    it('stores columns whose headings contain spaces, other scripts, dots and decomposed letters', async () => {
+      const nodes = await parse(
+        ['Full name,年龄,Café,a.b', 'Ada Lovelace,36,espresso,dotted', ''].join(
+          '\n',
+        ),
         [
-          'Full name,年龄,Cafe\u0301,a.b',
-          'Ada Lovelace,36,espresso,dotted',
-          '',
-        ].join('\n'),
+          { column: 'Full name', variable: NAME },
+          { column: '年龄', variable: AGE },
+          { column: 'Café', variable: CAFE },
+          { column: 'a.b', variable: DOTTED },
+        ],
         unrestrictedCodebook,
       );
 
@@ -339,14 +318,15 @@ describe('parseExternalNetworkAsset', () => {
       ]);
     });
 
-    it('collects categorical option columns into the codebook option values', async () => {
-      const nodes = await parseRoster(
+    it("reads a categorical column's answers as the codebook option values", async () => {
+      const nodes = await parse(
         [
-          'Closeness_close friend,Closeness_同事,Closeness_null,Closeness_1',
-          'true,true,true,false',
-          'false,false,false,true',
+          'Closeness',
+          '"[""close friend"",""同事"",""null""]"',
+          '"[1]"',
           '',
         ].join('\n'),
+        [{ column: 'Closeness', variable: CLOSENESS }],
         unrestrictedCodebook,
       );
 
@@ -356,40 +336,15 @@ describe('parseExternalNetworkAsset', () => {
       ]);
     });
 
-    it('derives the type of an unmatched column from its data whatever its header contains', async () => {
-      const [node] = await parseRoster(
-        'Full name,score[1],x]y,toString\nAda,5,6,7\n',
+    it('stores a column called __proto__ in the attribute it is mapped to', async () => {
+      const [node] = await parse(
+        'Full name,__proto__\nAda,payload\n',
+        [
+          { column: 'Full name', variable: NAME },
+          { column: '__proto__', variable: PROTO },
+        ],
         unrestrictedCodebook,
       );
-
-      expect(node?.[entityAttributesProperty]).toEqual({
-        [NAME]: 'Ada',
-        'score[1]': 5,
-        'x]y': 6,
-        'toString': 7,
-      });
-    });
-
-    it('remaps a column to a variable that is named __proto__', async () => {
-      const [node] = await parseRoster('Full name,__proto__\nAda,payload\n', {
-        node: {
-          [PERSON]: {
-            name: 'Person',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
-            variables: {
-              [NAME]: {
-                name: 'Full name',
-                type: 'text',
-              },
-              [PROTO]: {
-                name: '__proto__',
-                type: 'text',
-              },
-            },
-          },
-        },
-      });
 
       expect(node?.[entityAttributesProperty]).toEqual({
         [NAME]: 'Ada',
@@ -397,9 +352,10 @@ describe('parseExternalNetworkAsset', () => {
       });
     });
 
-    it('does not let an unmatched __proto__ column reach the prototype of the attributes', async () => {
-      const [node] = await parseRoster(
+    it('does not let an unmapped __proto__ column reach the prototype of the attributes', async () => {
+      const [node] = await parse(
         'Full name,__proto__\nAda,payload\n',
+        [{ column: 'Full name', variable: NAME }],
         unrestrictedCodebook,
       );
       const attributes = node?.[entityAttributesProperty];
@@ -443,6 +399,7 @@ describe('collectRosterExternalData', () => {
         id: testId('b'),
         title: { en: 'Older people' },
         dataSource: 'panel',
+        columnMapping: PEOPLE_MAPPING,
         filter: ageFilter,
       },
     ];
@@ -474,8 +431,18 @@ describe('collectRosterExternalData', () => {
 
     const panels: Panel[] = [
       { id: testId('a'), title: { en: 'Previously' }, dataSource: 'existing' },
-      { id: testId('b'), title: { en: 'People' }, dataSource: 'panel-people' },
-      { id: testId('c'), title: { en: 'Places' }, dataSource: 'panel-places' },
+      {
+        id: testId('b'),
+        title: { en: 'People' },
+        dataSource: 'panel-people',
+        columnMapping: PEOPLE_MAPPING,
+      },
+      {
+        id: testId('c'),
+        title: { en: 'Places' },
+        dataSource: 'panel-places',
+        columnMapping: PEOPLE_MAPPING,
+      },
     ];
 
     const result = await collectRosterExternalData({
@@ -489,7 +456,7 @@ describe('collectRosterExternalData', () => {
     expect(resolveAsset).not.toHaveBeenCalledWith('existing');
   });
 
-  it('parses the same asset once per assetId::subjectType and produces per-type pools', async () => {
+  it('parses the same asset once per subject type and mapping, and produces per-type pools', async () => {
     stubFetch({ 'stub://roster': PEOPLE_CSV });
     const resolveAsset: ResolveRosterAsset = vi
       .fn()
@@ -506,10 +473,10 @@ describe('collectRosterExternalData', () => {
           allAddedNotice: {
             en: 'There is nothing left to add from this list.',
           },
-          unnamedLabel: { en: 'Unnamed {count}' },
           panelTitle: { en: 'Available to add' },
           subject: { entity: 'node', type: PLACE },
           dataSource: 'roster',
+          columnMapping: PLACES_MAPPING,
           prompts: [{ id: testId('p1'), text: { en: 'Pick places' } }],
         },
       ],
@@ -517,8 +484,8 @@ describe('collectRosterExternalData', () => {
       resolveAsset,
     });
 
-    // Same assetId + same subject type (person) is parsed once and reused.
-    // A different subject type (place) triggers a second, separate parse.
+    // Same assetId + same subject type (person) + same mapping is parsed once
+    // and reused. A different subject type (place) triggers a second parse.
     expect(resolveAsset).toHaveBeenCalledTimes(2);
     expect(result[testId('as-person-a')]![0]!.type).toBe(PERSON);
     expect(result[testId('as-person-b')]![0]!.type).toBe(PERSON);
@@ -526,6 +493,37 @@ describe('collectRosterExternalData', () => {
     expect(
       result[testId('as-place')]![0]![entityAttributesProperty][PLACE_NAME],
     ).toBe('Ada');
+  });
+
+  it('parses the same asset again for a stage that maps its columns differently', async () => {
+    stubFetch({ 'stub://roster': PEOPLE_CSV });
+    const resolveAsset: ResolveRosterAsset = vi
+      .fn()
+      .mockResolvedValue(resolved('roster'));
+
+    const result = await collectRosterExternalData({
+      stages: [
+        rosterStage('both', 'roster'),
+        rosterStage('name-only', 'roster', [
+          { column: 'Name', variable: asEntityAttributeReference(NAME) },
+        ]),
+      ],
+      codebook,
+      resolveAsset,
+    });
+
+    expect(resolveAsset).toHaveBeenCalledTimes(2);
+    expect(result[testId('both')]![0]![entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [AGE]: 36,
+    });
+    expect(result[testId('name-only')]![0]![entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+    });
+    // The mapping does not change which node a row is.
+    expect(result[testId('name-only')]![0]![entityPrimaryKeyProperty]).toBe(
+      result[testId('both')]![0]![entityPrimaryKeyProperty],
+    );
   });
 
   it('isolates a failing parse: sibling stages keep their pools, console.error fires, cleanup still runs', async () => {
@@ -627,7 +625,6 @@ describe('collectRosterExternalData', () => {
       label: 'Roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      unnamedLabel: localized('Unnamed {count}'),
       dataSource: 'draft-roster',
       prompts: [{ id: testId('p1'), text: 'Pick people' }],
     } as unknown as Stage;
@@ -636,7 +633,6 @@ describe('collectRosterExternalData', () => {
       label: 'Roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      unnamedLabel: localized('Unnamed {count}'),
       subject: { entity: 'node', type: PERSON },
       prompts: [{ id: testId('p1'), text: 'Pick people' }],
     } as unknown as Stage;
@@ -673,8 +669,18 @@ describe('collectRosterExternalData', () => {
     });
 
     const panels: Panel[] = [
-      { id: testId('a'), title: { en: 'First' }, dataSource: 'panel-a' },
-      { id: testId('b'), title: { en: 'Second' }, dataSource: 'panel-b' },
+      {
+        id: testId('a'),
+        title: { en: 'First' },
+        dataSource: 'panel-a',
+        columnMapping: PEOPLE_MAPPING,
+      },
+      {
+        id: testId('b'),
+        title: { en: 'Second' },
+        dataSource: 'panel-b',
+        columnMapping: PEOPLE_MAPPING,
+      },
     ];
 
     const result = await collectRosterExternalData({
@@ -723,6 +729,7 @@ describe('collectRosterExternalData', () => {
         id: testId('b'),
         title: { en: 'Nobody' },
         dataSource: 'panel',
+        columnMapping: PEOPLE_MAPPING,
         filter: impossibleAgeFilter,
       },
     ];
@@ -764,8 +771,18 @@ describe('collectRosterExternalData', () => {
     );
 
     const panels: Panel[] = [
-      { id: testId('a'), title: { en: 'Broken' }, dataSource: 'broken' },
-      { id: testId('b'), title: { en: 'Empty' }, dataSource: 'empty' },
+      {
+        id: testId('a'),
+        title: { en: 'Broken' },
+        dataSource: 'broken',
+        columnMapping: PEOPLE_MAPPING,
+      },
+      {
+        id: testId('b'),
+        title: { en: 'Empty' },
+        dataSource: 'empty',
+        columnMapping: PEOPLE_MAPPING,
+      },
     ];
 
     const result = await collectRosterExternalData({

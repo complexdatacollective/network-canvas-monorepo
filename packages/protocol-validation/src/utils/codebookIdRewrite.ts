@@ -119,8 +119,7 @@ const renamedAttributeName = (
  * resolves to, as reference validation resolves it, so one key used by two
  * entities can be given two new ids. One whose entity cannot be resolved is
  * renamed only where exactly one entity has a variable with its key. A
- * reference that names nothing in the codebook, and a column of an external
- * data source (`dataSourceColumn`), are left as they are.
+ * reference that names nothing in the codebook is left as it is.
  */
 export const rewriteCodebookIds = (
   schema: z.ZodType,
@@ -181,7 +180,7 @@ export const rewriteCodebookIds = (
         writes.push({ path: hit.path, value: renamed });
       continue;
     }
-    if (!isAttributeHit(hit) || hit.dataSourceColumn) continue;
+    if (!isAttributeHit(hit)) continue;
     const owner = hit.subject ?? filterRuleOwner(root, hit.path);
     const renamed =
       owner === undefined

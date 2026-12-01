@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: the node’s, the participant’s, the stage’s dynamic attributes (with a row that creates one), then the interview’s. A value that cannot be shown here stays in its place, unavailable, with the reason.',
+          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: the node’s, the participant’s, the dynamic attributes of the node type, then the interview’s. A value that cannot be shown here stays in its place, unavailable, with the reason.',
       },
     },
   },
@@ -47,11 +47,9 @@ export const FromTheToolbar: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await expect(menu.getByText('Ego attributes')).toBeVisible();
-    await expect(menu.getByText('Dynamic attributes')).toBeVisible();
     await expect(menu.getByText('Interview attributes')).toBeVisible();
-    await expect(
-      menu.getByRole('option', { name: 'Create dynamic attribute' }),
-    ).toBeVisible();
+    // The stage has no dynamic attributes, and none can be made here.
+    await expect(menu.queryByText('Dynamic attributes')).toBeNull();
 
     await userEvent.click(menu.getByRole('option', { name: /^ego_name/ }));
     await waitFor(async () => {

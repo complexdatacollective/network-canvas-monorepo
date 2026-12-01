@@ -26,10 +26,12 @@ describe('what a subject change invalidates', () => {
       'interviewScript',
       'panelTitle',
       'subject',
+      // A roster's data file lists the same people whatever their type; its
+      // column mapping is reset and mapped again for the new type.
+      'dataSource',
       'allAddedNotice',
       'maxNodesNotice',
       'minNodesNotice',
-      'unnamedLabel',
       'addNamePlaceholder',
       'unplacedNodesNotice',
       'outsideAreasLabel',

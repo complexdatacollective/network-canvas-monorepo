@@ -8,7 +8,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import {
   createBaseProtocol,
   localized,
@@ -2943,7 +2943,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          person: {
+          person: withDefaultNodeLabel({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -2962,7 +2962,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
                 options: sexAssignedAtBirthOptions,
               },
             },
-          },
+          }),
         },
         edge: {
           family: {

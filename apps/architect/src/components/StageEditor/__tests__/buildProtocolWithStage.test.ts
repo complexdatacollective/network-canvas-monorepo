@@ -16,8 +16,12 @@ import {
   createProtocolObjectId,
   isProtocolObjectId,
   ProtocolObjectIdSchema,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -65,7 +69,7 @@ function makeProtocol(stageOverrides: Partial<Stage> = {}): CurrentProtocol {
     localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -76,7 +80,7 @@ function makeProtocol(stageOverrides: Partial<Stage> = {}): CurrentProtocol {
               component: 'Text',
             },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},
@@ -111,6 +115,7 @@ describe('buildProtocolWithStage', () => {
           id: createProtocolObjectId(),
           title: { en: 'My roster' },
           dataSource: 'roster-asset-id',
+          columnMapping: [{ column: 'Name', variable: NAME }],
           filter: null,
         },
       ],
@@ -291,12 +296,12 @@ describe('buildProtocolWithStage', () => {
         },
       },
     };
-    const place = {
+    const place = withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Place',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
       variables: {},
-    };
+    });
 
     const built = buildProtocolWithStage(
       protocol,

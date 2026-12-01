@@ -85,7 +85,11 @@ const CONDITION_B = dynamicValueNameFor({
   kind: 'condition',
   conditionId: COND_B,
 });
-const DYNAMIC_A = dynamicValueNameFor({ kind: 'dynamicAttribute', id: COND_A });
+const DYNAMIC_A = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: COND_A,
+});
 const GENDER = dynamicValueNameFor({
   kind: 'attribute',
   role: 'ego',
@@ -95,10 +99,6 @@ const AGE = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
   variableId: '44444444-4444-4444-8444-444444444444',
-});
-const IS_PARTICIPANT = dynamicValueNameFor({
-  kind: 'participant',
-  role: 'node',
 });
 const WOMAN = optionCaseKey('55555555-5555-4555-8555-555555555555');
 const MAN = optionCaseKey('66666666-6666-4666-8666-666666666666');
@@ -189,12 +189,8 @@ describe('researcher text of several lines', () => {
       `{${AGE}, select, missing {No age} other {{${AGE}, plural, one {One year} other {{${AGE}} years}}}}`,
     ],
     [
-      'a participant logic block',
-      `{${IS_PARTICIPANT}, select, true {You} other {Them}}`,
-    ],
-    [
       'a logic block nested in a branch',
-      `{${CONDITION_A}, select, true {Outer\n\n{${IS_PARTICIPANT}, select, true {You} other {Them}}} other {}}`,
+      `{${CONDITION_A}, select, true {Outer\n\n{${CONDITION_B}, select, true {You} other {Them}}} other {}}`,
     ],
     ['empty branches', `{${CONDITION_A}, select, true {} other {}}\n\nAfter`],
     [

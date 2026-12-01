@@ -1078,11 +1078,10 @@ describe('the gender identity options, which this stage manages', () => {
   });
 
   // The stage's own text may choose its wording by the person's gender
-  // identity, through a dynamic attribute of the stage. A version written
-  // for an option removed here names an option the attribute no longer has,
-  // which the stage's check refuses, so it goes with the option and the
-  // stage still saves.
-  it('takes the wording written for a removed option out of the stage’s dynamic attribute, and the stage saves', async () => {
+  // identity, in inline logic. A version written for an option removed here
+  // names an option the attribute no longer has, which the stage's check
+  // refuses, so it goes with the option and the stage still saves.
+  it('takes the version written for a removed option out of the stage’s text, and the stage saves', async () => {
     const gender = dynamicValueNameFor({
       kind: 'attribute',
       role: 'node',
@@ -1095,21 +1094,11 @@ describe('the gender identity options, which this stage manages', () => {
         'woman',
       ),
     );
-    const pronoun = testId('dynamic/pronoun');
     const prompt = {
-      'en-US': `What is {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: pronoun })}} job?`,
+      'en-US': `{${gender}, select, missing {What is their job?} ${woman} {What is her job?} other {What is their job?}}`,
     };
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        dynamicAttributes: {
-          [pronoun]: {
-            logic: 'answers',
-            value: gender,
-            missing: { 'en-US': 'their' },
-            answers: [{ answer: woman, wording: { 'en-US': 'her' } }],
-            other: { 'en-US': 'their' },
-          },
-        },
         form: formOf(
           [{ id: testId('field-1'), variable: OCCUPATION, prompt }],
           { locale: 'en-US' },
@@ -1140,18 +1129,11 @@ describe('the gender identity options, which this stage manages', () => {
 
     const request = await harness.submit();
     expect(request).not.toBeNull();
-    expect(get(request?.stageDocument, ['dynamicAttributes', pronoun])).toEqual(
-      {
-        logic: 'answers',
-        value: gender,
-        missing: { 'en-US': 'their' },
-        answers: [],
-        other: { 'en-US': 'their' },
-      },
-    );
     expect(
       get(request?.stageDocument, ['form', 'fields', 0, 'prompt']),
-    ).toEqual(prompt);
+    ).toEqual({
+      'en-US': `{${gender}, select, missing {What is their job?} other {What is their job?}}`,
+    });
     // Saved with the option it no longer has a version for.
     expect(get(OPTIONS(harness), [0, 'value'])).toBe('man');
   });
@@ -1159,7 +1141,7 @@ describe('the gender identity options, which this stage manages', () => {
   // An attribute created in this edit, and its options, were never in the
   // protocol, so a version for one of its options removed before the save
   // goes too. Text about an attribute this edit did not change is kept.
-  it('takes out the wording for an option of an attribute created in the same edit, and the stage saves', async () => {
+  it('takes out the version for an option of an attribute created in the same edit, and the stage saves', async () => {
     const created = testVariableId('gender_created');
     const woman = testOptionId(created, 'woman');
     const createdGender = dynamicValueNameFor({
@@ -1175,31 +1157,14 @@ describe('the gender identity options, which this stage manages', () => {
       role: 'ego',
       variableId: egoMood,
     });
-    const pronoun = testId('dynamic/pronoun');
-    const pronounDefinition = {
-      logic: 'answers',
-      value: createdGender,
-      missing: { 'en-US': 'their' },
-      answers: [{ answer: optionCaseKey(woman), wording: { 'en-US': 'her' } }],
-      other: { 'en-US': 'their' },
-    };
-    const feeling = testId('dynamic/feeling');
-    const feelingDefinition = {
-      logic: 'answers',
-      value: mood,
-      missing: { 'en-US': 'not calm' },
-      answers: [{ answer: optionCaseKey(calm), wording: { 'en-US': 'calm' } }],
-      other: { 'en-US': 'not calm' },
-    };
+    const job = (versions: string) =>
+      `{${createdGender}, select, missing {What is their job?} ${versions}other {What is their job?}}`;
+    const feeling = `{${mood}, select, missing {You are not calm.} ${optionCaseKey(calm)} {You are calm.} other {You are not calm.}}`;
     const prompt = {
-      'en-US': `What is {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: pronoun })}} job? You are {${dynamicValueNameFor({ kind: 'dynamicAttribute', id: feeling })}}.`,
+      'en-US': `${job(`${optionCaseKey(woman)} {What is her job?} `)} ${feeling}`,
     };
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        dynamicAttributes: {
-          [pronoun]: pronounDefinition,
-          [feeling]: feelingDefinition,
-        },
         form: formOf(
           [{ id: testId('field-1'), variable: OCCUPATION, prompt }],
           { locale: 'en-US' },
@@ -1278,13 +1243,9 @@ describe('the gender identity options, which this stage manages', () => {
 
     const request = await harness.submit();
     expect(request).not.toBeNull();
-    expect(get(request?.stageDocument, ['dynamicAttributes'])).toEqual({
-      [pronoun]: { ...pronounDefinition, answers: [] },
-      [feeling]: feelingDefinition,
-    });
     expect(
       get(request?.stageDocument, ['form', 'fields', 0, 'prompt']),
-    ).toEqual(prompt);
+    ).toEqual({ 'en-US': `${job('')} ${feeling}` });
     // Saved with the options the edit left it.
     expect(
       get(harness.protocolSections()[FAMILY_MEMBER_SECTION]?.variables, [

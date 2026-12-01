@@ -13,12 +13,7 @@ import {
 import type { StageSubject } from './common/subjects.ts';
 import { CONDITION_ROLES, type ConditionRole } from './conditions.ts';
 import {
-  type DynamicAttribute,
-  valueNamesReadThrough,
-} from './dynamic-attributes.ts';
-import {
   BOOLEAN_CASES,
-  dynamicValueNameFor,
   type DynamicValueRole,
   INTRINSIC_DYNAMIC_VALUES,
   type IntrinsicDynamicValue,
@@ -59,17 +54,7 @@ import { isSameOptionValue } from './variables/variable.ts';
  *   today's date, so that they never depend on the stage and an exporter
  *   can evaluate them. They sit on no stage, so
  *   `codebookDefinitionValueContext` gives what they can show rather than
- *   `dynamicValueRolesAt`;
- * - LEGACY(W3-E): `dynamicAttribute`, the wording of a version of a stage's
- *   own dynamic attribute, shown wherever its stage's text shows the dynamic
- *   attribute: what any text of its stage can show
- *   (`stageDynamicValueContext`). Whether each value it shows can be read
- *   where the dynamic attribute is shown is checked with the text that
- *   shows it (`dynamicValueStatus`);
- * - LEGACY(W3-E): `nodeLabel`, the label a node type gives its nodes (the
- *   codebook's `dynamicLabel`), which the `codebookDefinition` site
- *   replaces. It sits on no stage, so `nodeLabelValueContext` gives what it
- *   can show.
+ *   `dynamicValueRolesAt`.
  *
  * Text at any site can also choose its wording by a condition: a set of
  * rules asked of what the text can show there (see `conditions.ts`).
@@ -78,10 +63,7 @@ export type DynamicValueSite =
   | 'stageText'
   | 'prompt'
   | 'formField'
-  | 'codebookDefinition'
-  // LEGACY(W3-E): the `codebookDefinition` site replaces both.
-  | 'nodeLabel'
-  | 'dynamicAttribute';
+  | 'codebookDefinition';
 
 export {
   type AttributeDynamicValueRole,
@@ -242,8 +224,6 @@ export const dynamicValueRolesAt = (
   // A codebook definition is about its own entity alone, on whichever stage
   // shows it (`codebookDefinitionValueContext`).
   if (site === 'codebookDefinition') return new Set<DynamicValueRole>();
-  // LEGACY(W3-E): a node's label is about that node alone.
-  if (site === 'nodeLabel') return new Set<DynamicValueRole>(['node']);
   const roles = new Set<DynamicValueRole>(['ego']);
   if (site === 'prompt') {
     if (DYAD_STAGE_TYPES.has(stage.type)) {
@@ -266,8 +246,9 @@ export const dynamicValueRolesAt = (
 };
 
 /**
- * The roles at a site whose node may be the participant, so text there can
- * choose its wording by whether it is: the node a Family Pedigree's person
+ * The roles at a site whose node may be the participant, so the conditions
+ * of text there can ask whether it is (the rule "is the participant"): the
+ * node a Family Pedigree's person
  * form describes, which is the participant when the panel is about them.
  */
 export const dynamicValueParticipantRolesAt = (
@@ -315,8 +296,9 @@ export const CASED_VARIABLE_TYPES: ReadonlySet<VariableType> =
   new Set<VariableType>(['boolean', 'ordinal', 'categorical']);
 
 /** Variable types whose values text can choose a version by number. */
-export const NUMERIC_VARIABLE_TYPES: ReadonlySet<VariableType> =
-  new Set<VariableType>(['number', 'scalar']);
+const NUMERIC_VARIABLE_TYPES: ReadonlySet<VariableType> = new Set<VariableType>(
+  ['number', 'scalar'],
+);
 
 /** The facts about a variable that decide how a value of it can be used. */
 export type DynamicValueVariable = Readonly<{
@@ -372,8 +354,8 @@ const caseKeysOfVariable = (
 /**
  * The case a present value chooses in a select that gives versions for
  * `givenKeys`, or undefined when it chooses none, and so reads `other`:
- * - a yes/no value (a yes/no attribute, a condition, whether a node is the
- *   participant) chooses `true` or `false`;
+ * - a yes/no value (a yes/no attribute, or a condition) chooses `true` or
+ *   `false`;
  * - an option of a categorical or ordinal attribute chooses its
  *   `optionCaseKey`. A categorical answer can hold several options at once:
  *   it chooses the first of them, in the codebook's order of the options,
@@ -459,13 +441,6 @@ export type DynamicValueSiteContext = Readonly<{
    */
   participantRoles?: ReadonlySet<DynamicValueRole>;
   /**
-   * LEGACY(W3-E): set for a node type's own label (`dynamicLabel`), which
-   * shows no value the interview knows (today's date): it is drawn on many
-   * nodes at once, on every stage. There, a node's label is the one the
-   * interview would otherwise choose.
-   */
-  nodeLabel?: boolean;
-  /**
    * Set for the definitions of a codebook entity type
    * (`codebookDefinitionValueContext`): the entity that they are about.
    */
@@ -508,12 +483,6 @@ export type DynamicValueSiteContext = Readonly<{
     }>
   >;
   /**
-   * LEGACY(W3-E): the stage's own dynamic attributes, declared beside the
-   * text, by id (see `dynamic-attributes.ts`), which text names as
-   * `dynamic_<id>`. Absent where none are declared.
-   */
-  dynamicAttributes?: ReadonlyMap<string, DynamicAttribute>;
-  /**
    * The variables of each role's entity, or undefined where the role names
    * no codebook entity (a node role on a stage with no node subject).
    */
@@ -547,9 +516,6 @@ const roleName = (
   role: DynamicValueRole,
   context: DynamicValueSiteContext,
 ): string => {
-  if (context.nodeLabel === true && role === 'node') {
-    return 'the node that the label is on';
-  }
   if (context.codebookEntity !== undefined && role === context.codebookEntity) {
     return CODEBOOK_ENTITY_NAMES[context.codebookEntity];
   }
@@ -614,8 +580,7 @@ const variableOf = (
 
 /**
  * What a researcher knows a value by: the attribute's name and whose it is,
- * the label of a node, whether the node is the participant, a logic block (a
- * condition), or today's date. An attribute that is not in the codebook is
+ * the label of a node, a logic block (a condition), or today's date. An attribute that is not in the codebook is
  * "an attribute".
  */
 const describeValue = (
@@ -627,8 +592,6 @@ const describeValue = (
       return INTRINSIC_NAMES[parsed.name];
     case 'label':
       return `the label of ${roleName(parsed.role, context)}`;
-    case 'participant':
-      return 'whether the node is the participant';
     case 'condition':
       return 'a logic block';
     case 'function': {
@@ -638,7 +601,6 @@ const describeValue = (
         : `the "${FUNCTION_NAMES[use.function]}" function`;
     }
     case 'dynamicAttribute': {
-      if (parsed.role === undefined) return 'a dynamic attribute';
       const name = roleDynamicAttributeOf(
         context,
         parsed.role,
@@ -663,8 +625,7 @@ const ANSWERS_ARE_NOT_CASES =
 
 /**
  * Why rules about `about` cannot choose a version where the wording does not
- * refer to it, as the end of "has a logic block …" or "has a dynamic
- * attribute …".
+ * refer to it, as the end of "has a logic block …".
  */
 const rulesAboutProblem = (
   about: DynamicValueRole,
@@ -764,12 +725,6 @@ export const dynamicValueStatus = (
       : undefined;
   };
   if (parsed.kind === 'intrinsic') {
-    if (context.nodeLabel === true) {
-      return {
-        status: 'unavailable',
-        problem: `cannot use ${description}: a node’s label can show only what is known about that node`,
-      };
-    }
     if (
       context.intrinsics !== undefined &&
       !context.intrinsics.has(parsed.name)
@@ -870,7 +825,7 @@ export const dynamicValueStatus = (
       },
     };
   }
-  if (parsed.kind === 'dynamicAttribute' && parsed.role !== undefined) {
+  if (parsed.kind === 'dynamicAttribute') {
     if (!context.roles.has(parsed.role)) {
       return roleUnavailable(description, parsed.role);
     }
@@ -889,63 +844,6 @@ export const dynamicValueStatus = (
       argument: { description, cases: [], numeric: false, optional: true },
     };
   }
-  // LEGACY(W3-E): a stage's own dynamic attribute.
-  if (parsed.kind === 'dynamicAttribute') {
-    const definition = context.dynamicAttributes?.get(parsed.id);
-    if (definition === undefined) {
-      return {
-        status: 'unknown',
-        problem: 'refers to a dynamic attribute that no longer exists',
-      };
-    }
-    if (caseKeys.length > 0) {
-      return {
-        status: 'unknown',
-        problem: `chooses between versions by each value of ${description}, but ${ANSWERS_ARE_NOT_CASES}`,
-      };
-    }
-    // The definition's own logic and wording are read where the text is
-    // shown, and so are those of the dynamic attributes its wording shows,
-    // so each value they read must be one that this text can read. A value
-    // that does not exist, an answer that it does not have, and a dynamic
-    // attribute that shows itself are problems of the definition, reported
-    // there (`findDynamicAttributeProblems`).
-    for (const readName of valueNamesReadThrough(
-      [dynamicValueNameFor(parsed)],
-      Object.fromEntries(context.dynamicAttributes ?? []),
-      { functions: context.functions },
-    )) {
-      const read = parseDynamicValueName(readName);
-      const status = dynamicValueStatus(
-        read,
-        { ...context, dynamicAttributes: undefined },
-        [],
-        readName,
-      );
-      if (status.status === 'unavailable') {
-        // The rules of a dynamic attribute are not a logic block.
-        const conditionAbout =
-          read?.kind === 'condition'
-            ? context.conditions?.get(read.conditionId)?.about
-            : undefined;
-        const about =
-          conditionAbout !== undefined && !context.roles.has(conditionAbout)
-            ? conditionAbout
-            : undefined;
-        return {
-          status: 'unavailable',
-          problem:
-            about === undefined
-              ? `has a dynamic attribute that ${status.problem}`
-              : `has a dynamic attribute ${rulesAboutProblem(about, context)}`,
-        };
-      }
-    }
-    return {
-      status: 'available',
-      argument: { description, cases: [], numeric: false, optional: false },
-    };
-  }
   if (!context.roles.has(parsed.role)) {
     return roleUnavailable(description, parsed.role);
   }
@@ -961,33 +859,6 @@ export const dynamicValueStatus = (
         cases: [],
         numeric: false,
         optional: context.absentRoles?.has(parsed.role) ?? false,
-      },
-    };
-  }
-  if (parsed.kind === 'participant') {
-    if (!(context.participantRoles?.has(parsed.role) ?? false)) {
-      return {
-        status: 'unavailable',
-        problem: `cannot use ${description}, because this is known only in the questions of a Family Pedigree stage’s person form`,
-      };
-    }
-    const cases = givenCases(BOOLEAN_CASES, caseKeys);
-    if ('wrong' in cases) {
-      return wrongCaseProblem(
-        description,
-        'neither for the participant nor for everyone else',
-      );
-    }
-    return {
-      status: 'available',
-      argument: {
-        description,
-        cases: cases.cases,
-        numeric: false,
-        optional: false,
-        ...(cases.exhaustive && { exhaustive: true }),
-        unshowable:
-          'It chooses which version of the wording is shown. Give the wording a version for the participant and a version for everyone else.',
       },
     };
   }

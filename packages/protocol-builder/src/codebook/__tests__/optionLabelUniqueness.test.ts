@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { readMessage } from '../../testing/i18n.ts';
@@ -33,18 +34,19 @@ const withIds = (options: readonly unknown[]): unknown[] =>
       : option,
   );
 
-const personDocument = (options: readonly unknown[]): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables: {
-    [CLOSENESS]: {
-      name: 'closeness',
-      type: 'ordinal',
-      options: withIds(options),
+const personDocument = (options: readonly unknown[]): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: {
+      [CLOSENESS]: {
+        name: 'closeness',
+        type: 'ordinal',
+        options: withIds(options),
+      },
     },
-  },
-});
+  });
 
 const SOUND: readonly unknown[] = [
   { label: { en: 'Close' }, value: 'close' },

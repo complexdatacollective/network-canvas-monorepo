@@ -16,6 +16,7 @@ import {
   VariableTypesKeys,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -121,12 +122,12 @@ const personVariables: SectionDoc['variables'] = {
   [SPOT]: { name: 'Spot', type: 'layout' },
 };
 
-const personDefinition = {
+const personDefinition = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
   variables: personVariables,
-} as const;
+} as const);
 
 const settingsSection = sectionId({ kind: 'settings' });
 const stageOrderSection = sectionId({ kind: 'stageOrder' });

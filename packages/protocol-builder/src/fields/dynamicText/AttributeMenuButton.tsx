@@ -52,21 +52,18 @@ export function useAttributeMenuState(
 /**
  * The Attribute button of a text editor's toolbar, and the popover that it
  * opens with the list (`children`) inside: from the button, or where `{` is
- * typed. Hidden while `suspended`, as when a dialog opened from the list is
- * in front of it. While `missing` is given, the button carries a warning dot,
+ * typed. While `missing` is given, the button carries a warning dot,
  * and `missing` is its description: that the text lacks something the list
  * offers and the text requires.
  */
 export function AttributeMenuButton({
   insert,
   state,
-  suspended = false,
   missing,
   children,
 }: Readonly<{
   insert: RichTextInsertState;
   state: AttributeMenuState;
-  suspended?: boolean;
   missing?: string;
   children: ReactNode;
 }>) {
@@ -74,7 +71,7 @@ export function AttributeMenuButton({
   const button = useRef<HTMLButtonElement>(null);
   const missingId = useId();
   const { trigger, commands } = insert;
-  const open = (state.menuOpen || trigger !== null) && !suspended;
+  const open = state.menuOpen || trigger !== null;
 
   return (
     <>

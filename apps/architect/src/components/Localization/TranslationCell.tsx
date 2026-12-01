@@ -26,16 +26,12 @@ import {
   createAssetBlockImages,
 } from '@codaco/protocol-builder/fields/assetBlocks/assetBlockImages';
 import { createAssetBlockView } from '@codaco/protocol-builder/fields/assetBlocks/AssetBlockView';
-import {
-  DynamicMessageEditor,
-  WORDING_EDITORS,
-} from '@codaco/protocol-builder/fields/dynamicText/DynamicMessageEditor';
+import { DynamicMessageEditor } from '@codaco/protocol-builder/fields/dynamicText/DynamicMessageEditor';
 import {
   type BlockMarkdown,
   DynamicMessageSummary,
 } from '@codaco/protocol-builder/fields/dynamicText/DynamicMessageSummary';
 import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
-import { NumberWordingEditor } from '@codaco/protocol-builder/fields/dynamicText/NumberWordingEditor';
 import {
   LocalizedMessageVersions,
   LocalizedMessageVersionsSummary,
@@ -59,7 +55,6 @@ import {
   ownerOfTextPath,
   type DynamicValueSite,
   dynamicValueContextFor,
-  nodeLabelValueContext,
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
@@ -311,8 +306,6 @@ type FallbackProps = {
     site: DynamicMessageSite;
     singleLine: boolean;
     fieldSummary?: (fieldId: string) => ReactNode;
-    /** Set for a dynamic attribute's number wording (see `DynamicMessageSummary`). */
-    numberWording?: Readonly<{ counted?: string | undefined }>;
   }>;
 };
 
@@ -376,7 +369,6 @@ const Fallback = ({
                 assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
               }
               fieldSummary={dynamic.fieldSummary}
-              numberWording={dynamic.numberWording}
             />
           </LineInParagraph>
         ) : messageArguments !== undefined ? (
@@ -471,7 +463,7 @@ const PlainTextCell = ({
   const fallbackShown = empty && error === undefined;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape' && draft.revertible) {
+    if (event.key === 'Escape' && draft.changed) {
       event.preventDefault();
       event.stopPropagation();
       draft.revert();
@@ -677,9 +669,9 @@ const useEditedCell = ({
 
   // Caught before the editor sees them, and only from its text: the toolbar
   // and the link form keep their own keys, and so does a text in a popup
-  // that the editor opened, such as a version of a dynamic attribute, whose
-  // keys reach the cell through React although the popup is elsewhere on
-  // the page.
+  // that the editor opened, such as the rules of a logic block, whose keys
+  // reach the cell through React although the popup is elsewhere on the
+  // page.
   const onKeyDownCapture = (event: KeyboardEvent<HTMLTableCellElement>) => {
     const editable = event.target;
     if (
@@ -692,7 +684,7 @@ const useEditedCell = ({
     if (event.key === 'Escape') {
       // In one version's line, Escape first folds the versions back into
       // their pill; only Escape in the text around them puts the cell back.
-      if (!draft.revertible || editable.matches('[data-version]')) return;
+      if (!draft.changed || editable.matches('[data-version]')) return;
       event.preventDefault();
       event.stopPropagation();
       holdFocus();
@@ -1012,7 +1004,8 @@ const MessageCell = ({
 
 /**
  * The codebook entity type whose own text (a node type's Label, or the text
- * of a dynamic attribute) is at `path`, or undefined for any other text.
+ * of one of its dynamic attributes) is at `path`, or undefined for any other
+ * text.
  */
 const codebookEntityAt = (
   path: TranslationRow['path'],
@@ -1028,19 +1021,26 @@ const codebookEntityAt = (
   return typeof type === 'string' ? { entity, type } : undefined;
 };
 
+/** The conditions and uses of functions of an owner, as the table holds them. */
+type TextDefinitions = Readonly<{
+  conditions: Readonly<Record<string, unknown>>;
+  functions: Readonly<Record<string, unknown>>;
+}>;
+
 /**
- * `codebook`, with the conditions of the entity type `of` as the table holds
- * them (`conditions`), or as it is when the table holds none.
+ * `codebook`, with the conditions and uses of functions of the entity type
+ * `of` as the table holds them (`definitions`), or as it is when the table
+ * holds none.
  */
-const codebookWithConditions = (
+const codebookWithDefinitions = (
   codebook: unknown,
   of: NonNullable<ReturnType<typeof codebookEntityAt>>,
-  conditions: Readonly<Record<string, unknown>> | undefined,
+  definitions: TextDefinitions | undefined,
 ): unknown => {
-  if (conditions === undefined || !isRecord(codebook)) return codebook;
+  if (definitions === undefined || !isRecord(codebook)) return codebook;
   if (of.entity === 'ego') {
     const ego = isRecord(codebook.ego) ? codebook.ego : {};
-    return { ...codebook, ego: { ...ego, conditions } };
+    return { ...codebook, ego: { ...ego, ...definitions } };
   }
   const held = codebook[of.entity];
   const types = isRecord(held) ? held : {};
@@ -1048,20 +1048,20 @@ const codebookWithConditions = (
   const definition = isRecord(typeDefinition) ? typeDefinition : {};
   return {
     ...codebook,
-    [of.entity]: { ...types, [of.type]: { ...definition, conditions } },
+    [of.entity]: { ...types, [of.type]: { ...definition, ...definitions } },
   };
 };
 
 /**
  * What text at `path` can show: the roles on screen where it sits and their
- * attributes, and the conditions and dynamic attributes its stage (or node
- * label) declares, as the table holds them. The text of a codebook entity
- * type's definitions shows what is known of its own entity instead, and the
- * conditions and functions that the type declares. A cell writes them as the stage
- * editor does: its logic blocks can test new rules, and its text can show a
- * new dynamic attribute (see `useDefinitionsInTable`). `locale` is the
- * language of the cell whose editor writes them, which keeps the change, so
- * that Escape there puts it back; without it they are only read.
+ * attributes, and the conditions and uses of functions that its stage
+ * declares, as the table holds them. The text of a codebook entity type's
+ * definitions shows what is known of its own entity instead, and the
+ * conditions and functions that the type declares. A cell writes the
+ * conditions as the stage editor does: its logic blocks can test new rules
+ * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
+ * editor writes them, which keeps the change, so that Escape there puts it
+ * back; without it they are only read.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],
@@ -1075,7 +1075,7 @@ const useDynamicSite = (
     locale === undefined ? undefined : { path, locale },
   );
   const conditions = definitions?.conditions;
-  const dynamicAttributes = definitions?.dynamicAttributes;
+  const functions = definitions?.functions;
   return useMemo(() => {
     const [root, stageIndex, ...sitePath] = stablePath;
     const stage =
@@ -1084,30 +1084,20 @@ const useDynamicSite = (
         : undefined;
     const codebook = protocol?.codebook;
     const conditionValues = conditions?.values ?? {};
-    const shared = {
-      dynamicAttributes: {
-        values: dynamicAttributes?.values ?? {},
-        ...(dynamicAttributes?.set !== undefined && {
-          set: dynamicAttributes.set,
-        }),
-      },
-    };
     const setConditions =
       conditions?.set === undefined ? {} : { set: conditions.set };
+    const held =
+      conditions === undefined || functions === undefined
+        ? undefined
+        : { conditions: conditions.values, functions: functions.values };
     // A node type's Label and the text of an entity type's dynamic
-    // attributes read only their own entity, whatever stage shows them. The
-    // dynamic attributes they show are the entity type's, which the context
-    // names; none is declared beside the text as a stage's are.
+    // attributes read only their own entity, whatever stage shows them.
     const definitionOf =
       site === 'codebookDefinition' ? codebookEntityAt(stablePath) : undefined;
     if (definitionOf !== undefined) {
       return {
         context: codebookDefinitionValueContext({
-          codebook: codebookWithConditions(
-            codebook,
-            definitionOf,
-            conditions?.values,
-          ),
+          codebook: codebookWithDefinitions(codebook, definitionOf, held),
           entity: definitionOf.entity,
           type: definitionOf.type,
         }),
@@ -1124,44 +1114,11 @@ const useDynamicSite = (
         },
       };
     }
-    // A node type's own label sits in the codebook, and shows what is known
-    // of the node it is on rather than what a stage shows.
-    const labelledNodeType =
-      // The wording of the label's dynamic attributes is shown in the label.
-      (site === 'nodeLabel' || site === 'dynamicAttribute') &&
-      root === 'codebook' &&
-      stablePath[1] === 'node'
-        ? stablePath[2]
-        : undefined;
-    if (typeof labelledNodeType === 'string') {
-      return {
-        ...shared,
-        context: nodeLabelValueContext({
-          codebook,
-          nodeType: labelledNodeType,
-          conditions: conditions?.values,
-        }),
-        conditions: {
-          values: conditionValues,
-          ...setConditions,
-          codebook,
-          subject: { entity: 'node', type: labelledNodeType },
-          allowEgoRules: false,
-        },
-        owner: 'nodeLabel',
-      };
-    }
     const subject: unknown =
       isRecord(stage) && 'subject' in stage ? stage.subject : undefined;
-    const drafted = isRecord(stage)
-      ? {
-          ...stage,
-          conditions: conditions?.values,
-          dynamicAttributes: dynamicAttributes?.values,
-        }
-      : stage;
+    const drafted =
+      isRecord(stage) && held !== undefined ? { ...stage, ...held } : stage;
     return {
-      ...shared,
       context: dynamicValueContextFor({
         codebook,
         stage: drafted,
@@ -1181,7 +1138,7 @@ const useDynamicSite = (
         allowEgoRules: true,
       },
     };
-  }, [protocol, stablePath, site, conditions, dynamicAttributes]);
+  }, [protocol, stablePath, site, conditions, functions]);
 };
 
 /**
@@ -1338,33 +1295,9 @@ const FormContentCell = ({
 };
 
 /**
- * The value name of the attribute that the dynamic attribute whose wording
- * `place` is counts, when it is number wording (see `TranslationRow`'s
- * `arguments`), or undefined when it counts none yet.
- */
-const countedBy = (
-  row: TranslationRow,
-  site: DynamicMessageSite,
-): Readonly<{ counted?: string | undefined }> | undefined => {
-  if (row.arguments === undefined) return undefined;
-  const { place } = row;
-  if (place.kind !== 'dynamicAttributeWording') return {};
-  const definition: unknown = site.dynamicAttributes?.values[place.id];
-  return {
-    counted:
-      isRecord(definition) && typeof definition.value === 'string'
-        ? definition.value
-        : undefined,
-  };
-};
-
-/**
  * Text that can show values the interview fills in: shown with its values
  * as pills until the cell has focus, then edited in the cell with the stage
- * editor's own editor, offering the values text there can show. The wording
- * of a dynamic attribute's version is edited as the dynamic attribute's own
- * editor edits it: its menu does not offer the dynamic attribute itself, and
- * number wording has a version for each plural form of the language.
+ * editor's own editor, offering the values text there can show.
  */
 const DynamicCell = ({
   dynamicValues,
@@ -1376,9 +1309,6 @@ const DynamicCell = ({
   // As the text's field declares it (see `RichTextCell`).
   const { markdown, singleLine, assetBlocks } = textFieldPropsFor(row);
   const value = rowValueWithCell(row, locale, draft.text);
-  const ownDynamicAttribute =
-    row.place.kind === 'dynamicAttributeWording' ? row.place.id : undefined;
-  const numberWording = countedBy(row, site);
   return (
     <EditedCellFrame
       {...props}
@@ -1391,7 +1321,7 @@ const DynamicCell = ({
         assetBlocks,
         locale,
         localization,
-        dynamic: { site, singleLine, numberWording },
+        dynamic: { site, singleLine },
       }}
       summaryClassName={markdown ? CELL_TEXT_CLASSES : PLAIN_TEXT_CLASSES}
       summary={
@@ -1405,51 +1335,29 @@ const DynamicCell = ({
             blockMarkdown={
               assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
             }
-            numberWording={numberWording}
           />
         </LineInParagraph>
       }
-      renderEditor={({ id, describedBy, invalid }) =>
-        numberWording !== undefined ? (
-          <NumberWordingEditor
-            id={id}
-            name={id}
-            ariaLabelledBy={labelledBy}
-            ariaDescribedBy={describedBy}
-            ariaInvalid={invalid}
-            autoFocus
-            readOnly={false}
-            message={draft.text}
-            onMessageChange={(next) => draft.change(next)}
-            locale={locale}
-            site={site}
-            ownDynamicAttribute={ownDynamicAttribute}
-            counted={numberWording.counted}
-            editors={WORDING_EDITORS}
-            className={CELL_EDITOR_CLASSES}
-          />
-        ) : (
-          <DynamicMessageEditor
-            id={id}
-            name={id}
-            ariaLabelledBy={labelledBy}
-            ariaDescribedBy={describedBy}
-            ariaInvalid={invalid}
-            autoFocus
-            readOnly={false}
-            markdown={markdown}
-            singleLine={singleLine}
-            assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
-            message={draft.text}
-            onMessageChange={(next) => draft.change(next ?? '')}
-            locale={locale}
-            site={site}
-            ownDynamicAttribute={ownDynamicAttribute}
-            showsProblems={false}
-            className={CELL_EDITOR_CLASSES}
-          />
-        )
-      }
+      renderEditor={({ id, describedBy, invalid }) => (
+        <DynamicMessageEditor
+          id={id}
+          name={id}
+          ariaLabelledBy={labelledBy}
+          ariaDescribedBy={describedBy}
+          ariaInvalid={invalid}
+          autoFocus
+          readOnly={false}
+          markdown={markdown}
+          singleLine={singleLine}
+          assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
+          message={draft.text}
+          onMessageChange={(next) => draft.change(next ?? '')}
+          locale={locale}
+          site={site}
+          showsProblems={false}
+          className={CELL_EDITOR_CLASSES}
+        />
+      )}
     />
   );
 };

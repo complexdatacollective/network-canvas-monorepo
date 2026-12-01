@@ -52,6 +52,8 @@ import { testVariableId } from '../../../testing/testId.ts';
  */
 const mocks = await vi.hoisted(async () => {
   const testIds = await import('../../../testing/testId.ts');
+  const { withDefaultNodeLabel } =
+    await import('@codaco/protocol-validation/testing');
   const ids = {
     PERSON_TYPE: testIds.testTypeId('person'),
     AGE: testIds.testVariableId('age'),
@@ -59,7 +61,7 @@ const mocks = await vi.hoisted(async () => {
     SATISFACTION: testIds.testVariableId('satisfaction'),
     CONSENTS: testIds.testVariableId('consents'),
   };
-  const person = {
+  const person = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1' as const,
     shape: { default: 'circle' as const },
@@ -92,7 +94,7 @@ const mocks = await vi.hoisted(async () => {
         validation: { required: true },
       },
     },
-  };
+  });
   const context: ProtocolBuilderProtocolContext = {
     codebook: { node: { [ids.PERSON_TYPE]: person } },
     assets: {},

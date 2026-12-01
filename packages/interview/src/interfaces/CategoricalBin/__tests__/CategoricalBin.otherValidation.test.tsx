@@ -20,7 +20,9 @@ import {
   type Codebook,
   dynamicValueNameFor,
   type Validation,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -162,7 +164,7 @@ function buildCodebook(
 ): Codebook {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -206,7 +208,7 @@ function buildCodebook(
             component: 'Text',
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },

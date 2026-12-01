@@ -5,7 +5,9 @@ import {
   createEntityTypeId,
   createOptionId,
   createVariableId,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { type NcNetwork, NcNetworkSchema } from '@codaco/shared-consts';
 import {
   encryptedNetwork,
@@ -32,7 +34,7 @@ const CAT_EGO = createVariableId();
 function makeCodebook(): Codebook {
   return {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -69,7 +71,7 @@ function makeCodebook(): Codebook {
             component: 'Text',
           },
         },
-      },
+      }),
     },
     edge: {
       [FRIEND]: {

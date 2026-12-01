@@ -4,7 +4,7 @@ import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
 import { testId, testVariableId } from '../../../../__tests__/testIds.ts';
-import { formOf } from '../../../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
 import {
@@ -60,7 +60,7 @@ const protocolWith = (
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -110,7 +110,7 @@ const protocolWith = (
             ],
           },
         },
-      },
+      }),
     },
     edge: {
       family: {

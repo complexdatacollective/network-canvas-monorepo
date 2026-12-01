@@ -11,6 +11,7 @@ import type { RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
 import {
   EdgeCountRulesProvider,
+  ParticipantRulesProvider,
   useRuleCodebook,
 } from '../rules/ruleCodebookSource.ts';
 import type { RuleTypeOption } from '../rules/RuleEditorDialog.tsx';
@@ -341,15 +342,19 @@ export function QueryRuleSetField(
  * node it is shown with, an edge rule about the edges that join that node to
  * others (or about the edge itself, for an edge's form), an ego rule about
  * the participant. `targets` says which of these this text has. The codebook
- * it builds against is the one a `RuleCodebookProvider` gives.
+ * it builds against is the one a `RuleCodebookProvider` gives. Where the node
+ * may be the participant, a node rule may also ask whether it is.
  */
 export function ConditionRuleSetField({
   aboutEdge = false,
+  participantRules = false,
   ...props
 }: Omit<RuleSetFieldProps, 'variant' | 'addRuleLabel' | 'targetLabels'> &
   Readonly<{
     /** Whether the rules are asked of an edge rather than of a node. */
     aboutEdge?: boolean;
+    /** Whether the node that the rules are asked of may be the participant. */
+    participantRules?: boolean;
   }>) {
   const intl = useAppIntl();
   const targetLabels = useMemo(
@@ -367,12 +372,14 @@ export function ConditionRuleSetField({
   return (
     // Edges are counted for a node, so only its rules may count them.
     <EdgeCountRulesProvider value={!aboutEdge}>
-      <RuleSetControl
-        {...props}
-        variant="query"
-        targetLabels={targetLabels}
-        addRuleLabel={intl.formatMessage(messages.addConditionRule)}
-      />
+      <ParticipantRulesProvider value={participantRules && !aboutEdge}>
+        <RuleSetControl
+          {...props}
+          variant="query"
+          targetLabels={targetLabels}
+          addRuleLabel={intl.formatMessage(messages.addConditionRule)}
+        />
+      </ParticipantRulesProvider>
     </EdgeCountRulesProvider>
   );
 }

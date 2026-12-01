@@ -8,7 +8,7 @@ import {
   dynamicValueParticipantRolesAt,
   dynamicValueRolesAt,
   type LabelledDynamicValueRole,
-  nodeLabelValueContext,
+  codebookDefinitionValueContext,
   optionCaseKey,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
@@ -150,7 +150,7 @@ describe('dynamicValueChoices', () => {
     expect(label).toMatchObject({ kind: 'label', optional: false });
   });
 
-  it('offers whether the node is the participant on a Family Pedigree person form, after its label', () => {
+  it('offers no value for whether the node is the participant on a Family Pedigree person form: a rule asks it', () => {
     const form = { entity: 'node', isStageSubject: true } as const;
     const pedigree: DynamicValueSiteContext = {
       ...contextFor('FamilyPedigree', 'formField', true),
@@ -167,26 +167,9 @@ describe('dynamicValueChoices', () => {
         .filter((name) => name.startsWith('node_')),
     ).toEqual([
       'node_label',
-      'node_isParticipant',
       attribute('node', NODE_NAME),
       attribute('node', CLOSENESS),
     ]);
-    const participant = choices.find(
-      (choice) => choice.name === 'node_isParticipant',
-    );
-    expect(participant).toMatchObject({
-      kind: 'participant',
-      optional: false,
-      unshowable: 'switch',
-    });
-    // It is worded for by whether it is true.
-    expect(participant?.options.map((option) => option.caseKey)).toEqual([
-      'true',
-    ]);
-    // Any other node form has no participant among its nodes.
-    expect(namesAt(contextFor('AlterForm', 'formField', true))).not.toContain(
-      'node_isParticipant',
-    );
   });
 
   it('offers an edge form both ends of its edge by label alone', () => {
@@ -284,8 +267,8 @@ describe('dynamicValueChoices', () => {
   });
 });
 
-describe('what a node type’s own label can show', () => {
-  const context = nodeLabelValueContext({
+describe('what the text of a node type’s definitions can show', () => {
+  const context = codebookDefinitionValueContext({
     codebook: {
       node: {
         [PERSON]: {
@@ -294,31 +277,32 @@ describe('what a node type’s own label can show', () => {
             [NAME_VAR]: { name: 'name', type: 'text' },
             [NODE_SECRET]: { name: 'secret', type: 'text', encrypted: true },
           },
+          conditions: {
+            [IS_OLD]: {
+              about: 'node',
+              rules: [
+                {
+                  id: testId('rule/is-old'),
+                  type: 'node',
+                  options: {
+                    type: PERSON,
+                    attribute: NAME_VAR,
+                    operator: 'EXISTS',
+                  },
+                },
+              ],
+            },
+          },
         },
       },
       edge: { [KNOWS]: { name: 'Knows' }, [LIKES]: { name: 'Likes a lot' } },
     },
-    nodeType: PERSON,
-    conditions: {
-      [IS_OLD]: {
-        about: 'node',
-        rules: [
-          {
-            id: testId('rule/is-old'),
-            type: 'node',
-            options: {
-              type: PERSON,
-              attribute: NAME_VAR,
-              operator: 'EXISTS',
-            },
-          },
-        ],
-      },
-    },
+    entity: 'node',
+    type: PERSON,
   });
   const choices = dynamicValueChoices(context);
 
-  it('offers the default label and the node’s attributes, but no encrypted one, no ego attribute and no date', () => {
+  it('offers the node’s Label and its attributes, but no encrypted one and no ego attribute', () => {
     expect(
       choices
         .filter(
@@ -326,10 +310,6 @@ describe('what a node type’s own label can show', () => {
         )
         .map((choice) => choice.name),
     ).toEqual(['node_label', attribute('node', NAME_VAR)]);
-    expect(
-      choices.find((choice) => choice.kind === 'label')?.defaultLabel,
-    ).toBe(true);
-    expect(choices.some((choice) => choice.kind === 'intrinsic')).toBe(false);
     expect(choices.some((choice) => choice.role === 'ego')).toBe(false);
   });
 

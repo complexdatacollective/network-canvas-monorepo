@@ -5,6 +5,7 @@ import {
   fixtureStageIds,
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../__tests__/writeInto.ts';
@@ -51,9 +52,7 @@ describe('creating a roster name generator', () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Roster' }),
     );
-    await screen.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    await screen.findByText('The data file has these columns: age and name.');
 
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
@@ -73,6 +72,24 @@ describe('creating a roster name generator', () => {
       type: 'NameGeneratorRoster',
       subject: { entity: 'node', type: fixtureTypeId('node', 'person') },
       dataSource: 'roster_data',
+      // Mapped automatically once the file has been read: each column is
+      // stored in the attribute of the same name.
+      columnMapping: [
+        {
+          column: 'age',
+          variable: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'age',
+          ),
+        },
+        {
+          column: 'name',
+          variable: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'name',
+          ),
+        },
+      ],
     });
     // The heading over the people it offers, which the researcher was never
     // asked for: the interview shows Network Canvas's, so the stage holds none.
@@ -108,9 +125,7 @@ describe('creating a roster name generator', () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Roster' }),
     );
-    await screen.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    await screen.findByText('The data file has these columns: age and name.');
 
     expect(harness.outline().map((section) => section.title)).toEqual(order);
   });

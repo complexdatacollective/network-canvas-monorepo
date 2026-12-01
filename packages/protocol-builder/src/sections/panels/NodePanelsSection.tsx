@@ -14,6 +14,7 @@ import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers
 import Section from '@codaco/fresco-ui/Section';
 import type { Asset } from '@codaco/protocol-validation';
 
+import { usePanelColumnMapping } from '../../editors/name-generator-roster/useAutomaticColumnMapping.ts';
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
 import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
@@ -502,6 +503,13 @@ export default function NodePanelsSection() {
   // codebook would be offering nothing at all.
   const waiting = subject === undefined;
   const panelsValidation = usePanelsValidation();
+  // Keeps each panel's column mapping in step with its data file when the
+  // panel is saved. Stable, so the list keeps one configuration.
+  const panelColumnMapping = usePanelColumnMapping();
+  const panelRows = useMemo<RowListConfig>(
+    () => ({ ...PANEL_ROWS, beforeSave: panelColumnMapping }),
+    [panelColumnMapping],
+  );
 
   return (
     <BuilderSection
@@ -515,7 +523,7 @@ export default function NodePanelsSection() {
       disabled={waiting}
       capability={PANELS_CAPABILITY}
     >
-      <RowList config={PANEL_ROWS}>
+      <RowList config={panelRows}>
         <Field<typeof ArrayField<RowValues>>
           name={PANELS}
           label={intl.formatMessage(nodePanelsMessages.fieldLabel)}
@@ -549,7 +557,8 @@ const newPanel = () => ({ dataSource: INTERVIEW_NETWORK });
  *
  * A module constant, because nothing in it varies with the stage — see
  * `RowListConfig` for why an identity that moved would cost the researcher the
- * dialog they had open.
+ * dialog they had open. `NodePanelsSection` adds the step that keeps a panel's
+ * column mapping, which keeps one identity as well.
  */
 const PANEL_ROWS: RowListConfig = {
   Preview: PanelPreview,

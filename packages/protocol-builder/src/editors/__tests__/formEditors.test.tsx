@@ -62,14 +62,14 @@ const FORM_EDITORS: FormEditorCase[] = [
     stageId: 'information-1',
     editor: informationStageEditor,
     sections: ['Content', 'Skip logic', 'Interviewer guidance'],
-    ownedKeys: ['conditions', 'content', 'dynamicAttributes', 'label'],
+    ownedKeys: ['conditions', 'content', 'functions', 'label'],
   },
   {
     interfaceName: 'EgoForm',
     stageId: 'ego-form-1',
     editor: egoFormStageEditor,
     sections: ['Form', 'Skip logic', 'Interviewer guidance'],
-    ownedKeys: ['conditions', 'dynamicAttributes', 'form', 'label'],
+    ownedKeys: ['conditions', 'form', 'functions', 'label'],
   },
   {
     interfaceName: 'AlterForm',
@@ -82,7 +82,7 @@ const FORM_EDITORS: FormEditorCase[] = [
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['conditions', 'dynamicAttributes', 'form', 'label', 'subject'],
+    ownedKeys: ['conditions', 'form', 'functions', 'label', 'subject'],
   },
   {
     interfaceName: 'AlterEdgeForm',
@@ -95,7 +95,7 @@ const FORM_EDITORS: FormEditorCase[] = [
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['conditions', 'dynamicAttributes', 'form', 'label', 'subject'],
+    ownedKeys: ['conditions', 'form', 'functions', 'label', 'subject'],
   },
 ];
 

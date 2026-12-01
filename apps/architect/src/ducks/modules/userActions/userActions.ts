@@ -553,6 +553,9 @@ type ProtocolMigrationResult =
       >;
     };
 
+/** The columns of each data file, with their types, by asset id. */
+type DataFileColumns = Awaited<ReturnType<typeof collectDataFileColumns>>;
+
 /**
  * The columns of each data file that a stage of `protocol` creates nodes
  * from, by asset id, for a migration that is about to run: the 8→9 migration
@@ -565,7 +568,7 @@ const dataFileColumnsForUpgrade = async (
   protocol: CurrentProtocol,
   approved: boolean,
   assets: readonly ExtractedAsset[],
-): Promise<Record<string, readonly string[]> | undefined> =>
+): Promise<DataFileColumns | undefined> =>
   approved &&
   checkSchemaVersion(protocol) === schemaVersionStates.UPGRADE_PROTOCOL
     ? await collectDataFileColumns(protocol, assets)
@@ -580,7 +583,7 @@ const handleProtocolMigration = ({
 }: {
   protocol: CurrentProtocol;
   name: string;
-  dataFileColumns: Record<string, readonly string[]> | undefined;
+  dataFileColumns: DataFileColumns | undefined;
   approved: boolean;
   source: ImportSource;
 }): ProtocolMigrationResult => {

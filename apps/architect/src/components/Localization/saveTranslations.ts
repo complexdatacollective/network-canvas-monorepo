@@ -7,20 +7,12 @@ import type {
 } from '@codaco/fresco-ui/form/store/types';
 import {
   type CurrentProtocol,
-  dynamicValueNameFor,
-  dynamicValueNamesIn,
   type FieldTextProblem,
   findFieldTextProblems,
-  isOwnTextOf,
   type LocaleTag,
-  ownerOfTextPath,
   type ProtocolValidationIssue,
-  type TextPlace,
-  textPlaceOf,
   validateProtocol,
-  VERSION_WITHOUT_WORDING,
 } from '@codaco/protocol-validation';
-import { valueAtPath } from '@codaco/shared-consts';
 import { setProtocolLocalizedStrings } from '~/ducks/modules/activeProtocol';
 import type { AppDispatch, RootState } from '~/ducks/store';
 import {
@@ -37,13 +29,7 @@ import {
   readTranslationFieldName,
   translationFieldName,
 } from './cellNames';
-import {
-  findRow,
-  isBlankTranslation,
-  storedTranslation,
-  suppliedCellText,
-} from './rowText';
-import { isDynamicAttributeWordingOf } from './tableDefinitions';
+import { findRow, isBlankTranslation, suppliedCellText } from './rowText';
 import { protocolAfter, tableChanges } from './tableProtocol';
 import { describePlace } from './textPlaces';
 import {
@@ -62,20 +48,6 @@ const messages = defineMessages({
       'This translation cannot be saved, because the wording it belongs to, or its language, has been removed from the protocol.',
     description:
       'Shown above the translation table when saving fails because a translation typed into it belongs to a localized string, or a language, that is no longer in the protocol.',
-  },
-  versionWithoutWording: {
-    id: 'architect.localization.translationTable.versionWithoutWording',
-    defaultMessage:
-      'A dynamic attribute in this translation has no wording in {language} for some of its versions. Select the dynamic attribute to write the missing wording.',
-    description:
-      'Shown in a cell of the translation table when its translation shows a dynamic attribute (words that change with the answers given in the interview) that was created in the table and has no wording in the cell’s language for some of its versions, nor in the language that the cell’s language falls back to. language is the cell’s language.',
-  },
-  versionNeedsWording: {
-    id: 'architect.localization.translationTable.versionNeedsWording',
-    defaultMessage:
-      'Participants who read {language} see this dynamic attribute, so this version needs wording in {language}.',
-    description:
-      'Shown in an empty cell of the translation table that contains the wording of one version of a dynamic attribute (words that change with the answers given in the interview), when a translation in the cell’s language shows the dynamic attribute and neither the cell’s language nor the language it falls back to has wording for this version. language is the cell’s language.',
   },
   problemInPlace: {
     id: 'architect.localization.translationTable.problemInPlace',
@@ -162,58 +134,6 @@ const newValidationIssues = async (
     : result.error.issues.filter((issue) => !standing.has(issueKey(issue)));
 };
 
-/**
- * The language that a version of a dynamic attribute needs wording in, when
- * `issue` is that problem (`VERSION_WITHOUT_WORDING`).
- */
-const versionWithoutWordingIn = (issue: object): LocaleTag | undefined => {
-  const params: unknown = Reflect.get(issue, 'params');
-  if (typeof params !== 'object' || params === null) return undefined;
-  const locale: unknown = Reflect.get(params, 'locale');
-  return Reflect.get(params, 'rule') === VERSION_WITHOUT_WORDING &&
-    typeof locale === 'string'
-    ? locale
-    : undefined;
-};
-
-/**
- * Where `path` is a version's wording in one language
- * (`…dynamicAttributes.<id>.<version path>.<language>`), the cells in that
- * language whose text shows the dynamic attribute: the texts of its owner
- * (its stage, or its node label).
- */
-const cellsShowingDynamicAttributeAt = (
-  groups: readonly TranslationGroup[],
-  protocol: CurrentProtocol,
-  path: readonly PropertyKey[],
-): readonly CellAt[] => {
-  const textPath = path.filter(
-    (segment): segment is string | number => typeof segment !== 'symbol',
-  );
-  const place = textPlaceOf(textPath.slice(0, -1));
-  const locale = textPath.at(-1);
-  if (
-    place.kind !== 'dynamicAttributeWording' ||
-    typeof locale !== 'string' ||
-    !protocol.localization.locales.includes(locale)
-  ) {
-    return [];
-  }
-  const { owner } = place;
-  const name = dynamicValueNameFor({ kind: 'dynamicAttribute', id: place.id });
-  return groups.flatMap((group) =>
-    group.rows.flatMap((row) => {
-      const value = isOwnTextOf(row.place, owner)
-        ? valueAtPath(protocol, [...row.path, locale])
-        : undefined;
-      return typeof value === 'string' &&
-        dynamicValueNamesIn(value).includes(name)
-        ? [{ row, locale }]
-        : [];
-    }),
-  );
-};
-
 /** Where a problem a save would leave is said, and what is said there. */
 type PlacedIssue =
   | Readonly<{ kind: 'cells'; cells: readonly CellAt[]; message: string }>
@@ -222,9 +142,7 @@ type PlacedIssue =
 /**
  * Where `issue`, found in `after`, is said: on the cell its path names, by
  * the text and the language in it; on each of the text's cells when it names
- * a text but no language; for the wording of a dynamic attribute created in
- * the table, which has no row yet, on the cells whose text shows it in that
- * language; and otherwise above the table, naming where it is.
+ * a text but no language; and otherwise above the table, naming where it is.
  */
 const placeIssue = (
   issue: ProtocolValidationIssue,
@@ -232,10 +150,9 @@ const placeIssue = (
   groups: readonly TranslationGroup[],
   words: Words,
 ): PlacedIssue => {
-  const { intl, languageName } = words;
+  const { intl } = words;
   const { locales } = after.localization;
   const details = issue.message;
-  const unworded = versionWithoutWordingIn(issue);
   const row = rowAt(groups, issue.path);
   if (row !== undefined) {
     const next = issue.path[row.path.length];
@@ -247,25 +164,7 @@ const placeIssue = (
         row,
         locale: cellLocale,
       })),
-      message:
-        unworded === undefined
-          ? describeUnusableText(intl, details)
-          : intl.formatMessage(messages.versionNeedsWording, {
-              language: languageName(unworded),
-            }),
-    };
-  }
-  const showing =
-    unworded === undefined
-      ? []
-      : cellsShowingDynamicAttributeAt(groups, after, issue.path);
-  if (showing.length > 0) {
-    return {
-      kind: 'cells',
-      cells: showing,
-      message: intl.formatMessage(messages.versionWithoutWording, {
-        language: languageName(unworded ?? ''),
-      }),
+      message: describeUnusableText(intl, details),
     };
   }
   const place = describePlace(
@@ -444,29 +343,12 @@ export const saveTranslations = async ({
 };
 
 /**
- * Whether the text at `place` is the wording of a version of a dynamic
- * attribute whose logic a cell in `values` changed: the version may have
- * moved to another version's place.
- */
-const isWordingOfChangedLogic = (values: Values, place: TextPlace) =>
-  Object.entries(values).some(([name, value]) => {
-    const cell = readTranslationFieldName(name);
-    const owner = cell === undefined ? undefined : ownerOfTextPath(cell.path);
-    return (
-      owner !== undefined &&
-      readCellValue(value).logic?.dynamicAttributes !== undefined &&
-      isDynamicAttributeWordingOf(place, owner)
-    );
-  });
-
-/**
  * Makes what the table's cells hold what the protocol has, once `values` are
  * saved into the protocol that `state` has, so closing the table loses
  * nothing and asks nothing. No cell holds logic any more: it is the
  * protocol's now. A cell saved empty that still has focus was never left, so
  * a text Network Canvas words is given Network Canvas's wording, which is
- * what the protocol now shows there; and the wording of each version of a
- * dynamic attribute whose logic was saved is read again from the protocol.
+ * what the protocol now shows there.
  */
 export const settleSavedCells = (
   formStore: FormStoreApi,
@@ -480,9 +362,6 @@ export const settleSavedCells = (
       const row = findRow(state, cell.path);
       const { text } = readCellValue(value);
       if (row === undefined) return [name, cellValue(text)];
-      if (isWordingOfChangedLogic(values, row.place)) {
-        return [name, cellValue(storedTranslation(row, cell.locale))];
-      }
       const suppliedText = suppliedCellText(row, cell.locale);
       return [
         name,

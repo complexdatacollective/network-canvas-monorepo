@@ -17,7 +17,10 @@ import {
   type ComposerFormField,
   type FormField,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
@@ -70,7 +73,7 @@ function makeWrapper() {
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [NODE_TYPE]: {
+            [NODE_TYPE]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [NAME_VAR]: {
@@ -111,7 +114,7 @@ function makeWrapper() {
                   component: 'Text',
                 },
               },
-            },
+            }),
           },
         },
         stages: [{ id: 'stage1', type: 'Information' }],

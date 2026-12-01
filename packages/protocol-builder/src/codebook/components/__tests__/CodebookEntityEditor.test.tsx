@@ -13,16 +13,15 @@ import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
-import NodeLabelField from '../../../fields/NodeLabelField.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookEditorHost } from '../../__tests__/codebookEditorHost.tsx';
 import { codebookRefusalMessage } from '../../compoundFailureCopy.ts';
-import { NodeLabelFieldProvider } from '../../nodeLabelFieldSlot.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';
 import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
 
@@ -58,7 +57,7 @@ const PERSON_SECTION = sectionId({
 /** What a host says when it fails: the schema's own sentence about a path. */
 const HOST_WORDS = 'Invalid input: expected object, received undefined';
 
-const NODE_DOCUMENT: SectionDoc = {
+const NODE_DOCUMENT: SectionDoc = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -70,7 +69,7 @@ const NODE_DOCUMENT: SectionDoc = {
       component: 'Number',
     },
   },
-};
+});
 
 const applied = (): CodebookWriteOutcome => ({
   status: 'applied',
@@ -486,12 +485,12 @@ describe('CodebookEntityEditor', () => {
     {
       label: 'node',
       subject: { entity: 'node', type: NEW_PERSON },
-      draft: {
+      draft: nodeTypeFixture({
         name: 'NewPerson',
         color: 'node-color-seq-2',
         icon: 'add-a-person',
         shape: { default: 'square' },
-      },
+      }),
       // A new node type is given the default Label.
       expected: withDefaultNodeLabel({
         name: 'NewPerson',
@@ -735,285 +734,84 @@ describe('CodebookEntityEditor', () => {
   });
 });
 
-describe('a node type’s Dynamic label', () => {
-  const CODEBOOK = {
-    node: {
-      [PERSON_ADULT]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        icon: 'add-a-person',
-        shape: { default: 'circle' },
-        variables: {
-          [AGE]: { name: 'Age', type: 'number', component: 'Number' },
-        },
-      },
-    },
-  } as const;
+describe('a node type’s Label', () => {
+  const NICKNAME = testVariableId('nickname');
+  const MOOD = testId('dynamic attribute/mood');
+  const UNUSED_CONDITION = testId('condition/unused');
+  const UNUSED_FUNCTION = testId('function/unused');
+  const nickname = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NICKNAME,
+  });
 
+  // A Label of the researcher's own, a dynamic attribute, and a condition
+  // and a function that nothing reads: a save keeps every one of them.
   const LABELLED: SectionDoc = {
     ...NODE_DOCUMENT,
-    dynamicLabel: { text: { en: 'Friend' } },
+    variables: {
+      ...(NODE_DOCUMENT.variables as Record<string, unknown>),
+      [NICKNAME]: { name: 'Nickname', type: 'text', component: 'Text' },
+    },
+    label: { en: `{${nickname}} 🙂` },
+    dynamicAttributes: {
+      [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+    },
+    conditions: {
+      [UNUSED_CONDITION]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'participant',
+            id: testId('rule/participant'),
+            options: { is: true },
+          },
+        ],
+      },
+    },
+    functions: {
+      [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    },
   };
 
-  const renderWithCodebook = (document: SectionDoc, onSubmit: SubmitEntity) =>
+  const renderLabelled = (onSubmit: SubmitEntity) =>
     render(
-      <NodeLabelFieldProvider value={NodeLabelField}>
-        <CodebookEntityEditor
-          mode="update"
-          sessionKey="label"
-          subject={NODE_SUBJECT}
-          initialDraft={document}
-          authoritativeDocument={document}
-          existingEntityNames={[]}
-          codebook={CODEBOOK}
-          onSubmit={onSubmit}
-        />
-      </NodeLabelFieldProvider>,
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="label"
+        subject={NODE_SUBJECT}
+        initialDraft={LABELLED}
+        authoritativeDocument={LABELLED}
+        existingEntityNames={[]}
+        onSubmit={onSubmit}
+      />,
     );
 
-  const labelSwitch = () =>
-    screen.getByRole('switch', { name: 'Dynamic label' });
+  it('keeps the Label, the dynamic attributes, the conditions and the functions through a save of another property', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderLabelled(onSubmit);
 
-  it('is offered only where there is a codebook to write it against', () => {
-    render(
-      <NodeLabelFieldProvider value={NodeLabelField}>
-        <CodebookEntityEditor
-          mode="update"
-          sessionKey="no-codebook"
-          subject={NODE_SUBJECT}
-          initialDraft={NODE_DOCUMENT}
-          authoritativeDocument={NODE_DOCUMENT}
-          existingEntityNames={[]}
-          onSubmit={async () => applied()}
-        />
-      </NodeLabelFieldProvider>,
-    );
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.clear(name);
+    await user.type(name, 'Adult');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({
+      ...LABELLED,
+      name: 'Adult',
+    });
+  });
+
+  it('offers no Dynamic label switch', () => {
+    renderLabelled(vi.fn<SubmitEntity>(async () => applied()));
+
     expect(
       screen.queryByRole('switch', { name: 'Dynamic label' }),
     ).not.toBeInTheDocument();
-  });
-
-  it('opens switched off on a type that holds no label, and on with one', () => {
-    const { unmount } = renderWithCodebook(NODE_DOCUMENT, async () =>
-      applied(),
-    );
-    expect(labelSwitch()).not.toBeChecked();
-    unmount();
-    renderWithCodebook(LABELLED, async () => applied());
-    expect(labelSwitch()).toBeChecked();
-  });
-
-  it('refuses a save while it is switched on with nothing written', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(NODE_DOCUMENT, onSubmit);
-
-    await user.click(labelSwitch());
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
     expect(
-      await screen.findByText('Write the label, or turn off Dynamic label.'),
-    ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('removes the stored label when it is switched off', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(LABELLED, onSubmit);
-
-    await user.click(labelSwitch());
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('dynamicLabel');
-  });
-
-  it('drops a dynamic attribute, and the condition it tests, that no translation of the label names when it is saved', async () => {
-    const CLOSE = testId('condition/close');
-    const CLOSENESS = testId('dynamic/closeness');
-    const CLOSENESS_NAME = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      id: CLOSENESS,
-    });
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(
-      {
-        ...NODE_DOCUMENT,
-        dynamicLabel: {
-          text: { en: `{${CLOSENESS_NAME}}` },
-          dynamicAttributes: {
-            [CLOSENESS]: {
-              logic: 'conditions',
-              cases: [
-                { condition: CLOSE, when: 'met', wording: { en: 'Close' } },
-              ],
-              otherwise: { en: 'Friend' },
-            },
-          },
-          conditions: {
-            [CLOSE]: {
-              about: 'node',
-              rules: [
-                {
-                  id: testId('rule/close'),
-                  type: 'node',
-                  options: {
-                    type: PERSON_ADULT,
-                    attribute: AGE,
-                    operator: 'EXISTS',
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-      onSubmit,
-    );
-
-    // The pill is replaced in the label's only translation.
-    const label = await screen.findByRole('textbox', { name: /^Label/ });
-    await user.click(label);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.keyboard('Friend');
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[0].dynamicLabel).toEqual({
-      text: { en: 'Friend' },
-    });
-  });
-
-  /** A label that shows a dynamic attribute: "Close" or, otherwise, `otherwise`. */
-  const labelWithClosenessAttribute = (
-    otherwise: Readonly<Record<string, string>>,
-  ): SectionDoc => {
-    const CLOSE = testId('condition/close');
-    const CLOSENESS = testId('dynamic/closeness');
-    return {
-      ...NODE_DOCUMENT,
-      dynamicLabel: {
-        text: {
-          en: `{${dynamicValueNameFor({ kind: 'dynamicAttribute', id: CLOSENESS })}}`,
-        },
-        dynamicAttributes: {
-          [CLOSENESS]: {
-            logic: 'conditions',
-            cases: [
-              { condition: CLOSE, when: 'met', wording: { en: 'Close' } },
-            ],
-            otherwise,
-          },
-        },
-        conditions: {
-          [CLOSE]: {
-            about: 'node',
-            rules: [
-              {
-                id: testId('rule/close'),
-                type: 'node',
-                options: {
-                  type: PERSON_ADULT,
-                  attribute: AGE,
-                  operator: 'EXISTS',
-                },
-              },
-            ],
-          },
-        },
-      },
-    };
-  };
-
-  it('saves a label that keeps its dynamic attribute when another property changes', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    const document = labelWithClosenessAttribute({ en: 'Friend' });
-    renderWithCodebook(document, onSubmit);
-
-    const name = screen.getByRole('textbox', { name: 'Node type name' });
-    await user.clear(name);
-    await user.type(name, 'Contact');
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[0].dynamicLabel).toEqual(
-      document.dynamicLabel,
-    );
-  });
-
-  it('refuses a label whose dynamic attribute has a version that the schema refuses, naming the dynamic attribute and the version', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(
-      labelWithClosenessAttribute({ en: 'you {sic, select, a {b} other {c}}' }),
-      onSubmit,
-    );
-
-    const name = screen.getByRole('textbox', { name: 'Node type name' });
-    await user.clear(name);
-    await user.type(name, 'Contact');
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    expect(
-      await screen.findByText(
-        /^Dynamic attribute “Close.*”, version “Otherwise”: This wording contains inline logic that Network Canvas cannot read/,
-      ),
-    ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('refuses a label whose dynamic attribute has no wording in a language whose label shows it, and none to fall back to', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    // Wording in French only, while the English label shows it too.
-    const document = labelWithClosenessAttribute({ fr: 'Ami' });
-    const label = document.dynamicLabel as Record<string, unknown>;
-    const text = label.text as Record<string, string>;
-    renderUnwrapped(
-      <CodebookEditorHost>
-        <ProtocolLocalizationProvider
-          localization={{ defaultLocale: 'en', locales: ['en', 'fr'] }}
-        >
-          <NodeLabelFieldProvider value={NodeLabelField}>
-            <CodebookEntityEditor
-              mode="update"
-              sessionKey="label-in-french"
-              subject={NODE_SUBJECT}
-              initialDraft={{
-                ...document,
-                dynamicLabel: { ...label, text: { ...text, fr: text.en } },
-              }}
-              authoritativeDocument={document}
-              existingEntityNames={[]}
-              codebook={CODEBOOK}
-              onSubmit={onSubmit}
-            />
-          </NodeLabelFieldProvider>
-        </ProtocolLocalizationProvider>
-      </CodebookEditorHost>,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    expect(
-      await screen.findByText(
-        'Dynamic attribute “Close / Ami”, version “Otherwise”: Write this version in English.',
-      ),
-    ).toBeInTheDocument();
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('keeps the label through switching it off and on again in one edit', async () => {
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(LABELLED, onSubmit);
-
-    await user.click(labelSwitch());
-    await user.click(labelSwitch());
-    // Back where it started, so there is nothing to save.
-    expect(screen.getByRole('button', { name: 'Save entity' })).toBeDisabled();
+      screen.queryByRole('textbox', { name: /^Label/ }),
+    ).not.toBeInTheDocument();
   });
 });

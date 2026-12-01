@@ -5,6 +5,7 @@ import { Effect, Exit, Redacted } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 import {
@@ -615,11 +616,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
       addCodebookEntity(TEST_TEAM_ID, {
         draftId,
         ref: { entity: 'node', typeId: testTypeId('place') },
-        definition: {
+        definition: withDefaultNodeLabel({
           name: 'Place',
           color: 'node-color-seq-3',
           shape: { default: 'square' },
-        },
+        }),
       }),
     );
     let document = (await run(getDraftDocument(TEST_TEAM_ID, draftId))) as {
@@ -634,11 +635,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
         addCodebookEntity(TEST_TEAM_ID, {
           draftId,
           ref: { entity: 'node', typeId: testTypeId('place') },
-          definition: {
+          definition: withDefaultNodeLabel({
             name: 'Place',
             color: 'node-color-seq-3',
             shape: { default: 'square' },
-          },
+          }),
         }),
       ),
     ).rejects.toThrow(/already exists/);
@@ -664,11 +665,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
         addCodebookEntity(TEST_TEAM_ID, {
           draftId,
           ref: { entity: 'node', typeId: 'person type' },
-          definition: {
+          definition: withDefaultNodeLabel({
             name: 'Person Type',
             color: 'node-color-seq-3',
             shape: { default: 'square' },
-          },
+          }),
         }),
       ),
     ).rejects.toThrow(DraftStructureError);

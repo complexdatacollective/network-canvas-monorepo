@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -29,7 +30,7 @@ const AGE = testVariableId('age');
 const NOTE = testVariableId('note');
 const FLAG = testVariableId('flag');
 
-const person = {
+const person = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
@@ -38,7 +39,7 @@ const person = {
     [NOTE]: { name: 'Note', type: 'text', component: 'Text' },
     [FLAG]: { name: 'Flag', type: 'boolean', component: 'Boolean' },
   },
-} as const;
+});
 
 const STAGE_ID = createProtocolObjectId();
 

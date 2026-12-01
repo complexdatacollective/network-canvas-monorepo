@@ -37,24 +37,26 @@ const codebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-name')]: {
-          name: 'name',
-          type: 'text',
-          encrypted: true,
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-name')]: {
+            name: 'name',
+            type: 'text',
+            encrypted: true,
+          },
+          [testVariableId('p-nickname')]: {
+            name: 'nickname',
+            type: 'text',
+            encrypted: true,
+          },
+          [testVariableId('p-city')]: { name: 'city', type: 'text' },
         },
-        [testVariableId('p-nickname')]: {
-          name: 'nickname',
-          type: 'text',
-          encrypted: true,
-        },
-        [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    }),
+    ),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -268,33 +270,37 @@ const recordedCodebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: withDefaultNodeLabel<NodeDefinition>({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-name')]: { name: 'name', type: 'text' },
-        [testVariableId('p-age')]: { name: 'age', type: 'number' },
-        [testVariableId('p-pets')]: {
-          name: 'pets',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('pets/cat'),
-              label: { en: 'Cat' },
-              value: 'cat',
-            },
-            {
-              id: testOptionId('pets/dog'),
-              label: { en: 'Dog' },
-              value: 'dog',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-name')]: { name: 'name', type: 'text' },
+          [testVariableId('p-age')]: { name: 'age', type: 'number' },
+          [testVariableId('p-pets')]: {
+            name: 'pets',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('pets/cat'),
+                label: { en: 'Cat' },
+                value: 'cat',
+              },
+              {
+                id: testOptionId('pets/dog'),
+                label: { en: 'Dog' },
+                value: 'dog',
+              },
+            ],
+          },
+          [testVariableId('p-city')]: { name: 'city', type: 'text' },
         },
-        [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    }),
-    [testTypeId('contact')]: withDefaultNodeLabel<NodeDefinition>({
+    ),
+    [testTypeId('contact')]: withDefaultNodeLabel<
+      Omit<NodeDefinition, 'label'>
+    >({
       name: 'Contact',
       color: 'node-color-seq-2',
       shape: { default: 'circle' },

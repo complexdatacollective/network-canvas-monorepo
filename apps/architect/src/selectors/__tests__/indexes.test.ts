@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 
@@ -198,10 +199,10 @@ describe('indexes selectors', () => {
         name: 'test',
         codebook: {
           node: {
-            'person-type-id': {
+            'person-type-id': withDefaultNodeLabel({
               name: 'Person',
               variables: { [sortVariableId]: { name: 'age', type: 'number' } },
-            },
+            }),
           },
         },
         stages: [
@@ -306,7 +307,7 @@ describe('indexes selectors', () => {
       );
     });
 
-    it('counts a variable that a roster column names by its name as used', () => {
+    it("counts a variable that a roster's card, sort and search settings name by its id as used", () => {
       const protocol = loadShippedProtocol('e2e/all-interfaces/protocol.json');
       const [personId, person] =
         Object.entries(protocol.codebook.node ?? {}).find(
@@ -318,8 +319,8 @@ describe('indexes selectors', () => {
       expect(personId).toBeDefined();
       expect(ageId).toBeDefined();
 
-      // person.age is named only by the roster's columns, which spell the
-      // variable's name (`age`), not its id, as the roster file does.
+      // person.age is named only by the roster's card, sort and search
+      // settings, which name the attribute that its column mapping stores.
       const usage = getVariableUsageHits(stateFor(protocol), ageId ?? '');
       expect(usage.map(({ path }) => path.slice(2).join('.'))).toEqual(
         expect.arrayContaining([
@@ -365,7 +366,7 @@ describe('indexes selectors', () => {
             name: 'test',
             codebook: {
               node: {
-                person: {
+                person: withDefaultNodeLabel({
                   name: 'Person',
                   color: 'node-color-seq-1',
                   shape: { default: 'circle' },
@@ -377,7 +378,7 @@ describe('indexes selectors', () => {
                     },
                     'target.id': { name: 'target', type: 'number' },
                   },
-                },
+                }),
               },
             },
             stages: [],

@@ -10,20 +10,16 @@ import { expect, test } from '../fixtures/architect-test.js';
 import {
   EGO_FIRST_NAME_ID,
   FORM_FIELD_IDS,
-  INFO_STAGE_ID,
-  MOOD_WORDING_ID,
   protocolWithFormLogic,
   protocolWithSpanishForm,
 } from '../fixtures/piped-text-protocol.js';
 import { readStageJson } from '../helpers/read-store.js';
 import { chooseAttribute } from '../pageobjects/editor-sections/variables.js';
-import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
 /**
  * The translation table for text whose languages may differ: a form whose
- * Spanish document leaves out a field, and a dynamic attribute that only the
- * English text shows. A string that a language does not use is shown as not
+ * Spanish document leaves out a field. A string that a language does not use is shown as not
  * used there, cannot be edited there, and is not counted in that language's
  * progress.
  */
@@ -232,7 +228,7 @@ test.describe('the translation table, for text that differs between languages', 
     ).toEqual({ en: 'Your age?', es: '¿Tu edad?' });
   });
 
-  test("copies one language's text of a form into another, with its fields, logic blocks and dynamic attributes", async ({
+  test("copies one language's text of a form into another, with its fields and logic blocks", async ({
     architectPage: page,
     seed,
   }) => {
@@ -267,131 +263,6 @@ test.describe('the translation table, for text that differs between languages', 
     );
     const saved = stage.type === 'EgoForm' ? stage.form : undefined;
     expect(saved?.content.es).toBe(saved?.content.en);
-  });
-
-  test("puts back a version's wording changed in a dynamic attribute's popover with Escape in the cell the popover was opened from", async ({
-    architectPage: page,
-    seed,
-  }) => {
-    await seed(protocolWithFormLogic());
-    const table = await openTable(page);
-    const rows = stageRows(table, /^Stage 1 · About you/);
-    const text = row(rows, 'Form');
-    const formText = text.getByRole('textbox', { name: /Form English$/ });
-    const openFormText = async () => {
-      await text.getByRole('button', { name: /Form English$/ }).click();
-      await expect(formText).toBeFocused();
-    };
-    // The English wording of the version for a happy participant, in its own
-    // row: a cell that shows the wording, as the cell of any text that can
-    // show values does until it has focus.
-    const happy = rows
-      .getByRole('row')
-      .filter({
-        has: page.getByRole('rowheader', {
-          name: /^Dynamic attributes › .* › Happy$/,
-        }),
-      })
-      .getByRole('button', { name: /English$/ })
-      .locator('xpath=ancestor::td[1]');
-    await expect(happy).toHaveText('happy friend');
-
-    await openFormText();
-    await formText
-      .locator('data.variable-pill[data-attribute-type="dynamic"]')
-      .click();
-    const popover = new TextAttributes(page).popover();
-    await expect(popover).toBeVisible();
-    const wording = popover.getByRole('textbox', {
-      name: 'Happy',
-      exact: true,
-    });
-    await expect(wording).toHaveText('happy friend');
-    await wording.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await wording.pressSequentially('glad friend');
-    await expect(wording).toHaveText('glad friend');
-    await page.keyboard.press('Escape');
-    await expect(popover).toBeHidden();
-    // The version's row shows the wording, which is not saved yet.
-    await expect(happy).toHaveText('glad friend');
-
-    // Another change, so that the save writes the stage.
-    const stageName = row(rows, 'Stage name').getByRole('textbox', {
-      name: /English$/,
-    });
-    await stageName.fill('About you now');
-    await openFormText();
-    await page.keyboard.press('Escape');
-    await expect(happy).toHaveText('happy friend');
-
-    await translationTable(page)
-      .getByRole('button', { name: 'Save', exact: true })
-      .click();
-    await expect(translationTable(page)).toBeHidden();
-    const stage = await readStageJson(page, 0, (saved) =>
-      JSON.stringify(saved).includes('About you now'),
-    );
-    expect(Object.values(stage.dynamicAttributes ?? {})).toEqual([
-      expect.objectContaining({
-        answers: [expect.objectContaining({ wording: { en: 'happy friend' } })],
-      }),
-    ]);
-  });
-
-  test("expects a dynamic attribute's wording in a language once that language's text shows it", async ({
-    architectPage: page,
-    seed,
-  }) => {
-    await seed(protocolWithSpanishForm());
-    const welcome = /^Stage 2 · Welcome/;
-
-    // Only the English text shows it: its wording is not used in Spanish.
-    let table = await openTable(page);
-    const versions = 5;
-    await expect(
-      stageRows(table, welcome).getByText(NOT_USED, { exact: true }),
-    ).toHaveCount(versions);
-
-    // Shown by the Spanish text too.
-    const attributes = new TextAttributes(page);
-    await page.goto(`/protocol/stage/${INFO_STAGE_ID}`);
-    await attributes.editIn('Rich Text', 'Spanish');
-    await attributes.focusEnd('Rich Text');
-    await page.keyboard.type(' Pareces ');
-    await attributes.insertByKeyboard('happy');
-    await new StageEditor(page).save();
-    const name = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      id: MOOD_WORDING_ID,
-    });
-    await readStageJson(page, 1, (stage) =>
-      JSON.stringify(stage).includes(`Pareces {${name}}`),
-    );
-
-    // Each version now needs Spanish wording, and can be written here.
-    table = await openTable(page);
-    const rows = stageRows(table, welcome);
-    await expect(rows.getByText(NOT_USED, { exact: true })).toHaveCount(0);
-    // Each version's Spanish cell can show values, so it is opened as the
-    // cell of other such text is, and then edited there.
-    const spanishWording = rows
-      .getByRole('row')
-      .filter({
-        has: page.getByRole('rowheader', { name: /^Dynamic attributes › / }),
-      })
-      .getByRole('button', { name: /Spanish$/ });
-    await expect(spanishWording).toHaveCount(versions);
-    await spanishWording.first().click();
-    await expect(
-      rows
-        .getByRole('row')
-        .filter({ has: page.getByRole('textbox', { name: /Spanish$/ }) })
-        .getByRole('rowheader', { name: /^Dynamic attributes › / }),
-    ).toHaveCount(1);
-    await expect(
-      rows.getByRole('textbox', { name: /Dynamic attributes › .*Spanish$/ }),
-    ).toBeFocused();
   });
 
   test("puts an attribute inserted at the end of a form's text outside the question of its last field, which is not edited in the table", async ({
@@ -444,7 +315,7 @@ test.describe('the translation table, for text that differs between languages', 
     );
   });
 
-  test("creates a dynamic attribute, and the rules of a logic block, in a form's text, which the stage has once the table is saved", async ({
+  test("creates the rules of a logic block in a form's text, which the stage has once the table is saved", async ({
     architectPage: page,
     seed,
   }) => {
@@ -462,46 +333,6 @@ test.describe('the translation table, for text that differs between languages', 
       position: { x: box.width - 2, y: box.height / 2 },
     });
     const attributes = new TextAttributes(page);
-
-    // A dynamic attribute, created from the Attribute menu as in the stage
-    // editor.
-    await text.getByRole('button', { name: 'Attribute', exact: true }).click();
-    await attributes
-      .menu()
-      .getByRole('option', { name: 'Create dynamic attribute' })
-      .click();
-    const create = attributes.createDialog();
-    await expect(create).toBeVisible();
-    await attributes.chooseLogic(create, 'Different wording for each answer');
-    // The attribute that it reads is chosen, and a version is drawn for each
-    // of its answers, after the logic is: wait for all of them, or a version
-    // that appears after the others were written is left empty, and the
-    // dialog refuses to create the dynamic attribute.
-    await expect(
-      create.getByRole('combobox', { name: /^Attribute/ }),
-    ).toHaveText('mood');
-    const versions = [
-      'If not known',
-      'Happy',
-      'Sad',
-      'Calm',
-      'Any other answer',
-    ];
-    const wordings = create
-      .getByRole('region', { name: 'Wording for each answer' })
-      .getByRole('textbox');
-    await expect(wordings).toHaveCount(versions.length);
-    for (const [index, name] of versions.entries()) {
-      await expect(wordings.nth(index)).toHaveAccessibleName(name);
-      await wordings.nth(index).fill(`word ${index + 1}`);
-    }
-    await create
-      .getByRole('button', { name: 'Create dynamic attribute', exact: true })
-      .click();
-    await expect(create).toBeHidden();
-    await expect(
-      editor.locator('data.variable-pill[data-attribute-type="dynamic"]'),
-    ).toHaveCount(1);
 
     // A logic block whose rules are written here.
     await text
@@ -537,8 +368,10 @@ test.describe('the translation table, for text that differs between languages', 
       .click();
     await expect(translationTable(page)).toBeHidden();
 
-    const stage = await readStageJson(page, 0, (saved) =>
-      JSON.stringify(saved).includes('word 1'),
+    const stage = await readStageJson(
+      page,
+      0,
+      (saved) => Object.keys(saved.conditions ?? {}).length > 0,
     );
     const content = stage.type === 'EgoForm' ? stage.form.content.en : '';
     const names = Array.from(
@@ -546,18 +379,10 @@ test.describe('the translation table, for text that differs between languages', 
       ([, name]) =>
         name === undefined ? undefined : parseDynamicValueName(name),
     );
-    const [dynamicId] = Object.keys(stage.dynamicAttributes ?? {});
     const [conditionId] = Object.keys(stage.conditions ?? {});
-    expect(dynamicId).toBeDefined();
     expect(conditionId).toBeDefined();
-    // The text shows the new dynamic attribute, and its logic block tests
-    // the new rules.
-    expect(names).toContainEqual({ kind: 'dynamicAttribute', id: dynamicId });
+    // The text's logic block tests the new rules.
     expect(names).toContainEqual({ kind: 'condition', conditionId });
-    expect(stage.dynamicAttributes?.[dynamicId ?? '']).toMatchObject({
-      logic: 'answers',
-      missing: { en: 'word 1' },
-    });
     expect(stage.conditions?.[conditionId ?? '']).toMatchObject({
       rules: [
         {

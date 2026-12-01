@@ -281,7 +281,7 @@ export const withOriginalCodebookKeys = <T>(
   for (const hit of walkSchemaReferences(ProtocolStructureSchema, copy)) {
     const held = isTypeHit(hit)
       ? hit.typeId
-      : isAttributeHit(hit) && !hit.dataSourceColumn
+      : isAttributeHit(hit)
         ? hit.variableId
         : undefined;
     if (held === undefined || isVariableId(held) || !readable.has(held)) {

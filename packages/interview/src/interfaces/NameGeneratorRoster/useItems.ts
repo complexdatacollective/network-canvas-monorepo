@@ -1,5 +1,4 @@
 'use client';
-import { invariant } from 'es-toolkit';
 import { useCallback, useMemo } from 'react';
 
 import type { LocalizedString } from '@codaco/protocol-validation';
@@ -14,11 +13,7 @@ import useExternalData from '../../hooks/useExternalData';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { getStageCardOptions } from '../../selectors/name-generator';
-import {
-  getNetworkNodes,
-  getNodeTypeDefinition,
-} from '../../selectors/session';
-import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
+import { getNetworkNodes } from '../../selectors/session';
 import { getEntityAttributes } from '../../utils/networkEntities';
 import type { OutcomeOf } from '../Anonymisation/decryptionScope';
 import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
@@ -26,35 +21,22 @@ import type { DataCardDetail } from './DataCard';
 import type { NameGeneratorRosterProps } from './helpers';
 
 /**
- * Format details needed for list cards
+ * What a card shows beneath its label: each attribute that the stage's card
+ * options name, with the label the stage gives it. The card options name
+ * attributes that the column mapping stores, so each is read by its id.
  */
-const detailsWithVariableUUIDs =
+const cardDetails =
   (props: {
-    nodeTypeDefinition: ReturnType<typeof getNodeTypeDefinition>;
     visibleSupplementaryFields: ReturnType<
       typeof getStageCardOptions
     >['additionalProperties'];
     resolveText: (value: LocalizedString) => string;
   }) =>
   (node: NcNode): DataCardDetail[] | undefined => {
-    const { nodeTypeDefinition, visibleSupplementaryFields, resolveText } =
-      props;
-
-    invariant(
-      nodeTypeDefinition,
-      'Node type definition is required to format details',
-    );
-
-    const nodeTypeVariables = nodeTypeDefinition.variables;
+    const { visibleSupplementaryFields, resolveText } = props;
     const attrs = getEntityAttributes(node);
-    const withUUIDReplacement = visibleSupplementaryFields?.map((field) => ({
-      ...field,
-      variable:
-        getParentKeyByNameValue(nodeTypeVariables, field.variable) ??
-        field.variable,
-    }));
 
-    return withUUIDReplacement?.map((field) => ({
+    return visibleSupplementaryFields?.map((field) => ({
       id: field.id,
       label: resolveText(field.label),
       value: Object.hasOwn(attrs, field.variable)
@@ -68,7 +50,7 @@ export type UseItemElement = {
   data: NcNode;
   props: {
     label: string;
-    data: ReturnType<ReturnType<typeof detailsWithVariableUUIDs>>; // used for card display only
+    data: ReturnType<ReturnType<typeof cardDetails>>; // used for card display only
   };
 };
 
@@ -77,10 +59,10 @@ const NO_OUTCOMES: OutcomeOf = () => undefined;
 // Returns all nodes associated with external data
 const useItems = (props: NameGeneratorRosterProps) => {
   const resolve = useResolveLocalizedString();
-  const nodeTypeDefinition = useStageSelector(getNodeTypeDefinition);
   const { externalData, status } = useExternalData(
     props.stage.dataSource,
     props.stage.subject,
+    props.stage.columnMapping,
   );
   const networkNodes = useStageSelector(getNetworkNodes);
   const cardOptions = useStageSelector(getStageCardOptions);
@@ -109,20 +91,13 @@ const useItems = (props: NameGeneratorRosterProps) => {
       data: item,
       props: {
         label: getNodeLabel(item, index + 1),
-        data: detailsWithVariableUUIDs({
-          nodeTypeDefinition,
+        data: cardDetails({
           visibleSupplementaryFields: cardOptions.additionalProperties,
           resolveText: (value) => resolve(value).text,
         })(item),
       },
     }));
-  }, [
-    externalData,
-    getNodeLabel,
-    nodeTypeDefinition,
-    cardOptions.additionalProperties,
-    resolve,
-  ]);
+  }, [externalData, getNodeLabel, cardOptions.additionalProperties, resolve]);
 
   return { status, items, excludeItems };
 };

@@ -4,6 +4,7 @@ import type { SuccessOf } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
 import { ResourceDescriptorSchema } from '@codaco/protocol-builder-core/contract/schemas';
 import type { StageType } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -111,12 +112,13 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
         ...(seed.fields ?? DEFAULT_INFORMATION_FIELDS),
       },
       [ASSETS_SECTION]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {},
-      },
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]:
+        withDefaultNodeLabel({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
     },
   });
 }

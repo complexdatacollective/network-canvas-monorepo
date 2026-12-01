@@ -6,7 +6,6 @@ import {
   DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
   type LabelledDynamicValueRole,
-  type LocalizedString,
   optionCaseKey,
   type Variable,
 } from '@codaco/protocol-validation';
@@ -79,7 +78,6 @@ const N = {
   partner: attributeName(NAME, 'dyadTarget'),
   first: labelName('dyadSource'),
   second: labelName('dyadTarget'),
-  isYou: dynamicValueNameFor({ kind: 'participant', role: 'node' }),
   today: dynamicValueNameFor({ kind: 'intrinsic', name: 'now' }),
   language: dynamicValueNameFor({
     kind: 'intrinsic',
@@ -93,7 +91,6 @@ const sources = (
 ): TextSources => ({
   intrinsics: { now: new Date('2026-10-13T12:00:00Z') },
   attributes: { ego },
-  labels: {},
   variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
   ...extra,
 });
@@ -308,7 +305,7 @@ describe('resolveTextParts', () => {
   it('shows the label the host gives each node on screen, where it gives no node type', () => {
     expect(
       resolve(`Do {${N.first}} and {${N.second}} know each other?`, {}, 'en', {
-        labels: { dyadSource: 'Jim', dyadTarget: '{Alice} #1' },
+        labelOverrides: { dyadSource: 'Jim', dyadTarget: '{Alice} #1' },
       }),
     ).toEqual({
       parts: [
@@ -325,25 +322,15 @@ describe('resolveTextParts', () => {
         `{${N.first}, select, missing {Them} other {{${N.first}}}}`,
         {},
         'en',
-        { labels: { dyadTarget: 'Alice' } },
+        { labelOverrides: { dyadTarget: 'Alice' } },
       ).text,
     ).toBe('Them');
     // A label of only spaces is shown as the node shows it.
     expect(
       resolve(`Is {${N.first}} here?`, {}, 'en', {
-        labels: { dyadSource: '  ' },
+        labelOverrides: { dyadSource: '  ' },
       }).parts,
     ).toEqual(['Is ', { name: N.first, text: '  ' }, ' here?']);
-  });
-
-  it('chooses the version for whether the node is the participant', () => {
-    const living = `{${N.isYou}, select, true {Are you still living?} false {Is this person still living?} other {Is this person living?}}`;
-    expect(
-      resolve(living, {}, 'en', { participants: { node: true } }).text,
-    ).toBe('Are you still living?');
-    expect(
-      resolve(living, {}, 'en', { participants: { node: false } }).text,
-    ).toBe('Is this person still living?');
   });
 
   it('chooses a version by a condition already judged', () => {
@@ -557,15 +544,6 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     );
   });
 
-  it('shows the Label as the host gives it where the node’s type is not given', () => {
-    expect(
-      shown(`{${labelName('dyadSource')}}`, {
-        types: {},
-        labels: { dyadSource: 'Old label' },
-      }),
-    ).toBe('Old label');
-  });
-
   it('reads only its own entity and today’s date in a type’s dynamic attribute', () => {
     const intrinsics = { protocolName: 'Study' };
     expect(
@@ -681,25 +659,5 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       });
     expect(read({ [NAMED]: 'Ada Lovelace' })).toBe('Ada Lovelace');
     expect(read({})).toBe('Node 2');
-  });
-});
-
-describe('resolveTextParts, LEGACY(W3-E) stage dynamic attributes', () => {
-  it('shows the version that a stage’s own dynamic attribute chooses', () => {
-    const id = testId('stage dynamic');
-    const name = dynamicValueNameFor({ kind: 'dynamicAttribute', id });
-    const wording = (en: string): LocalizedString => ({ en });
-    const text = resolve(`Hi {${name}}`, { [SMOKES]: true }, 'en', {
-      dynamicAttributes: {
-        [id]: {
-          logic: 'answers',
-          value: attributeName(SMOKES),
-          missing: wording('?'),
-          answers: [{ answer: 'true', wording: wording('smoker') }],
-          other: wording('friend'),
-        },
-      },
-    }).text;
-    expect(text).toBe('Hi smoker');
   });
 });

@@ -1,4 +1,3 @@
-import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
 import {
   dynamicValueCaseOf,
   type DynamicValueVariable,
@@ -29,17 +28,11 @@ export type LogicInputs = Readonly<{
    * those that ask whether a node is the participant.
    */
   conditionMet: (conditionId: string) => boolean | undefined;
-  /** A value by its name: `<role>_<variable id>`, `node_isParticipant`. */
+  /** A value by its name: `<role>_<variable id>`. */
   valueOf: (name: string) => LogicValue;
   /** The language of the text, whose plural rules a number is read by. */
   locale: LocaleTag;
 }>;
-
-// LEGACY(W3-E): the participant kind of logic.
-const PARTICIPANT_NAME = dynamicValueNameFor({
-  kind: 'participant',
-  role: 'node',
-});
 
 /** The number a value is, or undefined when it is not one. */
 const numberOf = (value: LogicValue): number | undefined => {
@@ -57,11 +50,6 @@ const caseOf = (
     ? undefined
     : dynamicValueCaseOf(value.value, value.variable, keys);
 
-const isParticipant = (inputs: LogicInputs): boolean => {
-  const value = inputs.valueOf(PARTICIPANT_NAME);
-  return !value.missing && value.value === true;
-};
-
 const versionMatches = (
   when: 'met' | 'notMet',
   conditionId: string,
@@ -72,74 +60,47 @@ const versionMatches = (
 };
 
 /**
- * The version that logic shows: one version's content, or, for a number
- * written as one plural message (`NumberVersionsByMessage`), that message
- * and the number that it is formatted with.
- */
-export type LogicChoice<T> =
-  | Readonly<{ kind: 'version'; content: T }>
-  | Readonly<{ kind: 'counted'; content: T; count: number }>;
-
-/**
- * The version of `logic` that is shown:
+ * The content of the version of `logic` that is shown:
  * - `conditions`: the first version whose condition result matches its
  *   `when`, else `otherwise`;
  * - `answers`: `missing` when the value is missing; else the version for the
  *   case the value chooses (`dynamicValueCaseOf`: for a categorical answer of
  *   several options, the first option in codebook order that has a
  *   version); else `other`;
- * - `number`: `missing` when the value is missing or not a number; else, for
- *   versions by plural category, the version for the number's category in
- *   the text's language, else `other`; for one plural message, that message
- *   with the number (`counted`);
- * - `participant` (LEGACY(W3-E)): `participant` when the node is the
- *   participant, else `otherwise`.
+ * - `number`: `missing` when the value is missing or not a number; else the
+ *   version for the number's plural category in the text's language, else
+ *   `other`.
  */
-export const chooseVersion = <T>(
-  logic: Logic<T>,
-  inputs: LogicInputs,
-): LogicChoice<T> => {
-  const version = (content: T): LogicChoice<T> => ({
-    kind: 'version',
-    content,
-  });
+export const chooseVersion = <T>(logic: Logic<T>, inputs: LogicInputs): T => {
   switch (logic.kind) {
     case 'conditions':
-      return version(
+      return (
         logic.versions.find(({ conditionId, when }) =>
           versionMatches(when, conditionId, inputs),
-        )?.content ?? logic.otherwise,
+        )?.content ?? logic.otherwise
       );
     case 'answers': {
       const value = inputs.valueOf(logic.value);
-      if (value.missing) return version(logic.missing);
+      if (value.missing) return logic.missing;
       const key = caseOf(
         value,
         logic.versions.map(({ caseKey }) => caseKey),
       );
-      return version(
+      return (
         logic.versions.find(({ caseKey }) => caseKey === key)?.content ??
-          logic.other,
+        logic.other
       );
     }
-    case 'number': {
+    case 'number':
+    default: {
       const count = numberOf(inputs.valueOf(logic.value));
-      if (count === undefined) return version(logic.missing);
-      const { counted } = logic;
-      if (counted.by === 'message') {
-        return { kind: 'counted', content: counted.content, count };
-      }
+      if (count === undefined) return logic.missing;
       const category = pluralCategoryOf(inputs.locale, count);
-      return version(
-        counted.versions.find((each) => each.category === category)?.content ??
-          counted.other,
+      return (
+        logic.counted.versions.find((each) => each.category === category)
+          ?.content ?? logic.counted.other
       );
     }
-    case 'participant':
-    default:
-      return version(
-        isParticipant(inputs) ? logic.participant : logic.otherwise,
-      );
   }
 };
 
@@ -172,7 +133,7 @@ export const shownContent = (
         shown.push({ ...node, at: place });
         return;
       }
-      const chosen = chooseVersion(node.logic, inputs).content;
+      const chosen = chooseVersion(node.logic, inputs);
       const version = logicVersions(node.logic).findIndex(
         ({ content }) => content === chosen,
       );

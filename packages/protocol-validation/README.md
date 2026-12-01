@@ -58,8 +58,11 @@ const migratedProtocol = migrateProtocol(protocol, undefined, {
 
 Each Name Generator Roster stage, and each side panel that adds nodes from a
 data file, then maps every column of its file to an attribute of the stage's
-node type, creating a text attribute for each column that the codebook does
-not declare. Without a file's columns, a roster maps only the columns that its
+node type, creating an attribute for each column that the codebook does not
+declare. The new attribute is a Number if every value in the column is a
+number, a Date if every value is a date written as YYYY-MM-DD or every value
+is a month written as YYYY-MM, and Text otherwise. Empty values are not
+counted. Without a file's columns, a roster maps only the columns that its
 card, sort and search settings name, and a side panel maps none. The migration
 notes ask the researcher to check the mapping.
 

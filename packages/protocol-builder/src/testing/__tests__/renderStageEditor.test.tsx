@@ -238,13 +238,13 @@ describe('the stage-editor test harness', () => {
 
     // `label` is owned without a section owning it: the stage's name is drawn
     // by the harness's own host chrome, as a host draws it, so it is a field of
-    // the form wherever it sits on the page. `conditions` and
-    // `dynamicAttributes` likewise: the shell registers the stage's conditions
-    // and dynamic attributes whichever sections it holds, because a text
-    // field in any section may add one.
+    // the form wherever it sits on the page. `conditions` and `functions`
+    // likewise: the shell registers the stage's conditions and functions
+    // whichever sections it holds, because a text field in any section may
+    // use one.
     expect(harness.ownedKeys()).toEqual([
       'conditions',
-      'dynamicAttributes',
+      'functions',
       'label',
       'subject',
     ]);

@@ -61,8 +61,8 @@ const stageNamed = (protocol: unknown, id: string) => {
 
 /**
  * `protocol` with its roster's search, card and sort settings naming the
- * column `column`, as a roster file whose columns name the attributes of a
- * protocol whose keys are UUIDs does.
+ * attribute `column`, as a roster file whose columns name the attributes of
+ * a protocol whose keys are UUIDs does.
  */
 const withRosterColumn = <T>(protocol: T, column: string): T => {
   const roster = stageNamed(protocol, 'roster');
@@ -215,10 +215,8 @@ const withEveryReference = () => {
     role: 'node',
     variableId: testVariableId('nickname'),
   });
-  person.dynamicLabel = {
-    text: {
-      en: `{${nickname}, select, missing {Someone} other {{${nickname}}}}`,
-    },
+  person.label = {
+    en: `{${nickname}, select, missing {Someone} other {{${nickname}}}}`,
   };
 
   const nameGenerator = stageNamed(protocol, 'nameGenerator');
@@ -313,8 +311,8 @@ const withEveryReference = () => {
 type Kind = string;
 
 // A reference's place with its indices and codebook keys left out, the
-// stage type it is on, and whether it is a type (T), an attribute (A), a
-// column of a roster's data (D) or an attribute text names ($).
+// stage type it is on, and whether it is a type (T), an attribute (A) or an
+// attribute text names ($).
 const kindOf = (protocol: unknown, path: Path, flag: string): Kind => {
   const stage = path[0] === 'stages' ? valueAt(protocol, path.slice(0, 2)) : 0;
   const stageType =
@@ -357,6 +355,7 @@ const EVERY_REFERENCE_KIND = [
   'A Geospatial stages.#.prompts.#.variable',
   'A NameGenerator stages.#.conditions.*.rules.#.options.attribute',
   'A NameGenerator stages.#.form.fields.#.variable',
+  'A NameGenerator stages.#.panels.#.columnMapping.#.variable',
   'A NameGenerator stages.#.panels.#.filter.rules.#.options.attribute',
   'A NameGenerator stages.#.prompts.#.additionalAttributes.#.variable',
   'A NameGenerator stages.#.skipLogic.filter.rules.#.options.attribute',
@@ -375,7 +374,7 @@ const EVERY_REFERENCE_KIND = [
   'A Sociogram stages.#.prompts.#.layout.layoutVariable',
   'A Sociogram stages.#.prompts.#.sortOrder.#.property',
   'A TieStrengthCensus stages.#.prompts.#.edgeVariable',
-  'A $ codebook.node.*.dynamicLabel.text.en',
+  'A $ codebook.node.*.label.en',
   'A codebook.ego.variables.*.validation.differentFrom',
   'A codebook.ego.variables.*.validation.greaterThanOrEqualToVariable',
   'A codebook.ego.variables.*.validation.greaterThanVariable',
@@ -383,10 +382,11 @@ const EVERY_REFERENCE_KIND = [
   'A codebook.ego.variables.*.validation.lessThanVariable',
   'A codebook.ego.variables.*.validation.sameAs',
   'A codebook.node.*.shape.dynamic.variable',
-  'D NameGeneratorRoster stages.#.cardOptions.additionalProperties.#.variable',
-  'D NameGeneratorRoster stages.#.searchOptions.matchProperties.#',
-  'D NameGeneratorRoster stages.#.sortOptions.sortableProperties.#.variable',
-  'D NameGeneratorRoster stages.#.sortOptions.sortOrder.#.property',
+  'A NameGeneratorRoster stages.#.cardOptions.additionalProperties.#.variable',
+  'A NameGeneratorRoster stages.#.columnMapping.#.variable',
+  'A NameGeneratorRoster stages.#.searchOptions.matchProperties.#',
+  'A NameGeneratorRoster stages.#.sortOptions.sortableProperties.#.variable',
+  'A NameGeneratorRoster stages.#.sortOptions.sortOrder.#.property',
   'T AlterEdgeForm stages.#.subject.type',
   'T AlterForm stages.#.subject.type',
   'T CategoricalBin stages.#.subject.type',
@@ -422,7 +422,6 @@ type Reference = {
   entity: 'node' | 'edge' | undefined;
   /** The name text uses for the attribute, for an attribute text names. */
   inMessage: string | undefined;
-  dataSourceColumn: boolean;
 };
 
 const referencesIn = (protocol: Record<string, unknown>): Reference[] =>
@@ -436,12 +435,11 @@ const referencesIn = (protocol: Record<string, unknown>): Reference[] =>
             held: hit.typeId,
             entity: hit.entity,
             inMessage: undefined,
-            dataSourceColumn: false,
           },
         ];
       }
       if (!isAttributeHit(hit)) return [];
-      const flag = hit.dataSourceColumn ? 'D' : hit.inMessage ? 'A $' : 'A';
+      const flag = hit.inMessage ? 'A $' : 'A';
       return [
         {
           kind: kindOf(protocol, hit.path, flag),
@@ -449,7 +447,6 @@ const referencesIn = (protocol: Record<string, unknown>): Reference[] =>
           held: hit.variableId,
           entity: undefined,
           inMessage: hit.inMessage?.name,
-          dataSourceColumn: hit.dataSourceColumn === true,
         },
       ];
     },
@@ -568,7 +565,7 @@ describe('renaming codebook ids', () => {
           continue;
         }
         const owner = owners.get(reference.held);
-        if (reference.dataSourceColumn || owner === undefined) {
+        if (owner === undefined) {
           expect({ at: reference.kind, now }).toEqual({
             at: reference.kind,
             now: valueAt(original, reference.path),
@@ -602,19 +599,20 @@ describe('renaming codebook ids', () => {
     },
   );
 
-  it('leaves the nomination-order sort key and the roster columns as they are', () => {
+  it('leaves the nomination-order sort key as it is, and renames the attributes that the roster’s settings name', () => {
     const renamed = withTestCodebookIds(withEveryReference());
     const roster = stageNamed(renamed, 'roster');
+    const name = testVariableId('name');
     expect(valueAt(roster, ['sortOptions', 'sortOrder'])).toEqual([
       { property: '*', direction: 'desc' },
-      { property: 'name', direction: 'asc' },
+      { property: name, direction: 'asc' },
     ]);
     expect(valueAt(roster, ['searchOptions', 'matchProperties'])).toEqual([
-      'name',
+      name,
     ]);
     expect(
       valueAt(roster, ['cardOptions', 'additionalProperties', 0, 'variable']),
-    ).toBe('name');
+    ).toBe(name);
   });
 
   it('gives one key on two entities an id for each, and each reference the id of its own', () => {
@@ -773,7 +771,6 @@ describe('the schema 8 to 9 migration', () => {
 
     expect(references.length).toBeGreaterThan(50);
     for (const reference of references) {
-      if (reference.dataSourceColumn) continue;
       const held = reference.held;
       expect({ at: reference.kind, held }).toEqual({
         at: reference.kind,
@@ -807,9 +804,7 @@ describe('the schema 8 to 9 migration', () => {
     expect(before.types.every(isEntityTypeId)).toBe(true);
     expect(before.variables.every(isVariableId)).toBe(true);
     expect(after).toEqual(before);
-    const references = referencesIn(migrated).filter(
-      ({ dataSourceColumn }) => !dataSourceColumn,
-    );
+    const references = referencesIn(migrated);
     expect(references.length).toBeGreaterThan(50);
     for (const reference of references) {
       expect({ at: reference.kind, held: heldId(reference) }).toEqual({

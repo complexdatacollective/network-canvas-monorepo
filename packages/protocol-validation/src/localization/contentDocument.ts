@@ -8,12 +8,7 @@ import {
 } from '../schemas/9/dynamic-value-names.ts';
 import { MISSING_CASE } from './dynamicValueMessages.ts';
 import { fieldBlockMarkdown, readFieldBlockUrl } from './fieldBlock.ts';
-import {
-  type ConditionVersion,
-  type Logic,
-  logicVersions,
-  type NumberVersionsByCategory,
-} from './logic.ts';
+import { type ConditionVersion, type Logic, logicVersions } from './logic.ts';
 import { markdownTree } from './markdownTree.ts';
 import { isPluralCategory } from './messageArguments.ts';
 import {
@@ -58,10 +53,7 @@ export type ContentNode =
  * The logic of a logic block (see `Logic`), whose versions are documents. A
  * number block has a version for each plural category of its language.
  */
-export type ContentLogic = Logic<
-  ContentNodes,
-  NumberVersionsByCategory<ContentNodes>
->;
+export type ContentLogic = Logic<ContentNodes>;
 
 export type ContentDocumentProblemKind =
   /** The text is not a message that can be read (bad ICU syntax). */
@@ -99,10 +91,6 @@ type ContentDocumentReading = Readonly<{
 }>;
 
 const OTHER_CASE = 'other';
-const PARTICIPANT_NAME = dynamicValueNameFor({
-  kind: 'participant',
-  role: 'node',
-});
 
 // Stands where a run shows a value, a count or a switch, so that markdown
 // reads it as one character of text. A private-use character, which authored
@@ -326,13 +314,8 @@ type LogicReading<C> = Readonly<{
    */
   nestedConditions: (
     content: C,
-  ) => Extract<SwitchLogic<C>, { kind: 'conditions' }> | undefined;
-  /** LEGACY(W3-E): whether the `participant` kind is read (blocks only). */
-  participant: boolean;
+  ) => Extract<Logic<C>, { kind: 'conditions' }> | undefined;
 }>;
-
-/** Logic whose versions are `C`, as a switch writes it. */
-type SwitchLogic<C> = Logic<C, NumberVersionsByCategory<C>>;
 
 /**
  * The logic a switch is, or undefined when its shape is none of the kinds:
@@ -345,8 +328,8 @@ type SwitchLogic<C> = Logic<C, NumberVersionsByCategory<C>>;
 const logicOf = <C>(
   node: MessageSwitch,
   at: readonly string[],
-  { read, nestedConditions, participant }: LogicReading<C>,
-): SwitchLogic<C> | undefined => {
+  { read, nestedConditions }: LogicReading<C>,
+): Logic<C> | undefined => {
   if (node.type !== 'select') return undefined;
   const parsed = parseDynamicValueName(node.argument);
   const readVersion = (key: string) =>
@@ -376,18 +359,6 @@ const logicOf = <C>(
       };
     }
     return { kind: 'conditions', versions: [first], otherwise };
-  }
-
-  // LEGACY(W3-E): the rule "is the participant" replaces it.
-  if (node.argument === PARTICIPANT_NAME) {
-    if (!participant || !hasExactKeys(node, [TRUE_CASE, OTHER_CASE])) {
-      return undefined;
-    }
-    return {
-      kind: 'participant',
-      participant: readVersion(TRUE_CASE),
-      otherwise: readVersion(OTHER_CASE),
-    };
   }
 
   // A dynamic attribute has neither answers nor a number, and is never
@@ -424,7 +395,6 @@ const logicOf = <C>(
       value: node.argument,
       missing: readVersion(MISSING_CASE),
       counted: {
-        by: 'category',
         versions: plural.versions.flatMap(({ key, nodes }) =>
           isPluralCategory(key) && key !== OTHER_CASE
             ? [{ category: key, content: readCounted(nodes, key) }]
@@ -483,7 +453,7 @@ export type InlineContent = readonly InlineNode[];
  * and is the same choice as a logic block, made inside a sentence. A
  * version cannot contain a line break, and so no block.
  */
-export type InlineLogic = SwitchLogic<InlineContent>;
+export type InlineLogic = Logic<InlineContent>;
 
 /** The `conditions` inline logic that content is, when it is only that. */
 const nestedInlineConditions = (
@@ -527,7 +497,6 @@ export const readInlineLogic = (
         return [inner];
       }),
     nestedConditions: nestedInlineConditions,
-    participant: false,
   };
   const logic = logicOf(node, [], reading);
   return readable ? logic : undefined;
@@ -569,7 +538,6 @@ const readLevel = (
   const reading: LogicReading<ContentNodes> = {
     read: (inner, innerAt) => readLevel(inner, innerAt, problems),
     nestedConditions: nestedConditionsBlock,
-    participant: true,
   };
   const blocks: ContentNode[] = [];
   let run: Run = [];
@@ -683,7 +651,8 @@ const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
           ],
         },
       ];
-    case 'number': {
+    case 'number':
+    default: {
       // `other` last; ICU requires one.
       const plural: MessageSwitch = {
         kind: 'switch',
@@ -708,19 +677,6 @@ const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
         },
       ];
     }
-    case 'participant':
-    default:
-      return [
-        {
-          kind: 'switch',
-          argument: PARTICIPANT_NAME,
-          type: 'select',
-          versions: [
-            version(TRUE_CASE, logic.participant),
-            version(OTHER_CASE, logic.otherwise),
-          ],
-        },
-      ];
   }
 };
 

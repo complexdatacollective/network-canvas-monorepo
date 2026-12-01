@@ -8,6 +8,7 @@ import {
   type PedigreeRelationshipKind,
   type PedigreeSexAssignedAtBirth,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -158,7 +159,7 @@ const narrativeStage: NarrativeStage = {
 
 const codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-2',
       shape: {
@@ -173,7 +174,7 @@ const codebook = {
         },
       },
       variables: {},
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

@@ -121,10 +121,10 @@ describe('Cross-reference conformance', () => {
             allAddedNotice: localized(
               'There is nothing left to add from this list.',
             ),
-            unnamedLabel: localized('Unnamed {count}'),
             label: localized('Roster'),
             subject: { entity: 'node', type: 'person' },
             dataSource,
+            columnMapping: [{ column: 'name', variable: 'name' }],
             panelTitle: localized('Available to add'),
             prompts: [{ id: 'p1', text: localized('Pick someone') }],
           },

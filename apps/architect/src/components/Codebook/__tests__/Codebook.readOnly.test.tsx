@@ -4,7 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -21,11 +25,11 @@ const makeStore = () => {
   ) as unknown as CurrentProtocol;
   protocol.codebook.node = {
     ...protocol.codebook.node,
-    [UNUSED_NODE]: {
+    [UNUSED_NODE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Unused',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-    },
+    }),
   };
   const store = configureStore({
     reducer: rootReducer,

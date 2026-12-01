@@ -29,20 +29,10 @@ export type DynamicValueChoice = Readonly<{
    */
   name: string;
   /**
-   * What it is: a value the interview knows, an attribute, the label the
-   * interview shows on a node, or whether that node is the participant.
+   * What it is: a value the interview knows, an attribute, a node's Label,
+   * or a condition declared beside the text.
    */
-  kind: 'intrinsic' | 'attribute' | 'label' | 'participant' | 'condition';
-  /**
-   * For a node type's own label, where "the label" is the one the interview
-   * would otherwise have chosen for the node.
-   */
-  defaultLabel?: true;
-  /**
-   * For a node type's own label, an attribute of the node the label is on,
-   * which the menu lists as that node's rather than as the context's.
-   */
-  ownNode?: true;
+  kind: 'intrinsic' | 'attribute' | 'label' | 'condition';
   /** The condition a condition value names. */
   condition?: Readonly<{ id: string }>;
   /** The role whose value it is, or undefined for an interview value. */
@@ -152,7 +142,6 @@ export const dynamicValueChoices = (
   const intrinsics =
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys of a const object are exactly IntrinsicDynamicValue, which is defined as keyof it
     (Object.keys(INTRINSIC_DYNAMIC_VALUES) as IntrinsicDynamicValue[])
-      // A node type's own label shows none of them.
       .filter(
         (name) =>
           // SHIM(W1-A): the editor offers only today's date until it names
@@ -190,10 +179,6 @@ export const dynamicValueChoices = (
         numeric: false,
         options: [],
         unshowable: undefined,
-        ...(context.nodeLabel !== undefined && {
-          defaultLabel: true,
-          ownNode: true,
-        }),
       },
     ];
   };
@@ -223,27 +208,6 @@ export const dynamicValueChoices = (
       ];
     },
   );
-  // Whether the node is the participant only chooses wording: a version for
-  // the participant, and the other for everyone else.
-  const participantOf = (role: DynamicValueRole): DynamicValueChoice[] => {
-    if (role !== 'node') return [];
-    const parsed: ParsedDynamicValuePath = { kind: 'participant', role };
-    if (available(parsed).status !== 'available') return [];
-    return [
-      {
-        name: dynamicValueNameFor(parsed),
-        kind: 'participant',
-        role,
-        variableId: '',
-        variableName: undefined,
-        variableType: 'boolean',
-        optional: false,
-        numeric: false,
-        options: FLAG_OPTIONS,
-        unshowable: 'switch',
-      },
-    ];
-  };
   const attributesOf = (role: DynamicValueRole): DynamicValueChoice[] =>
     isAttributeDynamicValueRole(role)
       ? Object.entries(context.variablesFor(role) ?? {}).flatMap(
@@ -278,7 +242,6 @@ export const dynamicValueChoices = (
                     : full.component === 'Toggle'
                       ? 'switch'
                       : 'needsLabels',
-                ...(context.nodeLabel !== undefined && { ownNode: true }),
               },
             ];
           },
@@ -288,18 +251,14 @@ export const dynamicValueChoices = (
   const attributes = [
     ...roles.filter((role) => role !== 'ego'),
     ...roles.filter((role) => role === 'ego'),
-  ].flatMap((role) => [
-    ...labelOf(role),
-    ...participantOf(role),
-    ...attributesOf(role),
-  ]);
+  ].flatMap((role) => [...labelOf(role), ...attributesOf(role)]);
   return [...attributes, ...intrinsics, ...conditions];
 };
 
 /**
- * Whether `choice` is only ever true or false, and so only chooses between
- * two versions of the text and is never shown itself: whether a node is the
- * participant, or a condition declared beside the text.
+ * Whether `choice` is only ever true or false: a condition declared beside
+ * the text. It chooses which of two versions of the text is shown. It is
+ * never shown.
  */
 export const isFlagChoice = (choice: DynamicValueChoice): boolean =>
-  choice.kind === 'participant' || choice.kind === 'condition';
+  choice.kind === 'condition';

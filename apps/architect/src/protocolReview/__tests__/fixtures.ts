@@ -12,7 +12,9 @@ import {
   asEntityAttributeReference,
   type CurrentProtocol,
   ProtocolObjectIdSchema,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { StudyContext } from '@codaco/shared-consts';
 
 export const PERSON = testTypeId('person');
@@ -55,7 +57,7 @@ export const makeProtocol = (
     assetManifest: {},
     codebook: {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -78,7 +80,7 @@ export const makeProtocol = (
               ],
             },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},

@@ -9,6 +9,7 @@ import {
 } from '@codaco/protocol-builder/testing/testId';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { getProtocol } from '~/selectors/protocol';
@@ -31,7 +32,7 @@ const trilingual: CurrentProtocol = {
   assetManifest: {},
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -49,7 +50,7 @@ const trilingual: CurrentProtocol = {
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},

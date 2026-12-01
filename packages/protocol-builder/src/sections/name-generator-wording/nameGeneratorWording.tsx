@@ -7,7 +7,6 @@ import {
   type MessageArguments,
   MIN_NODES_ARGUMENTS,
   SUBJECT_ARGUMENTS,
-  UNNAMED_LABEL_ARGUMENTS,
 } from '@codaco/protocol-validation';
 
 import type { StageSection } from '../../editors/defineStageEditor.tsx';
@@ -78,19 +77,6 @@ export const nameGeneratorWordingMessages = defineMessages({
     description:
       'Hint under the setting holding the everything added message, in the Customize built-in wording section of a Name Generator stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
-  unnamedLabelLabel: {
-    id: 'protocolBuilder.nameGeneratorWording.unnamedLabelLabel',
-    defaultMessage: 'Unnamed label',
-    description:
-      'Label of the field holding the label of a roster entry that has no name or other details to show.',
-  },
-  unnamedLabelHint: {
-    id: 'protocolBuilder.nameGeneratorWording.unnamedLabelHint',
-    defaultMessage:
-      'Label for a roster entry that has no name or other details to show. The number tells unnamed entries apart.',
-    description:
-      'Hint under the setting holding the unnamed label, in the Customize built-in wording section of a Name Generator for Roster Data stage editor. It tells the researcher where the participant sees this text and what it is for.',
-  },
 });
 
 /** Where a stage holds each setting, which the form names by path. */
@@ -128,13 +114,6 @@ const ALL_ADDED = setting(
   nameGeneratorWordingMessages.allAddedHint,
   SUBJECT_ARGUMENTS,
 );
-const UNNAMED_LABEL = setting(
-  'unnamedLabel',
-  nameGeneratorWordingMessages.unnamedLabelLabel,
-  nameGeneratorWordingMessages.unnamedLabelHint,
-  UNNAMED_LABEL_ARGUMENTS,
-);
-
 /**
  * The words a name generator shows about its limits, its quick-add box and a
  * roster's list. Each appears only where its part of the stage is on, each
@@ -162,7 +141,7 @@ function NameGeneratorWordingSection({
     ...(hasMinimum ? [MIN_NOTICE] : []),
     ...(hasMaximum ? [MAX_NOTICE] : []),
     ...(stageType === 'NameGeneratorQuickAdd' ? [ADD_NAME_PLACEHOLDER] : []),
-    ...(stageType === 'NameGeneratorRoster' ? [ALL_ADDED, UNNAMED_LABEL] : []),
+    ...(stageType === 'NameGeneratorRoster' ? [ALL_ADDED] : []),
   ];
 
   return (

@@ -3,10 +3,7 @@ import { z } from 'zod';
 import { holdsLineBreak } from '@codaco/shared-consts';
 
 import { isBlankMessage } from '../../localization/blankText.ts';
-import {
-  CONTENT_DOCUMENT_PROBLEMS,
-  findContentDocumentTextProblem,
-} from '../../localization/contentDocumentProblems.ts';
+import { findContentDocumentTextProblem } from '../../localization/contentDocumentProblems.ts';
 import {
   findDynamicMessageSyntaxProblem,
   findFormattedMessageProblem,
@@ -18,7 +15,6 @@ import {
   type LocaleTag,
 } from '../../localization/localeTag.ts';
 import {
-  findDeclaredArgumentProblem,
   findMessageArgumentProblem,
   findMissingPlacement,
   type MessageArguments,
@@ -213,19 +209,6 @@ export const nonBlankText = () =>
     });
 
 /**
- * The rule for one translation of a localized string that may show nothing:
- * empty, or text that says something (`nonBlankText`). An empty translation
- * is written, and shows nothing in its language; a language with no
- * translation is not yet written, and falls back. Text made only of spaces
- * or other characters that show nothing is still refused, so that "shows
- * nothing" is written one way.
- */
-export const emptyOrNonBlankText = () =>
-  z.string().refine((message) => message === '' || !isBlankMessage(message), {
-    message: 'This wording cannot be blank.',
-  });
-
-/**
  * A participant-facing string with one translation per protocol locale.
  *
  * `content` is the owning field's rule for a single translation (for example
@@ -290,7 +273,6 @@ export const localizedString = (
   {
     mayBeEmpty = false,
     dynamicValues,
-    arguments: declaration,
   }: {
     /**
      * Allow a string with no translation at all. Only for text something
@@ -311,25 +293,9 @@ export const localizedString = (
      * stage and the codebook by the protocol (`findDynamicValueProblems`).
      */
     dynamicValues?: DynamicValueSite;
-    /**
-     * Arguments that text showing dynamic values may use besides them, each
-     * as its kind says (see `MessageArguments`): the number that a dynamic
-     * attribute's number wording is worded for. Only for one line of text
-     * that shows dynamic values; any other choice between versions in it is
-     * still refused.
-     */
-    arguments?: MessageArguments;
   } = {},
-) => {
-  if (
-    declaration !== undefined &&
-    (dynamicValues === undefined || lines !== 'single')
-  ) {
-    throw new Error(
-      'Only one line of text that shows dynamic values can declare arguments.',
-    );
-  }
-  return localizedTranslations(content, lines, (message) =>
+) =>
+  localizedTranslations(content, lines, (message) =>
     dynamicValues === undefined
       ? (findMessageSyntaxProblem(message) ??
         findContentDocumentTextProblem(message, { format, lines, fieldBlocks }))
@@ -337,22 +303,15 @@ export const localizedString = (
         (format === 'markdown'
           ? findFormattedMessageProblem(message)
           : undefined) ??
-        (declaration === undefined
-          ? findContentDocumentTextProblem(message, {
-              format,
-              lines,
-              fieldBlocks,
-            })
-          : findDeclaredArgumentProblem(
-              message,
-              declaration,
-              CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
-            ))),
+        findContentDocumentTextProblem(message, {
+          format,
+          lines,
+          fieldBlocks,
+        })),
   ).meta({
     [LOCALIZED_STRING]: {
       format,
       lines,
-      ...(declaration === undefined ? {} : { arguments: declaration }),
       ...(blocksAllowed({ format, lines }, assetBlocks)
         ? { assetBlocks: true }
         : {}),
@@ -363,7 +322,6 @@ export const localizedString = (
       ...(mayBeEmpty ? { mayBeEmpty: true } : {}),
     },
   });
-};
 
 const describeMissingPlacement = (
   { argument, when }: MissingPlacement,
@@ -445,9 +403,7 @@ const isLocalizedStringDescriptor = (
     value.dynamicValues === 'stageText' ||
     value.dynamicValues === 'prompt' ||
     value.dynamicValues === 'formField' ||
-    value.dynamicValues === 'codebookDefinition' ||
-    value.dynamicValues === 'nodeLabel' ||
-    value.dynamicValues === 'dynamicAttribute') &&
+    value.dynamicValues === 'codebookDefinition') &&
   (!('mayBeEmpty' in value) || value.mayBeEmpty === true) &&
   (!('assetBlocks' in value) || value.assetBlocks === true) &&
   (!('fieldBlocks' in value) || value.fieldBlocks === true);

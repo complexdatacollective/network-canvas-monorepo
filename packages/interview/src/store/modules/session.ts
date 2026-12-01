@@ -173,12 +173,6 @@ type AddNodeArgs = {
   useEncryption?: boolean;
   /** The host-controlled current stage step. Provide via `useCurrentStep()`. */
   currentStep: number;
-  /**
-   * When true, allows attributes that don't exist in the codebook.
-   * Use this for external data (e.g., roster CSVs) where columns may not
-   * have corresponding codebook variables.
-   */
-  allowUnknownAttributes?: boolean;
 };
 
 /**
@@ -187,14 +181,7 @@ type AddNodeArgs = {
  * saved.
  */
 async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
-  const {
-    type,
-    attributeData,
-    modelData,
-    useEncryption,
-    allowUnknownAttributes,
-    currentStep,
-  } = args;
+  const { type, attributeData, modelData, useEncryption, currentStep } = args;
   const state = getState();
 
   const getCodebookVariablesForNodeType =
@@ -208,17 +195,18 @@ async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
     { set: {}, unset: [] },
   ).attributes;
 
-  if (!allowUnknownAttributes) {
-    const validation = validateAttributePatch(
-      { set: initialAttributes, unset: [] },
-      new Set(Object.keys(variablesForType)),
-    );
+  // Every attribute of a new node is one that the codebook declares, nodes
+  // made from a data file included: a column mapping stores only the
+  // columns it names, each under an attribute of the node type.
+  const validation = validateAttributePatch(
+    { set: initialAttributes, unset: [] },
+    new Set(Object.keys(variablesForType)),
+  );
 
-    invariant(
-      validation.success,
-      `Invalid node attributes for type "${type}": ${validation.success ? '' : validation.error.keys.join(', ')} do not exist in protocol codebook`,
-    );
-  }
+  invariant(
+    validation.success,
+    `Invalid node attributes for type "${type}": ${validation.success ? '' : validation.error.keys.join(', ')} do not exist in protocol codebook`,
+  );
 
   const sessionMeta = getSessionMeta(state, currentStep);
   // Chosen here rather than in the reducer: an encrypted value is bound to

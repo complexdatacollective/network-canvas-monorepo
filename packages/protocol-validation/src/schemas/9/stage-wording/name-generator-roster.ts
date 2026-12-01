@@ -22,8 +22,4 @@ export const NAME_GENERATOR_ROSTER_SUPPLIED_TEXT: readonly SuppliedStageSetting[
       path: ['allAddedNotice'],
       wording: 'interview.stageWording.nameGeneratorRoster.allAddedNotice',
     },
-    {
-      path: ['unnamedLabel'],
-      wording: 'interview.stageWording.nameGeneratorRoster.unnamedLabel',
-    },
   ];

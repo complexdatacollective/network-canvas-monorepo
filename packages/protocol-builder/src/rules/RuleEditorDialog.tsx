@@ -75,12 +75,14 @@ import {
 import {
   useHasGivenRuleCodebook,
   useOffersEdgeCountRules,
+  useOffersParticipantRules,
   useRuleCodebook,
 } from './ruleCodebookSource.ts';
 import {
   describeRule,
   edgeCountComparisonText,
   edgeCountMessages,
+  participantRuleMessages,
   type RuleProblemCode,
 } from './ruleDescription.ts';
 import {
@@ -195,6 +197,31 @@ const messages = defineMessages({
       'Based on how many edges join the node to other nodes, or on whether it has more or fewer of them than the other nodes of its type.',
     description:
       'Explains the "Number of edges" choice for a rule about edges — relationships between network members.',
+  },
+  ruleKindParticipant: {
+    id: 'protocolBuilder.ruleEditor.ruleKindParticipant',
+    defaultMessage: 'Participant',
+    description:
+      'One of the choices for what a rule about a node is based on: whether the node is the participant (the person being interviewed). Offered only where a node can be the participant, such as on the person form of a Family Pedigree stage.',
+  },
+  ruleKindParticipantHint: {
+    id: 'protocolBuilder.ruleEditor.ruleKindParticipantHint',
+    defaultMessage: 'Based on whether this node is the participant.',
+    description:
+      'Explains the "Participant" choice for a rule about a node: the rule asks whether the node is the participant (the person being interviewed).',
+  },
+  participantSection: {
+    id: 'protocolBuilder.ruleEditor.participantSection',
+    defaultMessage: 'Participant',
+    description:
+      'Heading of the part of the rule editor where a researcher says whether the rule matches the participant (the person being interviewed) or everyone else.',
+  },
+  participantOperatorHint: {
+    id: 'protocolBuilder.ruleEditor.participantOperatorHint',
+    defaultMessage:
+      'Choose whether the rule matches when the node is the participant, or when it is someone else.',
+    description:
+      'Guidance under the control where a researcher chooses whether a rule matches a node that is the participant (the person being interviewed) or a node that is someone else.',
   },
   edgeCountSection: {
     id: 'protocolBuilder.ruleEditor.edgeCountSection',
@@ -553,6 +580,15 @@ const COUNT_RULE = 'EDGE/COUNT';
 const COUNT_FIELD = 'options.count';
 
 /**
+ * A node rule that asks whether the node is the participant. Its answer is
+ * chosen with the operator control, as `IS` or `IS_NOT`, and stored as the
+ * rule's `is`.
+ */
+const PARTICIPANT_RULE = 'NODE/PARTICIPANT';
+const PARTICIPANT_IS = 'IS';
+const PARTICIPANT_IS_NOT = 'IS_NOT';
+
+/**
  * In the type control of a rule that counts edges, the choice of every edge
  * rather than one type's. Never stored: a rule that counts every edge names
  * no type. Not a name an edge type's id can take.
@@ -571,7 +607,11 @@ const RULE_CASCADE = [
 const ruleKindOptions = (
   target: RuleEntityTarget,
   intl: IntlShape,
-  { counts, onlyCounts }: Readonly<{ counts: boolean; onlyCounts: boolean }>,
+  {
+    counts,
+    onlyCounts,
+    participant,
+  }: Readonly<{ counts: boolean; onlyCounts: boolean; participant: boolean }>,
 ): readonly Readonly<{
   label: string;
   description: string;
@@ -589,6 +629,15 @@ const ruleKindOptions = (
   // Every edge has no one type's attributes, and is "present" exactly when
   // its count is more than none.
   ...(onlyCounts ? [] : entityRuleKindOptions(target, intl)),
+  ...(participant && target === 'node'
+    ? [
+        {
+          label: intl.formatMessage(messages.ruleKindParticipant),
+          description: intl.formatMessage(messages.ruleKindParticipantHint),
+          value: PARTICIPANT_RULE,
+        },
+      ]
+    : []),
 ];
 
 const entityRuleKindOptions = (
@@ -691,11 +740,29 @@ const asString = (value: FieldValue | undefined): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined;
 
 const seedRuleKind = (rule: RuleDraft): string | undefined => {
+  if (rule.type === 'participant') return PARTICIPANT_RULE;
   const options = rule.options;
   if (options === undefined) return undefined;
   if (isEdgeCountRuleDraft(rule)) return COUNT_RULE;
   if (typeof options.type !== 'string' || options.type === '') return undefined;
   return typeof options.attribute === 'string' ? VARIABLE_RULE : TYPE_RULE;
+};
+
+/**
+ * What the target control starts on: a rule that asks whether a node is the
+ * participant is a node rule.
+ */
+const seedTarget = (rule: RuleDraft): string | undefined => {
+  if (rule.type === 'participant') return 'node';
+  return rule.type === '' ? undefined : rule.type;
+};
+
+/** What a stored participant rule's operator control starts on. */
+const seedParticipantAnswer = (rule: RuleDraft): string | undefined => {
+  if (rule.type !== 'participant') return undefined;
+  const is = rule.options?.is;
+  if (typeof is !== 'boolean') return undefined;
+  return is ? PARTICIPANT_IS : PARTICIPANT_IS_NOT;
 };
 
 const seedString = (rule: RuleDraft, key: string): string | undefined => {
@@ -742,6 +809,20 @@ const ruleDraftFromValues = (values: Record<string, FieldValue>): RuleDraft => {
   const type =
     typeof values[TARGET_FIELD] === 'string' ? values[TARGET_FIELD] : '';
   const { count, ...options } = ruleOptionsFromValues(values.options);
+  // A rule that asks whether the node is the participant holds only the
+  // answer it matches.
+  if (type === 'node' && values[RULE_KIND_FIELD] === PARTICIPANT_RULE) {
+    const answer = options.operator;
+    return {
+      type: 'participant',
+      options:
+        answer === PARTICIPANT_IS
+          ? { is: true }
+          : answer === PARTICIPANT_IS_NOT
+            ? { is: false }
+            : {},
+    };
+  }
   if (type !== 'edge' || values[RULE_KIND_FIELD] !== COUNT_RULE) {
     return { type, options };
   }
@@ -1009,12 +1090,16 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   // A target this rule set is not allowed to be about. The radio group already
   // shows it as an option that cannot be chosen; this is what stops the rule
   // being finished while it is still selected.
-  targetNotOffered: (rule) => ({
-    field: TARGET_FIELD,
-    message: isRuleTargetType(rule.type)
-      ? TARGET_NOT_OFFERED_MESSAGES[rule.type]
-      : INCOMPLETE_RULE_MESSAGE,
-  }),
+  targetNotOffered: (rule) => {
+    // A rule that asks whether a node is the participant is a node rule.
+    const target = rule.type === 'participant' ? 'node' : rule.type;
+    return {
+      field: TARGET_FIELD,
+      message: isRuleTargetType(target)
+        ? TARGET_NOT_OFFERED_MESSAGES[target]
+        : INCOMPLETE_RULE_MESSAGE,
+    };
+  },
   missingEntityType: (rule) =>
     rule.type === 'ego'
       ? { field: TARGET_FIELD, message: MISSING_EGO_MESSAGE }
@@ -1267,6 +1352,11 @@ type EntityBranchProps = BranchProps &
     ruleKind: string | undefined;
     /** Whether the rule may count edges (see `EdgeCountRulesProvider`). */
     offersCounts: boolean;
+    /**
+     * Whether the rule may ask whether the node is the participant (see
+     * `ParticipantRulesProvider`).
+     */
+    offersParticipant: boolean;
     /** How the count is compared, once chosen. */
     count: string | undefined;
   }>;
@@ -1277,6 +1367,7 @@ function EntityRuleFields({
   entityTypeId,
   ruleKind,
   offersCounts,
+  offersParticipant,
   count,
   attributeId,
   operator,
@@ -1311,6 +1402,9 @@ function EntityRuleFields({
             ...ruleKindOptions(target, intl, {
               counts: offersCounts,
               onlyCounts: entityTypeId === ANY_EDGE_TYPE,
+              // A stored participant rule stays readable where it is not
+              // offered, and is refused when it is saved there.
+              participant: offersParticipant || seed.type === 'participant',
             }),
           ]}
           initialValue={seedRuleKind(seed)}
@@ -1351,6 +1445,29 @@ function EntityRuleFields({
               required={intl.formatMessage(ruleEditorRequiredMessage)}
             />
           )}
+        </Section>
+      )}
+
+      {ruleKind === PARTICIPANT_RULE && entityTypeId !== undefined && (
+        <Section title={intl.formatMessage(messages.participantSection)}>
+          <Field
+            name={OPERATOR_FIELD}
+            label={intl.formatMessage(messages.operatorLabel)}
+            hint={intl.formatMessage(messages.participantOperatorHint)}
+            component={RadioGroupField}
+            options={[
+              {
+                value: PARTICIPANT_IS,
+                label: intl.formatMessage(participantRuleMessages.is),
+              },
+              {
+                value: PARTICIPANT_IS_NOT,
+                label: intl.formatMessage(participantRuleMessages.isNot),
+              },
+            ]}
+            initialValue={seedParticipantAnswer(seed)}
+            required={intl.formatMessage(ruleEditorRequiredMessage)}
+          />
         </Section>
       )}
 
@@ -1438,6 +1555,7 @@ function RuleEditorFields({
   const givenCodebook = useHasGivenRuleCodebook();
   const hasProtocolHost = useHasProtocolBuilderHost() && !givenCodebook;
   const offersCounts = useOffersEdgeCountRules();
+  const offersParticipant = useOffersParticipantRules();
   const intl = useAppIntl();
   const localize = useLocalizedText();
   const values = useFormValue(RULE_CASCADE);
@@ -1550,8 +1668,10 @@ function RuleEditorFields({
           label={intl.formatMessage(messages.entityLabel)}
           hint={intl.formatMessage(messages.entityHint)}
           component={RadioGroupField}
-          options={[...ruleTargetOptions(ruleTypes, seed.type, intl)]}
-          initialValue={seed.type === '' ? undefined : seed.type}
+          options={[
+            ...ruleTargetOptions(ruleTypes, seedTarget(seed) ?? '', intl),
+          ]}
+          initialValue={seedTarget(seed)}
           required={intl.formatMessage(ruleEditorRequiredMessage)}
         />
         {(target === 'node' || target === 'edge') && !hasProtocolHost && (
@@ -1618,6 +1738,7 @@ function RuleEditorFields({
           entityTypeId={entityTypeId}
           ruleKind={ruleKind}
           offersCounts={offersCounts}
+          offersParticipant={offersParticipant}
           count={count}
         />
       )}

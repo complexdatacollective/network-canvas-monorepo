@@ -88,7 +88,9 @@ describe('attributeListRows', () => {
   it('guards a header that could run as a formula, as it does the answers', () => {
     const codebook = {
       node: {
-        [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -196,7 +198,9 @@ describe('attributeListRows', () => {
     ({ metadata }) => {
       const codebook = {
         node: {
-          [testTypeId('mock-node-type')]: withDefaultNodeLabel<NodeDefinition>({
+          [testTypeId('mock-node-type')]: withDefaultNodeLabel<
+            Omit<NodeDefinition, 'label'>
+          >({
             name: 'person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },

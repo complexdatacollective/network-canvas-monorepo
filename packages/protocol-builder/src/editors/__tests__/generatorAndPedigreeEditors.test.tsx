@@ -57,8 +57,8 @@ const SECTION_LIST_EDITORS: SectionListEditorCase[] = [
     ],
     ownedKeys: [
       'conditions',
-      'dynamicAttributes',
       'form',
+      'functions',
       'label',
       'prompts',
       'subject',
@@ -86,9 +86,9 @@ const SECTION_LIST_EDITORS: SectionListEditorCase[] = [
     opensWording: true,
     ownedKeys: [
       'conditions',
-      'dynamicAttributes',
       'edgeConfiguration',
       'framing',
+      'functions',
       'label',
       'nodeConfiguration',
       'nominationPrompts',

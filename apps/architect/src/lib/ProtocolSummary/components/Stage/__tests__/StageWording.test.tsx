@@ -94,14 +94,13 @@ describe('Protocol Summary name generator wording', () => {
 
   it('prints the settings in the order the stage editor shows them', () => {
     renderWording('NameGeneratorRoster', {
-      unnamedLabel: { en: 'Unnamed {number}' },
       allAddedNotice: { en: 'Everyone is added.' },
       maxNodesNotice: { en: 'That is everyone.' },
     });
 
     expect(
       screen.getAllByRole('row').map((row) => row.firstChild?.textContent),
-    ).toEqual(['Maximum reached', 'Everything added', 'Unnamed label']);
+    ).toEqual(['Maximum reached', 'Everything added']);
   });
 
   it('leaves out a setting the caller omits', () => {

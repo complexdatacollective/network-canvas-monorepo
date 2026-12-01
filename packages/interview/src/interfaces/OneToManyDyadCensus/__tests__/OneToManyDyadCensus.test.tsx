@@ -4,6 +4,7 @@ import { act, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -51,14 +52,14 @@ const stage = {
 
 const codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: {
         [NAME_VAR]: { name: 'name', type: 'text' },
       },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

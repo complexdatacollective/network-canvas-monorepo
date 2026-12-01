@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { CodebookSubject } from '../../../protocol-context.ts';
@@ -67,7 +68,7 @@ const personHolding = (
   storyValidation?: Record<string, unknown>,
 ) => ({
   node: {
-    [PERSON_TYPE]: {
+    [PERSON_TYPE]: withDefaultNodeLabel({
       name: 'person',
       color: 'node-color-seq-1',
       icon: 'add-a-person',
@@ -87,7 +88,7 @@ const personHolding = (
           component: COMPONENTS[type],
         },
       },
-    },
+    }),
   },
 });
 

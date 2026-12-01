@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_LABEL, DEFAULT_NODE_LABEL } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
@@ -67,17 +68,18 @@ const layout = (name: string) => ({ name, type: 'layout' });
  */
 const sectionOf = (
   variables: Record<string, Record<string, unknown>>,
-): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables: Object.fromEntries(
-    Object.entries(variables).map(([label, variable]) => [
-      testVariableId(label),
-      variable,
-    ]),
-  ),
-});
+): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: Object.fromEntries(
+      Object.entries(variables).map(([label, variable]) => [
+        testVariableId(label),
+        variable,
+      ]),
+    ),
+  });
 
 /** What a write refused with, as the researcher would read it. */
 const conflictOf = (write: () => unknown) => {
@@ -598,11 +600,11 @@ describe('the names the write stores', () => {
 });
 
 describe('the name of an entity type', () => {
-  const draft = {
+  const draft = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
-  };
+  });
 
   it.each(['友人', 'amigo cercano', 'Collègue', 'Works With'])(
     'stores the name %j as typed',
@@ -634,11 +636,11 @@ describe('the name of an entity type', () => {
 });
 
 describe('the Label of a new node type', () => {
-  const draft = {
+  const draft = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
-  };
+  });
 
   it('gives a new node type the default Label, and nothing beside it, when the draft has none', () => {
     const document = documentForNewEntity({ subject: NODE, draft });

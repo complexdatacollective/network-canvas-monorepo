@@ -5,6 +5,7 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -68,7 +69,7 @@ const settings = {
 
 const sections = (): Record<string, SectionDoc> => ({
   ...settings,
-  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
+  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: nodeTypeFixture({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
@@ -90,7 +91,7 @@ const sections = (): Record<string, SectionDoc> => ({
         ],
       },
     },
-  },
+  }),
   [sectionId({ kind: 'stage', stageId: FORM_STAGE_ID })]: {
     id: FORM_STAGE_ID,
     type: 'AlterForm',

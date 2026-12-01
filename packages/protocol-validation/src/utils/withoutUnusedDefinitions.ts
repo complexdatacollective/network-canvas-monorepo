@@ -1,13 +1,14 @@
 // What a save leaves out of an owner of text (a stage, or a codebook entity
-// type): the form fields, dynamic attributes, conditions and functions that
-// nothing uses any more. Every place that saves an owner writes it through
-// here: the stage editor, a codebook entity type in the codebook, the
-// translation table, and removing a language.
+// type): the form fields, conditions and functions that nothing uses any
+// more. Every place that saves an owner writes it through here: the stage
+// editor, a codebook entity type in the codebook, the translation table, and
+// removing a language.
 //
-// An owner's "text definitions" are its conditions, its functions and its
-// dynamic attributes together: what its text can name besides attributes,
-// declared beside the text. The term means these and nothing else. A
-// codebook entity type's Label and dynamic attributes are never left out:
+// An owner's "text definitions" are its conditions and its functions
+// together: what its text can name besides attributes and dynamic
+// attributes, declared beside the text. The term means these and nothing
+// else. A codebook entity type's Label and dynamic attributes are never left
+// out:
 // text anywhere in the protocol may show them, and every node type has a
 // Label. The conditions and functions that its text reads are kept; the
 // default Label reads none of them (see `default-node-label.ts`), so those
@@ -22,40 +23,30 @@ import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../localization/localeTag.ts';
-import { logicReads } from '../localization/logic.ts';
 import { localesThatMayBeShown } from '../localization/resolveLocalizedString.ts';
 import {
   codebookDefinitionsOf,
   dynamicAttributeValueNames,
-  readDynamicAttributeLogic,
 } from '../schemas/9/dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
 import {
   functionInputName,
   FunctionUseSchema,
 } from '../schemas/9/functions.ts';
-import { NodeLabelSchema } from '../schemas/9/node-label.ts';
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import { collectLocalizedStringsFromSchema } from './collectLocalizedStrings.ts';
-import { ownTextNames } from './ownTextNames.ts';
 
 const CONDITIONS = 'conditions';
 const FUNCTIONS = 'functions';
-const DYNAMIC_ATTRIBUTES = 'dynamicAttributes';
 
 type Owner = Readonly<Record<string, unknown>>;
 
 /**
- * Whether `owner` is a stage (it has a `type`), LEGACY(W3-E) a node type's
- * own label (its `text`), or a codebook entity type (a node type, an edge
- * type or the participant), whose definitions are its Label and dynamic
- * attributes.
+ * Whether `owner` is a stage (it has a `type`), or a codebook entity type (a
+ * node type, an edge type or the participant), whose definitions are its
+ * Label and dynamic attributes.
  */
-const kindOf = (owner: Owner): 'stage' | 'nodeLabel' | 'codebook' => {
-  if (typeof owner.type === 'string') return 'stage';
-  if (isRecord(owner.text) && owner.name === undefined) return 'nodeLabel';
-  return 'codebook';
-};
+const isStage = (owner: Owner): boolean => typeof owner.type === 'string';
 
 const translationsOf = (value: unknown): Record<LocaleTag, string> =>
   isRecord(value)
@@ -67,21 +58,13 @@ const translationsOf = (value: unknown): Record<LocaleTag, string> =>
     : {};
 
 /**
- * The localized strings of `owner`, found as the protocol's check finds
- * them: by the schema of a stage, or of a node type's label. A stage is told
- * by its `type`; a label has none. Undefined when the owner has no text of
- * its own besides its dynamic attributes' wording, as a stage of a type
- * that the schema does not know: every stage has a name.
+ * The localized strings of a stage, found as the protocol's check finds
+ * them: by the schema of a stage. Undefined when none is found, as for a
+ * stage of a type that the schema does not know: every stage has a name.
  */
-const hitsOf = (owner: Owner) => {
-  const hits = collectLocalizedStringsFromSchema(
-    kindOf(owner) === 'stage' ? stageSchema : NodeLabelSchema,
-    owner,
-    'owner',
-  );
-  return hits.some(({ place }) => place.kind !== 'dynamicAttributeWording')
-    ? hits
-    : undefined;
+const hitsOf = (stage: Owner) => {
+  const hits = collectLocalizedStringsFromSchema(stageSchema, stage, 'owner');
+  return hits.length > 0 ? hits : undefined;
 };
 
 /**
@@ -169,41 +152,14 @@ const withoutUnusedFormFields = <T extends Owner>(
 };
 
 /**
- * LEGACY(W3-E): a stage's or a node type label's `owner` without the dynamic
- * attributes that its own text does not name (`ownTextNames`): the protocol
- * refuses one that no text uses. A codebook entity type's are kept.
- */
-const withoutUnusedDynamicAttributes = <T extends Owner>(owner: T): T => {
-  const dynamicAttributes = owner[DYNAMIC_ATTRIBUTES];
-  if (!isRecord(dynamicAttributes) || kindOf(owner) === 'codebook') {
-    return owner;
-  }
-  const hits = hitsOf(owner);
-  if (hits === undefined) return owner;
-  const names = ownTextNames(hits, [], dynamicAttributes);
-  const kept = Object.entries(dynamicAttributes).filter(([id]) =>
-    names.has(dynamicValueNameFor({ kind: 'dynamicAttribute', id })),
-  );
-  if (kept.length === Object.keys(dynamicAttributes).length) return owner;
-  const { [DYNAMIC_ATTRIBUTES]: _removed, ...rest } = owner;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `rest` is `owner` minus its dynamic attributes, so with them rebuilt it keeps T's shape
-  return {
-    ...rest,
-    ...(kept.length > 0 && { [DYNAMIC_ATTRIBUTES]: Object.fromEntries(kept) }),
-  } as T;
-};
-
-/**
- * Every value name that `owner` reads, directly: for a stage (and
- * LEGACY(W3-E) a node type's own label), what its text names, its dynamic
- * attributes' wording included, and what its dynamic attributes' logic
- * reads; for a codebook entity type, what the text of its own Label and of
+ * Every value name that `owner` reads, directly: for a stage, what its text
+ * names; for a codebook entity type, what the text of its own Label and of
  * its dynamic attributes reads, in every language (the default Label reads
- * nothing of its own). Undefined for an owner in which no text is found.
+ * nothing of its own). Undefined for a stage in which no text is found.
  */
 const namesReadBy = (owner: Owner): Set<string> | undefined => {
   const names = new Set<string>();
-  if (kindOf(owner) === 'codebook') {
+  if (!isStage(owner)) {
     for (const definition of Object.values(codebookDefinitionsOf(owner))) {
       for (const name of dynamicAttributeValueNames(definition)) {
         names.add(name);
@@ -216,18 +172,6 @@ const namesReadBy = (owner: Owner): Set<string> | undefined => {
   for (const hit of hits) {
     for (const message of Object.values(hit.value)) {
       for (const name of dynamicValueNamesIn(message)) names.add(name);
-    }
-  }
-  const dynamicAttributes = owner[DYNAMIC_ATTRIBUTES];
-  if (isRecord(dynamicAttributes)) {
-    // Read leniently: a dynamic attribute whose wording is still being
-    // written keeps the conditions that it already tests.
-    for (const dynamicAttribute of Object.values(dynamicAttributes)) {
-      const logic = readDynamicAttributeLogic(dynamicAttribute);
-      if (logic === undefined) continue;
-      for (const conditionId of logicReads(logic).conditionIds) {
-        names.add(dynamicValueNameFor({ kind: 'condition', conditionId }));
-      }
     }
   }
   return names;
@@ -256,7 +200,7 @@ const functionsComparedBy = (condition: unknown): string[] => {
  * The ids of the conditions and of the functions that `owner` uses: those
  * that what it reads names (`namesReadBy`), the functions that the rules of
  * a used condition compare, and the functions whose result a used function
- * reads, at any depth. Undefined for an owner in which no text is found,
+ * reads, at any depth. Undefined for a stage in which no text is found,
  * which keeps all of them.
  */
 const definitionUseOf = (
@@ -341,32 +285,25 @@ const withoutUnusedConditionsAndFunctions = <T extends Owner>(owner: T): T => {
 };
 
 /**
- * An owner of text (a stage, a codebook entity type, or LEGACY(W3-E) a node
- * type's own label) as a save writes it: without the form fields and the
- * translations of their questions and hints that its form does not use, then
- * without the dynamic attributes that a stage's text no longer names, then
- * without the conditions and functions that nothing left uses. The order is
- * what makes one pass enough: a field's question may be the last text to
- * name a dynamic attribute, a dynamic attribute may be the last thing to
- * test a condition, and a condition's rule may be the last thing to compare
- * a function. A codebook entity type's Label and dynamic attributes are
- * never left out, and what they read is kept.
+ * An owner of text (a stage, or a codebook entity type) as a save writes it:
+ * without the form fields and the translations of their questions and hints
+ * that its form does not use, then without the conditions and functions that
+ * nothing left uses. The order is what makes one pass enough: a field's
+ * question may be the last text to name a condition, and a condition's rule
+ * may be the last thing to compare a function. A codebook entity type's
+ * Label and dynamic attributes are never left out, and what they read is
+ * kept.
  *
  * Until the save, an editor keeps all of them, so that Undo, Redo, and
- * cutting something and pasting it elsewhere bring it back whole. A
- * dynamic attribute counts as used by the names that the protocol's check
- * counts (`ownTextNames`), so a saved owner is never refused for one that
- * no text uses. An owner in which no text is found, such as a stage of a
- * type that the schema does not know, keeps its dynamic attributes and
- * conditions.
+ * cutting something and pasting it elsewhere bring it back whole. A stage in
+ * which no text is found, such as a stage of a type that the schema does not
+ * know, keeps its conditions and functions.
  */
 export function withoutUnusedTextDefinitions<T extends Owner>(
   owner: T,
   localization: LocalizationDeclaration | undefined,
 ): T {
   return withoutUnusedConditionsAndFunctions(
-    withoutUnusedDynamicAttributes(
-      withoutUnusedFormFields(owner, localization),
-    ),
+    withoutUnusedFormFields(owner, localization),
   );
 }

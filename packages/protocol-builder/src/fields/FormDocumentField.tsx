@@ -1,4 +1,4 @@
-import { type FocusEvent, useContext, useMemo, useState } from 'react';
+import { type FocusEvent, useMemo, useState } from 'react';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -7,15 +7,11 @@ import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { useFocusWithin } from '@codaco/fresco-ui/hooks/useFocusWithin';
 import {
-  dynamicValueNameFor,
   fieldIdsInDocument,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
-import {
-  StageEditorFormContext,
-  useStageEditorForm,
-} from '../form/stageEditorContext.ts';
+import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
 import { LocalizedStringField } from '../localization/LocalizedStringControl.tsx';
 import {
@@ -40,12 +36,10 @@ import {
   useFormFields,
 } from '../sections/form-document/useFormFields.ts';
 import { usePendingFields } from '../sections/form-document/usePendingFields.ts';
-import { stageFieldsOf } from '../stageDocument.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { StageAssetBlocks } from './assetBlocks/StageAssetBlocks.tsx';
 import type { DynamicMessageSite } from './dynamicText/messageSite.ts';
-import { translatableStringsUsing } from './DynamicTextField.tsx';
 
 /** Where the form's documents are kept in the stage. */
 export const FORM_CONTENT_PATH = 'form.content';
@@ -96,7 +90,6 @@ export function FormDocumentField({
   'aria-invalid': ariaInvalid,
   'aria-required': ariaRequired,
 }: FormDocumentFieldProps) {
-  const stageForm = useContext(StageEditorFormContext);
   const { identity, readOnly: stageReadOnly, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
@@ -171,25 +164,8 @@ export function FormDocumentField({
     (): DynamicMessageSite => ({
       context: siteState.context,
       conditions: siteState.conditions,
-      dynamicAttributes: siteState.dynamicAttributes,
-      owner: 'stage',
-      dynamicAttributeUsage: (dynamicAttributeId) =>
-        stageForm === null
-          ? 1
-          : translatableStringsUsing(
-              stageFieldsOf(stageForm.liveDraft()),
-              dynamicValueNameFor({
-                kind: 'dynamicAttribute',
-                id: dynamicAttributeId,
-              }),
-            ),
     }),
-    [
-      siteState.context,
-      siteState.conditions,
-      siteState.dynamicAttributes,
-      stageForm,
-    ],
+    [siteState.context, siteState.conditions],
   );
 
   return (

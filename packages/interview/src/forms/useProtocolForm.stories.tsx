@@ -88,7 +88,10 @@ import {
   asEntityAttributeReference,
   type Form as TForm,
 } from '@codaco/protocol-validation';
-import { formOf } from '@codaco/protocol-validation/testing';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../__tests__/testIds';
@@ -101,13 +104,12 @@ const mockProtocol = {
   name: 'Test Protocol',
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
-        displayVariable: testVariableId('name'),
-        iconVariant: 'add-a-person',
+        icon: 'add-a-person',
         variables: {
           [testVariableId('name')]: {
-            [testVariableId('name')]: 'Name',
+            name: 'Name',
             type: 'text',
             component: 'Text',
             validation: {
@@ -117,7 +119,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('email')]: {
-            [testVariableId('name')]: 'Email',
+            name: 'Email',
             type: 'text',
             component: 'Text',
             validation: {
@@ -125,7 +127,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('age')]: {
-            [testVariableId('name')]: 'Age',
+            name: 'Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -134,7 +136,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('gender')]: {
-            [testVariableId('name')]: 'Gender',
+            name: 'Gender',
             type: 'categorical',
             component: 'RadioGroup',
             options: [
@@ -148,12 +150,12 @@ const mockProtocol = {
             },
           },
           [testVariableId('occupation')]: {
-            [testVariableId('name')]: 'Occupation',
+            name: 'Occupation',
             type: 'text',
             component: 'Text',
           },
           [testVariableId('favoriteColors')]: {
-            [testVariableId('name')]: 'Favorite Colors',
+            name: 'Favorite Colors',
             type: 'categorical',
             component: 'CheckboxGroup',
             options: [
@@ -171,7 +173,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('birthDate')]: {
-            [testVariableId('name')]: 'Birth Date',
+            name: 'Birth Date',
             type: 'datetime',
             component: 'DatePicker',
             parameters: {
@@ -181,7 +183,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('startDate')]: {
-            [testVariableId('name')]: 'Start Date',
+            name: 'Start Date',
             type: 'datetime',
             component: 'RelativeDatePicker',
             parameters: {
@@ -191,7 +193,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('happiness')]: {
-            [testVariableId('name')]: 'Happiness Level',
+            name: 'Happiness Level',
             type: 'scalar',
             component: 'VisualAnalogScale',
             parameters: {
@@ -200,7 +202,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('satisfaction')]: {
-            [testVariableId('name')]: 'Job Satisfaction',
+            name: 'Job Satisfaction',
             type: 'ordinal',
             component: 'LikertScale',
             options: [
@@ -212,17 +214,17 @@ const mockProtocol = {
             ],
           },
           [testVariableId('isEmployed')]: {
-            [testVariableId('name')]: 'Currently Employed',
+            name: 'Currently Employed',
             type: 'boolean',
             component: 'Toggle',
           },
           [testVariableId('acceptTerms')]: {
-            [testVariableId('name')]: 'Accept Terms',
+            name: 'Accept Terms',
             type: 'boolean',
             component: 'Boolean',
           },
           [testVariableId('preferredContact')]: {
-            [testVariableId('name')]: 'Preferred Contact Method',
+            name: 'Preferred Contact Method',
             type: 'categorical',
             component: 'ToggleButtonGroup',
             placeholder: 'Select a method...',
@@ -233,7 +235,7 @@ const mockProtocol = {
             ],
           },
           [testVariableId('bio')]: {
-            [testVariableId('name')]: 'Biography',
+            name: 'Biography',
             type: 'text',
             component: 'TextArea',
             validation: {
@@ -241,7 +243,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('nickname')]: {
-            [testVariableId('name')]: 'Nickname',
+            name: 'Nickname',
             type: 'text',
             component: 'Text',
             validation: {
@@ -249,7 +251,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('password')]: {
-            [testVariableId('name')]: 'Password',
+            name: 'Password',
             type: 'text',
             component: 'Text',
             validation: {
@@ -258,7 +260,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('confirmPassword')]: {
-            [testVariableId('name')]: 'Confirm Password',
+            name: 'Confirm Password',
             type: 'text',
             component: 'Text',
             validation: {
@@ -267,7 +269,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('startAge')]: {
-            [testVariableId('name')]: 'Start Age',
+            name: 'Start Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -275,7 +277,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('endAge')]: {
-            [testVariableId('name')]: 'End Age',
+            name: 'End Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -284,7 +286,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('alternateEmail')]: {
-            [testVariableId('name')]: 'Alternate Email',
+            name: 'Alternate Email',
             type: 'text',
             component: 'Text',
             validation: {
@@ -292,7 +294,7 @@ const mockProtocol = {
             },
           },
         },
-      },
+      }),
     },
   },
   stages: [

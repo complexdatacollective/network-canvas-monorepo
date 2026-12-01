@@ -13,7 +13,7 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
 } from '../../schemas/9/family-pedigree-values.ts';
 import { ProtocolSchemaV9 } from '../../schemas/9/schema.ts';
-import { formOf } from '../../testing/fixtures.ts';
+import { formOf, withDefaultNodeLabel } from '../../testing/fixtures.ts';
 import {
   findExclusiveVariableConflicts,
   findStageManagedOptionBindings,
@@ -55,7 +55,7 @@ const protocolWith = (stages: Stage[]) => ({
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      family_member: {
+      family_member: withDefaultNodeLabel({
         name: 'Family member',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -82,7 +82,7 @@ const protocolWith = (stages: Stage[]) => ({
           },
           fmLayout: { name: 'fmLayout', type: 'layout' },
         },
-      },
+      }),
     },
     edge: {
       family_edge: {

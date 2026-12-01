@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { describeRule } from '../ruleDescription.ts';
@@ -808,11 +809,11 @@ describe('describeRule', () => {
      */
     const sparseCodebook: Readonly<Codebook> = Object.freeze({
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: '',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
-        },
+        }),
       },
       edge: { [FRIEND]: { name: '' } },
     });
@@ -912,7 +913,7 @@ describe('describeRule', () => {
         },
         codebook: {
           node: {
-            [PERSON]: {
+            [PERSON]: nodeTypeFixture({
               name: 'Person',
               color: 'node-color-seq-2',
               shape: { default: 'square' },
@@ -934,7 +935,7 @@ describe('describeRule', () => {
                   ],
                 },
               },
-            },
+            }),
           },
         },
       });
@@ -965,7 +966,7 @@ describe('describeRule', () => {
 describe('a problem beside an operator that negates its comparison', () => {
   const yearCodebook: Readonly<Codebook> = {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -977,7 +978,7 @@ describe('a problem beside an operator that negates its comparison', () => {
             parameters: { type: 'year' },
           },
         },
-      },
+      }),
     },
   } as unknown as Codebook;
 
@@ -1026,7 +1027,7 @@ describe('a problem beside an operator that negates its comparison', () => {
   it('makes no never-match claim in any date message', () => {
     const boundedCodebook: Readonly<Codebook> = {
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -1042,7 +1043,7 @@ describe('a problem beside an operator that negates its comparison', () => {
               },
             },
           },
-        },
+        }),
       },
     } as unknown as Codebook;
 
@@ -1131,6 +1132,55 @@ describe('a rule that counts edges', () => {
     });
     expect(description.problems.map((problem) => problem.code)).toEqual([
       'missingEntityType',
+    ]);
+  });
+});
+
+describe('a rule that asks whether the node is the participant', () => {
+  it('says which answer it matches', () => {
+    const is = describeRule({
+      rule: { id: testId('is'), type: 'participant', options: { is: true } },
+      codebook,
+    });
+    const isNot = describeRule({
+      rule: {
+        id: testId('is-not'),
+        type: 'participant',
+        options: { is: false },
+      },
+      codebook,
+    });
+
+    expect(is.text).toBe('The node is the participant');
+    expect(is.target).toBe('node');
+    expect(is.problems).toEqual([]);
+    expect(isNot.text).toBe('The node is not the participant');
+  });
+
+  it('is refused where the rule set asks nothing about nodes', () => {
+    const description = describeRule({
+      rule: {
+        id: testId('ego-only'),
+        type: 'participant',
+        options: { is: true },
+      },
+      codebook,
+      targets: ['ego'],
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'targetNotOffered',
+    ]);
+  });
+
+  it('is unfinished until it says which answer it matches', () => {
+    const description = describeRule({
+      rule: { id: testId('unfinished'), type: 'participant', options: {} },
+      codebook,
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'incomplete',
     ]);
   });
 });

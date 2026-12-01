@@ -110,9 +110,6 @@ describe('freshenProtocolFragmentIds and functions', () => {
 describe('freshenProtocolFragmentIds and dynamic attributes', () => {
   it('keeps the name of a codebook entity type’s dynamic attribute that a stage shows', () => {
     const NICKNAME = testId('nickname');
-    // LEGACY(W3-E): a stage's own dynamic attribute, whose key is also the
-    // id of the person type's dynamic attribute that the stage shows.
-    const own = dynamicValueNameFor({ kind: 'dynamicAttribute', id: NICKNAME });
     const codebook = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: 'node',
@@ -122,27 +119,12 @@ describe('freshenProtocolFragmentIds and dynamic attributes', () => {
       id: testId('stage/information'),
       type: 'Information',
       label: { en: 'Welcome' },
-      dynamicAttributes: {
-        [NICKNAME]: {
-          logic: 'participant',
-          participant: { en: 'You' },
-          otherwise: { en: 'Pal' },
-        },
-      },
-      content: { en: `Hello {${own}} and {${codebook}}.` },
+      content: { en: `Hello {${codebook}}.` },
     };
-    const { fragment, idMap } = freshenProtocolFragmentIds(stage as unknown, [
+    // The id is taken, but it is the codebook's, not the stage's own.
+    const { fragment } = freshenProtocolFragmentIds(stage as unknown, [
       NICKNAME,
     ]);
-    const renamed = idMap.get(NICKNAME);
-    expect(renamed).toBeDefined();
-    expect(renamed).not.toBe(NICKNAME);
-    const names = dynamicValueReferencesIn(
-      (fragment as Pick<Stage, 'content'>).content.en ?? '',
-    ).map(({ name }) => name);
-    expect(names).toEqual([
-      dynamicValueNameFor({ kind: 'dynamicAttribute', id: renamed ?? '' }),
-      codebook,
-    ]);
+    expect((fragment as Pick<Stage, 'content'>).content).toEqual(stage.content);
   });
 });

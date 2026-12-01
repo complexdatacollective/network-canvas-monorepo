@@ -456,8 +456,7 @@ export const Playground: Story = {
 
 function GroupedHarness() {
   const [value, setValue] = useState<string | undefined>(undefined);
-  const [created, setCreated] = useState(0);
-  const groups = useAttributeGroups(() => setCreated((count) => count + 1));
+  const groups = useAttributeGroups();
   return (
     <div className="mx-auto flex min-h-[48rem] w-full max-w-2xl flex-col gap-4 p-8">
       <UnconnectedField
@@ -469,7 +468,6 @@ function GroupedHarness() {
         value={value}
         onChange={setValue}
       />
-      <output data-testid="dynamic-created">{created}</output>
     </div>
   );
 }
@@ -477,8 +475,7 @@ function GroupedHarness() {
 /**
  * Attributes under headings, in the order that every attribute list uses.
  * One that cannot be used here stays in its group, dimmed, with the reason
- * always shown beneath it; a group can end in an action row, such as "Create
- * dynamic attribute".
+ * always shown beneath it.
  */
 export const Groups: Story = {
   render: () => <GroupedHarness />,
@@ -490,7 +487,7 @@ export const Groups: Story = {
     const headings = [
       ...listbox.querySelectorAll('[data-attribute-group]'),
     ].map((group) => group.getAttribute('data-attribute-group'));
-    await expect(headings).toEqual(['node', 'ego', 'dynamic', 'interview']);
+    await expect(headings).toEqual(['node', 'ego', 'interview']);
     await expect(within(listbox).getByText('Node attributes')).toBeVisible();
 
     // An attribute that cannot be used stays in its own group, with its
@@ -517,23 +514,15 @@ export const Groups: Story = {
       'Select an attribute',
     );
 
-    // A dynamic attribute's row shows its values.
-    const pronoun = within(listbox).getByRole('option', {
-      name: 'their / her / his',
-    });
-    await expect(
-      pronoun.querySelector('data[data-attribute-type="dynamic"]'),
-    ).not.toBeNull();
-
-    // The action row does its own thing and closes the list.
-    const action = within(listbox).getByRole('option', {
-      name: 'Create dynamic attribute',
-    });
-    action.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(action);
-    await waitFor(() =>
-      expect(screen.getByTestId('dynamic-created')).toHaveTextContent('1'),
+    // A dynamic attribute of the node's type is listed with the node's
+    // attributes, and its row shows its name.
+    const nickname = within(listbox).getByRole('option', { name: 'Nickname' });
+    await expect(nickname.closest('[data-attribute-group]')).toHaveAttribute(
+      'data-attribute-group',
+      'node',
     );
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(
+      nickname.querySelector('data[data-attribute-type="dynamic"]'),
+    ).not.toBeNull();
   },
 };
