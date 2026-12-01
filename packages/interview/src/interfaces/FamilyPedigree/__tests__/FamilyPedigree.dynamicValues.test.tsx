@@ -130,6 +130,12 @@ type InterviewOptions = {
    * logic block). The mother's answer, that she smokes, is stored.
    */
   smokingAskedOnlyInFrench?: boolean;
+  /**
+   * The protocol is also in French, whose form alone asks for a nickname,
+   * which the study encrypts; the English form asks only the age question.
+   * The mother's nickname is stored encrypted with the key of `PASSPHRASE`.
+   */
+  encryptedQuestionOnlyInFrench?: boolean;
 };
 
 // The question is worded the same in either language: what a German
@@ -157,11 +163,12 @@ async function interview({
   onlyOfParticipant = false,
   onlyWhileLabelled = false,
   smokingAskedOnlyInFrench = false,
+  encryptedQuestionOnlyInFrench = false,
 }: InterviewOptions = {}) {
   const language = locale ?? 'en-US';
   const si = new SyntheticInterview(1);
   if (locale) si.setLocalization({ defaultLocale: locale, locales: [locale] });
-  if (smokingAskedOnlyInFrench) {
+  if (smokingAskedOnlyInFrench || encryptedQuestionOnlyInFrench) {
     si.setLocalization({ defaultLocale: language, locales: [language, 'fr'] });
   }
   const relatives = si.addNodeType({ name: TYPE_LABEL });
@@ -203,6 +210,21 @@ async function interview({
       component: 'Boolean',
       variable: smokes,
       prompt: { fr: 'Fume ?' },
+    });
+  }
+  const nickname = encryptedQuestionOnlyInFrench
+    ? relatives.addVariable({
+        name: 'nickname',
+        type: 'text',
+        component: 'Text',
+        encrypted: true,
+      }).id
+    : undefined;
+  if (nickname) {
+    stage.addFormField({
+      component: 'Text',
+      variable: nickname,
+      prompt: { fr: 'Surnom' },
     });
   }
   const sex = (value: 'female' | 'male' | null) =>
@@ -355,6 +377,41 @@ async function interview({
       ]),
     };
     age.prompt = { ...age.prompt, fr: 'Quel âge ?' };
+  }
+
+  if (nickname !== undefined) {
+    const pedigree = payload.protocol.stages[0];
+    if (pedigree?.type !== 'FamilyPedigree' || pedigree.form === undefined) {
+      throw new Error('No person form');
+    }
+    const nicknameField = pedigree.form.fields.find(
+      (field) => field.variable === nickname,
+    );
+    const age = pedigree.form.fields.find((field) => field !== nicknameField);
+    if (nicknameField === undefined || age === undefined) {
+      throw new Error('No nickname and age questions');
+    }
+    const ageField = { kind: 'field', fieldId: age.id } as const;
+    pedigree.form.content = {
+      [language]: printContentDocument([ageField]),
+      fr: printContentDocument([
+        { kind: 'field', fieldId: nicknameField.id },
+        ageField,
+      ]),
+    };
+    age.prompt = { ...age.prompt, fr: 'Quel âge ?' };
+    // Given on an earlier visit protected with the passphrase.
+    const key = await deriveInterviewKey(PASSPHRASE, payload.id);
+    const encrypted = await encryptValue(key, 'Jules', {
+      nodeId: 'mum',
+      variableId: nickname,
+    });
+    const mum = payload.network.nodes.find(
+      (node) => node[entityPrimaryKeyProperty] === 'mum',
+    );
+    if (!mum) throw new Error('No mother in the network');
+    mum[entityAttributesProperty][nickname] = encrypted.data;
+    mum[entitySecureAttributesMeta] = { [nickname]: { iv: encrypted.iv } };
   }
 
   if (mumEncryptedName !== undefined) {
@@ -677,6 +734,24 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     expect(
       within(panel()).getByRole('spinbutton', { name: /^How old is/ }),
     ).toBeVisible();
+  });
+
+  it('asks for no passphrase when only another language’s form asks an encrypted question', async () => {
+    await interview({ encryptedQuestionOnlyInFrench: true });
+    expect(
+      screen.queryByTestId('pedigree-passphrase-notice'),
+    ).not.toBeInTheDocument();
+
+    const user = await openPanelOf('mum');
+    const age = within(panel()).getByRole('spinbutton', {
+      name: /^How old is/,
+    });
+    await user.type(age, '61');
+    await saveAndClose(user);
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Passphrase' }),
+    ).not.toBeInTheDocument();
   });
 
   it('calls a relative by their encrypted name once it is decrypted', async () => {

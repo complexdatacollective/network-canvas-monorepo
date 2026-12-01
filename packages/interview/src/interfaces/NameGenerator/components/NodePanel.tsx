@@ -120,28 +120,29 @@ function NodePanel(props: NodePanelProps) {
 
   // A data file's row is not in the network yet, so its Node number is its
   // position in the data file, as on roster cards: adding a row to the
-  // network does not renumber the rows after it.
+  // network does not renumber the rows after it. The list labels each row
+  // with it, and the row shows that label.
   const nodeNumbers = useMemo(
     () =>
       new Map(
-        (isExternalData ? (externalData ?? []) : nodes).map((node, index) => [
+        (externalData ?? []).map((node, index) => [
           node[entityPrimaryKeyProperty],
           index + 1,
         ]),
       ),
-    [externalData, isExternalData, nodes],
+    [externalData],
   );
 
   const renderItem = useCallback(
-    (node: NcNode, itemProps: ItemProps) => (
+    (node: NcNode, itemProps: ItemProps, label: string) => (
       <ExternalNodeItem
         node={node}
         itemProps={itemProps}
         size="sm"
-        nodeNumber={nodeNumbers.get(node[entityPrimaryKeyProperty])}
+        label={label}
       />
     ),
-    [nodeNumbers],
+    [],
   );
 
   return (
@@ -192,7 +193,7 @@ function NodePanel(props: NodePanelProps) {
           animationKey={animationKey}
           announcedName={title}
           disabledKeys={disabledKeys}
-          renderItem={isExternalData ? renderItem : undefined}
+          {...(isExternalData && { nodeNumbers, renderItem })}
         />
       )}
     </Panel>

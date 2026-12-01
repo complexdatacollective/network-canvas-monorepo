@@ -41,6 +41,7 @@ import {
 import { addButtonName } from '../../../components/addButtonName';
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
+import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
 import { writeSubmissionResult } from '../../../forms/writeSubmissionResult';
 import { useCelebrate } from '../../../hooks/useCelebrate';
@@ -159,7 +160,10 @@ const NodeForm = (props: NodeFormProps) => {
 
   // An edited person's encrypted answers are decrypted before the form opens,
   // and the form does not open at all until the passphrase has been entered.
-  const editing = useProtectedFormValues(selectedNode, form.fields, variables);
+  // Only the questions the form asks in the language shown count: one that
+  // only another language's text asks is neither shown nor saved.
+  const { fields } = useFormDocument(form);
+  const editing = useProtectedFormValues(selectedNode, fields, variables);
   const editingLocked = selectedNode !== null && editing.status === 'locked';
   // Closed during render, so a locked person's form is never shown open; the
   // host is told once that commits.

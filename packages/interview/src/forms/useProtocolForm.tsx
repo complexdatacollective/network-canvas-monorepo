@@ -17,7 +17,6 @@ import FieldNamespace, {
 } from '@codaco/fresco-ui/form/FieldNamespace';
 import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import { ALLOWED_MARKDOWN_SECTION_TAGS } from '@codaco/fresco-ui/RenderMarkdown';
-import { formDocumentReading } from '@codaco/network-query';
 import {
   type ComposerFormField,
   type FormField,
@@ -37,7 +36,6 @@ import {
   type LabelNode,
 } from '../dynamicValues/FormDynamicValues';
 import { useStageSelector } from '../hooks/useStageSelector';
-import { useResolveLocalizedSource } from '../localization/ProtocolLocalizationProvider';
 import {
   getValidationContext,
   type Subject,
@@ -50,6 +48,7 @@ import { coerceFormValues } from './coerceFormValues';
 import { formValuesToAttributePatch } from './formValuesToAttributePatch';
 import type { ProtocolFieldDefinition } from './ProtocolField';
 import ProtocolFormField from './ProtocolFormField';
+import { useFormDocument } from './useFormDocument';
 import { useValidationNetwork } from './useValidationNetwork';
 
 const NO_VARIABLES: readonly string[] = [];
@@ -346,36 +345,16 @@ export default function useProtocolForm({
     [subjectEntity, subjectType],
   );
 
-  // The fields the form asks in the language the participant reads: those
-  // its text there places, in the order it places them, in any version of
-  // its logic blocks. A field only another language's text places is not
-  // part of this form.
-  const resolveSource = useResolveLocalizedSource();
-  const resolvedDocument =
-    form === undefined ? undefined : resolveSource(form.content);
-  const documentText = resolvedDocument?.text;
-  const documentLocale = resolvedDocument?.locale;
-  // What the form's logic is read against: its document, and the variable
-  // each of the fields that it places writes (see `FormDynamicValues`).
-  const documentReading = useMemo(
-    () =>
-      form === undefined ||
-      documentText === undefined ||
-      documentLocale === undefined
-        ? undefined
-        : formDocumentReading(form, {
-            text: documentText,
-            locale: documentLocale,
-          }),
-    [form, documentText, documentLocale],
+  // The fields the form asks in the language the participant reads, and
+  // what its logic is read against: its document, and the variable each of
+  // the fields that it places writes (see `FormDynamicValues`).
+  const { reading: documentReading, fields: documentFields } =
+    useFormDocument(form);
+  const fields = useMemo(
+    (): Array<FormField | ComposerFormField> =>
+      form === undefined ? [...(listedFields ?? [])] : [...documentFields],
+    [form, listedFields, documentFields],
   );
-  const fields = useMemo((): Array<FormField | ComposerFormField> => {
-    if (form === undefined) return [...(listedFields ?? [])];
-    return [...(documentReading?.fieldVariables.keys() ?? [])].flatMap((id) => {
-      const field = form.fields.find((entry) => entry.id === id);
-      return field === undefined ? [] : [field];
-    });
-  }, [form, listedFields, documentReading]);
 
   const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
   const subjectFieldsMetadata = useSelector((state) =>

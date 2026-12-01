@@ -19,6 +19,7 @@ import NodeList from '../../components/NodeList';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
+import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeFailureMessage,
   writeSubmissionResult,
@@ -95,6 +96,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
 
+  const { fields: formFields } = useFormDocument(form ?? undefined);
+
   const useEncryption = useMemo(() => {
     if (
       Object.keys(newNodeAttributes).some(
@@ -109,16 +112,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
       return !!codebookForNodeType[stage.quickAdd]?.encrypted;
     }
 
-    // Check if the form has any variables that are encrypted
-    if (stage.type === 'NameGenerator') {
-      const formVariables = stage.form.fields.map((field) => field.variable);
-      return formVariables.some(
-        (variable) => codebookForNodeType[variable]?.encrypted,
-      );
-    }
-
-    return false;
-  }, [stage, codebookForNodeType, newNodeAttributes]);
+    // Check if the form asks, in the language shown, for an answer that is
+    // encrypted. A question only another language's text asks is not asked.
+    return formFields.some(
+      ({ variable }) => codebookForNodeType[variable]?.encrypted,
+    );
+  }, [stage, codebookForNodeType, newNodeAttributes, formFields]);
 
   useEffect(() => {
     if (useEncryption) {

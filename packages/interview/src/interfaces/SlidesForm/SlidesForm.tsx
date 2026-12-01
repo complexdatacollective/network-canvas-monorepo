@@ -47,6 +47,7 @@ import {
 } from '../../forms/buildProtocolFieldErrors';
 import QuestionFlow from '../../forms/QuestionFlow';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
+import { useFormDocument } from '../../forms/useFormDocument';
 import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
 import useProtocolForm from '../../forms/useProtocolForm';
 import useBeforeNext from '../../hooks/useBeforeNext';
@@ -330,11 +331,10 @@ const SlideContent = forwardRef<SlideHandle, SlideContentProps>(
       subject.entity === 'node' && subject.type
         ? getNodeVariables(subject.type)
         : NO_VARIABLES;
-    const protectedValues = useProtectedFormValues(
-      item,
-      form.fields,
-      variables,
-    );
+    // Only the questions the form asks in the language shown are protected:
+    // one that only another language's text asks is neither shown nor saved.
+    const { fields } = useFormDocument(form);
+    const protectedValues = useProtectedFormValues(item, fields, variables);
 
     if (protectedValues.status === 'pending') {
       return (

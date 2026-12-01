@@ -7,6 +7,7 @@ import type { NcNode } from '@codaco/shared-consts';
 
 import { testTypeId } from '../../../__tests__/testIds';
 import type { StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import type { usePassphrase } from '../../Anonymisation/usePassphrase';
 
 type Passphrase = ReturnType<typeof usePassphrase>;
@@ -82,13 +83,15 @@ const stage = (overrides: Record<string, unknown>) =>
 const renderStage = (stageConfig: ReturnType<typeof stage>) => {
   nodeListProps.length = 0;
   render(
-    <NameGenerator
-      stage={stageConfig}
-      getNavigationHelpers={() => ({
-        moveForward: vi.fn(),
-        moveBackward: vi.fn(),
-      })}
-    />,
+    <TestProtocolLocalization>
+      <NameGenerator
+        stage={stageConfig}
+        getNavigationHelpers={() => ({
+          moveForward: vi.fn(),
+          moveBackward: vi.fn(),
+        })}
+      />
+    </TestProtocolLocalization>,
   );
   return nodeListProps.at(-1);
 };

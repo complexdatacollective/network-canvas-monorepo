@@ -26,7 +26,9 @@ import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
 import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import {
+  AGE_VARIABLE,
   createEncryptionStore,
+  encryptedOnlyInSpanishNameGeneratorStages,
   encryptedVariables,
   encryptionFor,
   makeEncryptedPerson,
@@ -244,5 +246,33 @@ describe('NameGenerator asking for encrypted answers', () => {
     await expect(
       storedName(store.getState().session.network.nodes[0]),
     ).resolves.toBe('Bob');
+  });
+});
+
+describe('NameGenerator whose encrypted question is only in another language', () => {
+  it('takes new people without the passphrase, and stores what they are asked as it is', async () => {
+    const { store } = await renderNameGenerator({
+      stages: encryptedOnlyInSpanishNameGeneratorStages,
+    });
+    const user = userEvent.setup();
+
+    const add = screen.getByRole('button', { name: 'Add a person' });
+    expect(add).toBeEnabled();
+    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+
+    await user.click(add);
+    await user.type(
+      await screen.findByRole('spinbutton', { name: 'Age' }),
+      '30',
+    );
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await waitFor(() =>
+      expect(store.getState().session.network.nodes).toHaveLength(1),
+    );
+    expect(
+      store.getState().session.network.nodes[0]?.[entityAttributesProperty],
+    ).toEqual({ [AGE_VARIABLE]: 30 });
+    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
   });
 });

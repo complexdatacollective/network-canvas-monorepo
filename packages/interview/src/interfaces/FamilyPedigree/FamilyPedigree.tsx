@@ -34,7 +34,7 @@ import {
   ToolbarSeparator,
   ToolbarToggleGroup,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import { formDocumentReading, formShownFields } from '@codaco/network-query';
+import { formShownFields } from '@codaco/network-query';
 import type {
   FramingId,
   PedigreeRelationshipKind,
@@ -62,6 +62,7 @@ import {
 } from '../../dynamicValues/DynamicValueScope';
 import type { LabelNode } from '../../dynamicValues/FormDynamicValues';
 import type { DynamicText } from '../../dynamicValues/resolveDynamicText';
+import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeFailureMessage,
   writeSubmissionResult,
@@ -72,10 +73,7 @@ import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
-import {
-  useResolveLocalizedSource,
-  useResolveLocalizedString,
-} from '../../localization/ProtocolLocalizationProvider';
+import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../localization/useContentFormat';
 import { useStageWording } from '../../localization/useStageWording';
 import {
@@ -324,7 +322,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const formId = useId();
 
   const config = useMemo(() => pedigreeConfigFromStage(stage), [stage]);
-  const formFields = useMemo(() => stage.form?.fields ?? [], [stage.form]);
+  // The researcher's fields that the person form asks in the language shown,
+  // and its document there. A field that only another language's document
+  // places is not asked: its stored answer is neither shown nor changed, so
+  // it is no reason to ask for the passphrase.
+  const { reading: formDocument, fields: formFields } = useFormDocument(
+    stage.form,
+  );
 
   // The stage's first prompt builds the family. Each prompt after it asks who
   // in the family something applies to: selecting a person marks them, and
@@ -735,15 +739,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // (by their answers, or by whether they are the participant) is not
   // missing, and is shown as the person form shows it: an answer to a
   // hidden field never shows another (`formShownFields`).
-  const resolveSource = useResolveLocalizedSource();
   const dynamicValueSources = useDynamicValueSources();
-  const formDocument = useMemo(() => {
-    if (stage.form === undefined) return undefined;
-    return formDocumentReading(stage.form, resolveSource(stage.form.content));
-  }, [stage.form, resolveSource]);
   const requiredFormVariables = useCallback(
     (person: Person): readonly string[] => {
-      if (formDocument === undefined || stage.form === undefined) return [];
+      if (formDocument === undefined) return [];
       const variables = codebook.node?.[config.personType]?.variables ?? {};
       const shownIds = new Set(
         formShownFields(
@@ -756,7 +755,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           'node',
         ).shown,
       );
-      return stage.form.fields
+      return formFields
         .filter((field) => shownIds.has(field.id))
         .map((field) => field.variable)
         .filter((variable) => {
@@ -770,7 +769,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     },
     [
       formDocument,
-      stage.form,
+      formFields,
       codebook,
       config.personType,
       dynamicValueSources,

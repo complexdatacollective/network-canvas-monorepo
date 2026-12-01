@@ -34,6 +34,7 @@ import {
   AGE_VARIABLE,
   alterFormStages,
   createEncryptionStore,
+  encryptedOnlyInSpanishAlterFormStages,
   encryptedVariables,
   encryptionFor,
   makeEncryptedPerson,
@@ -315,6 +316,40 @@ describe('AlterForm with an encrypted question', () => {
     expect(saved?.[entityAttributesProperty]).toEqual(
       person[entityAttributesProperty],
     );
+    expect(saved?.[entitySecureAttributesMeta]).toEqual(
+      person[entitySecureAttributesMeta],
+    );
+  });
+});
+
+describe('AlterForm whose encrypted question is only in another language', () => {
+  it('asks the questions without the passphrase, and leaves the encrypted answer as stored', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    // The slide's heading, the person's Label, still shows their encrypted
+    // name, and may ask for the passphrase; the form itself does not wait.
+    const { store, onStepChange, next } = await renderAlterForm({
+      person,
+      stages: encryptedOnlyInSpanishAlterFormStages,
+    });
+    const user = userEvent.setup();
+
+    const age = await screen.findByRole('spinbutton', { name: 'Age' });
+    expect(age).toHaveValue(40);
+    expect(
+      screen.queryByText(/Some answers here are protected by your passphrase/),
+    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+
+    await user.clear(age);
+    await user.type(age, '41');
+    await next();
+
+    await waitFor(() => expect(onStepChange).toHaveBeenCalled());
+    const [saved] = store.getState().session.network.nodes;
+    expect(saved?.[entityAttributesProperty]).toEqual({
+      ...person[entityAttributesProperty],
+      [AGE_VARIABLE]: 41,
+    });
     expect(saved?.[entitySecureAttributesMeta]).toEqual(
       person[entitySecureAttributesMeta],
     );

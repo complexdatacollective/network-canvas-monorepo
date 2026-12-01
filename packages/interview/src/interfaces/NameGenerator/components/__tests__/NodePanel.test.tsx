@@ -50,18 +50,22 @@ vi.mock('../../../../selectors/name-generator', () => ({
 }));
 
 // NodeList pulls in heavy dnd/collection machinery; stub it to a marker that
-// reports the number of items it was asked to render.
+// reports the number of items it was asked to render, and draws each item
+// labelled by the Node number it was given for it.
 vi.mock('../../../../components/NodeList', () => ({
   default: ({
     items,
     disabledKeys,
+    nodeNumbers,
     renderItem,
   }: {
     items: NcNode[];
     disabledKeys?: string[];
+    nodeNumbers?: ReadonlyMap<string, number>;
     renderItem?: (
       node: NcNode,
       itemProps: { ref: () => undefined },
+      label: string,
     ) => React.ReactNode;
   }) => (
     <>
@@ -74,7 +78,11 @@ vi.mock('../../../../components/NodeList', () => ({
       {renderItem &&
         items.map((item) => (
           <div key={item[entityPrimaryKeyProperty]}>
-            {renderItem(item, { ref: () => undefined })}
+            {renderItem(
+              item,
+              { ref: () => undefined },
+              String(nodeNumbers?.get(item[entityPrimaryKeyProperty])),
+            )}
           </div>
         ))}
     </>
@@ -82,9 +90,9 @@ vi.mock('../../../../components/NodeList', () => ({
 }));
 
 vi.mock('../ExternalNodeItem', () => ({
-  default: ({ node, nodeNumber }: { node: NcNode; nodeNumber?: number }) => (
+  default: ({ node, label }: { node: NcNode; label: string }) => (
     <div data-testid="external-node-item">
-      {`${node[entityPrimaryKeyProperty]}: ${nodeNumber}`}
+      {`${node[entityPrimaryKeyProperty]}: ${label}`}
     </div>
   ),
 }));

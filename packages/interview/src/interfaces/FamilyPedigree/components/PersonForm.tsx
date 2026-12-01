@@ -27,7 +27,6 @@ import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type CompleteFamilyPedigreeWording,
-  type FormField,
   type TitlelessForm,
   type FramingId,
   type LocalizedString,
@@ -46,6 +45,7 @@ import {
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
 import QuestionFlow from '../../../forms/QuestionFlow';
+import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useResolveLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
@@ -239,8 +239,6 @@ const ROLE = {
   hasChildren: 'pedigreeHasChildren',
 } as const;
 
-const NO_FIELDS: readonly FormField[] = [];
-
 const NONE = '__none';
 const UNKNOWN = '__unknown';
 /** The sibling form's answer that a new sibling is a twin of the anchor who
@@ -420,7 +418,9 @@ export default function PersonForm({
     ? validationPropsFor(nameValidation)
     : {};
 
-  const formFields = form?.fields ?? NO_FIELDS;
+  // The researcher's fields that the form asks in the language shown. A field
+  // that only another language's document places is neither shown nor saved.
+  const { fields: formFields } = useFormDocument(form);
 
   const initialResearcherValues = useMemo(() => {
     if (!person) return undefined;

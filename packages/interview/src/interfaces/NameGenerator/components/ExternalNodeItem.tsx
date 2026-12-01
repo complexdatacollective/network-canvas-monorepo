@@ -11,14 +11,16 @@ import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
 import { resolveNodeShape } from '../../../selectors/session';
 import { getCodebook } from '../../../store/modules/protocol';
 import { NAMELESS_NODE } from '../../Anonymisation/nodeLabel';
-import { useNodeLabel } from '../../Anonymisation/useNodeLabel';
 
 type ExternalNodeItemProps = {
   node: NcNode;
   itemProps: ItemProps;
   size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
-  /** The item's position in the panel's list, its Node number. */
-  nodeNumber?: number;
+  /**
+   * The label the panel's list types ahead and announces the row by (see
+   * `NodeList`'s `renderItem`); empty where the row's Label comes out blank.
+   */
+  label: string;
   onClick?: () => void;
 };
 
@@ -26,16 +28,12 @@ export default function ExternalNodeItem({
   node,
   itemProps,
   size,
-  nodeNumber,
+  label,
   onClick,
 }: ExternalNodeItemProps) {
   const codebook = useSelector(getCodebook);
   const nodeTypeDefinition = codebook?.node?.[node.type];
 
-  const label = useNodeLabel(
-    node,
-    nodeNumber === undefined ? {} : { nodeNumber },
-  );
   const shapeSvgs = useCustomShapeSvgs();
 
   const shape = useMemo(

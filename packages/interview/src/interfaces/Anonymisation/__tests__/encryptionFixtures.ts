@@ -138,6 +138,59 @@ const nameGeneratorStages: Stages = [
   },
 ];
 
+const nameField = {
+  id: testId('field-1'),
+  variable: asEntityAttributeReference(NAME_VARIABLE),
+  prompt: { en: 'Name' },
+};
+const ageField = {
+  id: testId('field-2'),
+  variable: asEntityAttributeReference(AGE_VARIABLE),
+  prompt: { en: 'Age' },
+};
+
+/**
+ * A form whose English document places only Age, which is not encrypted,
+ * and whose Spanish document places only Name, which is. A participant
+ * reading English is asked for no encrypted answer.
+ */
+const encryptedOnlyInSpanishForm = {
+  fields: [nameField, ageField],
+  content: {
+    ...formOf([ageField]).content,
+    ...formOf([nameField], { locale: 'es' }).content,
+  },
+};
+
+/** A name generator whose form is `encryptedOnlyInSpanishForm`. */
+export const encryptedOnlyInSpanishNameGeneratorStages: Stages = [
+  {
+    id: testId('stage-1'),
+    type: 'NameGenerator',
+    label: { en: 'Name generator' },
+    subject: { entity: 'node', type: NODE_TYPE },
+    form: { title: { en: 'Add a person' }, ...encryptedOnlyInSpanishForm },
+    prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
+  },
+];
+
+/** An alter form whose form is `encryptedOnlyInSpanishForm`. */
+export const encryptedOnlyInSpanishAlterFormStages: Stages = [
+  {
+    id: testId('alter-form'),
+    type: 'AlterForm',
+    label: { en: 'Alter form' },
+    subject: { entity: 'node', type: NODE_TYPE },
+    form: encryptedOnlyInSpanishForm,
+  },
+  {
+    id: testId('next-screen'),
+    type: 'Information',
+    label: { en: 'Next screen' },
+    content: { en: '# Next screen' },
+  },
+];
+
 /** An alter form asking for an encrypted and an unencrypted answer. */
 export const alterFormStages: Stages = [
   {

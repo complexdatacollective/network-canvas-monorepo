@@ -17,11 +17,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { generateAttributesForEntity } from './attributes.ts';
-import {
-  type EntityScopeRef,
-  scopeKey,
-  uniqueSlotMembers,
-} from './constraints/generateEntityAttributes.ts';
+import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import { withRuleTiedVariables } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
 import type {
@@ -39,6 +35,12 @@ import {
 } from './formAnswers.ts';
 import { createNodesForStage, type RosterDraw } from './nodes.ts';
 import { getSubjectType } from './subject.ts';
+import {
+  discardAnswers,
+  releaseUnlessHeld,
+  type UniqueSlot,
+  uniqueSlotFor,
+} from './uniqueClaims.ts';
 
 export function handleNameGenerators(
   ctx: GenerationContext,
@@ -62,9 +64,10 @@ export function handleNameGenerators(
     stage.type === 'NameGenerator'
       ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
       : undefined;
+  // A stage without a node type creates no nodes.
   const nodeType = getSubjectType(stage.subject, 'node');
   const settleAttributes =
-    reading === undefined
+    reading === undefined || nodeType === undefined
       ? undefined
       : (
           attributes: Record<string, VariableValue>,
@@ -83,18 +86,21 @@ export function handleNameGenerators(
                   attributes: { node: attributes },
                   // A node not saved yet has no edges, and the next Node
                   // number of its type.
-                  ...(nodeType !== undefined && {
-                    nodeNumbers: { node: network.countOf(nodeType) + 1 },
-                  }),
+                  nodeNumbers: { node: network.countOf(nodeType) + 1 },
                 },
                 ctx.codebook,
               ),
               answers: 'node',
             }),
           ]);
-          for (const variable of unanswered) {
-            if (!Object.hasOwn(fixed, variable)) delete attributes[variable];
-          }
+          discardAnswers(
+            ctx,
+            { entity: 'node', type: nodeType },
+            attributes,
+            [...unanswered].filter(
+              (variable) => !Object.hasOwn(fixed, variable),
+            ),
+          );
         };
 
   let stageNodeCount = 0;
@@ -359,22 +365,6 @@ export function handleTieStrengthCensus(
  */
 const outOfBandWrites = new WeakMap<NcNode, Set<string>>();
 
-/** The `unique` slot a node variable's value is issued from, if any. */
-function uniqueSlotFor(
-  ctx: GenerationContext,
-  nodeType: string,
-  variableId: string,
-): { slot: string; memberIds: string[] } | undefined {
-  const entity = ctx.entityConstraints.node.get(nodeType);
-  if (entity === undefined) return undefined;
-
-  for (const [slot, memberIds] of uniqueSlotMembers(entity)) {
-    if (memberIds.includes(variableId)) return { slot, memberIds };
-  }
-
-  return undefined;
-}
-
 /**
  * Writes the value a binning stage's interaction decides onto a node, and
  * squares the `unique` registry with it.
@@ -401,7 +391,7 @@ function assignBinValue(
   scope: EntityScopeRef,
   variableId: string,
   value: VariableValue,
-  uniqueSlot: { slot: string; memberIds: string[] } | undefined,
+  uniqueSlot: UniqueSlot | undefined,
 ): void {
   const attrs = node[entityAttributesProperty];
   const previous = attrs[variableId];
@@ -424,17 +414,10 @@ function assignBinValue(
 
   if (!wasIssued) return;
 
-  // A `sameAs` sibling still carrying the issued value leaves the node holding
-  // it, so the claim stays; dropping this variable from a later regeneration's
-  // `existing` is what points the redraw's release at the sibling.
-  const previousKey = valueKey(previous);
-  const stillHeld = uniqueSlot.memberIds.some((id) => {
-    const held = attrs[id];
-    return held !== undefined && valueKey(held) === previousKey;
-  });
-  if (stillHeld) return;
-
-  ctx.uniqueRegistry.release(scopeKey(scope), uniqueSlot.slot, previous);
+  // Where a `sameAs` sibling still carries the issued value the claim stays;
+  // dropping this variable from a later regeneration's `existing` is what
+  // points the redraw's release at the sibling.
+  releaseUnlessHeld(ctx, scope, attrs, uniqueSlot, previous);
 }
 
 export function handleOrdinalBin(
@@ -456,7 +439,7 @@ export function handleOrdinalBin(
     const variableOptions = 'options' in varDef ? (varDef.options ?? []) : [];
     if (variableOptions.length === 0) continue;
 
-    const uniqueSlot = uniqueSlotFor(ctx, subjectType, prompt.variable);
+    const uniqueSlot = uniqueSlotFor(ctx, scope, prompt.variable);
 
     for (const node of subjectNodes) {
       const optionIndex = ctx.valueGen.randomInt(0, variableOptions.length - 1);
@@ -494,7 +477,7 @@ export function handleCategoricalBin(
         : [];
     if (variableOptions.length === 0) continue;
 
-    const uniqueSlot = uniqueSlotFor(ctx, subjectType, prompt.variable);
+    const uniqueSlot = uniqueSlotFor(ctx, scope, prompt.variable);
 
     for (const node of subjectNodes) {
       const count = ctx.valueGen.randomInt(
@@ -536,7 +519,7 @@ export function handleEgoForm(
       only: formVarIds,
     }),
   );
-  clearHiddenAnswers(draft.egoAttributes, reading, {
+  clearHiddenAnswers(ctx, { entity: 'ego' }, draft.egoAttributes, reading, {
     ...formSourcesOf(ctx, draft, stage),
     answers: 'ego',
   });
@@ -601,17 +584,23 @@ const formSourcesOf = (
 /**
  * Removes from `attributes` the answers to the fields that `reading` asks but
  * whose logic hides them for this entity, as the interview clears them when
- * the form is submitted. A field that the document does not place keeps the
- * value that is stored for it.
+ * the form is submitted, and gives back the unique values that they were
+ * issued (`discardAnswers`). A field that the document does not place keeps
+ * the value that is stored for it.
  */
 function clearHiddenAnswers(
+  ctx: GenerationContext,
+  scope: EntityScopeRef,
   attributes: Record<string, VariableValue>,
   reading: FormReading,
   subjects: FormSubjects,
 ): void {
-  for (const variable of hiddenFormVariables(reading, attributes, subjects)) {
-    delete attributes[variable];
-  }
+  discardAnswers(
+    ctx,
+    scope,
+    attributes,
+    hiddenFormVariables(reading, attributes, subjects),
+  );
 }
 
 /**
@@ -667,6 +656,7 @@ export function handleAlterForm(
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
+  const scope: EntityScopeRef = { entity: 'node', type: subjectType };
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
   const formVarIds = new Set(reading.fieldVariables.values());
@@ -677,18 +667,13 @@ export function handleAlterForm(
     const attributes = node[entityAttributesProperty];
     Object.assign(
       attributes,
-      generateAttributesForEntity(
-        ctx,
-        { entity: 'node', type: subjectType },
-        nodeIndex,
-        {
-          existing: existingForRegeneration(node, formVarIds),
-          only: formVarIds,
-        },
-      ),
+      generateAttributesForEntity(ctx, scope, nodeIndex, {
+        existing: existingForRegeneration(node, formVarIds),
+        only: formVarIds,
+      }),
     );
     clearOutOfBandWrites(node, formVarIds);
-    clearHiddenAnswers(attributes, reading, {
+    clearHiddenAnswers(ctx, scope, attributes, reading, {
       ...withLogicEntities(
         base,
         {
@@ -714,6 +699,7 @@ export function handleAlterEdgeForm(
   if (subjectType === undefined) return;
 
   const subjectEdges = getStageFilteredEdges(ctx, draft, stage, subjectType);
+  const scope: EntityScopeRef = { entity: 'edge', type: subjectType };
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
   const formVarIds = new Set(reading.fieldVariables.values());
@@ -727,16 +713,14 @@ export function handleAlterEdgeForm(
     const attrs = edge[entityAttributesProperty];
     Object.assign(
       attrs,
-      generateAttributesForEntity(
-        ctx,
-        { entity: 'edge', type: subjectType },
-        edgeIndex,
-        { existing: attrs, only: formVarIds },
-      ),
+      generateAttributesForEntity(ctx, scope, edgeIndex, {
+        existing: attrs,
+        only: formVarIds,
+      }),
     );
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
-    clearHiddenAnswers(attrs, reading, {
+    clearHiddenAnswers(ctx, scope, attrs, reading, {
       ...withLogicEntities(
         base,
         {
