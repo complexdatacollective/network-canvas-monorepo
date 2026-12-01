@@ -17,11 +17,7 @@ import { useMergeRefs } from 'react-best-merge-refs';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import {
-  type ActivationSource,
-  type NodeDragEndInfo,
-  useNodeGestures,
-} from './hooks/useNodeGestures';
+import { usePointerGesture } from './gesture/usePointerGesture';
 import { useNodeInteractions } from './hooks/useNodeInteractions';
 import {
   useSafeAnimate,
@@ -43,7 +39,12 @@ export type NodeShape = 'circle' | 'square' | 'diamond';
 export type NodeCustomShape = { svg: string };
 export type NodeShapeProp = NodeShape | NodeCustomShape;
 
-export type { ActivationSource, NodeDragEndInfo };
+/**
+ * How a node was activated. Pointer taps carry gesture state a keyboard press
+ * has no equivalent for (held modifier keys, a place the pointer is pointing),
+ * so a host cannot treat the two identically.
+ */
+export type ActivationSource = 'pointer' | 'keyboard';
 
 const nodeMessages = defineMessages({
   defaultLabel: {
@@ -341,23 +342,12 @@ type UINodeProps = {
    * follow the gesture is swallowed — a hold is never also a tap.
    */
   'onLongPress'?: () => void;
-  /**
-   * Movement past the drag threshold, when the node itself owns dragging.
-   * Providing any drag handler makes the node draggable: it takes pointer
-   * capture, shows the grab/grabbing cursor, and guarantees a drag is never
-   * also a tap or a hold. Hosts own the effects — where the node moves, what
-   * the payload is.
-   */
-  'onDragStart'?: (event: PointerEvent) => void;
-  /** Every movement of an active drag, including the one that started it. */
-  'onDragMove'?: (event: PointerEvent) => void;
-  /** The end of an active drag — released, or cancelled by the system. */
-  'onDragEnd'?: (event: PointerEvent, info: NodeDragEndInfo) => void;
   /** Suppresses the press-and-hold reveal for clipped labels */
   'labelRevealDisabled'?: boolean;
   /**
-   * Set by an external drag system (`useDragSource`) while it is moving this
-   * node. The node withholds its clipped-label reveal for as long as it is set.
+   * Set by a drag source (`useDragSource`) while the node is being dragged,
+   * by pointer or keyboard. The node withholds its clipped-label reveal for
+   * as long as it is set.
    */
   'data-dragging'?: boolean;
   /**
@@ -371,9 +361,10 @@ type UINodeProps = {
    *
    * The label still reads as part of the surrounding control's accessible
    * name, and press-and-hold still reveals a clipped one — that gesture never
-   * needed a tab stop. What a presentational node does NOT have: a role, a tab
-   * stop, activation (`onClick`), dragging, keyboard handling, or a forwarded
-   * `ref`. Pass none of those alongside it.
+   * needed a tab stop, and the click that follows a hold is swallowed, so the
+   * control around the node does not act on it. What a presentational node
+   * does NOT have: a role, a tab stop, activation (`onClick`), dragging,
+   * keyboard handling, or a forwarded `ref`. Pass none of those alongside it.
    */
   'presentational'?: boolean;
   'ref'?: Ref<HTMLButtonElement>;
@@ -386,6 +377,8 @@ type UINodeProps = {
     | 'onClick'
     | 'onPointerDown'
     | 'onPointerUp'
+    // HTML drag and drop does not apply to a node, and Motion, which renders
+    // it, gives these names its own gesture's types.
     | 'onDrag'
     | 'onDragStart'
     | 'onDragEnd'
@@ -402,18 +395,13 @@ type UINodeProps = {
  * - Linking: pulsing box-shadow ring (separate layer, can be active with selected)
  * - Disabled: desaturated, no pointer events
  *
- * Gestures: the node is the single recognizer for its own pointer sequence.
- * Handlers declare which gestures exist — `onClick` (tap/keyboard), the
- * built-in hold (clipped-label reveal, plus `onLongPress`), and
- * `onDragStart`/`Move`/`End` — and the node classifies each gesture as
- * exactly one of them, and renders every visual consequence itself: press
- * animation and pointer cursor for taps, the filling indicator for holds,
- * grab/grabbing cursor and `data-node-dragging` for drags, and a tab stop
- * whenever any of them (or a revealable label) gives focus something to do.
- *
- * An external drag system may still compose its own pointer handlers
- * (`useDragSource`); the recognizer then treats movement as belonging to that
- * system and only withdraws its own hold.
+ * Gestures: the node takes part in the one gesture recognizer of its element
+ * (`usePointerGesture`), which classifies each pointer sequence exactly once,
+ * as a tap (`onClick`), a hold (the clipped-label reveal, plus `onLongPress`)
+ * or a drag. The node draws the hold feedback inside its shape. It is dragged
+ * by spreading a drag source's props onto it (`useDragSource`): the drag
+ * source joins the same recognizer through `ref`, so the two never classify
+ * one press twice, and it supplies the drag's cursor and `touch-action`.
  *
  * Shapes:
  * - Circle (default), square, or diamond. The shape (including the diamond's
@@ -444,19 +432,13 @@ export default function Node(props: UINodeProps) {
     onBlur: externalBlur,
     onClick,
     onLongPress,
-    onDragStart,
-    onDragMove,
-    onDragEnd,
     labelRevealDisabled = false,
     presentational = false,
     ...buttonProps
   } = props;
 
-  // Inert content has no activation and no drag, whatever it was handed.
+  // Inert content has no activation, whatever it was handed.
   const hasClickHandler = !presentational && !!onClick;
-  // Any drag handler makes the node draggable; the recognizer owns the rest.
-  const dragEnabled =
-    !presentational && !!(onDragStart || onDragMove || onDragEnd);
 
   // aria-pressed is only valid on roles that support it (button, menuitem, etc.)
   // When a Collection overrides role to 'option', aria-pressed is not permitted.
@@ -522,71 +504,72 @@ export default function Node(props: UINodeProps) {
   // render, so the label is gone in the same paint that withdraws it.
   if (labelRevealed && !canRevealLabel) setLabelRevealed(false);
 
-  // A drag withdraws a revealed label. A drag the node recognizes itself sets
-  // no `data-dragging` (that is the external drag system's marker), so without
-  // this the label would trail the node and outlast the drop.
+  // A drag withdraws a revealed label as soon as the press stops being still,
+  // before the drag source has marked the node as dragged, so the label never
+  // trails the node.
   const withdrawLabel = useCallback(() => setLabelRevealed(false), []);
 
+  // Escape closes a revealed label and goes no further, so that nothing else
+  // acts on it: a Collection around the node would otherwise also clear its
+  // selection. With focus on the node, the tooltip does this once the node's
+  // own key handlers have run. A label revealed by a hold can be open while
+  // focus is somewhere else, such as on another node (pressing a button does
+  // not focus it in Safari), so that key is caught here on its way down.
+  useEffect(() => {
+    if (!labelRevealed) return undefined;
+    const closeLabel = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.defaultPrevented) return;
+      const { target } = event;
+      if (target instanceof window.Node && scope.current?.contains(target)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      setLabelRevealed(false);
+    };
+    document.addEventListener('keydown', closeLabel, { capture: true });
+    return () =>
+      document.removeEventListener('keydown', closeLabel, { capture: true });
+  }, [labelRevealed, scope]);
+
+  // The click after a hold or a drag never reaches `handleClick`: the
+  // recognizer swallows it. The node always draws the hold feedback, whether
+  // the hold reveals the label or frees a drag along a scrolling region.
   const {
-    onPointerDown: startGesture,
-    shouldSuppressClick,
-    isHolding,
-    isDragging,
-    feedbackDuration,
-  } = useNodeGestures({
-    onLongPress: handleLongPress,
+    ref: gestureRef,
+    showsHoldFeedback,
+    holdFeedbackMs,
+  } = usePointerGesture({
+    onHold: canRevealLabel || onLongPress ? handleLongPress : undefined,
     onHoldInterrupted: withdrawLabel,
-    onDragStart,
-    onDragMove,
-    onDragEnd,
-    holdEnabled: canRevealLabel || !!onLongPress,
-    dragEnabled,
+    drawsHoldFeedback: true,
+    // Only a press that begins a gesture dismisses what the last one
+    // revealed. A second finger arriving on a node whose label is open is not
+    // a new gesture (the hold owns it until it ends), and closing then would
+    // snatch the label away mid-read.
+    onGestureStart: withdrawLabel,
     disabled,
   });
 
   const skipAnimations = useShouldSkipAnimations();
 
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent) => {
-      // Only a press that actually begins a gesture dismisses what the last one
-      // revealed. A second finger arriving on a node whose label is already
-      // open is not a new gesture — the hold owns it until it ends — and
-      // closing here would snatch the label away mid-read.
-      if (startGesture(event)) setLabelRevealed(false);
-    },
-    [startGesture],
-  );
-
   const handleClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
-      // The recognizer classified this gesture as a hold or a drag; it is not
-      // also a tap.
-      if (shouldSuppressClick()) {
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
       // Keyboard activations arrive as clicks with no preceding pointer
       // gesture; `detail` is the number of pointer presses behind the click.
       onClick?.(event, {
         source: event.detail === 0 ? 'keyboard' : 'pointer',
       });
     },
-    [onClick, shouldSuppressClick],
+    [onClick],
   );
 
-  // Every visual and semantic consequence of the declared gestures is decided
-  // here, not by the host: cursor, touch behaviour, and the tab stop.
+  // A drag source spread onto the node supplies the drag's cursor (grab,
+  // grabbing) through `style`; otherwise the cursor follows activation.
   const cursor: CSSProperties['cursor'] = disabled
     ? 'not-allowed'
-    : (style?.cursor ??
-      (isDragging
-        ? 'grabbing'
-        : dragEnabled
-          ? 'grab'
-          : hasClickHandler
-            ? 'pointer'
-            : 'default'));
+    : (style?.cursor ?? (hasClickHandler ? 'pointer' : 'default'));
 
   // Focusable exactly when focus does something *for a keyboard user*:
   // activation (Enter/Space work natively), a clipped label that focus will
@@ -663,7 +646,7 @@ export default function Node(props: UINodeProps) {
 
   // Hoisted out of the branch below: a ternary arm is not a place to call a
   // hook, whatever `presentational` happens to be on this render.
-  const buttonRef = useMergeRefs({ ref, scope });
+  const buttonRef = useMergeRefs({ ref, scope, gestureRef });
 
   const rootClassName = nodeVariants({
     size,
@@ -673,27 +656,25 @@ export default function Node(props: UINodeProps) {
     className,
   });
 
+  // A drag source's `touch-action` (in `style`) replaces the fast-tap
+  // handling, so the browser leaves the drag the movement it owns.
   const rootStyle: CSSProperties = {
     ...nodeProps.style,
-    // A draggable node must not let the browser claim its movement for
-    // scrolling; everything else keeps fast-tap handling.
-    ...(dragEnabled && { touchAction: 'none' as const }),
     ...style,
     cursor,
   };
 
   const stateAttributes = {
-    'data-node-dragging': isDragging || undefined,
     'data-node-selected': selected || undefined,
     'data-node-linking': linking || undefined,
     'data-node-highlighted': highlighted || undefined,
   };
 
-  // The pointer sequence belongs to the recognizer in both forms: an inert
-  // node still holds to reveal a clipped label.
+  // The press animation, and whatever pointer handlers the host composes. The
+  // pointer sequence itself is classified by the recognizer, in both forms.
   const pointerHandlers = {
     onPointerDown: composeEventHandlers(
-      composeEventHandlers(nodeProps.onPointerDown, handlePointerDown),
+      nodeProps.onPointerDown,
       externalPointerDown,
     ),
     onPointerUp: composeEventHandlers(nodeProps.onPointerUp, externalPointerUp),
@@ -752,14 +733,14 @@ export default function Node(props: UINodeProps) {
             the press visibly leads somewhere. Lives in the shape layer, so it
             follows the diamond's rotation rather than the button's box. */}
         <AnimatePresence>
-          {isHolding && (
+          {showsHoldFeedback && (
             <motion.span
               data-node-holding
               className="pointer-events-none absolute inset-0 rounded-[inherit] bg-white/25"
               initial={skipAnimations ? false : { scale: 0.2, opacity: 0.6 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              transition={{ duration: feedbackDuration / 1000, ease: 'linear' }}
+              transition={{ duration: holdFeedbackMs / 1000, ease: 'linear' }}
               aria-hidden
             />
           )}
@@ -785,8 +766,10 @@ export default function Node(props: UINodeProps) {
     // so it can sit inside a control that owns the interaction without
     // nesting one control in another. It forwards no `ref` — the press scope
     // animates a press this node cannot receive, and there is no control for
-    // a caller to reference.
+    // a caller to reference. Its own recognizer still holds to reveal a
+    // clipped label.
     <motion.span
+      ref={gestureRef}
       className={rootClassName}
       style={rootStyle}
       {...stateAttributes}

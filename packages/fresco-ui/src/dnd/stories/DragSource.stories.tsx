@@ -21,8 +21,7 @@ function DraggableItem({
   style?: React.CSSProperties;
 }) {
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     preview,
     announcedName: `${type} item ${id}`,
   });
@@ -62,8 +61,7 @@ function ClickableDraggableItem({
   isSelected: boolean;
 }) {
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: `${type} item ${id}`,
   });
 
@@ -108,7 +106,7 @@ function DropZone({
     id: `drop-zone-${dropId}`,
     accepts,
     announcedName: 'Drop zone',
-    onDrop,
+    onDrop: (items) => onDrop?.(items[0]),
   });
 
   return (
@@ -146,8 +144,7 @@ The \`useDragSource\` hook makes elements draggable. It handles mouse, touch, an
 ## Basic Usage
 \`\`\`tsx
 const { dragProps, isDragging } = useDragSource({
-  type: 'item',
-  metadata: { id: '1', type: 'item' },
+  payload: () => ({ type: 'item', items: [{ id: '1' }] }),
   announcedName: 'Item 1',
 });
 

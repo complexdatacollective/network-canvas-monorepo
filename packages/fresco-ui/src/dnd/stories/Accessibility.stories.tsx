@@ -23,8 +23,7 @@ function AccessibleDragItem({
   style?: React.CSSProperties;
 }) {
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: announcedName ?? `${type} ${id}`,
   });
 
@@ -91,7 +90,7 @@ function AccessibleDropZone({
     id,
     accepts,
     announcedName: announcedName ?? `Drop Zone ${id}`,
-    onDrop,
+    onDrop: (items) => onDrop?.(items[0]),
     onDragEnter,
     onDragLeave,
   });
@@ -333,8 +332,7 @@ function LoggingDragItem({
   const { announce } = useAccessibilityAnnouncements();
 
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: announcedName ?? `${type} ${id}`,
   });
 
@@ -417,7 +415,8 @@ function LoggingDropZone({
     id,
     accepts,
     announcedName: announcedName ?? `Drop Zone ${id}`,
-    onDrop: (metadata?: DragMetadata) => {
+    onDrop: (items) => {
+      const [metadata] = items;
       if (metadata) {
         const itemId = typeof metadata.id === 'string' ? metadata.id : 'item';
         onAnnounce(`Dropped ${itemId} in ${announcedName ?? id}`);

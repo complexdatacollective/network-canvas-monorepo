@@ -78,14 +78,12 @@ export type ItemProps = {
   'data-focused'?: boolean;
   'data-disabled'?: boolean;
   'data-dragging'?: boolean;
-  'data-drop-target'?: boolean;
+  'data-holding'?: boolean;
   'onFocus'?: React.FocusEventHandler;
   'onClickCapture'?: React.MouseEventHandler;
   'onClick'?: React.MouseEventHandler;
   'onKeyDownCapture'?: React.KeyboardEventHandler;
   'onKeyDown'?: React.KeyboardEventHandler;
-  'onPointerDown'?: React.PointerEventHandler;
-  'onPointerMove'?: React.PointerEventHandler;
 };
 
 /**
@@ -279,6 +277,15 @@ export type CollectionProps<T> = SortProps &
      * - `string`: uses the provided string for scoping
      */
     'layoutGroupId'?: string | null;
+
+    /**
+     * Keys of items that move in from elsewhere on screen as they are added,
+     * moved by a layout animation that the two places share (`layoutId`).
+     * They are added without the enter animation, so the layout animation
+     * alone moves them, at their own size and opacity. Other items enter as
+     * usual. Read only as an item is added.
+     */
+    'movingInKeys'?: ReadonlySet<Key>;
 
     /**
      * Render function that receives the rendered collection items node

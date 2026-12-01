@@ -137,7 +137,7 @@ function renderList(store: EncryptionStore, nodes: NcNode[]) {
             <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
               <DndStoreProvider>
                 <motion.div initial="initial" animate="animate">
-                  <NodeList id="people" items={nodes} announcedName="People" />
+                  <NodeList id="people" items={nodes} />
                 </motion.div>
               </DndStoreProvider>
             </CurrentStepProvider>

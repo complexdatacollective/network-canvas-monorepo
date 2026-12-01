@@ -20,7 +20,9 @@ import {
   getNetworkNodesForType,
 } from '../../selectors/session';
 import type { StageProps } from '../../types';
-import OrdinalBinItem from './components/OrdinalBinItem';
+import OrdinalBinItem, {
+  BIN_NODE_DRAG_SOURCE,
+} from './components/OrdinalBinItem';
 import { useOrdinalBins } from './useOrdinalBins';
 
 type OrdinalBinStageProps = StageProps<'OrdinalBin'>;
@@ -123,8 +125,8 @@ const OrdinalBin = ({ stage }: OrdinalBinStageProps) => {
       )}
       <NodeDrawer
         nodes={unplacedNodes}
-        itemType="NODE"
-        draggable={!selectMode}
+        // In select mode the participant taps people instead of dragging them.
+        dragSource={selectMode ? undefined : BIN_NODE_DRAG_SOURCE}
         collapsible={!selectMode}
         selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
         onNodeClick={selectMode ? choose : undefined}

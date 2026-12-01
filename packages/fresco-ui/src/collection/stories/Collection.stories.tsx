@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import preview from '../../../.storybook/preview';
 import { Badge } from '../../Badge';
+import type { DragMetadata } from '../../dnd/types';
 import Node, { type NodeColorSequence } from '../../Node';
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
 import Heading from '../../typography/Heading';
@@ -13,7 +14,6 @@ import { Collection } from '../components/Collection';
 import { CollectionFilterInput } from '../components/CollectionFilterInput';
 import { CollectionSortButton } from '../components/CollectionSortButton';
 import { CollectionSortSelect } from '../components/CollectionSortSelect';
-import type { DropEvent } from '../dnd/types';
 import { useDragAndDrop } from '../dnd/useDragAndDrop';
 import { GridLayout } from '../layout/GridLayout';
 import { InlineGridLayout } from '../layout/InlineGridLayout';
@@ -134,29 +134,9 @@ function NodeItemRenderer({
   const isSelected = itemProps['data-selected'] === true;
   const isDisabled = itemProps['data-disabled'] === true;
 
-  const {
-    ref,
-    onFocus,
-    onClick,
-    onKeyDown,
-    onPointerDown,
-    onPointerMove,
-    ...restProps
-  } = itemProps;
-
-  const nodeProps = {
-    ...restProps,
-    ref,
-    onFocus,
-    onClick,
-    onKeyDown,
-    onPointerDown,
-    onPointerMove,
-  } as React.ComponentProps<typeof Node>;
-
   return (
     <Node
-      {...nodeProps}
+      {...itemProps}
       label={item.name}
       color={item.color}
       selected={isSelected}
@@ -415,38 +395,54 @@ function DragDropStoryRender(args: DragDropStoryArgs) {
 
   const ITEM_TYPE = 'person';
 
+  // A drag of a selected item carries every selected item with it.
   const handleLeftDrop = useCallback(
-    (e: DropEvent) => {
-      const keys = e.metadata.keys as Set<Key>;
-      const itemsToMove = rightItems.filter((item) => keys.has(item.id));
+    (dropped: readonly DragMetadata[]) => {
+      const ids = new Set(dropped.map((item) => item.id));
+      const itemsToMove = rightItems.filter((item) => ids.has(item.id));
       if (itemsToMove.length === 0) return;
-      setRightItems((prev) => prev.filter((item) => !keys.has(item.id)));
+      setRightItems((prev) => prev.filter((item) => !ids.has(item.id)));
       setLeftItems((prev) => [...prev, ...itemsToMove]);
     },
     [rightItems],
   );
 
   const handleRightDrop = useCallback(
-    (e: DropEvent) => {
-      const keys = e.metadata.keys as Set<Key>;
-      const itemsToMove = leftItems.filter((item) => keys.has(item.id));
+    (dropped: readonly DragMetadata[]) => {
+      const ids = new Set(dropped.map((item) => item.id));
+      const itemsToMove = leftItems.filter((item) => ids.has(item.id));
       if (itemsToMove.length === 0) return;
-      setLeftItems((prev) => prev.filter((item) => !keys.has(item.id)));
+      setLeftItems((prev) => prev.filter((item) => !ids.has(item.id)));
       setRightItems((prev) => [...prev, ...itemsToMove]);
     },
     [leftItems],
   );
 
-  const { dragAndDropHooks: leftDndHooks } = useDragAndDrop<DemoItem>({
-    announcedName: 'Left Collection',
-    getItems: () => [{ type: ITEM_TYPE, keys: new Set<Key>() }],
-    onDrop: handleLeftDrop,
+  const dragFrom = (items: DemoItem[]) => ({
+    type: ITEM_TYPE,
+    getItem: (key: Key) => items.find((item) => item.id === key),
+    getAnnouncedName: (keys: readonly Key[]) =>
+      keys.length === 1
+        ? items.find((item) => item.id === keys[0])?.name
+        : `${keys.length} people`,
   });
 
-  const { dragAndDropHooks: rightDndHooks } = useDragAndDrop<DemoItem>({
-    announcedName: 'Right Collection',
-    getItems: () => [{ type: ITEM_TYPE, keys: new Set<Key>() }],
-    onDrop: handleRightDrop,
+  const { dragAndDropHooks: leftDndHooks } = useDragAndDrop({
+    drag: dragFrom(leftItems),
+    drop: {
+      accepts: [ITEM_TYPE],
+      announcedName: 'Left Collection',
+      onDrop: handleLeftDrop,
+    },
+  });
+
+  const { dragAndDropHooks: rightDndHooks } = useDragAndDrop({
+    drag: dragFrom(rightItems),
+    drop: {
+      accepts: [ITEM_TYPE],
+      announcedName: 'Right Collection',
+      onDrop: handleRightDrop,
+    },
   });
 
   const leftLayout = useMemo(
@@ -730,9 +726,8 @@ Integrate with the DnD system via \`useDragAndDrop\`:
 
 \`\`\`tsx
 const { dragAndDropHooks } = useDragAndDrop({
-  getItems: (keys) => [{ type: 'person', keys }],
-  onDrop: (e) => handleDrop(e),
-  acceptTypes: ['person'],
+  drag: { type: 'person', getItem: (key) => peopleById.get(key) },
+  drop: { accepts: ['person'], onDrop: (people) => addPeople(people) },
 });
 
 <Collection dragAndDropHooks={dragAndDropHooks} ...
@@ -741,7 +736,9 @@ const { dragAndDropHooks } = useDragAndDrop({
 </Collection>
 \`\`\`
 
-Dragging is multi-select aware: if a selected item is dragged, all selected items move together. Disabled items cannot be dragged.
+The items can be dragged only when \`drag\` is given, and the collection accepts drops only when \`drop\` is given. \`onDrop\` receives everything the drag carries, as \`getItem\` returned it.
+
+Dragging takes selection into account: dragging a selected item while others are selected drags all of them, in the order of the collection, and the preview shows them as a stack with their number. Disabled items cannot be dragged.
 
 ## Virtualization
 
@@ -787,7 +784,7 @@ The \`itemProps\` passed to \`renderItem\` include data attributes for styling:
 | \`data-focused="true"\` | Item has keyboard focus |
 | \`data-disabled="true"\` | Item is disabled |
 | \`data-dragging="true"\` | Item is being dragged |
-| \`data-drop-target="true"\` | Item is a valid drop target |
+| \`data-holding="true"\` | A deliberate press on the item shows its feedback (an item that renders a \`Node\` shows it in the node instead) |
 | \`data-collection-item\` | Always present on collection items |
 
 Use these with Tailwind's data attribute variants:

@@ -2,20 +2,24 @@ import { render } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
 
-// The connected node needs redux and a protocol; the centering contract does
-// not, so capture what CanvasNode hands down instead.
+// The connected node and its label need redux and a protocol; the centering
+// contract does not, so capture what CanvasNode hands down instead.
 const received: { style?: React.CSSProperties }[] = [];
 vi.mock('../../components/ConnectedNode', () => ({
   default: (props: { style?: React.CSSProperties }) => {
     received.push(props);
     return null;
   },
+}));
+vi.mock('../../interfaces/Anonymisation/useNodeLabel', () => ({
+  useNodeLabel: () => 'Ada',
 }));
 
 import { testTypeId } from '../../__tests__/testIds';
@@ -35,12 +39,14 @@ describe('CanvasNode centering', () => {
     store.getState().setPosition('n1', { x: 0.5, y: 0.5 });
 
     render(
-      <CanvasNode
-        node={node}
-        canvasRef={createRef<HTMLElement | null>()}
-        store={store}
-        onSelect={vi.fn()}
-      />,
+      <DndStoreProvider>
+        <CanvasNode
+          node={node}
+          canvasRef={createRef<HTMLElement | null>()}
+          store={store}
+          onSelect={vi.fn()}
+        />
+      </DndStoreProvider>,
     );
 
     const style = received[0]?.style ?? {};

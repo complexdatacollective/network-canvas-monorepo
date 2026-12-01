@@ -137,13 +137,13 @@ const RESERVED_NOTE_VALUE = 'reserved-value';
 // [category option, other bin] — the other bin is always index 1 here.
 const OTHER_BIN_INDEX = 1;
 
-function buildNode(): NcNode {
+function buildNode(id = 'node-1', note = RESERVED_NOTE_VALUE): NcNode {
   return {
-    [entityPrimaryKeyProperty]: 'node-1',
+    [entityPrimaryKeyProperty]: id,
     type: NODE_TYPE,
     [entityAttributesProperty]: {
-      [NOTE_VARIABLE]: RESERVED_NOTE_VALUE,
-      [SIBLING_VARIABLE]: RESERVED_NOTE_VALUE,
+      [NOTE_VARIABLE]: note,
+      [SIBLING_VARIABLE]: note,
     },
   };
 }
@@ -232,8 +232,7 @@ function buildStage(otherVariable = OTHER_VARIABLE): CategoricalBinStage {
   };
 }
 
-function buildSession(): SessionState {
-  const node = buildNode();
+function buildSession(nodes: NcNode[]): SessionState {
   return {
     id: 'session',
     startTime: '2024-01-01T00:00:00.000Z',
@@ -245,7 +244,7 @@ function buildSession(): SessionState {
         [entityPrimaryKeyProperty]: 'ego',
         [entityAttributesProperty]: {},
       },
-      nodes: [node],
+      nodes,
       edges: [],
     },
   };
@@ -305,6 +304,7 @@ function renderCategoricalBin(
     prompt: string;
     egoName: string;
   },
+  nodes: NcNode[] = [buildNode()],
 ) {
   const baseProtocol = buildProtocol(
     otherValidation,
@@ -312,7 +312,7 @@ function renderCategoricalBin(
     omitOtherVariable,
     otherVariable,
   );
-  const baseSession = buildSession();
+  const baseSession = buildSession(nodes);
   const baseStage = buildStage(otherVariable);
   const stage: CategoricalBinStage =
     dynamic === undefined
@@ -421,16 +421,19 @@ function renderCategoricalBin(
 async function dropNodeIntoBin(
   getDndStore: () => StoreApi<DndStore>,
   binIndex: number,
+  nodes: NcNode[] = [buildNode()],
 ) {
   const dropTargetId = getCatBinDropTargetId(STAGE_ID, PROMPT_ID, binIndex);
-  const node = buildNode();
+  const ids = nodes.map((node) => node[entityPrimaryKeyProperty]);
 
   act(() => {
     getDndStore().getState().startDrag(
       {
-        id: node[entityPrimaryKeyProperty],
+        id: ids[0]!,
         type: 'NODE',
-        metadata: node,
+        items: nodes,
+        sourceIds: ids,
+        mode: 'pointer',
         _sourceZone: null,
       },
       { x: 0, y: 0, width: 10, height: 10 },
@@ -445,7 +448,7 @@ async function dropNodeIntoBin(
 
   act(() => {
     getDndStore().getState().setActiveDropTarget(dropTargetId);
-    getDndStore().getState().endDrag();
+    getDndStore().getState().endDrag(true);
   });
 }
 
@@ -456,11 +459,12 @@ async function dropNodeIntoOtherBin(getDndStore: () => StoreApi<DndStore>) {
 function getOtherAttribute(
   store: ReturnType<typeof renderCategoricalBin>['store'],
   otherVariable = OTHER_VARIABLE,
+  nodeId = 'node-1',
 ) {
   const updatedNode = store
     .getState()
     .session.network?.nodes.find(
-      (candidate: NcNode) => candidate[entityPrimaryKeyProperty] === 'node-1',
+      (candidate: NcNode) => candidate[entityPrimaryKeyProperty] === nodeId,
     );
   return updatedNode?.[entityAttributesProperty][otherVariable];
 }
@@ -828,5 +832,54 @@ describe('CategoricalBin queued dialog localization', () => {
     expect(values[0]!.closest('label')).toHaveTextContent(
       /^Why is reserved-value/,
     );
+  });
+
+  it('asks about each person dropped together in turn, and skips a person whose question is cancelled', async () => {
+    const people = [buildNode(), buildNode('node-2', 'Bea')];
+    const { store, getDndStore } = renderCategoricalBin(
+      undefined,
+      false,
+      false,
+      OTHER_VARIABLE,
+      {
+        prompt: `Why is {${dynamicValueNameFor({ kind: 'label', role: 'node' })}} other?`,
+        egoName: 'Ada',
+      },
+      people,
+    );
+    await dropNodeIntoBin(getDndStore, OTHER_BIN_INDEX, people);
+
+    // The first question names the first person.
+    const first = await screen.findByRole('dialog');
+    expect(
+      await within(first).findByText(RESERVED_NOTE_VALUE, { selector: 'bdi' }),
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('dialog-cancel'));
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    });
+
+    // The second question, asked only after the first is answered, names
+    // the second person.
+    const second = await screen.findByRole('dialog');
+    expect(
+      await within(second).findByText('Bea', { selector: 'bdi' }),
+    ).toBeInTheDocument();
+    fireEvent.change(within(second).getByRole('textbox'), {
+      target: { value: 'a neighbour' },
+    });
+    fireEvent.click(within(second).getByTestId('dialog-submit'));
+    await waitForDialogToClose();
+
+    expect(getOtherAttribute(store, OTHER_VARIABLE, 'node-1')).toBeUndefined();
+    expect(getOtherAttribute(store, OTHER_VARIABLE, 'node-2')).toBe(
+      'a neighbour',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Category Other, 1 item' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+    ).toBeInTheDocument();
   });
 });

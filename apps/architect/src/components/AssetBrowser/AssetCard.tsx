@@ -76,6 +76,7 @@ type AssetType = keyof typeof RESOURCE_KIND_BADGE_COLORS;
 
 type AssetCardProps = {
   id: string;
+  /** The resource already chosen, when the library is used to choose one. */
   isCurrent?: boolean;
   isUsed?: boolean;
   /**
@@ -380,6 +381,9 @@ const AssetCard = ({
       spacing="none"
       shadow="sm"
       {...itemProps}
+      // The list keeps no selection of its own: a card is chosen through
+      // `onSelect`, so the resource already chosen is the selected option.
+      aria-selected={isCurrent}
       data-current={isCurrent || undefined}
       className={cx(
         'focusable group flex h-80 flex-col overflow-hidden! border-2 border-transparent',
