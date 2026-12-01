@@ -24,6 +24,8 @@ import {
  */
 
 let sessionInstallationId: string | null = null;
+let sessionProvider: ReviewWriter | null = null;
+let sessionOwnModel: OwnModelSettings | null = null;
 
 /**
  * The random id this browser sends with every review so the service can count
@@ -82,6 +84,7 @@ export const DEFAULT_REVIEW_PROVIDER: ReviewProvider = REVIEW_PROVIDERS[0];
 
 /** Who this browser last chose to write its reviews. */
 export const readStoredProvider = (): ReviewWriter => {
+  if (sessionProvider !== null) return sessionProvider;
   try {
     const raw = localStorage.getItem(PROTOCOL_REVIEW_PROVIDER_KEY);
     if (raw === OWN_MODEL) return OWN_MODEL;
@@ -97,8 +100,9 @@ export const readStoredProvider = (): ReviewWriter => {
 export const writeStoredProvider = (provider: ReviewWriter): void => {
   try {
     localStorage.setItem(PROTOCOL_REVIEW_PROVIDER_KEY, provider);
+    sessionProvider = null;
   } catch {
-    // A choice that is not remembered lasts for this session only.
+    sessionProvider = provider;
   }
 };
 
@@ -109,6 +113,7 @@ export const writeStoredProvider = (provider: ReviewWriter): void => {
  * Canvas service.
  */
 export const readStoredOwnModel = (): OwnModelSettings | null => {
+  if (sessionOwnModel !== null) return sessionOwnModel;
   try {
     const raw = localStorage.getItem(PROTOCOL_REVIEW_OWN_MODEL_KEY);
     return raw === null ? null : completeOwnModelSettings(JSON.parse(raw));
@@ -123,7 +128,8 @@ export const writeStoredOwnModel = (settings: OwnModelSettings): void => {
       PROTOCOL_REVIEW_OWN_MODEL_KEY,
       JSON.stringify(settings),
     );
+    sessionOwnModel = null;
   } catch {
-    // Settings that are not remembered last for this session only.
+    sessionOwnModel = settings;
   }
 };

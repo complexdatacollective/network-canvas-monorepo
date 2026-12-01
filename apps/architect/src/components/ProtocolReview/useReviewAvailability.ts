@@ -65,6 +65,12 @@ export type ReviewAvailability = {
   canRequest: boolean;
   /** Why not, in words, when there is something to tell the researcher. */
   reason: string | null;
+  /**
+   * Whether the service is what stands in the way: offline, at the hourly
+   * limit, or with every provider's budget spent. The researcher's own model
+   * can still write a review then.
+   */
+  serviceBlocked: boolean;
 };
 
 /**
@@ -160,5 +166,10 @@ export const useReviewAvailability = (): ReviewAvailability => {
       (online || own) &&
       (block === null || block.code === 'missing_study_context'),
     reason,
+    serviceBlocked:
+      !own &&
+      (!online ||
+        block?.code === 'hourly_limit' ||
+        block?.code === 'budget_spent'),
   };
 };

@@ -124,18 +124,33 @@ describe('what this browser keeps', () => {
     expect(readStoredProvider()).toBe(OWN_MODEL);
   });
 
-  it('keeps nothing, and fails nothing, when storage refuses', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('refused');
-    });
-    expect(() =>
-      writeStoredOwnModel({
-        address: 'http://localhost:11434/v1',
-        model: 'llama',
-        apiKey: '',
-      }),
-    ).not.toThrow();
-    vi.restoreAllMocks();
-    expect(readStoredOwnModel()).toBeNull();
+  it('keeps what was saved for this session when storage refuses', () => {
+    const stored = {
+      address: 'https://old.example.edu/v1',
+      model: 'old',
+      apiKey: 'old-secret',
+    };
+    writeStoredOwnModel(stored);
+    writeStoredProvider(OWN_MODEL);
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('refused');
+      });
+    const settings = {
+      address: 'http://localhost:11434/v1',
+      model: 'llama',
+      apiKey: '',
+    };
+    expect(() => writeStoredOwnModel(settings)).not.toThrow();
+    expect(() => writeStoredProvider('anthropic')).not.toThrow();
+    expect(readStoredOwnModel()).toEqual(settings);
+    expect(readStoredProvider()).toBe('anthropic');
+
+    setItem.mockRestore();
+    writeStoredOwnModel(stored);
+    writeStoredProvider(OWN_MODEL);
+    expect(readStoredOwnModel()).toEqual(stored);
+    expect(readStoredProvider()).toBe(OWN_MODEL);
   });
 });

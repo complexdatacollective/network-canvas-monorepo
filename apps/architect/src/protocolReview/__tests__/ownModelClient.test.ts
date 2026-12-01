@@ -315,6 +315,25 @@ describe('a review from the researcher’s own model', () => {
     });
   });
 
+  it('reads the answer once the stream says it is done, though it stays open', async () => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(`${chatChunk({ content: ANSWER })}data: [DONE]\n\n`),
+        );
+      },
+    });
+    const { fetchImpl } = endpoint(
+      new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    );
+    const outcome = await review(fetchImpl, { timeoutMs: 1000 });
+    expect(outcome.kind).toBe('result');
+  });
+
   /** An endpoint that never answers, and fails as fetch does when aborted. */
   const hanging = () =>
     vi.fn<typeof fetch>(
@@ -386,6 +405,21 @@ describe('testing the connection', () => {
     [errorResponse(404), 'not_found'],
     [errorResponse(500), 'endpoint_error'],
     [new TypeError('Failed to fetch'), 'unreachable'],
+    // A chat API that answers without an answer, as after content filtering.
+    [
+      new Response(JSON.stringify({ choices: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      'not_found',
+    ],
+    [
+      new Response(JSON.stringify({ choices: [{}] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      'not_found',
+    ],
     // Something answers, but it is not a chat API.
     [
       new Response('<html></html>', {
@@ -408,5 +442,31 @@ describe('testing the connection', () => {
         timeoutMs: 5,
       }),
     ).toEqual({ ok: false, code: 'endpoint_error' });
+  });
+});
+
+describe('a review whose instructions cannot load', () => {
+  it('fails as unreachable, without throwing, when its instructions cannot load', async () => {
+    vi.resetModules();
+    vi.doMock('@codaco/protocol-review-worker/prompt', () => {
+      throw new TypeError('Failed to fetch dynamically imported module');
+    });
+    try {
+      const { requestOwnModelReview: request } =
+        await import('../ownModelClient');
+      const { fetchImpl } = endpoint();
+      expect(
+        await request({
+          settings: SETTINGS,
+          request: MATERIAL,
+          signal: new AbortController().signal,
+          fetchImpl,
+        }),
+      ).toEqual({ kind: 'error', code: 'unreachable' });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('@codaco/protocol-review-worker/prompt');
+      vi.resetModules();
+    }
   });
 });

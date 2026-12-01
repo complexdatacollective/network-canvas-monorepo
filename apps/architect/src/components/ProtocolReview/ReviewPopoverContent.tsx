@@ -510,6 +510,7 @@ const ReviewPopoverContent = ({
     hourlyResetsAt,
     canRequest,
     reason: blockedReason,
+    serviceBlocked,
   } = useReviewAvailability();
   const captionId = useId();
 
@@ -842,7 +843,7 @@ const ReviewPopoverContent = ({
         : intl.formatMessage(messages.quota, { remaining, limit })));
   // While the service's models cannot be asked, the researcher's own still
   // can: the dialog opens with it as the choice.
-  const offerOwnModel = !canRequest && blockedReason !== null;
+  const offerOwnModel = !canRequest && serviceBlocked;
 
   // The panel stays above the button and scrolls inside when it is tall. Its
   // height stops a little short of the room there is: a popup that fills the

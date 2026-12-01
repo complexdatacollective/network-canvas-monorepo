@@ -224,14 +224,18 @@ const firstChoice = (body: unknown): unknown =>
     ? (body.choices[0] as unknown)
     : undefined;
 
-/** The answer of an endpoint that does not stream, which comes all at once. */
-const readWholeAnswer = async (response: Response): Promise<string> => {
-  const choice = firstChoice(await readJson(response));
+/** The text of a chat answer that is not streamed; null when there is none. */
+const answerContent = (body: unknown): string | null => {
+  const choice = firstChoice(body);
   const message = isRecord(choice) ? choice.message : undefined;
   return isRecord(message) && typeof message.content === 'string'
     ? message.content
-    : '';
+    : null;
 };
+
+/** The answer of an endpoint that does not stream, which comes all at once. */
+const readWholeAnswer = async (response: Response): Promise<string> =>
+  answerContent(await readJson(response)) ?? '';
 
 /**
  * The text of a streamed answer, or null when the endpoint sends an error in
@@ -245,8 +249,12 @@ const readStreamedAnswer = async (
   let text = '';
   let thinking = 0;
   let streamError = false;
+  let done = false;
   const onData = (data: string) => {
-    if (data === '[DONE]') return;
+    if (data === '[DONE]') {
+      done = true;
+      return;
+    }
     let chunk: unknown;
     try {
       chunk = JSON.parse(data) as unknown;
@@ -267,7 +275,7 @@ const readStreamedAnswer = async (
     if (typeof delta.content === 'string') text += delta.content;
     onProgress?.({ received: text.length, thinking });
   };
-  await readEventStream(body, signal, onData, () => streamError);
+  await readEventStream(body, signal, onData, () => streamError || done);
   return streamError ? null : text;
 };
 
@@ -316,12 +324,19 @@ export const requestOwnModelReview = async ({
 
   // Loaded on demand: the instructions are long, and only a researcher who
   // reviews with their own model needs them in the browser.
-  const [{ REVIEW_SYSTEM_PROMPT, buildReviewMessage }, findingsModule] =
-    await Promise.all([
+  let modules;
+  try {
+    modules = await Promise.all([
       import('@codaco/protocol-review-worker/prompt'),
       import('@codaco/protocol-review-worker/findings'),
     ]);
-  const { REVIEW_OUTPUT_SCHEMA, normaliseFindings } = findingsModule;
+  } catch {
+    return signal.aborted ? { kind: 'aborted' } : failed('unreachable');
+  }
+  const [
+    { REVIEW_SYSTEM_PROMPT, buildReviewMessage },
+    { REVIEW_OUTPUT_SCHEMA, normaliseFindings },
+  ] = modules;
   if (signal.aborted) return { kind: 'aborted' };
 
   // The service's providers are held to the schema by the provider. An
@@ -435,7 +450,7 @@ export const testOwnModel = async ({
       return { ok: false, code: classifyStatus(response.status, body) };
     }
     // Anything that answers 200 without a chat answer is not a chat API.
-    return isRecord(body) && Array.isArray(body.choices)
+    return answerContent(body) !== null
       ? { ok: true }
       : { ok: false, code: 'not_found' };
   } finally {
