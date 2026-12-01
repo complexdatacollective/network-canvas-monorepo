@@ -33,6 +33,13 @@ if (!Number.isInteger(number) || !/^dependabot\/[\w./-]+$/.test(headRef)) {
   console.error('Refusing to apply — malformed PR metadata.');
   process.exit(1);
 }
+// The branch comes from the run that produced the artifact, not the artifact.
+if (headRef !== process.env.WORKFLOW_RUN_HEAD_BRANCH) {
+  console.error(
+    `Refusing to apply — the request names ${headRef}, but the compute run was for ${process.env.WORKFLOW_RUN_HEAD_BRANCH}.`,
+  );
+  process.exit(1);
+}
 
 const lockfile = readFileSync(`${REQUEST_DIR}/${LOCKFILE}`, 'utf8');
 if (!lockfile.startsWith('lockfileVersion:')) {
@@ -69,6 +76,40 @@ const unresolved = ['effect', ...moved.map(({ name }) => name)].filter(
 if (unresolved.length > 0) {
   console.error(
     `Refusing to apply — the lockfile does not resolve ${unresolved.join(', ')} to ${version}.`,
+  );
+  process.exit(1);
+}
+
+// Each `packages:` key of a lockfile with its `resolution:` (the integrity
+// hash, or where the package comes from).
+const resolutions = (lockfileText) => {
+  const section = lockfileText.slice(
+    lockfileText.indexOf('\npackages:\n'),
+    lockfileText.indexOf('\nsnapshots:\n'),
+  );
+  const found = new Map();
+  let key;
+  for (const line of section.split('\n')) {
+    const keyMatch = line.match(/^ {2}'?([^'\s][^']*?)'?:$/);
+    if (keyMatch) key = keyMatch[1];
+    const resolution = line.match(/^ {4}resolution: (.*)$/);
+    if (resolution && key) found.set(key, resolution[1]);
+  }
+  return found;
+};
+
+// The artifact was resolved in an unprivileged job. It may add Effect
+// packages, but it must resolve every package the branch already has exactly
+// as the branch does, and add no other package.
+const before = resolutions(readFileSync(LOCKFILE, 'utf8'));
+const after = resolutions(lockfile);
+const isEffect = (key) => /^(?:effect|@effect\/[a-z0-9-]+)@[^@]+$/.test(key);
+const unexpected = [...after].filter(([key, resolution]) =>
+  before.has(key) ? before.get(key) !== resolution : !isEffect(key),
+);
+if (after.size === 0 || unexpected.length > 0) {
+  console.error(
+    `Refusing to apply — the lockfile changes packages other than Effect's: ${unexpected.map(([key]) => key).join(', ') || 'it lists none'}.`,
   );
   process.exit(1);
 }

@@ -66,4 +66,6 @@ jobs:
         continue-on-error: true # no artifact => the catalog was already aligned
       - name: Push the @effect/* alignment to the Dependabot branch
         if: steps.download-effect.outcome == 'success'
+        env:
+          WORKFLOW_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: node .github/scripts/dependabot-effect-apply.mjs
