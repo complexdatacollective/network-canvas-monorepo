@@ -10,6 +10,7 @@ import type { NcNode, VariableValue } from '@codaco/shared-consts';
 
 import type { ResolvedGenerationConfig } from '../config.ts';
 import { isContentStage } from '../contentStages.ts';
+import { askedFieldsOf, readAskedForm } from '../formAnswers.ts';
 import {
   collectPromptFixedAssignments,
   countPromptFixedValues,
@@ -257,7 +258,11 @@ function collectReferencedScopes(stages: Stage[]): {
 
   const ego = new Set(
     collectEntityAttributeReferences({ stages })
-      .filter((hit) => hit.subject?.entity === 'ego')
+      .filter(
+        (hit) =>
+          hit.subject?.entity === 'ego' &&
+          !namesFieldAskedWhenShown(hit.path, stages),
+      )
       .map((hit) => hit.variableId),
   );
 
@@ -265,23 +270,57 @@ function collectReferencedScopes(stages: Stage[]): {
 }
 
 /**
- * The ego variables that `generateNetwork` can write for these stages, read
- * from the stage list itself: the ego counterpart of `worstCaseEntityCounts`'
- * own reading of the stage list, and the second of the two readers the ego
- * scope needs.
+ * Whether a collected reference is the variable of a form field inside a
+ * logic block, which the form asks only when the block shows it.
+ *
+ * Such a field may never be shown, so it is no evidence that its variable is
+ * written: what must be possible before anything is drawn is only the fields
+ * that every interview asks. When it is shown, the draw answers it and fails,
+ * naming it, if its rules leave no value (`answerForm`).
+ */
+function namesFieldAskedWhenShown(
+  path: readonly (string | number)[],
+  stages: Stage[],
+): boolean {
+  const [root, stageIndex, formKey, fieldsKey, fieldIndex] = path;
+  if (
+    root !== 'stages' ||
+    typeof stageIndex !== 'number' ||
+    formKey !== 'form' ||
+    fieldsKey !== 'fields' ||
+    typeof fieldIndex !== 'number'
+  ) {
+    return false;
+  }
+  const stage = stages[stageIndex];
+  const form = stage !== undefined && 'form' in stage ? stage.form : undefined;
+  const field = form?.fields?.[fieldIndex];
+  return (
+    field !== undefined &&
+    askedFieldsOf(readAskedForm(form)).whenShown.has(field.variable)
+  );
+}
+
+/**
+ * The ego variables that `generateNetwork` writes on every route through
+ * these stages, read from the stage list itself: the ego counterpart of
+ * `worstCaseEntityCounts`' own reading of the stage list, and the second of
+ * the two readers the ego scope needs.
  *
  * `handleEgoForm` is the only writer of `egoAttributes`, and it draws only the
- * fields that its form asks, as the interview writes only those. So an ego
- * variable that no Ego Form field names is never drawn. `generateNetwork`
- * passes stages whose forms list only the fields that the interview's
- * language asks, so a field that only another language asks is not counted.
+ * fields that its form shows, as the interview writes only those. So an ego
+ * variable that no Ego Form field names is never drawn, and one that only a
+ * field inside a logic block names is drawn only when the block shows it.
+ * `generateNetwork` passes stages whose forms list only the fields that the
+ * interview's language asks, so a field that only another language asks is
+ * not counted.
  */
 function egoFormVariables(stages: Stage[]): ReadonlySet<string> {
   const variables = new Set<string>();
   for (const stage of stages) {
     if (stage.type !== 'EgoForm') continue;
-    for (const field of stage.form?.fields ?? []) {
-      variables.add(field.variable);
+    for (const variable of askedFieldsOf(readAskedForm(stage.form)).always) {
+      variables.add(variable);
     }
   }
   return variables;
@@ -1242,9 +1281,11 @@ export function analyseFeasibility(
   //
   // Read equality group by equality group, as a node type's variables are
   // (`unwrittenNodeVariables`): `handleEgoForm` draws only the fields that its
-  // form asks, so an ego variable that no field names is never drawn, and the
-  // rules on it are never applied. A group with any written member is
-  // analysed in full.
+  // form shows, so an ego variable that no field names is never drawn, and the
+  // rules on it are never applied. A field inside a logic block may never be
+  // shown, so it is not counted (`egoFormVariables`): when it is shown and its
+  // rules leave it no value, the draw fails and names it. A group with any
+  // written member is analysed in full.
   //
   // Both readers have to agree that a variable is unwritten, as for a node or
   // edge type below. The schema's tags see an ego subject through a form

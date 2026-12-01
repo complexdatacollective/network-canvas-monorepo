@@ -5,16 +5,18 @@ import {
   type LogicSources,
 } from '@codaco/network-query';
 import {
+  type ContentNodes,
   fieldBlockMarkdown,
   type LocalizationDeclaration,
   type LocalizedString,
+  logicVersions,
   resolveLocalizedString,
   type Stage,
 } from '@codaco/protocol-validation';
-import type { VariableValue } from '@codaco/shared-consts';
+import { readOwnProperty, type VariableValue } from '@codaco/shared-consts';
 
 /**
- * Which of a form's fields a synthetic participant answers.
+ * Which of a form's fields a synthetic participant answers, and when.
  *
  * The interview asks the fields that the form's document places in the
  * participant's language (`useFormDocument` in `@codaco/interview`): a field
@@ -23,13 +25,21 @@ import type { VariableValue } from '@codaco/shared-consts';
  * counted or drawn, so the generator never draws an answer to such a field
  * and its rules never apply.
  *
- * Of the fields that a document asks, the interview shows those that its
- * logic blocks choose, and when the form is submitted it clears the answer
- * to a field that logic hides (`formValuesToAttributePatch` in
- * `@codaco/interview`). Which fields logic shows depends on the answers, so
- * the generator draws a form's asked fields first and then removes the
- * answers to the hidden ones (`hiddenFormVariables`), with the code that the
- * interview uses: `formShownFields` in `@codaco/network-query`.
+ * Of the fields that a document asks, those outside every logic block are
+ * always shown. A field inside a logic block is shown only when the block
+ * shows the version that contains it, which depends on the answers given so
+ * far. A synthetic participant answers a form as a participant does
+ * (`answerForm`): first the fields that are always shown, then the fields of
+ * each logic block, in the order of the document, once the answers drawn
+ * before them show the block. Whether a block is shown is decided by the code
+ * that the interview uses, `formShownFields` in `@codaco/network-query`. A
+ * field that is not shown is never drawn, so it never takes a value that its
+ * rules allow only once.
+ *
+ * Feasibility checks before anything is drawn that every field that is
+ * always shown can be answered (`askedFieldsOf`). A field inside a logic block
+ * may never be shown, so it is not counted there: when it is shown and its
+ * rules leave no value for it, the draw fails and names it.
  */
 
 /**
@@ -42,18 +52,25 @@ type StageForm = Readonly<{
   fields?: readonly Readonly<{ id: string; variable: string }>[] | undefined;
 }>;
 
+/** A form's document as one language reads it, with the fields it lists. */
+type ResolvedForm = Readonly<{
+  fields: readonly Readonly<{ id: string; variable: string }>[];
+  text: string;
+  locale: string;
+}>;
+
 /**
- * Reads `form` in `language`, as the interview reads it with the protocol's
- * languages (`localization`): a language without a document of its own reads
- * the closest related language, else the protocol's default language
- * (`resolveLocalizedString`). A form without a document asks each of its
- * fields in turn, and a stage without a form asks nothing.
+ * Resolves `form` in `language`, as the interview reads it with the
+ * protocol's languages (`localization`): a language without a document of its
+ * own reads the closest related language, else the protocol's default
+ * language (`resolveLocalizedString`). A form without a document asks each of
+ * its fields in turn, and a stage without a form asks nothing.
  */
-export function readForm(
+function resolveForm(
   form: StageForm | undefined,
   language: string,
   localization: LocalizationDeclaration,
-): FormDocumentReading {
+): ResolvedForm {
   const fields = form?.fields ?? [];
   const content = form?.content;
   const written = content === undefined ? [] : Object.keys(content);
@@ -85,37 +102,90 @@ export function readForm(
     content === undefined
       ? listed.map((field) => fieldBlockMarkdown(field.id)).join('\n\n')
       : (resolved?.text ?? '');
-  return formDocumentReading(
-    { fields: listed },
-    { text, locale: resolved?.locale ?? first ?? '' },
+  return { fields: listed, text, locale: resolved?.locale ?? first ?? '' };
+}
+
+/** Reads `form` in `language` (`resolveForm`). */
+export function readForm(
+  form: StageForm | undefined,
+  language: string,
+  localization: LocalizationDeclaration,
+): FormDocumentReading {
+  const { fields, text, locale } = resolveForm(form, language, localization);
+  return formDocumentReading({ fields }, { text, locale });
+}
+
+/**
+ * Reads a form of a stage that `askedStages` returned. Each such form has
+ * only the document of the interview's language, so it is read without
+ * knowing the language. A form that `askedStages` did not read is read in
+ * the first language that it has a document in.
+ */
+export function readAskedForm(
+  form: StageForm | undefined,
+): FormDocumentReading {
+  const [first = ''] = Object.keys(form?.content ?? {});
+  return readForm(form, first, { defaultLocale: first, locales: [first] });
+}
+
+/** The variables of a form's fields, by whether logic decides if they are shown. */
+type AskedFields = Readonly<{
+  /** Fields outside every logic block, which are shown whatever the answers. */
+  always: ReadonlySet<string>;
+  /** Fields inside a logic block, which are shown only when it shows them. */
+  whenShown: ReadonlySet<string>;
+}>;
+
+/** The variables that `reading` asks, by whether logic decides if they are shown. */
+export function askedFieldsOf(reading: FormDocumentReading): AskedFields {
+  const outside = new Set(
+    reading.nodes.flatMap((node) =>
+      node.kind === 'field' ? [node.fieldId] : [],
+    ),
   );
+  const always = new Set<string>();
+  const whenShown = new Set<string>();
+  for (const [fieldId, variable] of reading.fieldVariables) {
+    (outside.has(fieldId) ? always : whenShown).add(variable);
+  }
+  // A variable that two fields ask is shown whenever either one is.
+  for (const variable of always) whenShown.delete(variable);
+  return { always, whenShown };
 }
 
 type AskedForm = StageForm &
   Readonly<{ fields: readonly Readonly<{ id: string; variable: string }>[] }>;
 
-/** `form` with only the fields that its document asks in `language`. */
+/**
+ * `form` as an interview in `language` reads it: only its document in that
+ * language, and only the fields that the document places.
+ */
 function askedForm<Form extends AskedForm>(
   form: Form,
   language: string,
   localization: LocalizationDeclaration,
 ): Form {
+  const { fields, text, locale } = resolveForm(form, language, localization);
   const asked = new Set(
-    readForm(form, language, localization).fieldVariables.values(),
+    formDocumentReading({ fields }, { text, locale }).fieldVariables.values(),
   );
   return {
     ...form,
+    ...(form.content === undefined || locale === ''
+      ? {}
+      : { content: { [locale]: text } }),
     fields: form.fields.filter((field) => asked.has(field.variable)),
   };
 }
 
 /**
- * `stages` as an interview in `language` presents them: each form lists only
- * the fields that its document places in that language (`readForm`). Every
- * reader that decides what is generated reads these stages, so a field that
- * only another language asks is neither counted by `analyseFeasibility` nor
- * drawn by a stage's handler. Network Composer forms have no document, and
- * keep their fields; the generator does not fill a Family Pedigree's form.
+ * `stages` as an interview in `language` presents them: each form has only
+ * its document in that language, and lists only the fields that the document
+ * places (`readForm`). Every reader that decides what is generated reads
+ * these stages (`readAskedForm`), so a field that only another language asks
+ * is neither counted by `analyseFeasibility` nor drawn by a stage's handler.
+ * Network Composer forms have no document, and keep their fields; the
+ * generator does not fill a Family Pedigree's form.
  */
 export function askedStages(
   stages: readonly Stage[],
@@ -149,7 +219,7 @@ export function askedStages(
  * the network that they are in (`LogicSources`), with the role whose
  * attributes the form's fields write.
  */
-export type FormSubjects = LogicSources &
+type FormSubjects = LogicSources &
   Readonly<{ answers: 'ego' | 'node' | 'edge' }>;
 
 /**
@@ -157,23 +227,115 @@ export type FormSubjects = LogicSources &
  * with `values` as the answers to its fields: the fields that it asks but
  * does not show (`formShownFields`, which the interview shows them by).
  */
-export function hiddenFormVariables(
+function hiddenFormVariables(
   reading: FormDocumentReading,
   values: Readonly<Record<string, VariableValue>>,
   subjects: FormSubjects,
 ): Set<string> {
-  const { shown } = formShownFields(
+  const showing = new Set(shownFieldIds(reading, values, subjects));
+  const hidden = new Set<string>();
+  for (const [fieldId, variable] of reading.fieldVariables) {
+    if (!showing.has(fieldId)) hidden.add(variable);
+  }
+  return hidden;
+}
+
+/** The ids of the fields that `reading` shows with `values` as its answers. */
+const shownFieldIds = (
+  reading: FormDocumentReading,
+  values: Readonly<Record<string, VariableValue>>,
+  subjects: FormSubjects,
+): readonly string[] =>
+  formShownFields(
     reading,
     {
       ...subjects,
       attributes: { ...subjects.attributes, [subjects.answers]: values },
     },
     subjects.answers,
+  ).shown;
+
+/**
+ * Each field's place among a document's logic blocks: the logic blocks that
+ * contain it, and the version of each. Fields with the same place are shown
+ * together or hidden together.
+ */
+const placesOfFields = (nodes: ContentNodes): Map<string, string> => {
+  const places = new Map<string, string>();
+  const visit = (level: ContentNodes, place: string) => {
+    level.forEach((node, index) => {
+      if (node.kind === 'field') places.set(node.fieldId, place);
+      if (node.kind !== 'logic') return;
+      logicVersions(node.logic).forEach(({ content }, version) => {
+        visit(content, `${place}/${index}.${version}`);
+      });
+    });
+  };
+  visit(nodes, '');
+  return places;
+};
+
+/** One entity's answers to a form, and how they are drawn and removed. */
+type FormAnswering = Readonly<{
+  reading: FormDocumentReading;
+  /** The entity's attributes, which `draw` and `discard` change. */
+  attributes: Readonly<Record<string, VariableValue>>;
+  subjects: FormSubjects;
+  /** Draws the answers to the fields of `variables` into `attributes`. */
+  draw: (variables: ReadonlySet<string>) => void;
+  /** Removes the answers to `variables` from `attributes`. */
+  discard: (variables: ReadonlySet<string>) => void;
+}>;
+
+/**
+ * Answers a form for one entity, as a participant does: first the fields
+ * that are always shown (unless `alwaysAnswered` says that they have been
+ * drawn already), then, in the order of the document, the fields of each
+ * version of a logic block that the answers drawn so far show. A field that
+ * is not shown is never drawn.
+ *
+ * The answers drawn for a logic block can hide a block before it whose
+ * logic reads them, and an entity can hold an answer that an earlier stage
+ * stored for a field that this form hides. The interview clears the answer
+ * to every field that a form asks but hides when the form is submitted, so
+ * those answers are removed (`discard`).
+ */
+export function answerForm(
+  { reading, attributes, subjects, draw, discard }: FormAnswering,
+  { alwaysAnswered = false }: Readonly<{ alwaysAnswered?: boolean }> = {},
+): void {
+  const places = placesOfFields(reading.nodes);
+  const answered = new Set<string>();
+  const drawFields = (fieldIds: readonly string[]) => {
+    const variables = new Set<string>();
+    for (const fieldId of fieldIds) {
+      answered.add(fieldId);
+      const variable = reading.fieldVariables.get(fieldId);
+      if (variable !== undefined) variables.add(variable);
+    }
+    if (variables.size > 0) draw(variables);
+  };
+
+  const always = [...reading.fieldVariables.keys()].filter(
+    (fieldId) => places.get(fieldId) === '',
   );
-  const showing = new Set(shown);
-  const hidden = new Set<string>();
-  for (const [fieldId, variable] of reading.fieldVariables) {
-    if (!showing.has(fieldId)) hidden.add(variable);
+  if (alwaysAnswered) for (const fieldId of always) answered.add(fieldId);
+  else drawFields(always);
+
+  // Each round draws at least one field, so the rounds end.
+  for (;;) {
+    const shown = shownFieldIds(reading, attributes, subjects).filter(
+      (fieldId) =>
+        reading.fieldVariables.has(fieldId) && !answered.has(fieldId),
+    );
+    const [next] = shown;
+    if (next === undefined) break;
+    const place = places.get(next);
+    drawFields(shown.filter((fieldId) => places.get(fieldId) === place));
   }
-  return hidden;
+
+  const hidden = [...hiddenFormVariables(reading, attributes, subjects)].filter(
+    (variable) => readOwnProperty(attributes, variable) !== undefined,
+  );
+  if (hidden.length > 0) discard(new Set(hidden));
 }

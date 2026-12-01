@@ -58,10 +58,11 @@ export function releaseUnlessHeld(
 
 /**
  * Removes the answers to `variables` from an entity, as the interview clears
- * the answers to the fields that a form's logic hides.
- * Each removed value was issued to the entity when the form drew it, so it is
- * given back (`releaseUnlessHeld`) and a later form that asks the field can
- * issue it again.
+ * the answers to the fields that a form asks but hides when it is submitted.
+ * A form never draws a field that it hides (`answerForm`), so such an answer
+ * was stored by an earlier stage. Each removed value was issued to the entity
+ * when that stage drew it, so it is given back (`releaseUnlessHeld`) and a
+ * later form that asks the field can issue it again.
  */
 export function discardAnswers(
   ctx: GenerationContext,

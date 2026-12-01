@@ -2,7 +2,6 @@ import {
   buildConnectivityIndex,
   type ConnectivityIndex,
   createNetworkIndex,
-  type FormDocumentReading,
   type NetworkIndex,
   type StageLogicSources,
   stageLogicSources,
@@ -28,11 +27,7 @@ import type {
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
 import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
-import {
-  type FormSubjects,
-  hiddenFormVariables,
-  readForm,
-} from './formAnswers.ts';
+import { answerForm, askedFieldsOf, readForm } from './formAnswers.ts';
 import { createNodesForStage, type RosterDraw } from './nodes.ts';
 import { getSubjectType } from './subject.ts';
 import {
@@ -55,11 +50,11 @@ export function handleNameGenerators(
     allowFabrication: stage.type !== 'NameGeneratorRoster',
   };
 
-  // A stage form needs no fill pass of its own: `createNodesForStage` fills the
-  // variables this creating stage collects as it builds each node, and the
-  // form then clears the answers to the fields that its logic hides. A value
-  // that the node was given rather than drawn (a roster row's, a prompt's) is
-  // the interface's, not the form's, and stays.
+  // `createNodesForStage` draws the fields of a stage form that are always
+  // shown as it builds each node (`nodeVariablesDrawnOnCreation`), and the
+  // form then answers the fields of each logic block that those answers show
+  // (`answerForm`). A value that the node was given rather than drawn (a
+  // roster row's, a prompt's) is the interface's, not the form's, and stays.
   const reading =
     stage.type === 'NameGenerator'
       ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
@@ -73,28 +68,51 @@ export function handleNameGenerators(
           attributes: Record<string, VariableValue>,
           fixed: Readonly<Record<string, VariableValue>>,
           earlier: readonly NcNode[],
+          draw: (variables: ReadonlySet<string>) => void,
         ) => {
           // The network as the interview has it while the node is added: with
           // the nodes added before it, on this stage too, and not the node.
           const network = networkOf([...draft.nodes, ...earlier]);
-          const hidden = hiddenFormVariables(reading, attributes, {
-            ...withLogicEntities(
-              formSourcesOf(ctx, draft, stage, network),
-              {
-                attributes: { node: attributes },
-                // A node not saved yet has no edges, and the next Node
-                // number of its type.
-                nodeNumbers: { node: network.countOf(nodeType) + 1 },
+          const { whenShown } = askedFieldsOf(reading);
+          const variables = ctx.codebook.node?.[nodeType]?.variables;
+          answerForm(
+            {
+              reading,
+              attributes,
+              subjects: {
+                ...withLogicEntities(
+                  formSourcesOf(ctx, draft, stage, network),
+                  {
+                    attributes: { node: attributes },
+                    // A node not saved yet has no edges, and the next Node
+                    // number of its type.
+                    nodeNumbers: { node: network.countOf(nodeType) + 1 },
+                  },
+                  ctx.codebook,
+                ),
+                answers: 'node',
               },
-              ctx.codebook,
-            ),
-            answers: 'node',
-          });
-          discardAnswers(
-            ctx,
-            { entity: 'node', type: nodeType },
-            attributes,
-            [...hidden].filter((variable) => !Object.hasOwn(fixed, variable)),
+              // With the variables that rules tie to the fields, as on
+              // creation, but no field of another logic block.
+              draw: (fields) =>
+                draw(
+                  withRuleTiedVariables(
+                    variables,
+                    fields,
+                    new Set([...whenShown].filter((v) => !fields.has(v))),
+                  ),
+                ),
+              discard: (hidden) =>
+                discardAnswers(
+                  ctx,
+                  { entity: 'node', type: nodeType },
+                  attributes,
+                  [...hidden].filter(
+                    (variable) => !Object.hasOwn(fixed, variable),
+                  ),
+                ),
+            },
+            { alwaysAnswered: true },
           );
         };
 
@@ -493,11 +511,12 @@ export function handleCategoricalBin(
 
 /**
  * Answers an Ego Form as the interview submits one
- * (`formValuesToAttributePatch`): it writes the fields that its document asks
- * in the participant's language, clears those of them that its logic hides,
- * and leaves every other ego attribute as an earlier form stored it. A later
- * Ego Form therefore never answers a field that only an earlier form asks,
- * nor clears one, whether the earlier form showed it or hid it.
+ * (`formValuesToAttributePatch`): it writes the fields that its document
+ * shows in the participant's language (`answerForm`), clears those that it
+ * asks but hides, and leaves every other ego attribute as an earlier form
+ * stored it. A later Ego Form therefore never answers a field that only an
+ * earlier form asks, nor clears one, whether the earlier form showed it or
+ * hid it.
  */
 export function handleEgoForm(
   ctx: GenerationContext,
@@ -505,18 +524,22 @@ export function handleEgoForm(
   stage: StageOfType<'EgoForm'>,
 ): void {
   const reading = readForm(stage.form, ctx.formLanguage, ctx.formLocalization);
-  const formVarIds = new Set(reading.fieldVariables.values());
-  if (formVarIds.size === 0) return;
-  Object.assign(
-    draft.egoAttributes,
-    generateAttributesForEntity(ctx, { entity: 'ego' }, 0, {
-      existing: draft.egoAttributes,
-      only: formVarIds,
-    }),
-  );
-  clearHiddenAnswers(ctx, { entity: 'ego' }, draft.egoAttributes, reading, {
-    ...formSourcesOf(ctx, draft, stage),
-    answers: 'ego',
+  if (reading.fieldVariables.size === 0) return;
+  const scope: EntityScopeRef = { entity: 'ego' };
+  answerForm({
+    reading,
+    attributes: draft.egoAttributes,
+    subjects: { ...formSourcesOf(ctx, draft, stage), answers: 'ego' },
+    draw: (variables) =>
+      Object.assign(
+        draft.egoAttributes,
+        generateAttributesForEntity(ctx, scope, 0, {
+          existing: draft.egoAttributes,
+          only: new Set(variables),
+        }),
+      ),
+    discard: (variables) =>
+      discardAnswers(ctx, scope, draft.egoAttributes, variables),
   });
 }
 
@@ -577,25 +600,26 @@ const formSourcesOf = (
   });
 
 /**
- * Removes from `attributes` the answers to the fields that `reading` asks but
- * whose logic hides them for this entity, as the interview clears them when
- * the form is submitted, and gives back the unique values that they were
- * issued (`discardAnswers`). A variable that the form does not ask keeps the
- * value that is stored for it.
+ * Removes the answers to `variables` from a node, as the interview clears the
+ * answers to the fields that a form hides. A value that a binning stage wrote
+ * was never issued to the node, so nothing is given back for it; every other
+ * value is (`discardAnswers`).
  */
-function clearHiddenAnswers(
+function discardNodeAnswers(
   ctx: GenerationContext,
   scope: EntityScopeRef,
-  attributes: Record<string, VariableValue>,
-  reading: FormDocumentReading,
-  subjects: FormSubjects,
+  node: NcNode,
+  variables: ReadonlySet<string>,
 ): void {
-  discardAnswers(
-    ctx,
-    scope,
-    attributes,
-    hiddenFormVariables(reading, attributes, subjects),
-  );
+  const attrs = node[entityAttributesProperty];
+  const written = outOfBandWrites.get(node);
+  const issued: string[] = [];
+  for (const variable of variables) {
+    if (written?.has(variable) === true) delete attrs[variable];
+    else issued.push(variable);
+  }
+  clearOutOfBandWrites(node, variables);
+  discardAnswers(ctx, scope, attrs, issued);
 }
 
 /**
@@ -654,30 +678,36 @@ export function handleAlterForm(
   const scope: EntityScopeRef = { entity: 'node', type: subjectType };
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
-  const formVarIds = new Set(reading.fieldVariables.values());
   const base = formSourcesOf(ctx, draft, stage);
 
   for (let nodeIndex = 0; nodeIndex < subjectNodes.length; nodeIndex++) {
     const node = subjectNodes[nodeIndex]!;
     const attributes = node[entityAttributesProperty];
-    Object.assign(
+    answerForm({
+      reading,
       attributes,
-      generateAttributesForEntity(ctx, scope, nodeIndex, {
-        existing: existingForRegeneration(node, formVarIds),
-        only: formVarIds,
-      }),
-    );
-    clearOutOfBandWrites(node, formVarIds);
-    clearHiddenAnswers(ctx, scope, attributes, reading, {
-      ...withLogicEntities(
-        base,
-        {
-          attributes: { node: attributes },
-          ids: { node: node[entityPrimaryKeyProperty] },
-        },
-        ctx.codebook,
-      ),
-      answers: 'node',
+      subjects: {
+        ...withLogicEntities(
+          base,
+          {
+            attributes: { node: attributes },
+            ids: { node: node[entityPrimaryKeyProperty] },
+          },
+          ctx.codebook,
+        ),
+        answers: 'node',
+      },
+      draw: (variables) => {
+        Object.assign(
+          attributes,
+          generateAttributesForEntity(ctx, scope, nodeIndex, {
+            existing: existingForRegeneration(node, variables),
+            only: new Set(variables),
+          }),
+        );
+        clearOutOfBandWrites(node, variables);
+      },
+      discard: (variables) => discardNodeAnswers(ctx, scope, node, variables),
     });
   }
 }
@@ -697,7 +727,6 @@ export function handleAlterEdgeForm(
   const scope: EntityScopeRef = { entity: 'edge', type: subjectType };
   // Only the fields that the form's document places are asked.
   const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
-  const formVarIds = new Set(reading.fieldVariables.values());
   const base = formSourcesOf(ctx, draft, stage);
   const nodeById = new Map(
     draft.nodes.map((node) => [node[entityPrimaryKeyProperty], node]),
@@ -706,16 +735,9 @@ export function handleAlterEdgeForm(
   for (let edgeIndex = 0; edgeIndex < subjectEdges.length; edgeIndex++) {
     const edge = subjectEdges[edgeIndex]!;
     const attrs = edge[entityAttributesProperty];
-    Object.assign(
-      attrs,
-      generateAttributesForEntity(ctx, scope, edgeIndex, {
-        existing: attrs,
-        only: formVarIds,
-      }),
-    );
     const from = nodeById.get(edge.from);
     const to = nodeById.get(edge.to);
-    clearHiddenAnswers(ctx, scope, attrs, reading, {
+    const subjects = {
       ...withLogicEntities(
         base,
         {
@@ -740,7 +762,21 @@ export function handleAlterEdgeForm(
         },
         ctx.codebook,
       ),
-      answers: 'edge',
+      answers: 'edge' as const,
+    };
+    answerForm({
+      reading,
+      attributes: attrs,
+      subjects,
+      draw: (variables) =>
+        Object.assign(
+          attrs,
+          generateAttributesForEntity(ctx, scope, edgeIndex, {
+            existing: attrs,
+            only: new Set(variables),
+          }),
+        ),
+      discard: (variables) => discardAnswers(ctx, scope, attrs, variables),
     });
   }
 }

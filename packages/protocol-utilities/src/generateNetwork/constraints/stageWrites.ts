@@ -9,6 +9,8 @@
 
 import type { Stage } from '@codaco/protocol-validation';
 
+import { askedFieldsOf, readAskedForm } from '../formAnswers.ts';
+
 const CROSS_VARIABLE_RULES = [
   'sameAs',
   'differentFrom',
@@ -55,7 +57,8 @@ function promptFixedVariables(stage: Stage, prompt?: CreationPrompt): string[] {
 
 /**
  * `seeds` plus every variable tied to one of them by a cross-variable rule,
- * transitively and in both directions.
+ * transitively and in both directions, except `untied`: a variable there is
+ * neither added nor followed.
  *
  * Used to settle every variable a rule ties to one a stage writes, so the
  * generator and the feasibility counter agree about which values are written.
@@ -63,6 +66,7 @@ function promptFixedVariables(stage: Stage, prompt?: CreationPrompt): string[] {
 export function withRuleTiedVariables(
   variables: Record<string, VariableLike> | undefined,
   seeds: ReadonlySet<string>,
+  untied: ReadonlySet<string> = new Set(),
 ): Set<string> {
   const tied = new Set(seeds);
   if (!variables) return tied;
@@ -95,7 +99,9 @@ export function withRuleTiedVariables(
     const id = pending.pop();
     if (id === undefined) break;
     for (const partner of [...partnersOf(id), ...(inbound.get(id) ?? [])]) {
-      if (tied.has(partner) || !(partner in variables)) continue;
+      if (tied.has(partner) || untied.has(partner) || !(partner in variables)) {
+        continue;
+      }
       tied.add(partner);
       pending.push(partner);
     }
@@ -104,15 +110,33 @@ export function withRuleTiedVariables(
   return tied;
 }
 
-/** The node variables a creating stage fills on the nodes it creates. */
-export function nodeVariablesWrittenOnCreation(
+/**
+ * The form that a creating stage asks about each node it creates, read as the
+ * interview's language reads it (`readAskedForm`).
+ */
+function creationFormFields(stage: Stage) {
+  if (stage.type === 'NameGenerator') {
+    return askedFieldsOf(readAskedForm(stage.form));
+  }
+  if (stage.type === 'NetworkComposer') {
+    return askedFieldsOf(readAskedForm(stage.nodeForm));
+  }
+  return undefined;
+}
+
+/**
+ * The node variables a creating stage fills on every node it creates. A field
+ * of its form inside a logic block is answered only when the block shows it,
+ * so it is not among them (`answerForm`).
+ */
+function nodeVariablesWrittenOnCreation(
   stage: Stage,
   prompt?: CreationPrompt,
 ): Set<string> {
   switch (stage.type) {
     case 'NameGenerator':
       return setOf([
-        ...(stage.form?.fields ?? []).map((field) => field.variable),
+        ...(creationFormFields(stage)?.always ?? []),
         ...promptFixedVariables(stage, prompt),
       ]);
     case 'NameGeneratorQuickAdd':
@@ -124,7 +148,7 @@ export function nodeVariablesWrittenOnCreation(
         stage.quickAdd,
         stage.layoutVariable,
         stage.convexHullVariable,
-        ...(stage.nodeForm?.fields ?? []).map((field) => field.variable),
+        ...(creationFormFields(stage)?.always ?? []),
       ]);
     case 'AlterEdgeForm':
     case 'AlterForm':
@@ -165,7 +189,29 @@ export function declaresNodeCollection(
   prompt?: CreationPrompt,
 ): boolean {
   if (stage.type === 'NameGeneratorRoster') return false;
-  return nodeVariablesWrittenOnCreation(stage, prompt).size > 0;
+  return (
+    nodeVariablesWrittenOnCreation(stage, prompt).size > 0 ||
+    (creationFormFields(stage)?.whenShown.size ?? 0) > 0
+  );
+}
+
+/**
+ * The node variables that a creating stage draws on every node it creates,
+ * as both the draw and the feasibility count read them: what it writes
+ * (`nodeVariablesWrittenOnCreation`) and the variables that rules tie to
+ * those. A field that its form asks only when logic shows it is drawn when
+ * it is shown, so no rule pulls it in here.
+ */
+export function nodeVariablesDrawnOnCreation(
+  variables: Record<string, VariableLike> | undefined,
+  stage: Stage,
+  prompt?: CreationPrompt,
+): Set<string> {
+  return withRuleTiedVariables(
+    variables,
+    nodeVariablesWrittenOnCreation(stage, prompt),
+    creationFormFields(stage)?.whenShown,
+  );
 }
 
 /** Variables a stage writes onto nodes that existed before it ran. */
@@ -185,7 +231,9 @@ function nodeVariablesWrittenOnExisting(stage: Stage): Set<string> {
     case 'Geospatial':
       return setOf(stage.prompts.map((prompt) => prompt.variable));
     case 'AlterForm':
-      return setOf((stage.form?.fields ?? []).map((field) => field.variable));
+      // A field inside a logic block is answered only where the block shows
+      // it, so it is not written onto every node (`answerForm`).
+      return new Set(askedFieldsOf(readAskedForm(stage.form)).always);
     case 'AlterEdgeForm':
     case 'Anonymisation':
     case 'DyadCensus':

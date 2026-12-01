@@ -19,8 +19,7 @@ import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
   lastExistingWriterByType,
-  nodeVariablesWrittenOnCreation,
-  withRuleTiedVariables,
+  nodeVariablesDrawnOnCreation,
   type NodeVariablesFor,
 } from './stageWrites.ts';
 import type { EntityConstraints } from './types.ts';
@@ -686,10 +685,7 @@ export function worstCaseEntityCounts(
             ? [
                 {
                   count: maxNodes,
-                  variables: withRuleTiedVariables(
-                    variables,
-                    nodeVariablesWrittenOnCreation(stage),
-                  ),
+                  variables: nodeVariablesDrawnOnCreation(variables, stage),
                 },
               ]
             : stage.type === 'NameGeneratorRoster'
@@ -698,10 +694,7 @@ export function worstCaseEntityCounts(
                   .map((prompt, promptIndex) => ({
                     count: fabricatedPromptNodeCeiling(promptIndex, bounds),
                     variables: declaresNodeCollection(stage, prompt)
-                      ? withRuleTiedVariables(
-                          variables,
-                          nodeVariablesWrittenOnCreation(stage, prompt),
-                        )
+                      ? nodeVariablesDrawnOnCreation(variables, stage, prompt)
                       : ('all' as const),
                   }))
                   .filter(({ count }) => count > 0);
