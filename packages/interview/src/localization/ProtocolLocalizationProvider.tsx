@@ -472,8 +472,8 @@ export function useTextFormatting(): Readonly<{
           format: contentFormatFor(locale),
           resolveLabel: (label: LocalizedString) =>
             getMarkdownLabelText(anyTranslation(label, locale).text),
-          versionOf: (wording: LocalizedString, textLocale: LocaleTag) => {
-            const shown = anyTranslation(wording, textLocale);
+          translationOf: (text: LocalizedString, textLocale: LocaleTag) => {
+            const shown = anyTranslation(text, textLocale);
             return { message: shown.text, locale: shown.locale };
           },
           defaultNodeLabel: () => english,
@@ -494,8 +494,8 @@ export function useTextFormatting(): Readonly<{
         // A translatable string that text shows as a value, in the language
         // of the text that shows it when it has one there, else as any
         // protocol text falls back.
-        versionOf: (wording: LocalizedString, textLocale: LocaleTag) => {
-          const shown = resolveText(wording, localization, [
+        translationOf: (text: LocalizedString, textLocale: LocaleTag) => {
+          const shown = resolveText(text, localization, [
             textLocale,
             ...resolutionOrder,
           ]);

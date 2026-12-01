@@ -92,7 +92,7 @@ export const isAttributeDynamicValueRole = (
   role !== 'edgeFrom' && role !== 'edgeTo';
 
 /**
- * The case keys of a yes/no value: a yes/no attribute, or a condition. Text
+ * The case keys of a Boolean value: a Boolean attribute, or a condition. Text
  * reads `other` for whichever it gives no version.
  */
 export const TRUE_CASE = 'true';

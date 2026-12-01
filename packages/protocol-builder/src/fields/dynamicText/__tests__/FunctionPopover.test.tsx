@@ -165,13 +165,15 @@ function InStageForm({
 }
 
 describe('the settings step of the Insert attribute menu', () => {
-  const renderStep = () => {
+  const renderStep = (
+    kind: 'findAttribute' | 'firstLetters' = 'findAttribute',
+  ) => {
     const onStageSubmit = vi.fn();
     const onInsert = vi.fn();
     render(
       <InStageForm onStageSubmit={onStageSubmit}>
         <FunctionInsertStep
-          kind="findAttribute"
+          kind={kind}
           role={NODE}
           source={source}
           onInsert={onInsert}
@@ -205,5 +207,38 @@ describe('the settings step of the Insert attribute menu', () => {
     );
     expect(onInsert).toHaveBeenCalledTimes(1);
     expect(onStageSubmit).not.toHaveBeenCalled();
+  });
+
+  it('says when the text to look for is longer than the protocol allows, and inserts nothing', async () => {
+    const { onInsert, user } = renderStep();
+    const search = screen.getByRole('textbox', { name: /Text to look for/ });
+    await user.click(search);
+    await user.paste('n'.repeat(101));
+    await user.click(screen.getByRole('button', { name: 'Insert' }));
+    expect(
+      await screen.findByText('The text can be at most 100 characters long.'),
+    ).toBeInTheDocument();
+    expect(onInsert).not.toHaveBeenCalled();
+
+    await user.click(search);
+    await user.keyboard('{End}{Backspace}');
+    await user.click(screen.getByRole('button', { name: 'Insert' }));
+    expect(onInsert).toHaveBeenCalledWith({
+      function: 'findAttribute',
+      about: 'node',
+      search: 'n'.repeat(100),
+    });
+  });
+
+  it('gives the range of letters that First letters may keep', async () => {
+    const { onInsert, user } = renderStep('firstLetters');
+    const count = screen.getByRole('spinbutton', { name: /How many letters/ });
+    await user.clear(count);
+    await user.type(count, '101');
+    await user.click(screen.getByRole('button', { name: 'Insert' }));
+    expect(
+      await screen.findByText('Enter a whole number from 1 to 100.'),
+    ).toBeInTheDocument();
+    expect(onInsert).not.toHaveBeenCalled();
   });
 });

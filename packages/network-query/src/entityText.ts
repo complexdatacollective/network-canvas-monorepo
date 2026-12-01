@@ -57,8 +57,8 @@ export type DynamicValueFormatters = Readonly<{
    * when it has one there, else the translation that any protocol text falls
    * back to, with the language it is in.
    */
-  versionOf: (
-    wording: LocalizedString,
+  translationOf: (
+    text: LocalizedString,
     textLocale: LocaleTag,
   ) => Readonly<{ message: string; locale: LocaleTag }>;
   /**
@@ -512,7 +512,7 @@ const definitionNamed = (
 
 /**
  * The message that a dynamic attribute shows in text written in `locale`,
- * and the language it is in: its text's translation (`versionOf`), or the
+ * and the language it is in: its text's translation (`translationOf`), or the
  * default Label's message (`defaultNodeLabel`). Undefined where there is
  * none to show.
  */
@@ -523,7 +523,7 @@ const messageOf = (
 ): Readonly<{ message: string; locale: LocaleTag }> | undefined => {
   const { content } = definition;
   return content.kind === 'text'
-    ? formatters.versionOf(content.text, locale)
+    ? formatters.translationOf(content.text, locale)
     : formatters.defaultNodeLabel(locale);
 };
 

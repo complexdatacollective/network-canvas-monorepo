@@ -486,8 +486,18 @@ test.describe('the translation table, for the codebook', () => {
     const label = row(rows, 'Messages › Default node label');
     await expect(label).toHaveCount(1);
     // Network Canvas's own wording, which shows "Node" and the node's
-    // number when a node has no name and no label.
-    await expect(label.getByRole('cell').first()).toContainText('Node');
+    // number when a node has no name and no label. The version is checked on
+    // its own, because the "Node number" pill in it, and the pills and
+    // headings of the other versions, contain the word "Node" too.
+    const otherwise = label
+      .getByRole('cell')
+      .first()
+      .getByText('If Find attribute (label) has no answer', { exact: true })
+      .locator('xpath=following-sibling::*[1]');
+    await expect(otherwise).toHaveText('Node Node number');
+    await expect(
+      otherwise.getByText('Node number', { exact: true }),
+    ).toHaveCount(1);
   });
 
   test("has a row for a node type's own Label, under the node type", async ({

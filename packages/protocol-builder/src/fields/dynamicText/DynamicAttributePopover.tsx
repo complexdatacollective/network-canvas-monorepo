@@ -1,10 +1,8 @@
-import { X } from 'lucide-react';
 import { useCallback, useId, useMemo, useState } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import { Button } from '@codaco/fresco-ui/Button';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -28,7 +26,11 @@ import {
   withDynamicAttribute,
   withTextDefinitions,
 } from './DynamicAttributeDialog.tsx';
-import type { TextDefinitions } from './editorEnvironment.ts';
+import {
+  type TextDefinitions,
+  useDynamicTextEnvironment,
+} from './editorEnvironment.ts';
+import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
 const messages = defineMessages({
   of: {
@@ -63,12 +65,6 @@ const codebookDefinitionPopoverMessages = defineMessages({
     description:
       'Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in text outside a stage editor.',
   },
-  remove: {
-    id: 'protocolBuilder.codebookDefinitionPopover.remove',
-    defaultMessage: 'Remove from this wording',
-    description:
-      'Button in the settings of a node’s label or a dynamic attribute, opened from its pill in text, that takes the pill out of the text. The label or dynamic attribute itself stays in the codebook.',
-  },
 });
 
 /** When the changes made in a popover reach the codebook. */
@@ -83,24 +79,6 @@ export function SavedNote() {
           : codebookDefinitionPopoverMessages.savedOnClose,
       )}
     </Paragraph>
-  );
-}
-
-/** “Remove from this wording”, beneath the settings of a definition. */
-export function RemoveFromWordingButton({
-  onRemove,
-}: Readonly<{ onRemove: () => void }>) {
-  const intl = useAppIntl();
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="text"
-      icon={<X aria-hidden />}
-      onClick={onRemove}
-    >
-      {intl.formatMessage(codebookDefinitionPopoverMessages.remove)}
-    </Button>
   );
 }
 
@@ -196,8 +174,13 @@ function DynamicAttributeSettings({
   const valueLabelId = useId();
   const valueHintId = useId();
   const { saveDynamicAttribute } = useCodebookDynamicAttributes();
+  // Text that cannot be edited opens the settings to read only.
+  const { editable } = useDynamicTextEnvironment();
   // The entity type as it opened, so that the changes made here are all
-  // written together when the popover closes.
+  // written together when the popover closes. Only the researcher's own
+  // changes are written: `stored` is read again on every render, and a
+  // change made elsewhere meanwhile is not one of them.
+  const [opened] = useState(stored);
   const [entityDefinition, setEntityDefinition] = useState(stored);
   const [nameError, setNameError] = useState<string>();
   const [valueError, setValueError] = useState<string>();
@@ -221,7 +204,7 @@ function DynamicAttributeSettings({
   // Keeps the changes, if there are any, and answers whether the popover
   // may close.
   const commit = async (): Promise<boolean> => {
-    if (entityDefinition === stored) return true;
+    if (!editable || entityDefinition === opened) return true;
     const issue = dynamicAttributeNameIssue(
       subject,
       entityDefinition,
@@ -234,10 +217,10 @@ function DynamicAttributeSettings({
     });
     const valueIssue = dynamicAttributeValueIssue(subject, written, id);
     setNameError(issue);
-    setValueError(valueIssue.blank);
+    setValueError(valueIssue.value);
     if (
       issue !== undefined ||
-      valueIssue.blank !== undefined ||
+      valueIssue.value !== undefined ||
       valueIssue.showsItself
     ) {
       return false;
@@ -319,10 +302,10 @@ function DynamicAttributeSettings({
                 ? undefined
                 : (formatMessageError(valueError, intl) ?? valueError)
             }
-            disabled={false}
+            disabled={!editable}
             valueLabelId={valueLabelId}
             valueHintId={valueHintId}
-            after={<SavedNote />}
+            {...(editable && { after: <SavedNote /> })}
           />
           {refusal !== undefined && (
             <Alert variant="destructive" appearance="soft" density="compact">

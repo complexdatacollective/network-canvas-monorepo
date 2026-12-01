@@ -584,7 +584,8 @@ describe('the side panels a name generator shows', () => {
           .getAllByRole('row')
           .find(
             (row) =>
-              within(row).queryAllByRole('cell')[0]?.textContent === heading,
+              within(row).queryAllByRole('cell')[0]?.firstElementChild
+                ?.textContent === heading,
           );
         expect(found).toBeDefined();
       });

@@ -25,8 +25,16 @@ const COMPOSER_NAME = fixtureVariableId(PERSON_TYPE, 'composerName');
 
 /** A data file with a `name` column and then an `age` column. */
 const COLUMNS: readonly DataFileColumn[] = [
-  { heading: 'name', inferredType: { type: 'text' } },
-  { heading: 'age', inferredType: { type: 'number' } },
+  {
+    heading: 'name',
+    inferredType: { type: 'text' },
+    sampleValues: ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'],
+  },
+  {
+    heading: 'age',
+    inferredType: { type: 'number' },
+    sampleValues: ['36', '85', '41'],
+  },
 ];
 
 /** Where the story's form keeps the mapping. */
@@ -91,7 +99,9 @@ const rowOf = async (canvasElement: HTMLElement, heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(() => {
     found = rowsOf(canvasElement).find(
-      (row) => within(row).getAllByRole('cell')[0]?.textContent === heading,
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
+        heading,
     );
     if (found === undefined) throw new Error(`There is no ${heading} row.`);
   });
@@ -119,7 +129,8 @@ export const OneColumnMapped: Story = {
     );
     await expect(
       rowsOf(canvasElement).map(
-        (row) => within(row).getAllByRole('cell')[0]?.textContent,
+        (row) =>
+          within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
       ),
     ).toEqual(['name', 'age']);
   },
@@ -152,7 +163,8 @@ export const AColumnTheFileNoLongerHas: Story = {
     await waitFor(() =>
       expect(
         rowsOf(canvasElement).map(
-          (row) => within(row).getAllByRole('cell')[0]?.textContent,
+          (row) =>
+            within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
         ),
       ).toEqual(['name', 'age']),
     );

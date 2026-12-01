@@ -31,6 +31,7 @@ import {
   isEdgeCountRule,
 } from './conditions.ts';
 import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts';
+import type { DynamicValueRole } from './dynamic-value-names.ts';
 import { findDynamicValueProblems } from './dynamic-value-validation.ts';
 import {
   FilterOperandKinds,
@@ -39,11 +40,15 @@ import {
 } from './filters/index.ts';
 import { findFormDocumentProblems } from './form-document-validation.ts';
 import {
-  describeFunction,
+  encryptedAttributeReadBy,
   findFunctionProblems,
   functionReadsDynamicAttribute,
 } from './function-validation.ts';
-import { FUNCTION_RESULT_TYPES, type Functions } from './functions.ts';
+import {
+  describeFunction,
+  FUNCTION_RESULT_TYPES,
+  type Functions,
+} from './functions.ts';
 
 // Re-export all the split schemas
 export * from './assets/index.ts';
@@ -213,12 +218,19 @@ const validateFilterRules = (
  * `FunctionRuleSchema`), at `rulePath`: the function is one of the owner's
  * (`functions`), the operator compares a result of its type, the value is
  * one that the operator compares with, and the function reads no dynamic
- * attribute or Label, which a rule cannot read.
+ * attribute or Label, which a rule cannot read. A function whose result may
+ * come from an encrypted attribute (`variablesFor` gives the variables that
+ * each role's entity may have) can only be checked for whether it gives a
+ * result, as a rule on the attribute itself can only check whether it is
+ * answered (see `validateFilterRules`).
  */
 const validateFunctionRule = (
   rule: FunctionRule,
   rulePath: (string | number)[],
   functions: Functions,
+  variablesFor: (
+    role: DynamicValueRole,
+  ) => readonly Readonly<Record<string, Variable>>[],
   addIssue: IssueReporter,
 ) => {
   const optionsPath = [...rulePath, 'options'];
@@ -249,6 +261,21 @@ const validateFunctionRule = (
     });
     return;
   }
+  const encrypted = encryptedAttributeReadBy(
+    functionId,
+    functions,
+    variablesFor,
+  );
+  if (
+    encrypted !== undefined &&
+    !TypeLevelOperators.safeParse(operator).success
+  ) {
+    addIssue({
+      message: `Attribute "${encrypted.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result (${TypeLevelOperators.options.join(' or ')}): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+      path: [...optionsPath, 'operator'],
+    });
+    return;
+  }
   if (value === undefined) return;
   const kind = FilterOperandKinds[operator];
   const expected =
@@ -272,7 +299,8 @@ const validateFunctionRule = (
  *   participant: only a Family Pedigree's person form shows one.
  * - `codebook`, a codebook entity type, whose rules are asked of the entity
  *   itself (`subject`, absent for the participant, whose conditions have
- *   only participant rules). A node type's may ask whether the node is the
+ *   only rules about the participant's own attributes; a participant rule is
+ *   refused there). A node type's may ask whether the node is the
  *   participant.
  */
 type ConditionsOwner =
@@ -285,6 +313,37 @@ type ConditionsOwner =
       kind: 'codebook';
       subject: { entity: 'node' | 'edge'; type: string } | undefined;
     }>;
+
+/**
+ * The variables of each entity type that the entity of `role` may be of, in
+ * the conditions of `owner`. A codebook entity type's conditions read only
+ * the entity itself. A stage's read the participant, and its subject by the
+ * roles of one node or one edge; the two ends of an edge can be nodes of any
+ * type.
+ */
+const conditionVariablesFor =
+  (codebook: Codebook, owner: ConditionsOwner) =>
+  (role: DynamicValueRole): readonly Readonly<Record<string, Variable>>[] => {
+    const { subject } = owner;
+    const subjectVariables =
+      subject === undefined
+        ? undefined
+        : codebook[subject.entity]?.[subject.type]?.variables;
+    if (owner.kind === 'codebook') {
+      if (subject === undefined) {
+        return role === 'ego' ? [codebook.ego?.variables ?? {}] : [];
+      }
+      return role === subject.entity ? [subjectVariables ?? {}] : [];
+    }
+    if (role === 'ego') return [codebook.ego?.variables ?? {}];
+    if (role === 'edgeFrom' || role === 'edgeTo') {
+      return Object.values(codebook.node ?? {}).map(
+        (definition) => definition.variables ?? {},
+      );
+    }
+    const entity = role === 'edge' ? 'edge' : 'node';
+    return subject?.entity === entity ? [subjectVariables ?? {}] : [];
+  };
 
 /**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
@@ -307,6 +366,7 @@ const validateConditions = (
   functions: Functions = {},
 ) => {
   const { subject } = owner;
+  const variablesFor = conditionVariablesFor(codebook, owner);
   for (const [conditionId, condition] of Object.entries(conditions ?? {})) {
     const conditionPath = [...basePath, conditionId];
     const rulesPath = [...conditionPath, 'rules'];
@@ -340,7 +400,7 @@ const validateConditions = (
     condition.rules.forEach((rule, ruleIndex) => {
       const rulePath = [...rulesPath, ruleIndex];
       if (rule.type === 'function') {
-        validateFunctionRule(rule, rulePath, functions, addIssue);
+        validateFunctionRule(rule, rulePath, functions, variablesFor, addIssue);
         return;
       }
       if (rule.type === 'participant') {
@@ -353,7 +413,7 @@ const validateConditions = (
         if (!mayBeParticipant) {
           addIssue({
             message:
-              'Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.',
+              'A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.',
             path: [...rulePath, 'type'],
           });
         }

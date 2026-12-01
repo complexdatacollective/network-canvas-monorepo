@@ -50,12 +50,6 @@ export type NodeLabelOptions = Readonly<{
    * by its place in the roster list, or a node a form is adding.
    */
   nodeNumber?: number;
-  /**
-   * Whether the node is the participant, where an interface says so (the
-   * Family Pedigree). Elsewhere the rule "is the participant" is false of
-   * every node.
-   */
-  participant?: boolean;
 }>;
 
 /** A node's Label as it is shown, with what showing it still needs. */
@@ -89,7 +83,7 @@ const NO_CODEBOOK: Codebook = {};
 export function readNodeLabel(
   node: NcNode,
   context: NodeLabelContext,
-  { nodeNumber, participant }: NodeLabelOptions = {},
+  { nodeNumber }: NodeLabelOptions = {},
 ): NodeLabelOutcome {
   const codebook = context.codebook ?? NO_CODEBOOK;
   const definition =
@@ -128,7 +122,6 @@ export function readNodeLabel(
       readAttribute,
       now: context.now,
       ...(nodeNumber !== undefined && { nodeNumber }),
-      ...(participant !== undefined && { participant }),
     });
 
   const reading = evaluate(context.formatters);

@@ -277,26 +277,25 @@ export const functionsOf = (value: unknown): Functions =>
     : {};
 
 /**
- * A new use of a function: its id, and the change that adds it to the
- * owner's definitions. Each one that is put in is its own use, even with the
- * same settings as another, so that changing the settings of one pill never
- * changes another pill, or a rule that compares it.
+ * A new use of a function: its id (a new one unless `id` is given), and the
+ * change that adds it to the owner's definitions. Each one that is put in is
+ * its own use, even with the same settings as another, so that changing the
+ * settings of one pill never changes another pill, or a rule that compares
+ * it.
  */
 export const functionUseAddition = (
   use: FunctionUse,
+  id: string = createFunctionId(),
 ): Readonly<{
   id: string;
   add: (current: TextDefinitions) => TextDefinitions;
-}> => {
-  const id = createFunctionId();
-  return {
-    id,
-    add: (current) => ({
-      ...current,
-      functions: { ...current.functions, [id]: use },
-    }),
-  };
-};
+}> => ({
+  id,
+  add: (current) => ({
+    ...current,
+    functions: { ...current.functions, [id]: use },
+  }),
+});
 
 const graphemes = (text: string, locale: string): string[] =>
   Array.from(

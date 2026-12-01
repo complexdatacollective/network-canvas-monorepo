@@ -6,7 +6,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import { BlockDeleteButton } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
@@ -50,12 +49,13 @@ import {
   initialsOf,
   TODAY,
 } from './functionCatalog.ts';
+import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
 const messages = defineMessages({
   findAttributeDescription: {
     id: 'protocolBuilder.functions.findAttributeDescription',
     defaultMessage:
-      'Shows the answer to the first of the node’s text attributes whose name contains this text. An attribute whose name is exactly this text comes first, then the others in codebook order.',
+      'Shows the answer to the first of the node’s text attributes whose name contains this text and that has an answer. An attribute whose name is exactly this text is tried first, then the others in codebook order.',
     description:
       'Explains the function Find attribute in its settings. The codebook is where the protocol defines its node types and their attributes; codebook order is the order in which the attributes are listed there.',
   },
@@ -119,6 +119,13 @@ const messages = defineMessages({
     description:
       'Shown under the box for the text that the function Find attribute looks for, when the text starts or ends with a space.',
   },
+  searchTooLong: {
+    id: 'protocolBuilder.functions.searchTooLong',
+    defaultMessage:
+      'The text can be at most {maxLength, plural, one {# character} other {# characters}} long.',
+    description:
+      'Shown under the box for the text that the function Find attribute looks for, when the text is longer than the protocol allows. maxLength is the largest number of characters allowed, such as 100.',
+  },
   matchesNow: {
     id: 'protocolBuilder.functions.matchesNow',
     defaultMessage: 'Attributes of {nodeType} nodes that it finds now',
@@ -171,9 +178,9 @@ const messages = defineMessages({
   },
   countInvalid: {
     id: 'protocolBuilder.functions.countInvalid',
-    defaultMessage: 'Enter a whole number from 1 to 100.',
+    defaultMessage: 'Enter a whole number from {min} to {max}.',
     description:
-      'Shown under the box for how many letters the function First letters keeps, when what is entered is not a whole number from 1 to 100.',
+      'Shown under the box for how many letters the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100.',
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.functions.nodeTypeLabel',
@@ -204,12 +211,6 @@ const messages = defineMessages({
     defaultMessage: 'For example, <b>{example}</b> becomes <b>{result}</b>.',
     description:
       'An example of what the function First letters or Initials does to an answer, under its settings. example is a name, such as “Alice Smith”; result is what the function makes of it, such as “AS”. The b tags make both bold.',
-  },
-  remove: {
-    id: 'protocolBuilder.functions.remove',
-    defaultMessage: 'Remove from this wording',
-    description:
-      'Button in the settings of a function that has been inserted into text, which takes the function out of the text. The function’s settings go with it.',
   },
   insert: {
     id: 'protocolBuilder.functions.insert',
@@ -307,6 +308,31 @@ export const functionUseOfDraft = (
   return parsed.success ? parsed.data : undefined;
 };
 
+/**
+ * The limits that the protocol puts on the settings of functions, read from
+ * the schema that refuses a setting beyond them (`FunctionUseSchema`), so
+ * that they are written once.
+ */
+const SETTING_LIMITS = (() => {
+  let searchMaxLength: number | null = null;
+  let countMin: number | null = null;
+  let countMax: number | null = null;
+  for (const option of FunctionUseSchema.options) {
+    const { shape } = option;
+    if ('search' in shape) searchMaxLength = shape.search.maxLength;
+    if ('count' in shape) {
+      countMin = shape.count.minValue;
+      countMax = shape.count.maxValue;
+    }
+  }
+  if (searchMaxLength === null || countMin === null || countMax === null) {
+    throw new Error(
+      'The schema of the functions no longer gives the limits of their settings.',
+    );
+  }
+  return { searchMaxLength, countMin, countMax };
+})();
+
 /** Why a setting of a draft is refused, by setting. */
 const draftProblems = (
   kind: FunctionKind,
@@ -319,6 +345,9 @@ const draftProblems = (
     const search = draft.search ?? '';
     if (search.trim() === '') problems.search = 'searchRequired';
     else if (search !== search.trim()) problems.search = 'searchHasSpaces';
+    else if (search.length > SETTING_LIMITS.searchMaxLength) {
+      problems.search = 'searchTooLong';
+    }
   }
   if (parameters.includes('value') && (draft.value ?? '') === '') {
     problems.value = 'valueRequired';
@@ -328,8 +357,8 @@ const draftProblems = (
     if (
       typeof count !== 'number' ||
       !Number.isInteger(count) ||
-      count < 1 ||
-      count > 100
+      count < SETTING_LIMITS.countMin ||
+      count > SETTING_LIMITS.countMax
     ) {
       problems.count = 'countInvalid';
     }
@@ -528,7 +557,15 @@ export function FunctionSettings({
   const problems = kind === TODAY ? {} : draftProblems(kind, draft);
   const errorsOf = (setting: keyof FunctionDraft) => {
     const problem = problems[setting];
-    return problem === undefined ? [] : [intl.formatMessage(messages[problem])];
+    return problem === undefined
+      ? []
+      : [
+          intl.formatMessage(messages[problem], {
+            maxLength: SETTING_LIMITS.searchMaxLength,
+            min: SETTING_LIMITS.countMin,
+            max: SETTING_LIMITS.countMax,
+          }),
+        ];
   };
   const description = (() => {
     switch (kind) {
@@ -863,7 +900,6 @@ function FunctionPopoverSettings({
   functions: Readonly<Record<string, FunctionUse>>;
   onRemove?: () => void;
 }>) {
-  const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
   const [draft, setDraft] = useState<FunctionDraft>(() =>
     stored === undefined ? {} : draftOfUse(stored),
@@ -915,9 +951,7 @@ function FunctionPopoverSettings({
       />
       {onRemove !== undefined && environment.editable && (
         <div className="border-outline flex justify-end border-t pt-3">
-          <BlockDeleteButton onClick={onRemove}>
-            {intl.formatMessage(messages.remove)}
-          </BlockDeleteButton>
+          <RemoveFromWordingButton onRemove={onRemove} />
         </div>
       )}
     </div>

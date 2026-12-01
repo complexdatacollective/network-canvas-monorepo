@@ -4,7 +4,10 @@ import {
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
-import { attributeGroupMessages } from '../fields/attributeGroups.ts';
+import {
+  attributeGroupMessages,
+  entityGroupMessages,
+} from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
 import type { VariablePillProps } from '../fields/VariablePill.tsx';
@@ -83,7 +86,7 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
     },
     {
       id: 'interview',
-      label: intl.formatMessage(attributeGroupMessages.interview),
+      label: intl.formatMessage(entityGroupMessages.interview),
       options: [{ value: 'now', label: 'Today’s date', type: 'datetime' }],
     },
   ];

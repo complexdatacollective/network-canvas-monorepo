@@ -59,20 +59,20 @@ async function fetchExportInputs(
 }
 
 /**
- * The protocol the exporter reads. GraphML labels each node with its type's
- * Label, in the protocol's default language, as the protocol words it, so a
- * schema 9 protocol hands over its languages and its own wording of Network
- * Canvas's text. A schema 8 protocol has neither and is read in English. Both
- * hand over Network Canvas's wording, which words the default Label; as
- * catalogues rather than a function, because the input is posted to the
- * export worker.
+ * The protocol the exporter reads. GraphML labels each node of a schema 9
+ * protocol with its type's Label, in the protocol's default language, as the
+ * protocol words it, so a schema 9 protocol hands over its languages, its own
+ * wording of Network Canvas's text and Network Canvas's wording, which words
+ * the default Label; the wording as catalogues rather than a function, because
+ * the input is posted to the export worker. A schema 8 protocol has no Labels:
+ * the exporter labels its nodes as they were labelled before schema 9, from
+ * the codebook alone.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
   const exported: ProtocolExportInput = {
     hash: protocol.hash,
     name: protocol.name,
     codebook: exportedCodebook(protocol),
-    suppliedWording: SUPPLIED_WORDING,
   };
   if (isSchema8Protocol(protocol)) return exported;
   const { localization, interfaceText } = protocol.protocol;
@@ -80,6 +80,7 @@ function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
     ...exported,
     localization,
     ...(interfaceText !== undefined && { interfaceText }),
+    suppliedWording: SUPPLIED_WORDING,
   };
 }
 

@@ -25,7 +25,11 @@ const mappingHeadings = (): string[] => {
   return within(section)
     .queryAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '');
+    .map(
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ??
+        '',
+    );
 };
 
 /**

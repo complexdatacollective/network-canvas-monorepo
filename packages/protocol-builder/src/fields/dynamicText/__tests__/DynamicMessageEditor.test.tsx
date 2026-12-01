@@ -840,9 +840,14 @@ describe('a pill that opens settings of its own', () => {
     });
     await clickPill(user, pill);
     const popover = await screen.findByRole('dialog', { name: 'Today’s date' });
-    await user.click(
-      within(popover).getByRole('button', { name: 'Remove from this wording' }),
-    );
+    const remove = within(popover).getByRole('button', {
+      name: 'Remove from this wording',
+    });
+    // It takes the pill out and deletes nothing, so it is drawn as the
+    // other popovers draw it: an X, not a destructive delete button.
+    expect(remove).not.toHaveAttribute('data-block-button', 'delete');
+    expect(remove.querySelector('svg.lucide-x')).not.toBeNull();
+    await user.click(remove);
     await waitFor(() =>
       expect(held.current.message).toBe(
         `Hi  {${CONDITION}, select, true {On {now}} other {Off {now}}}`,

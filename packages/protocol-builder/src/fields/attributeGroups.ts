@@ -7,8 +7,9 @@ import { defineMessages } from '@codaco/app-i18n/messages';
  *
  * Attribute lists use them in the order in which they are declared here: the
  * attributes of the node or edge that the text refers to, then the
- * participant's, then the values that the interview itself supplies. Rule
- * pickers inside a form put the answers on the form first.
+ * participant's. Rule pickers inside a form put the answers on the form
+ * first. The Attribute menu of wording that Network Canvas supplies has
+ * groups of its own: its placeholders, then its choices and numbers.
  *
  * The Insert attribute menu of researcher text groups what it lists by the
  * entity in context instead (`entityGroupMessages`): each entity's
@@ -49,13 +50,19 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading in the list of what can be inserted into text, above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
-  interview: {
-    id: 'protocolBuilder.attributeGroups.interview',
-    defaultMessage: 'Interview attributes',
+  placeholders: {
+    id: 'protocolBuilder.attributeGroups.placeholders',
+    defaultMessage: 'Placeholders',
     description:
-      'Heading of a group in an attribute list, above values that the interview itself supplies, such as today’s date.',
+      'Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the placeholders that the interview fills in, such as a person’s name.',
+  },
+  choicesAndNumbers: {
+    id: 'protocolBuilder.attributeGroups.choicesAndNumbers',
+    defaultMessage: 'Choices and numbers',
+    description:
+      'Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the choices and numbers that the wording can change with, such as whether it is about the participant, or a number of people. Inserting one adds a version of the wording for each case of the choice, or for each plural form of the number.',
   },
 });
 

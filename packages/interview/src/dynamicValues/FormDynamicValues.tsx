@@ -240,11 +240,38 @@ export function FormDynamicValues({
   ]);
 
   const role = formSubject == null ? undefined : ROLES[formSubject.entity];
+  // The nodes that an edge connects are on screen with it, as its First
+  // node and Second node.
+  const fromId = fromNode?.[entityPrimaryKeyProperty];
+  const toId = toNode?.[entityPrimaryKeyProperty];
   const ids = useMemo(
-    () =>
+    () => ({
       // A node or edge the form is adding is not in the network yet.
-      entityId === undefined || role === undefined ? {} : { [role]: entityId },
-    [entityId, role],
+      ...(entityId !== undefined && role !== undefined && { [role]: entityId }),
+      ...(fromId !== undefined && { edgeFrom: fromId }),
+      ...(toId !== undefined && { edgeTo: toId }),
+    }),
+    [entityId, role, fromId, toId],
+  );
+  const fromAttributes = fromNode?.[entityAttributesProperty];
+  const toAttributes = toNode?.[entityAttributesProperty];
+  const endAttributes = useMemo(
+    () => ({
+      ...(fromAttributes !== undefined && { edgeFrom: fromAttributes }),
+      ...(toAttributes !== undefined && { edgeTo: toAttributes }),
+    }),
+    [fromAttributes, toAttributes],
+  );
+  // The ends of an edge are nodes of any type, whose attributes and dynamic
+  // attributes their types describe.
+  const fromType = fromNode?.type;
+  const toType = toNode?.type;
+  const endTypes = useMemo(
+    () => ({
+      ...(fromType !== undefined && { edgeFrom: fromType }),
+      ...(toType !== undefined && { edgeTo: toType }),
+    }),
+    [fromType, toType],
   );
   const participants = useMemo(
     () =>
@@ -280,13 +307,23 @@ export function FormDynamicValues({
     return formShownFields(
       document,
       withDynamicValueEntities(parentSources, {
-        attributes: { [role]: liveAttributes },
+        attributes: { ...endAttributes, [role]: liveAttributes },
         ids,
+        types: endTypes,
         participants,
       }),
       role,
     );
-  }, [document, parentSources, liveAttributes, role, ids, participants]);
+  }, [
+    document,
+    parentSources,
+    liveAttributes,
+    endAttributes,
+    role,
+    ids,
+    endTypes,
+    participants,
+  ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
   // A question that logic hides has no answer, whatever is stored or was
   // typed before it was hidden: the form decides it, as it does an answer.
@@ -341,27 +378,24 @@ export function FormDynamicValues({
   const nodeLabel = labelNode === undefined ? ruleLabel : ownLabel;
 
   // Each entity's type, so that its text shows its type's dynamic
-  // attributes: the ends of an edge are nodes of any type.
-  const fromType = fromNode?.type;
-  const toType = toNode?.type;
+  // attributes.
   const types = useMemo(
     () => ({
       ...(shownAttributes !== undefined &&
         role !== undefined &&
         formSubject != null &&
         formSubject.entity !== 'ego' && { [role]: formSubject.type }),
-      ...(fromType !== undefined && { edgeFrom: fromType }),
-      ...(toType !== undefined && { edgeTo: toType }),
+      ...endTypes,
     }),
-    [shownAttributes, role, formSubject, fromType, toType],
+    [shownAttributes, role, formSubject, endTypes],
   );
 
   const entities = useMemo(
     () => ({
       attributes:
         shownAttributes === undefined || role === undefined
-          ? {}
-          : { [role]: shownAttributes },
+          ? endAttributes
+          : { ...endAttributes, [role]: shownAttributes },
       ids,
       types,
       nodeNumbers:
@@ -377,6 +411,7 @@ export function FormDynamicValues({
     }),
     [
       shownAttributes,
+      endAttributes,
       role,
       ids,
       types,

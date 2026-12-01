@@ -296,6 +296,7 @@ export {
   DYNAMIC_VALUE_VARIABLE_TYPES,
   type AttributeDynamicValueRole,
   codebookDefinitionValueContext,
+  conditionsContextOf,
   type DynamicValueForm,
   type DynamicValueName,
   type DynamicValueReference,
@@ -362,7 +363,10 @@ export {
   type FunctionUse,
   FunctionUseSchema,
 } from './schemas/9/functions.ts';
-export { functionReadsDynamicAttribute } from './schemas/9/function-validation.ts';
+export {
+  encryptedAttributeReadBy,
+  functionReadsDynamicAttribute,
+} from './schemas/9/function-validation.ts';
 // The default Label: Network Canvas's wording for a node's Label, which
 // every node type starts with; and the one lookup of a node type's Label.
 export {
@@ -410,7 +414,6 @@ export {
   ParticipantRuleSchema,
 } from './schemas/9/conditions.ts';
 export {
-  conditionsContextOf,
   dynamicValueContextFor,
   type DynamicValueProblem,
   findDynamicValueProblems,

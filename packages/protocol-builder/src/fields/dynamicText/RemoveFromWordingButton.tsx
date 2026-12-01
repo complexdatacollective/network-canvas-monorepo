@@ -1,0 +1,36 @@
+import { X } from 'lucide-react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
+
+const messages = defineMessages({
+  remove: {
+    id: 'protocolBuilder.codebookDefinitionPopover.remove',
+    defaultMessage: 'Remove from this wording',
+    description:
+      'Button in the settings that a pill in text opens (a node’s label, a dynamic attribute or a function), which takes the pill out of the text. The label or dynamic attribute itself stays in the codebook.',
+  },
+});
+
+/**
+ * “Remove from this wording”, beneath the settings that a pill opens: it
+ * takes the pill out of the text and deletes nothing else, so it is drawn
+ * as a plain button with an X rather than as a destructive one.
+ */
+export function RemoveFromWordingButton({
+  onRemove,
+}: Readonly<{ onRemove: () => void }>) {
+  const intl = useAppIntl();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="text"
+      icon={<X aria-hidden />}
+      onClick={onRemove}
+    >
+      {intl.formatMessage(messages.remove)}
+    </Button>
+  );
+}

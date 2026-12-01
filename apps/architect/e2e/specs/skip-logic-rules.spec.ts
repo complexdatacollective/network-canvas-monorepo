@@ -1,3 +1,5 @@
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+
 import { expect, test } from '../fixtures/architect-test.js';
 import {
   PERSON_TYPE,
@@ -170,7 +172,7 @@ test('network-filter rules use the same editable-list workflow', async ({
   ).toHaveCount(1);
 });
 
-test('rules in a node type’s Label ask whether the node is the participant and compare a function, and the Label’s conditions store them', async ({
+test('rules in a node type’s Label compare a function and never ask whether the node is the participant, and the Label’s conditions store them', async ({
   architectPage: page,
   seed,
 }) => {
@@ -197,20 +199,21 @@ test('rules in a node type’s Label ask whether the node is the participant and
   );
 
   const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  // Whether the node is the participant: a basis of a rule about a node,
-  // which only a Label, a dynamic attribute and a Family Pedigree person
-  // form offer.
+  // The Label is shown wherever the node appears, and whether a node is the
+  // participant is known only in a Family Pedigree stage’s person form, so
+  // a rule about the node offers only its attributes and its presence.
   await logic.getByRole('button', { name: 'Add new rule' }).click();
-  await rule.getByRole('radio', { name: /^Node - / }).check({ force: true });
-  await rule.getByRole('option', { name: /^Participant/ }).click();
-  await rule
-    .getByRole('radio', { name: 'The node is the participant' })
-    .check({ force: true });
-  await rule.getByRole('button', { name: 'Finish and Close' }).click();
-  await expect(rule).toBeHidden();
+  const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
+  await expect(nodeTarget).toHaveCount(1);
+  await nodeTarget.check({ force: true });
+  await expect(
+    rule.getByRole('listbox', { name: 'Rule type' }).getByRole('option'),
+  ).toHaveCount(2);
+  await expect(rule.getByRole('option', { name: /^Participant/ })).toHaveCount(
+    0,
+  );
 
   // A function's result, compared.
-  await logic.getByRole('button', { name: 'Add new rule' }).click();
   await rule
     .getByRole('radio', { name: /^Function - / })
     .check({ force: true });
@@ -223,10 +226,7 @@ test('rules in a node type’s Label ask whether the node is the participant and
   await expect(rule).toBeHidden();
   await expect(
     logic.getByRole('group', { name: 'Rules' }).getByRole('listitem'),
-  ).toHaveCount(2);
-  await logic
-    .getByRole('radio', { name: 'Any rule can match' })
-    .check({ force: true });
+  ).toHaveCount(1);
 
   await logic.getByRole('textbox', { name: 'Show: Otherwise' }).click();
   await page.keyboard.type('Someone');
@@ -242,9 +242,8 @@ test('rules in a node type’s Label ask whether the node is the participant and
   const person = saved.codebook.node?.[PERSON_TYPE];
   const conditions = Object.values(person?.conditions ?? {});
   expect(conditions).toHaveLength(1);
-  expect(conditions[0]?.join).toBe('OR');
-  const [participantRule, functionRule] = conditions[0]?.rules ?? [];
-  expect(participantRule).toMatchObject({ type: 'participant' });
+  const [functionRule, ...others] = conditions[0]?.rules ?? [];
+  expect(others).toEqual([]);
   expect(functionRule).toMatchObject({
     type: 'function',
     options: { operator: 'GREATER_THAN', value: 1 },
@@ -255,6 +254,83 @@ test('rules in a node type’s Label ask whether the node is the participant and
     function: 'nodeNumber',
     about: 'node',
   });
+});
+
+test('rules in a node type’s dynamic attribute ask whether the node is the participant, and the node type’s conditions store them', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(protocolWithCensus());
+  await page.goto('/protocol/codebook');
+  await page
+    .getByRole('region', { name: 'Person node type' })
+    .getByRole('button', { name: 'Edit entity' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await dialog
+    .getByRole('region', { name: 'Dynamic attributes' })
+    .getByRole('button', { name: 'Create dynamic attribute' })
+    .click();
+  const create = page.getByRole('dialog', {
+    name: 'Create a dynamic attribute',
+  });
+  await create.getByRole('textbox', { name: 'Name' }).fill('Address');
+
+  // The value becomes one word, made inline logic.
+  await create.getByRole('textbox', { name: 'Value' }).click();
+  await page.keyboard.type('you');
+  await page.keyboard.press('Shift+Home');
+  await create.getByRole('button', { name: 'Logic', exact: true }).click();
+  const logic = new TextAttributes(page).logicPopover();
+  await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
+    'If … else',
+  );
+
+  // Whether the node is the participant: a basis of a rule about a node,
+  // which only a dynamic attribute and a Family Pedigree person form offer.
+  const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
+  await logic.getByRole('button', { name: 'Add new rule' }).click();
+  await rule.getByRole('radio', { name: /^Node - / }).check({ force: true });
+  await rule.getByRole('option', { name: /^Participant/ }).click();
+  await rule
+    .getByRole('radio', { name: 'The node is the participant' })
+    .check({ force: true });
+  await rule.getByRole('button', { name: 'Finish and Close' }).click();
+  await expect(rule).toBeHidden();
+  await expect(
+    logic.getByRole('group', { name: 'Rules' }).getByRole('listitem'),
+  ).toHaveCount(1);
+
+  await logic.getByRole('textbox', { name: 'Show: Otherwise' }).click();
+  await page.keyboard.type('this person');
+  await page.keyboard.press('Escape');
+  await expect(logic).toBeHidden();
+  await create.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(create).toBeHidden();
+  await dialog.getByRole('button', { name: 'Save entity' }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = await readProtocolJson(
+    page,
+    (protocol) =>
+      Object.keys(
+        protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+      ).length > 0,
+  );
+  const person = saved.codebook.node?.[PERSON_TYPE];
+  const conditions = Object.entries(person?.conditions ?? {});
+  expect(conditions).toHaveLength(1);
+  const [conditionId, condition] = conditions[0] ?? [];
+  expect(condition?.rules).toEqual([
+    expect.objectContaining({ type: 'participant', options: { is: true } }),
+  ]);
+  const [address, ...others] = Object.values(person?.dynamicAttributes ?? {});
+  expect(others).toEqual([]);
+  expect(address?.name).toBe('Address');
+  // The value is a select on the condition, inside the line.
+  expect(address?.text.en).toBe(
+    `{${dynamicValueNameFor({ kind: 'condition', conditionId: conditionId ?? '' })}, select, true {you} other {this person}}`,
+  );
 });
 
 test('skip logic offers neither the participant rule nor a function rule', async ({
@@ -272,10 +348,13 @@ test('skip logic offers neither the participant rule nor a function rule', async
     .click();
   const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
   await expect(rule).toBeVisible();
+  // The rule's targets have rendered before the check that one is missing.
+  const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
+  await expect(nodeTarget).toHaveCount(1);
   await expect(rule.getByRole('radio', { name: /^Function - / })).toHaveCount(
     0,
   );
-  await rule.getByRole('radio', { name: /^Node - / }).check({ force: true });
+  await nodeTarget.check({ force: true });
   await expect(
     rule.getByRole('listbox', { name: 'Rule type' }).getByRole('option'),
   ).toHaveCount(2);

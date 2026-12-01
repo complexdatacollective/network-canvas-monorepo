@@ -79,18 +79,22 @@ export function StoredPerson() {
 /**
  * A pill of the text of a stage about the entities `roles` (of the types
  * that `types` gives), which opens `Popover` for `valueName`, as the text
- * editor does; and whether “Remove from this wording” took it out.
+ * editor does; and whether “Remove from this wording” took it out. In text
+ * that is `readOnly`, as the text editor does, the pill opens its popover
+ * and offers no “Remove from this wording”.
  */
 export function PillHarness({
   roles,
   types,
   valueName,
   Popover,
+  readOnly = false,
 }: Readonly<{
   roles: readonly DynamicValueRole[];
   types: Readonly<Partial<Record<DynamicValueRole, string>>>;
   valueName: string;
   Popover: ComponentType<ValuePopoverProps>;
+  readOnly?: boolean;
 }>) {
   const { codebook } = useProtocolContext();
   const context: DynamicValueSiteContext = {
@@ -114,7 +118,7 @@ export function PillHarness({
   const { environment } = useEditorEnvironment({
     site: { context },
     locale: 'en-US',
-    readOnly: false,
+    readOnly,
   });
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -129,7 +133,7 @@ export function PillHarness({
         open={open}
         onOpenChange={setOpen}
         valueName={valueName}
-        onRemove={() => setRemoved(true)}
+        {...(!readOnly && { onRemove: () => setRemoved(true) })}
       />
       <output data-testid="removed" className="ms-4">
         {removed ? 'removed' : 'kept'}

@@ -287,9 +287,13 @@
     "defaultMessage": "{ruleCount, plural, one {Changing the kind of answer removed a rule that does not carry over: {ruleNames}.} other {Changing the kind of answer removed rules that do not carry over: {ruleNames}.}}",
     "description": "Shown after the researcher changes the kind of answer an attribute they are inventing holds, when rules they had already written for it cannot be kept — either the new kind does not accept them, or they compare this answer with another attribute that is no longer comparable. ruleNames is the list of rule names, already translated."
   },
+  "protocolBuilder.attributeGroups.choicesAndNumbers": {
+    "defaultMessage": "Choices and numbers",
+    "description": "Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the choices and numbers that the wording can change with, such as whether it is about the participant, or a number of people. Inserting one adds a version of the wording for each case of the choice, or for each plural form of the number."
+  },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading in the list of what can be inserted into text, above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -307,13 +311,13 @@
     "defaultMessage": "Answers on this form",
     "description": "Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form."
   },
-  "protocolBuilder.attributeGroups.interview": {
-    "defaultMessage": "Interview attributes",
-    "description": "Heading of a group in an attribute list, above values that the interview itself supplies, such as today’s date."
-  },
   "protocolBuilder.attributeGroups.node": {
     "defaultMessage": "Node attributes",
     "description": "Heading of a group in an attribute list, above the attributes of the node (the person or thing) that the text or form refers to."
+  },
+  "protocolBuilder.attributeGroups.placeholders": {
+    "defaultMessage": "Placeholders",
+    "description": "Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the placeholders that the interview fills in, such as a person’s name."
   },
   "protocolBuilder.attributeMenu.attribute": {
     "defaultMessage": "Attribute",
@@ -841,7 +845,7 @@
   },
   "protocolBuilder.codebookDefinitionPopover.remove": {
     "defaultMessage": "Remove from this wording",
-    "description": "Button in the settings of a node’s label or a dynamic attribute, opened from its pill in text, that takes the pill out of the text. The label or dynamic attribute itself stays in the codebook."
+    "description": "Button in the settings that a pill in text opens (a node’s label, a dynamic attribute or a function), which takes the pill out of the text. The label or dynamic attribute itself stays in the codebook."
   },
   "protocolBuilder.codebookDefinitionPopover.savedOnClose": {
     "defaultMessage": "Your changes are saved to the codebook when you close these settings.",
@@ -1380,8 +1384,8 @@
     "description": "Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file."
   },
   "protocolBuilder.columnMapping.createDescription": {
-    "defaultMessage": "You can choose its type next.",
-    "description": "Line under the choice that creates a new attribute for a column, saying that a type control appears beside the attribute once it has been created."
+    "defaultMessage": "Its type is taken from the column’s values. You can change the type after the attribute is created.",
+    "description": "Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a Type control to change it appears beside the attribute once it has been created."
   },
   "protocolBuilder.columnMapping.createNamed": {
     "defaultMessage": "Create a new attribute named <code>{heading}</code>",
@@ -1568,8 +1572,8 @@
     "description": "Problem shown under the rules of an “If” in a dynamic attribute or a logic block that has no rules yet."
   },
   "protocolBuilder.conditionRules.participantNotKnown": {
-    "defaultMessage": "Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.",
-    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the interview cannot know it: anywhere other than a node type’s Label and dynamic attributes, and the questions of a Family Pedigree stage’s person form (a form about one person in the participant’s family)."
+    "defaultMessage": "A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.",
+    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used: anywhere other than a node type’s dynamic attributes and the questions of a Family Pedigree stage’s person form (a form about one person in the participant’s family). A node type’s Label is shown everywhere, so it cannot use the rule."
   },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
@@ -1775,6 +1779,10 @@
     "defaultMessage": "Enter the label, or use the default label.",
     "description": "Shown under the editor of a node type’s own label when it is empty in every language. “Use the default label” is the button that gives the node type the label that Network Canvas provides."
   },
+  "protocolBuilder.dynamicAttributeProblem.rulesRequired": {
+    "defaultMessage": "Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.",
+    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, that contains logic with an “If” that has no rules. Logic is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added. “Delete logic” is a button in those settings."
+  },
   "protocolBuilder.dynamicAttributeProblem.showsItself": {
     "defaultMessage": "A dynamic attribute cannot show itself, either directly or through another dynamic attribute.",
     "description": "Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called Label."
@@ -1804,8 +1812,8 @@
     "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name."
   },
   "protocolBuilder.dynamicAttributesSection.inLabel": {
-    "defaultMessage": "the label",
-    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
+    "defaultMessage": "the Label",
+    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to."
   },
   "protocolBuilder.dynamicAttributesSection.inStage": {
     "defaultMessage": "the stage “{name}”",
@@ -1813,7 +1821,7 @@
   },
   "protocolBuilder.dynamicAttributesSection.inUse": {
     "defaultMessage": "“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.",
-    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”."
+    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the Label, and the dynamic attribute “Nickname”."
   },
   "protocolBuilder.dynamicAttributesSection.none": {
     "defaultMessage": "There are no dynamic attributes.",
@@ -2584,8 +2592,8 @@
     "description": "Button under the settings of a function chosen from the list of what can be inserted into text, which goes back to the list without inserting it."
   },
   "protocolBuilder.functions.countInvalid": {
-    "defaultMessage": "Enter a whole number from 1 to 100.",
-    "description": "Shown under the box for how many letters the function First letters keeps, when what is entered is not a whole number from 1 to 100."
+    "defaultMessage": "Enter a whole number from {min} to {max}.",
+    "description": "Shown under the box for how many letters the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100."
   },
   "protocolBuilder.functions.countLabel": {
     "defaultMessage": "How many letters",
@@ -2608,7 +2616,7 @@
     "description": "Name of a function that a researcher can insert into text that a participant reads. It shows the answer to the first of a node’s text attributes whose name contains some text that the researcher chooses, such as “name”. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.functions.findAttributeDescription": {
-    "defaultMessage": "Shows the answer to the first of the node’s text attributes whose name contains this text. An attribute whose name is exactly this text comes first, then the others in codebook order.",
+    "defaultMessage": "Shows the answer to the first of the node’s text attributes whose name contains this text and that has an answer. An attribute whose name is exactly this text is tried first, then the others in codebook order.",
     "description": "Explains the function Find attribute in its settings. The codebook is where the protocol defines its node types and their attributes; codebook order is the order in which the attributes are listed there."
   },
   "protocolBuilder.functions.findAttributeMenu": {
@@ -2707,10 +2715,6 @@
     "defaultMessage": "Number of nodes ({nodeType})",
     "description": "What the pill of the function Number of nodes shows in a researcher’s text. nodeType is the name of the node type whose nodes it counts, such as “Person”."
   },
-  "protocolBuilder.functions.remove": {
-    "defaultMessage": "Remove from this wording",
-    "description": "Button in the settings of a function that has been inserted into text, which takes the function out of the text. The function’s settings go with it."
-  },
   "protocolBuilder.functions.searchHasSpaces": {
     "defaultMessage": "The text cannot start or end with a space.",
     "description": "Shown under the box for the text that the function Find attribute looks for, when the text starts or ends with a space."
@@ -2722,6 +2726,10 @@
   "protocolBuilder.functions.searchRequired": {
     "defaultMessage": "Enter the text to look for.",
     "description": "Shown under the box for the text that the function Find attribute looks for, while the box is empty."
+  },
+  "protocolBuilder.functions.searchTooLong": {
+    "defaultMessage": "The text can be at most {maxLength, plural, one {# character} other {# characters}} long.",
+    "description": "Shown under the box for the text that the function Find attribute looks for, when the text is longer than the protocol allows. maxLength is the largest number of characters allowed, such as 100."
   },
   "protocolBuilder.functions.todayDescription": {
     "defaultMessage": "The date on the day of the interview, written in the way that is usual in the participant’s language.",
@@ -3244,8 +3252,8 @@
     "description": "Heading of the settings of a node type’s label, opened from a Label pill in the text of a stage. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.labelSection.confirmDescription": {
-    "defaultMessage": "The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show its name, its label or its number.",
-    "description": "Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”."
+    "defaultMessage": "The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a text attribute whose name contains “name” or “label”, or else its number.",
+    "description": "Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated."
   },
   "protocolBuilder.labelSection.confirmTitle": {
     "defaultMessage": "Use the default label?",
@@ -3256,12 +3264,12 @@
     "description": "Badge beside the heading of a node type’s label while the node type uses the label that Network Canvas provides."
   },
   "protocolBuilder.labelSection.defaultExplanation": {
-    "defaultMessage": "This is the default label. It shows the node’s name if it has one, or else its label if it has one. Otherwise it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.",
-    "description": "Explains the default label in the label section of the node type editor. “Node 3” is an example of what it shows for a node with no name or label; translate “Node” as Network Canvas’s default label does in your language."
+    "defaultMessage": "This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.",
+    "description": "Explains the default label in the label section of the node type editor. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
   },
   "protocolBuilder.labelSection.defaultSummary": {
-    "defaultMessage": "Shows the node’s name, its label or its number, such as “Node 3”.",
-    "description": "Summary of the default label, shown while the label section is collapsed. “Node 3” is an example of what the default label shows for a node that has no name; translate “Node” as Network Canvas’s default label does in your language."
+    "defaultMessage": "Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.",
+    "description": "Summary of the default label, shown while the label section is collapsed. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
   },
   "protocolBuilder.labelSection.description": {
     "defaultMessage": "Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed.",
@@ -7798,6 +7806,10 @@
   "protocolBuilder.ruleDescription.egoOptionsNotEquals": {
     "defaultMessage": "that has selected options not equal to",
     "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+  },
+  "protocolBuilder.ruleDescription.encryptedFunction": {
+    "defaultMessage": "This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer."
   },
   "protocolBuilder.ruleDescription.functionComparison": {
     "defaultMessage": "{function} {comparison}",

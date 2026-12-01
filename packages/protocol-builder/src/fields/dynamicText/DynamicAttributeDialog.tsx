@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit';
 import {
   type FormEvent,
   type ReactNode,
@@ -31,6 +32,7 @@ import {
   normalizeForComparison,
 } from '@codaco/shared-consts';
 
+import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import {
   type DynamicAttributeDraft,
@@ -197,6 +199,26 @@ export const withTextDefinitions = (
 type DraftErrors = Readonly<{ name?: string; value?: string }>;
 
 /**
+ * What the dialog changes of an entity type, compared by value: the
+ * dynamic attribute `id` (with no empty wording) and the conditions and
+ * functions that its value reads. The editors write an equal but new
+ * entity type as they settle, which is not a change.
+ */
+const editedPart = (entityDefinition: EntityDefinition, id: string) => {
+  const dynamicAttribute = dynamicAttributeOf(entityDefinition, id);
+  return {
+    name: dynamicAttribute?.name ?? '',
+    text: Object.fromEntries(
+      Object.entries(dynamicAttribute?.text ?? {}).filter(
+        ([, message]) => message !== '',
+      ),
+    ),
+    conditions: recordOf(entityDefinition.conditions),
+    functions: recordOf(entityDefinition.functions),
+  };
+};
+
+/**
  * What is wrong with the name of the dynamic attribute `id` of an entity
  * type: none, one that cannot be stored, one that an attribute or another
  * dynamic attribute of the type already has, or “Label” on a node type.
@@ -242,22 +264,23 @@ export const dynamicAttributeNameIssue = (
 
 /**
  * What is wrong with the value of the dynamic attribute `id` of an entity
- * type that has it as `entityDefinition` has: none, no wording in any
- * language (said under the value), or wording that shows the dynamic
- * attribute itself (said by the value's editor in the language that has
- * it). Encoded (`createMessageError`).
+ * type that has it as `entityDefinition` has: none; a sentence said under
+ * the value, for a value with no wording in any language or with an “If”
+ * that has no rules; or wording that shows the dynamic attribute itself
+ * (said by the value's editor in the language that has it). Encoded
+ * (`createMessageError`).
  */
 export const dynamicAttributeValueIssue = (
   subject: CodebookSubject,
   entityDefinition: EntityDefinition,
   id: string,
-): Readonly<{ blank?: string; showsItself: boolean }> => {
+): Readonly<{ value?: string; showsItself: boolean }> => {
   const problems = codebookDefinitionProblems(subject, entityDefinition).filter(
     (problem) => problem.key === id,
   );
-  const blank = problems.find((problem) => problem.locale === undefined);
+  const value = problems.find((problem) => problem.locale === undefined);
   return {
-    ...(blank !== undefined && { blank: blank.message }),
+    ...(value !== undefined && { value: value.message }),
     showsItself: problems.some((problem) => problem.locale !== undefined),
   };
 };
@@ -329,11 +352,23 @@ function DynamicAttributeDialogBody({
   const formId = useId();
   const valueLabelId = useId();
   const valueHintId = useId();
+  // The entity type as the dialog opened on it: `stored` can change while
+  // the dialog is open, which is not a change made here.
+  const [opened] = useState(stored);
   const [entityDefinition, setEntityDefinition] =
     useState<EntityDefinition>(stored);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [refusal, setRefusal] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Cancel, Escape, a press outside and the close button ask before they
+  // discard changes; a save closes without asking.
+  const requestClose = useDiscardDraftGuard({
+    hasDraft: () =>
+      !isEqual(editedPart(entityDefinition, id), editedPart(opened, id)),
+    onClose,
+    open,
+    blocked: busy,
+  });
   const draft = dynamicAttributeOf(entityDefinition, id) ?? {
     name: '',
     text: {},
@@ -366,12 +401,12 @@ function DynamicAttributeDialogBody({
     const valueIssue = dynamicAttributeValueIssue(subject, written, id);
     if (
       nameIssue !== undefined ||
-      valueIssue.blank !== undefined ||
+      valueIssue.value !== undefined ||
       valueIssue.showsItself
     ) {
       setErrors({
         ...(nameIssue !== undefined && { name: nameIssue }),
-        ...(valueIssue.blank !== undefined && { value: valueIssue.blank }),
+        ...(valueIssue.value !== undefined && { value: valueIssue.value }),
       });
       return;
     }
@@ -408,7 +443,7 @@ function DynamicAttributeDialogBody({
     <Dialog
       open={open}
       onExitComplete={onExitComplete}
-      closeDialog={onClose}
+      closeDialog={requestClose}
       dismissible={!busy}
       title={intl.formatMessage(
         mode === 'edit'
@@ -423,7 +458,7 @@ function DynamicAttributeDialogBody({
       })}
       footer={
         <>
-          <Button type="button" onClick={onClose} disabled={busy}>
+          <Button type="button" onClick={requestClose} disabled={busy}>
             {intl.formatMessage(commonMessages.cancel)}
           </Button>
           <Button type="submit" form={formId} color="primary" disabled={busy}>

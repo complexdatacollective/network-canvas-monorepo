@@ -93,6 +93,14 @@ import {
 } from './translationDrafts';
 import { useLanguageName } from './useLanguageName';
 
+/**
+ * The description of a cell whose translation still has versions of its
+ * logic to translate. Read only by a screen reader, so English (see
+ * `@codaco/app-i18n`): a sighted user sees the row's "Needs translation" tag
+ * and the empty versions in the cell's logic.
+ */
+const UNTRANSLATED_VERSIONS = 'Some versions are not translated yet.';
+
 const messages = defineMessages({
   shownIn: {
     id: 'architect.localization.translationTable.shownIn',
@@ -130,13 +138,7 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.notUsed',
     defaultMessage: 'Not used in {language}',
     description:
-      'Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include, or the wording of a dynamic attribute that no text in that language shows. The cell cannot be edited. language is the name of the language.',
-  },
-  untranslatedVersions: {
-    id: 'architect.localization.translationTable.untranslatedVersions',
-    defaultMessage: 'Some versions are not translated yet.',
-    description:
-      'Screen-reader description of a cell of the translation table whose translation contains logic (wording that changes with the case, such as one version for the participant and one for someone else), when some of its versions are empty or missing and still need to be translated.',
+      'Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include. The cell cannot be edited. language is the name of the language.',
   },
   noTranslation: {
     id: 'architect.localization.translationTable.noTranslation',
@@ -893,7 +895,6 @@ const EditedCellFrame = ({
    */
   untranslated?: boolean;
 }) => {
-  const intl = useAppIntl();
   const contentId = useId();
   const editorId = useId();
   const noteId = useId();
@@ -982,8 +983,8 @@ const EditedCellFrame = ({
       )}
       {note}
       {untranslatedShown && (
-        <span id={untranslatedId} lang={intl.locale} className="sr-only">
-          {intl.formatMessage(messages.untranslatedVersions)}
+        <span id={untranslatedId} lang="en" className="sr-only">
+          {UNTRANSLATED_VERSIONS}
         </span>
       )}
       {error !== undefined && <ProblemNote id={noteId}>{error}</ProblemNote>}
@@ -1234,6 +1235,8 @@ const useDynamicSite = (
           codebook: codebookWithDefinitions(codebook, definitionOf, held),
           entity: definitionOf.entity,
           type: definitionOf.type,
+          // A node type's Label follows its owner in the path.
+          forLabel: stablePath[3] === LABEL_DEFINITION_KEY,
         }),
         conditions: {
           values: conditionValues,

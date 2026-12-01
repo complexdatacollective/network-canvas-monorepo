@@ -178,10 +178,8 @@ export function useEditorEnvironment({
     readsDynamicAttributes: false,
     functions: functionsOf(definitions.functions),
     ...(writeDefinitions !== undefined && {
-      add: (use: FunctionUse) => {
-        const { id, add } = functionUseAddition(use);
-        writeDefinitions(add);
-        return id;
+      add: (id: string, use: FunctionUse) => {
+        writeDefinitions(functionUseAddition(use, id).add);
       },
     }),
   };

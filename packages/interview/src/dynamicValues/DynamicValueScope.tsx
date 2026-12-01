@@ -295,7 +295,8 @@ export function StageDynamicValues({
       variablesFor: (role) => {
         if (role === 'ego') return codebook?.ego?.variables ?? {};
         if (role === 'edge') return variables.edge;
-        // An edge's ends are nodes of any type, shown only by their labels.
+        // An edge's ends are nodes of any type: what shows them gives their
+        // types (`withDynamicValueEntities`).
         if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
         return variables.node;
       },
@@ -384,7 +385,10 @@ const withRoles = <T,>(
 
 /**
  * `sources` with `entities` on screen, for text resolved outside the React
- * tree below a `DynamicValueEntity` (a dialog opened from an event).
+ * tree below a `DynamicValueEntity` (a dialog opened from an event). The
+ * ends of an edge (`edgeFrom`, `edgeTo`) are nodes of any type, so their
+ * attributes are described by the codebook's node type that `types` gives
+ * each.
  */
 export const withDynamicValueEntities = (
   sources: DynamicValueSources,
@@ -396,16 +400,28 @@ export const withDynamicValueEntities = (
     nodeNumbers,
     participants,
   }: DynamicValueEntities,
-): DynamicValueSources =>
-  withStoredAttributes({
+): DynamicValueSources => {
+  const typesOnScreen = withRoles(sources.types ?? {}, types);
+  const { codebook, variablesFor } = sources;
+  return withStoredAttributes({
     ...sources,
     attributes: withRoles(sources.attributes, attributes),
     labelOverrides: withRoles(sources.labelOverrides ?? {}, labels),
     entityIds: withRoles(sources.entityIds ?? {}, ids),
-    types: withRoles(sources.types ?? {}, types),
+    types: typesOnScreen,
     nodeNumbers: withRoles(sources.nodeNumbers ?? {}, nodeNumbers),
     participants: withRoles(sources.participants ?? {}, participants),
+    variablesFor: (role) => {
+      const known = variablesFor(role);
+      if (known !== undefined || (role !== 'edgeFrom' && role !== 'edgeTo')) {
+        return known;
+      }
+      const type = typesOnScreen[role];
+      if (type === undefined || codebook?.node === undefined) return undefined;
+      return readOwnProperty(codebook.node, type)?.variables;
+    },
   });
+};
 
 /**
  * Puts entities on screen for the text inside: the node a form describes,

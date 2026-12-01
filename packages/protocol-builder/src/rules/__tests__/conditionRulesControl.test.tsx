@@ -11,7 +11,6 @@ import type {
 } from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
-import { functionUseAddition } from '../../fields/dynamicText/functionCatalog.ts';
 import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
 import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
@@ -232,8 +231,9 @@ describe('the rules of skip logic and filters', () => {
 
 /**
  * Whether a node is the participant is known only where the node may be the
- * participant: in a node type's Label and dynamic attributes, and in the
- * questions of a Family Pedigree stage's person form.
+ * participant: in a node type's dynamic attributes, and in the questions of
+ * a Family Pedigree stage's person form. A node type's Label is shown
+ * everywhere, so it never asks.
  */
 describe('a rule that asks whether the node is the participant', () => {
   const NODE_SCOPE = {
@@ -300,7 +300,7 @@ describe('a rule that asks whether the node is the participant', () => {
       ),
     ).toBeUndefined();
     expect(conditionProblem(IS_PARTICIPANT, NODE_SCOPE, intl)).toMatch(
-      /^Whether a node is the participant is known only/,
+      /^A rule can ask whether a node is the participant only in/,
     );
   });
 });
@@ -340,11 +340,7 @@ describe('a rule that compares the result of a function', () => {
       codebook: testCodebook,
       readsDynamicAttributes: false,
       functions,
-      add: (use) => {
-        const { id } = functionUseAddition(use);
-        setFunctions((current) => ({ ...current, [id]: use }));
-        return id;
-      },
+      add: (id, use) => setFunctions((current) => ({ ...current, [id]: use })),
     };
     return <Harness scope={{ ...NODE_SCOPE, functionRules }} />;
   }
@@ -390,6 +386,72 @@ describe('a rule that compares the result of a function', () => {
     ]);
     // The condition is about the node only through its other rules.
     expect(latest).not.toHaveProperty('about');
+  });
+
+  /** Opens the rule editor and chooses the function Node number. */
+  const chooseNodeNumber = async (user: ReturnType<typeof userEvent.setup>) => {
+    latest = { rules: [] };
+    render(
+      <RuleEditorHost sections={ruleSections()}>
+        <OwnedHarness />
+      </RuleEditorHost>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Add new rule' }));
+    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await user.click(within(dialog).getByRole('radio', { name: /^Function/ }));
+    await user.click(
+      await within(dialog).findByRole('option', { name: /Node number/ }),
+    );
+    await within(dialog).findByRole('button', { name: 'Change function' });
+    return dialog;
+  };
+
+  it('adds the chosen function to the owner only when the rule is saved, and nothing when it is cancelled', async () => {
+    const user = userEvent.setup();
+    const dialog = await chooseNodeNumber(user);
+    // Chosen, but kept by the rule editor until the rule is saved.
+    expect(owned).toEqual({});
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Discard your changes?',
+    });
+    await user.click(
+      within(question).getByRole('button', { name: 'Discard changes' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    expect(owned).toEqual({});
+    expect(latest.rules).toEqual([]);
+  });
+
+  it('adds only the function that the saved rule compares, however often it is changed', async () => {
+    const user = userEvent.setup();
+    const dialog = await chooseNodeNumber(user);
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Change function' }),
+    );
+    await user.click(
+      await within(dialog).findByRole('option', { name: /Node number/ }),
+    );
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: /Operator/ }),
+      'EXISTS',
+    );
+    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+
+    const ids = Object.keys(owned);
+    expect(ids).toHaveLength(1);
+    expect(latest.rules).toEqual([
+      expect.objectContaining({
+        type: 'function',
+        options: expect.objectContaining({ function: ids[0] }),
+      }),
+    ]);
   });
 
   it('is not offered where the text’s functions cannot be read', async () => {

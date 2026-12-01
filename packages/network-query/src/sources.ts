@@ -57,9 +57,10 @@ export type LogicSources = ConditionSubjects &
      */
     labelOverrides?: Readonly<Partial<Record<DynamicValueRole, string>>>;
     /**
-     * Whether each node on screen that may be the participant is. A role
-     * without an entry is not the participant, and is not someone else
-     * either: the rule "is the participant" is false of it either way.
+     * Whether each node on screen that may be the participant is. A node
+     * on screen whose role has no entry is not the participant: the rule
+     * "is the participant" is false of it, and "is not the participant"
+     * true.
      */
     participants?: Readonly<Partial<Record<DynamicValueRole, boolean>>>;
     /** The conditions that logic can choose by, by id. */

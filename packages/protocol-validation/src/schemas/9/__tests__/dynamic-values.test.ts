@@ -140,7 +140,7 @@ const askingInAlterForm = (text: string) =>
   });
 
 const NOTHING =
-  'it does not refer to an attribute, a node’s label, a condition or today’s date';
+  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date';
 
 describe('dynamic values in stage text', () => {
   it('accepts the complete protocol, which shows no values', () => {
@@ -231,7 +231,7 @@ describe('dynamic values in stage text', () => {
     });
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
-        message: 'This wording has a logic block whose rules no longer exist.',
+        message: 'This wording has logic whose rules no longer exist.',
       }),
     ]);
   });
@@ -1215,7 +1215,7 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use the protocol’s name: of what is known about the interview, a dynamic attribute can show only today’s date',
+        'cannot use the protocol’s name: a dynamic attribute, including the Label, cannot show an interview attribute',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'interviewId' }).status).toBe(
       'unavailable',
@@ -1298,6 +1298,17 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
       'unavailable',
     );
+  });
+
+  it('never asks in a node type’s Label whether the node is the participant', () => {
+    const label = codebookDefinitionValueContext({
+      codebook,
+      entity: 'node',
+      type: PERSON,
+      forLabel: true,
+    });
+    expect([...label.roles]).toEqual(['node']);
+    expect([...(label.participantRoles ?? [])]).toEqual([]);
   });
 
   it('reads an edge type’s and the participant’s own definitions by their roles', () => {
@@ -1478,7 +1489,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     ).toEqual({
       status: 'unavailable',
       problem:
-        'has a logic block whose rules use a function that is about the first node of the pair, which this wording does not refer to',
+        'has logic whose rules use a function that is about the first node of the pair, which this wording does not refer to',
     });
     expect(
       dynamicValueStatus({ kind: 'condition', conditionId: CHAINED_RULES }, at)
@@ -1488,5 +1499,31 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
       dynamicValueStatus({ kind: 'condition', conditionId: TARGET_RULES }, at)
         .status,
     ).toBe('available');
+  });
+});
+
+describe('the conditions that a site reads', () => {
+  const CONDITION = testId('condition');
+  const conditions = {
+    [CONDITION]: { about: 'nowhere', rules: [] },
+  };
+
+  // A stage's text and a codebook entity type's definitions read the same
+  // conditions in the same way: an `about` that names no role is left out,
+  // and reported where the condition is declared.
+  it('leaves out an `about` that is not a role, on a stage and in the codebook', () => {
+    const stage = dynamicValueContextFor({
+      codebook: {},
+      stage: { type: 'NameGenerator', conditions },
+      sitePath: [],
+      site: 'prompt',
+    });
+    const definitions = codebookDefinitionValueContext({
+      codebook: { node: { [testTypeId('person')]: { conditions } } },
+      entity: 'node',
+      type: testTypeId('person'),
+    });
+    expect(stage.conditions?.get(CONDITION)).toEqual({});
+    expect(definitions.conditions?.get(CONDITION)).toEqual({});
   });
 });

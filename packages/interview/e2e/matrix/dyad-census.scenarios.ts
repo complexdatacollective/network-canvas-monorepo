@@ -9,7 +9,6 @@ import {
 
 import { DyadCensusFixture } from '../fixtures/dyad-census-fixture.js';
 import { expect } from '../fixtures/matrix-test.js';
-import { SyntheticInterviewWithDefinitions } from './synthetic-definitions.js';
 import type { InterfaceScenarios } from './types.js';
 
 /**
@@ -638,7 +637,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       covers: ['codebook.node.label=default', 'functions'],
       seedNetwork: true,
       build: () => {
-        const synth = new SyntheticInterviewWithDefinitions();
+        const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const stage = synth.addStage('DyadCensus', {
@@ -649,11 +648,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const firstNumber = createFunctionId();
         const secondNumber = createFunctionId();
         const people = createFunctionId();
-        synth.setStageFunctions(stage.id, {
+        stage.stageEntry.functions = {
           [firstNumber]: { function: 'nodeNumber', about: 'dyadSource' },
           [secondNumber]: { function: 'nodeNumber', about: 'dyadTarget' },
           [people]: { function: 'numberOfNodes', nodeType: nodeType.id },
-        });
+        };
         const name = (
           spec: Parameters<typeof dynamicValueNameFor>[0],
         ): string => `{${dynamicValueNameFor(spec)}}`;
@@ -702,7 +701,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       covers: ['codebook.node.label=custom'],
       seedNetwork: true,
       build: () => {
-        const synth = new SyntheticInterviewWithDefinitions();
+        const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const close = nodeType.addVariable({ name: 'close', type: 'boolean' });
@@ -716,8 +715,8 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           role: 'node',
           variableId: personName.id,
         });
-        synth.setNodeLabel(nodeType.id, {
-          label: {
+        nodeType.setLabel({
+          text: {
             'en-US': `{${dynamicValueNameFor({ kind: 'condition', conditionId: isClose })}, select, true {⭐ {${nodeName}}} other {{${dynamicValueNameFor({ kind: 'function', id: initials })}}}}`,
           },
           conditions: {

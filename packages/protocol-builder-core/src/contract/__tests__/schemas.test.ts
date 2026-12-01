@@ -171,16 +171,25 @@ describe("a data file's columns on the wire", () => {
     status: 'committed' as const,
   };
 
-  it('keep the order of the file and the type inferred for each column', () => {
+  it('keep the order of the file, the type inferred for each column and its first values', () => {
     const columns = [
-      { heading: 'name', inferredType: { type: 'text' as const } },
-      { heading: 'age', inferredType: { type: 'number' as const } },
+      {
+        heading: 'name',
+        inferredType: { type: 'text' as const },
+        sampleValues: ['Ada', 'Grace'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' as const },
+        sampleValues: ['36'],
+      },
       {
         heading: 'joined',
         inferredType: {
           type: 'datetime' as const,
           resolution: 'month' as const,
         },
+        sampleValues: [],
       },
     ];
     const { decoded } = overJson(ResourceInspectionSchema, {
@@ -195,21 +204,46 @@ describe("a data file's columns on the wire", () => {
     expect(
       accepts(Schema.toCodecJson(ResourceInspectionSchema), {
         descriptor: encodedDescriptor,
-        columns: [{ heading: 'role', inferredType: { type: 'categorical' } }],
+        columns: [
+          {
+            heading: 'role',
+            inferredType: { type: 'categorical' },
+            sampleValues: [],
+          },
+        ],
       }),
     ).toBe(false);
     expect(
       accepts(Schema.toCodecJson(ResourceInspectionSchema), {
         descriptor: encodedDescriptor,
-        columns: [{ heading: 'born', inferredType: { type: 'datetime' } }],
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'datetime' },
+            sampleValues: [],
+          },
+        ],
       }),
     ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'number' },
+            sampleValues: ['1990'],
+          },
+        ],
+      }),
+    ).toBe(true);
+    // A column without its first values is refused.
     expect(
       accepts(Schema.toCodecJson(ResourceInspectionSchema), {
         descriptor: encodedDescriptor,
         columns: [{ heading: 'born', inferredType: { type: 'number' } }],
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 

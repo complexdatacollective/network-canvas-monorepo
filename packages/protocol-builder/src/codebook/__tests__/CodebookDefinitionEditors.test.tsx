@@ -92,8 +92,15 @@ describe('the codebook definition editors inside a stage editor', () => {
         'An attribute or a dynamic attribute named “Nickname” already exists.',
       ),
     ).toBeInTheDocument();
+    // The dialog contains changes, so Cancel asks before it discards them.
     await harness.user.click(
       within(second).getByRole('button', { name: 'Cancel' }),
+    );
+    const question = await screen.findByRole('dialog', {
+      name: 'Discard your changes?',
+    });
+    await harness.user.click(
+      within(question).getByRole('button', { name: 'Discard changes' }),
     );
     await waitFor(() => expect(second).not.toBeInTheDocument());
 

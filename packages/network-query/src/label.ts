@@ -76,9 +76,10 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
  *
  * `network` gives Node number and Number of nodes, `connectivity` the edges
  * that rules ask about, `nodeNumber` the number of a node that is not in the
- * network yet, `participant` whether the node is the participant (unknown,
- * the rule "is the participant" is false of it), and `readAttribute` how an
- * attribute that may be encrypted is read.
+ * network yet, and `readAttribute` how an attribute that may be encrypted is
+ * read. A Label never knows whether its node is the participant: the rule
+ * "is the participant" is false of every node there, and "is not the
+ * participant" true (protocol validation refuses either in a Label).
  */
 export const evaluateNodeLabel = ({
   node,
@@ -89,7 +90,6 @@ export const evaluateNodeLabel = ({
   connectivity,
   readAttribute,
   nodeNumber,
-  participant,
   now,
 }: Readonly<{
   node: NodeLabelInput;
@@ -100,7 +100,6 @@ export const evaluateNodeLabel = ({
   connectivity?: ConnectivityIndex;
   readAttribute?: (role: 'node', variableId: string) => AttributeReading;
   nodeNumber?: number;
-  participant?: boolean;
   /** Today's date, for a Label that shows it. */
   now?: Date;
 }>): NodeLabelReading => {
@@ -115,7 +114,6 @@ export const evaluateNodeLabel = ({
     connectivity,
     intrinsics: now === undefined ? {} : { now },
     nodeNumbers: nodeNumber === undefined ? {} : { node: nodeNumber },
-    participants: participant === undefined ? {} : { node: participant },
     ...(readAttribute !== undefined && {
       readAttribute: (role, variableId) =>
         role === 'node'
@@ -212,8 +210,6 @@ export type LabelPlan = Readonly<{
   readsNodeOrder: boolean;
   /** Whether it reads how many nodes of a type there are. */
   readsCounts: boolean;
-  /** The attributes whose answers it may show (`attributesLabelMayShow`). */
-  attributes: readonly string[];
 }>;
 
 const plans = new WeakMap<object, LabelPlan>();
@@ -263,7 +259,6 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
     readsEdges,
     readsNodeOrder,
     readsCounts,
-    attributes: attributesLabelMayShow(definition, definition.variables ?? {}),
   };
   plans.set(definition, plan);
   return plan;

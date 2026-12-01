@@ -214,9 +214,9 @@ export type LocaleCoverage = {
   locale: LocaleTag;
   isDefault: boolean;
   /**
-   * The participant-facing strings used in this language: a form field
-   * that the form in this language does not include, or a version of a
-   * dynamic attribute that no text in this language shows, is not counted.
+   * The participant-facing strings used in this language: the question
+   * and hint of a form field that the form in this language does not
+   * include are not counted.
    */
   total: number;
   translated: number;
@@ -359,8 +359,7 @@ export type TranslationRow = {
   field: readonly (string | number)[];
   /**
    * What the string is, by where it sits (see `textPlaceOf`): a form's text,
-   * a form field's question or hint, a version of a dynamic attribute, or
-   * any other text.
+   * a form field's question or hint, or any other text.
    */
   place: TextPlace;
   /** Whether participants see the string rendered as markdown. */
@@ -392,8 +391,8 @@ export type TranslationRow = {
   schema: LocalizedStringField['schema'];
   /**
    * The languages that the string is used in (see `expectedLocalesOf`): a
-   * form field's question in the languages whose form includes the field, a
-   * dynamic attribute's wording in the languages whose text shows it.
+   * form field's question or hint in the languages whose form includes the
+   * field, and every other string in all of the protocol's languages.
    */
   expectedLocales: readonly LocaleTag[];
 };

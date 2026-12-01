@@ -9,6 +9,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   createDynamicAttributeId,
   dynamicAttributeValueNames,
+  dynamicValueReferencesIn,
   LABEL_DEFINITION_KEY,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
@@ -65,7 +66,7 @@ const messages = defineMessages({
     defaultMessage:
       '“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.',
     description:
-      'Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”.',
+      'Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the Label, and the dynamic attribute “Nickname”.',
   },
   inStage: {
     id: 'protocolBuilder.dynamicAttributesSection.inStage',
@@ -75,9 +76,9 @@ const messages = defineMessages({
   },
   inLabel: {
     id: 'protocolBuilder.dynamicAttributesSection.inLabel',
-    defaultMessage: 'the label',
+    defaultMessage: 'the Label',
     description:
-      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to.',
+      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to.',
   },
   inDynamicAttribute: {
     id: 'protocolBuilder.dynamicAttributesSection.inDynamicAttribute',
@@ -114,6 +115,26 @@ const namesDynamicAttribute = (names: readonly string[], id: string) =>
   });
 
 /**
+ * The value names in every string of a stage: the names that its text
+ * shows (`dynamicValueReferencesIn`), and a string that is itself a name,
+ * such as the value that a stage's use of a function reads. Names are
+ * parsed rather than searched for, because a name writes an id with
+ * underscores for its hyphens.
+ */
+const valueNamesIn = (value: unknown): string[] => {
+  if (typeof value === 'string') {
+    return [
+      value,
+      ...(value.includes('{')
+        ? dynamicValueReferencesIn(value).map(({ name }) => name)
+        : []),
+    ];
+  }
+  if (Array.isArray(value)) return value.flatMap(valueNamesIn);
+  return isRecord(value) ? Object.values(value).flatMap(valueNamesIn) : [];
+};
+
+/**
  * Where text shows the dynamic attribute `id`: the stages whose text names
  * it (by any role: its id is unique in the protocol), the entity type's
  * Label, and its other dynamic attributes, as the type is being edited.
@@ -129,25 +150,31 @@ const placesShowing = (
   label: boolean;
   dynamicAttributes: readonly string[];
 }> => {
-  // A function's settings name the value that it reads, as text does.
-  const functionReads = Object.entries(recordOf(draft.functions)).flatMap(
-    ([functionId, use]) =>
+  // A function's settings name the value that it reads, as text does. The
+  // ids of the uses that read it, which text names by `function_<id>`.
+  const functionReads = new Set(
+    Object.entries(recordOf(draft.functions)).flatMap(([functionId, use]) =>
       isRecord(use) &&
       typeof use.value === 'string' &&
       namesDynamicAttribute([use.value], id)
-        ? [`function_${functionId}`]
+        ? [functionId]
         : [],
+    ),
   );
   const shows = (definition: unknown) => {
     const names = dynamicAttributeValueNames(definition);
     return (
       namesDynamicAttribute(names, id) ||
-      names.some((name) => functionReads.includes(name))
+      names.some((name) => {
+        const parsed = parseDynamicValueName(name);
+        return parsed?.kind === 'function' && functionReads.has(parsed.id);
+      })
     );
   };
-  const marker = `_dynamic_${id}`;
   return {
-    stages: stages.filter((stage) => JSON.stringify(stage).includes(marker)),
+    stages: stages.filter((stage) =>
+      namesDynamicAttribute(valueNamesIn(stage), id),
+    ),
     label: Object.hasOwn(draft, LABEL_DEFINITION_KEY) && shows(draft.label),
     dynamicAttributes: dynamicAttributesOf(draft).flatMap((other) =>
       other.id !== id && shows(other.text) ? [other.name] : [],

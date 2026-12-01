@@ -431,7 +431,7 @@ export const DefaultLabel: Story = {
     await expect(section.getByText('Default label')).toBeVisible();
     await expect(
       section.getByText(
-        'Shows the node’s name, its label or its number, such as “Node 3”.',
+        'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
       ),
     ).toBeVisible();
     await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
@@ -485,7 +485,7 @@ export const CustomLabel: Story = {
 };
 
 /**
- * The dynamic attributes section: one that the label shows cannot be
+ * The dynamic attributes section: one that the Label shows cannot be
  * deleted; a new one is created in a dialog and joins the list.
  */
 export const DynamicAttributes: Story = {
@@ -505,7 +505,7 @@ export const DynamicAttributes: Story = {
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the label. Remove it from there first.',
+      '“Mood” cannot be deleted, because it is shown by the Label. Remove it from there first.',
     );
 
     await userEvent.click(

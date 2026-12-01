@@ -1631,10 +1631,6 @@
     "defaultMessage": "edge type",
     "description": "Ends the heading of a group of rows in the translation table, after the name of the codebook entry whose localized strings the rows contain, when that entry is an edge type. Written in lower case because it follows the name, as in “Codebook · Knows · edge type”."
   },
-  "architect.localization.textPlaces.ego": {
-    "defaultMessage": "Ego",
-    "description": "Names the place in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”: the ego (the participant) in the codebook. The codebook page uses the same word as a heading. It is not a heading in the translation table."
-  },
   "architect.localization.textPlaces.interface": {
     "defaultMessage": "Interview text",
     "description": "Heading of the group of rows in the translation table that contains the wording the interview itself shows, such as its buttons and messages, rather than wording written for a stage or codebook entry."
@@ -1649,7 +1645,7 @@
   },
   "architect.localization.textPlaces.participant": {
     "defaultMessage": "Participant",
-    "description": "Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”."
+    "description": "Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”"
   },
   "architect.localization.textPlaces.protocol": {
     "defaultMessage": "Protocol",
@@ -1785,7 +1781,7 @@
   },
   "architect.localization.translationTable.notUsed": {
     "defaultMessage": "Not used in {language}",
-    "description": "Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include, or the wording of a dynamic attribute that no text in that language shows. The cell cannot be edited. language is the name of the language."
+    "description": "Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include. The cell cannot be edited. language is the name of the language."
   },
   "architect.localization.translationTable.onlyTranslation": {
     "defaultMessage": "This is the only translation, and it is in {language}. Add a translation in another language before clearing it.",
@@ -1838,10 +1834,6 @@
   "architect.localization.translationTable.unlessBrowserLists": {
     "defaultMessage": "* Unless the participant’s browser also lists another language that has a translation.",
     "description": "Note under the translation table, explaining the asterisk on the tag that says which language participants see where a translation is missing. Begins with the same asterisk."
-  },
-  "architect.localization.translationTable.untranslatedVersions": {
-    "defaultMessage": "Some versions are not translated yet.",
-    "description": "Screen-reader description of a cell of the translation table whose translation contains logic (wording that changes with the case, such as one version for the participant and one for someone else), when some of its versions are empty or missing and still need to be translated."
   },
   "architect.localization.translationTableDialog.title": {
     "defaultMessage": "Translation table",

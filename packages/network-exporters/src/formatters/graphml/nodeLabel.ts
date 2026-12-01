@@ -22,6 +22,7 @@ import {
 import type { ProtocolExportInput } from '../../input';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getOwn } from '../../utils/general';
+import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 
 /** What of a protocol a node's GraphML label is read from. */
 export type LabelledProtocol = Pick<
@@ -29,10 +30,7 @@ export type LabelledProtocol = Pick<
   'codebook' | 'localization' | 'interfaceText' | 'suppliedWording'
 >;
 
-/** What the label of a node that shows an encrypted answer says. */
-const ENCRYPTED_LABEL = 'Encrypted';
-
-/** The languages of a protocol that declares none (schema 8). */
+/** The languages of a protocol whose export input names none. */
 const ENGLISH_ONLY: LocalizationDeclaration = {
   defaultLocale: 'en',
   locales: ['en'],
@@ -127,8 +125,8 @@ const formattersFor = (
         : inlineMarkdownText([shown.text]).join('');
     },
     booleanWords: { yes: 'Yes', no: 'No' },
-    versionOf: (wording, textLocale) => {
-      const shown = translationOf(wording, localization, textLocale);
+    translationOf: (text, textLocale) => {
+      const shown = translationOf(text, localization, textLocale);
       return shown === undefined
         ? { message: '', locale: textLocale }
         : { message: shown.text, locale: shown.locale };
@@ -149,8 +147,10 @@ const formattersFor = (
  * (`evaluateNodeLabel`) in the protocol's default language, read with the
  * network's nodes in the order they were added and its edges. A Label that
  * shows an encrypted answer is `Encrypted`, and one that comes out blank is
- * no label (undefined). A node type without a Label (a schema 8 codebook) is
- * labelled by the default Label.
+ * no label (undefined). A node of a type without a Label, which only a
+ * schema 8 codebook lacks, is labelled as it was before schema 9
+ * (`schema8NodeLabel`), because a schema 8 interview is exported as it was
+ * collected.
  */
 export const nodeLabeller = (
   protocol: LabelledProtocol,
@@ -168,7 +168,11 @@ export const nodeLabeller = (
   const { codebook } = protocol;
 
   return (node) => {
-    const variables = getOwn(codebook.node, node.type)?.variables;
+    const definition = getOwn(codebook.node, node.type);
+    if (definition?.label === undefined) {
+      return schema8NodeLabel(definition, node);
+    }
+    const { variables } = definition;
     const reading = evaluateNodeLabel({
       node,
       codebook,

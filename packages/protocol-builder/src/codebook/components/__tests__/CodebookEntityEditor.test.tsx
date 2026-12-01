@@ -840,7 +840,7 @@ describe('a node type’s Label', () => {
     expect(within(section).getByText('Default label')).toBeInTheDocument();
     expect(
       within(section).getByText(
-        'Shows the node’s name, its label or its number, such as “Node 3”.',
+        'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
       ),
     ).toBeInTheDocument();
     expect(within(section).queryByRole('textbox')).toBeNull();
@@ -946,6 +946,35 @@ describe('a node type’s Label', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('refuses to save a Label with an “If” that has no rules, and names the Label', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    const RULELESS = testId('condition/ruleless');
+    const condition = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: RULELESS,
+    });
+    renderEditor(
+      {
+        ...LABELLED,
+        label: { en: `{${condition}, select, true {A} other {B}}` },
+        conditions: { [RULELESS]: { about: 'node', rules: [] } },
+      },
+      onSubmit,
+    );
+
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.type(name, 's');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    expect(
+      await screen.findByText(
+        /^Label of .+ nodes: Each “If” needs at least one rule\. Select the logic to add a rule, or delete the logic\.$/,
+      ),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('keeps the Label when the section is collapsed', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
@@ -1016,7 +1045,7 @@ describe('the dynamic attributes of an entity type', () => {
       screen.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the label.',
+      '“Mood” cannot be deleted, because it is shown by the Label.',
     );
 
     await user.click(
@@ -1075,6 +1104,97 @@ describe('the dynamic attributes of an entity type', () => {
     expect(created).toEqual([
       [expect.any(String), { name: 'Feeling', text: { en: 'Calm' } }],
     ]);
+  });
+
+  it('refuses a value whose “If” has no rules, and says so under the value', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(onSubmit);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^Name/ }),
+      'Feeling',
+    );
+    const value = await within(dialog).findByRole('textbox', {
+      name: 'Value',
+    });
+    await user.click(value);
+    await user.keyboard('Calm');
+    await user.click(within(dialog).getByRole('button', { name: 'Logic' }));
+    await screen.findByRole('dialog', { name: 'Logic' });
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('dialog', { name: 'Create a dynamic attribute' }),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before Cancel discards the changes made in the dialog, and closes at once without them', async () => {
+    const user = userEvent.setup();
+    renderEditor(vi.fn<SubmitEntity>(async () => applied()));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    // Nothing changed: it closes without a question.
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Edit this dynamic attribute' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+    ).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    const name = within(reopened).getByRole('textbox', { name: /^Name/ });
+    await user.type(name, 'y');
+    await user.click(within(reopened).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Discard your changes?',
+    });
+    await user.click(
+      within(question).getByRole('button', { name: 'Keep editing' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+      ).toBeNull(),
+    );
+    expect(name).toHaveValue('Moody');
+
+    // A save closes without a question.
+    await user.click(within(reopened).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Edit this dynamic attribute' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+    ).toBeNull();
+    const list = screen.getByRole('list', { name: 'Dynamic attributes' });
+    expect(within(list).getByText('Moody')).toBeInTheDocument();
   });
 
   it('refuses “Label” as the name of a node type’s dynamic attribute', async () => {

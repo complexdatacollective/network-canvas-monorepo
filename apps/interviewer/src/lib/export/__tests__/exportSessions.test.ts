@@ -191,12 +191,11 @@ describe('runExport via the export worker', () => {
     expect(start.data.sessions).toEqual([
       expect.objectContaining({ id: 's8', finishOutcome: null }),
     ]);
-    // Read in English, with Network Canvas's wording for the default Label.
+    // Labelled from its codebook alone, as before schema 9.
     expect(start.data.protocols['hash-8']).toEqual({
       hash: 'hash-8',
       name: 'Schema 8 Protocol',
       codebook: schema8Codebook,
-      suppliedWording: SUPPLIED_WORDING,
     });
 
     worker.reply({ type: 'error', message: 'stop', stack: 'Error: stop' });

@@ -21,7 +21,8 @@ import prune from '~/utils/prune';
  * Allows for validating and previewing the protocol with the current stage changes.
  * If inserting a new stage (i.e., stageId is null), generates a temporary ID for the stage for validation/preview purposes.
  *
- * The stage is pruned (null/empty values stripped) so that preview validates the
+ * The stage is pruned (null values and empty objects stripped; empty arrays
+ * kept, as `commitStage` keeps them) so that preview validates the
  * exact shape a save would commit. The form contract excludes null, but this
  * function can also receive drafts assembled outside the form; pruning here
  * matches the `commitStage` commit boundary and avoids previewing
@@ -47,7 +48,7 @@ export function buildProtocolWithStage(
   interfaceText: readonly InterfaceTextUpdate[] = [],
   codebook: StagedCodebook = NOTHING_STAGED,
 ): CurrentProtocol {
-  const prunedStage = prune(stage);
+  const prunedStage = prune(stage, { keepEmptyArrays: true });
 
   // For new stages, generate a temp ID for validation/preview
   const stageWithId = stageId

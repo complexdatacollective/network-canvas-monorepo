@@ -336,6 +336,7 @@ describe('useProtocolForm dynamic values on an edge form', () => {
     prompt: string,
     edgeAttributes: object = {},
     edgeId = 'e1',
+    functions: object = {},
   ) {
     const form = formOf<FormField>([
       {
@@ -350,6 +351,7 @@ describe('useProtocolForm dynamic values on an edge form', () => {
       label: { en: 'Ties' },
       subject: { entity: 'edge', type: KNOWS },
       form,
+      functions,
     } as unknown as Stage;
     const store = configureStore({
       reducer: { session, protocol, ui },
@@ -482,6 +484,28 @@ describe('useProtocolForm dynamic values on an edge form', () => {
     expect(
       screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
     ).toHaveTextContent(/^How did Ada.* meet the place Harbour\?$/);
+  });
+
+  it('reads the functions of the nodes that the edge joins', () => {
+    const FIND_NAME = testId('function find name of first node');
+    const SECOND_NUMBER = testId('function number of second node');
+    renderEdgeForm(
+      `First: {${dynamicValueNameFor({ kind: 'function', id: FIND_NAME })}}, second: {${dynamicValueNameFor({ kind: 'function', id: SECOND_NUMBER })}}`,
+      {},
+      'e1',
+      {
+        [FIND_NAME]: {
+          function: 'findAttribute',
+          about: 'edgeFrom',
+          search: 'name',
+        },
+        [SECOND_NUMBER]: { function: 'nodeNumber', about: 'edgeTo' },
+      },
+    );
+
+    expect(
+      screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
+    ).toHaveTextContent(/^First: Ada, second: 2/);
   });
 
   it('shows an attribute of the edge the form is about', () => {

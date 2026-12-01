@@ -14,6 +14,7 @@ import {
   assetBlocksInMarkdown,
   CurrentProtocolSchema,
   dynamicMessageParts,
+  dynamicValueNameFor,
   escapeMessageText,
   isDefaultNodeLabel,
   type LocalizedString,
@@ -226,6 +227,98 @@ describe('SyntheticInterview', () => {
       const { node } = si.getProtocol().codebook;
       expect(isDefaultNodeLabel(node[person.id])).toBe(true);
       expect(isDefaultNodeLabel(node[place.id])).toBe(true);
+    });
+
+    it('gives a node type its own Label, with the conditions and functions that it reads', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const close = person.addVariable({ type: 'boolean', name: 'close' });
+      const IS_CLOSE = '0b1f4c2e-6a7d-4e8f-9a0b-1c2d3e4f5a6b';
+      const INITIALS = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+      const name = (spec: Parameters<typeof dynamicValueNameFor>[0]) =>
+        `{${dynamicValueNameFor(spec)}}`;
+      const text = {
+        'en-US': `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_CLOSE })}, select, true {Close: ${name({ kind: 'function', id: INITIALS })}} other {${name({ kind: 'function', id: INITIALS })}}}`,
+      };
+      const [nameVariable] = si.getVariableIds(person.id);
+      person.setLabel({
+        text,
+        conditions: {
+          [IS_CLOSE]: {
+            about: 'node',
+            rules: [
+              {
+                id: 'close',
+                type: 'node',
+                options: {
+                  type: person.id,
+                  attribute: close.id,
+                  operator: 'EXACTLY',
+                  value: true,
+                },
+              },
+            ],
+          },
+        },
+        functions: {
+          [INITIALS]: {
+            function: 'initials',
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: nameVariable!,
+            }),
+          },
+        },
+      });
+      si.addStage('DyadCensus', {
+        subject: { entity: 'node', type: person.id },
+      }).addPrompt({ text: 'Who?' });
+
+      const protocol = si.getProtocol();
+      const definition = protocol.codebook.node[person.id] as Record<
+        string,
+        unknown
+      >;
+      expect(isDefaultNodeLabel(definition)).toBe(false);
+      expect(definition.label).toEqual(text);
+      expect(definition.conditions).toEqual({
+        [IS_CLOSE]: expect.objectContaining({
+          rules: [expect.objectContaining({ id: anObjectId, type: 'node' })],
+        }),
+      });
+      expect(Object.keys(definition.functions as object)).toEqual([INITIALS]);
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+
+      person.setDefaultLabel();
+      expect(
+        isDefaultNodeLabel(si.getProtocol().codebook.node[person.id]),
+      ).toBe(true);
+    });
+
+    it('writes the uses of functions that a stage’s text shows', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const PEOPLE = '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a';
+      const functions = {
+        [PEOPLE]: { function: 'numberOfNodes' as const, nodeType: person.id },
+      };
+      si.addStage('DyadCensus', {
+        subject: { entity: 'node', type: person.id },
+        functions,
+      }).addPrompt({
+        text: {
+          'en-US': `You have named {${dynamicValueNameFor({ kind: 'function', id: PEOPLE })}} people.`,
+        },
+      });
+
+      const protocol = si.getProtocol();
+      expect((protocol.stages[0] as Record<string, unknown>).functions).toEqual(
+        functions,
+      );
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
     });
 
     it('adds variables to node type', () => {

@@ -64,9 +64,9 @@ const messages = defineMessages({
   defaultSummary: {
     id: 'protocolBuilder.labelSection.defaultSummary',
     defaultMessage:
-      'Shows the node’s name, its label or its number, such as “Node 3”.',
+      'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
     description:
-      'Summary of the default label, shown while the label section is collapsed. “Node 3” is an example of what the default label shows for a node that has no name; translate “Node” as Network Canvas’s default label does in your language.',
+      'Summary of the default label, shown while the label section is collapsed. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language.',
   },
   logicHint: {
     id: 'protocolBuilder.labelSection.logicHint',
@@ -77,9 +77,9 @@ const messages = defineMessages({
   defaultExplanation: {
     id: 'protocolBuilder.labelSection.defaultExplanation',
     defaultMessage:
-      'This is the default label. It shows the node’s name if it has one, or else its label if it has one. Otherwise it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.',
+      'This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.',
     description:
-      'Explains the default label in the label section of the node type editor. “Node 3” is an example of what it shows for a node with no name or label; translate “Node” as Network Canvas’s default label does in your language.',
+      'Explains the default label in the label section of the node type editor. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language.',
   },
   placeholder: {
     id: 'protocolBuilder.labelSection.placeholder',
@@ -103,9 +103,9 @@ const messages = defineMessages({
   confirmDescription: {
     id: 'protocolBuilder.labelSection.confirmDescription',
     defaultMessage:
-      'The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show its name, its label or its number.',
+      'The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a text attribute whose name contains “name” or “label”, or else its number.',
     description:
-      'Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”.',
+      'Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated.',
   },
 });
 
@@ -313,6 +313,7 @@ export default function LabelSection({
                       codebook: codebookWithEntity(codebook, subject, draft),
                       entity: 'node',
                       type: subject.type,
+                      forLabel: true,
                     }),
                   }}
                 />

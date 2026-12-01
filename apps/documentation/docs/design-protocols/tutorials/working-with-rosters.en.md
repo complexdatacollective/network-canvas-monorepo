@@ -182,7 +182,7 @@ After you select the roster, the **Data file columns** section of the stage list
 When you select a file, each column whose heading is the name of an attribute of the node type is mapped to that attribute at once, and is marked **Matched by name**. For each remaining column, open the list in its row and choose one of these:
 
 - an attribute that the node type already has. An attribute that another column is already mapped to cannot be chosen, and neither can an encrypted attribute, because the data file is stored without encryption.
-- **Create a new attribute named** followed by the column's heading. The new attribute's type is taken from the column's values. Empty values are ignored. If every other value is a number, the type is Number. If every other value is a date (YYYY-MM-DD), or every other value is a month (YYYY-MM), the type is Date. Otherwise, the type is Text. A **Type** control then appears beside the new attribute, where you can choose a different type.
+- **Create a new attribute named** followed by the column's heading. The new attribute's type is taken from the column's values. Empty values are ignored. If every value that is not empty is a number, the type is Number. If every such value is a date (YYYY-MM-DD), or every such value is a month (YYYY-MM), the type is Date. Otherwise, including when every value is empty, the type is Text. A **Type** control then appears beside the new attribute, where you can choose a different type.
 - **Leave this column unmapped**.
 
 In the `simpsons-roster` example, the `name`, `occupation` and `gender` columns are mapped to attributes with the same names. If the node type does not have them yet, create them from each row.

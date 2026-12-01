@@ -35,7 +35,7 @@ const messages = defineMessages({
     id: 'architect.localization.textPlaces.participant',
     defaultMessage: 'Participant',
     description:
-      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”.',
+      'Names the participant in the heading of the group of rows in the translation table whose localized strings belong to the participant in the codebook, such as the participant’s dynamic attributes. It follows “Codebook”, as in “Codebook · Participant”. It also names that group in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Participant, so nothing was saved.”',
   },
   nodeType: {
     id: 'architect.localization.textPlaces.nodeType',
@@ -48,12 +48,6 @@ const messages = defineMessages({
     defaultMessage: 'Edge type',
     description:
       'Names the kind of place in the message shown when saving the translation table is refused, before the name of the place, as in “Saving these translations would leave a problem in Edge type, “Knows”, so nothing was saved.”: an edge type in the codebook. It is not a heading in the translation table.',
-  },
-  ego: {
-    id: 'architect.localization.textPlaces.ego',
-    defaultMessage: 'Ego',
-    description:
-      'Names the place in the message shown when saving the translation table is refused, as in “Saving these translations would leave a problem in Ego, so nothing was saved.”: the ego (the participant) in the codebook. The codebook page uses the same word as a heading. It is not a heading in the translation table.',
   },
   protocol: {
     id: 'architect.localization.textPlaces.protocol',
@@ -164,18 +158,21 @@ export const describePlace = (
         variableNames: (id) => definition?.variables?.[id]?.name,
       };
     }
-    case 'ego':
+    case 'ego': {
+      // The refused save names the group as the table's heading names it.
+      const participant = intl.formatMessage(messages.participant);
       return {
-        kind: intl.formatMessage(messages.ego),
+        kind: participant,
         name: null,
         heading: {
           place: intl.formatMessage(messages.codebook),
-          name: { text: intl.formatMessage(messages.participant), lang: null },
+          name: { text: participant, lang: null },
           detail: null,
         },
         href: codebookHref(),
         variableNames: (id) => codebook.ego?.variables?.[id]?.name,
       };
+    }
     case 'interface': {
       const kind = intl.formatMessage(messages.interface);
       return {

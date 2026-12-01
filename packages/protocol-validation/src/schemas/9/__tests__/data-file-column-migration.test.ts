@@ -62,7 +62,11 @@ const migrate = (document: unknown, dataFileColumns?: unknown) =>
 
 /** Columns of a data file whose values are all text. */
 const textColumns = (...headings: string[]) =>
-  headings.map((heading) => ({ heading, inferredType: { type: 'text' } }));
+  headings.map((heading) => ({
+    heading,
+    inferredType: { type: 'text' },
+    sampleValues: [],
+  }));
 
 const personVariables = (migrated: unknown) =>
   recordAt(migrated, ['codebook', 'node', 'person', 'variables']);
@@ -101,7 +105,10 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
         { id: 'roster', name: source, data },
       ]);
       expect(dataFileColumns).toEqual({
-        roster: textColumns('name', 'Nickname', 'email'),
+        roster: textColumns('name', 'Nickname', 'email').map((column) => ({
+          ...column,
+          sampleValues: [expect.any(String)],
+        })),
       });
 
       const migrated = migrate(document, dataFileColumns);
@@ -316,16 +323,18 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     };
     const migrated = migrate(document, {
       roster: [
-        { heading: 'age', inferredType: { type: 'number' } },
+        { heading: 'age', inferredType: { type: 'number' }, sampleValues: [] },
         {
           heading: 'born',
           inferredType: { type: 'datetime', resolution: 'full' },
+          sampleValues: [],
         },
         {
           heading: 'started',
           inferredType: { type: 'datetime', resolution: 'month' },
+          sampleValues: [],
         },
-        { heading: 'email', inferredType: { type: 'text' } },
+        { heading: 'email', inferredType: { type: 'text' }, sampleValues: [] },
       ],
     });
     const variables = personVariables(migrated);

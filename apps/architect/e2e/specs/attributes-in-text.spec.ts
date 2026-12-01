@@ -42,7 +42,7 @@ const FIRST_NAME = egoName(EGO_FIRST_NAME_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
-  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a condition or today’s date\./;
+  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date\./;
 
 type Stage = CurrentProtocol['stages'][number];
 

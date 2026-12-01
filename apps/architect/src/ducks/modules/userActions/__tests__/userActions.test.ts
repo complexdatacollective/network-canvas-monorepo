@@ -186,8 +186,16 @@ const ROSTER_CSV = 'name,age\nAda,36\nGrace,45\n';
 // The columns of `ROSTER_CSV`, as `collectDataFileColumns` reads them.
 const ROSTER_COLUMNS = {
   roster: [
-    { heading: 'name', inferredType: { type: 'text' } },
-    { heading: 'age', inferredType: { type: 'number' } },
+    {
+      heading: 'name',
+      inferredType: { type: 'text' },
+      sampleValues: ['Ada', 'Grace'],
+    },
+    {
+      heading: 'age',
+      inferredType: { type: 'number' },
+      sampleValues: ['36', '45'],
+    },
   ],
 };
 const schema8Roster = () => ({

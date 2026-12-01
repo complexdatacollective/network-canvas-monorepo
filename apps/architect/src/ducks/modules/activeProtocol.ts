@@ -142,7 +142,7 @@ const activeProtocolSlice = createSlice({
       ),
     // Several texts in one step, so one undo takes back the whole set.
     // The translation table's save: the texts, and the conditions and
-    // dynamic attributes that its text declares (see `setTranslations`).
+    // uses of functions that its text declares (see `setTranslations`).
     setProtocolLocalizedStrings: (
       state,
       action: PayloadAction<{

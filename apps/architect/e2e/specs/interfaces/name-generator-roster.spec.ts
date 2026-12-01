@@ -199,3 +199,46 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     'name-generator-roster-stage.json',
   );
 });
+
+// A roster stage must have a column mapping, and a mapping with no columns
+// mapped is valid. The save keeps the empty mapping rather than dropping it,
+// which would leave the stage invalid.
+test('saves a NameGeneratorRoster stage that leaves every column unmapped', async ({
+  architectPage,
+  seed,
+}) => {
+  await seed(rosterProtocol(), {
+    assets: [
+      { assetId: 'roster_data', name: 'roster.json', data: ROSTER_DATA },
+    ],
+  });
+  await gotoProtocol(architectPage);
+
+  const editor = new StageEditor(architectPage);
+  await editor.createNew('NameGeneratorRoster');
+  await editor.setStageName('Select From Roster');
+  await selectOrCreateNodeType(architectPage, 'person');
+  await selectNetworkAsset(editor.field('dataSource'), 'Roster');
+
+  const columns = architectPage.getByRole('region', {
+    name: 'Data file columns',
+  });
+  await expect(columns).toContainText('0 of 3 columns are mapped.');
+
+  await addPrompt(editor.field('prompts'), async () => {
+    await editor.fillRichText('Prompt text', 'Choose someone from the roster');
+  });
+
+  await editor.expectNoIssues();
+  await editor.save();
+
+  const protocol = await readProtocolJson(architectPage, (saved) =>
+    saved.stages.some((stage) => stage.type === 'NameGeneratorRoster'),
+  );
+  const stage = protocol.stages[0];
+  if (stage?.type !== 'NameGeneratorRoster') {
+    throw new Error(`expected NameGeneratorRoster stage, got ${stage?.type}`);
+  }
+  expect(stage.dataSource).toBe('roster_data');
+  expect(stage.columnMapping).toEqual([]);
+});

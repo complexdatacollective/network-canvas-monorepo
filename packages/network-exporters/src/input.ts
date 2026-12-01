@@ -83,7 +83,10 @@ export type ProtocolExportInput = {
   codebook: Codebook;
   /**
    * The protocol's languages. GraphML labels each node with its Label in the
-   * default language. A schema 8 protocol has none, and is read in English.
+   * default language, or in English where this is missing. A schema 8
+   * protocol has neither languages nor Labels, and its nodes are labelled as
+   * they were before schema 9, so it needs none of `localization`,
+   * `interfaceText` and `suppliedWording`.
    */
   localization?: LocalizationDeclaration;
   /**

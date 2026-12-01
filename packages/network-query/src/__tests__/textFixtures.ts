@@ -96,10 +96,10 @@ export const formattersIn = (
   resolveLabel: (label: LocalizedString) =>
     (label[locale] ?? Object.values(label)[0] ?? '').replaceAll('**', ''),
   booleanWords: { yes: 'Yes', no: 'No' },
-  versionOf: (wording, textLocale) => {
-    const own = wording[textLocale];
+  translationOf: (text, textLocale) => {
+    const own = text[textLocale];
     if (own !== undefined) return { message: own, locale: textLocale };
-    const [found] = Object.entries(wording);
+    const [found] = Object.entries(text);
     return { message: found?.[1] ?? '', locale: found?.[0] ?? textLocale };
   },
   encryptedValue: () => 'Encrypted',

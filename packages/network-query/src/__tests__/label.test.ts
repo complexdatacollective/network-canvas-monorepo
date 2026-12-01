@@ -234,7 +234,7 @@ describe('evaluateNodeLabel, with the default Label', () => {
 
 describe('evaluateNodeLabel, with a researcher’s Label', () => {
   const HAS_ALIAS = testId('condition has an alias');
-  const IS_PARTICIPANT = testId('condition is the participant');
+  const HAS_NUMBER_TWO = testId('condition node number is two');
   const NUMBER = testId('function node number');
   const conditions = {
     [HAS_ALIAS]: {
@@ -247,13 +247,13 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
         },
       ],
     },
-    [IS_PARTICIPANT]: {
+    [HAS_NUMBER_TWO]: {
       about: 'node',
       rules: [
         {
-          type: 'participant',
-          id: testId('rule is the participant'),
-          options: { is: true },
+          type: 'function',
+          id: testId('rule node number is two'),
+          options: { function: NUMBER, operator: 'EXACTLY', value: 2 },
         },
       ],
     },
@@ -263,15 +263,17 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   it('chooses its words by If…, else if… and otherwise', () => {
     const definition = customType(
       {
-        en: `{${conditionName(IS_PARTICIPANT)}, select, true {You} other {{${conditionName(HAS_ALIAS)}, select, true {*{${node.alias}}*} other {Someone}}}}`,
+        en: `{${conditionName(HAS_NUMBER_TWO)}, select, true {Second} other {{${conditionName(HAS_ALIAS)}, select, true {*{${node.alias}}*} other {Someone}}}}`,
       },
       { conditions, functions },
     );
-    expect(
-      labelOf({ [ALIAS]: 'Ace' }, definition, { participant: true }).text,
-    ).toBe('You');
-    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Ace');
-    expect(labelOf({}, definition).text).toBe('Someone');
+    // Node b is the second node in the network, and node a the first.
+    const first = (attributes: Record<string, unknown>) => ({
+      node: { _uid: 'a', type: PERSON, attributes },
+    });
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Second');
+    expect(labelOf({}, definition, first({ [ALIAS]: 'Ace' })).text).toBe('Ace');
+    expect(labelOf({}, definition, first({})).text).toBe('Someone');
   });
 
   it('chooses its words by If not…', () => {
@@ -417,7 +419,6 @@ describe('labelPlan', () => {
       readsNodeOrder: true,
       readsCounts: false,
     });
-    expect(plan.attributes).toEqual([NAME, LABEL]);
   });
 
   it('says what a Label reads through its functions and dynamic attributes', () => {
@@ -451,7 +452,6 @@ describe('labelPlan', () => {
       readsEdges: false,
       readsNodeOrder: false,
       readsCounts: true,
-      attributes: [],
     });
   });
 

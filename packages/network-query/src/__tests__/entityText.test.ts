@@ -415,6 +415,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const WHO_ID = testId('dynamic who');
   const CALLED_ID = testId('dynamic called');
   const IS_PARTICIPANT = testId('condition is the participant');
+  const IS_SOMEONE_ELSE = testId('condition is not the participant');
+  const OTHER_ID = testId('dynamic other');
   const PROTOCOL_NAME = dynamicValueNameFor({
     kind: 'intrinsic',
     name: 'protocolName',
@@ -459,6 +461,16 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
               },
             ],
           },
+          [IS_SOMEONE_ELSE]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'participant',
+                id: testId('rule is not the participant'),
+                options: { is: false },
+              },
+            ],
+          },
         },
         dynamicAttributes: {
           [PEEK_ID]: {
@@ -471,6 +483,12 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
             name: 'who',
             text: {
               en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_PARTICIPANT })}, select, true {you} other {them}}`,
+            },
+          },
+          [OTHER_ID]: {
+            name: 'other',
+            text: {
+              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_SOMEONE_ELSE })}, select, true {them} other {you}}`,
             },
           },
           [CALLED_ID]: {
@@ -561,6 +579,13 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     expect(shown(who, { participants: { dyadSource: true } })).toBe('you');
     expect(shown(who, { participants: { dyadTarget: true } })).toBe('them');
     expect(shown(who)).toBe('them');
+  });
+
+  it('reads a node on screen as someone else where the interview does not say whether it is the participant', () => {
+    const other = `{${ownDynamic('dyadSource', OTHER_ID)}}`;
+    expect(shown(other)).toBe('them');
+    expect(shown(other, { participants: { dyadSource: false } })).toBe('them');
+    expect(shown(other, { participants: { dyadSource: true } })).toBe('you');
   });
 
   it('shows the label that the host gives in place of the codebook Label', () => {

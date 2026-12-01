@@ -145,6 +145,66 @@ describe('buildProtocolWithStage', () => {
     expect(builtResult.success).toBe(true);
   });
 
+  it('keeps the empty column mapping of a panel whose nodes come from a data file', async () => {
+    // A panel whose nodes come from a data file must have a column mapping,
+    // and a mapping with no columns mapped is valid. Dropping the empty list
+    // would leave the panel without its required mapping.
+    const wipStage = {
+      ...makeProtocol().stages[0],
+      panels: [
+        {
+          id: createProtocolObjectId(),
+          title: { en: 'My roster' },
+          dataSource: 'roster-asset-id',
+          columnMapping: [],
+        },
+      ],
+    } as unknown as Stage;
+
+    const builtProtocol = buildProtocolWithStage(
+      makeProtocol(),
+      wipStage,
+      STAGE_ID,
+    );
+    const panel = (
+      builtProtocol.stages[0] as Stage & {
+        panels: { columnMapping?: unknown }[];
+      }
+    ).panels[0];
+    expect(panel?.columnMapping).toEqual([]);
+    expect((await validateProtocol(builtProtocol)).success).toBe(true);
+  });
+
+  it('keeps the empty column mapping of a Name Generator Roster stage', async () => {
+    const fixture = allInterfaces as unknown as CurrentProtocol;
+    const roster = fixture.stages.find(
+      ({ type }) => type === 'NameGeneratorRoster',
+    );
+    if (roster?.type !== 'NameGeneratorRoster') {
+      throw new Error('No roster stage');
+    }
+    // Every column left unmapped. The roster's card, sort and search
+    // settings may name only attributes that a column is mapped to, so they
+    // go with the mapping.
+    const {
+      cardOptions: _cardOptions,
+      sortOptions: _sortOptions,
+      searchOptions: _searchOptions,
+      ...rest
+    } = roster;
+    const unmapped = { ...rest, columnMapping: [] } as Stage;
+
+    const built = buildProtocolWithStage(
+      withInterfaceText(fixture),
+      unmapped,
+      roster.id,
+    );
+    const builtRoster = built.stages.find(({ id }) => id === roster.id);
+    expect(builtRoster).toHaveProperty('columnMapping', []);
+    const result = await validateProtocol(built, { draft: true });
+    expect(result.success ? [] : result.error).toEqual([]);
+  });
+
   it('leaves a panel with no title as an invalid protocol so preview stays disabled', async () => {
     // A panel created but not yet titled. Pruning strips the null/undefined
     // title entirely, leaving the required `title` field missing — which keeps

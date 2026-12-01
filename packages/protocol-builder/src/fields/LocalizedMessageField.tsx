@@ -370,7 +370,7 @@ type SuppliedWordingEntry = Readonly<{
   value: string;
   label: string;
   /** A placeholder is a value; a choice or a number is wording. */
-  group: 'interview' | 'dynamic';
+  group: 'placeholder' | 'switch';
   content: readonly RichTextContent[];
   /**
    * Whether the version that the caret is in, given the versions around it
@@ -381,9 +381,9 @@ type SuppliedWordingEntry = Readonly<{
 
 /**
  * The Attribute menu of wording supplied by Network Canvas, as in any other
- * text: each placeholder under "Interview attributes", and each choice and
- * number that the wording can change with under "Dynamic attributes", which
- * puts in a version for each of its cases or plural forms.
+ * text: each placeholder under "Placeholders", and each choice and number
+ * that the wording can change with under "Choices and numbers", which puts
+ * in a version for each of its cases or plural forms.
  */
 function SuppliedWordingMenu({
   insert,
@@ -404,10 +404,14 @@ function SuppliedWordingMenu({
     ),
   );
   const marker = intl.formatMessage(messages.required);
-  const groups: VariablePickerGroup[] = (['interview', 'dynamic'] as const)
+  const groups: VariablePickerGroup[] = (['placeholder', 'switch'] as const)
     .map((group) => ({
       id: group,
-      label: intl.formatMessage(attributeGroupMessages[group]),
+      label: intl.formatMessage(
+        group === 'placeholder'
+          ? attributeGroupMessages.placeholders
+          : attributeGroupMessages.choicesAndNumbers,
+      ),
       options: entries
         .filter((entry) => entry.group === group)
         .map(({ value, label }) => ({
@@ -420,7 +424,7 @@ function SuppliedWordingMenu({
   const pillOf = (value: string): VariablePillProps => {
     const entry = entries.find((each) => each.value === value);
     const name = entry?.label ?? value;
-    return entry?.group === 'dynamic'
+    return entry?.group === 'switch'
       ? { name, kind: 'dynamic', ...language }
       : placeholderPill(name, language);
   };
@@ -612,7 +616,7 @@ export function LocalizedMessageVersions({
         return {
           value: `value:${argument}`,
           label,
-          group: 'interview',
+          group: 'placeholder',
           required: missingIn(argument),
           content: inlineContent(
             [{ kind: 'argument', name: argument }],
@@ -634,7 +638,7 @@ export function LocalizedMessageVersions({
       return {
         value: `${declared.kind}:${argument}`,
         label,
-        group: 'dynamic',
+        group: 'switch',
         // A number can be required; a choice never is.
         required: missingIn(argument),
         content: inlineContent(

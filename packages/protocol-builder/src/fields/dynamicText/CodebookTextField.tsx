@@ -152,8 +152,9 @@ export function CodebookTextField({
         codebook: fullCodebook,
         entity,
         ...(type !== undefined && { type }),
+        forLabel: definitionKey === LABEL_DEFINITION_KEY,
       }),
-    [fullCodebook, entity, type],
+    [fullCodebook, entity, type, definitionKey],
   );
 
   // The Label and the dynamic attributes that would show this definition,

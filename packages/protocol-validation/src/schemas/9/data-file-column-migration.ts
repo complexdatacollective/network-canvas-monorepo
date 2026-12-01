@@ -17,10 +17,11 @@ import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
  * each with the type inferred from its values, as `collectDataFileColumns`
  * reads them from the protocol's files. The 8→9 migration cannot read files,
  * so a host that has them reads the columns first and passes them as the
- * migration's `dataFileColumns` dependency.
+ * migration's `dataFileColumns` dependency. The migration reads only each
+ * column's heading and type, not its sample values.
  */
 export type DataFileColumns = Readonly<
-  Record<string, readonly DataFileColumn[]>
+  Record<string, readonly Pick<DataFileColumn, 'heading' | 'inferredType'>[]>
 >;
 
 /**

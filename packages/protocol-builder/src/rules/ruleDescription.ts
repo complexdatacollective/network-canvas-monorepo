@@ -252,6 +252,11 @@ export type FunctionRuleReading = Readonly<{
   label: (id: string) => string | undefined;
   /** What the use gives, or undefined for one that the owner does not declare. */
   resultType: (id: string) => 'text' | 'number' | undefined;
+  /**
+   * Whether the use's result may come from an encrypted attribute, so that a
+   * rule can only check whether it has an answer. Absent, no use does.
+   */
+  readsEncrypted?: (id: string) => boolean;
 }>;
 
 export type DescribeRuleInput = Readonly<{
@@ -780,7 +785,22 @@ const describeFunctionRule = (
     typeof options.operator === 'string' && options.operator !== ''
       ? options.operator
       : undefined;
+  // Rules are checked without the participant's passphrase, so a result
+  // that may come from an encrypted attribute can only be checked for an
+  // answer, as an encrypted attribute itself can.
+  const readsEncrypted =
+    functionId !== undefined &&
+    functions?.readsEncrypted?.(functionId) === true;
   if (
+    readsEncrypted &&
+    operatorId !== undefined &&
+    !isPresenceOperator(operatorId)
+  ) {
+    problems.push({
+      code: 'encryptedAttribute',
+      message: intl.formatMessage(problemMessages.encryptedFunction),
+    });
+  } else if (
     resultType !== undefined &&
     operatorId !== undefined &&
     !(
@@ -1641,6 +1661,13 @@ const problemMessages = defineMessages({
       'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all.',
+  },
+  encryptedFunction: {
+    id: 'protocolBuilder.ruleDescription.encryptedFunction',
+    defaultMessage:
+      'This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
   },
   invalidOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperator',

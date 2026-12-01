@@ -1,9 +1,11 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import {
   codebookDefinitionsOf,
+  dynamicAttributeValueNames,
   findDynamicAttributeProblems,
   isBlankMessage,
   LABEL_DEFINITION_KEY,
+  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../protocol-context.ts';
@@ -27,6 +29,13 @@ const messages = defineMessages({
     defaultMessage: 'Enter the label, or use the default label.',
     description:
       'Shown under the editor of a node type’s own label when it is empty in every language. “Use the default label” is the button that gives the node type the label that Network Canvas provides.',
+  },
+  rulesRequired: {
+    id: 'protocolBuilder.dynamicAttributeProblem.rulesRequired',
+    defaultMessage:
+      'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+    description:
+      'Shown under the value of a dynamic attribute, or of a node type’s label, that contains logic with an “If” that has no rules. Logic is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added. “Delete logic” is a button in those settings.',
   },
   labelProblem: {
     id: 'protocolBuilder.dynamicAttributeProblem.labelProblem',
@@ -102,6 +111,43 @@ const blankDefinitionProblems = (
     },
   );
 
+/** The ids of the conditions of an entity type that have no rules. */
+const conditionsWithoutRules = (
+  entityDefinition: Readonly<Record<string, unknown>>,
+): ReadonlySet<string> => {
+  const { conditions } = entityDefinition;
+  if (!isRecord(conditions)) return new Set();
+  return new Set(
+    Object.entries(conditions).flatMap(([id, condition]) =>
+      isRecord(condition) &&
+      (!Array.isArray(condition.rules) || condition.rules.length === 0)
+        ? [id]
+        : [],
+    ),
+  );
+};
+
+/**
+ * The definitions whose text, in any language, has an “If” whose condition
+ * has no rules. The Logic tool creates an “If” without rules, and the
+ * protocol refuses a condition that has none.
+ */
+const rulelessConditionProblems = (
+  entityDefinition: Readonly<Record<string, unknown>>,
+): CodebookDefinitionProblem[] => {
+  const ruleless = conditionsWithoutRules(entityDefinition);
+  if (ruleless.size === 0) return [];
+  return Object.entries(codebookDefinitionsOf(entityDefinition)).flatMap(
+    ([key, definition]): CodebookDefinitionProblem[] =>
+      dynamicAttributeValueNames(definition).some((name) => {
+        const parsed = parseDynamicValueName(name);
+        return parsed?.kind === 'condition' && ruleless.has(parsed.conditionId);
+      })
+        ? [{ key, message: createMessageError(messages.rulesRequired) }]
+        : [],
+  );
+};
+
 /**
  * The definitions whose wording shows itself, directly or through the type's
  * other definitions (`findDynamicAttributeProblems`), by key and language.
@@ -137,10 +183,11 @@ const selfShowingProblems = (
 /**
  * The problems of the definitions of one codebook entity type, read from
  * `entityDefinition` as it is being edited: text that has no wording in any
- * language, and the wording of a Label or a dynamic attribute that shows
- * itself, directly or through the type's other definitions
- * (`findDynamicAttributeProblems`). Everything else about the wording is
- * said by its editor, as for any text.
+ * language, text with an “If” that has no rules (both said under the
+ * definition's value, so under no language), and the wording of a Label or
+ * a dynamic attribute that shows itself, directly or through the type's
+ * other definitions (`findDynamicAttributeProblems`). Everything else about
+ * the wording is said by its editor, as for any text.
  */
 export const codebookDefinitionProblems = (
   subject: CodebookSubject,
@@ -149,6 +196,7 @@ export const codebookDefinitionProblems = (
   if (!isRecord(entityDefinition)) return [];
   return [
     ...blankDefinitionProblems(entityDefinition),
+    ...rulelessConditionProblems(entityDefinition),
     ...selfShowingProblems(subject, entityDefinition),
   ];
 };

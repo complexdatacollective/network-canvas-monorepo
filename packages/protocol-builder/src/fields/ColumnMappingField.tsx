@@ -23,6 +23,7 @@ import {
 } from '@codaco/fresco-ui/Table';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Variable } from '@codaco/protocol-validation';
+import { normalizeForComparison } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../codebook/editing.ts';
 import { variableTypeLabel } from '../codebook/variableTypeLabels.ts';
@@ -99,9 +100,10 @@ const columnMappingMessages = defineMessages({
   },
   createDescription: {
     id: 'protocolBuilder.columnMapping.createDescription',
-    defaultMessage: 'You can choose its type next.',
+    defaultMessage:
+      'Its type is taken from the column’s values. You can change the type after the attribute is created.',
     description:
-      'Line under the choice that creates a new attribute for a column, saying that a type control appears beside the attribute once it has been created.',
+      'Line under the choice that creates a new attribute for a column. The new attribute’s type (Number, Date or Text) is taken from the values in the column, and a Type control to change it appears beside the attribute once it has been created.',
   },
   usedByColumn: {
     id: 'protocolBuilder.columnMapping.usedByColumn',
@@ -433,16 +435,39 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
   );
 }
 
-/** The cell that names a column: its heading. */
-function HeadingCell({ id, heading }: { id: string; heading: string }) {
+/**
+ * The cell that names a column: its heading (`id`, which names the row's
+ * controls), and below it the first values of the column, if any, so that
+ * the researcher can tell what it contains.
+ */
+function HeadingCell({
+  id,
+  heading,
+  sampleValues = [],
+}: Readonly<{
+  id: string;
+  heading: string;
+  sampleValues?: readonly string[];
+}>) {
+  const intl = useAppIntl();
   return (
-    <TableCell id={id} className="align-top">
+    <TableCell className="align-top">
       <span
-        className="font-monospace text-match-parent wrap-anywhere"
+        id={id}
+        className="font-monospace text-match-parent block wrap-anywhere"
         dir="auto"
       >
         {heading}
       </span>
+      {sampleValues.length > 0 && (
+        <span
+          data-column-samples
+          className="text-match-parent block text-sm wrap-anywhere text-current/70"
+          dir="auto"
+        >
+          {intl.formatList(sampleValues, { type: 'unit', style: 'short' })}
+        </span>
+      )}
     </TableCell>
   );
 }
@@ -487,9 +512,12 @@ function ColumnRow({
   const held = variable === undefined ? undefined : variables[variable];
   const isNew = variable !== undefined && created.has(variable);
 
-  // A new attribute cannot take a name that another attribute already has.
+  // A new attribute cannot take a name that another attribute already has,
+  // compared as the codebook compares names when it creates one: ignoring
+  // letter case.
   const nameTaken = Object.values(variables).some(
-    ({ name }) => name.normalize('NFC') === heading.normalize('NFC'),
+    ({ name }) =>
+      normalizeForComparison(name) === normalizeForComparison(heading),
   );
 
   const choose = async (next: string) => {
@@ -560,7 +588,11 @@ function ColumnRow({
 
   return (
     <TableRow data-column={heading}>
-      <HeadingCell id={headingId} heading={heading} />
+      <HeadingCell
+        id={headingId}
+        heading={heading}
+        sampleValues={column.sampleValues}
+      />
       <TableCell>
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-48 flex-1">

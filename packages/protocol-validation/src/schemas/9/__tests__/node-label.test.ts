@@ -183,7 +183,7 @@ describe('a node type’s Label', () => {
       expect.objectContaining({
         path: `${LABEL_PATH}.en`,
         message:
-          'A logic block cannot be shown as words. It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
+          'Logic cannot be shown as words. It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
       }),
     ]);
   });

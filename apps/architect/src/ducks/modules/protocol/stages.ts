@@ -254,7 +254,7 @@ const stagesSlice = createSlice({
           state.splice(
             creationIndex(state, stage, index),
             0,
-            prune({ ...initialStage, ...stage }),
+            prune({ ...initialStage, ...stage }, { keepEmptyArrays: true }),
           );
           return;
         }
@@ -263,7 +263,10 @@ const stagesSlice = createSlice({
         const current = state[existing];
         if (current === undefined) return;
 
-        state[existing] = prune({ ...stage, id: current.id });
+        state[existing] = prune(
+          { ...stage, id: current.id },
+          { keepEmptyArrays: true },
+        );
       });
   },
 });

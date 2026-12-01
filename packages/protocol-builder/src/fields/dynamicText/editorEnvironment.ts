@@ -112,8 +112,11 @@ export type FunctionSettingsSource = Readonly<{
 export type FunctionRuleSource = FunctionSettingsSource &
   Readonly<{
     functions: Functions;
-    /** Adds `use` under a new id, and answers the id. */
-    add?: (use: FunctionUse) => string;
+    /**
+     * Adds `use` under `id`, a new id (`createFunctionId`). The rule editor
+     * calls it only when the rule that compares the use is saved.
+     */
+    add?: (id: string, use: FunctionUse) => void;
   }>;
 
 /**

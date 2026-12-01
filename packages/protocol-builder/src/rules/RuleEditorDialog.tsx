@@ -1,5 +1,12 @@
 import { isEqual } from 'es-toolkit/compat';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -18,6 +25,7 @@ import {
   createProtocolObjectId,
   EdgeCountComparisons,
   edgeCountNeedsValue,
+  type FunctionUse,
   type VariableType,
 } from '@codaco/protocol-validation';
 
@@ -76,6 +84,7 @@ import {
   ruleVariableType,
 } from './ruleCodebook.ts';
 import {
+  FunctionRulesProvider,
   functionRuleReadingOf,
   useFunctionRules,
   useHasGivenRuleCodebook,
@@ -1634,19 +1643,26 @@ function FunctionRuleFields({
   operator: string | undefined;
 }>) {
   const intl = useAppIntl();
+  const reading = functionRuleReadingOf(source);
   const resultType =
-    functionId === undefined
-      ? undefined
-      : functionRuleReadingOf(source).resultType(functionId);
+    functionId === undefined ? undefined : reading.resultType(functionId);
+  // A result that may come from an encrypted attribute can only be checked
+  // for an answer: rules are checked without the participant's passphrase.
+  const readsEncrypted =
+    functionId !== undefined && reading.readsEncrypted?.(functionId) === true;
   const operatorOptions = useMemo(
     () =>
       resultType === undefined
         ? []
-        : ruleOperatorOptions(resultType, operator, intl).map((option) => ({
+        : ruleOperatorOptions(
+            readsEncrypted ? 'encrypted' : resultType,
+            operator,
+            intl,
+          ).map((option) => ({
             ...option,
             label: functionOperatorText(option.value, intl),
           })),
-    [intl, operator, resultType],
+    [intl, operator, resultType, readsEncrypted],
   );
   return (
     <Section
@@ -1917,6 +1933,46 @@ function RuleEditorFields({
   );
 }
 
+/**
+ * The owner's uses of functions as the rule editor offers them: with the
+ * uses chosen in this dialog, which are kept here until the rule is saved.
+ * Choosing a function in a rule that is then cancelled must change nothing
+ * of the owner's: not its functions, and not a node type's default Label,
+ * which a write would make the type's own. `commitPendingUse` adds the
+ * chosen use that the saved rule compares, and no other.
+ */
+const usePendingFunctionUses = (
+  owner: FunctionRuleSource | undefined,
+):
+  | Readonly<{
+      source: FunctionRuleSource;
+      commitPendingUse: (id: string | undefined) => void;
+    }>
+  | undefined => {
+  const [pending, setPending] = useState<Readonly<Record<string, FunctionUse>>>(
+    {},
+  );
+  return useMemo(() => {
+    if (owner === undefined) return undefined;
+    const { add } = owner;
+    return {
+      source: {
+        ...owner,
+        functions: { ...owner.functions, ...pending },
+        ...(add !== undefined && {
+          add: (id: string, use: FunctionUse) =>
+            setPending((current) => ({ ...current, [id]: use })),
+        }),
+      },
+      commitPendingUse: (id) => {
+        if (id === undefined || !Object.hasOwn(pending, id)) return;
+        const use = pending[id];
+        if (use !== undefined) add?.(id, use);
+      },
+    };
+  }, [owner, pending]);
+};
+
 export type RuleEditorDialogProps = Readonly<{
   open: boolean;
   /** The rule as this editing session opened on it. */
@@ -2025,7 +2081,8 @@ export default function RuleEditorDialog({
    * which is what let a rule pointed at a deleted entity type be saved from
    * here and marked broken by the row a moment later.
    */
-  const functionRules = useFunctionRules();
+  const ownerFunctionRules = useFunctionRules();
+  const functionRules = usePendingFunctionUses(ownerFunctionRules);
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
     targets: allowedTargets,
@@ -2033,7 +2090,7 @@ export default function RuleEditorDialog({
     functions:
       functionRules === undefined
         ? undefined
-        : functionRuleReadingOf(functionRules),
+        : functionRuleReadingOf(functionRules.source),
   });
 
   /**
@@ -2069,20 +2126,27 @@ export default function RuleEditorDialog({
     [judgeAgainst],
   );
 
+  const { commitPendingUse } = functionRules ?? {};
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): DialogFormErrors | undefined => {
-      const refused = onSave({
+      const rule: RuleDraft = {
         id: ruleId.current,
         ...ruleDraftFromValues(values),
-      });
+      };
+      const refused = onSave(rule);
       // Recorded only once the rule has actually been taken. Marking a refused
       // save as this session's outcome would leave the editor with no way out:
       // `handleClose` swallows every dismissal that follows one.
       if (refused !== undefined) return refused;
+      // The use of a function that the rule compares reaches the owner with
+      // the rule, never before it.
+      if (rule.type === FUNCTION_TARGET) {
+        commitPendingUse?.(seedString(rule, 'function'));
+      }
       saved.current = true;
       return undefined;
     },
-    [onSave],
+    [commitPendingUse, onSave],
   );
 
   const handleClose = useCallback(() => {
@@ -2103,12 +2167,17 @@ export default function RuleEditorDialog({
       finalFocus={finalFocus}
       layoutId={layoutId}
     >
-      <RuleEditorFields
-        seed={seed}
-        ruleTypes={ruleTypes}
-        allowEncryptedAttributes={allowEncryptedAttributes}
-        description={intl.formatMessage(messages.description, descriptionTags)}
-      />
+      <FunctionRulesProvider value={functionRules?.source}>
+        <RuleEditorFields
+          seed={seed}
+          ruleTypes={ruleTypes}
+          allowEncryptedAttributes={allowEncryptedAttributes}
+          description={intl.formatMessage(
+            messages.description,
+            descriptionTags,
+          )}
+        />
+      </FunctionRulesProvider>
     </DialogForm>
   );
 }

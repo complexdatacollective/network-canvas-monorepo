@@ -631,11 +631,15 @@ export const InferredColumnTypeSchema = Schema.Union([
 
 /**
  * One column of a network data file: its heading, spelled exactly as the
- * interview reads it, and the type inferred from its values.
+ * interview reads it, the type inferred from its values, and its first few
+ * values that are not empty, which help a researcher recognise it. The
+ * values may identify participants; an inspection redacts its `columns` as a
+ * whole, so they never reach a log.
  */
 export const DataFileColumnSchema = Schema.Struct({
   heading: Schema.String,
   inferredType: InferredColumnTypeSchema,
+  sampleValues: Schema.Array(Schema.String),
 });
 
 export const ResourceInspectionSchema = Schema.Struct({

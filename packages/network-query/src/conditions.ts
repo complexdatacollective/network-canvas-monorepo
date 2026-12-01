@@ -86,10 +86,14 @@ const ruleHolds = (
     );
   }
   if (rule.type === 'participant') {
-    // Only where the interview says whether a node is the participant is
-    // either answer true.
+    // A node on screen is the participant only where the interview says so
+    // (the Family Pedigree's person form): everywhere else it is someone
+    // else. An edge, or a role with nothing on screen, is neither.
     return (
-      about !== undefined && sources.participants?.[about] === rule.options.is
+      about !== undefined &&
+      about !== 'edge' &&
+      sources.attributes[about] !== undefined &&
+      (sources.participants?.[about] ?? false) === rule.options.is
     );
   }
   const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;

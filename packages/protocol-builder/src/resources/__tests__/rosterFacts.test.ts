@@ -120,9 +120,16 @@ describe('readRosterFacts', () => {
       ).toEqual({
         counts: { nodes: 1, edges: 0 },
         variableNames: ['__proto__', 'constructor', 'name', 'toString'],
-        columns: ['name', '__proto__', 'constructor', 'toString'].map(
-          (heading) => ({ heading, inferredType: { type: 'text' } }),
-        ),
+        columns: [
+          ['name', 'Ada'],
+          ['__proto__', 'a'],
+          ['constructor', 'b'],
+          ['toString', 'c'],
+        ].map(([heading, value]) => ({
+          heading,
+          inferredType: { type: 'text' },
+          sampleValues: [value],
+        })),
       });
     });
   });
@@ -132,7 +139,13 @@ describe('readRosterFacts', () => {
       expect(await readCsv('name\nAda\n\nGrace\n\n')).toEqual({
         counts: { nodes: 2, edges: 0 },
         variableNames: ['name'],
-        columns: [{ heading: 'name', inferredType: { type: 'text' } }],
+        columns: [
+          {
+            heading: 'name',
+            inferredType: { type: 'text' },
+            sampleValues: ['Ada', 'Grace'],
+          },
+        ],
       });
     });
 

@@ -503,28 +503,42 @@ export const readInlineLogic = (
 };
 
 /**
- * Whether the switch at `index` of `nodes` is a whole block: the text since
- * the last switch is blank or ends with a blank line, and the text up to the
- * next switch is blank or starts with one.
+ * Whether the switch at `index` of `nodes` is a whole block: a blank line, or
+ * only white space and the start of the text, comes before it, and a blank
+ * line, or only white space and the end of the text, comes after it. A
+ * switch next to another switch with no blank line between them shares a
+ * line or a paragraph with it, so neither is a whole block.
  */
 const standsAsBlock = (
   nodes: readonly MessageNode[],
   index: number,
 ): boolean => {
   let before = '';
+  let switchBefore = false;
   for (let at = index - 1; at >= 0; at -= 1) {
     const node = nodes[at];
-    if (node === undefined || node.kind === 'switch') break;
+    if (node === undefined) break;
+    if (node.kind === 'switch') {
+      switchBefore = true;
+      break;
+    }
     before = (node.kind === 'text' ? node.text : NOT_TEXT) + before;
   }
   let after = '';
+  let switchAfter = false;
   for (let at = index + 1; at < nodes.length; at += 1) {
     const node = nodes[at];
-    if (node === undefined || node.kind === 'switch') break;
+    if (node === undefined) break;
+    if (node.kind === 'switch') {
+      switchAfter = true;
+      break;
+    }
     after += node.kind === 'text' ? node.text : NOT_TEXT;
   }
-  const blankBefore = isBlank(before) || BLANK_LINE_BEFORE.test(before);
-  const blankAfter = isBlank(after) || BLANK_LINE_AFTER.test(after);
+  const blankBefore =
+    BLANK_LINE_BEFORE.test(before) || (!switchBefore && isBlank(before));
+  const blankAfter =
+    BLANK_LINE_AFTER.test(after) || (!switchAfter && isBlank(after));
   // Indented, the switch would continue a list item or start code.
   const indented = /[^\S\n]$/.test(before) && !isBlank(before);
   return blankBefore && blankAfter && !indented;

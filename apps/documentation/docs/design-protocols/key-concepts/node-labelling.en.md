@@ -41,7 +41,7 @@ The Label is one line of text. You can type words and emoji, make words bold or 
 - **attributes** of the node, **dynamic attributes** of the node type, and **functions**, with the **Attribute** button or by typing `{`;
 - **inline logic**, with the **Logic** button, which shows different wording in different cases.
 
-These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a Label can show an encrypted attribute, which the node shows once the participant has entered their passphrase.
+These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a Label can show an encrypted attribute, which the node shows once the participant has entered their passphrase. The node type's other dynamic attributes can show its encrypted attributes in the same way.
 
 The section starts expanded when the node type has its own label. Collapsing the section never changes the Label.
 
@@ -58,8 +58,9 @@ The rules of inline logic in a Label are about the node that the label is on. A 
 - an attribute of the node, such as whether its age is at least 18;
 - whether the node has an edge of a given type, or an attribute of one of its edges;
 - the number of edges that the node has, of one type or of any type. The number can be compared with a number that you give, or with the other nodes of the same type, using **Is the highest among nodes of its type** and **Is the lowest among nodes of its type**. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number of edges;
-- the result of a function, such as whether **Find attribute** has an answer;
-- whether the node is the participant. A node can be the participant only on a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage, so everywhere else this rule never matches.
+- the result of a function, such as whether **Find attribute** has an answer.
+
+A Label cannot use a rule that is based on whether the node is the participant. The Label is shown wherever the node appears, and whether a node is the participant is known only in the person form of a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage. Use the rule in another dynamic attribute instead.
 
 A rule cannot test the Label itself or another dynamic attribute, because their values are wording in the participant's language. Test the attributes and functions that they are built from instead.
 

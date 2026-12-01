@@ -6,22 +6,25 @@ import {
   dynamicAttributeValueNames,
   LABEL_DEFINITION_KEY,
 } from './dynamic-attributes.ts';
-import {
-  functionsContextOf,
-  stageDynamicValueContext,
-} from './dynamic-value-validation.ts';
+import type { DynamicValueRole } from './dynamic-value-names.ts';
+import { stageDynamicValueContext } from './dynamic-value-validation.ts';
 import {
   codebookDefinitionValueContext,
   type DynamicValueSiteContext,
+  functionsContextOf,
   isLabelledDynamicValueRole,
   parseDynamicValueName,
 } from './dynamic-values.ts';
 import {
+  describeFunction,
+  findAttributeCandidates,
   FUNCTION_RESULT_TYPES,
   functionInputName,
+  functionNamed,
   type Functions,
   type FunctionUse,
 } from './functions.ts';
+import type { Variable } from './variables/variable.ts';
 
 type Path = (string | number)[];
 
@@ -77,23 +80,6 @@ const ownersOf = (
       },
     ];
   });
-
-/** The functions as researchers know them. */
-const FUNCTION_NAMES: Readonly<Record<FunctionUse['function'], string>> = {
-  findAttribute: 'Find attribute',
-  nodeNumber: 'Node number',
-  numberOfNodes: 'Number of nodes',
-  firstLetters: 'First letters',
-  initials: 'Initials',
-};
-
-/** The function, as a problem names it: `the "Initials" function`. */
-export const describeFunction = (use: FunctionUse): string =>
-  `the "${FUNCTION_NAMES[use.function]}" function`;
-
-/** The function, at the start of a sentence: `The "Initials" function`. */
-const functionNamed = (use: FunctionUse): string =>
-  `The "${FUNCTION_NAMES[use.function]}" function`;
 
 const NOT_TEXT =
   'can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text';
@@ -251,6 +237,64 @@ export const functionReadsDynamicAttribute = (
     next = parsed?.kind === 'function' ? parsed.id : undefined;
   }
   return false;
+};
+
+/**
+ * The encrypted attribute that the result of the function `id` of
+ * `functions` comes from, directly or through the functions that it reads,
+ * at any depth, or undefined when it comes from none. `certain` is false for
+ * Find attribute, which reads an encrypted attribute only when that is the
+ * first of the attributes that it looks at to have an answer.
+ * `variablesFor` gives the variables of each entity type that a role's
+ * entity may be of.
+ *
+ * Without the participant's passphrase, such a result has no value that a
+ * rule can compare (the interview has not decrypted the attribute yet, and
+ * an export never does), so a rule may only check whether there is one.
+ */
+export const encryptedAttributeReadBy = (
+  id: string,
+  functions: Functions,
+  variablesFor: (
+    role: DynamicValueRole,
+  ) => readonly Readonly<Record<string, Variable>>[],
+): Readonly<{ name: string; certain: boolean }> | undefined => {
+  const visited = new Set<string>();
+  let next: string | undefined = id;
+  while (next !== undefined && !visited.has(next)) {
+    visited.add(next);
+    const use = Object.hasOwn(functions, next) ? functions[next] : undefined;
+    if (use === undefined) return undefined;
+    if (use.function === 'findAttribute') {
+      for (const variables of variablesFor(use.about)) {
+        const encrypted = findAttributeCandidates(use.search, variables)
+          .map((variableId) => variables[variableId])
+          .find((variable) => variable?.encrypted === true);
+        if (encrypted !== undefined) {
+          return { name: encrypted.name, certain: false };
+        }
+      }
+      return undefined;
+    }
+    const input = functionInputName(use);
+    if (input === undefined) return undefined;
+    const parsed = parseDynamicValueName(input);
+    if (parsed?.kind === 'function') {
+      next = parsed.id;
+      continue;
+    }
+    if (parsed?.kind !== 'attribute') return undefined;
+    for (const variables of variablesFor(parsed.role)) {
+      const variable = Object.hasOwn(variables, parsed.variableId)
+        ? variables[parsed.variableId]
+        : undefined;
+      if (variable?.encrypted === true) {
+        return { name: variable.name, certain: true };
+      }
+    }
+    return undefined;
+  }
+  return undefined;
 };
 
 /** Why a codebook entity type cannot use `use`, or undefined when it can. */

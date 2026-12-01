@@ -84,6 +84,64 @@ describe('protocol.stages', () => {
       });
     });
 
+    // A Name Generator Roster stage, and a panel whose nodes come from a data
+    // file, must each have a column mapping, and a mapping with no columns
+    // mapped is valid. A save that dropped the empty list would leave the
+    // stage without its required mapping.
+    describe('commitStage keeps an empty column mapping', () => {
+      const roster = {
+        id: 'roster',
+        type: 'NameGeneratorRoster',
+        label: localized('Roster'),
+        dataSource: 'roster-file',
+        columnMapping: [],
+      } as unknown as Stage;
+      const nameGenerator = {
+        id: 'generator',
+        type: 'NameGenerator',
+        label: localized('Name generator'),
+        panels: [
+          {
+            id: 'panel',
+            title: localized('People from the file'),
+            dataSource: 'roster-file',
+            columnMapping: [],
+          },
+        ],
+      } as unknown as Stage;
+
+      it('when a stage is created', () => {
+        const created = reducer(
+          [],
+          commitStage({ stageId: null, stage: roster }),
+        );
+        expect(created[0]).toHaveProperty('columnMapping', []);
+
+        const withPanel = reducer(
+          [],
+          commitStage({ stageId: null, stage: nameGenerator }),
+        );
+        expect(withPanel[0]).toHaveProperty(['panels', 0, 'columnMapping'], []);
+      });
+
+      it('when a stage is saved again', () => {
+        const saved = reducer(
+          [roster, nameGenerator],
+          commitStage({ stageId: 'roster', stage: roster }),
+        );
+        expect(saved[0]).toHaveProperty('columnMapping', []);
+
+        const savedPanel = reducer(
+          [roster, nameGenerator],
+          commitStage({ stageId: 'generator', stage: nameGenerator }),
+        );
+        expect(savedPanel[1]).toHaveProperty(
+          ['panels', 0, 'columnMapping'],
+          [],
+        );
+      });
+    });
+
     describe('deleteStage', () => {
       it('Deletes the stage with stageId', () => {
         const updatedStages = reducer(mockStages, test.deleteStage('9'));

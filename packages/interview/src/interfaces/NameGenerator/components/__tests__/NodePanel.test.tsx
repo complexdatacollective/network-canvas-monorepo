@@ -20,10 +20,6 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../__tests__/testIds';
-import type { usePassphrase } from '../../../Anonymisation/usePassphrase';
-
-type Passphrase = ReturnType<typeof usePassphrase>;
-
 const externalDataMock = vi.fn();
 
 vi.mock('../../../../hooks/useExternalData', () => ({
@@ -37,14 +33,10 @@ const PERSON_TYPE = testTypeId('person');
 const NAME_VAR = testVariableId('name');
 const stageSubject = { entity: 'node', type: PERSON_TYPE };
 const panelNodesSelector = vi.fn();
-const stageVariables: Record<string, unknown> = {};
 
 vi.mock('../../../../hooks/useStageSelector', () => ({
   useStageSelector: (selector: unknown) => {
     if (selector === panelNodesSelector) return panelNodesSelector();
-    if (selector === 'getCodebookVariablesForSubjectType') {
-      return stageVariables;
-    }
     return stageSubject;
   },
 }));
@@ -52,28 +44,6 @@ vi.mock('../../../../hooks/useStageSelector', () => ({
 vi.mock('../../../../selectors/session', () => ({
   getStageSubject: 'getStageSubject',
 }));
-
-vi.mock('../../../../selectors/protocol', () => ({
-  getCodebookVariablesForSubjectType: 'getCodebookVariablesForSubjectType',
-}));
-
-const passphraseState = { unlocked: false };
-const requirePassphrase = vi.fn();
-
-vi.mock('../../../Anonymisation/usePassphrase', async () => {
-  const { runtimeMessages } = await import('../../../../i18n/runtimeMessages');
-  return {
-    usePassphrase: (): Passphrase => ({
-      unlocked: passphraseState.unlocked,
-      passphraseChosen: true,
-      lockedNotice: runtimeMessages.protectedAnswersLocked,
-      unlock: vi.fn<Passphrase['unlock']>(),
-      submitPassphrase: vi.fn<Passphrase['submitPassphrase']>(),
-      requirePassphrase,
-      showPassphrasePrompter: false,
-    }),
-  };
-});
 
 vi.mock('../../../../selectors/name-generator', () => ({
   getPanelNodes: () => panelNodesSelector,
@@ -303,49 +273,6 @@ describe('NodePanel node limit enforcement', () => {
     expect(
       screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
     ).toBe('a,b');
-  });
-});
-
-describe('NodePanel external data with encrypted values', () => {
-  const rows: NcNode[] = [
-    {
-      [entityPrimaryKeyProperty]: 'a',
-      [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
-      type: PERSON_TYPE,
-    },
-  ];
-
-  beforeEach(() => {
-    stageVariables[NAME_VAR] = { name: 'name', type: 'text', encrypted: true };
-    externalDataMock.mockReturnValue({
-      externalData: rows,
-      status: { state: 'ready' },
-    });
-    panelNodesSelector.mockReturnValue(rows);
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-    delete stageVariables[NAME_VAR];
-    passphraseState.unlocked = false;
-  });
-
-  it('asks for the passphrase and holds the rows back until one is entered', () => {
-    renderPanel();
-
-    expect(requirePassphrase).toHaveBeenCalled();
-    expect(screen.queryByTestId('node-list')).toBeNull();
-    expect(screen.getByText(/enter your passphrase/i)).toBeTruthy();
-  });
-
-  it('offers the rows once the passphrase has been entered', () => {
-    passphraseState.unlocked = true;
-
-    renderPanel();
-
-    expect(requirePassphrase).not.toHaveBeenCalled();
-    expect(screen.getByTestId('node-list').textContent).toBe('1');
   });
 });
 

@@ -122,6 +122,7 @@ import type {
   NetworkComposerFormFieldEntry,
   NetworkComposerFormFieldInput,
   NodeEntry,
+  NodeLabelInput,
   NodeTypeEntry,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
@@ -200,6 +201,13 @@ function reachedByFixedValues(
 type NodeTypeHandle = {
   id: string;
   addVariable: (opts?: AddVariableInput) => VariableRef;
+  /**
+   * Gives the type its own Label, with the conditions and functions that
+   * the Label's text reads (`NodeLabelInput`).
+   */
+  setLabel: (label: NodeLabelInput) => void;
+  /** Gives the type the default Label again, which every type starts with. */
+  setDefaultLabel: () => void;
   setShape: (shape: NodeTypeEntry['shape']) => void;
   /** The custom shapes a shape may name as `custom:<shape id>`. */
   setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => void;
@@ -617,6 +625,12 @@ export class SyntheticInterview {
       setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => {
         entry.customShapes = customShapes;
       },
+      setLabel: (label: NodeLabelInput) => {
+        entry.label = label;
+      },
+      setDefaultLabel: () => {
+        delete entry.label;
+      },
     };
 
     return handle;
@@ -811,6 +825,8 @@ export class SyntheticInterview {
       interviewScript: opts?.interviewScript,
       skipLogic: opts?.skipLogic,
       filter: opts?.filter,
+      ...(opts?.conditions && { conditions: opts.conditions }),
+      ...(opts?.functions && { functions: opts.functions }),
       subject,
       prompts: [],
       presets: [],
@@ -2836,15 +2852,33 @@ export class SyntheticInterview {
         if (varEntry.encrypted) variable.encrypted = varEntry.encrypted;
         variables[varId] = variable;
       }
-      // Every node type is labelled by the default Label.
-      node[id] = withDefaultNodeLabel({
+      const definition = {
         name: entry.name,
         color: entry.color,
         icon: entry.icon,
         shape: entry.shape,
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
-      });
+      };
+      // A node type is labelled by the default Label unless it was given
+      // its own.
+      const { label } = entry;
+      node[id] =
+        label === undefined
+          ? withDefaultNodeLabel(definition)
+          : {
+              ...definition,
+              label: this.localized(label.text),
+              ...(label.conditions && {
+                conditions: Object.fromEntries(
+                  Object.entries(label.conditions).map(([key, condition]) => [
+                    key,
+                    withFilterRuleIds(condition, `${id}/conditions/${key}`),
+                  ]),
+                ),
+              }),
+              ...(label.functions && { functions: label.functions }),
+            };
     }
 
     const edge: Record<string, unknown> = {};
@@ -3133,6 +3167,10 @@ export class SyntheticInterview {
           withFilterRuleIds(condition, `${stage.id}/conditions/${key}`),
         ]),
       );
+    }
+
+    if (stage.functions) {
+      config.functions = stage.functions;
     }
 
     if (stage.subject) {

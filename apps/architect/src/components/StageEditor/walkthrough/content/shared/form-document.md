@@ -47,6 +47,6 @@ When the participant submits the form, the answers to any fields that the logic 
 
 Choose **Attribute** in the toolbar to show the value of an attribute in the text or in a question, such as a name that the participant gave earlier.
 
-To show different wording in different cases, choose **Logic block** in the toolbar and write a version of the wording for each case.
+To change the wording of a sentence or a question in different cases, place the cursor in it and choose **Logic** in the toolbar. Then write each version of the wording. To show different paragraphs or fields in different cases, use a logic block instead.
 
 Read more about [piped text](https://documentation.networkcanvas.com/design-protocols/key-concepts/piped-text).

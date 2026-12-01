@@ -846,39 +846,42 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           separated && 'border-outline mt-2 border-t pt-2',
         )}
       >
-        <Combobox.GroupLabel className="flex flex-col">
-          {entity !== undefined && (
-            // Each group of an entity is named with it, as one string: the
-            // drawn heading and group name are separate boxes, which a
-            // browser would join with a stray space. Screen-reader text,
-            // which stays English.
-            <span className="sr-only">{`${entity.label}, ${section.label}`}</span>
-          )}
-          {opensEntity && entity !== undefined && (
-            <span
-              aria-hidden
-              data-entity-heading={entity.id}
-              className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
-            >
-              {entity.color !== undefined && (
-                <span
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: entity.color }}
-                />
-              )}
-              {entity.label}
-            </span>
-          )}
-          <span
-            aria-hidden={entity !== undefined || undefined}
-            className={cx(
-              'px-4 py-1.5 text-sm font-semibold text-current/70',
-              entity !== undefined && 'text-xs tracking-wide uppercase',
-            )}
-          >
+        {entity === undefined ? (
+          <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
             {section.label}
-          </span>
-        </Combobox.GroupLabel>
+          </Combobox.GroupLabel>
+        ) : (
+          <>
+            {/* Each group of an entity is named with it, as one string: the
+                drawn heading and group name are separate boxes, which a
+                browser would join with a stray space. The label is
+                aria-hidden (Base UI), so a browser names the group with all
+                of its text, hidden or not; the drawn boxes stay outside it.
+                Screen-reader text, which stays English. */}
+            <Combobox.GroupLabel className="sr-only">
+              {`${entity.label}, ${section.label}`}
+            </Combobox.GroupLabel>
+            <div aria-hidden className="flex flex-col">
+              {opensEntity && (
+                <span
+                  data-entity-heading={entity.id}
+                  className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
+                >
+                  {entity.color !== undefined && (
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: entity.color }}
+                    />
+                  )}
+                  {entity.label}
+                </span>
+              )}
+              <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
+                {section.label}
+              </span>
+            </div>
+          </>
+        )}
         {rows.map(attributeRow)}
         {actionRow(section)}
       </Combobox.Group>

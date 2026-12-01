@@ -97,7 +97,9 @@ export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
  * participant (`is: true`) or someone else (`is: false`). Only the interview
  * knows, and only where it shows a node that may be the participant (the
  * Family Pedigree's person form): everywhere else no node is the
- * participant.
+ * participant, so `is: false` holds of every node there. A node type's
+ * dynamic attributes may use the rule; its Label may not, since the Label
+ * is shown everywhere (`findDynamicAttributeProblems`).
  */
 export const ParticipantRuleSchema = z.strictObject({
   type: z.literal('participant'),

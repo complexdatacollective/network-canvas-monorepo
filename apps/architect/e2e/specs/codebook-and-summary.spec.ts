@@ -680,7 +680,9 @@ test.describe('the Label section of a node type', () => {
       0,
     );
     await expect(
-      section.getByText('Shows the node’s name, its label or its number'),
+      section.getByText(
+        /^Shows the answer to a text attribute whose name contains “name” or “label”/,
+      ),
     ).toBeVisible();
 
     // Expanded, it shows the default's logic, and the default is in use.

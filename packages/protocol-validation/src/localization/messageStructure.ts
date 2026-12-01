@@ -244,16 +244,16 @@ type SelectsOfMessage = Readonly<{
   /** The case keys that the selects on each name give, at any depth. */
   keys: Map<string, Set<string>>;
   /**
-   * The names of each If chain: a select on a yes/no value whose `other`
+   * The names of each If chain: a select on a Boolean value whose `other`
    * version is only another such select (else if), and so on.
    */
   chains: Set<string>[];
 }>;
 
 /**
- * Whether `node` is a select on a yes/no value (a condition, a yes/no
- * attribute, or whether a node is the participant), whose versions are If…
- * (`true`), If not… (`false`) and Otherwise (`other`).
+ * Whether `node` is a select on a Boolean value (a condition or a Boolean
+ * attribute), whose versions are If… (`true`), If not… (`false`) and
+ * Otherwise (`other`).
  */
 const isYesNoSelect = (node: MessageNode | undefined): node is MessageSwitch =>
   node?.kind === 'switch' &&

@@ -138,6 +138,23 @@ export const FunctionsSchema: z.ZodType<Functions> = z.record(
 export const createFunctionId = (): ProtocolObjectId =>
   createProtocolObjectId();
 
+/** The functions, by the names that the editor shows them with. */
+const FUNCTION_NAMES: Readonly<Record<FunctionKind, string>> = {
+  findAttribute: 'Find attribute',
+  nodeNumber: 'Node number',
+  numberOfNodes: 'Number of nodes',
+  firstLetters: 'First letters',
+  initials: 'Initials',
+};
+
+/** The function, as a problem names it: `the "Initials" function`. */
+export const describeFunction = (use: FunctionUse): string =>
+  `the "${FUNCTION_NAMES[use.function]}" function`;
+
+/** The function, at the start of a sentence: `The "Initials" function`. */
+export const functionNamed = (use: FunctionUse): string =>
+  `The "${FUNCTION_NAMES[use.function]}" function`;
+
 /**
  * What each function gives: text, or a number. A rule compares a function's
  * result with the operators of its type, and only a number can choose a

@@ -1402,8 +1402,16 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         inspected.data.columns !== undefined &&
         Redacted.value(inspected.data.columns),
     ).toEqual([
-      { heading: 'surname', inferredType: { type: 'text' } },
-      { heading: 'age', inferredType: { type: 'number' } },
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace', 'Hopper'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36', '85'],
+      },
     ]);
     await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
   });
@@ -1458,8 +1466,16 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         committed.data.columns !== undefined &&
         Redacted.value(committed.data.columns),
     ).toEqual([
-      { heading: 'surname', inferredType: { type: 'text' } },
-      { heading: 'age', inferredType: { type: 'number' } },
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace', 'Hopper'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36', '85'],
+      },
     ]);
     await call(
       ADA,

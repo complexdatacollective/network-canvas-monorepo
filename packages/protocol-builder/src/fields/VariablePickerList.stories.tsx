@@ -219,6 +219,19 @@ export const GroupedByEntity: Story = {
     await expect(
       canvas.getByRole('group', { name: 'Node, Functions' }),
     ).toBeVisible();
+    // Base UI hides a group's label element (aria-hidden), and a browser
+    // names the group with all the text in a hidden label, hidden or not.
+    // So the label contains the name alone, and not the drawn heading or
+    // group name (which the testing library would leave out of the name).
+    for (const name of ['Node, Attributes', 'Node, Functions', 'Interview']) {
+      const labelId = canvas
+        .getByRole('group', { name })
+        .getAttribute('aria-labelledby');
+      await expect(labelId).not.toBeNull();
+      await expect(
+        canvasElement.ownerDocument.getElementById(labelId ?? '')?.textContent,
+      ).toBe(name);
+    }
 
     // A function whose settings come next is chosen, and the list stays.
     await userEvent.click(

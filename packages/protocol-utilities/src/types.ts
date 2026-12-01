@@ -12,6 +12,7 @@ import type {
   LocalizedString,
   NodeColorReference,
   FramingSetting,
+  Functions,
   OrdinalColorReference,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
@@ -157,6 +158,19 @@ type ShapeMapping =
       thresholds: { value: number; shape: string }[];
     };
 
+/**
+ * A node type's own Label, as Architect stores it: its text, which is
+ * emitted as `TextInput` is (so text that shows values or contains inline
+ * logic is given as a locale map of ICU messages), and the conditions and
+ * uses of functions that the text reads, which are written onto the node
+ * type.
+ */
+export type NodeLabelInput = {
+  text: TextInput;
+  conditions?: ConditionsInput;
+  functions?: Functions;
+};
+
 export type NodeTypeEntry = {
   id: string;
   name: string;
@@ -166,6 +180,8 @@ export type NodeTypeEntry = {
   /** The type's custom shapes, by shape id: each names an SVG asset. */
   customShapes?: Record<string, { name: string; asset: string }>;
   variables: Map<string, VariableEntry>;
+  /** The type's own Label; without one, the type has the default Label. */
+  label?: NodeLabelInput;
 };
 
 export type EdgeTypeEntry = {
@@ -378,6 +394,8 @@ export type StageEntry = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
+  /** The uses of functions that the stage's text shows and tests, by id. */
+  functions?: Functions;
   subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
   form?: FormEntry;
   prompts: PromptEntry[];
@@ -618,6 +636,10 @@ export type AddStageInput = {
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
+  /** What the stage's text tests to choose its wording, by condition id. */
+  conditions?: ConditionsInput;
+  /** The uses of functions that the stage's text shows and tests, by id. */
+  functions?: Functions;
   subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];

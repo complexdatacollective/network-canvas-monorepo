@@ -45,14 +45,22 @@ const bridgeWithRoster = () => {
 };
 
 describe('inspecting a network data file', () => {
-  it('answers with its columns in the order of the file, each with the type inferred from its values', async () => {
+  it('answers with its columns in the order of the file, each with the type inferred from its values and its first values', async () => {
     const inspected = await bridgeWithRoster().inspect('roster', undefined);
 
     if (inspected.status !== 'ok') throw new Error('the inspection failed');
     const { columns, variableNames } = inspected.data;
     expect(columns && Redacted.value(columns)).toEqual([
-      { heading: 'surname', inferredType: { type: 'text' } },
-      { heading: 'age', inferredType: { type: 'number' } },
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace', 'Hopper'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36', '85'],
+      },
     ]);
     expect(variableNames && Redacted.value(variableNames)).toEqual([
       'surname',

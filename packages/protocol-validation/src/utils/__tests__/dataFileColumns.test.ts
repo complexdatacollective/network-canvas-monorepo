@@ -120,17 +120,19 @@ describe('readDataFileColumns', () => {
         kind: 'csv',
       }),
     ).resolves.toEqual([
-      { heading: 'name', inferredType: TEXT },
-      { heading: 'age', inferredType: NUMBER },
+      { heading: 'name', inferredType: TEXT, sampleValues: ['Ann', 'Bo'] },
+      { heading: 'age', inferredType: NUMBER, sampleValues: ['30', '4.5'] },
       {
         heading: 'born',
         inferredType: { type: 'datetime', resolution: 'full' },
+        sampleValues: ['1990-04-02', '1985-12-31'],
       },
       {
         heading: 'started',
         inferredType: { type: 'datetime', resolution: 'month' },
+        sampleValues: ['2020-01', '2021-11'],
       },
-      { heading: 'empty', inferredType: TEXT },
+      { heading: 'empty', inferredType: TEXT, sampleValues: [] },
     ]);
   });
 
@@ -146,14 +148,35 @@ describe('readDataFileColumns', () => {
     await expect(
       readDataFileColumns({ content: JSON.stringify(network), kind: 'json' }),
     ).resolves.toEqual([
-      { heading: 'name', inferredType: TEXT },
-      { heading: 'age', inferredType: NUMBER },
+      { heading: 'name', inferredType: TEXT, sampleValues: ['Ann', 'Bo'] },
+      { heading: 'age', inferredType: NUMBER, sampleValues: ['30', '31.5'] },
       // A JSON string is text even when it is spelled as a number.
-      { heading: 'code', inferredType: TEXT },
+      { heading: 'code', inferredType: TEXT, sampleValues: ['42', '7'] },
       {
         heading: 'born',
         inferredType: { type: 'datetime', resolution: 'full' },
+        sampleValues: ['1990-04-02', '1991-05-03'],
       },
+    ]);
+  });
+
+  it('gives the first three values of each column that are not empty, as text', async () => {
+    const network = {
+      nodes: [
+        { attributes: { pets: ['cat', 'dog'], age: 3 } },
+        { attributes: { pets: [], age: null } },
+        { attributes: { pets: ['fish'], age: 5 } },
+        { attributes: { pets: ['bird'], age: 7 } },
+        { attributes: { pets: ['newt'], age: 9 } },
+      ],
+    };
+    const columns = await readDataFileColumns({
+      content: JSON.stringify(network),
+      kind: 'json',
+    });
+    expect(columns.map(({ sampleValues }) => sampleValues)).toEqual([
+      ['["cat","dog"]', '[]', '["fish"]'],
+      ['3', '5', '7'],
     ]);
   });
 
@@ -207,10 +230,12 @@ describe('collectDataFileColumns', () => {
     // that no stage creates nodes from is not read.
     expect(columns).toEqual({
       roster: [
-        { heading: 'name', inferredType: TEXT },
-        { heading: 'age', inferredType: NUMBER },
+        { heading: 'name', inferredType: TEXT, sampleValues: ['Ann'] },
+        { heading: 'age', inferredType: NUMBER, sampleValues: ['30'] },
       ],
-      panelFile: [{ heading: 'service', inferredType: TEXT }],
+      panelFile: [
+        { heading: 'service', inferredType: TEXT, sampleValues: ['Clinic'] },
+      ],
     });
   });
 
@@ -236,7 +261,7 @@ describe('collectDataFileColumns', () => {
     );
 
     expect(columns).toEqual({
-      b: [{ heading: 'fromB', inferredType: NUMBER }],
+      b: [{ heading: 'fromB', inferredType: NUMBER, sampleValues: ['1'] }],
     });
   });
 
@@ -247,7 +272,7 @@ describe('collectDataFileColumns', () => {
     );
 
     expect(columns).toEqual({
-      roster: [{ heading: 'name', inferredType: TEXT }],
+      roster: [{ heading: 'name', inferredType: TEXT, sampleValues: ['Ann'] }],
     });
   });
 });

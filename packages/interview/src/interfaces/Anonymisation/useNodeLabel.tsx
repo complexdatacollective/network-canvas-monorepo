@@ -114,7 +114,7 @@ const sameView = (a: NetworkView, b: NetworkView) =>
  */
 export function useNodeLabel(
   node: NcNode | undefined,
-  { nodeNumber, participant }: NodeLabelOptions = {},
+  { nodeNumber }: NodeLabelOptions = {},
 ): string | undefined {
   const base = useLabelBase();
   const scope = useDecryptionScope();
@@ -157,12 +157,9 @@ export function useNodeLabel(
         outcomeOf: (value) =>
           scope ? readCachedOutcome(scope, value) : undefined,
       },
-      {
-        ...(nodeNumber !== undefined && { nodeNumber }),
-        ...(participant !== undefined && { participant }),
-      },
+      nodeNumber === undefined ? {} : { nodeNumber },
     );
-  }, [node, base, view, scope, nodeNumber, participant]);
+  }, [node, base, view, scope, nodeNumber]);
 
   // Runs again when an outcome is recorded, since that replaces the scope.
   useEffect(() => {
@@ -210,8 +207,8 @@ function useLabelReader(): ReadLabel {
   );
 
   return useCallback(
-    (node, outcomeOf, { nodeNumber, participant } = {}) => {
-      const signature = networkSignature({
+    (node, outcomeOf, { nodeNumber } = {}) => {
+      const key = networkSignature({
         node,
         definition: nodeDefinitionOf(base.codebook, node.type),
         plan: nodeLabelPlan(base.codebook, node.type),
@@ -219,16 +216,12 @@ function useLabelReader(): ReadLabel {
         connectivity,
         nodeNumber,
       });
-      const key = `${signature} ${String(participant)}`;
       const known = kept.get(node);
       if (known !== undefined && known.key === key) return known.outcome;
       const outcome = readNodeLabel(
         node,
         { ...base, network, connectivity, outcomeOf },
-        {
-          ...(nodeNumber !== undefined && { nodeNumber }),
-          ...(participant !== undefined && { participant }),
-        },
+        nodeNumber === undefined ? {} : { nodeNumber },
       );
       if (!outcome.showsEncrypted) kept.set(node, { key, outcome });
       return outcome;

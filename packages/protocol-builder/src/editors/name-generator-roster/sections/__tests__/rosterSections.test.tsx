@@ -163,7 +163,8 @@ const mappingRows = async () => {
 /** The headings of the columns that the mapping table lists, in its order. */
 const mappingHeadings = async () =>
   (await mappingRows()).map(
-    (row) => within(row).getAllByRole('cell')[0]?.textContent,
+    (row) =>
+      within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
   );
 
 /** The row of the mapping table for the column with this heading. */
@@ -171,7 +172,9 @@ const mappingRow = async (heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(async () => {
     found = (await mappingRows()).find(
-      (row) => within(row).getAllByRole('cell')[0]?.textContent === heading,
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
+        heading,
     );
     expect(found).toBeDefined();
   });
@@ -839,6 +842,76 @@ describe("a roster stage's data file", () => {
         created?.id ?? ''
       ],
     ).toMatchObject({ name: 'score', type: 'text' });
+  });
+
+  it('offers no new attribute for a column whose heading differs from an attribute’s name only in letter case', async () => {
+    const { user } = renderStageEditor({
+      stage: rosterWith({ dataSource: 'cased_roster_data' }),
+      assets: {
+        cased_roster_data: {
+          name: 'Cased roster',
+          type: 'network',
+          source: 'cased-roster.json',
+        },
+      },
+      assetBytes: {
+        'cased-roster.json': JSON.stringify({
+          nodes: [{ attributes: { Name: 'Ama', score: 12 } }],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    // The codebook refuses a second attribute called “name” in any case,
+    // so a column called “Name” is not offered one.
+    await user.click(within(await mappingRow('Name')).getByRole('combobox'));
+    await screen.findByRole('option', { name: 'Leave this column unmapped' });
+    expect(
+      screen.queryByRole('option', { name: /Create a new attribute named/ }),
+    ).toBeNull();
+
+    // A column whose name no attribute has is offered one, whose type is
+    // taken from the column's values.
+    await user.keyboard('{Escape}');
+    await user.click(within(await mappingRow('score')).getByRole('combobox'));
+    expect(
+      await screen.findByRole('option', {
+        name: /Create a new attribute named score/,
+      }),
+    ).toHaveAccessibleDescription(
+      'Its type is taken from the column’s values. You can change the type after the attribute is created.',
+    );
+  });
+
+  it('shows the first values of each column under its heading, outside the names of its controls', async () => {
+    renderStageEditor({
+      stage: rosterWith({ dataSource: 'sampled_roster_data' }),
+      assets: {
+        sampled_roster_data: {
+          name: 'Sampled roster',
+          type: 'network',
+          source: 'sampled-roster.json',
+        },
+      },
+      assetBytes: {
+        'sampled-roster.json': JSON.stringify({
+          nodes: [
+            { attributes: { score: 12 } },
+            { attributes: { score: '' } },
+            { attributes: { score: 7 } },
+            { attributes: { score: 30 } },
+            { attributes: { score: 41 } },
+          ],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    const row = await mappingRow('score');
+    const [headingCell] = within(row).getAllByRole('cell');
+    // The first three values that are not empty.
+    expect(headingCell).toHaveTextContent(/^score12, 7, 30$/);
+    expect(within(row).getByRole('combobox')).toHaveAccessibleName(/score$/);
   });
 
   it('leaves a column out of the nodes when the researcher unmaps it', async () => {

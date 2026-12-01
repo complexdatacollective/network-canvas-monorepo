@@ -255,6 +255,41 @@ describe('readContentDocument', () => {
       expect(printContentDocument(nodes)).toBe(message);
     });
 
+    it.each([
+      [
+        'after text',
+        `How are {${A}, select, true {you} other {they}}{${B}, select, true { today} other {}}`,
+      ],
+      [
+        'before text',
+        `{${A}, select, true {Are you} other {Is she}}{${B}, select, true {, today,} other {}} well?`,
+      ],
+      [
+        'alone on a line',
+        `{${A}, select, true {Hello} other {Hi}}{${B}, select, true { there} other {}}`,
+      ],
+      [
+        'on lines next to each other',
+        `{${A}, select, true {Hello} other {Hi}}\n{${B}, select, true {there} other {}}`,
+      ],
+    ])(
+      'reads two pieces of inline logic with no blank line between them %s as one paragraph',
+      (_, message) => {
+        const { nodes, problems } = readContentDocument(message);
+        expect(problems).toEqual([]);
+        expect(nodes.map(({ kind }) => kind)).toEqual(['markdown']);
+        expect(printContentDocument(nodes)).toBe(message);
+      },
+    );
+
+    it('reads two pieces of logic with a blank line between them as two logic blocks', () => {
+      const message = `{${A}, select, true {Hello.} other {Hi.}}\n\n{${B}, select, true {There.} other {}}`;
+      const { nodes, problems } = readContentDocument(message);
+      expect(problems).toEqual([]);
+      expect(nodes.map(({ kind }) => kind)).toEqual(['logic', 'logic']);
+      expect(printContentDocument(nodes)).toBe(message);
+    });
+
     it('reports a choice inside a sentence that is not inline logic, and keeps it in the markdown', () => {
       const message = `Hello {${A}, select, yes {friend} other {there}}.`;
       const { nodes, problems } = readContentDocument(message);

@@ -542,27 +542,222 @@ describe('rules that compare a function', () => {
   });
 });
 
+describe('rules that compare a function of an encrypted attribute', () => {
+  const PERSON_VARIABLES = createBaseProtocol().codebook.node.person.variables;
+  /** The person type's variables, with an encrypted text attribute. */
+  const withSecret = {
+    ...PERSON_VARIABLES,
+    secret: { name: 'Secret', type: 'text', encrypted: true },
+  };
+  const ruleOn = (operator: string, value?: unknown) => ({
+    about: 'node',
+    rules: [
+      {
+        type: 'function',
+        id: testId('rule'),
+        options: {
+          function: FUNCTION,
+          operator,
+          ...(value === undefined ? {} : { value }),
+        },
+      },
+    ],
+  });
+  const chooser = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`;
+  /** The person type, whose Label chooses by one condition, `condition`. */
+  const personChoosingBy = (
+    condition: unknown,
+    functions: Readonly<Record<string, unknown>>,
+  ) => ({
+    variables: withSecret,
+    label: { en: chooser },
+    conditions: { [CONDITION]: condition },
+    functions,
+  });
+  const RULE = at(
+    'codebook',
+    'node',
+    PERSON,
+    'conditions',
+    CONDITION,
+    'rules',
+    0,
+    'options',
+    'operator',
+  );
+  const refusal = (path: string, shown: string, verb: string) => ({
+    path,
+    message: `Attribute "Secret" is encrypted, and the "${shown}" function ${verb} it, so a rule can only check whether the function gives a result (EXISTS or NOT_EXISTS): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+  });
+  const firstLettersOfSecret = {
+    [FUNCTION]: {
+      function: 'firstLetters',
+      value: nodeValue('secret'),
+      count: 1,
+    },
+  };
+
+  it('refuses a rule that compares First letters of an encrypted attribute', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: personChoosingBy(
+            ruleOn('EXACTLY', 'J'),
+            firstLettersOfSecret,
+          ),
+        }),
+      ),
+    ).toEqual([refusal(RULE, 'First letters', 'reads')]);
+  });
+
+  it('refuses a rule that compares Initials of a function that reads an encrypted attribute', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+            [FUNCTION]: {
+              function: 'initials',
+              value: functionName(OTHER_FUNCTION),
+            },
+            [OTHER_FUNCTION]: {
+              function: 'firstLetters',
+              value: nodeValue('secret'),
+              count: 3,
+            },
+          }),
+        }),
+      ),
+    ).toEqual([refusal(RULE, 'Initials', 'reads')]);
+  });
+
+  it('refuses a rule that compares Find attribute when one of the attributes that it looks at is encrypted', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: 'secret',
+            },
+          }),
+        }),
+      ),
+    ).toEqual([refusal(RULE, 'Find attribute', 'may read')]);
+  });
+
+  it.each(['EXISTS', 'NOT_EXISTS'])(
+    'accepts a rule that asks with %s whether First letters of an encrypted attribute gives a result',
+    (operator) => {
+      expect(
+        problemsOf(
+          protocolWithDefinitions({
+            person: personChoosingBy(ruleOn(operator), firstLettersOfSecret),
+          }),
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('accepts a rule that compares Find attribute when none of the attributes that it looks at is encrypted', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: 'name',
+            },
+          }),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses the same rule in a stage’s conditions', () => {
+    const [stage] = createBaseProtocol().stages;
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: { variables: withSecret },
+          stages: [
+            {
+              ...stage,
+              conditions: { [CONDITION]: ruleOn('EXACTLY', 'J') },
+              functions: firstLettersOfSecret,
+            },
+          ],
+        }),
+      ),
+    ).toEqual([
+      refusal(
+        at(
+          'stages',
+          0,
+          'conditions',
+          CONDITION,
+          'rules',
+          0,
+          'options',
+          'operator',
+        ),
+        'First letters',
+        'reads',
+      ),
+    ]);
+  });
+});
+
 describe('rules that ask whether a node is the participant', () => {
   const participantRule = {
     about: 'node',
     rules: [{ type: 'participant', id: testId('rule'), options: { is: true } }],
   };
   const REFUSAL =
-    'Whether a node is the participant is known only in the questions of a Family Pedigree stage’s person form, and in a node type’s Label and dynamic attributes. Remove this rule.';
+    'A rule can ask whether a node is the participant only in the questions of a Family Pedigree stage’s person form, and in a node type’s dynamic attributes. Remove this rule.';
 
-  it('is accepted in a node type’s definitions', () => {
+  const asksParticipant = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {You} other {Them}}`;
+  const LABEL_REFUSAL =
+    'The Label cannot use logic whose rules ask whether the node is the participant. The Label is shown wherever the node appears, and whether a node is the participant is known only in a Family Pedigree stage’s person form.';
+
+  it('is accepted in a node type’s dynamic attributes', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
           person: {
-            label: {
-              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {You} other {Them}}`,
-            },
+            dynamicAttributes: showing(asksParticipant),
             conditions: { [CONDITION]: participantRule },
           },
         }),
       ),
     ).toEqual([]);
+  });
+
+  it('is refused in a node type’s Label, directly or through a dynamic attribute', () => {
+    const dynamicName = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'node',
+      id: DYNAMIC,
+    });
+    for (const label of [asksParticipant, `{${dynamicName}}`]) {
+      expect(
+        problemsOf(
+          protocolWithDefinitions({
+            person: {
+              label: { en: label },
+              dynamicAttributes: showing(asksParticipant),
+              conditions: { [CONDITION]: participantRule },
+            },
+          }),
+        ),
+      ).toEqual([
+        {
+          path: at('codebook', 'node', PERSON, 'label', 'en'),
+          message: LABEL_REFUSAL,
+        },
+      ]);
+    }
   });
 
   it('is refused on a stage other than a Family Pedigree', () => {

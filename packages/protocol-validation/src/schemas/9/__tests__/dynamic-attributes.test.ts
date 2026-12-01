@@ -30,7 +30,7 @@ const CATEGORY = nodeValue('category');
 describe('the dynamic attributes of a codebook entity type', () => {
   const NICKNAME_ID = testId('nickname');
   const TITLE_ID = testId('title');
-  const PARTICIPANT_ID = testId('participant');
+  const IS_ADULT_ID = testId('is-adult');
   const INITIALS_ID = testId('initials');
   const NICKNAME = dynamicValueNameFor({
     kind: 'dynamicAttribute',
@@ -42,9 +42,9 @@ describe('the dynamic attributes of a codebook entity type', () => {
     role: 'node',
     id: TITLE_ID,
   });
-  const PARTICIPANT = dynamicValueNameFor({
+  const IS_ADULT = dynamicValueNameFor({
     kind: 'condition',
-    conditionId: PARTICIPANT_ID,
+    conditionId: IS_ADULT_ID,
   });
   const INITIALS = dynamicValueNameFor({ kind: 'function', id: INITIALS_ID });
   const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
@@ -68,13 +68,18 @@ describe('the dynamic attributes of a codebook entity type', () => {
 
   /** A condition of the person type: whether the node is the participant. */
   const known = {
-    [PARTICIPANT_ID]: {
+    [IS_ADULT_ID]: {
       about: 'node',
       rules: [
         {
-          type: 'participant',
-          id: testId('participant-rule'),
-          options: { is: true },
+          type: 'node',
+          id: testId('is-adult-rule'),
+          options: {
+            type: PERSON,
+            attribute: testVariableId('age'),
+            operator: 'GREATER_THAN_OR_EQUAL',
+            value: 18,
+          },
         },
       ],
     },
@@ -158,7 +163,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
 
     it('choosing by a condition of the type', () => {
       expect(
-        accepted(`{${PARTICIPANT}, select, true {{${NAME}}} other {Someone}}`),
+        accepted(`{${IS_ADULT}, select, true {{${NAME}}} other {Someone}}`),
       ).toEqual([]);
     });
 
@@ -180,7 +185,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
 
     it('with different logic in each language', () => {
       const text = {
-        en: `{${PARTICIPANT}, select, true {{${NAME}}} other {Someone}}`,
+        en: `{${IS_ADULT}, select, true {{${NAME}}} other {Someone}}`,
         es: `{${CATEGORY}, select, missing {Alguien} other {{${NAME}}}}`,
       };
       expect(
@@ -204,7 +209,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
             person: {
               dynamicAttributes: {
                 [NICKNAME_ID]: named({
-                  en: `{${PARTICIPANT}, select, true {Pal} other {Friend}}`,
+                  en: `{${IS_ADULT}, select, true {Pal} other {Friend}}`,
                 }),
               },
             },

@@ -31,12 +31,10 @@ import { useCodebookDynamicAttributes } from '../../localization/useCodebookDyna
 import { protocolColor } from '../../protocolColor.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import type { ValuePopoverProps } from './codebookDefinitionSlot.ts';
-import {
-  RemoveFromWordingButton,
-  SavedNote,
-} from './DynamicAttributePopover.tsx';
+import { SavedNote } from './DynamicAttributePopover.tsx';
 import { edgeEndNodeTypes } from './edgeEndNodeTypes.ts';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
 const messages = defineMessages({
   title: {
@@ -322,13 +320,18 @@ function LabelSettings({
   const { codebook } = useProtocolContext();
   const defaultWording = useDefaultNodeLabelWording();
   const { saveLabel } = useCodebookDynamicAttributes();
+  // Text that cannot be edited opens the settings to read only.
+  const { editable } = useDynamicTextEnvironment();
   const stored = nodeTypeOf(codebook, nodeType) ?? {};
   // The node type as it opened, so that the changes made here are all
-  // written together when the popover closes.
+  // written together when the popover closes. Only the researcher's own
+  // changes are written: `stored` is read again on every render, and a
+  // change made elsewhere meanwhile is not one of them.
+  const [opened] = useState(stored);
   const [entityDefinition, setEntityDefinition] =
     useState<EntityDefinition>(stored);
   const [refusal, setRefusal] = useState<string>();
-  const [blank, setBlank] = useState<string>();
+  const [valueProblem, setValueProblem] = useState<string>();
   const editing = labelEditing(entityDefinition, defaultWording);
   const typeName = typeof stored.name === 'string' ? stored.name : nodeType;
   const subject = { entity: 'node', type: nodeType } as const;
@@ -339,14 +342,17 @@ function LabelSettings({
 
   const commit = async (): Promise<boolean> => {
     if (asking.current) return false;
-    if (entityDefinition === stored) return true;
+    if (!editable || entityDefinition === opened) return true;
     const problems = codebookDefinitionProblems(
       subject,
       entityDefinition,
     ).filter((problem) => problem.key === LABEL_DEFINITION_KEY);
-    // Text with no wording is said under the editor; wording that shows
-    // itself is said by the editor, in the language that has it.
-    setBlank(problems.find((problem) => problem.locale === undefined)?.message);
+    // Text with no wording, or with an “If” that has no rules, is said
+    // under the editor; wording that shows itself is said by the editor,
+    // in the language that has it.
+    setValueProblem(
+      problems.find((problem) => problem.locale === undefined)?.message,
+    );
     if (problems.length > 0) return false;
     const label: Label = isDefaultNodeLabel(entityDefinition)
       ? 'default'
@@ -403,18 +409,19 @@ function LabelSettings({
           type={nodeType}
           codebook={codebook}
           editing={editing}
+          disabled={!editable}
           onChange={(update) =>
             setEntityDefinition((current) =>
               update(labelEditing(current, defaultWording)),
             )
           }
         />
-        {blank !== undefined && (
+        {valueProblem !== undefined && (
           <p className="text-destructive mt-1 text-sm" role="alert">
-            {formatMessageError(blank, intl) ?? blank}
+            {formatMessageError(valueProblem, intl) ?? valueProblem}
           </p>
         )}
-        <SavedNote />
+        {editable && <SavedNote />}
         {refusal !== undefined && (
           <Alert variant="destructive" appearance="soft" density="compact">
             <AlertDescription>
@@ -426,6 +433,7 @@ function LabelSettings({
           <UseDefaultLabelButton
             typeName={typeName}
             isDefault={editing.isDefault}
+            disabled={!editable}
             onUseDefault={() =>
               setEntityDefinition((current) => withDefaultLabel(current))
             }

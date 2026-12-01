@@ -8,6 +8,7 @@ import {
 import type { StageSubject } from './common/subjects.ts';
 import {
   codebookDefinitionValueContext,
+  conditionsContextOf,
   type DynamicValueForm,
   type DynamicValueRole,
   type DynamicValueSite,
@@ -18,9 +19,10 @@ import {
   dynamicValueParticipantRolesAt,
   dynamicValueRolesAt,
   dynamicValueStatus,
+  functionsContextOf,
   parseDynamicValueName,
 } from './dynamic-values.ts';
-import { type Functions, FunctionUseSchema } from './functions.ts';
+import type { Functions } from './functions.ts';
 
 type Path = (string | number)[];
 
@@ -106,23 +108,6 @@ const dynamicAttributesOf = (
         ? [[id, { name: definition.name }]]
         : [],
     ),
-  );
-};
-
-/**
- * An owner's uses of functions, by id, read leniently: a use that the schema
- * refuses is left out, and reported where it is declared. Undefined when the
- * owner declares none.
- */
-export const functionsContextOf = (
-  functions: unknown,
-): Functions | undefined => {
-  if (!isRecord(functions)) return undefined;
-  return Object.fromEntries(
-    Object.entries(functions).flatMap(([id, use]) => {
-      const parsed = FunctionUseSchema.safeParse(use);
-      return parsed.success ? [[id, parsed.data] as const] : [];
-    }),
   );
 };
 
@@ -297,44 +282,6 @@ export const findSiteMessageProblem = (
     return found;
   };
   return findDynamicValueProblem(message, argumentOf, locale);
-};
-
-/**
- * The conditions that a stage or a codebook entity type declares, as a site
- * sees them: by id, with the role each one's rules are about, and the functions
- * that its function rules compare.
- */
-export const conditionsContextOf = (
-  conditions: unknown,
-): DynamicValueSiteContext['conditions'] => {
-  if (!isRecord(conditions)) return undefined;
-  return new Map(
-    Object.entries(conditions).map(([id, condition]) => {
-      const about = isRecord(condition) ? condition.about : undefined;
-      const rules =
-        isRecord(condition) && Array.isArray(condition.rules)
-          ? condition.rules
-          : [];
-      const functions = rules.flatMap((rule: unknown) =>
-        isRecord(rule) &&
-        rule.type === 'function' &&
-        isRecord(rule.options) &&
-        typeof rule.options.function === 'string'
-          ? [rule.options.function]
-          : [],
-      );
-      return [
-        id,
-        {
-          ...(typeof about === 'string' && {
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- raw protocol data; `ConditionSchema` holds `about` to its roles, and a role the text is not shown with is refused where the condition is used
-            about: about as DynamicValueRole,
-          }),
-          ...(functions.length > 0 && { functions }),
-        },
-      ];
-    }),
-  );
 };
 
 /**

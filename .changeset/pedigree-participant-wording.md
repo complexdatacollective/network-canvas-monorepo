@@ -13,7 +13,7 @@ family.
 
 **Protocols (`@codaco/protocol-validation`)**
 
-- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed in the questions of a Family Pedigree person form and in a node type's Label and dynamic attributes, and it chooses wording without being shown.
+- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed in the questions of a Family Pedigree person form and in a node type's dynamic attributes, but not in a node type's Label, and it chooses wording without being shown.
 - Exports `dynamicValueParticipantRolesAt`.
 
 **Interview runtime (`@codaco/interview`)**
@@ -24,9 +24,10 @@ family.
 
 **Architect**
 
-- In the rules of inline logic or a logic block in a Family Pedigree person
-  form question, a rule about the node can have the rule type
-  **Participant**, which matches the participant or everyone else. The
-  participant marker attribute stays in the menu too.
-- The CEGRM template's living-status and birth-year questions use it in
-  place of the participant marker attribute.
+- In a Family Pedigree person form, the rules of inline logic or of a logic
+  block can include a rule about the node with the rule type
+  **Participant**. Depending on its setting, the rule matches the
+  participant, or everyone else. A rule with the rule type **Attribute** can
+  still use the participant marker attribute.
+- The CEGRM template's living-status and birth-year questions use a
+  **Participant** rule in place of the participant marker attribute.

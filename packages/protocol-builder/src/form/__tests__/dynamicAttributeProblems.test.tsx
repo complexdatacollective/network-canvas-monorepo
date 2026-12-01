@@ -82,6 +82,52 @@ describe('codebookDefinitionProblems', () => {
     ]);
   });
 
+  it('finds a Label and a dynamic attribute whose text has an “If” with no rules, under no language', () => {
+    const RULELESS = testId('condition/ruleless');
+    const COMPLETE = testId('condition/complete');
+    const ifOf = (conditionId: string) =>
+      `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {A} other {B}}`;
+    const problems = codebookDefinitionProblems(PERSON, {
+      label: { en: 'Hi', fr: ifOf(RULELESS) },
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'Nickname', text: { en: ifOf(RULELESS) } },
+        [GREETING]: { name: 'Greeting', text: { en: ifOf(COMPLETE) } },
+      },
+      conditions: {
+        [RULELESS]: { about: 'node', rules: [] },
+        [COMPLETE]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: testId('rule/participant'),
+              options: { is: true },
+            },
+          ],
+        },
+      },
+    });
+
+    expect(
+      problems.map(({ key, locale, message }) => [
+        key,
+        locale,
+        readMessage(message),
+      ]),
+    ).toEqual([
+      [
+        NICKNAME,
+        undefined,
+        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+      ],
+      [
+        LABEL_DEFINITION_KEY,
+        undefined,
+        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+      ],
+    ]);
+  });
+
   it('finds the problems of the participant’s dynamic attributes', () => {
     const own = dynamicValueNameFor({
       kind: 'dynamicAttribute',

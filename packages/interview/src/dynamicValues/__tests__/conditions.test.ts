@@ -236,7 +236,7 @@ describe('stage text that chooses its wording by a condition', () => {
     format: contentFormatFor('en'),
     resolveLabel: (label) => label.en ?? '',
     booleanWords: { yes: 'Yes', no: 'No' },
-    versionOf: (wording) => ({ message: wording.en ?? '', locale: 'en' }),
+    translationOf: (text) => ({ message: text.en ?? '', locale: 'en' }),
     encryptedValue: () => '🔒',
     defaultNodeLabel: () => undefined,
   };

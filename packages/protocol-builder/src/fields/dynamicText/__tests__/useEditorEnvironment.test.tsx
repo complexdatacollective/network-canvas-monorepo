@@ -167,7 +167,7 @@ describe('the owner of the text', () => {
     });
   });
 
-  it('adds a new use of a function each time a rule chooses one', () => {
+  it('adds a use of a function under the id that a rule gives it', () => {
     const { result, definitions } = renderOwned({
       conditions: {},
       functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
@@ -175,13 +175,12 @@ describe('the owner of the text', () => {
     const add = result.current.environment.conditions.scope.functionRules?.add;
     expect(add).toBeDefined();
 
-    let added = '';
-    act(() => {
-      added = add?.({ function: 'nodeNumber', about: 'node' }) ?? '';
-    });
     // Its own, so that changing a pill with the same settings changes
     // nothing in the rule.
-    expect(added).not.toBe(NUMBER);
+    const added = testId('function/added');
+    act(() => {
+      add?.(added, { function: 'nodeNumber', about: 'node' });
+    });
     expect(definitions().functions).toEqual({
       [NUMBER]: { function: 'nodeNumber', about: 'node' },
       [added]: { function: 'nodeNumber', about: 'node' },

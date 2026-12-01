@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
+import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
+import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
 import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
 
@@ -1232,6 +1237,57 @@ describe('a rule that compares the result of a function', () => {
         functions,
       }).problems.map((problem) => problem.code),
     ).toEqual(['invalidOperator']);
+  });
+
+  it('only checks for an answer from a function that reads an encrypted attribute', () => {
+    const KEPT_SECRET = testTypeId('person/encrypted');
+    const CODE_NAME = testVariableId('code name');
+    const INITIALS = testId('function/initials');
+    const reading = functionRuleReadingOf({
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: CODE_NAME,
+          }),
+        },
+        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      },
+      // Not read: the rules below are described by `label`.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
+      naming: {} as FunctionRuleSource['naming'],
+      codebook: {
+        node: {
+          [KEPT_SECRET]: nodeTypeFixture({
+            name: 'person',
+            variables: {
+              [CODE_NAME]: { name: 'secret', type: 'text', encrypted: true },
+            },
+          }),
+        },
+      },
+      entities: [{ role: 'node', entity: 'node', type: KEPT_SECRET }],
+    });
+    expect(reading.readsEncrypted?.(INITIALS)).toBe(true);
+    expect(reading.readsEncrypted?.(NUMBER)).toBe(false);
+
+    const encrypted: FunctionRuleReading = {
+      ...reading,
+      label: () => 'Initials',
+    };
+    const codesOf = (options: Record<string, unknown>) =>
+      describeRule({
+        rule: rule({ function: INITIALS, ...options }),
+        codebook,
+        functions: encrypted,
+      }).problems.map((problem) => problem.code);
+    expect(codesOf({ operator: 'EXACTLY', value: 'AL' })).toEqual([
+      'encryptedAttribute',
+    ]);
+    expect(codesOf({ operator: 'EXISTS' })).toEqual([]);
+    expect(codesOf({ operator: 'NOT_EXISTS' })).toEqual([]);
   });
 
   it('reports a function whose settings were deleted', () => {

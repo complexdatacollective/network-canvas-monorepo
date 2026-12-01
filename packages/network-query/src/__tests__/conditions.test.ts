@@ -132,8 +132,14 @@ describe('participant rules', () => {
     expect(conditionHolds(participantRule(false), no)).toBe(true);
   });
 
-  it('is false either way where the interview does not say', () => {
+  it('reads a node on screen as someone else where the interview does not say', () => {
     expect(conditionHolds(participantRule(true), sources({}))).toBe(false);
-    expect(conditionHolds(participantRule(false), sources({}))).toBe(false);
+    expect(conditionHolds(participantRule(false), sources({}))).toBe(true);
+  });
+
+  it('is false either way of a node that is not on screen', () => {
+    const offScreen: LogicSources = { ...sources({}), attributes: {} };
+    expect(conditionHolds(participantRule(true), offScreen)).toBe(false);
+    expect(conditionHolds(participantRule(false), offScreen)).toBe(false);
   });
 });

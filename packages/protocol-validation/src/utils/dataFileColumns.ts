@@ -33,11 +33,21 @@ export type InferredColumnType =
   | Readonly<{ type: 'number' }>
   | Readonly<{ type: 'datetime'; resolution: 'full' | 'month' }>;
 
-/** One column of a data file: its heading, and the type of its values. */
+/**
+ * One column of a data file: its heading, the type of its values, and the
+ * first few of its values that are not empty (`sampleValues`), which help a
+ * researcher recognise the column. The values come from the file, so they
+ * may identify participants: a host that carries them treats them as it
+ * treats the file's content.
+ */
 export type DataFileColumn = Readonly<{
   heading: string;
   inferredType: InferredColumnType;
+  sampleValues: readonly string[];
 }>;
+
+/** How many of a column's values `DataFileColumn.sampleValues` gives. */
+const SAMPLE_VALUE_COUNT = 3;
 
 const TEXT: InferredColumnType = Object.freeze({ type: 'text' });
 const NUMBER: InferredColumnType = Object.freeze({ type: 'number' });
@@ -85,10 +95,10 @@ const dateResolutionOf = (value: unknown): 'full' | 'month' | undefined => {
  * values (`kind` is the kind of file that they were read from).
  *
  * Empty values (an empty string, only spaces, or no value) are ignored. If
- * every other value is a number (`isNumberValue`), the type is number; if
- * every other value is a date that a datetime attribute stores, all at the
- * same resolution (YYYY-MM-DD, or YYYY-MM), the type is datetime at that
- * resolution; otherwise the type is text. A column with no values but empty
+ * every value that is not empty is a number (`isNumberValue`), the type is
+ * number; if every such value is a date that a datetime attribute stores,
+ * all at the same resolution (YYYY-MM-DD, or YYYY-MM), the type is datetime
+ * at that resolution; otherwise the type is text. A column with no values but empty
  * ones is text. A year on its own (YYYY) is a number.
  */
 export const inferColumnType = (
@@ -107,16 +117,40 @@ export const inferColumnType = (
   return TEXT;
 };
 
-/** Each column of `columns`, with the type inferred from its values. */
+/** A value of a data file as text: a JSON value that is not text as JSON. */
+const sampleText = (value: unknown): string =>
+  typeof value === 'string' ? value : JSON.stringify(value);
+
+/**
+ * The first `SAMPLE_VALUE_COUNT` values of a column that are not empty, in
+ * file order, as text.
+ */
+const sampleValuesOf = (values: readonly unknown[]): string[] => {
+  const samples: string[] = [];
+  for (const value of values) {
+    if (samples.length === SAMPLE_VALUE_COUNT) break;
+    if (!isEmptyValue(value)) samples.push(sampleText(value));
+  }
+  return samples;
+};
+
+/**
+ * Each column of `columns`, with the type inferred from its values and the
+ * first of its values that are not empty.
+ */
 const typedColumns = (
   columns: Iterable<string>,
   valuesOf: (column: string) => readonly unknown[],
   kind: DataFileKind,
 ): DataFileColumn[] =>
-  Array.from(columns, (heading) => ({
-    heading,
-    inferredType: inferColumnType(valuesOf(heading), kind),
-  }));
+  Array.from(columns, (heading) => {
+    const values = valuesOf(heading);
+    return {
+      heading,
+      inferredType: inferColumnType(values, kind),
+      sampleValues: sampleValuesOf(values),
+    };
+  });
 
 /**
  * The kind of data file a file name names, by its extension, or `undefined`
@@ -204,7 +238,7 @@ const readJsonNetworkColumns = (content: string): DataFileColumn[] => {
  *
  * Each column comes with the type that an attribute created for it is given
  * (`inferColumnType`), inferred from the values that the interview reads for
- * the column.
+ * the column, and with its first three values that are not empty.
  *
  * Rejects with a `DataFileColumnsError` when the content cannot be read as
  * its kind of file.

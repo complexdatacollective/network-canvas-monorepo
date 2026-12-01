@@ -50,7 +50,9 @@ const mappingRow = async (canvasElement: HTMLElement, heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(() => {
     found = mappingRows(canvasElement).find(
-      (row) => within(row).getAllByRole('cell')[0]?.textContent === heading,
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
+        heading,
     );
     if (found === undefined) throw new Error(`There is no ${heading} row.`);
   });
@@ -126,7 +128,8 @@ export const MappedAutomatically: Story = {
     );
     await expect(
       mappingRows(canvasElement).map(
-        (row) => within(row).getAllByRole('cell')[0]?.textContent,
+        (row) =>
+          within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
       ),
     ).toEqual(['name', 'age']);
     await expect(statusOf(await mappingRow(canvasElement, 'name'))).toBe(
@@ -240,7 +243,8 @@ export const ColumnMissingFromTheFile: Story = {
     await waitFor(() =>
       expect(
         mappingRows(canvasElement).map(
-          (row) => within(row).getAllByRole('cell')[0]?.textContent,
+          (row) =>
+            within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
         ),
       ).toEqual(['name', 'age']),
     );

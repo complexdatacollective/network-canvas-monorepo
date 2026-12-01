@@ -43,11 +43,20 @@ describe('the columns of a committed network data file', () => {
     );
 
     expect(columns && Redacted.value(columns)).toEqual([
-      { heading: 'surname', inferredType: { type: 'text' } },
-      { heading: 'age', inferredType: { type: 'number' } },
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36'],
+      },
       {
         heading: 'joined',
         inferredType: { type: 'datetime', resolution: 'month' },
+        sampleValues: ['1833-06'],
       },
     ]);
   });

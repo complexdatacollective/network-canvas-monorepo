@@ -242,10 +242,8 @@ describe('LocalizedMessageField', () => {
         .getAllByRole('option')
         .map((option) => option.textContent);
     };
-    expect(groupOf('Interview attributes')).toEqual([
-      expect.stringContaining('Name'),
-    ]);
-    expect(groupOf('Dynamic attributes')).toEqual([
+    expect(groupOf('Placeholders')).toEqual([expect.stringContaining('Name')]);
+    expect(groupOf('Choices and numbers')).toEqual([
       expect.stringContaining('Parents missing'),
       expect.stringContaining('Whether it is about the participant'),
     ]);

@@ -6,9 +6,11 @@ import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
+  createFunctionId,
   type DynamicValueRole,
   dynamicValueNameFor,
   type FunctionKind,
+  type FunctionUse,
 } from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
@@ -72,8 +74,9 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
  * among the owner's uses: the functions in the same groups as the Insert
  * attribute menu's, without the values that text shows, then the settings
  * of the one chosen (design §3: a rule can compare "Find attribute (name)"
- * or "Node number"). Choosing one adds a new use to the owner, and the rule
- * stores its id.
+ * or "Node number"). Choosing one adds a new use through `source`, and the
+ * rule stores its id. In the rule editor, `source` keeps the use until the
+ * rule is saved (`RuleEditorDialog`).
  */
 export default function FunctionRuleField({
   id,
@@ -103,11 +106,10 @@ export default function FunctionRuleField({
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
 
-  const choose = (
-    use: Parameters<NonNullable<FunctionRuleSource['add']>>[0],
-  ) => {
-    const added = source.add?.(use);
-    if (added === undefined) return;
+  const choose = (use: FunctionUse) => {
+    if (source.add === undefined) return;
+    const added = createFunctionId();
+    source.add(added, use);
     onChange?.(added);
     setStep(undefined);
     setChoosing(false);

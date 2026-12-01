@@ -276,19 +276,73 @@ describe('GraphML node labels', () => {
     ).toEqual([null]);
   });
 
-  it('labels a node of a schema 8 type, which has no Label, by the default Label', async () => {
-    const codebook = codebookWith({
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: personVariables(),
+  describe('of a schema 8 node type, which has no Label, as before schema 9', () => {
+    const schema8Type = (variables: NodeDefinition['variables']) =>
+      codebookWith({
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables,
+      });
+    const AGE = testVariableId('age-uuid');
+    const FRIEND = testVariableId('friend-uuid');
+
+    it('by the attribute named "name", else the node type\'s name', async () => {
+      expect(
+        await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
+          codebook: schema8Type(personVariables()),
+        }),
+      ).toEqual(['Alice', 'Person']);
     });
-    expect(
-      await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
-        codebook,
-        suppliedWording,
-      }),
-    ).toEqual(['Alice', 'Node 2']);
+
+    it('by a column of a data file that the codebook does not declare, stored under its heading "name"', async () => {
+      const codebook = schema8Type({
+        [AGE]: { name: 'age', type: 'number' },
+        [FRIEND]: { name: 'close friend', type: 'boolean' },
+      });
+      expect(
+        await labelsOf(
+          [node('1', { name: 'Alice', [AGE]: 40, [FRIEND]: true })],
+          { codebook },
+        ),
+      ).toEqual(['Alice']);
+    });
+
+    it('by a number, a date or a location named "name", as it is stored', async () => {
+      expect(
+        await labelsOf([node('1', { [AGE]: 7 })], {
+          codebook: schema8Type({ [AGE]: { name: 'Name', type: 'number' } }),
+        }),
+      ).toEqual(['7']);
+    });
+
+    it('by the first text attribute with an answer when no attribute is a name', async () => {
+      const codebook = schema8Type({
+        [AGE]: { name: 'age', type: 'number' },
+        [NICKNAME]: { name: 'nickname', type: 'text' },
+      });
+      expect(
+        await labelsOf([node('1', { [AGE]: 40, [NICKNAME]: 'Bee' })], {
+          codebook,
+        }),
+      ).toEqual(['Bee']);
+    });
+
+    it('as "Encrypted" when the attribute that labels it is encrypted', async () => {
+      expect(
+        await labelsOf([node('1', { [NAME]: [12, 34, 56] })], {
+          codebook: schema8Type(personVariables(true)),
+        }),
+      ).toEqual(['Encrypted']);
+    });
+
+    it("by the node's ID when the codebook does not declare its type", async () => {
+      expect(
+        await labelsOf([node('1', { [AGE]: 40 })], {
+          codebook: { node: {} },
+        }),
+      ).toEqual(['1']);
+    });
   });
 
   it('labels a node "Encrypted" when the Label shows an encrypted name through Find attribute', async () => {
