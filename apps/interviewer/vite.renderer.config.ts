@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import type { Plugin, UserConfig } from 'vite';
+import { defaultClientConditions, type Plugin, type UserConfig } from 'vite';
 
 import { appI18n } from '@codaco/app-i18n/vite';
 
@@ -134,6 +134,15 @@ export function createRendererConfig({
     },
     resolve: {
       tsconfigPaths: true,
+      // The export runs in a Web Worker (src/lib/export/exportWorker.ts),
+      // which has no DOM, and Vite resolves a worker's imports exactly as it
+      // resolves the page's. A package's `browser` build may use the DOM as
+      // it loads: decode-named-character-reference's does, and the markdown
+      // parser that labels exported nodes imports it, so with the default
+      // conditions the worker fails before it exports anything. The `worker`
+      // condition selects the build a package makes for workers, which also
+      // runs in the page.
+      conditions: ['worker', ...defaultClientConditions],
       // pnpm can hand prebundled deps (Swiper React) a different React copy
       // than the host app uses, which produces "Invalid hook call". Dedupe
       // both to keep a single React instance across the bundle graph.
