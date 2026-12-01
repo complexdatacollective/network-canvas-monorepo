@@ -95,7 +95,8 @@ export type StagedResources = Readonly<{
   staged: readonly ResourceDescriptor[];
   /**
    * What the stage's submit carries so the host commits these resources in the
-   * section's own revision, or `undefined` when the edit staged nothing.
+   * section's own revision, or `undefined` when there is nothing to commit.
+   * Given `referenced`, only the staged resources it names are carried.
    *
    * There is no promoting of its own: the submit is the only place the bytes
    * and the section naming them become one revision, so a refused submit
@@ -103,9 +104,12 @@ export type StagedResources = Readonly<{
    * the next attempt. It carries no key of its own either: the write's
    * `requestId` is what a retry repeats.
    */
-  promotion(): ResourcePromotion | undefined;
-  /** Called when a submit carrying that promotion was written. */
-  promoted(): void;
+  promotion(referenced?: ReadonlySet<string>): ResourcePromotion | undefined;
+  /**
+   * Called when a submit carrying `promotion` was written: forgets the
+   * resources it committed. Whatever it left out is still staged.
+   */
+  promoted(promotion: ResourcePromotion | undefined): void;
   /** Drops everything staged in this edit — the cancel path. */
   discardAll(): Promise<ResourceResult<undefined>>;
 }>;
@@ -423,13 +427,15 @@ function buildStagedResources(deps: StagedDeps): StagedResources {
   return {
     editId,
     staged: deps.staged,
-    promotion: () => {
-      const resourceIds = deps.staged.map((descriptor) => descriptor.id);
+    promotion: (referenced) => {
+      const resourceIds = deps.staged
+        .map((descriptor) => descriptor.id)
+        .filter((id) => referenced === undefined || referenced.has(id));
       if (!Arr.isArrayNonEmpty(resourceIds)) return undefined;
       return { editId, resourceIds };
     },
-    promoted: () => {
-      for (const descriptor of deps.staged) forget(descriptor.id);
+    promoted: (promotion) => {
+      for (const resourceId of promotion?.resourceIds ?? []) forget(resourceId);
     },
     discardAll: () =>
       called(async () => {

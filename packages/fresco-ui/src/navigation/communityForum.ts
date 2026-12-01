@@ -1,4 +1,4 @@
-export const COMMUNITY_FORUM_URL = 'https://community.networkcanvas.com/';
+import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 
 /**
  * The slug of the forum section that every post from the feedback dialog goes

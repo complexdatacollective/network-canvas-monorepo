@@ -9,6 +9,7 @@ import {
   isNodeShapeReference,
   mappedShapesIssue,
   readCustomShapes,
+  retiredShapeAssets,
   shapeNameFromFile,
 } from '../customShapes.ts';
 
@@ -139,5 +140,25 @@ describe('shapeNameFromFile', () => {
     expect(shapeNameFromFile('home.svg', [])).toBe('home');
     expect(shapeNameFromFile('home.svg', ['Home'])).toBe('home 2');
     expect(shapeNameFromFile('home.svg', ['home', 'HOME 2'])).toBe('home 3');
+  });
+});
+
+describe('retiredShapeAssets', () => {
+  it('names the images of the shapes the write removed', () => {
+    const before = {
+      customShapes: {
+        cloud: { name: 'Cloud', asset: 'cloud' },
+        star: { name: 'Star', asset: 'star' },
+        twin: { name: 'Twin', asset: 'star' },
+      },
+    };
+
+    expect(retiredShapeAssets(before, before)).toEqual([]);
+    expect(
+      retiredShapeAssets(before, {
+        customShapes: { twin: { name: 'Twin', asset: 'star' } },
+      }),
+    ).toEqual(['cloud']);
+    expect(retiredShapeAssets(before, {})).toEqual(['cloud', 'star']);
   });
 });

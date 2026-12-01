@@ -12,6 +12,7 @@ import { sectionId } from '@codaco/studio-sync/taxonomy';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
+  type CommittedResource,
   committedManifest,
   createResourceHost,
   stagedResources,
@@ -80,15 +81,29 @@ const renderEditor = (host: InMemoryHost, overrides: HandlerOverrides = {}) => {
 };
 
 const importShape = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole('button', { name: 'Add a shape' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Add custom shape' }),
+  );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Choose a node shape',
+    name: 'Add a custom shape',
   });
   await user.upload(
     within(dialog).getByLabelText('Choose a file from your computer'),
     new File([HOME_SVG], 'home.svg', { type: 'image/svg+xml' }),
   );
-  await screen.findByDisplayValue('home');
+  await within(dialog).findByDisplayValue('home');
+  await user.click(within(dialog).getByRole('button', { name: 'Add shape' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+};
+
+const homeTile = () => screen.getByRole('radio', { name: 'Select shape home' });
+
+const STORED_HOME: CommittedResource = {
+  id: 'stored-home',
+  kind: 'image',
+  name: 'Home',
+  source: 'stored-home.svg',
+  bytes: HOME_SVG,
 };
 
 const shapeAssets = (host: InMemoryHost): unknown[] => {
@@ -175,10 +190,10 @@ describe('a shape image imported in the node type editor', () => {
 
     expect(
       await screen.findByText(
-        'The image for the shape "home" is no longer available. Remove this shape and add it again.',
+        'The image for the shape "home" is no longer available. Delete this shape and add it again.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByDisplayValue('home')).toBeInTheDocument();
+    expect(homeTile()).toBeChecked();
     expect(shapeAssets(host)).toEqual([]);
   });
 
@@ -192,10 +207,10 @@ describe('a shape image imported in the node type editor', () => {
 
     expect(
       await screen.findByText(
-        'An image added to this node type is no longer available. Remove the shape that uses it, then add the shape again.',
+        'An image added to this node type is no longer available. Delete the shape that uses it, then add the shape again.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByDisplayValue('home')).toBeInTheDocument();
+    expect(homeTile()).toBeChecked();
   });
 
   it('closes without asking when nothing was changed', async () => {
@@ -216,7 +231,39 @@ describe('a shape image imported in the node type editor', () => {
       await screen.findByRole('button', { name: 'Keep editing' }),
     );
 
-    expect(screen.getByDisplayValue('home')).toBeInTheDocument();
+    expect(homeTile()).toBeChecked();
     expect(screen.queryByText('Editor closed')).not.toBeInTheDocument();
+  });
+
+  it('deletes the image of a deleted shape from the protocol when the node type is saved', async () => {
+    const user = userEvent.setup();
+    const host = createResourceHost({
+      resources: [STORED_HOME],
+      person: { customShapes: { a: { name: 'Home', asset: 'stored-home' } } },
+    });
+    renderEditor(host);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit custom shapes' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit custom shapes',
+    });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete shape Home' }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Delete this shape?' }),
+      ).getByRole('button', { name: 'Delete shape' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(Object.keys(committedManifest(host))).toContain('stored-home');
+
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+    await screen.findByText('Editor closed');
+
+    expect(shapeAssets(host)).toEqual([]);
+    expect(committedManifest(host)).toEqual({});
   });
 });

@@ -17,6 +17,7 @@ import { testTypeId } from '../../testing/testId.ts';
 import type { StagedCodebook } from '../stagedCodebook.ts';
 import {
   readSavedCodebook,
+  savedResourceReferences,
   stageAskHash,
   withStagedCodebook,
   type CodebookSave,
@@ -468,5 +469,77 @@ describe('readSavedCodebook', () => {
     );
 
     expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  });
+});
+
+describe('savedResourceReferences', () => {
+  const withShapes = (shapes: Record<string, string>): SectionDoc => ({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    customShapes: Object.fromEntries(
+      Object.entries(shapes).map(([id, asset]) => [id, { name: id, asset }]),
+    ),
+  });
+  const information: SectionDoc = {
+    id: 'info',
+    type: 'Information',
+    content: { 'en-US': 'Welcome\n\n![](asset:page-image)' },
+  };
+
+  it('names the files a stage document uses', () => {
+    const nameGenerator: SectionDoc = {
+      id: 'ng',
+      type: 'NameGenerator',
+      subject: { entity: 'node', type: 'person' },
+      panels: [
+        { id: 'panel-1', title: { 'en-US': 'Roster' }, dataSource: 'roster' },
+        { id: 'panel-2', title: { 'en-US': 'Added' }, dataSource: 'existing' },
+      ],
+    };
+
+    expect([...savedResourceReferences(information, undefined)]).toEqual([
+      'page-image',
+    ]);
+    expect([...savedResourceReferences(nameGenerator, undefined)]).toEqual([
+      'roster',
+    ]);
+  });
+
+  it('names the images of the custom shapes in the sections a save writes', () => {
+    const references = savedResourceReferences(information, {
+      sections: [{ sectionId: PERSON, document: withShapes({ star: 'star' }) }],
+      staged: {},
+    });
+
+    expect([...references].toSorted()).toEqual(['page-image', 'star']);
+  });
+
+  it('names the images in the codebook changes when the save writes no section for them', () => {
+    const references = savedResourceReferences(information, {
+      sections: [],
+      staged: {
+        [PERSON]: {
+          base: withShapes({}),
+          edited: withShapes({ moon: 'moon' }),
+        },
+      },
+    });
+
+    expect([...references].toSorted()).toEqual(['moon', 'page-image']);
+  });
+
+  it('does not name an image of a shape the codebook changes removed', () => {
+    const references = savedResourceReferences(information, {
+      sections: [{ sectionId: PERSON, document: withShapes({}) }],
+      staged: {
+        [PERSON]: {
+          base: withShapes({ star: 'star' }),
+          edited: withShapes({}),
+        },
+      },
+    });
+
+    expect([...references]).toEqual(['page-image']);
   });
 });

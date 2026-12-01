@@ -296,6 +296,7 @@ function buildHandlers(
         entries,
         input.interfaceText,
         input.codebook,
+        input.retire,
       );
       if (outcome.status === 'notLockHolder') {
         return yield* new NotLockHolder({
@@ -373,6 +374,7 @@ function buildHandlers(
         input.interfaceText,
         input.codebook,
         principal,
+        input.retire,
       );
       if (outcome.status === 'exists') {
         return yield* new SectionExists({ sectionId: outcome.sectionId });

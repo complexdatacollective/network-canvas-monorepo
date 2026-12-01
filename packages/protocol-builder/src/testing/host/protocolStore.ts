@@ -8,6 +8,7 @@ import type {
   Revision,
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
@@ -240,7 +241,8 @@ export class InMemoryProtocolStore {
    * The entries are the submit's promotion: the bytes behind them are already
    * with the host, and this is where they and the section naming them become
    * a single revision. A refusal writes neither. So are the shared words a
-   * stage brings in, which are written into the settings.
+   * stage brings in, which are written into the settings, and the deletion of
+   * each retired resource that nothing names after the write.
    */
   submit(
     id: ProtocolSectionId,
@@ -249,6 +251,7 @@ export class InMemoryProtocolStore {
     assetEntries?: Readonly<Record<string, unknown>>,
     interfaceText?: readonly InterfaceTextUpdate[],
     codebook?: readonly StageCodebookSection[],
+    retire?: readonly string[],
   ): SubmitOutcome {
     this.read(id);
     const owner = this.#locks.get(id);
@@ -257,12 +260,12 @@ export class InMemoryProtocolStore {
     }
     const issues = sectionShapeIssues(id, document);
     if (issues.length > 0) return { status: 'invalidShape', issues };
-    if (assetEntries !== undefined) {
+    if (assetEntries !== undefined || retire !== undefined) {
       // The manifest is a section like any other and a promotion writes it, so
       // it is taken on the terms every cross-section write uses. An editor
       // holding it would submit its own whole manifest next, over the entry
       // this promotion added, leaving the saved section naming a resource the
-      // protocol no longer has.
+      // protocol no longer has. A retirement writes it too.
       const blocked = this.#blockedBy([ASSETS], new Set([id]), principal);
       if (blocked.length > 0) return { status: 'blocked', blocked };
     }
@@ -288,14 +291,41 @@ export class InMemoryProtocolStore {
       if (planned.status !== 'ok') return planned;
       codebookWrites = planned.writes;
     }
+    const writes: SectionWrite[] = [[id, document], ...codebookWrites];
+    if (assetEntries !== undefined) {
+      writes.push([ASSETS, { ...this.read(ASSETS).document, ...assetEntries }]);
+    }
+    const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
     const revision = this.#write(id, document, sequence);
-    if (assetEntries !== undefined) this.#mergeAssets(assetEntries, sequence);
+    if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
     if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
     for (const [codebookId, codebookDocument] of codebookWrites) {
       this.#write(codebookId, codebookDocument, sequence);
     }
     return { status: 'written', revision };
+  }
+
+  /**
+   * The manifest a write leaves: the promotion's entries merged in, less each
+   * retired resource that no section names once the write is applied, or
+   * `undefined` when the write does not change it.
+   */
+  #withoutRetired(
+    writes: readonly SectionWrite[],
+    retire: readonly string[] | undefined,
+  ): SectionDoc | undefined {
+    const documents = this.#documentsWith(writes);
+    const promoted = writes.some(([writtenId]) => writtenId === ASSETS);
+    const retired =
+      retire === undefined ? [] : retirableAssetsInSections(documents, retire);
+    if (retired.length === 0) return promoted ? documents[ASSETS] : undefined;
+    const gone = new Set(retired);
+    return Object.fromEntries(
+      Object.entries(documents[ASSETS] ?? {}).filter(
+        ([assetId]) => !gone.has(assetId),
+      ),
+    );
   }
 
   /**
@@ -305,7 +335,8 @@ export class InMemoryProtocolStore {
    * The entries are the create's promotion, and the manifest is taken on the
    * same terms as the pointer section: a create holds no lock, so an editor
    * holding the manifest blocks it, whoever they are. The shared words a stage
-   * brings in are written into the settings on those terms too.
+   * brings in are written into the settings on those terms too, and so is the
+   * deletion of each retired resource that nothing names after the write.
    */
   create(
     kind: CreatableSectionKind,
@@ -315,6 +346,7 @@ export class InMemoryProtocolStore {
     interfaceText?: readonly InterfaceTextUpdate[],
     codebook?: readonly StageCodebookSection[],
     principal?: HostPrincipal,
+    retire?: readonly string[],
   ): CreateOutcome {
     // The stage order is the created stage's pointer section, and this write
     // registers it there. An editor holding the order has a whole-section
@@ -325,7 +357,7 @@ export class InMemoryProtocolStore {
     // there is none it could be writing through.
     const touched = [
       ...(kind === 'stage' ? [STAGE_ORDER] : []),
-      ...(assetEntries === undefined ? [] : [ASSETS]),
+      ...(assetEntries === undefined && retire === undefined ? [] : [ASSETS]),
       ...(interfaceText === undefined ? [] : [SETTINGS]),
     ];
     if (touched.length > 0) {
@@ -369,12 +401,20 @@ export class InMemoryProtocolStore {
       }
       codebookWrites = planned.writes;
     }
+    const order =
+      kind === 'stage' && id !== undefined
+        ? this.#orderWithStage(id, position)
+        : undefined;
+    const writes: SectionWrite[] = [[target, created], ...codebookWrites];
+    if (order !== undefined) writes.push([STAGE_ORDER, order]);
+    if (assetEntries !== undefined) {
+      writes.push([ASSETS, { ...this.read(ASSETS).document, ...assetEntries }]);
+    }
+    const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
     const revision = this.#write(target, created, sequence);
-    if (kind === 'stage' && id !== undefined) {
-      this.#registerStagePointer(id, position, sequence);
-    }
-    if (assetEntries !== undefined) this.#mergeAssets(assetEntries, sequence);
+    if (order !== undefined) this.#write(STAGE_ORDER, order, sequence);
+    if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
     if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
     for (const [codebookId, codebookDocument] of codebookWrites) {
       this.#write(codebookId, codebookDocument, sequence);
@@ -771,16 +811,12 @@ export class InMemoryProtocolStore {
     return blocked;
   }
 
-  #registerStagePointer(
-    stageId: string,
-    position: number | undefined,
-    sequence: bigint,
-  ): void {
+  #orderWithStage(stageId: string, position: number | undefined): SectionDoc {
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order);
     const at = position === undefined ? stages.length : position;
     stages.splice(at, 0, stageId);
-    this.#write(STAGE_ORDER, { ...order, stages }, sequence);
+    return { ...order, stages };
   }
 
   #write(
@@ -812,17 +848,6 @@ export class InMemoryProtocolStore {
       ...settings,
       interfaceText: interfaceTextWithUpdates(settings.interfaceText, updates),
     };
-  }
-
-  #mergeAssets(
-    entries: Readonly<Record<string, unknown>>,
-    sequence: bigint,
-  ): void {
-    this.#write(
-      ASSETS,
-      { ...this.read(ASSETS).document, ...entries },
-      sequence,
-    );
   }
 
   #remove(id: ProtocolSectionId, sequence: bigint): Revision {

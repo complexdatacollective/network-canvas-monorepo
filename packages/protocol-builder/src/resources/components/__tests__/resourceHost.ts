@@ -69,6 +69,8 @@ export type ResourceHostSeed = Readonly<{
   resources?: readonly CommittedResource[];
   /** Ids the host mints for staged resources and created sections. */
   nextId?: () => string;
+  /** Properties added to the seeded person node type. */
+  person?: SectionDoc;
 }>;
 
 /**
@@ -116,6 +118,7 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {},
+        ...seed.person,
       },
     },
   });
