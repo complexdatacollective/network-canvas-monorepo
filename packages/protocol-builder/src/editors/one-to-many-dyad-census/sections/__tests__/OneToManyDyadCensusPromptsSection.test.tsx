@@ -687,6 +687,64 @@ describe('the focal node types and direction of a one-to-many prompt', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('asks for at least one focal node type, and refuses the save until one is ticked', async () => {
+    const harness = renderStageEditor(twoTypeStage({ focalTypes: [PERSON] }));
+    await harness.user.click(await findFirstEditPrompt());
+
+    await harness.user.click(
+      within(await screen.findByRole('group', { name: FOCAL_TYPES })).getByRole(
+        'checkbox',
+        { name: 'person' },
+      ),
+    );
+    const error = 'Choose at least one focal node type.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await harness.user.click(
+      within(focalTypesGroup()).getByRole('checkbox', {
+        name: 'family member',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText(error)).toBeNull());
+    expect(await saveAndClose(harness)).toMatchObject({
+      focalTypes: [FAMILY_MEMBER],
+    });
+  });
+
+  it('reports a focal node type that is not on the stage, and refuses the save until it is removed', async () => {
+    const PLACE = testId('place');
+    const harness = renderStageEditor(
+      twoTypeStage({ focalTypes: [PERSON, PLACE] }),
+    );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-3',
+          shape: { default: 'square' },
+          variables: {},
+        },
+      },
+    });
+    await harness.user.click(await findFirstEditPrompt());
+
+    const error =
+      'The node type place is not on this stage. Remove it from the focal node types.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await harness.user.click(
+      within(focalTypesGroup()).getByRole('checkbox', { name: 'place' }),
+    );
+    await waitFor(() => expect(screen.queryByText(error)).toBeNull());
+    expect(await saveAndClose(harness)).toMatchObject({
+      focalTypes: [PERSON],
+    });
+  });
+
   it('starts a new prompt with the focal node types that its first edge type can connect', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await harness.user.click(
