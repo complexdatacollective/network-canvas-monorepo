@@ -158,6 +158,7 @@ function ShapeRow({
   const issueId = useId();
   const reasonId = useId();
   const [draftName, setDraftName] = useState(item.name ?? '');
+  const [nameBeforeEdit, setNameBeforeEdit] = useState(item.name ?? '');
   const [issue, setIssue] = useState<string | undefined>(undefined);
 
   const { id, name, asset } = item;
@@ -166,12 +167,24 @@ function ShapeRow({
   }
   const shapeUsage = usage[id];
 
+  // Each valid name is saved as it is typed, so a rename that ends on an
+  // invalid name would otherwise leave its last valid prefix saved.
   const handleNameChange = (next: string | undefined) => {
     const nextName = next ?? '';
     setDraftName(nextName);
     const nextIssue = shapeNameIssue(nextName, shapes, id);
     setIssue(nextIssue);
-    if (nextIssue === undefined) onUpdate?.({ name: nextName.trim() });
+    if (nextIssue === undefined) {
+      onUpdate?.({ name: nextName.trim() });
+    } else if (name !== nameBeforeEdit) {
+      onUpdate?.({ name: nameBeforeEdit });
+    }
+  };
+
+  const handleNameBlur = () => {
+    if (issue === undefined) return;
+    setDraftName(nameBeforeEdit);
+    setIssue(undefined);
   };
 
   const requestDelete = () => {
@@ -219,6 +232,8 @@ function ShapeRow({
           className="min-w-0"
           value={draftName}
           onChange={handleNameChange}
+          onFocus={() => setNameBeforeEdit(name)}
+          onBlur={handleNameBlur}
           onKeyDown={(event) => {
             // Keeps Enter from submitting the node type editor behind the dialog.
             if (event.key === 'Enter') event.preventDefault();

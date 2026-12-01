@@ -57,6 +57,7 @@ import type { ResourceBridge } from './resourceBridge.ts';
 import {
   createSection,
   deleteStageSection,
+  newestUndoStep,
   retireAssets,
   stageCodebook,
   stageInterfaceText,
@@ -270,6 +271,7 @@ export const ArchitectHandlers = (
             const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
               revisions.write(async () => {
+                const stepBefore = newestUndoStep(store);
                 const written = await submitSection(
                   store,
                   parseSectionId(input.sectionId),
@@ -278,7 +280,12 @@ export const ArchitectHandlers = (
                   codebook,
                 );
                 if (written.status === 'written' && retire !== undefined) {
-                  retireAssets(store, retire, (id) => resources.isStaged(id));
+                  retireAssets(
+                    store,
+                    retire,
+                    (id) => resources.isStaged(id),
+                    stepBefore,
+                  );
                 }
                 return written;
               }),

@@ -1263,6 +1263,48 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(getAssetManifest(store.getState())[id]).toBeDefined();
   });
 
+  it('deletes a retired resource in the same undoable step as the edit', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const promoting = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: promoting.document,
+      revision: promoting.revision,
+      promote: { editId: EDIT, resourceIds: [id] },
+    });
+    const depth = undoDepth(store);
+    const label = stageLabel(store, INFORMATION_STAGE_ID);
+
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+      }),
+      revision: held.revision,
+      retire: [id],
+    });
+
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe('Edited');
+    expect(getAssetManifest(store.getState())[id]).toBeUndefined();
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe(label);
+    expect(getAssetManifest(store.getState())[id]).toBeDefined();
+  });
+
   it('keeps a retired resource that an open edit has imported', async () => {
     const { store, client } = openProtocol();
     const id = await importResource(client, OTHER_EDIT);

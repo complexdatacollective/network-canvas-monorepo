@@ -103,7 +103,10 @@ export const ShapesInUse: Story = {
   },
 };
 
-/** Renaming a shape as its name is typed, refusing a name that another shape has. */
+/**
+ * Renaming a shape as its name is typed, refusing a name that another shape
+ * has. A rename left on a refused name keeps the name the shape had before.
+ */
 export const RenamingAShape: Story = {
   play: async () => {
     const dialog = within(
@@ -114,6 +117,13 @@ export const RenamingAShape: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, 'Home');
     await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      dialog.getByRole('button', { name: 'Delete shape Cabin' }),
+    ).toBeVisible();
+
+    await userEvent.tab();
+    await expect(name).toHaveValue('Cabin');
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
 
     await userEvent.clear(name);
     await userEvent.type(name, 'Cottage');
