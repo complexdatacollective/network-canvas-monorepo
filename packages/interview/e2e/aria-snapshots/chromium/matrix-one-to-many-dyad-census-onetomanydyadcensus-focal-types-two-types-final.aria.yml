@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Which of these places does this person visit?" [level=2]
+  - button "Bob"
+  - text: Target nodes
+  - listbox "Target nodes":
+    - option "Park"
+    - option "Alice"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"
