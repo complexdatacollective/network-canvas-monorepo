@@ -101,29 +101,49 @@ const resolutions = (lockfileText) => {
   return found;
 };
 
-// The artifact was resolved in an unprivileged job. Outside Effect's own
-// packages it must resolve exactly the packages the branch has, each as the
-// branch does: nothing added, removed or resolved differently.
+// The artifact was resolved in an unprivileged job. Every package the branch
+// resolves must resolve the same way, or not at all if it is an older Effect
+// release. The only new packages allowed are Effect packages the branch
+// already resolves at an older version, now at the version the catalog names,
+// each fetched from the registry by integrity hash.
 const before = resolutions(readFileSync(LOCKFILE, 'utf8'));
 const after = resolutions(lockfile);
-const isEffect = (key) => /^(?:effect|@effect\/[a-z0-9-]+)@[^@]+$/.test(key);
-const differs = (from, to) =>
-  [...from]
-    .filter(([key]) => !isEffect(key))
-    .filter(([key, resolution]) => to.get(key) !== resolution)
-    .map(([key]) => key);
+const isAligned = (key) =>
+  /^(?:effect|@effect\/[a-z0-9-]+)@/.test(key) &&
+  key.slice(key.lastIndexOf('@') + 1) === version;
+const isOldEffect = (key) =>
+  /^(?:effect|@effect\/[a-z0-9-]+)@/.test(key) && !isAligned(key);
+const packageName = (key) => key.slice(0, key.lastIndexOf('@'));
+const movable = new Set(
+  [...before.keys()].filter(isOldEffect).map(packageName),
+);
 const unexpected = [
-  ...new Set([...differs(before, after), ...differs(after, before)]),
+  ...[...before]
+    .filter(([key, resolution]) =>
+      after.has(key) ? after.get(key) !== resolution : !isOldEffect(key),
+    )
+    .map(([key]) => key),
+  ...[...after]
+    .filter(
+      ([key, resolution]) =>
+        !before.has(key) &&
+        !(
+          isAligned(key) &&
+          movable.has(packageName(key)) &&
+          /^\{integrity: sha512-[A-Za-z0-9+/=]+\}$/.test(resolution)
+        ),
+    )
+    .map(([key]) => key),
 ];
 if (after.size === 0 || unexpected.length > 0) {
   console.error(
-    `Refusing to apply — the lockfile changes packages other than Effect's: ${unexpected.join(', ') || 'it lists none'}.`,
+    `Refusing to apply — the lockfile changes packages other than Effect's ${version}: ${unexpected.join(', ') || 'it lists none'}.`,
   );
   process.exit(1);
 }
 
-// Age exemptions pnpm added while resolving a young Effect release. Only
-// exact Effect versions that the new lockfile resolves are accepted.
+// Age exemptions pnpm added while resolving a young Effect release. Only the
+// Effect packages at the aligned version, as the new lockfile resolves them.
 const exemptionsFile = `${REQUEST_DIR}/age-exempt.txt`;
 const exemptions = existsSync(exemptionsFile)
   ? readFileSync(exemptionsFile, 'utf8')
@@ -132,7 +152,7 @@ const exemptions = existsSync(exemptionsFile)
       .filter(Boolean)
   : [];
 const invalidExemptions = exemptions.filter(
-  (entry) => !isEffect(entry) || !after.has(entry),
+  (entry) => !isAligned(entry) || !after.has(entry),
 );
 if (invalidExemptions.length > 0) {
   console.error(
