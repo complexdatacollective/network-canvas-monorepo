@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 
-import type { SortableProperty } from '../../fields/sortOrderOptions.ts';
 import type { RowEditorProps } from '../../form/rowDialog.tsx';
 import {
   expectNoLocaleLeaks,
@@ -13,7 +12,6 @@ import {
 import {
   fixtureLayoutId,
   fixtureTypeId,
-  fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
@@ -23,14 +21,14 @@ import { testVariableId } from '../../testing/testId.ts';
 import IntroductionSection from '../introduction/IntroductionSection.tsx';
 import { pageContent } from '../page-content/pageContent.tsx';
 import PageContentSection from '../page-content/PageContentSection.tsx';
-import SortOrderRows from '../prompts/SortOrderRows.tsx';
+import SortRulesSection from '../prompts/SortRulesSection.tsx';
 import PromptsSection from '../PromptsSection.tsx';
 import SubjectSection from '../subject-picker/SubjectSection.tsx';
 import { TestPromptEditor, TestPromptPreview } from './rowFixtures.tsx';
 
 const NICKNAME = testVariableId('nickname');
 const PERSON = fixtureTypeId('node', 'person');
-const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const PERSON_TYPES = [PERSON];
 const LAYOUT = fixtureLayoutId('layout');
 
 /**
@@ -314,20 +312,11 @@ describe('the prompts section, read in Spanish', () => {
 /**
  * A prompt's sort rules, read in Spanish.
  *
- * The two column headings, the two directions on offer, and the refusal a rule
+ * The Attribute and Direction labels, the two directions on offer, and the refusal a rule
  * left pointing at a deleted attribute earns — which is the only part of this
  * a researcher cannot see until they try to save.
  */
 describe('a prompt’s sort rules, read in Spanish', () => {
-  /**
-   * What a person may be sorted by, as a family would hand them over. Written
-   * out rather than read from the codebook because the question here is what
-   * the shared rows SAY, not which properties a family offers.
-   */
-  const PERSON_PROPERTIES: readonly SortableProperty[] = [
-    { value: NAME, label: 'name' },
-  ];
-
   /** A rule naming an attribute this subject does not have. */
   const ORPHANED_PROPERTY = NICKNAME;
 
@@ -339,7 +328,7 @@ describe('a prompt’s sort rules, read in Spanish', () => {
           label="Texto de la pregunta"
           component={InputField}
         />
-        <SortOrderRows
+        <SortRulesSection
           name="sortOrder"
           title="Ordenar los nodos sin colocar"
           description="Elige el orden en que se entregan los nodos que el participante todavía no ha colocado."
@@ -347,7 +336,8 @@ describe('a prompt’s sort rules, read in Spanish', () => {
           hint="Las reglas se aplican en orden."
           addButtonLabel="Añadir una regla de orden"
           emptyStateMessage="Todavía no hay reglas."
-          properties={PERSON_PROPERTIES}
+          nodeTypes={PERSON_TYPES}
+          typed
           committedRules={item.sortOrder}
         />
       </>
@@ -391,7 +381,7 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     ),
   });
 
-  it('names both columns and both directions', async () => {
+  it('names both controls and both directions', async () => {
     const harness = renderStageEditor(sociogramWithADanglingRule());
 
     await harness.user.click(
@@ -399,10 +389,10 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     );
     await screen.findByRole('dialog');
 
-    const property = await screen.findByRole('combobox', {
-      name: 'Propiedad',
+    const attribute = await screen.findByRole('combobox', {
+      name: 'Atributo',
     });
-    expect(property).toHaveValue(ORPHANED_PROPERTY);
+    expect(attribute).toHaveValue(JSON.stringify([PERSON, ORPHANED_PROPERTY]));
     const direction = screen.getByRole('combobox', { name: 'Dirección' });
     expect(
       within(direction).getByRole('option', { name: 'Ascendente' }),

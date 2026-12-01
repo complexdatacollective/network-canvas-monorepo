@@ -28,6 +28,7 @@ import {
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
 import { TypeLevelOperators } from './filters/filter.ts';
+import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { combineInformationContent } from './information-content-migration.ts';
 import {
@@ -728,8 +729,22 @@ const sociogramPromptInteractions = (protocol: unknown) => {
 };
 
 /**
- * A schema 9 Sociogram sorts each node type by rules of its own, so each sort
- * rule names the stage's one node type. Reads the schema 8 `subject.type`.
+ * A schema 9 sort rule about an attribute names the node type that the
+ * attribute belongs to, which is the schema 8 stage's one node type. A rule
+ * by nomination order applies to every node, so it names no type.
+ */
+const withSortRuleNodeType = (rule: unknown, nodeType: string): unknown => {
+  if (!isRecord(rule)) return rule;
+  const id = createProtocolObjectId();
+  return rule.property === NOMINATION_ORDER_SORT_KEY
+    ? { ...rule, id }
+    : { ...rule, id, type: nodeType };
+};
+
+/**
+ * A schema 9 Sociogram can sort several node types, so each sort rule about
+ * an attribute names the stage's one node type. Reads the schema 8
+ * `subject.type`.
  */
 const sociogramSortRulesGainNodeType = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
@@ -741,18 +756,16 @@ const sociogramSortRulesGainNodeType = (protocol: unknown) => {
     for (const prompt of stage.prompts) {
       if (!isRecord(prompt) || !Array.isArray(prompt.sortOrder)) continue;
       prompt.sortOrder = prompt.sortOrder.map((rule: unknown) =>
-        isRecord(rule)
-          ? { ...rule, id: createProtocolObjectId(), type: nodeType }
-          : rule,
+        withSortRuleNodeType(rule, nodeType),
       );
     }
   }
 };
 
 /**
- * A schema 9 One-to-Many Dyad Census sorts each node type by rules of its own,
- * so each bucket and bin sort rule names the stage's one node type. Reads the
- * schema 8 `subject.type`.
+ * A schema 9 One-to-Many Dyad Census can sort several node types, so each
+ * bucket and bin sort rule about an attribute names the stage's one node
+ * type. Reads the schema 8 `subject.type`.
  */
 const oneToManySortRulesGainNodeType = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
@@ -767,9 +780,7 @@ const oneToManySortRulesGainNodeType = (protocol: unknown) => {
         const rules = prompt[key];
         if (!Array.isArray(rules)) continue;
         prompt[key] = rules.map((rule: unknown) =>
-          isRecord(rule)
-            ? { ...rule, id: createProtocolObjectId(), type: nodeType }
-            : rule,
+          withSortRuleNodeType(rule, nodeType),
         );
       }
     }

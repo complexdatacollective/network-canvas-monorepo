@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  testOptionId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
@@ -62,6 +63,7 @@ describe('Protocol Summary prompt sort order', () => {
 
 const PERSON = testTypeId('person');
 const CLOSE = testVariableId('close');
+const KIN = testVariableId('kin');
 const PLACE = testTypeId('place');
 const VISITED = testVariableId('visited');
 
@@ -75,7 +77,25 @@ const protocol: CurrentProtocol = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        variables: { [CLOSE]: { name: 'close', type: 'boolean' } },
+        variables: {
+          [CLOSE]: { name: 'close', type: 'boolean' },
+          [KIN]: {
+            name: 'kin',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId(KIN, 'family'),
+                value: 'family',
+                label: { en: 'Family' },
+              },
+              {
+                id: testOptionId(KIN, 'friend'),
+                value: 'friend',
+                label: { en: 'Friend' },
+              },
+            ],
+          },
+        },
       },
       [PLACE]: {
         name: 'Place',
@@ -91,6 +111,7 @@ const protocol: CurrentProtocol = {
 
 const index = [
   { id: CLOSE, name: 'close', type: 'boolean', stages: [] },
+  { id: KIN, name: 'kin', type: 'categorical', stages: [] },
   { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
 ];
 
@@ -184,41 +205,84 @@ const rowLabelled = (label: string): HTMLElement => {
   return row;
 };
 
+const renderInSummary = (prompt: Record<string, unknown>) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SummaryContext.Provider
+        value={{ protocol, protocolName: protocol.name, index }}
+      >
+        <Prompt text={{ en: 'Place everyone' }} {...prompt} />
+      </SummaryContext.Provider>
+    </QueryClientProvider>,
+  );
+
+/** The sort rules of a row, each with the numbered list it ends with. */
+const sortRules = (label: string) => {
+  const [list] = within(rowLabelled(label)).getAllByRole('list');
+  if (list === undefined) throw new Error(`The ${label} row has no list.`);
+  return Array.from(list.children).filter(
+    (item): item is HTMLElement => item instanceof HTMLElement,
+  );
+};
+
+const orderedItems = (rule: HTMLElement | undefined) => {
+  if (rule === undefined) throw new Error('The sort rule is missing.');
+  return within(within(rule).getByRole('list'))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+};
+
 describe('Protocol Summary sort rules on a stage with several node types', () => {
-  it('prints the node type of each sort rule and the order of the types', () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <SummaryContext.Provider
-          value={{ protocol, protocolName: protocol.name, index }}
-        >
-          <Prompt
-            text={{ en: 'Place everyone' }}
-            sortOrder={[
-              { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
-              { id: 's2', type: PLACE, property: VISITED, direction: 'desc' },
-            ]}
-            nodeTypeOrder={[PLACE, PERSON]}
-          />
-        </SummaryContext.Provider>
-      </QueryClientProvider>,
-    );
+  it('prints each rule in order, with its node type when it has one', () => {
+    renderInSummary({
+      sortOrder: [
+        { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
+        { id: 's2', property: '@type', order: [PLACE, PERSON] },
+        { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
+        { id: 's4', property: '*', direction: 'desc' },
+      ],
+    });
 
-    const rules = within(rowLabelled('Sort by property')).getAllByRole(
-      'listitem',
-    );
-    expect(rules).toHaveLength(2);
-    expect(rules[0]).toHaveTextContent('Person');
-    expect(rules[0]).toHaveTextContent('close');
-    expect(rules[1]).toHaveTextContent('Place');
-    expect(rules[1]).toHaveTextContent('visited');
+    const rules = sortRules('Sort by property');
+    expect(rules).toHaveLength(4);
+    expect(rules[0]).toHaveTextContent('Personclose (ascending)');
+    expect(rules[1]).toHaveTextContent(/^Node type \(in this order\)/);
+    expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
+    expect(rules[2]).toHaveTextContent('Placevisited (descending)');
+    expect(rules[3]).toHaveTextContent('Order of nomination (descending)');
+    expect(screen.queryByText('Order of node types')).not.toBeInTheDocument();
+  });
 
-    const order = within(rowLabelled('Order of node types')).getAllByRole(
-      'listitem',
-    );
-    expect(order.map((item) => item.textContent)).toEqual([
-      expect.stringContaining('Place'),
-      expect.stringContaining('Person'),
-    ]);
+  it("prints a rule's order of values as the attribute's option labels", () => {
+    renderInSummary({
+      sortOrder: [
+        {
+          id: 's1',
+          type: PERSON,
+          property: KIN,
+          order: ['friend', 'neighbour', 'family'],
+        },
+      ],
+    });
+
+    const [rule] = sortRules('Sort by property');
+    expect(rule).toHaveTextContent(/^Personkin \(in this order\)/);
+    // A value that is not one of the attribute's options prints as it is
+    // stored.
+    expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
+  });
+});
+
+describe('Protocol Summary sort rules on a bin stage', () => {
+  it('prints an order of values for a rule that names no node type', () => {
+    renderInSummary({
+      stageType: 'CategoricalBin',
+      bucketSortOrder: [{ id: 's1', property: KIN, order: ['family'] }],
+    });
+
+    const [rule] = sortRules('Bucket sort order');
+    expect(rule).toHaveTextContent(/^kin \(in this order\)/);
+    expect(orderedItems(rule)).toEqual(['Family']);
   });
 });
 
@@ -314,25 +378,24 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('prints each order of node types', () => {
+  it('prints the node type rule of each sort order', () => {
     renderCensusPrompt({
       createEdge: KNOWS,
-      bucketNodeTypeOrder: [PLACE, PERSON],
-      binNodeTypeOrder: [PERSON, PLACE],
+      bucketSortOrder: [
+        { id: 's1', property: '@type', order: [PLACE, PERSON] },
+      ],
+      binSortOrder: [
+        { id: 's2', type: PERSON, property: CLOSE, direction: 'asc' },
+        { id: 's3', property: '@type', order: [PERSON, PLACE] },
+      ],
     });
 
-    const names = (label: string) =>
-      within(rowLabelled(label))
-        .getAllByRole('listitem')
-        .map((item) => item.textContent);
-    expect(names('Order of node types for focal nodes')).toEqual([
-      expect.stringContaining('Place'),
-      expect.stringContaining('Person'),
-    ]);
-    expect(names('Order of node types in the bin')).toEqual([
-      expect.stringContaining('Person'),
-      expect.stringContaining('Place'),
-    ]);
+    const [focalRule] = sortRules('Bucket sort order');
+    expect(orderedItems(focalRule)).toEqual(['Place', 'Person']);
+    const binRules = sortRules('Bin sort order');
+    expect(binRules).toHaveLength(2);
+    expect(binRules[0]).toHaveTextContent('Personclose (ascending)');
+    expect(orderedItems(binRules[1])).toEqual(['Person', 'Place']);
   });
 });
 

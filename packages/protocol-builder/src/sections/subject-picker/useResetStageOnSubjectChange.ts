@@ -192,8 +192,8 @@ export function useResetStageOnSubjectChange(): void {
   useOnResearcherChange('subject', (subject, previous) => {
     // A stage that keeps one of the types it showed and gains or loses others
     // still describes the types it keeps: only what is about a removed type
-    // goes, a node type order a prompt has gains each added type, and a
-    // Narrative preset stops grouping once the stage shows several types.
+    // goes, and a Narrative preset stops grouping once the stage shows
+    // several types.
     const before = draftSubjectNodeTypes(previous);
     const after = draftSubjectNodeTypes(subject);
     if (
@@ -208,7 +208,7 @@ export function useResetStageOnSubjectChange(): void {
           value: fitPromptsToNodeTypes(
             stageAnswerAt(storeApi.getState(), committedFields, 'prompts'),
             removed,
-            after.filter((type) => !before.includes(type)),
+            after,
           ),
         },
         {

@@ -28,11 +28,6 @@ import {
   variablesForSubject,
 } from '../../../../protocol-context.ts';
 import { asNestedText, asText } from '../../../../sections/canvas/rowValues.ts';
-import {
-  collapseTypedSortRules,
-  expandTypedSortRules,
-  nodeTypeOrderToSave,
-} from '../../../../sections/prompts/typedSortRules.ts';
 import PromptsSection from '../../../../sections/PromptsSection.tsx';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../../state/protocolContext.ts';
@@ -40,7 +35,6 @@ import { useDraftSociogram } from '../useDraftSociogram.ts';
 import {
   ALLOW_POSITIONING_FIELD,
   HIGHLIGHT_FIELD,
-  NODE_TYPE_ORDER_FIELD,
   SociogramPromptFields,
   SociogramPromptPreview,
   TASK_CONNECT,
@@ -74,23 +68,11 @@ const taskOf = (row: RowValues): string => {
   return TASK_LAYOUT;
 };
 
-/**
- * Opens a prompt with its task in its own dialog field, and with each node
- * type's sort rules in that type's own dialog field, so each sort group edits
- * one type's rules rather than the saved list of every type.
- */
-const expandPromptFor =
-  (types: readonly string[]) =>
-  (saved: RowValues): RowValues => {
-    const row: RowValues = {
-      ...saved,
-      [TASK_FIELD]: taskOf(saved),
-    };
-    // Until the stage has a node type, its rules stay as they are for the
-    // one sort group that waits for it.
-    if (types.length === 0) return row;
-    return expandTypedSortRules(row, 'sortOrder', types);
-  };
+/** Opens a prompt with its task in its own dialog field. */
+const expandPrompt = (saved: RowValues): RowValues => ({
+  ...saved,
+  [TASK_FIELD]: taskOf(saved),
+});
 
 /**
  * The stage order with the stage being edited as it stands: an existing stage
@@ -191,17 +173,13 @@ export default function SociogramPromptsSection() {
     [intl, protocolContext, roleMap, savedMarkFor, types],
   );
 
-  const expand = useMemo(() => expandPromptFor(types), [types]);
-
   /**
    * The saved shape of a prompt: only the fields of its own task. Fields of a
    * task the researcher switched away from are dropped, and the task itself
    * is not saved: it is read from the prompt's shape. A nomination task gets
    * an entry for each stage node type that it nominates, a connect task
    * always displays the type it creates, and a nomination or connect task
-   * keeps `allowPositioning` only when it is off. The sort rules of every
-   * type are joined into one list with each rule naming its type, and the
-   * order of the node types is kept only on a stage that shows several.
+   * keeps `allowPositioning` only when it is off.
    */
   const collapseRow = useCallback(
     (row: unknown): unknown => {
@@ -209,11 +187,10 @@ export default function SociogramPromptsSection() {
       const {
         [HIGHLIGHT_FIELD]: highlight,
         edges,
-        [NODE_TYPE_ORDER_FIELD]: nodeTypeOrder,
         [TASK_FIELD]: task,
         [ALLOW_POSITIONING_FIELD]: allowPositioning,
         ...rest
-      } = collapseTypedSortRules(row, 'sortOrder', types);
+      } = row;
       const connects = task === TASK_CONNECT;
       const storedDisplay = isRecord(edges) ? edges.display : undefined;
       const create = isRecord(edges) ? edges.create : undefined;
@@ -242,7 +219,6 @@ export default function SociogramPromptsSection() {
             ? []
             : [{ id, type, variable }],
       );
-      const order = nodeTypeOrderToSave(nodeTypeOrder, types);
       return {
         ...rest,
         ...(Object.keys(keptEdges).length === 0 ? {} : { edges: keptEdges }),
@@ -252,7 +228,6 @@ export default function SociogramPromptsSection() {
         ...(task !== TASK_LAYOUT && allowPositioning === false
           ? { [ALLOW_POSITIONING_FIELD]: false }
           : {}),
-        ...(order === undefined ? {} : { [NODE_TYPE_ORDER_FIELD]: order }),
       };
     },
     [types],
@@ -279,7 +254,7 @@ export default function SociogramPromptsSection() {
       PromptEditor={SociogramPromptFields}
       PromptPreview={SociogramPromptPreview}
       beforeSave={beforeSave}
-      expand={expand}
+      expand={expandPrompt}
       collapseRow={collapseRow}
       itemTemplate={itemTemplate}
       description={messages.sociogramPromptsDescription}

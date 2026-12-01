@@ -12,6 +12,8 @@ import type {
   FinishOutcome,
   LocaleTag,
   LocalizedString,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
   FramingSetting,
   OrdinalColorReference,
@@ -179,8 +181,7 @@ export type NameGeneratorPromptEntry = {
 export type SociogramPromptEntry = {
   id: string;
   text: TextInput;
-  sortOrder?: NodeTypeSortRule[];
-  nodeTypeOrder?: string[];
+  sortOrder?: NodeTypeSortRuleEntry[];
   edges?: {
     create?: string;
     display?: string[];
@@ -189,12 +190,28 @@ export type SociogramPromptEntry = {
   allowPositioning?: false;
 };
 
-type SortRule = {
+// A Name Generator Roster's sort rule, by a column of its data source.
+type DirectionSortRule = {
   property: string;
   direction: 'asc' | 'desc';
 };
 
-type NodeTypeSortRule = SortRule & { type: string };
+// A sort rule by an attribute: in a direction, or by an order of its values.
+type SortRule =
+  | DirectionSortRule
+  | { property: string; order: (string | number)[] };
+
+// A sort rule on a stage that shows several node types: by an attribute of
+// one node type, by nomination order, or by an order of node types.
+export type NodeTypeSortRuleEntry =
+  | (SortRule & { type: string })
+  | { property: typeof NOMINATION_ORDER_SORT_KEY; direction: 'asc' | 'desc' }
+  | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
+
+// A rule that names no node type sorts the stage's first node type, unless it
+// sorts by nomination order or by node type (`NOMINATION_ORDER_SORT_KEY`,
+// `NODE_TYPE_SORT_KEY`), which apply to every node.
+export type NodeTypeSortRuleInput = SortRule & { type?: string };
 
 export type DyadCensusPromptEntry = {
   id: string;
@@ -207,10 +224,8 @@ export type OneToManyDyadCensusPromptEntry = {
   text: TextInput;
   createEdge: string;
   focalRole?: 'target';
-  bucketSortOrder?: NodeTypeSortRule[];
-  bucketNodeTypeOrder?: string[];
-  binSortOrder?: NodeTypeSortRule[];
-  binNodeTypeOrder?: string[];
+  bucketSortOrder?: NodeTypeSortRuleEntry[];
+  binSortOrder?: NodeTypeSortRuleEntry[];
 };
 
 export type OrdinalBinPromptEntry = {
@@ -396,7 +411,7 @@ export type StageEntry = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: SortRule[];
+    sortOrder: DirectionSortRule[];
     sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -647,7 +662,7 @@ export type AddStageInput = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: SortRule[];
+    sortOrder?: DirectionSortRule[];
     sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -737,11 +752,7 @@ export type AddNetworkComposerEdgeInput = {
 export type AddPromptInput = {
   text?: TextInput;
   additionalAttributes?: { variable: string; value: boolean }[];
-  // On a Sociogram a rule may name the node type it sorts; it sorts the
-  // stage's first node type when it does not.
-  sortOrder?: (SortRule & { type?: string })[];
-  // A Sociogram prompt's order of node types in its bucket.
-  nodeTypeOrder?: string[];
+  sortOrder?: NodeTypeSortRuleInput[];
   // A Sociogram prompt may create edges or highlight nodes, but not both.
   edges?: {
     create?: boolean | string;
@@ -766,12 +777,8 @@ export type AddOneToManyDyadCensusPromptInput = {
   // With a directed edge type, 'target' makes the focal node the target of
   // the edges the prompt creates.
   focalRole?: 'target';
-  // A rule may name the node type it sorts; it sorts the stage's first node
-  // type when it does not.
-  bucketSortOrder?: (SortRule & { type?: string })[];
-  bucketNodeTypeOrder?: string[];
-  binSortOrder?: (SortRule & { type?: string })[];
-  binNodeTypeOrder?: string[];
+  bucketSortOrder?: NodeTypeSortRuleInput[];
+  binSortOrder?: NodeTypeSortRuleInput[];
 };
 
 export type AddOrdinalBinPromptInput = {

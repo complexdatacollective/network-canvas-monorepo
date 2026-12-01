@@ -2,12 +2,9 @@ import { useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import type { SortableProperty } from '../../../fields/sortOrderOptions.ts';
 import type { RowValues } from '../../../form/rowDialog.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
-import { variablesForSubject } from '../../../protocol-context.ts';
-import SortOrderRows from '../../../sections/prompts/SortOrderRows.tsx';
-import { useProtocolContext } from '../../../state/protocolContext.ts';
+import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import { binMessages } from './binMessages.ts';
 
@@ -40,31 +37,14 @@ export default function BinSortOrders({
   disabled,
 }: BinSortOrdersProps) {
   const intl = useAppIntl();
-  const protocolContext = useProtocolContext();
-
-  /**
-   * `undefined` says the family does not know yet — a stage that has not been
-   * told which people it works with — and nothing is judged against it. An
-   * EMPTY list is the other answer: a type whose attributes have all been
-   * deleted, where every rule the prompt holds is certainly dangling and has
-   * to be shown and refused as such. See `SortOrderRows.properties`.
-   */
-  const properties = useMemo<readonly SortableProperty[] | undefined>(
-    () =>
-      subject === undefined
-        ? undefined
-        : Object.entries(variablesForSubject(protocolContext, subject)).map(
-            ([value, variable]) => ({
-              value,
-              label: variable.name,
-            }),
-          ),
-    [protocolContext, subject],
+  const nodeTypes = useMemo(
+    () => (subject?.entity === 'node' ? [subject.type] : []),
+    [subject],
   );
 
   return (
     <>
-      <SortOrderRows
+      <SortRulesSection
         name="bucketSortOrder"
         title={intl.formatMessage(binMessages.bucketOrderTitle)}
         description={intl.formatMessage(binMessages.bucketOrderDescription)}
@@ -74,11 +54,12 @@ export default function BinSortOrders({
         emptyStateMessage={intl.formatMessage(
           binMessages.bucketOrderEmptyState,
         )}
-        properties={properties}
+        nodeTypes={nodeTypes}
+        typed={false}
         disabled={disabled}
         committedRules={item.bucketSortOrder}
       />
-      <SortOrderRows
+      <SortRulesSection
         name="binSortOrder"
         title={intl.formatMessage(binMessages.binOrderTitle)}
         description={intl.formatMessage(binMessages.binOrderDescription)}
@@ -86,7 +67,8 @@ export default function BinSortOrders({
         hint={intl.formatMessage(binMessages.sortRulesDroppedHint)}
         addButtonLabel={intl.formatMessage(binMessages.binOrderAddLabel)}
         emptyStateMessage={intl.formatMessage(binMessages.binOrderEmptyState)}
-        properties={properties}
+        nodeTypes={nodeTypes}
+        typed={false}
         disabled={disabled}
         committedRules={item.binSortOrder}
       />

@@ -284,8 +284,12 @@ export const SeveralNodeTypes: Story = {
                 ),
                 direction: 'asc',
               },
+              {
+                id: testId('several-types-sort-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
             ],
-            nodeTypeOrder: [FAMILY_MEMBER, PERSON],
           },
         ],
       },
@@ -321,16 +325,16 @@ export const SeveralNodeTypes: Story = {
       dialog.queryByText('Boolean attribute for family member'),
     ).toBeNull();
     await expect(
-      dialog.getByRole('switch', {
-        name: 'Sort unplaced nodes of type person',
-      }),
-    ).not.toBeChecked();
-    await expect(
-      dialog.getByRole('switch', {
-        name: 'Sort unplaced nodes of type family member',
-      }),
+      dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
-    await expect(dialog.getByText('Order of node types')).toBeVisible();
+    const sortAttributes = dialog.getAllByRole('combobox', {
+      name: 'Attribute',
+    });
+    await expect(sortAttributes[0]).toHaveDisplayValue('fm_name');
+    await expect(sortAttributes[1]).toHaveDisplayValue('Node type');
+    await expect(
+      dialog.getByRole('list', { name: 'Order of node types' }),
+    ).toBeVisible();
 
     // Turning nomination on for a second type and choosing its attribute,
     // then turning it off again, leaves that type out of the task.

@@ -1140,8 +1140,12 @@ describe('the node types a Sociogram shows', () => {
                 property: FAMILY_NAME,
                 direction: 'desc',
               },
+              {
+                id: testId('sort-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
             ],
-            nodeTypeOrder: [FAMILY_MEMBER, PERSON],
           },
         ],
       ),
@@ -1174,7 +1178,12 @@ describe('the node types a Sociogram shows', () => {
     ]);
   });
 
-  it('adding a type completes the node type order a prompt has', async () => {
+  it('adding a type leaves a rule that sorts by node type as it is', async () => {
+    const byTypeRule = {
+      id: testId('sort-by-type'),
+      property: '@type',
+      order: [FAMILY_MEMBER, PERSON],
+    };
     const harness = renderStageEditor(
       sociogram(
         [PERSON, FAMILY_MEMBER],
@@ -1182,7 +1191,7 @@ describe('the node types a Sociogram shows', () => {
           {
             id: testId('layout-prompt'),
             text: en('Place everyone'),
-            nodeTypeOrder: [FAMILY_MEMBER, PERSON],
+            sortOrder: [byTypeRule],
           },
         ],
       ),
@@ -1214,7 +1223,7 @@ describe('the node types a Sociogram shows', () => {
       {
         id: testId('layout-prompt'),
         text: en('Place everyone'),
-        nodeTypeOrder: [FAMILY_MEMBER, PERSON, PLACE],
+        sortOrder: [byTypeRule],
       },
     ]);
   });
@@ -1748,17 +1757,23 @@ describe('the node types a One-to-Many census shows', () => {
     );
   };
 
-  it('removing a type prunes only its sort rules and order entry', async () => {
+  it('removing a type prunes only its sort rules and its place in a node type order', async () => {
     const harness = renderStageEditor(
       census([
         {
           id: testId('census-prompt'),
           text: en('Who knows this person?'),
           createEdge: KNOWS,
-          bucketSortOrder: [personRule, familyRule],
-          bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
+          bucketSortOrder: [
+            personRule,
+            familyRule,
+            {
+              id: testId('bucket-by-type'),
+              property: '@type',
+              order: [FAMILY_MEMBER, PERSON],
+            },
+          ],
           binSortOrder: [familyRule],
-          binNodeTypeOrder: [PERSON, FAMILY_MEMBER],
         },
       ]),
     );

@@ -1052,15 +1052,19 @@
           },
           "sortOrder": [
             {
+              "id": "5b0d6c1e-2f4a-4d8e-9c3b-7a1e6f2d8c40",
+              "property": "@type",
+              "order": [
+                "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+                "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+              ]
+            },
+            {
               "id": "f721775c-9ebc-4d97-a3c2-77a739d16e0e",
               "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
               "direction": "asc"
             }
-          ],
-          "nodeTypeOrder": [
-            "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
-            "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
           ]
         },
         {

@@ -543,7 +543,10 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'node-type-order-two-types',
-      covers: ['prompts[].bucketNodeTypeOrder', 'prompts[].binNodeTypeOrder'],
+      covers: [
+        'prompts[].bucketSortOrder=@type',
+        'prompts[].binSortOrder=@type',
+      ],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -571,8 +574,10 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         });
         stage.addPrompt({
           createEdge: linked.id,
-          bucketNodeTypeOrder: [place.id, person.id],
-          binNodeTypeOrder: [place.id, person.id],
+          bucketSortOrder: [
+            { property: '@type', order: [place.id, person.id] },
+          ],
+          binSortOrder: [{ property: '@type', order: [place.id, person.id] }],
         });
         return synth;
       },

@@ -40,19 +40,19 @@ const personVariable = (name: string) =>
 const HIGHLIGHTED = personVariable('highlighted');
 
 /**
- * The attribute ids a sort rule is currently offering to order by.
+ * The choices that a sort rule's Attribute control offers, by their labels.
  *
- * The placeholder is dropped: it is the cell's "nothing chosen yet" rather
- * than a property on offer, and counting it would let an empty list pass.
+ * The placeholder is dropped: it is the control's "nothing chosen yet" rather
+ * than a choice on offer, and counting it would let an empty list pass.
  */
-const sortPropertyOptions = (prompt: ReturnType<typeof within>): string[] =>
+const sortAttributeChoices = (prompt: ReturnType<typeof within>): string[] =>
   [
     ...prompt
-      .getByRole('combobox', { name: 'Property' })
+      .getByRole('combobox', { name: 'Attribute' })
       .querySelectorAll('option'),
   ]
-    .map((option) => option.value)
-    .filter((value) => value !== '');
+    .filter((option) => option.value !== '')
+    .map((option) => option.textContent ?? '');
 
 /** Chooses the task that a prompt sets. */
 const chooseTask = async (
@@ -80,23 +80,6 @@ const nominate = async (
       name: `Nominate nodes of type ${nodeType}`,
     }),
   );
-};
-
-/**
- * Opens the optional sort group of a prompt with no sort rules, then the group
- * of sort rules inside it, which has the same name.
- */
-const openSortRules = async (
-  harness: ReturnType<typeof renderStageEditor>,
-  prompt: ReturnType<typeof within>,
-  name: string,
-): Promise<void> => {
-  await harness.user.click(
-    prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
-  );
-  const rules = (await prompt.findAllByRole('switch', { name })).at(-1);
-  if (rules === undefined) throw new Error(`No switch named "${name}"`);
-  await harness.user.click(rules);
 };
 
 const saveDialog = async (
@@ -1094,14 +1077,16 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
     expect(
       prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).not.toBeChecked();
-    await openSortRules(harness, prompt, 'Sort unplaced nodes');
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
     await harness.user.click(
       await prompt.findByRole('button', {
         name: 'Add new sort rule',
       }),
     );
     await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Property' }),
+      await prompt.findByRole('combobox', { name: 'Attribute' }),
       'age',
     );
     await harness.user.selectOptions(
@@ -1151,14 +1136,11 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
    * And the other side of the same rule: a stage that has not been told what
    * it collects reports NO rule as dangling.
    *
-   * `SortOrderRows` judges "no longer in the codebook" against the properties
-   * the family hands it, and it tells two answers apart — an empty list is a
-   * subject with nothing to sort by, where a rule certainly is dangling, and
-   * `undefined` is a family that does not know yet. A sociogram whose subject
-   * names no type is the second: answering `[]` would mark every rule the
-   * prompt holds as pointing at a deleted attribute and refuse a save the
-   * researcher cannot fix — the type they need to choose is in another
-   * section, and choosing it is what makes the question answerable at all.
+   * `SortRulesSection` judges "no longer in the codebook" against the
+   * attributes of the stage's node types. A sociogram whose subject names no
+   * type has none to judge against: marking every rule the prompt has as
+   * pointing at a deleted attribute would refuse a save that the researcher
+   * cannot fix, because the type they need to choose is in another section.
    */
   it('judges no sort rule while the stage has not been told what it collects', async () => {
     const harness = renderStageEditor({
@@ -1188,10 +1170,9 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     const prompt = await openPrompt(harness);
 
-    // The fixed "keep the source order" choice and nothing else: no codebook
-    // to draw from, and — the point — no orphan option manufactured out of the
-    // rule's own id.
-    expect(sortPropertyOptions(prompt)).toEqual(['*']);
+    // The order of nomination and nothing else: no codebook to draw from, and
+    // no orphan option manufactured out of the rule's own id.
+    expect(sortAttributeChoices(prompt)).toEqual(['Order of nomination']);
     expect(
       prompt.queryByRole('option', {
         name: missingSortPropertyLabel(NICKNAME, enIntl),
@@ -1243,8 +1224,12 @@ describe('a sociogram that shows several node types', () => {
         property: familyVariable('fm_name'),
         direction: 'desc',
       },
+      {
+        id: testId('sort-by-type'),
+        property: '@type',
+        order: [FAMILY, PERSON],
+      },
     ],
-    nodeTypeOrder: [FAMILY, PERSON],
   };
 
   it('saves a highlight entry for each node type the prompt nominates', async () => {
@@ -1278,7 +1263,7 @@ describe('a sociogram that shows several node types', () => {
     });
   });
 
-  it('saves a highlight prompt with no node type order exactly as it arrived', async () => {
+  it('saves a highlight prompt with no sort rules exactly as it arrived', async () => {
     const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
 
     await openPrompt(harness);
@@ -1287,7 +1272,7 @@ describe('a sociogram that shows several node types', () => {
     const saved = await harness.submit();
     const [first] = promptsOf(saved?.stageDocument ?? {});
     expect(first).toEqual(HIGHLIGHT_PROMPT);
-    expect(first).not.toHaveProperty('nodeTypeOrder');
+    expect(first).not.toHaveProperty('sortOrder');
   });
 
   it('lets the researcher stop nominating one node type', async () => {
@@ -1382,40 +1367,106 @@ describe('a sociogram that shows several node types', () => {
     const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
 
     const prompt = await openPrompt(harness);
-    // One sort group for each type, each opened on that type's own rules.
+    // One list for every type, opened on the prompt's rules in their order.
     expect(
-      prompt.getByRole('switch', {
-        name: 'Sort unplaced nodes of type person',
-      }),
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
     expect(
-      prompt.getByRole('switch', {
-        name: 'Sort unplaced nodes of type family member',
-      }),
-    ).toBeChecked();
+      prompt
+        .getAllByRole('combobox', { name: 'Attribute' })
+        .map(
+          (select: HTMLElement) =>
+            select instanceof HTMLSelectElement &&
+            select.selectedOptions[0]?.textContent,
+        ),
+    ).toEqual(['name', 'fm_name', 'Node type']);
     await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SORTED_PROMPT);
   });
 
+  it('groups the attributes of each node type, and offers the node type once', async () => {
+    const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    const [first] = prompt.getAllByRole('combobox', { name: 'Attribute' });
+    if (first === undefined) throw new Error('No sort rule is shown.');
+    expect(
+      [...first.querySelectorAll('optgroup')].map((group) => group.label),
+    ).toEqual(['person', 'family member']);
+    // Another rule already sorts by node type.
+    expect(
+      within(first).getByRole('option', { name: 'Node type' }),
+    ).toBeDisabled();
+  });
+
   it('saves the order the researcher moves the node types into', async () => {
     const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
 
     const prompt = await openPrompt(harness);
-    const handle = prompt.getByRole('button', { name: 'Reorder item 1 of 2' });
-    handle.focus();
+    const order = prompt.getByRole('list', { name: 'Order of node types' });
+    within(order)
+      .getByRole('button', { name: 'Reorder “family member” (1 of 2)' })
+      .focus();
     await harness.user.keyboard('{ArrowDown}');
     await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]?.nodeTypeOrder).toEqual([
-      PERSON,
-      FAMILY,
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
+      SORTED_PROMPT.sortOrder[0],
+      SORTED_PROMPT.sortOrder[1],
+      {
+        id: testId('sort-by-type'),
+        property: '@type',
+        order: [PERSON, FAMILY],
+      },
     ]);
   });
 
-  it('completes a saved node type order that misses a type the stage shows', async () => {
+  it('saves a rule that sorts by a categorical attribute in the order of its options', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    await harness.user.click(
+      await prompt.findByRole('button', { name: 'Add new sort rule' }),
+    );
+    await harness.user.selectOptions(
+      await prompt.findByRole('combobox', { name: 'Attribute' }),
+      'genderIdentity',
+    );
+    expect(
+      prompt.queryByRole('combobox', { name: 'Direction' }),
+    ).not.toBeInTheDocument();
+    const order = await prompt.findByRole('list', { name: 'Order of values' });
+    within(order)
+      .getByRole('button', { name: 'Reorder “Man” (2 of 6)' })
+      .focus();
+    await harness.user.keyboard('{ArrowUp}');
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
+      {
+        id: expect.any(String),
+        type: FAMILY,
+        property: familyVariable('genderIdentity'),
+        order: [
+          'man',
+          'woman',
+          'nonBinary',
+          'differentIdentity',
+          'unknown',
+          'preferNotToSay',
+        ],
+      },
+    ]);
+  });
+
+  it('keeps a saved node type order that misses a type the stage shows', async () => {
     const PLACE = testTypeId('place');
     const harness = renderStageEditor(
       sociogramHolding(SORTED_PROMPT, {
@@ -1434,31 +1485,31 @@ describe('a sociogram that shows several node types', () => {
     });
 
     const prompt = await openPrompt(harness);
+    // The type that the rule does not list is shown last.
+    expect(
+      within(prompt.getByRole('list', { name: 'Order of node types' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['family member', 'person', 'place']);
     await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]?.nodeTypeOrder).toEqual([
-      FAMILY,
-      PERSON,
-      PLACE,
-    ]);
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SORTED_PROMPT);
   });
 
   it('saves a rule added for one type as a rule about that type', async () => {
     const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
 
     const prompt = await openPrompt(harness);
-    await openSortRules(
-      harness,
-      prompt,
-      'Sort unplaced nodes of type family member',
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     );
     await harness.user.click(
       await prompt.findByRole('button', { name: 'Add new sort rule' }),
     );
     await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Property' }),
-      familyVariable('fm_name'),
+      await prompt.findByRole('combobox', { name: 'Attribute' }),
+      'fm_name',
     );
     await harness.user.selectOptions(
       prompt.getByRole('combobox', { name: 'Direction' }),

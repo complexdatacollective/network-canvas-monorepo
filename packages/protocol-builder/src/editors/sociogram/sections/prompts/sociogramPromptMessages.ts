@@ -68,35 +68,23 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Refusal shown under the prompt-text box when the researcher saves a prompt with nothing written in it.',
   },
-  promptPositionsTitle: {
-    id: 'protocolBuilder.networkCanvas.promptPositionsTitle',
-    defaultMessage: 'Sort unplaced nodes',
-    description:
-      "Heading, with a switch that opens and closes it, of the optional group in the prompt dialog of a Sociogram stage in Architect's stage editor that decides the order of the nodes that the participant has not placed yet. Sort is a verb. Read by the researcher who designs the protocol.",
-  },
-  promptPositionsDescription: {
-    id: 'protocolBuilder.networkCanvas.promptPositionsDescription',
-    defaultMessage: 'Configure the initial order of unplaced nodes.',
-    description:
-      'Description of the group inside the sociogram prompt dialog deciding the order of the nodes the participant has not placed yet.',
-  },
   promptSortTitle: {
     id: 'protocolBuilder.networkCanvas.promptSortTitle',
     defaultMessage: 'Sort unplaced nodes',
     description:
-      'Heading of the optional group inside the sociogram prompt dialog holding the rules that order the nodes the participant has not placed yet.',
+      "Heading, with a switch that opens and closes it, of the optional group in the prompt dialog of a Sociogram stage in Architect's stage editor that contains the rules deciding the order of the nodes that the participant has not placed yet. Sort is a verb. Read by the researcher who designs the protocol.",
   },
   promptSortDescription: {
     id: 'protocolBuilder.networkCanvas.promptSortDescription',
-    defaultMessage:
-      'Control the order of the stack participants use to position nodes.',
-    description: 'Description of the sort-unplaced-nodes group.',
+    defaultMessage: 'Configure the initial order of unplaced nodes.',
+    description:
+      'Description of the group inside the sociogram prompt dialog that decides the order of the nodes the participant has not placed yet.',
   },
   promptSortLabel: {
     id: 'protocolBuilder.networkCanvas.promptSortLabel',
     defaultMessage: 'Sort rules',
     description:
-      'Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule is one attribute and a direction.',
+      'Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, the order of nomination or the node type.',
   },
   promptSortAddLabel: {
     id: 'protocolBuilder.networkCanvas.promptSortAddLabel',
@@ -277,24 +265,5 @@ export const sociogramPromptMessages = defineMessages({
       'Turn on each node type that participants can nominate, and choose the Boolean attribute that records the nomination.',
     description:
       "Guidance under the list of node types in the Nomination configuration group of a Sociogram prompt dialog in Architect's stage editor. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol.",
-  },
-  promptSortTitleForType: {
-    id: 'protocolBuilder.networkCanvas.promptSortTitleForType',
-    defaultMessage: 'Sort unplaced nodes of type {nodeType}',
-    description:
-      'Heading of one optional group inside the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member, holding the rules that order the unplaced nodes of one kind. {nodeType} is the name the researcher gave that kind, such as "Person" or "Place".',
-  },
-  promptNodeTypeOrderLabel: {
-    id: 'protocolBuilder.networkCanvas.promptNodeTypeOrderLabel',
-    defaultMessage: 'Order of node types',
-    description:
-      'Label of the reorderable list in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member. The participant is handed the unplaced nodes of the first kind in the list first, then those of the next kind.',
-  },
-  promptNodeTypeOrderHint: {
-    id: 'protocolBuilder.networkCanvas.promptNodeTypeOrderHint',
-    defaultMessage:
-      'Unplaced nodes are listed by type in this order, and each type is sorted by its own rules.',
-    description:
-      'Guidance under the reorderable list of kinds of network member in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member.',
   },
 });

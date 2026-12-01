@@ -44,18 +44,25 @@ const ruleAttribute = ({ property }: ProcessedSortRule) =>
     ? property[1]
     : undefined;
 
+// A rule limited to one node type compares only that type's nodes.
+const ruleCompares = ({ nodeType }: ProcessedSortRule, node: NcNode) =>
+  nodeType === undefined || node.type === nodeType;
+
 /**
- * The plaintext of `attribute` on each node that stores it encrypted, by the
- * node's position, or `undefined` while any of them cannot be read.
+ * The plaintext of `attribute` on each node `rule` compares that stores it
+ * encrypted, by the node's position, or `undefined` while any of them cannot
+ * be read.
  */
 function readablePlaintext(
   nodes: readonly NcNode[],
+  rule: ProcessedSortRule,
   attribute: string,
   variablesForType: VariablesForType,
   outcomeOf: OutcomeOf,
 ): Map<number, string> | undefined {
   const plaintext = new Map<number, string>();
   for (const [index, node] of nodes.entries()) {
+    if (!ruleCompares(rule, node)) continue;
     const stored = readEncryptedAttribute(
       node,
       attribute,
@@ -76,11 +83,19 @@ export function comparedEncryptedValues(
   rules: readonly ProcessedSortRule[],
   variablesForType: VariablesForType,
 ): EncryptedValue[] {
-  const attributes = new Set(
-    rules.flatMap((rule) => ruleAttribute(rule) ?? []),
-  );
+  const compared = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const attribute = ruleAttribute(rule);
+    if (attribute === undefined) continue;
+    const nodeIds = compared.get(attribute) ?? new Set<string>();
+    for (const node of nodes) {
+      if (ruleCompares(rule, node)) nodeIds.add(node[entityPrimaryKeyProperty]);
+    }
+    compared.set(attribute, nodeIds);
+  }
   return nodes.flatMap((node) =>
-    [...attributes].flatMap((attribute) => {
+    [...compared].flatMap(([attribute, nodeIds]) => {
+      if (!nodeIds.has(node[entityPrimaryKeyProperty])) return [];
       const stored = readEncryptedAttribute(
         node,
         attribute,
@@ -95,8 +110,8 @@ export function comparedEncryptedValues(
  * The nodes in the order `rules` put them, comparing an encrypted attribute by
  * its plaintext.
  *
- * A rule on an attribute that any of the nodes stores encrypted applies only
- * once every such value has decrypted readable. Until then (while the
+ * A rule on an attribute that any of the nodes it compares stores encrypted
+ * applies only once every such value has decrypted readable. Until then (while the
  * interview is locked or the values decrypt), and for good when one can never
  * be read, the rule is left out, so the nodes keep the order the other rules
  * give them and that order says nothing about the hidden answers. The nodes
@@ -120,6 +135,7 @@ export function sortNodes<T extends NcNode>(
     if (attribute === undefined) return true;
     const plaintext = readablePlaintext(
       nodes,
+      rule,
       attribute,
       variablesForType,
       outcomeOf,

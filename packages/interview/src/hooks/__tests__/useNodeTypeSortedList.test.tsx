@@ -25,7 +25,15 @@ const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
 const NAME = testVariableId('name');
 const AGE = testVariableId('age');
+const COLOURS = testVariableId('colours');
+const RANK = testVariableId('rank');
 const TITLE = testVariableId('title');
+
+const option = (value: string | number) => ({
+  id: testId(`option ${value}`),
+  label: { en: String(value) },
+  value,
+});
 
 const payload: InterviewPayload = {
   session: {
@@ -54,6 +62,18 @@ const payload: InterviewPayload = {
           variables: {
             [NAME]: { name: 'name', type: 'text', component: 'Text' },
             [AGE]: { name: 'age', type: 'number', component: 'Number' },
+            [COLOURS]: {
+              name: 'colours',
+              type: 'categorical',
+              component: 'CheckboxGroup',
+              options: [option('red'), option('green'), option('blue')],
+            },
+            [RANK]: {
+              name: 'rank',
+              type: 'ordinal',
+              component: 'LikertScale',
+              options: [option(1), option(2), option(3)],
+            },
           },
         },
         [PLACE]: {
@@ -78,7 +98,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const node = (
   id: string,
   type: string,
-  attributes: Record<string, string | number>,
+  attributes: Record<string, string | number | string[]>,
 ): NcNode => ({
   [entityPrimaryKeyProperty]: id,
   type,
@@ -96,6 +116,29 @@ const rule = (
   direction,
 });
 
+const valueOrderRule = (
+  type: string,
+  property: string,
+  order: (string | number)[],
+): NodeTypeSortRule => ({
+  id: testId(`order ${type} ${property}`),
+  type,
+  property: asEntityAttributeReference(property),
+  order,
+});
+
+const nodeTypeRule = (order: string[]): NodeTypeSortRule => ({
+  id: testId('sort by node type'),
+  property: '@type',
+  order,
+});
+
+const nominationRule = (direction: 'asc' | 'desc'): NodeTypeSortRule => ({
+  id: testId('sort by nomination'),
+  property: '*',
+  direction,
+});
+
 const ids = (nodes: readonly NcNode[]) =>
   nodes.map((each) => each[entityPrimaryKeyProperty]);
 
@@ -108,21 +151,23 @@ const nodes = [
 
 const sorted = (
   rules: NodeTypeSortRule[] | undefined,
-  nodeTypeOrder: string[] | undefined,
   list: NcNode[] = nodes,
 ) =>
   ids(
-    renderHook(
-      () => useNodeTypeSortedList(list, rules, nodeTypeOrder, [PERSON, PLACE]),
-      { wrapper },
-    ).result.current,
+    renderHook(() => useNodeTypeSortedList(list, rules, [PERSON, PLACE]), {
+      wrapper,
+    }).result.current,
   );
 
 describe('useNodeTypeSortedList', () => {
-  it('groups by nodeTypeOrder then sorts each group by its own rules', () => {
-    // Both groups arrive out of order, so each rule has to act.
+  it('applies the rules in list order, each breaking the ties the earlier ones leave', () => {
+    // Both types arrive out of order, so each rule has to act.
     expect(
-      sorted([rule(PERSON, NAME), rule(PLACE, TITLE)], [PLACE, PERSON]),
+      sorted([
+        nodeTypeRule([PLACE, PERSON]),
+        rule(PERSON, NAME),
+        rule(PLACE, TITLE),
+      ]),
     ).toEqual(['cafe', 'park', 'amir', 'zoe']);
   });
 
@@ -133,39 +178,102 @@ describe('useNodeTypeSortedList', () => {
       node('old-sam', PERSON, { [NAME]: 'Sam', [AGE]: 40 }),
     ];
     expect(
-      sorted(
-        [rule(PERSON, NAME), rule(PERSON, AGE, 'desc')],
-        undefined,
-        people,
-      ),
+      sorted([rule(PERSON, NAME), rule(PERSON, AGE, 'desc')], people),
     ).toEqual(['amir', 'old-sam', 'young-sam']);
   });
 
-  it('leaves the other type alone under a rule about one type', () => {
-    // Nomination order is shared by every type; a rule about people reverses
-    // only the people.
-    expect(sorted([rule(PERSON, '*', 'desc')], undefined)).toEqual([
+  it('puts the nodes a rule about one type sorts before the nodes of every other type', () => {
+    // The subject lists people first, but only places have a key for the
+    // rule, in either direction.
+    expect(sorted([rule(PLACE, TITLE)])).toEqual([
+      'cafe',
+      'park',
+      'zoe',
+      'amir',
+    ]);
+    expect(sorted([rule(PLACE, TITLE, 'desc')])).toEqual([
+      'park',
+      'cafe',
+      'zoe',
+      'amir',
+    ]);
+  });
+
+  it('sorts every node by nomination order, whatever its type', () => {
+    expect(sorted([nominationRule('desc')])).toEqual([
+      'amir',
+      'cafe',
+      'zoe',
+      'park',
+    ]);
+    expect(sorted([nominationRule('asc')])).toEqual([
+      'park',
+      'zoe',
+      'cafe',
+      'amir',
+    ]);
+  });
+
+  it('puts the node types a node type rule leaves out after the ones it lists', () => {
+    expect(sorted([nodeTypeRule([PLACE]), rule(PERSON, NAME)])).toEqual([
+      'park',
+      'cafe',
+      'amir',
+      'zoe',
+    ]);
+  });
+
+  it('groups by subject order when no rule separates the nodes', () => {
+    // People first, as the subject lists them; and with no rule for places
+    // they keep the order they came in.
+    expect(sorted([rule(PERSON, NAME)])).toEqual([
       'amir',
       'zoe',
       'park',
+      'cafe',
+    ]);
+    expect(sorted(undefined)).toEqual(['zoe', 'amir', 'park', 'cafe']);
+    expect(sorted([])).toEqual(['zoe', 'amir', 'park', 'cafe']);
+  });
+
+  it('orders a categorical attribute by the best-ranked value each node selected', () => {
+    const people = [
+      node('green', PERSON, { [COLOURS]: ['green'] }),
+      node('red', PERSON, { [COLOURS]: ['red'] }),
+      node('none', PERSON, {}),
+      node('red-and-blue', PERSON, { [COLOURS]: ['red', 'blue'] }),
+      node('cafe', PLACE, { [TITLE]: 'Cafe' }),
+      node('empty', PERSON, { [COLOURS]: [] }),
+      node('blue', PERSON, { [COLOURS]: ['blue'] }),
+    ];
+    // Green is not listed, so it sorts with the nodes that selected nothing,
+    // in the order they came in, before nodes of other types.
+    expect(
+      sorted([valueOrderRule(PERSON, COLOURS, ['blue', 'red'])], people),
+    ).toEqual([
+      'red-and-blue',
+      'blue',
+      'red',
+      'green',
+      'none',
+      'empty',
       'cafe',
     ]);
   });
 
-  it('falls back to subject order', () => {
-    // No node type order: people first, as the subject lists them; and with
-    // no rule for places they keep the order they came in.
-    expect(sorted([rule(PERSON, NAME)], undefined)).toEqual([
-      'amir',
-      'zoe',
-      'park',
-      'cafe',
-    ]);
-    expect(sorted(undefined, undefined)).toEqual([
-      'zoe',
-      'amir',
-      'park',
-      'cafe',
+  it('orders an ordinal attribute by the order of its values, compared as text', () => {
+    const people = [
+      node('two', PERSON, { [RANK]: 2 }),
+      node('one', PERSON, { [RANK]: 1 }),
+      node('missing', PERSON, {}),
+      node('three', PERSON, { [RANK]: 3 }),
+    ];
+    // "1" in the order is the stored value 1.
+    expect(sorted([valueOrderRule(PERSON, RANK, [3, '1'])], people)).toEqual([
+      'three',
+      'one',
+      'two',
+      'missing',
     ]);
   });
 
@@ -183,9 +291,6 @@ describe('useNodeTypeSortedList', () => {
         ])(people),
       ),
     ).toEqual(['ten', 'nine']);
-    expect(sorted([rule(PERSON, AGE)], undefined, people)).toEqual([
-      'nine',
-      'ten',
-    ]);
+    expect(sorted([rule(PERSON, AGE)], people)).toEqual(['nine', 'ten']);
   });
 });

@@ -7,8 +7,16 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
-import type { LocalizedString } from '@codaco/protocol-validation';
+import {
+  OrderedList,
+  UnorderedList,
+} from '@codaco/fresco-ui/typography/UnorderedList';
+import {
+  type CurrentProtocol,
+  type LocalizedString,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
+} from '@codaco/protocol-validation';
 import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
@@ -37,6 +45,24 @@ const extraMessages = defineMessages({
     defaultMessage: 'descending',
     description:
       'Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after a property: items are sorted from highest to lowest.',
+  },
+  inThisOrder: {
+    id: 'architect.summary.prompt.inThisOrder',
+    defaultMessage: 'in this order',
+    description:
+      'Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after "Node type". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes.',
+  },
+  nominationOrder: {
+    id: 'architect.summary.prompt.nominationOrder',
+    defaultMessage: 'Order of nomination',
+    description:
+      'Item in the sort order list of a prompt in the printable protocol summary, followed by "ascending" or "descending" in brackets: the nodes are sorted by the order in which they were added to the network during the interview.',
+  },
+  nodeTypeSortProperty: {
+    id: 'architect.summary.prompt.nodeTypeSortProperty',
+    defaultMessage: 'Node type',
+    description:
+      'Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by "in this order" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list.',
   },
   attribute: {
     id: 'architect.summary.prompt.attribute',
@@ -122,24 +148,6 @@ const extraMessages = defineMessages({
     description:
       "Row label in a prompt's table in the printable protocol summary; its value lists how nodes are sorted in the bucket of nodes not yet placed.",
   },
-  nodeTypeOrder: {
-    id: 'architect.summary.prompt.nodeTypeOrder',
-    defaultMessage: 'Order of node types',
-    description:
-      "Row label in a Sociogram prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order their unplaced nodes are handed to participants.",
-  },
-  bucketNodeTypeOrder: {
-    id: 'architect.summary.prompt.bucketNodeTypeOrder',
-    defaultMessage: 'Order of node types for focal nodes',
-    description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes become the focal node.",
-  },
-  binNodeTypeOrder: {
-    id: 'architect.summary.prompt.binNodeTypeOrder',
-    defaultMessage: 'Order of node types in the bin',
-    description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, on a stage that shows several node types; its value lists the node types in the order in which their nodes are listed below the focal node.",
-  },
   focalRole: {
     id: 'architect.summary.prompt.focalRole',
     defaultMessage: 'Direction of each edge',
@@ -178,7 +186,7 @@ const extraMessages = defineMessages({
   },
 });
 
-const directionLabel = (direction: string, intl: IntlShape) =>
+const directionLabel = (direction: string | undefined, intl: IntlShape) =>
   intl.formatMessage(
     direction === 'desc' ? extraMessages.descending : extraMessages.ascending,
   );
@@ -187,8 +195,7 @@ const directionLabel = (direction: string, intl: IntlShape) =>
 // function is defined inside a render body. `renderProperty` is a factory
 // because the tag it fills is per-rule, and the message's `<property>` tag is
 // authored empty — the rule's property supplies the content.
-const renderProperty = (property: string) => () =>
-  property === '*' ? property : <Variable id={property} />;
+const renderProperty = (content: ReactNode) => () => content;
 
 const renderSmall = (chunks: ReactNode[]) => <small>{chunks}</small>;
 
@@ -201,68 +208,122 @@ const isLocalizedString = (value: unknown): value is LocalizedString =>
 const renderLocalizedText = (text: unknown) =>
   isLocalizedString(text) ? <SummaryMarkdown value={text} /> : null;
 
-type SortOrderProps = {
-  rules: Array<{
-    property: string;
-    direction: string;
-    /**
-     * The node type that the rule sorts, on a Sociogram or a One-to-Many Dyad
-     * Census.
-     */
-    type?: unknown;
-  }>;
+type SortRule = {
+  property: string;
+  direction?: string;
+  /**
+   * The option values of the attribute, or the node types of a rule by node
+   * type, in the order that the rule puts them.
+   */
+  order?: ReadonlyArray<string | number>;
+  /**
+   * The node type that the rule sorts, on a Sociogram or a One-to-Many Dyad
+   * Census.
+   */
+  type?: unknown;
 };
 
-const SortOrder = ({ rules }: SortOrderProps) => {
-  const intl = useAppIntl();
-  if (!rules) return null;
+const isSortValue = (value: unknown): value is string | number =>
+  typeof value === 'string' || typeof value === 'number';
 
-  // Two rules can sort the same property of the same node type, so the index
-  // keeps their keys apart.
-  const result = rules.map(({ property, direction, type }, index) => {
-    const rule = intl.formatMessage(extraMessages.sortOrder, {
-      property: renderProperty(property),
-      direction: renderSmall,
-      directionLabel: directionLabel(direction, intl),
-    });
-    return typeof type === 'string' ? (
-      <li key={`${index}-${type}-${property}`}>
+const isSortRule = (rule: unknown): rule is SortRule =>
+  typeof rule === 'object' &&
+  rule !== null &&
+  'property' in rule &&
+  typeof rule.property === 'string' &&
+  (('direction' in rule && typeof rule.direction === 'string') ||
+    ('order' in rule &&
+      Array.isArray(rule.order) &&
+      rule.order.every(isSortValue)));
+
+// Variable ids are unique across the codebook, so a bin stage's rule, which
+// names no node type, is found by searching every node type.
+const optionsOf = (
+  codebook: CurrentProtocol['codebook'],
+  property: string,
+  type: unknown,
+) => {
+  const nodeTypes =
+    typeof type === 'string'
+      ? [codebook.node?.[type]]
+      : Object.values(codebook.node ?? {});
+  const variable = nodeTypes
+    .map((nodeType) => nodeType?.variables?.[property])
+    .find((definition) => definition !== undefined);
+  return variable?.type === 'categorical' || variable?.type === 'ordinal'
+    ? variable.options
+    : [];
+};
+
+const SortRuleItem = ({ rule }: { rule: SortRule }) => {
+  const intl = useAppIntl();
+  const {
+    protocol: { codebook },
+  } = useContext(SummaryContext);
+  const { property, direction, order, type } = rule;
+  const byNodeType = property === NODE_TYPE_SORT_KEY;
+  const propertyLabel = byNodeType ? (
+    intl.formatMessage(extraMessages.nodeTypeSortProperty)
+  ) : property === NOMINATION_ORDER_SORT_KEY ? (
+    intl.formatMessage(extraMessages.nominationOrder)
+  ) : (
+    <Variable id={property} />
+  );
+  const description = intl.formatMessage(extraMessages.sortOrder, {
+    property: renderProperty(propertyLabel),
+    direction: renderSmall,
+    directionLabel:
+      order === undefined
+        ? directionLabel(direction, intl)
+        : intl.formatMessage(extraMessages.inThisOrder),
+  });
+  const options =
+    order === undefined ? [] : optionsOf(codebook, property, type);
+
+  return (
+    <li>
+      {typeof type === 'string' ? (
         <span className="inline-flex items-center gap-2">
           <EntityBadge entity="node" type={type} tiny link />
-          {rule}
+          {description}
         </span>
-      </li>
-    ) : (
-      <li key={`${index}-${property}`}>{rule}</li>
-    );
-  });
-  return <UnorderedList>{result}</UnorderedList>;
+      ) : (
+        description
+      )}
+      {order !== undefined && (
+        <OrderedList>
+          {order.map((value, index) => {
+            const option = options.find((entry) => entry.value === value);
+            return (
+              <li key={`${index}-${value}`}>
+                {byNodeType ? (
+                  <EntityBadge entity="node" type={String(value)} tiny link />
+                ) : option === undefined ? (
+                  <SummaryValue value={value} />
+                ) : (
+                  <SummaryMarkdown value={option.label} />
+                )}
+              </li>
+            );
+          })}
+        </OrderedList>
+      )}
+    </li>
+  );
 };
 
-const isSortOrderRules = (value: unknown): value is SortOrderProps['rules'] =>
-  Array.isArray(value) &&
-  value.every(
-    (rule) =>
-      typeof rule === 'object' &&
-      rule !== null &&
-      'property' in rule &&
-      typeof rule.property === 'string' &&
-      'direction' in rule &&
-      typeof rule.direction === 'string',
-  );
-
 const renderSortOrder = (rules: unknown) =>
-  isSortOrderRules(rules) ? <SortOrder rules={rules} /> : null;
-
-const renderNodeTypeOrder = (types: unknown) =>
-  Array.isArray(types) && types.every((type) => typeof type === 'string') ? (
-    <ol className="flex flex-col gap-1">
-      {types.map((type) => (
-        <li key={type}>
-          <EntityBadge entity="node" type={type} tiny link />
-        </li>
+  Array.isArray(rules) && rules.every(isSortRule) ? (
+    <UnorderedList>
+      {rules.map((rule, index) => (
+        // Two rules can sort the same property of the same node type, so the
+        // index keeps their keys apart.
+        <SortRuleItem
+          key={`${index}-${String(rule.type)}-${rule.property}`}
+          rule={rule}
+        />
       ))}
-    </ol>
+    </UnorderedList>
   ) : null;
 
 const attributes: Array<
@@ -294,15 +355,8 @@ const attributes: Array<
   ],
   ['negativeLabel', extraMessages.negativeOptionLabel, renderLocalizedText],
   ['sortOrder', extraMessages.sortbyproperty, renderSortOrder],
-  ['nodeTypeOrder', extraMessages.nodeTypeOrder, renderNodeTypeOrder],
   ['binSortOrder', extraMessages.binsortorder, renderSortOrder],
   ['bucketSortOrder', extraMessages.bucketsortorder, renderSortOrder],
-  [
-    'bucketNodeTypeOrder',
-    extraMessages.bucketNodeTypeOrder,
-    renderNodeTypeOrder,
-  ],
-  ['binNodeTypeOrder', extraMessages.binNodeTypeOrder, renderNodeTypeOrder],
   [
     'otherVariable',
     extraMessages.otherattribute,

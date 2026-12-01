@@ -438,7 +438,7 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
     expect(await shell('backwards')).toBe('left the stage');
   });
 
-  it("lists each type's nodes in the prompt's bin node type order", async () => {
+  it("lists each type's nodes in the order of the prompt's node type rule", async () => {
     const { focal, listed } = renderInterface({
       stage: {
         ...censusStage([KNOWS]),
@@ -447,7 +447,13 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
             id: testId('p1'),
             text: { en: 'Question 1' },
             createEdge: KNOWS,
-            binNodeTypeOrder: [VENUE, PERSON],
+            binSortOrder: [
+              {
+                id: testId('sort-by-type'),
+                property: '@type',
+                order: [VENUE, PERSON],
+              },
+            ],
           },
         ],
       },

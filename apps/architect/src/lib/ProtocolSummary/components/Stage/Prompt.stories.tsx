@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, within } from 'storybook/test';
 
 import {
+  testOptionId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
@@ -14,6 +15,7 @@ import Prompt from './Prompt';
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
 const CLOSE = testVariableId('close');
+const KIN = testVariableId('kin');
 const VISITED = testVariableId('visited');
 const ADVICE = testTypeId('advice');
 
@@ -28,7 +30,25 @@ const protocol: CurrentProtocol = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        variables: { [CLOSE]: { name: 'close', type: 'boolean' } },
+        variables: {
+          [CLOSE]: { name: 'close', type: 'boolean' },
+          [KIN]: {
+            name: 'kin',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId(KIN, 'family'),
+                value: 'family',
+                label: { en: 'Family' },
+              },
+              {
+                id: testOptionId(KIN, 'friend'),
+                value: 'friend',
+                label: { en: 'Friend' },
+              },
+            ],
+          },
+        },
       },
       [PLACE]: {
         name: 'Place',
@@ -50,6 +70,7 @@ const protocol: CurrentProtocol = {
 
 const index: IndexEntry[] = [
   { id: CLOSE, name: 'close', type: 'boolean', stages: [] },
+  { id: KIN, name: 'kin', type: 'categorical', stages: [] },
   { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
 ];
 
@@ -85,18 +106,37 @@ const rowValue = (row: HTMLElement | null) => {
 const rowLabelled = (canvasElement: HTMLElement, rowLabel: string) =>
   rowValue(within(canvasElement).getByText(rowLabel).closest('tr'));
 
+/** The sort rules of a row, each with the numbered list it ends with. */
+const sortRules = (canvasElement: HTMLElement, rowLabel: string) => {
+  const [list] = within(rowLabelled(canvasElement, rowLabel)).getAllByRole(
+    'list',
+  );
+  if (!list) throw new Error('The row has no list.');
+  return Array.from(list.children).filter(
+    (item): item is HTMLElement => item instanceof HTMLElement,
+  );
+};
+
+const orderedItems = (rule: HTMLElement | undefined) => {
+  if (!rule) throw new Error('The sort rule is missing.');
+  return within(within(rule).getByRole('list'))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+};
+
 /**
- * A positioning task on a stage with several node types: each sort rule
- * names its node type, and the types are listed in the order they are handed
- * to participants.
+ * A positioning task on a stage with several node types: the sort rules are
+ * printed in order, each attribute rule with its node type, a node type rule
+ * with the node types in its order, and nomination order by name.
  */
 export const LayoutTask: Story = {
   args: {
     sortOrder: [
       { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
-      { id: 's2', type: PLACE, property: VISITED, direction: 'desc' },
+      { id: 's2', property: '@type', order: [PLACE, PERSON] },
+      { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
+      { id: 's4', property: '*', direction: 'desc' },
     ],
-    nodeTypeOrder: [PLACE, PERSON],
   },
   play: async ({ canvasElement }) => {
     await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
@@ -105,20 +145,38 @@ export const LayoutTask: Story = {
     await expect(
       within(canvasElement).queryByText('Allow positioning'),
     ).not.toBeInTheDocument();
-    const rules = within(
-      rowLabelled(canvasElement, 'Sort by property'),
-    ).getAllByRole('listitem');
-    await expect(rules[0]).toHaveTextContent('Person');
-    await expect(rules[0]).toHaveTextContent('close');
-    await expect(rules[1]).toHaveTextContent('Place');
-    await expect(rules[1]).toHaveTextContent('visited');
-    const order = within(
-      rowLabelled(canvasElement, 'Order of node types'),
-    ).getAllByRole('listitem');
-    await expect(order.map((item) => item.textContent)).toEqual([
-      'Place',
-      'Person',
-    ]);
+    const rules = sortRules(canvasElement, 'Sort by property');
+    await expect(rules).toHaveLength(4);
+    await expect(rules[0]).toHaveTextContent('Personclose (ascending)');
+    await expect(rules[1]).toHaveTextContent('Node type (in this order)');
+    await expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
+    await expect(rules[2]).toHaveTextContent('Placevisited (descending)');
+    await expect(rules[3]).toHaveTextContent(
+      'Order of nomination (descending)',
+    );
+  },
+};
+
+/**
+ * A sort rule that puts the options of a categorical attribute in an order
+ * the researcher chose prints the option labels in that order. A value that
+ * is no longer an option prints as it is stored.
+ */
+export const SortByOrderOfValues: Story = {
+  args: {
+    sortOrder: [
+      {
+        id: 's1',
+        type: PERSON,
+        property: KIN,
+        order: ['friend', 'neighbour', 'family'],
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const [rule] = sortRules(canvasElement, 'Sort by property');
+    await expect(rule).toHaveTextContent('Personkin (in this order)');
+    await expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
   },
 };
 

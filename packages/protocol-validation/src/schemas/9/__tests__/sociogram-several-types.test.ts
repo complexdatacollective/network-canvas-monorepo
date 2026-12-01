@@ -4,6 +4,10 @@ import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
+import {
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
+} from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
@@ -73,13 +77,32 @@ const sortRule = (type: string, property: string) => ({
   direction: 'asc',
 });
 
+const nodeTypeRule = (order: string[], name = 'node type') => ({
+  id: testId(`sort ${name}`),
+  property: NODE_TYPE_SORT_KEY,
+  order,
+});
+
 describe('a Sociogram showing several node types', () => {
   it('accepts a prompt of each kind about both types', () => {
     expect(
       issuesOf([
         {
-          sortOrder: [sortRule('colleague', 'colleagueName')],
-          nodeTypeOrder: ['colleague', 'person'],
+          sortOrder: [
+            nodeTypeRule(['colleague', 'person']),
+            sortRule('colleague', 'colleagueName'),
+            {
+              id: testId('sort colleague department order'),
+              type: 'colleague',
+              property: 'department',
+              order: ['Research', 'Sales'],
+            },
+            {
+              id: testId('sort nomination'),
+              property: NOMINATION_ORDER_SORT_KEY,
+              direction: 'desc',
+            },
+          ],
         },
         {
           highlight: [
@@ -133,28 +156,90 @@ describe('a Sociogram showing several node types', () => {
     });
   });
 
-  it('rejects a node type order that is not a permutation of the stage types', () => {
-    expect(issuesOf([{ nodeTypeOrder: ['person'] }])).toContainEqual({
-      path: 'stages.1.prompts.0.nodeTypeOrder',
-      code: 'custom',
-      message: 'The node type order does not name node type "Colleague".',
-    });
+  it('rejects a node type rule that lists a type the stage does not show', () => {
     expect(
-      issuesOf([{ nodeTypeOrder: ['person', 'colleague', 'person'] }]),
+      issuesOf([{ sortOrder: [nodeTypeRule(['person', 'venue'])] }]),
     ).toContainEqual({
-      path: 'stages.1.prompts.0.nodeTypeOrder.2',
-      code: 'custom',
-      message: 'The node type order names node type "Person" more than once.',
-    });
-    expect(
-      issuesOf([{ nodeTypeOrder: ['person', 'colleague', 'venue'] }]),
-    ).toContainEqual({
-      path: 'stages.1.prompts.0.nodeTypeOrder.2',
+      path: 'stages.1.prompts.0.sortOrder.0.order.1',
       code: 'custom',
       message:
-        'The node type order names node type "Venue", which this stage does not show.',
+        'A sort rule lists node type "Venue", which this stage does not show.',
     });
-    expect(issuesOf([{ nodeTypeOrder: ['person', 'colleague'] }])).toEqual([]);
+    // A node type rule need not list every type the stage shows.
+    expect(issuesOf([{ sortOrder: [nodeTypeRule(['person'])] }])).toEqual([]);
+  });
+
+  it('rejects a sort rule that lists a value twice', () => {
+    expect(
+      issuesOf([
+        { sortOrder: [nodeTypeRule(['person', 'colleague', 'person'])] },
+      ]),
+    ).toContainEqual({
+      path: 'stages.1.prompts.0.sortOrder.0.order.2',
+      code: 'custom',
+      message: 'A sort rule lists node type "Person" more than once.',
+    });
+    expect(
+      issuesOf([
+        {
+          sortOrder: [
+            {
+              id: testId('sort department order'),
+              type: 'colleague',
+              property: 'department',
+              order: ['Sales', 1, 'Sales'],
+            },
+          ],
+        },
+      ]),
+    ).toContainEqual({
+      path: 'stages.1.prompts.0.sortOrder.0.order.2',
+      code: 'custom',
+      message: 'A sort rule lists "Sales" more than once.',
+    });
+  });
+
+  it('rejects a second node type rule', () => {
+    expect(
+      issuesOf([
+        {
+          sortOrder: [
+            nodeTypeRule(['person']),
+            nodeTypeRule(['colleague'], 'second node type'),
+          ],
+        },
+      ]),
+    ).toContainEqual({
+      path: 'stages.1.prompts.0.sortOrder.1',
+      code: 'custom',
+      message: 'A sort order can sort by node type only once.',
+    });
+  });
+
+  it('rejects a rule by nomination order or by node type that names a node type', () => {
+    expect(
+      issuesOf([
+        { sortOrder: [sortRule('person', NOMINATION_ORDER_SORT_KEY)] },
+      ]),
+    ).toContainEqual({
+      path: 'stages.1.prompts.0.sortOrder.0.type',
+      code: 'custom',
+      message:
+        'A sort rule by nomination order or by node type applies to every node, so it cannot name a node type.',
+    });
+    expect(
+      issuesOf([
+        {
+          sortOrder: [
+            {
+              id: testId('sort nomination'),
+              property: NOMINATION_ORDER_SORT_KEY,
+              order: ['person'],
+            },
+          ],
+        },
+      ]).map(({ path }) => path),
+    ).toContain('stages.1.prompts.0.sortOrder.0');
   });
 
   it('rejects a prompt whose created edge type allows no pair among the stage types', () => {

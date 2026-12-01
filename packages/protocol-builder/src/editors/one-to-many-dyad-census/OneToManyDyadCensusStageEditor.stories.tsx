@@ -94,7 +94,13 @@ export const SeveralNodeTypesDirected: Story = {
             text: { 'en-US': 'Which of these people does this person know?' },
             createEdge: KNOWS,
             focalRole: 'target',
-            bucketNodeTypeOrder: [FAMILY_MEMBER, PERSON],
+            bucketSortOrder: [
+              {
+                id: testId('several-types-one-to-many-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
+            ],
           },
         ],
       },
@@ -120,16 +126,15 @@ export const SeveralNodeTypesDirected: Story = {
       ).toBeChecked();
     });
     await expect(
-      dialog.getByRole('switch', { name: 'Bucket order for person' }),
-    ).toBeVisible();
+      dialog.getByRole('switch', { name: 'Bucket order' }),
+    ).toBeChecked();
     await expect(
-      dialog.getByRole('switch', { name: 'Bin order for family member' }),
-    ).toBeVisible();
+      dialog.getByRole('switch', { name: 'Bin order' }),
+    ).not.toBeChecked();
     await expect(
-      dialog.getByText('Order of node types for focal nodes'),
-    ).toBeVisible();
-    await expect(
-      dialog.getByText('Order of node types in the bin'),
-    ).toBeVisible();
+      within(dialog.getByRole('list', { name: 'Order of node types' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['family member', 'person']);
   },
 };

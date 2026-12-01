@@ -63,6 +63,18 @@ const composerEdgeLabels = (stage: unknown) => {
   }
 };
 
+// A schema 8 Sociogram or One-to-Many Dyad Census sorted its one node type,
+// so its rules named none, and every rule sorted by an attribute or by
+// nomination order in a direction.
+const schema8SortRules = (rules: unknown[]) =>
+  rules.flatMap((rule) => {
+    if (!isRecord(rule)) return [rule];
+    if (!('direction' in rule)) return [];
+    const untyped = { ...rule };
+    delete untyped.type;
+    return [untyped];
+  });
+
 // A schema 8 Sociogram prompt let participants highlight one attribute,
 // named by the highlight setting instead of by a list of entries.
 const sociogramPromptHighlights = (stage: unknown) => {
@@ -71,13 +83,8 @@ const sociogramPromptHighlights = (stage: unknown) => {
   for (const prompt of stage.prompts) {
     if (!isRecord(prompt)) continue;
     const { highlight } = prompt;
-    // A schema 8 Sociogram sorted its one node type, so its rules named none
-    // and it had no node type order.
-    delete prompt.nodeTypeOrder;
     if (Array.isArray(prompt.sortOrder)) {
-      for (const rule of prompt.sortOrder) {
-        if (isRecord(rule)) delete rule.type;
-      }
+      prompt.sortOrder = schema8SortRules(prompt.sortOrder);
     }
     if (!Array.isArray(highlight)) continue;
     const [entry] = highlight;
@@ -88,21 +95,16 @@ const sociogramPromptHighlights = (stage: unknown) => {
   }
 };
 
-// A schema 8 One-to-Many Dyad Census sorted its one node type, so its rules
-// named none and it had no node type orders.
+// A schema 8 One-to-Many Dyad Census sorted its one node type.
 const oneToManySortRules = (stage: unknown) => {
   if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') return;
   if (!Array.isArray(stage.prompts)) return;
   for (const prompt of stage.prompts) {
     if (!isRecord(prompt)) continue;
-    delete prompt.bucketNodeTypeOrder;
-    delete prompt.binNodeTypeOrder;
     delete prompt.focalRole;
-    for (const rules of [prompt.bucketSortOrder, prompt.binSortOrder]) {
-      if (!Array.isArray(rules)) continue;
-      for (const rule of rules) {
-        if (isRecord(rule)) delete rule.type;
-      }
+    for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
+      const rules = prompt[key];
+      if (Array.isArray(rules)) prompt[key] = schema8SortRules(rules);
     }
   }
 };

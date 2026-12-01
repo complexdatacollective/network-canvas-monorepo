@@ -160,12 +160,13 @@ describe('entity-attribute reference coverage', () => {
     // The shared sort rule `property`, the typed sort rule `property`, the
     // roster's own sort rule `property`, and the roster's three column fields.
     expect(unchecked).toHaveLength(6);
-    // Only the sort rules admit a magic key, and `'*'` is the only one.
+    // Only the sort rules admit a magic key: `'*'` everywhere, and the node
+    // type key only in the typed sort rule of a stage showing several types.
     expect(
       unchecked
         .map((descriptor) => descriptor.ignoreValues)
         .filter((values) => values !== undefined),
-    ).toEqual([['*'], ['*'], ['*']]);
+    ).toEqual([['*'], ['*', '@type'], ['*']]);
     // The roster's four name columns of its data source, which a migration
     // renaming variables leaves as they are.
     expect(

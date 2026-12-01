@@ -26,9 +26,14 @@ layouts, and stages that show several node types.
   in `nodes` entries.
 - Every Sociogram prompt lets participants position nodes, and can also let
   them highlight nodes (`highlight`) or connect them (`edges.create`), but
-  not both. Highlight attributes and sort rules name their node type, and a new
-  `nodeTypeOrder` sets the order of node types. A One-to-Many Dyad Census
-  prompt on a directed type can set `focalRole: 'target'`.
+  not both. Highlight attributes name their node type. A Sociogram or
+  One-to-Many Dyad Census prompt has one list of sort rules, applied in
+  order: a rule about an attribute names its node type, a rule by nomination
+  order names no node type, and a rule with `property: '@type'` and an
+  `order` of node types sorts nodes by their node type. On these stages and
+  on the bin stages, a rule about a categorical or ordinal attribute can give
+  an `order` of the attribute's values instead of a direction. A One-to-Many
+  Dyad Census prompt on a directed type can set `focalRole: 'target'`.
 - Migration from schema 8 turns subjects into one-element lists, layout
   variables into layouts, a Sociogram prompt's edge creation or highlighting
   into `edges.create` or `highlight` (splitting a Sociogram whose prompts used
