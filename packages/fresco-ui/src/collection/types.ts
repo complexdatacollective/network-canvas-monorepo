@@ -37,7 +37,10 @@ export type Node<T> = {
   type: NodeType;
   /** The user's data object */
   value: T;
-  /** Text representation for type-ahead search and accessibility */
+  /**
+   * Text representation for type-ahead search and accessibility: the item's
+   * text without bidi formatting characters, which nobody types.
+   */
   textValue: string;
   /** Zero-based index in the flattened collection */
   index: number;

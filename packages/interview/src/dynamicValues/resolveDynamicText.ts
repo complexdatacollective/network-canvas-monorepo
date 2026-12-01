@@ -1,3 +1,8 @@
+import {
+  FIRST_STRONG_ISOLATE,
+  isolatedArgumentNames,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { getMarkdownAttributeValues } from '@codaco/fresco-ui/RenderMarkdown';
 import {
@@ -19,6 +24,7 @@ import {
   type ParsedDynamicValuePath,
   type Variable,
 } from '@codaco/protocol-validation';
+import { textDirectionOf } from '@codaco/shared-consts';
 
 import type { ContentFormat } from '../localization/contentFormat';
 import type { ConnectivityIndex } from '../nodeLabels/connectivity';
@@ -310,7 +316,12 @@ export type DynamicTextPart = string | Readonly<{ name: string; text: string }>;
 
 export type DynamicText = Readonly<{
   parts: readonly DynamicTextPart[];
-  /** The natural sentence, values and all. */
+  /**
+   * The natural sentence, values and all, for a tooltip or anything else that
+   * reads it as one string. Each value is bidi-isolated as a protocol
+   * message's values are (see `isolatedArgumentNames`), so that a Latin name
+   * keeps its place in an Arabic sentence.
+   */
   text: string;
 }>;
 
@@ -412,10 +423,24 @@ export const resolveDynamicText = (
       ];
     },
   );
+  const isolated = isolatedArgumentNames(
+    Object.fromEntries(
+      parts.flatMap((part) =>
+        typeof part === 'string' ? [] : [[part.name, part.text]],
+      ),
+    ),
+    textDirectionOf(locale),
+  );
   return {
     parts,
     text: parts
-      .map((part) => (typeof part === 'string' ? part : part.text))
+      .map((part) =>
+        typeof part === 'string'
+          ? part
+          : isolated.has(part.name)
+            ? `${FIRST_STRONG_ISOLATE}${part.text}${POP_DIRECTIONAL_ISOLATE}`
+            : part.text,
+      )
       .join(''),
   };
 };
