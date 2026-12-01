@@ -14,6 +14,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -31,6 +32,7 @@ import {
   POPOVER_ARROW_CLASS_NAME,
   POPOVER_ARROW_PADDING,
 } from '../popoverArrow';
+import { type PopupSide, usePhysicalSide } from '../popupSide';
 import { usePortalContainer } from '../PortalContainer';
 import { ScrollArea } from '../ScrollArea';
 import Spinner from '../Spinner';
@@ -120,11 +122,24 @@ type LocaleItem = {
 export type LocaleSwitcherProps = {
   /** The locales to offer, in display order. */
   options: readonly AppLocale[];
-  /** The stored preference; `null` is the automatic entry. */
+  /**
+   * The stored preference; `null` is the automatic entry. Without
+   * `automaticLocale` there is no automatic entry, so it is one of `options`.
+   */
   value: string | null;
-  /** The tag the automatic entry resolves to right now. */
-  automaticLocale: string;
+  /**
+   * The tag the automatic entry resolves to right now. Omit it to offer no
+   * automatic entry, for a host where a language is always chosen, such as an
+   * interview, which offers only the languages its protocol declares.
+   */
+  automaticLocale?: string;
   onChange: (value: string | null) => void;
+  /**
+   * What the language is the language of, in English, for screen readers: the
+   * trigger is named "{label}: Español" and the list "{label}". Defaults to
+   * the application's interface language.
+   */
+  label?: string;
   /**
    * Where the host's persistence stands. `saving` shows a spinner, `saved` a
    * check mark that goes away after a moment, `failed` a retry button that
@@ -134,17 +149,23 @@ export type LocaleSwitcherProps = {
   /** Which "saved" wording applies: stored in this browser, or on an account. */
   persistence?: 'device' | 'account';
   /**
-   * What the trigger shows beside the globe. `label` always names the current
+   * What the trigger shows beside its icon. `label` always names the current
    * language, `icon` never does (an icon button), and `responsive` names it
    * only while the nearest `@container` ancestor is at least 36em wide.
    */
   display?: LocaleSwitcherDisplay;
+  /**
+   * The trigger's icon, in place of the globe, for a switcher that chooses
+   * something other than the interface language, such as the interview
+   * language. It is decorative: pass it `aria-hidden`.
+   */
+  icon?: ReactElement;
   /** Put a search box above the list, for hosts that offer many languages. */
   searchable?: boolean;
   /**
    * The trigger's `Button` look, so it can match the controls beside it. The
-   * `text` default sits quietly in a header or status bar; `color="dynamic"`
-   * takes the colour of the bar it sits on.
+   * `text` default sits quietly in a header or status bar, in the colour of
+   * the bar it sits on.
    */
   variant?: ButtonProps['variant'];
   color?: ButtonProps['color'];
@@ -155,11 +176,15 @@ export type LocaleSwitcherProps = {
    * The trigger element, in place of the `Button` that `variant`, `color`,
    * `size` and `className` style: for a host whose bar dresses its own
    * controls, such as a navigation list the switcher sits in among links. It
-   * receives the accessible name and the combobox state; the globe, and the
+   * receives the accessible name and the combobox state; the icon, and the
    * language name and chevron unless `display` is `icon`, are its children.
    */
   renderTrigger?: ReactElement;
-  side?: 'top' | 'bottom';
+  /**
+   * Where the popover opens. For a switcher in a side rail, `inline-end`
+   * opens it beside the rail in either reading direction.
+   */
+  side?: PopupSide;
   align?: 'start' | 'center' | 'end';
   /** Open on first render; for documentation, hosts never need it. */
   defaultOpen?: boolean;
@@ -176,12 +201,14 @@ export default function LocaleSwitcher({
   value,
   automaticLocale,
   onChange,
+  label,
   saveState = 'idle',
   persistence = 'device',
   display = 'responsive',
+  icon,
   searchable = false,
   variant = 'text',
-  color = 'dynamic',
+  color,
   size = 'sm',
   className,
   renderTrigger,
@@ -191,7 +218,9 @@ export default function LocaleSwitcher({
 }: LocaleSwitcherProps) {
   const intl = useAppIntl();
   const listRef = useRef<HTMLDivElement>(null);
+  const labelId = useId();
   const portalContainer = usePortalContainer();
+  const physicalSide = usePhysicalSide(side);
   const [query, setQuery] = useState('');
 
   // The footer shows the outcome of a choice made here. `awaiting` is set by
@@ -268,11 +297,17 @@ export default function LocaleSwitcher({
   const autonymOf = (tag: string) =>
     options.find((entry) => entry.locale === tag)?.label ?? tag;
 
-  const automaticAutonym = intl.formatMessage(automaticLocaleMessage, {
-    language: autonymOf(automaticLocale),
-  });
   const items: LocaleItem[] = [
-    { value: null, autonym: automaticAutonym },
+    ...(automaticLocale === undefined
+      ? []
+      : [
+          {
+            value: null,
+            autonym: intl.formatMessage(automaticLocaleMessage, {
+              language: autonymOf(automaticLocale),
+            }),
+          },
+        ]),
     ...options.map((entry) => ({ value: entry.locale, autonym: entry.label })),
   ];
 
@@ -280,11 +315,19 @@ export default function LocaleSwitcher({
 
   const triggerLocale = selected.value ?? automaticLocale;
   const triggerLabel =
-    selected.value === null ? autonymOf(automaticLocale) : selected.autonym;
-  const triggerName = `Interface language: ${selected.autonym}`;
-  const Chevron = side === 'top' ? ChevronUp : ChevronDown;
+    selected.value === null && automaticLocale !== undefined
+      ? autonymOf(automaticLocale)
+      : selected.autonym;
+  const triggerName = `${label ?? 'Interface language'}: ${selected.autonym}`;
+  // A label names the popup and its list through a hidden element, so that
+  // the English name is marked as English inside a page in another language.
+  const popupName =
+    label === undefined
+      ? { 'aria-label': intl.formatMessage(messages.heading) }
+      : { 'aria-labelledby': labelId };
+  const Chevron = physicalSide === 'top' ? ChevronUp : ChevronDown;
   const responsive = display === 'responsive';
-  const globe = <Globe aria-hidden />;
+  const triggerIcon = icon ?? <Globe aria-hidden />;
 
   return (
     <Combobox.Root
@@ -316,7 +359,7 @@ export default function LocaleSwitcher({
                 variant={variant}
                 color={color}
                 size={size}
-                icon={globe}
+                icon={triggerIcon}
                 aria-label={triggerName}
                 lang="en"
                 className={className}
@@ -324,7 +367,7 @@ export default function LocaleSwitcher({
             )
           }
         >
-          {renderTrigger ? globe : null}
+          {renderTrigger ? triggerIcon : null}
         </Combobox.Trigger>
       ) : (
         <Combobox.Trigger
@@ -336,7 +379,7 @@ export default function LocaleSwitcher({
                 variant={variant}
                 color={color}
                 size={size}
-                icon={globe}
+                icon={triggerIcon}
                 className={cx(
                   'shrink-0 rounded-full',
                   responsive && RESPONSIVE_ICON_ONLY_TRIGGER,
@@ -347,7 +390,7 @@ export default function LocaleSwitcher({
             )
           }
         >
-          {renderTrigger ? globe : null}
+          {renderTrigger ? triggerIcon : null}
           <span
             className={cx(
               'text-match-parent min-w-0 truncate leading-normal',
@@ -369,14 +412,14 @@ export default function LocaleSwitcher({
       )}
       <Combobox.Portal container={portalContainer ?? undefined}>
         <Combobox.Positioner
-          side={side}
+          side={physicalSide}
           align={align}
           sideOffset={10}
           arrowPadding={POPOVER_ARROW_PADDING}
           className="z-3000"
         >
           <Combobox.Popup
-            aria-label={intl.formatMessage(messages.heading)}
+            {...popupName}
             initialFocus={searchable ? undefined : listRef}
             render={
               <BaseUISharedPopoverContainer
@@ -392,6 +435,11 @@ export default function LocaleSwitcher({
               />
             }
           >
+            {label !== undefined && (
+              <span id={labelId} hidden lang="en">
+                {label}
+              </span>
+            )}
             {searchable && (
               <div className="px-4 pt-3 pb-2">
                 <Combobox.Input
@@ -430,7 +478,7 @@ export default function LocaleSwitcher({
             <Combobox.List
               ref={listRef}
               className="max-h-96 overflow-hidden has-data-empty:hidden"
-              aria-label={intl.formatMessage(messages.heading)}
+              {...popupName}
               render={
                 <ScrollArea
                   viewportClassName={cx(
@@ -510,7 +558,6 @@ export default function LocaleSwitcher({
                   <Button
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     onClick={() => choose(value)}
                   >
                     {intl.formatMessage(commonMessages.retry)}

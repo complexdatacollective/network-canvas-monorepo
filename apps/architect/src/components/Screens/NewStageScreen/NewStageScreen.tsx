@@ -299,7 +299,6 @@ const NewStageScreen = ({
                     title={intl.formatMessage(messages.clearSearch)}
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     onClick={() => setQuery('')}
                     icon={<X aria-hidden />}
                   />

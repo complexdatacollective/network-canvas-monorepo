@@ -268,7 +268,6 @@ function EntityCard({
                       <Button
                         type="button"
                         variant="text"
-                        color="dynamic"
                         size="sm"
                         aria-label={`Edit attribute ${variable.name} for ${subjectPhrase(subject, name)}`}
                         onClick={() => onEditVariable(subject, variableId)}

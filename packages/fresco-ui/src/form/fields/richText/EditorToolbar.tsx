@@ -50,7 +50,7 @@ export const ToolbarButton = (props: Toolbar.Button.Props) => {
 /** How a toolbar button that shows an icon is drawn. */
 export const toolbarButtonStyles = iconButtonVariants({
   size: 'sm',
-  color: 'dynamic',
+  color: 'default',
   variant: 'text',
   className:
     'text-base data-pressed:bg-primary data-pressed:text-primary-contrast [&>.lucide]:h-[1.2em] [&>.lucide]:w-[1.2em] [&>.lucide]:[stroke-width:2.4]',

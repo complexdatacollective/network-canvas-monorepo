@@ -21,6 +21,7 @@ import {
   makeFinding,
   makeProtocol,
   op,
+  WELCOME_STAGE_ID,
 } from '~/protocolReview/__tests__/fixtures';
 import type { ReviewOutcome } from '~/protocolReview/reviewClient';
 import {
@@ -117,7 +118,7 @@ const makeStore = () => {
 };
 
 const TITLE: Finding = makeFinding('title', [
-  op('set', '/stages/welcome/label/en', 'Welcome to our study'),
+  op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study'),
 ]);
 
 const RESULT: ReviewResult = {

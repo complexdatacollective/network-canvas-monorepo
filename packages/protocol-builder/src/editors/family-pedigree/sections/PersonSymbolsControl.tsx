@@ -286,7 +286,7 @@ export default function PersonSymbolsControl({
             <Button
               type="button"
               variant="link"
-              color="dynamic"
+              className="text-current"
               size="sm"
               onClick={() => void write('genderIdentity')}
             >

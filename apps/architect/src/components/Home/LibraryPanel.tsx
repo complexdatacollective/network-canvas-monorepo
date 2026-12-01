@@ -655,7 +655,6 @@ const PanelRow = ({
                 <IconButton
                   ref={triggerRef}
                   variant="text"
-                  color="dynamic"
                   aria-label={`Actions for ${name}`}
                   lang="en"
                   onClick={(event) => event.stopPropagation()}
@@ -778,7 +777,6 @@ const GalleryCard = () => {
       </div>
       <IconButton
         variant="text"
-        color="dynamic"
         size="sm"
         aria-label="Dismiss"
         lang="en"
