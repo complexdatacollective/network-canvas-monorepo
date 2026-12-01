@@ -75,6 +75,14 @@
     "defaultMessage": "To",
     "description": "Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type end at a node of the type chosen here."
   },
+  "protocolBuilder.alterForm.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage asks about.",
+    "description": "Description of the node-type section of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network."
+  },
+  "protocolBuilder.alterForm.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will answer questions about.",
+    "description": "Guidance under the node-type control of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network."
+  },
   "protocolBuilder.alterLimits.clearConfirm": {
     "defaultMessage": "Clear limits",
     "description": "Action that confirms switching the nomination limits off and discarding them."
@@ -494,6 +502,14 @@
   "protocolBuilder.categoricalBin.otherValidationDescription": {
     "defaultMessage": "Enable validation of the other attribute.",
     "description": "Description of the nested section holding the rules the typed answer to the follow-up “other” bin has to satisfy. Said of the other attribute rather than of “the attribute”, because the prompt above it binds a second one."
+  },
+  "protocolBuilder.categoricalBin.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage sorts into categories.",
+    "description": "Description of the node-type section of the Categorical Bin stage editor, read by the researcher who designs the protocol. The Categorical Bin stage is one step of an interview, where the participant sorts people or places from their network into categories."
+  },
+  "protocolBuilder.categoricalBin.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will sort into categories.",
+    "description": "Guidance under the node-type control of the Categorical Bin stage editor, read by the researcher who designs the protocol. The Categorical Bin stage is one step of an interview, where the participant sorts people or places from their network into categories."
   },
   "protocolBuilder.censusPrompts.affirmativeRequired": {
     "defaultMessage": "Choose the type of connection an affirmative answer creates.",
@@ -2686,6 +2702,14 @@
   "protocolBuilder.geospatial.styleStreets": {
     "defaultMessage": "Streets",
     "description": "Name of one basemap: a detailed street map with road and place names."
+  },
+  "protocolBuilder.geospatial.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage places on the map.",
+    "description": "Description of the node-type section of the Geospatial stage editor, read by the researcher who designs the protocol. The Geospatial stage is one step of an interview, where the participant chooses a location on a map for each person or place in their network."
+  },
+  "protocolBuilder.geospatial.subjectHint": {
+    "defaultMessage": "Select the type of node for which the participant will choose a location on the map.",
+    "description": "Guidance under the node-type control of the Geospatial stage editor, read by the researcher who designs the protocol. The Geospatial stage is one step of an interview, where the participant chooses a location on a map for each person or place in their network."
   },
   "protocolBuilder.geospatial.tokenHint": {
     "defaultMessage": "This interface requires an API key from Mapbox. For more information about Mapbox and retrieving an API key, read our <ExternalLink> documentation </ExternalLink> on the interface.",
@@ -5290,6 +5314,14 @@
   "protocolBuilder.option.valuePlaceholder": {
     "defaultMessage": "Enter a value...",
     "description": "Placeholder in the empty field holding what this option is stored and exported as."
+  },
+  "protocolBuilder.ordinalBin.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage places on an ordinal scale.",
+    "description": "Description of the node-type section of the Ordinal Bin stage editor, read by the researcher who designs the protocol. The Ordinal Bin stage is one step of an interview, where the participant places people or places from their network on an ordered scale, such as how often they see each person. An ordinal scale is an ordered set of answers."
+  },
+  "protocolBuilder.ordinalBin.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will place on an ordinal scale.",
+    "description": "Guidance under the node-type control of the Ordinal Bin stage editor, read by the researcher who designs the protocol. The Ordinal Bin stage is one step of an interview, where the participant places people or places from their network on an ordered scale, such as how often they see each person. An ordinal scale is an ordered set of answers."
   },
   "protocolBuilder.pageContent.contentDescription": {
     "defaultMessage": "Create the content that participants will see on this stage.",
@@ -8604,12 +8636,12 @@
     "description": "Title of the confirmation raised when a researcher picks a different kind of network member for a stage that is already configured for the one it has."
   },
   "protocolBuilder.subjectSection.nodeDescription": {
-    "defaultMessage": "Choose the node type this stage creates.",
-    "description": "Description of the node-type section. A stage is one step of an interview."
+    "defaultMessage": "Choose the node type that this stage creates.",
+    "description": "Description of the node-type section on a stage where the participant adds people or places to the network. A stage is one step of an interview."
   },
   "protocolBuilder.subjectSection.nodeFieldHint": {
     "defaultMessage": "Select the type of node that this stage will create.",
-    "description": "Guidance under the node-type control."
+    "description": "Guidance under the node-type control on a stage where the participant adds people or places to the network."
   },
   "protocolBuilder.subjectSection.nodeFieldLabel": {
     "defaultMessage": "Node type",

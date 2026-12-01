@@ -94,6 +94,24 @@ describe('the editor for a form about each person', () => {
    * and it is a capability: a stage that arrives with one opens with it
    * switched on, and a save must give it back exactly as it was.
    */
+  it('says that the stage asks about its node type, and does not create nodes of it', async () => {
+    renderStageEditor(openFixture());
+
+    expect(
+      await screen.findByText(
+        'Choose the node type that this stage asks about.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Select the type of node that the participant will answer questions about.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Choose the node type that this stage creates.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps a filter the stage already has', async () => {
     const harness = renderStageEditor({
       stage: {

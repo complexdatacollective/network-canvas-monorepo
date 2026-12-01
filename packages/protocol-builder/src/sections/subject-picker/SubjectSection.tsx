@@ -48,9 +48,9 @@ const messages = defineMessages({
   },
   nodeDescription: {
     id: 'protocolBuilder.subjectSection.nodeDescription',
-    defaultMessage: 'Choose the node type this stage creates.',
+    defaultMessage: 'Choose the node type that this stage creates.',
     description:
-      'Description of the node-type section. A stage is one step of an interview.',
+      'Description of the node-type section on a stage where the participant adds people or places to the network. A stage is one step of an interview.',
   },
   nodeFieldLabel: {
     id: 'protocolBuilder.subjectSection.nodeFieldLabel',
@@ -61,7 +61,8 @@ const messages = defineMessages({
   nodeFieldHint: {
     id: 'protocolBuilder.subjectSection.nodeFieldHint',
     defaultMessage: 'Select the type of node that this stage will create.',
-    description: 'Guidance under the node-type control.',
+    description:
+      'Guidance under the node-type control on a stage where the participant adds people or places to the network.',
   },
   nodeChangeTitle: {
     id: 'protocolBuilder.subjectSection.nodeChangeTitle',
@@ -348,6 +349,13 @@ export type SubjectSectionProps = Readonly<{
   blockChangeReason?: string;
   /** Shown above the picker: what depends on the subject, when anything does. */
   notice?: ReactNode;
+  /**
+   * The stage's own description of the section and hint under the picker,
+   * saying what the stage does with the type. Without them a node stage says
+   * that it creates nodes of the type. Formatted with no values.
+   */
+  description?: MessageDescriptor;
+  hint?: MessageDescriptor;
 }>;
 
 /**
@@ -417,6 +425,8 @@ export default function SubjectSection({
   filter = false,
   blockChangeReason,
   notice,
+  description,
+  hint,
 }: SubjectSectionProps) {
   const intl = useAppIntl();
   const words = WORDS[entity];
@@ -432,18 +442,21 @@ export default function SubjectSection({
     (typeId: string) => {
       const answerAt = (key: string) =>
         stageAnswerAt(storeApi.getState(), committedFields, key);
-      const description = promptsNameFocalType(answerAt('prompts'), typeId)
+      const removalDescription = promptsNameFocalType(
+        answerAt('prompts'),
+        typeId,
+      )
         ? messages.nodeRemoveFocalDescription
         : promptsDescribeNodeType(answerAt('prompts'), typeId)
           ? messages.nodeRemoveDescription
           : presetsDescribeNodeType(answerAt('presets'), typeId)
             ? messages.nodeRemovePresetsDescription
             : undefined;
-      return description === undefined
+      return removalDescription === undefined
         ? undefined
         : {
             title: intl.formatMessage(messages.nodeRemoveTitle),
-            description: intl.formatMessage(description),
+            description: intl.formatMessage(removalDescription),
             confirmLabel: intl.formatMessage(messages.nodeRemoveConfirm),
           };
     },
@@ -511,11 +524,13 @@ export default function SubjectSection({
     },
     [committedFields, identity.type, intl, protocolContext, storeApi],
   );
-  const fieldHint = !multiple
-    ? words.fieldHint
-    : identity.type === 'Narrative'
-      ? messages.narrativeNodesFieldHint
-      : messages.nodesFieldHint;
+  const fieldHint =
+    hint ??
+    (!multiple
+      ? words.fieldHint
+      : identity.type === 'Narrative'
+        ? messages.narrativeNodesFieldHint
+        : messages.nodesFieldHint);
 
   return (
     <>
@@ -523,7 +538,8 @@ export default function SubjectSection({
         sectionKey={words.sectionKey}
         title={intl.formatMessage(words.title)}
         description={intl.formatMessage(
-          multiple ? messages.nodesDescription : words.description,
+          description ??
+            (multiple ? messages.nodesDescription : words.description),
         )}
       >
         {notice}
