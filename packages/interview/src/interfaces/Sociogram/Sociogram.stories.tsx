@@ -887,7 +887,7 @@ const buildSeveralNodeTypes = () => {
 };
 
 // A Sociogram showing people and places. Both types are on the canvas and in
-// the drawer, which lists places first, as the prompt's node type order says,
+// the drawer, which lists places first, as the prompt's node type sort rule says,
 // and people by name.
 export const SeveralNodeTypes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildSeveralNodeTypes} />,

@@ -245,9 +245,9 @@ export const FirstPromptDoesNotPositionNodes: Story = {
 };
 
 /**
- * A stage that shows two node types. The subject is a set of tick boxes, and
- * each prompt sets nomination and sort rules for each type, and the order the
- * types are handed over in.
+ * A stage that shows two node types. The subject is a set of tick boxes, each
+ * prompt sets nomination for each type, and one list of sort rules covers both
+ * types, including the order the types are handed over in.
  */
 export const SeveralNodeTypes: Story = {
   args: {

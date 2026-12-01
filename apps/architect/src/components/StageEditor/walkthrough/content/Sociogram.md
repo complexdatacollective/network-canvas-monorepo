@@ -83,9 +83,9 @@ During a nominate or connect task, the participant can also drag nodes onto the 
 
 For a nominate task, **Nomination configuration** lists each node type that the stage shows. Turn on each type that the participant can nominate, and choose the Boolean attribute that records the nomination for that type. Nodes of a type that is turned off cannot be tapped during that prompt.
 
-To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes**. Each node type has its own sort rules, and you can set the order in which the types are listed.
-
 Under **Edges**, tick the edge types that the prompt shows. For a connect task, also choose the **Edge type to create**. The prompt always shows the edges that it creates.
+
+To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes** and add sort rules. The rules apply in the order that they are listed. One list covers every node type: the **Attribute** picker groups the attributes by node type, and choosing **Node type** sets the order in which the types are listed.
 
 The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be nominated or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, Architect shows a warning in this section.
 

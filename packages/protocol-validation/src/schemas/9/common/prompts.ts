@@ -88,8 +88,8 @@ export const highlightAttributeSchema = ({ writes }: { writes: boolean }) =>
     }),
   });
 
-// The bucket of unplaced nodes is sorted by the prompt's rules, and then
-// grouped by node type in subject order.
+// The bucket of unplaced nodes is sorted by the prompt's rules in order; nodes
+// that the rules leave tied follow the subject's order of node types.
 const sociogramPromptBase = promptSchema.extend({
   sortOrder: NodeTypeSortOrderSchema.optional(),
 });
