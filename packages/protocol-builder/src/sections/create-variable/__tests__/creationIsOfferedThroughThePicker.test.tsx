@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import type { Codebook } from '@codaco/protocol-validation';
 
 import {
   packageSource,
@@ -27,8 +28,14 @@ import {
   offersCreation,
   openAttributePicker,
 } from '../../../testing/attributePicker.ts';
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
 
 /** See each editor's own test for why the rich-text editor is stood in for. */
 vi.mock('../../../fields/RichTextField.tsx', () => ({
@@ -185,7 +192,8 @@ const inventControls = (): HTMLElement[] => {
     ...screen.queryAllByRole('menuitem'),
   ];
   return candidates.filter((control) => {
-    if (control.closest('[data-variable-spotlight]') !== null) return false;
+    if (control.closest('[data-attribute-picker-popup][data-open]') !== null)
+      return false;
     const label = control.getAttribute('aria-label');
     return wanted.has(collapse(label ?? control.textContent ?? ''));
   });
@@ -226,27 +234,27 @@ const expectNoInventControl = (where: string): void => {
  * below.
  */
 const PICKERS_REACHED: Readonly<Record<string, number>> = {
-  'alter-edge-form-1': 1,
-  'alter-form-1': 2,
-  'anonymisation-1': 0,
-  'categorical-bin-1': 1,
-  'dyad-census-1': 0,
-  'ego-form-1': 1,
-  'family-pedigree-1': 8,
-  'finish': 0,
-  'geospatial-1': 1,
-  'information-1': 0,
-  'language-chooser-1': 0,
-  'name-generator-1': 1,
-  'name-generator-quick-add-1': 1,
-  'name-generator-roster-1': 0,
-  'narrative-1': 2,
-  'narrative-pedigree-1': 1,
-  'network-composer-1': 3,
-  'one-to-many-dyad-census-1': 0,
-  'ordinal-bin-1': 1,
-  'sociogram-1': 3,
-  'tie-strength-census-1': 1,
+  [fixtureStageId('alter-edge-form-1')]: 1,
+  [fixtureStageId('alter-form-1')]: 2,
+  [fixtureStageId('anonymisation-1')]: 0,
+  [fixtureStageId('categorical-bin-1')]: 1,
+  [fixtureStageId('dyad-census-1')]: 0,
+  [fixtureStageId('ego-form-1')]: 1,
+  [fixtureStageId('family-pedigree-1')]: 8,
+  [fixtureStageId('finish')]: 0,
+  [fixtureStageId('geospatial-1')]: 1,
+  [fixtureStageId('information-1')]: 0,
+  [fixtureStageId('language-chooser-1')]: 0,
+  [fixtureStageId('name-generator-1')]: 1,
+  [fixtureStageId('name-generator-quick-add-1')]: 1,
+  [fixtureStageId('name-generator-roster-1')]: 0,
+  [fixtureStageId('narrative-1')]: 2,
+  [fixtureStageId('narrative-pedigree-1')]: 1,
+  [fixtureStageId('network-composer-1')]: 3,
+  [fixtureStageId('one-to-many-dyad-census-1')]: 0,
+  [fixtureStageId('ordinal-bin-1')]: 1,
+  [fixtureStageId('sociogram-1')]: 3,
+  [fixtureStageId('tie-strength-census-1')]: 1,
 };
 
 const pickerTriggersIn = (scope: ParentNode): number =>
@@ -457,7 +465,7 @@ const expectCreationFree = async (
   ).toBe(false);
 
   const dialog = await openAttributePicker(user, field);
-  const box = within(dialog).queryByRole('searchbox', {
+  const box = within(dialog).queryByRole('combobox', {
     name: SEARCH_ONLY_LABEL,
   });
   expect(
@@ -470,7 +478,9 @@ const expectCreationFree = async (
   ).toHaveAttribute('placeholder', SEARCH_ONLY_PLACEHOLDER);
   await user.keyboard('{Escape}');
   await waitFor(() => {
-    expect(document.body.querySelector('[data-variable-spotlight]')).toBeNull();
+    expect(
+      document.body.querySelector('[data-attribute-picker-popup][data-open]'),
+    ).toBeNull();
   });
 };
 
@@ -557,7 +567,9 @@ describe('the sites Architect refused creation at stay creation-free', () => {
    * rather than about a window that never draws a create row.
    */
   it('refuses creation on a narrative preset’s grouping attribute, beside a slot that offers it', async () => {
-    const harness = renderStageEditor({ stageId: 'narrative-1' });
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('narrative-1'),
+    });
     await harness.opened();
     const dialog = await openRowDialog(
       harness,
@@ -589,7 +601,9 @@ describe('the sites Architect refused creation at stay creation-free', () => {
    * port a dead affordance.
    */
   it('refuses creation on a narrative pedigree’s affected-status attribute', async () => {
-    const harness = renderStageEditor({ stageId: 'narrative-pedigree-1' });
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('narrative-pedigree-1'),
+    });
     await harness.opened();
     const dialog = await openRowDialog(
       harness,
@@ -629,7 +643,7 @@ describe('a categorical bin invents its attributes from the picker', () => {
 
   it('escalates the bins attribute to the codebook’s editor, on the typed name', async () => {
     const harness = renderStageEditor({
-      stageId: 'categorical-bin-1',
+      stageId: fixtureStageId('categorical-bin-1'),
       registry: categoricalBinStageEditor,
     });
     const dialog = await openPrompt(harness);
@@ -645,9 +659,9 @@ describe('a categorical bin invents its attributes from the picker', () => {
     ).toHaveValue('contactBand');
   });
 
-  it('writes the follow-up attribute straight to the codebook', async () => {
+  it('keeps the follow-up attribute in the stage draft, and writes it with the stage', async () => {
     const harness = renderStageEditor({
-      stageId: 'categorical-bin-1',
+      stageId: fixtureStageId('categorical-bin-1'),
       registry: categoricalBinStageEditor,
     });
     const dialog = await openPrompt(harness);
@@ -664,24 +678,74 @@ describe('a categorical bin invents its attributes from the picker', () => {
       'somethingElse',
     );
 
-    await waitFor(() => {
-      expect(
-        Object.values(
-          harness.hostCodebook().node?.person?.variables ?? {},
-        ).some(
-          (variable) =>
-            variable.name === 'somethingElse' && variable.type === 'text',
-        ),
-        'the codebook did not gain the text attribute the follow-up answer was created for',
-      ).toBe(true);
-    });
-    // The window shows the researcher's NAME for an attribute and the prompt
-    // stores its id, so the pill is read back: what a researcher sees is that
-    // the slot now holds the attribute they just named.
+    // The follow-up bin is only a prompt a researcher can save once it has a
+    // name and a question.
+    await harness.user.type(
+      within(group).getByRole('textbox', { name: 'Other bin label' }),
+      'Something else',
+    );
+    await harness.user.type(
+      within(group).getByRole('textbox', { name: 'Follow-up question' }),
+      'What kind of contact is it?',
+    );
+
+    const namedSomethingElse = (codebook: Codebook) =>
+      Object.values(codebook.node?.[PERSON]?.variables ?? {}).some(
+        (variable) =>
+          variable.name === 'somethingElse' && variable.type === 'text',
+      );
+    // Inside a stage editor the attribute is the stage's draft from the moment
+    // it is created, and everything in the editor reads it. The prompt's
+    // dialog keeps it when the prompt is saved and takes it back if the
+    // dialog is cancelled.
+    expect(namedSomethingElse(harness.editorCodebook())).toBe(true);
+    expect(namedSomethingElse(harness.hostCodebook())).toBe(false);
+    await harness.user.click(
+      within(dialog).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
     expect(
-      within(attributeField('Other attribute', group)).getByText(
-        'somethingElse',
-      ),
-    ).toBeInTheDocument();
+      namedSomethingElse(harness.editorCodebook()),
+      'the stage draft did not gain the text attribute the follow-up answer was created for',
+    ).toBe(true);
+    // Not the protocol's until the stage is saved.
+    expect(namedSomethingElse(harness.hostCodebook())).toBe(false);
+    expect(await harness.submit()).not.toBeNull();
+    expect(namedSomethingElse(harness.hostCodebook())).toBe(true);
+  });
+
+  /**
+   * The prompt's dialog is the researcher's draft of one prompt: closing it
+   * without saving takes back what was created in it, as it takes back
+   * everything else typed there.
+   */
+  it('takes the follow-up attribute back when the prompt is closed without saving', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('categorical-bin-1'),
+      registry: categoricalBinStageEditor,
+    });
+    const dialog = await openPrompt(harness);
+    await harness.user.click(
+      within(dialog).getByRole('switch', { name: 'Follow-up other option' }),
+    );
+    const group = await within(dialog).findByRole('region', {
+      name: 'Follow-up other option',
+    });
+    await inventAttribute(
+      harness.user,
+      attributeField('Other attribute', group),
+      'somethingElse',
+    );
+
+    await closeRowDialog(harness);
+
+    const names = (codebook: Codebook) =>
+      Object.values(codebook.node?.[PERSON]?.variables ?? {}).map(
+        (variable) => variable.name,
+      );
+    expect(names(harness.editorCodebook())).not.toContain('somethingElse');
+    expect(names(harness.hostCodebook())).not.toContain('somethingElse');
   });
 });

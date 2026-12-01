@@ -39,7 +39,9 @@ import {
   setLocalizedStrings,
   setTranslation,
 } from './protocol/localeOperations';
+import { withoutVersionsForRemovedOptions } from './protocol/removedOptionVersions';
 import stages from './protocol/stages';
+import { definitionAsStored } from './protocol/utils/helpers';
 
 // Types
 type ActiveProtocolState = CurrentProtocol | null;
@@ -206,6 +208,37 @@ const activeProtocolSlice = createSlice({
         state.interfaceText = action.payload.interfaceText;
       }
 
+      // The codebook sections a saved stage's editor changed, in its step.
+      if (commitStage.match(action) && action.payload.codebook !== undefined) {
+        for (const section of action.payload.codebook) {
+          // Stored as a direct codebook write stores it: a type the codebook
+          // does not hold yet is created, not just updated.
+          if (section.entity === 'ego') {
+            state.codebook.ego = definitionAsStored('ego', section.definition);
+          } else if (section.entity === 'node') {
+            const types = state.codebook.node ?? {};
+            state.codebook.node = {
+              ...types,
+              [section.type]: definitionAsStored(
+                'node',
+                section.definition,
+                section.type in types ? undefined : Object.keys(types).length,
+              ),
+            };
+          } else {
+            const types = state.codebook.edge ?? {};
+            state.codebook.edge = {
+              ...types,
+              [section.type]: definitionAsStored(
+                'edge',
+                section.definition,
+                section.type in types ? undefined : Object.keys(types).length,
+              ),
+            };
+          }
+        }
+      }
+
       // Apply sub-reducers to specific parts of the state.
       // Mutate the draft only when the sub-reducer produces a new reference.
       // Immer will automatically produce a new top-level reference from any mutations.
@@ -294,7 +327,16 @@ const activeProtocolReducer = (
   action: UnknownAction,
 ): ActiveProtocolState => {
   const next = activeProtocolSlice.reducer(state, action);
-  return next === null || next === state ? next : withoutSuppliedWording(next);
+  if (next === null || next === state) return next;
+  // A change to the codebook takes out of the text the versions written for
+  // options it deleted, however it was written (the codebook, a stage's
+  // save, an undo). Opening a protocol is not a change to the one open
+  // before it.
+  const kept =
+    state === undefined || state === null || setActiveProtocol.match(action)
+      ? next
+      : withoutVersionsForRemovedOptions(state, next);
+  return withoutSuppliedWording(kept);
 };
 
 export default activeProtocolReducer;

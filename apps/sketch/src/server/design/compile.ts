@@ -8,10 +8,12 @@ import {
   createDefaultFinishSessionStage,
   type CurrentProtocolSchema,
   defaultFinishSessionText,
+  headingMarkdown,
   PEDIGREE_DEFAULT_GENDER_IDENTITIES,
   PEDIGREE_RELATIONSHIP_KINDS,
   PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS,
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
+  type ProtocolObjectId,
   suppliedOptionLabels,
 } from '@codaco/protocol-validation';
 import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
@@ -19,6 +21,12 @@ import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 import type { GeneratedAsset, ProtocolSummary } from '../../shared/api.ts';
 import type { NormalizedDesign, NStage } from './analyse.ts';
 import { taskIntroductions } from './intros.ts';
+import {
+  assignCodebookIds,
+  assignNestedObjectIds,
+  assignOptionIds,
+  sketchStageId,
+} from './objectIds.ts';
 import {
   type NAttribute,
   type DesignIssue,
@@ -38,6 +46,21 @@ import { worldCountriesGeojson } from './world-countries.ts';
 type Json = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null;
+
+// A Narrative has no filter of its own: each view narrows the network
+// for itself, so the design's one filter goes to every view.
+const filterInPresets = (st: Json): Json => {
+  const { filter, ...stage } = st;
+  if (filter === undefined || !Array.isArray(stage.presets)) return st;
+  return {
+    ...stage,
+    presets: stage.presets.map((preset: unknown) =>
+      isObject(preset)
+        ? { ...preset, filter: structuredClone(filter) }
+        : preset,
+    ),
+  };
+};
 
 /**
  * What compile() emits: the INPUT side of the schema 9 protocol schema (before
@@ -185,6 +208,18 @@ const INFO_TITLES = {
 
 const pick = (...xs: (string | undefined)[]) =>
   xs.find((x) => x && x.trim())?.trim() ?? '';
+
+/**
+ * The one text an Information screen shows: its title as the heading that
+ * opens the page, then its words, which are markdown already. Either may be
+ * empty.
+ */
+const pageContent = (title: string, text: string) =>
+  localized(
+    [title.trim() && headingMarkdown(title), text.trim()]
+      .filter(Boolean)
+      .join('\n\n'),
+  );
 
 const qKey = (scope: string, id: string) =>
   scope === 'ego' ? `ego/${id}` : `${scope}/${id}`;
@@ -661,10 +696,10 @@ export const compile = (
     let x = id;
     for (let n = 2; stageIds.has(x); n++) x = `${id}_${n}`;
     stageIds.add(x);
-    return x;
+    return sketchStageId(x);
   };
   // Endings are reserved first: skip logic and the consent gate point at them.
-  const endingStageId = new Map<string, string>();
+  const endingStageId = new Map<string, ProtocolObjectId>();
   const earlyEndings = d.endings.map((e) => {
     const stageId = sid(`ending_${e.id}`);
     for (const from of e.fromStageIds) endingStageId.set(from, stageId);
@@ -741,14 +776,10 @@ export const compile = (
           ...(stage.skipLogic
             ? { skipLogic: structuredClone(stage.skipLogic) }
             : {}),
-          title: localized(pick(w?.title, introFor.title)),
-          items: [
-            {
-              id: 'text',
-              type: 'text',
-              content: localized(pick(w?.text, introFor.text)),
-            },
-          ],
+          content: pageContent(
+            pick(w?.title, introFor.title),
+            pick(w?.text, introFor.text),
+          ),
         },
         { added: 'introduction' },
       );
@@ -777,19 +808,10 @@ export const compile = (
           type: 'Information',
           label: localized('Consent given'),
           skipLogic: gate,
-          title: localized(pick(w?.title, 'Thank you')),
-          items: [
-            {
-              id: 'text',
-              type: 'text',
-              content: localized(
-                pick(
-                  w?.text,
-                  "Thank you for agreeing to take part. Let's begin.",
-                ),
-              ),
-            },
-          ],
+          content: pageContent(
+            pick(w?.title, 'Thank you'),
+            pick(w?.text, "Thank you for agreeing to take part. Let's begin."),
+          ),
         });
         stageMap.push({ added: 'consent gate' });
       } else stage.skipLogic = gate;
@@ -865,10 +887,7 @@ export const compile = (
         push(
           {
             ...base(s.id, 'Information', label(s.id, humanise(s.id))),
-            title: localized(pick(w?.title, INFO_TITLES[s.role])),
-            items: content
-              ? [{ id: 'text', type: 'text', content: localized(content) }]
-              : [],
+            content: pageContent(pick(w?.title, INFO_TITLES[s.role]), content),
           },
           src,
         );
@@ -921,7 +940,11 @@ export const compile = (
           ...(p.tagAttributeId
             ? {
                 additionalAttributes: [
-                  { variable: key(scope, p.tagAttributeId), value: true },
+                  {
+                    id: 'tag',
+                    variable: key(scope, p.tagAttributeId),
+                    value: true,
+                  },
                 ],
               }
             : {}),
@@ -990,8 +1013,13 @@ export const compile = (
             src,
           );
         } else {
-          const assetId = `${st.id}_roster`;
-          const cols = ['name', ...s.attributeIds]; // variable NAMES: the interview maps CSV headers by name, then key
+          const assetId = `${s.id}_roster`;
+          // The card, sort and search settings name columns of this file,
+          // whose headings are the variables' names: the interview reads a
+          // heading or a setting as a variable id, else as a variable name.
+          // The codebook ids are only given once the protocol is built.
+          const nameColumn = 'name';
+          const cols = [nameColumn, ...s.attributeIds];
           // at least as many rows as the stage requires the participant to pick
           const rowCount = Math.max(12, s.minNodes);
           const rows = Array.from({ length: rowCount }, (_, i) => [
@@ -1036,19 +1064,26 @@ export const compile = (
                 ? {
                     cardOptions: {
                       additionalProperties: s.attributeIds.map((a) => ({
+                        id: a,
                         label: localized(attrIn(scope, a)!.label),
-                        variable: key(scope, a),
+                        variable: a,
                       })),
                     },
                   }
                 : {}),
               sortOptions: {
-                sortOrder: [{ property: nameKey, direction: 'asc' }],
+                sortOrder: [
+                  { id: 'name', property: nameColumn, direction: 'asc' },
+                ],
                 sortableProperties: [
-                  { label: localized('Name'), variable: nameKey },
+                  {
+                    id: 'name',
+                    label: localized('Name'),
+                    variable: nameColumn,
+                  },
                 ],
               },
-              searchOptions: { fuzziness: 0.5, matchProperties: [nameKey] },
+              searchOptions: { fuzziness: 0.5, matchProperties: [nameColumn] },
             },
             src,
           );
@@ -1160,47 +1195,51 @@ export const compile = (
       }
       case 'narrative':
         push(
-          withFilter({
-            ...base(s.id, 'Narrative', label(s.id, humanise(s.id))),
-            subject: nodeSubject(s.nodeTypeId),
-            presets: s.views.map((v, i) => ({
-              id: `view${i + 1}`,
-              label: localized(
-                pick(W.prompt.get(`${s.id}/view${i + 1}`)?.text, v.label),
-              ),
-              layoutVariable: key(scope, 'layout'),
-              ...(v.groupByAttributeId
-                ? { groupVariable: key(scope, v.groupByAttributeId) }
-                : {}),
-              ...(v.relationshipIds.length
-                ? {
-                    edges: {
-                      // the legend names each relationship shown
-                      display: v.relationshipIds.map((r) => ({
-                        type: relKey.get(r),
-                        label: localized(relName(r)),
+          filterInPresets(
+            withFilter({
+              ...base(s.id, 'Narrative', label(s.id, humanise(s.id))),
+              subject: nodeSubject(s.nodeTypeId),
+              presets: s.views.map((v, i) => ({
+                id: `view${i + 1}`,
+                label: localized(
+                  pick(W.prompt.get(`${s.id}/view${i + 1}`)?.text, v.label),
+                ),
+                layoutVariable: key(scope, 'layout'),
+                ...(v.groupByAttributeId
+                  ? { groupVariable: key(scope, v.groupByAttributeId) }
+                  : {}),
+                ...(v.relationshipIds.length
+                  ? {
+                      edges: {
+                        // the legend names each relationship shown
+                        display: v.relationshipIds.map((r) => ({
+                          id: r,
+                          type: relKey.get(r),
+                          label: localized(relName(r)),
+                        })),
+                      },
+                    }
+                  : {}),
+                ...(v.highlightAttributeIds.length
+                  ? {
+                      // the legend names each highlighted attribute
+                      highlight: v.highlightAttributeIds.map((h) => ({
+                        id: h,
+                        variable: key(scope, h),
+                        label: localized(attrIn(scope, h)!.label),
                       })),
-                    },
-                  }
-                : {}),
-              ...(v.highlightAttributeIds.length
-                ? {
-                    // the legend names each highlighted attribute
-                    highlight: v.highlightAttributeIds.map((h) => ({
-                      variable: key(scope, h),
-                      label: localized(attrIn(scope, h)!.label),
-                    })),
-                  }
-                : {}),
-            })),
-            background: { concentricCircles: 4, skewedTowardCenter: true },
-            // keep participant-placed positions; re-run the force layout only if the map was automatic
-            behaviours: {
-              automaticLayout: lastSociogramAuto.get(s.nodeTypeId) ?? true,
-              allowRepositioning: true,
-              freeDraw: true,
-            },
-          }),
+                    }
+                  : {}),
+              })),
+              background: { concentricCircles: 4, skewedTowardCenter: true },
+              // keep participant-placed positions; re-run the force layout only if the map was automatic
+              behaviours: {
+                automaticLayout: lastSociogramAuto.get(s.nodeTypeId) ?? true,
+                allowRepositioning: true,
+                freeDraw: true,
+              },
+            }),
+          ),
           src,
         );
         break;
@@ -1464,10 +1503,7 @@ export const compile = (
     id: sid('researcher_notes'),
     type: 'Information',
     label: localized('Researcher notes (delete before fielding)'),
-    title: localized('Notes for the research team'),
-    items: [
-      { id: 'text', type: 'text', content: localized(notes.join('\n\n')) },
-    ],
+    content: pageContent('Notes for the research team', notes.join('\n\n')),
   });
   stageMap.unshift({ added: 'researcher notes' });
 
@@ -1479,7 +1515,7 @@ export const compile = (
   );
   stageMap.push({ added: 'finish' });
   const earlyFinish = (
-    id: string,
+    id: ProtocolObjectId,
     outcome: 'ineligible' | 'terminated',
     lbl: string,
     message: string,
@@ -1515,6 +1551,8 @@ export const compile = (
     Object.assign(codebook, relabel(codebook, SKETCH_LOCALE, lang));
   }
 
+  assignNestedObjectIds(stages);
+
   const protocol: Json = {
     name: graphemes(
       pick(
@@ -1533,6 +1571,8 @@ export const compile = (
     ...(Object.keys(assetManifest).length ? { assetManifest } : {}),
     stages,
   };
+  const codebookSourceMap = assignCodebookIds(protocol, sourceMap);
+  assignOptionIds(protocol);
   const summary: ProtocolSummary = {
     name: String(protocol.name),
     stageCount: stages.length,
@@ -1565,6 +1605,6 @@ export const compile = (
     assets,
     summary,
     stageMap,
-    sourceMap,
+    sourceMap: codebookSourceMap,
   };
 };

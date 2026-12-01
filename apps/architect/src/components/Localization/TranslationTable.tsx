@@ -1094,7 +1094,6 @@ const TranslationTableContent = ({
                 <IconButton
                   size="sm"
                   variant="text"
-                  color="dynamic"
                   icon={<CircleHelp aria-hidden />}
                   aria-label="Help"
                   lang="en"

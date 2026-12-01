@@ -2,8 +2,10 @@ import { and, eq } from 'drizzle-orm';
 import { Effect, Redacted, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
+import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
   escapeMessageText,
+  headingMarkdown,
   type LocalizationDeclaration,
   type LocalizedString,
 } from '@codaco/protocol-validation';
@@ -39,7 +41,6 @@ import {
   moveStage,
 } from './draft-structure.ts';
 import { PROTOCOL_TABLES } from './schema.ts';
-import { emptyProtocol } from './sectionize.ts';
 import { createProtocol, ProtocolStoreError } from './store.ts';
 
 const { protocols, protocolDrafts } = PROTOCOL_TABLES;
@@ -215,7 +216,7 @@ export const createAuditedProtocol: (
         actorUserId: principal.userId,
       });
       const result = yield* createProtocol(access.teamId, cipher, {
-        protocol: emptyProtocol(Redacted.value(protocolName)),
+        protocol: createEmptyProtocol({ name: Redacted.value(protocolName) }),
         protocolId: input.protocolId,
         draftId: input.draftId,
       });
@@ -250,6 +251,21 @@ export function untitledScreenText(
 ): LocalizedString {
   return {
     [localization.defaultLocale]: escapeMessageText('Untitled screen'),
+  };
+}
+
+/**
+ * The page a new screen starts with, in the draft's default language only:
+ * the placeholder it is named with, as the page's heading. A page must say
+ * something, and this says the screen is still to be written.
+ */
+export function untitledScreenContent(
+  localization: LocalizationDeclaration,
+): LocalizedString {
+  return {
+    [localization.defaultLocale]: escapeMessageText(
+      headingMarkdown('Untitled screen'),
+    ),
   };
 }
 
@@ -310,8 +326,7 @@ export const addAuditedInformationStage: (
           id: input.stageId,
           type: 'Information',
           label: untitled,
-          title: untitled,
-          items: [],
+          content: untitledScreenContent(localization),
         },
       });
       const response = protocolRevision(result);

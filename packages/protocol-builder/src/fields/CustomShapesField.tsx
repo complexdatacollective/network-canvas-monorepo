@@ -234,7 +234,6 @@ export default function CustomShapesField({
         <Button
           ref={addButtonRef}
           type="button"
-          color="dynamic"
           icon={<Plus aria-hidden="true" />}
           disabled={locked}
           onClick={() => setBrowserOpen(true)}

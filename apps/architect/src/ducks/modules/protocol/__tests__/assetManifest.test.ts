@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { v4 as uuid } from 'uuid';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { Stage } from '@codaco/protocol-validation';
 import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import {
@@ -36,11 +37,10 @@ const { saveAssetWithFallback } = await import('~/utils/assetUtils');
 const mockedSaveAssetWithFallback = vi.mocked(saveAssetWithFallback);
 
 const openStage: Stage = {
-  id: 'stage-1',
+  id: createProtocolObjectId(),
   type: 'Information',
   label: { en: 'A' },
-  title: { en: 'A' },
-  items: [],
+  content: { en: '# A' },
 };
 
 const createTestStore = () =>
@@ -175,7 +175,7 @@ describe('protocol/assetManifest', () => {
       mockedValidateAsset.mockResolvedValue({ duplicateCount: 0 });
       // A stage editor open, with a nested editor open inside it: the exact
       // pair the old discriminator answered backwards.
-      publishStageDraft(openStage, {}, {}, true);
+      publishStageDraft({ stage: openStage, unsaved: false, editing: true });
       const nestedEditor = renderHook(() => useNestedDraft(true, () => true));
       store.dispatch(setProtocolLockState('reclaim-blocked'));
 
@@ -195,7 +195,7 @@ describe('protocol/assetManifest', () => {
 
     it('sends the researcher to the stage-draft choice when that is the blocker', async () => {
       mockedValidateAsset.mockResolvedValue({ duplicateCount: 0 });
-      publishStageDraft(openStage, {}, {}, true);
+      publishStageDraft({ stage: openStage, unsaved: false, editing: true });
       store.dispatch(setProtocolLockState('reclaim-blocked'));
 
       const result = await store.dispatch(

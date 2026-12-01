@@ -1,15 +1,27 @@
-import { createContext, useCallback, useContext } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  useCallback,
+  useContext,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import {
+  markdownElementsFor,
+  type MarkdownBlockImages,
+  RenderMarkdown,
+} from '@codaco/fresco-ui/RenderMarkdown';
+import {
+  type BlockMarkdown,
   type DynamicMessageSite,
   DynamicMessageSummary,
 } from '@codaco/protocol-builder/fields/DynamicTextField';
 import { LocalizedMessageVersionsSummary } from '@codaco/protocol-builder/fields/LocalizedMessageField';
 import {
   fallbackDependsOnBrowser,
+  resolveDeclaredTranslation,
   resolveTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
 import {
@@ -21,9 +33,8 @@ import {
   messageText,
   sortByLanguageName,
 } from '@codaco/protocol-validation';
+import { LineInParagraph } from '~/components/LineInParagraph';
 import { useLanguageName } from '~/components/Localization/useLanguageName';
-import Markdown from '~/components/Markdown';
-import { resolveLocalizedText } from '~/utils/localizedText';
 
 import SummaryContext from './SummaryContext';
 
@@ -54,11 +65,41 @@ const languageAttributes = (locale: LocaleTag) => ({
   dir: getLocaleMetadata(locale).direction,
 });
 
+// The language of the translation being drawn, for what is drawn inside it
+// in the interface's words (a file placed in a page) and has protocol text
+// of its own to mark.
+const TranslationLanguageContext = createContext<LocaleTag | undefined>(
+  undefined,
+);
+
+/**
+ * `lang` and `dir` of the translation being drawn, for protocol text drawn
+ * inside something that is itself in the interface's language; nothing
+ * outside a translation.
+ */
+export const useTranslationLanguage = () => {
+  const locale = useContext(TranslationLanguageContext);
+  return locale === undefined ? {} : languageAttributes(locale);
+};
+
 type SummaryTextProps = {
   value: LocalizedString | undefined;
 };
 
-type Format = 'plain' | 'markdown';
+/**
+ * How a text is written: plain, or markdown of one line or of several. One
+ * line is drawn with what the editor offers for one line (bold and italics),
+ * as the interview draws it.
+ */
+type Format = 'plain' | 'markdown-line' | 'markdown-lines';
+
+/** How markdown that holds files as blocks is drawn where it shows values. */
+const blockMarkdownWith = (
+  blockImages: MarkdownBlockImages | undefined,
+): BlockMarkdown | undefined =>
+  blockImages === undefined
+    ? undefined
+    : { allowedElements: markdownElementsFor(false), blockImages };
 
 /** Whether the protocol has more than one language. */
 export const useMultilingualSummary = () => {
@@ -86,7 +127,7 @@ export const useDefaultLanguageText = () => {
   const { protocol } = useContext(SummaryContext);
   return useCallback(
     (value: LocalizedString | undefined) =>
-      resolveLocalizedText(value, protocol.localization),
+      resolveDeclaredTranslation(value, protocol.localization),
     [protocol.localization],
   );
 };
@@ -99,7 +140,7 @@ export const useDefaultLanguageText = () => {
 export const DefaultLanguageText = ({ value }: SummaryTextProps) => {
   const resolved = useDefaultLanguageText()(value);
   if (!resolved) return null;
-  return <span {...languageAttributes(resolved.locale)}>{resolved.text}</span>;
+  return <span {...languageAttributes(resolved.lang)}>{resolved.text}</span>;
 };
 
 export const DefaultLanguageBadge = () => {
@@ -112,8 +153,8 @@ export const DefaultLanguageBadge = () => {
 };
 
 /**
- * What the stage being summarized binds, and what its text can show, for
- * text that shows values the interview fills in. Undefined outside a stage.
+ * What the text of the stage being summarized can show, for text that shows
+ * values the interview fills in. Undefined outside a stage.
  */
 export const SummaryDynamicValuesContext = createContext<
   DynamicMessageSite | undefined
@@ -132,20 +173,22 @@ const showsValues = (text: string) => {
  * versions, one for each case it distinguishes, with its placeholders named;
  * text that shows values reads with each value as a pill.
  */
-const TranslationContent = ({
+const TranslationText = ({
   text,
   format,
   locale,
   messageArguments,
+  blockImages,
 }: {
   text: string;
   format: Format;
   locale: LocaleTag;
   messageArguments: MessageArguments | undefined;
+  blockImages: MarkdownBlockImages | undefined;
 }) => {
   const dynamicSite = useContext(SummaryDynamicValuesContext);
   // A setting that declares arguments is given them by the interview, not
-  // by the stage's bindings, so its declaration names what they are.
+  // by the stage, so its declaration names what they are.
   if (messageArguments !== undefined) {
     return (
       <LocalizedMessageVersionsSummary
@@ -157,17 +200,45 @@ const TranslationContent = ({
   }
   if (dynamicSite !== undefined && showsValues(text)) {
     return (
-      <DynamicMessageSummary
-        message={text}
-        markdown={format === 'markdown'}
-        locale={locale}
-        site={dynamicSite}
-      />
+      <LineInParagraph singleLine={format === 'markdown-line'}>
+        <DynamicMessageSummary
+          message={text}
+          markdown={format !== 'plain'}
+          multiline={format === 'markdown-lines'}
+          blockMarkdown={blockMarkdownWith(blockImages)}
+          locale={locale}
+          site={dynamicSite}
+        />
+      </LineInParagraph>
     );
   }
   const literal = messageText(text);
-  return format === 'markdown' ? <Markdown label={literal} /> : literal;
+  // The words go to the renderer as they are stored, as the interview gives
+  // them to it and as text with values reaches it above: the stored markdown
+  // is already escaped by whatever wrote it, so rewriting it here could only
+  // make the summary read differently from the participant's screen (a file
+  // whose address is written between angle brackets read as its source).
+  return format !== 'plain' ? (
+    <LineInParagraph singleLine={format === 'markdown-line'}>
+      <RenderMarkdown
+        allowedElements={markdownElementsFor(format !== 'markdown-lines')}
+        blockImages={blockImages}
+        render={<span />}
+      >
+        {literal}
+      </RenderMarkdown>
+    </LineInParagraph>
+  ) : (
+    literal
+  );
 };
+
+/** One translation, its language known to what is drawn inside it. */
+const TranslationContent = (props: ComponentProps<typeof TranslationText>) => (
+  <TranslationLanguageContext.Provider value={props.locale}>
+    <TranslationText {...props} />
+  </TranslationLanguageContext.Provider>
+);
 
 /**
  * What participants using `locale` see in place of the missing translation:
@@ -203,10 +274,12 @@ const Translations = ({
   value,
   format,
   messageArguments,
+  blockImages,
 }: {
   value: LocalizedString;
   format: Format;
   messageArguments: MessageArguments | undefined;
+  blockImages: MarkdownBlockImages | undefined;
 }) => {
   const languageName = useLanguageName();
   const { protocol } = useContext(SummaryContext);
@@ -243,6 +316,7 @@ const Translations = ({
                   format={format}
                   locale={locale}
                   messageArguments={messageArguments}
+                  blockImages={blockImages}
                 />
               </dd>
             )}
@@ -262,14 +336,16 @@ const LocalizedText = ({
   value,
   format,
   messageArguments,
+  blockImages,
 }: SummaryTextProps & {
   format: Format;
   messageArguments?: MessageArguments;
+  blockImages?: MarkdownBlockImages;
 }) => {
   const multilingual = useMultilingualSummary();
   const resolved = useDefaultLanguageText()(value);
   if (!resolved || value === undefined) return null;
-  const text = value[resolved.locale];
+  const text = value[resolved.lang];
   if (text === undefined) return null;
   if (multilingual) {
     return (
@@ -277,16 +353,18 @@ const LocalizedText = ({
         value={value}
         format={format}
         messageArguments={messageArguments}
+        blockImages={blockImages}
       />
     );
   }
   return (
-    <span {...languageAttributes(resolved.locale)}>
+    <span {...languageAttributes(resolved.lang)}>
       <TranslationContent
         text={text}
         format={format}
-        locale={resolved.locale}
+        locale={resolved.lang}
         messageArguments={messageArguments}
+        blockImages={blockImages}
       />
     </span>
   );
@@ -296,8 +374,21 @@ export const SummaryText = ({ value }: SummaryTextProps) => (
   <LocalizedText value={value} format="plain" />
 );
 
-export const SummaryMarkdown = ({ value }: SummaryTextProps) => (
-  <LocalizedText value={value} format="markdown" />
+export const SummaryMarkdown = ({
+  value,
+  multiline = false,
+  blockImages,
+}: SummaryTextProps & {
+  /** Whether the text's field holds several lines, as its schema declares. */
+  multiline?: boolean;
+  /** How a file the text holds as a block is drawn; without it, it is not. */
+  blockImages?: MarkdownBlockImages;
+}) => (
+  <LocalizedText
+    value={value}
+    format={multiline ? 'markdown-lines' : 'markdown-line'}
+    blockImages={blockImages}
+  />
 );
 
 /** A message that reads differently by what it is about: its versions. */

@@ -16,6 +16,9 @@ import {
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
 import { updateEgo } from '../store/modules/session';
+import { testId, testVariableId } from './testIds';
+
+const AGREES = testVariableId('agrees');
 
 vi.mock('../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -77,7 +80,7 @@ const payload = {
     codebook: {
       ego: {
         variables: {
-          agrees: { name: 'agrees', type: 'boolean' },
+          [AGREES]: { name: 'agrees', type: 'boolean' },
         },
       },
       node: {},
@@ -86,28 +89,26 @@ const payload = {
     assets: [],
     stages: [
       {
-        id: 'first-stage',
+        id: testId('first-stage'),
         type: 'Information',
         label: { en: 'First stage' },
-        title: { en: 'First stage' },
-        items: [],
+        content: { en: '# First stage' },
       },
       {
-        id: 'agreed-stage',
+        id: testId('agreed-stage'),
         type: 'Information',
         label: { en: 'Agreed stage' },
-        title: { en: 'Agreed stage' },
-        items: [],
+        content: { en: '# Agreed stage' },
         skipLogic: {
           action: 'SKIP',
           filter: {
             join: 'AND',
             rules: [
               {
-                id: 'does-not-agree',
+                id: testId('does-not-agree'),
                 type: 'ego',
                 options: {
-                  attribute: asEntityAttributeReference('agrees'),
+                  attribute: asEntityAttributeReference(AGREES),
                   operator: 'EXACTLY',
                   value: false,
                 },
@@ -117,11 +118,10 @@ const payload = {
         },
       },
       {
-        id: 'last-stage',
+        id: testId('last-stage'),
         type: 'Information',
         label: { en: 'Last stage' },
-        title: { en: 'Last stage' },
-        items: [],
+        content: { en: '# Last stage' },
       },
     ],
   },
@@ -141,7 +141,7 @@ function liveStore() {
   return store;
 }
 
-const declined = { set: { agrees: false }, unset: [] };
+const declined = { set: { [AGREES]: false }, unset: [] };
 
 async function renderShell(
   onExit?: () => void,
@@ -170,8 +170,7 @@ const shownStage = () =>
 
 async function exitInterview() {
   const user = userEvent.setup();
-  await user.click(screen.getByTestId('settings-button'));
-  await user.click(await screen.findByTestId('exit-button'));
+  await user.click(screen.getByTestId('exit-button'));
   const dialog = await screen.findByRole('dialog', {
     name: 'Exit interview',
   });
@@ -202,12 +201,12 @@ describe('Shell leaving a stage with a write under way', () => {
 
     await userEvent.setup().click(next);
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(shownStage()).toBe('first-stage');
+    expect(shownStage()).toBe(testId('first-stage'));
 
     act(() => {
       store.dispatch(updateEgo.fulfilled(declined, 'w1', declined));
     });
-    await waitFor(() => expect(shownStage()).toBe('last-stage'));
+    await waitFor(() => expect(shownStage()).toBe(testId('last-stage')));
   });
 
   it('stays on the stage when an answer still being stored is refused', async () => {
@@ -221,10 +220,10 @@ describe('Shell leaving a stage with a write under way', () => {
       store.dispatch(updateEgo.rejected(new Error('refused'), 'w1', declined));
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(shownStage()).toBe('first-stage');
+    expect(shownStage()).toBe(testId('first-stage'));
 
     await userEvent.setup().click(next);
-    await waitFor(() => expect(shownStage()).toBe('agreed-stage'));
+    await waitFor(() => expect(shownStage()).toBe(testId('agreed-stage')));
   });
 });
 

@@ -7,6 +7,11 @@ import {
   familyPedigreeWordingIn,
 } from '@codaco/interview/supplied-wording';
 import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import {
   collectLocalizedStrings,
   createDefaultFinishSessionStage,
   type CurrentProtocol,
@@ -19,6 +24,8 @@ import {
   suppliedOptionLabel,
   suppliedOptionLabels,
   validateProtocol,
+  createProtocolObjectId,
+  ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
 
 import {
@@ -35,8 +42,22 @@ import {
   withoutLocale,
 } from '../localeOperations';
 
-const NODE_TYPE = 'person';
-const VARIABLE = 'closeness';
+const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'da94e169-2dcf-49da-869f-39ba817f1b46',
+);
+const FINISH_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'f9e2f826-c19e-4369-8727-e6db2d470999',
+);
+const FAMILY_PEDIGREE_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'b5d4c50b-95b7-43cc-8a2e-7d1b0f19fcde',
+);
+
+const NODE_TYPE = testTypeId('person');
+const VARIABLE = testVariableId('closeness');
+const RELATIVE = testTypeId('relative');
+const FAMILY = testTypeId('family');
+const SEX = testVariableId('sex');
+const REL_TYPE = testVariableId('relType');
 
 // Every declared locale gets the same text, so no settings string exists
 // in one language only.
@@ -73,8 +94,16 @@ const protocolIn = (
               type: 'categorical',
               component: 'CheckboxGroup',
               options: [
-                { label: text.options[0], value: 'close' },
-                { label: text.options[1], value: 'distant' },
+                {
+                  id: testOptionId(VARIABLE, 'close'),
+                  label: text.options[0],
+                  value: 'close',
+                },
+                {
+                  id: testOptionId(VARIABLE, 'distant'),
+                  label: text.options[1],
+                  value: 'distant',
+                },
               ],
             },
           },
@@ -85,14 +114,13 @@ const protocolIn = (
     },
     stages: [
       {
-        id: 'welcome',
+        id: WELCOME_STAGE_ID,
         type: 'Information',
         label: text.stage,
-        title: text.title,
-        items: [],
+        content: text.title,
       },
       {
-        id: 'finish',
+        id: FINISH_STAGE_ID,
         type: 'FinishSession',
         mode: 'confirmation',
         label: text.stage,
@@ -114,7 +142,7 @@ const monolingual = () =>
     { defaultLocale: 'en', locales: ['en'] },
     {
       stage: { en: 'Welcome' },
-      title: { en: 'Hello' },
+      title: { en: '# Hello' },
       options: [{ en: 'Close' }, { en: 'Distant' }],
     },
   );
@@ -124,7 +152,7 @@ const bilingual = () =>
     { defaultLocale: 'en', locales: ['en', 'fr'] },
     {
       stage: { en: 'Welcome', fr: 'Bienvenue' },
-      title: { en: 'Hello', fr: 'Bonjour' },
+      title: { en: '# Hello', fr: '# Bonjour' },
       options: [{ en: 'Close', fr: 'Proche' }, { en: 'Distant' }],
     },
   );
@@ -140,7 +168,7 @@ const textOf = (protocol: CurrentProtocol) => {
   const variable = nodeType?.variables?.[VARIABLE];
   return {
     stage: stage?.label,
-    title: stage && 'title' in stage ? stage.title : undefined,
+    title: stage && 'content' in stage ? stage.content : undefined,
     options:
       variable && 'options' in variable
         ? variable.options?.map(({ label }) => label)
@@ -155,7 +183,7 @@ const withSuppliedFinish = (): CurrentProtocol => {
     stages: [
       ...protocol.stages.slice(0, -1),
       createDefaultFinishSessionStage({
-        id: 'finish',
+        id: FINISH_STAGE_ID,
         localization: protocol.localization,
       }),
     ],
@@ -177,15 +205,16 @@ const withPedigree = (
     ...monolingual(),
     codebook: {
       node: {
-        relative: {
+        [RELATIVE]: {
           name: 'relative',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
-            sex: {
+            [SEX]: {
               name: 'sex',
               type: 'categorical',
               options: PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
+                id: testOptionId(SEX, value),
                 value,
                 label: sexLabels(value),
               })),
@@ -194,11 +223,11 @@ const withPedigree = (
         },
       },
       edge: {
-        family: {
+        [FAMILY]: {
           name: 'family',
           color: 'edge-color-seq-1',
           variables: {
-            relType: {
+            [REL_TYPE]: {
               name: 'relType',
               type: 'categorical',
               options: PEDIGREE_RELATIONSHIP_KINDS.map((value) => ({
@@ -215,13 +244,13 @@ const withPedigree = (
     },
     stages: [
       {
-        id: 'familyPedigree',
+        id: FAMILY_PEDIGREE_STAGE_ID,
         type: 'FamilyPedigree',
         wording: familyPedigreeWordingIn(),
         label: { en: 'Family' },
-        subject: { entity: 'node', type: 'relative' },
-        nodeConfiguration: { sexAssignedAtBirthAttribute: 'sex' },
-        edgeConfiguration: { type: 'family', kindAttribute: 'relType' },
+        subject: { entity: 'node', type: RELATIVE },
+        nodeConfiguration: { sexAssignedAtBirthAttribute: SEX },
+        edgeConfiguration: { type: FAMILY, kindAttribute: REL_TYPE },
       },
     ],
   }) as unknown as CurrentProtocol;
@@ -316,13 +345,13 @@ describe('addLocales', () => {
   describe('the answers a Family Pedigree asks for', () => {
     it('get their supplied labels in each new language that has them', () => {
       const protocol = protocolOf(addLocales(withPedigree(), ['es', 'ja']));
-      expect(labelsOf(protocol, 'node', 'relative', 'sex')).toEqual(
+      expect(labelsOf(protocol, 'node', RELATIVE, SEX)).toEqual(
         PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
           en: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'en'),
           es: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'es'),
         })),
       );
-      expect(labelsOf(protocol, 'edge', 'family', 'relType')).toEqual(
+      expect(labelsOf(protocol, 'edge', FAMILY, REL_TYPE)).toEqual(
         PEDIGREE_RELATIONSHIP_KINDS.map((value) => ({
           en: suppliedOptionLabel('pedigreeRelationship', value, 'en'),
           es: suppliedOptionLabel('pedigreeRelationship', value, 'es'),
@@ -340,7 +369,7 @@ describe('addLocales', () => {
             }),
       );
       const protocol = protocolOf(addLocales(reworded, ['es']));
-      expect(labelsOf(protocol, 'node', 'relative', 'sex')).toEqual(
+      expect(labelsOf(protocol, 'node', RELATIVE, SEX)).toEqual(
         PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
           en:
             value === 'intersex'
@@ -401,8 +430,8 @@ describe('removeLocale', () => {
     // The stage's title as the protocol holds it, and as an open editor holds
     // it unsaved, with the English deleted.
     const unsaved: LocalizedStringHit = {
-      path: ['stages', 0, 'title'],
-      value: { fr: 'Bonjour' },
+      path: ['stages', 0, 'content'],
+      value: { fr: '# Bonjour' },
       format: 'plain',
       lines: 'single',
     };
@@ -424,7 +453,7 @@ describe('removeLocale', () => {
     });
     expect(textOf(protocol)).toEqual({
       stage: { en: 'Welcome' },
-      title: { en: 'Hello' },
+      title: { en: '# Hello' },
       options: [{ en: 'Close' }, { en: 'Distant' }],
     });
     expect((await validateProtocol(protocol)).success).toBe(true);
@@ -486,9 +515,8 @@ describe('rewriteLocalizedStrings', () => {
       {
         type: 'Information',
         label: { en: 'Welcome', fr: 'Bienvenue' },
-        title: { en: 'Hello', fr: 'Bonjour' },
+        content: { en: '# Hello', fr: '# Bonjour' },
         interviewScript: 'fr',
-        items: [],
       },
     ],
   });
@@ -500,9 +528,8 @@ describe('rewriteLocalizedStrings', () => {
           {
             type: 'Information',
             label: { en: 'Welcome' },
-            title: { en: 'Hello' },
+            content: { en: '# Hello' },
             interviewScript: 'fr',
-            items: [],
           },
         ],
       },
@@ -516,8 +543,7 @@ describe('rewriteLocalizedStrings', () => {
           {
             type: 'Information',
             label: { en: 'Welcome', fr: 'Bienvenue' },
-            title: { fr: 'Bonjour' },
-            items: [],
+            content: { fr: '# Bonjour' },
           },
         ],
       },
@@ -528,7 +554,7 @@ describe('rewriteLocalizedStrings', () => {
       ['es', 'Welcome'],
       ['fr', 'Bienvenue'],
     ]);
-    expect(stage?.title).toEqual({ fr: 'Bonjour' });
+    expect(stage?.content).toEqual({ fr: '# Bonjour' });
   });
 
   it('answers with the same document when nothing changes', () => {
@@ -653,7 +679,7 @@ describe('changeLocale', () => {
     });
     expect(textOf(protocol)).toEqual({
       stage: { es: 'Welcome' },
-      title: { es: 'Hello' },
+      title: { es: '# Hello' },
       options: [{ es: 'Close' }, { es: 'Distant' }],
     });
     expect((await validateProtocol(protocol)).success).toBe(true);
@@ -755,7 +781,7 @@ describe('setTranslation', () => {
   it('stores the text escaped as message syntax, as the stage editors do', () => {
     const text = "Don't {skip} this";
     const protocol = protocolOf(
-      setTranslation(bilingual(), ['stages', 0, 'title'], 'fr', text),
+      setTranslation(bilingual(), ['stages', 0, 'content'], 'fr', text),
     );
     const stored = textOf(protocol).title?.fr;
 
@@ -804,12 +830,12 @@ describe('text Network Canvas supplies, when a language is corrected or the defa
       finishedContent: { de: DEFAULT_FINISH_SESSION_TEXT.de.finishedContent },
     });
     const pedigree = protocolOf(changeLocale(withPedigree(), 'en', 'de'));
-    expect(labelsOf(pedigree, 'node', 'relative', 'sex')).toEqual(
+    expect(labelsOf(pedigree, 'node', RELATIVE, SEX)).toEqual(
       PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
         de: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'de'),
       })),
     );
-    expect(labelsOf(pedigree, 'edge', 'family', 'relType')).toEqual(
+    expect(labelsOf(pedigree, 'edge', FAMILY, REL_TYPE)).toEqual(
       PEDIGREE_RELATIONSHIP_KINDS.map((value) => ({
         de: suppliedOptionLabel('pedigreeRelationship', value, 'de'),
       })),
@@ -827,7 +853,7 @@ describe('text Network Canvas supplies, when a language is corrected or the defa
           }),
     );
     const protocol = protocolOf(changeLocale(reworded, 'en', 'de'));
-    expect(labelsOf(protocol, 'node', 'relative', 'sex')).toEqual(
+    expect(labelsOf(protocol, 'node', RELATIVE, SEX)).toEqual(
       PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
         de:
           value === 'intersex'
@@ -859,13 +885,13 @@ describe('text Network Canvas supplies, when a language is corrected or the defa
   it('leaves a new default language with no built-in labels without them, and still fills in a language added later', () => {
     const withHungarian = protocolOf(addLocales(withPedigree(), ['hu']));
     const huDefault = protocolOf(setDefaultLocale(withHungarian, 'hu'));
-    expect(labelsOf(huDefault, 'node', 'relative', 'sex')).toEqual(
+    expect(labelsOf(huDefault, 'node', RELATIVE, SEX)).toEqual(
       PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
         en: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'en'),
       })),
     );
     const withGerman = protocolOf(addLocales(huDefault, ['de']));
-    expect(labelsOf(withGerman, 'node', 'relative', 'sex')).toEqual(
+    expect(labelsOf(withGerman, 'node', RELATIVE, SEX)).toEqual(
       PEDIGREE_SEX_ASSIGNED_AT_BIRTH.map((value) => ({
         en: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'en'),
         de: suppliedOptionLabel('pedigreeSexAssignedAtBirth', value, 'de'),
@@ -880,13 +906,15 @@ describe('a roster stage’s supplied panel title', () => {
       ...monolingual(),
       stages: [
         {
-          id: 'roster',
+          id: createProtocolObjectId(),
           type: 'NameGeneratorRoster',
           label: { en: 'Services' },
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', type: NODE_TYPE },
           dataSource: 'roster',
           ...(panelTitle === undefined ? {} : { panelTitle }),
-          prompts: [{ id: 'p1', text: { en: 'Which services?' } }],
+          prompts: [
+            { id: createProtocolObjectId(), text: { en: 'Which services?' } },
+          ],
         },
       ],
     }) as unknown as CurrentProtocol;

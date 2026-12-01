@@ -1,0 +1,9 @@
+- main:
+  - heading "Playback" [level=1]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

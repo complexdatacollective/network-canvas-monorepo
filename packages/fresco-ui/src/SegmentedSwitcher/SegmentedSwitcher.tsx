@@ -3,9 +3,10 @@
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import type { LucideIcon } from 'lucide-react';
-import { motion } from 'motion/react';
-import { type ReactElement, type ReactNode, useId } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { reduced, springs } from '../motion';
 import { usePrefersReducedMotion } from '../reducedMotion';
 import { cva, cx } from '../utils/cva';
 
@@ -26,12 +27,21 @@ export type SegmentedSwitcherProps<T extends string> = {
   /**
    * Track treatment. `outline` (default) reads like a normal outline button;
    * `glass` adds the translucent, backdrop-blurred, shadowed glass treatment
-   * with a thicker border.
+   * with a thicker border; `plain` draws no track, for a switcher whose
+   * container is its track, such as a pill-shaped popup.
    */
-  'variant'?: 'outline' | 'glass';
-  'aria-label': string;
+  'variant'?: 'outline' | 'glass' | 'plain';
   'className'?: string;
-};
+  /** Whether every segment ignores the pointer and the keyboard. */
+  'disabled'?: boolean;
+  /** For a switcher that is a field's control, which the field names. */
+  'id'?: string;
+  'aria-describedby'?: string;
+} & (
+  | { 'aria-label': string; 'aria-labelledby'?: undefined }
+  // Named by an element on the page, such as its field's label.
+  | { 'aria-label'?: undefined; 'aria-labelledby': string }
+);
 
 // The outer track height is pinned to the matching Button height at each size
 // token (sm h-10=40, md h-12=48, lg h-16=64, xl h-20=80) via `trackHeightClass`
@@ -45,11 +55,14 @@ const trackHeightClass: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
   xl: 'h-20',
 };
 
-const trackVariantClass: Record<'outline' | 'glass', string> = {
+const trackVariantClass: Record<'outline' | 'glass' | 'plain', string> = {
   // Like a normal outline button: a 2px themed border, no fill.
   outline: 'border-2 border-outline',
   // Translucent surface + backdrop blur + shadow + a thicker (control) border.
   glass: 'control-glass border-outline',
+  // No border or fill: the container draws the track, and the segments keep
+  // the `p-1` inset from its edge.
+  plain: '',
 };
 
 // Segments stretch to fill the track's inner height (the flex chain uses
@@ -59,7 +72,7 @@ const trackVariantClass: Record<'outline' | 'glass', string> = {
 // size and border width instead of leaving a crescent gap at the rounded ends.
 const segmentVariants = cva({
   base: cx(
-    'font-heading relative inline-flex items-center justify-center rounded-full font-extrabold uppercase transition-colors',
+    'font-heading relative z-1 inline-flex items-center justify-center rounded-full font-extrabold uppercase transition-colors',
     'disabled:cursor-not-allowed disabled:opacity-40',
   ),
   variants: {
@@ -87,77 +100,121 @@ export default function SegmentedSwitcher<T extends string>({
   size = 'md',
   variant = 'outline',
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  id,
   className,
+  disabled,
 }: SegmentedSwitcherProps<T>) {
-  const layoutId = useId();
-  const reduced = usePrefersReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
+  const activeIndex = options.findIndex((option) => option.value === value);
 
   return (
+    // The highlight is ONE element that stays mounted and moves between grid
+    // cells, never a pill per segment joined by a shared `layoutId`. Motion
+    // measures a shared-element transition in page coordinates and never
+    // relative to a parent, so when the switcher itself moved in the same
+    // render (a dialog that re-centres because the choice changed its
+    // contents), the pill slid in from where the track used to be. A plain
+    // `layout` element whose parent is a `layoutRoot` is measured relative to
+    // that parent instead, so moving the whole switcher no longer moves the
+    // highlight within it. Its own `LayoutGroup` keeps it out of an enclosing
+    // group, which would otherwise re-measure it whenever a neighbour changes
+    // (see `Toggle`).
+    //
     // A plain track rather than a `Surface`: Surface always paints an opaque
     // depth/floating background that would sit over the translucent
     // `control-glass` fill and defeat the blur. The segments colour themselves,
     // so none of Surface's depth/contrast machinery is needed here.
-    <div
-      className={cx(
-        'publish-colors relative inline-flex items-stretch rounded-full p-1',
-        trackVariantClass[variant],
-        trackHeightClass[size],
-        className,
-      )}
-    >
-      <ToggleGroup
-        aria-label={ariaLabel}
-        value={[value]}
-        multiple={false}
-        onValueChange={(next) => {
-          const first = next[0];
-          // No-deselect: ignore a change that would leave nothing selected.
-          if (first === undefined) return;
-          const picked = options.find((option) => option.value === first);
-          if (picked) onValueChange(picked.value);
-        }}
-        className="flex items-stretch"
+    <LayoutGroup inherit={false}>
+      <motion.div
+        layout
+        layoutRoot
+        layoutDependency={value}
+        className={cx(
+          'publish-colors relative isolate inline-flex items-stretch rounded-full p-1',
+          trackVariantClass[variant],
+          trackHeightClass[size],
+          className,
+        )}
       >
-        {options.map((option) => {
-          const active = option.value === value;
-          const Icon = option.icon;
-          return (
-            <Toggle
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled}
-              render={option.render}
-              // The render escape hatch may swap in a non-button element (e.g. a
-              // wouter <Link>); tell Base UI so it doesn't assume button semantics.
-              nativeButton={option.render ? false : undefined}
+        <ToggleGroup
+          id={id}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
+          disabled={disabled}
+          value={[value]}
+          multiple={false}
+          onValueChange={(next) => {
+            const first = next[0];
+            // No-deselect: ignore a change that would leave nothing selected.
+            if (first === undefined) return;
+            const picked = options.find((option) => option.value === first);
+            if (picked) onValueChange(picked.value);
+          }}
+          // One row of cells, one per option. The highlight shares the active
+          // option's cell, so it always has that segment's size without being
+          // measured. It comes last, so the track's baseline is still the
+          // first segment's text. The segments' `z-1` (kept inside the
+          // `isolate` track) paints them over it, also while Motion's
+          // transform makes the highlight a stacking context of its own. The
+          // highlight never takes a negative `z-index`: axe places such an
+          // element under the whole page, and then reports the active
+          // segment's light text against the page background as a contrast
+          // failure.
+          className="grid auto-cols-auto grid-rows-1 items-stretch"
+        >
+          {options.map((option, index) => {
+            const active = index === activeIndex;
+            const Icon = option.icon;
+            return (
+              <Toggle
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                render={option.render}
+                // The render escape hatch may swap in a non-button element (e.g. a
+                // wouter <Link>); tell Base UI so it doesn't assume button semantics.
+                nativeButton={option.render ? false : undefined}
+                style={{ gridRow: 1, gridColumn: index + 1 }}
+                className={cx(
+                  segmentVariants({ size }),
+                  active ? 'text-primary-contrast' : 'text-text/80',
+                )}
+              >
+                {Icon ? (
+                  <Icon
+                    aria-hidden
+                    className={cx('stroke-[3px]', iconSizeClass[size])}
+                  />
+                ) : null}
+                <span>{option.label}</span>
+              </Toggle>
+            );
+          })}
+          {activeIndex === -1 ? null : (
+            <motion.span
+              aria-hidden
+              layout
+              layoutDependency={value}
               className={cx(
-                segmentVariants({ size }),
-                active ? 'text-primary-contrast' : 'text-text/80',
+                'bg-primary',
+                // Dimmed with its segment, which `disabled:opacity-40` dims.
+                (disabled || options[activeIndex]?.disabled) && 'opacity-40',
               )}
-            >
-              {active ? (
-                <motion.span
-                  layoutId={layoutId}
-                  aria-hidden
-                  className="bg-primary absolute inset-0 rounded-full"
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 380, damping: 32 }
-                  }
-                />
-              ) : null}
-              {Icon ? (
-                <Icon
-                  aria-hidden
-                  className={cx('relative stroke-[3px]', iconSizeClass[size])}
-                />
-              ) : null}
-              <span className="relative">{option.label}</span>
-            </Toggle>
-          );
-        })}
-      </ToggleGroup>
-    </div>
+              // A numeric radius, so Motion keeps the ends round while the
+              // highlight stretches between segments of different widths.
+              style={{
+                gridRow: 1,
+                gridColumn: activeIndex + 1,
+                borderRadius: 9999,
+              }}
+              transition={reduced(springs.snap, reduceMotion)}
+            />
+          )}
+        </ToggleGroup>
+      </motion.div>
+    </LayoutGroup>
   );
 }

@@ -3,10 +3,33 @@ import { render as renderBare, screen, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import {
+  type CurrentProtocol,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 
 import SummaryContext from '../../SummaryContext';
 import Stage from '../Stage';
+
+const KNOWS = testTypeId('knows');
+const PERSON = testTypeId('person');
+const NICK = testVariableId('nick');
+const LAYOUT = testVariableId('layout');
+const HOURS = testVariableId('hours');
+const NODE_NICK = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: NICK,
+});
+const EGO_HOURS = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: HOURS,
+});
 
 const protocol = {
   schemaVersion: 9,
@@ -134,6 +157,29 @@ describe('Protocol Summary stage', () => {
     expect(screen.queryByText('Submit your answers?')).not.toBeInTheDocument();
   });
 
+  // A Language Chooser's page heading is a field of its own, where an
+  // Information page's is part of its text.
+  it('prints the page heading of a Language Chooser stage under its own section', () => {
+    render(
+      <SummaryContext.Provider
+        value={{ protocol, protocolName: protocol.name, index: [] }}
+      >
+        <Stage
+          id="languages"
+          label={{ en: 'Languages' }}
+          stageNumber={1}
+          type="LanguageChooser"
+          configuration={{ title: { en: 'Choose a language' } }}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    expect(screen.getByText('Page Heading')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Choose a language' }),
+    ).toBeInTheDocument();
+  });
+
   it('prints the heading a roster stage shows over the people it offers', () => {
     render(
       <SummaryContext.Provider
@@ -161,7 +207,7 @@ describe('Protocol Summary edge labels participants see', () => {
     ...protocol,
     codebook: {
       node: {},
-      edge: { knows: { name: 'knows', color: 'edge-color-seq-1' } },
+      edge: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
       ego: {},
     },
   } satisfies CurrentProtocol;
@@ -194,8 +240,8 @@ describe('Protocol Summary edge labels participants see', () => {
         {
           id: 'preset',
           label: { en: 'Everyone' },
-          layoutVariable: 'layout',
-          edges: { display: [{ type: 'knows', label: { en: 'Friends' } }] },
+          layoutVariable: LAYOUT,
+          edges: { display: [{ type: KNOWS, label: { en: 'Friends' } }] },
         },
       ],
     });
@@ -205,11 +251,46 @@ describe('Protocol Summary edge labels participants see', () => {
     expect(within(edges).getByText('knows')).toBeInTheDocument();
   });
 
+  it('prints a Narrative preset’s own filter with that preset, and none for a preset without one', () => {
+    renderConfigured('Narrative', {
+      presets: [
+        {
+          id: 'filtered',
+          label: { en: 'Friends only' },
+          layoutVariable: LAYOUT,
+          filter: {
+            rules: [
+              {
+                id: 'rule',
+                type: 'edge',
+                options: { type: KNOWS, operator: 'EXISTS' },
+              },
+            ],
+          },
+        },
+        { id: 'everyone', label: { en: 'Everyone' }, layoutVariable: LAYOUT },
+      ],
+    });
+
+    const filtered = screen
+      .getByRole('heading', { name: 'Friends only' })
+      .closest('div');
+    const everyone = screen
+      .getByRole('heading', { name: 'Everyone' })
+      .closest('div');
+    if (!filtered || !everyone) throw new Error('A preset was not printed');
+    const row = within(filtered).getByRole('row', { name: /Preset filter/ });
+    expect(within(row).getByText('knows')).toBeInTheDocument();
+    expect(
+      within(everyone).queryByRole('row', { name: /Preset filter/ }),
+    ).toBeNull();
+  });
+
   it('prints each edge type a Network Composer stage lets participants draw with its label', () => {
     renderConfigured('NetworkComposer', {
       edges: [
         {
-          subject: { entity: 'edge', type: 'knows' },
+          subject: { entity: 'edge', type: KNOWS },
           label: { en: 'Friends' },
         },
       ],
@@ -242,7 +323,8 @@ describe('Protocol Summary stage wording that the interview fills in', () => {
 
     const row = screen.getByRole('row', { name: /Minimum not reached/ });
     // The wording that fits the number folds to the number's pill, which the
-    // declaration names; a stage binding would print `count`.
+    // declaration names; read as a value the stage shows, it would print
+    // `count`.
     const pill = row.querySelector('[data-token="count"]');
     expect(pill).toHaveTextContent('Number');
     expect(within(row).queryByText('count')).not.toBeInTheDocument();
@@ -255,12 +337,12 @@ describe('Protocol Summary form text that shows values', () => {
       ...protocol,
       codebook: {
         node: {
-          person: {
+          [PERSON]: {
             name: 'Person',
             color: 'node-color-seq-1',
             variables: {
-              nick: { name: 'Preferred name', type: 'text' },
-              age: { name: 'Age', type: 'number' },
+              [NICK]: { name: 'Preferred name', type: 'text' },
+              [testVariableId('age')]: { name: 'Age', type: 'number' },
             },
           },
         },
@@ -282,14 +364,13 @@ describe('Protocol Summary form text that shows values', () => {
           stageNumber={5}
           type="AlterForm"
           configuration={{
-            subject: { entity: 'node', type: 'person' },
-            dynamicValues: { nick: { path: 'node.nick' } },
+            subject: { entity: 'node', type: PERSON },
             form: {
               fields: [
                 {
                   id: 'field-1',
-                  variable: 'age',
-                  prompt: { en: 'How old is {nick}?' },
+                  variable: testVariableId('age'),
+                  prompt: { en: `How old is {${NODE_NICK}}?` },
                 },
               ],
             },
@@ -312,7 +393,11 @@ describe('Protocol Summary text that reads by a number answer', () => {
       codebook: {
         node: {},
         edge: {},
-        ego: { variables: { hours: { name: 'Hours', type: 'number' } } },
+        ego: {
+          variables: {
+            [HOURS]: { name: 'Hours', type: 'number' },
+          },
+        },
       },
     } as unknown as CurrentProtocol;
     render(
@@ -329,10 +414,9 @@ describe('Protocol Summary text that reads by a number answer', () => {
           stageNumber={6}
           type="Information"
           configuration={{
-            title: {
-              cs: '{hours, select, missing {} other {{hours, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}}}',
+            content: {
+              cs: `{${EGO_HOURS}, select, missing {} other {{${EGO_HOURS}, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}}}`,
             },
-            dynamicValues: { hours: { path: 'ego.hours' } },
           }}
         />
       </SummaryContext.Provider>,
@@ -342,7 +426,7 @@ describe('Protocol Summary text that reads by a number answer', () => {
     // and the numbers each is for, are read in the editor.
     const pills = document.querySelectorAll('[data-token]');
     expect(pills).toHaveLength(1);
-    expect(pills[0]).toHaveAttribute('data-token', 'hours');
+    expect(pills[0]).toHaveAttribute('data-token', EGO_HOURS);
     expect(pills[0]).toHaveTextContent('Hours');
     expect(screen.queryByText(/When it is/)).not.toBeInTheDocument();
     expect(screen.queryByText(/hodin/)).not.toBeInTheDocument();

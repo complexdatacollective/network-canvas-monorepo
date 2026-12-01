@@ -6,13 +6,23 @@ import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { FieldStoryHost } from '../../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
+import {
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../testing/protocolFixture.ts';
 import EdgeTypeSection, { CREATE_EDGE_FIELD } from './EdgeTypeSection.tsx';
 
 /** The stage whose every question records a connection between a pair. */
-const DYAD_CENSUS = sectionId({ kind: 'stage', stageId: 'dyad-census-1' });
+const DYAD_CENSUS = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('dyad-census-1'),
+});
 
 /** The connection type the fixture's prompt was saved pointing at. */
-const KNOWS = sectionId({ kind: 'codebookEdge', typeId: 'knows' });
+const KNOWS = sectionId({
+  kind: 'codebookEdge',
+  typeId: fixtureTypeId('edge', 'knows'),
+});
 
 /**
  * A Dyad Census's own words for this control.
@@ -56,12 +66,12 @@ const meta = {
     docs: {
       description: {
         component:
-          'Says what a census question records between the two people it asked about, and — where the researcher has only just thought of it — invents the connection type to record. The types are the protocol’s own edge types, subscribed to rather than passed in, so one a collaborator adds or deletes appears or disappears while the question is open. Creating one writes the CODEBOOK, under that section’s own lock and on its own, and the question is then pointed at what the host made: a question naming a type that does not exist yet is not one the protocol would accept, so the two cannot be saved as one edit.',
+          'Says what a census question records between the two people it asked about, and — where the researcher has only just thought of it — invents the connection type to record. The types are the protocol’s own edge types, subscribed to rather than passed in, so one a collaborator adds or deletes appears or disappears while the question is open. A type created here is kept with the stage’s draft, like every codebook change made inside a stage editor, and the question is pointed at it at once: saving the stage writes the type and the question together, and cancelling the stage takes both away.',
       },
     },
   },
   args: {
-    stageId: 'dyad-census-1',
+    stageId: fixtureStageId('dyad-census-1'),
     // What the host stands in for is the row dialog that edits one question,
     // which is where this control is met.
     sectionTitle: 'One question this stage asks',
@@ -78,7 +88,7 @@ export const ANewQuestion: Story = {};
 
 /** The question as the protocol holds it, recording the connection it names. */
 export const AConnectionAlreadyChosen: Story = {
-  args: { seedEdit: choseConnection('knows') },
+  args: { seedEdit: choseConnection(fixtureTypeId('edge', 'knows')) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // The stage arrives from the host over a promise, so the editor — and
@@ -100,7 +110,10 @@ export const AConnectionAlreadyChosen: Story = {
  * be chosen.
  */
 export const ASpectator: Story = {
-  args: { readOnly: true, seedEdit: choseConnection('knows') },
+  args: {
+    readOnly: true,
+    seedEdit: choseConnection(fixtureTypeId('edge', 'knows')),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
@@ -147,7 +160,7 @@ export const AConnectionThatMustBeChosen: Story = {
 export const AConnectionTypeThatWasDeleted: Story = {
   args: {
     seedEdit: (host) => {
-      choseConnection('knows')(host);
+      choseConnection(fixtureTypeId('edge', 'knows'))(host);
       host.store.applyAsCollaborator(KNOWS, undefined);
     },
   },

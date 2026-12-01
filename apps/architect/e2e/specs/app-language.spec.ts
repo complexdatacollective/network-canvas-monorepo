@@ -1,13 +1,21 @@
 import type { Page } from '@playwright/test';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import { CurrentProtocolSchema } from '@codaco/protocol-validation';
+import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+import {
+  createProtocolObjectId,
+  CurrentProtocolSchema,
+} from '@codaco/protocol-validation';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
-import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import {
+  loadAllInterfacesFixture,
+  stageIdOfType,
+} from '../helpers/load-fixture.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { StagePreview } from '../pageobjects/preview.js';
+import { writeHeadingAndText } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 
 test.use({ locale: 'es-MX' });
@@ -146,35 +154,12 @@ test('authors an Information stage in Spanish and previews it in the protocol’
   await page
     .getByRole('textbox', { name: 'Nombre de la etapa' })
     .fill('Stage_Research_1');
-  await page
-    .getByRole('textbox', { name: 'Encabezado de página' })
-    .fill('Participant_Heading_EN');
-  await page
-    .getByRole('button', { name: 'Crear nuevo elemento de contenido' })
-    .click();
-  const dialog = page.getByRole('dialog', {
-    name: 'Crear elemento',
-  });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('radio', { name: 'Texto', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Añadir', exact: true }).click();
-  const content = dialog.getByRole('textbox', {
-    name: 'Contenido',
-    exact: true,
-  });
-  await expect(content).toHaveAttribute('aria-invalid', 'true');
-  // The text slot states its own requirement rather than falling back to the
-  // form's generic sentence.
-  await expect(
-    dialog.getByText('Escribe el texto que muestra este bloque.'),
-  ).toBeVisible();
-  await expect(content).toBeFocused();
-  await new StageEditor(page).fillRichText(
-    'Contenido',
+  // The page is one text: a heading, then its words.
+  await writeHeadingAndText(
+    new StageEditor(page).richText('Texto enriquecido'),
+    'Participant_Heading_EN',
     'Participant_Content_EN',
   );
-  await dialog.getByRole('button', { name: 'Añadir', exact: true }).click();
-  await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Finalizar edición' }).click();
   await page.waitForURL('**/protocol');
   const stage = await readStageJson(page, 0);
@@ -183,9 +168,10 @@ test('authors an Information stage in Spanish and previews it in the protocol’
   expect(stage).toMatchObject({
     type: 'Information',
     label: { en: 'Stage_Research_1' },
-    title: { en: 'Participant_Heading_EN' },
     // The existing Markdown serializer escapes literal underscores.
-    items: [{ type: 'text', content: { en: 'Participant\\_Content\\_EN' } }],
+    content: {
+      en: '# Participant\\_Heading\\_EN\n\nParticipant\\_Content\\_EN',
+    },
   });
   const beforeSwitch = await readProtocolJson(page);
   await selectLanguage(page, 'en-GB');
@@ -338,6 +324,9 @@ test('formats printed attribute order and updates linked-list grammar live while
 }) => {
   // Underscore/hyphen/dot distinguish locale collation from codepoint order.
   const names = ['alpha_name', 'alpha.name', 'alpha-name', 'Isabel'];
+  const attributeId = (index: number) => testVariableId(`attribute-${index}`);
+  const sortStageId = createProtocolObjectId();
+  const conjunctionStageId = createProtocolObjectId();
   const protocol = CurrentProtocolSchema.parse(
     withInterfaceText({
       ...emptyProtocol(),
@@ -345,7 +334,7 @@ test('formats printed attribute order and updates linked-list grammar live while
         ego: {
           variables: Object.fromEntries(
             names.map((name, index) => [
-              `attribute-${index}`,
+              attributeId(index),
               { name, type: 'text', component: 'Text' },
             ]),
           ),
@@ -353,7 +342,7 @@ test('formats printed attribute order and updates linked-list grammar live while
       },
       stages: [
         {
-          id: 'sort',
+          id: sortStageId,
           type: 'EgoForm',
           label: { en: 'Authored_sort' },
           introductionPanel: {
@@ -362,14 +351,14 @@ test('formats printed attribute order and updates linked-list grammar live while
           },
           form: {
             fields: names.map((_, index) => ({
-              id: `field-${index}`,
-              variable: `attribute-${index}`,
+              id: createProtocolObjectId(),
+              variable: attributeId(index),
               prompt: { en: `Authored_prompt_${index}` },
             })),
           },
         },
         {
-          id: 'conjunction',
+          id: conjunctionStageId,
           type: 'EgoForm',
           label: { en: 'Authored_conjunction' },
           introductionPanel: {
@@ -378,8 +367,8 @@ test('formats printed attribute order and updates linked-list grammar live while
           },
           form: {
             fields: [0, 3].map((index) => ({
-              id: `field-${index}`,
-              variable: `attribute-${index}`,
+              id: createProtocolObjectId(),
+              variable: attributeId(index),
               prompt: { en: `Authored_prompt_${index}` },
             })),
           },
@@ -401,9 +390,9 @@ test('formats printed attribute order and updates linked-list grammar live while
           exact: true,
         }),
       });
-  await expect(attributeRow('sort')).toHaveCount(1);
-  const links = attributeRow('sort').getByRole('link');
-  const rows = page.locator('tr[id^="variable-attribute-"]');
+  await expect(attributeRow(sortStageId)).toHaveCount(1);
+  const links = attributeRow(sortStageId).getByRole('link');
+  const rows = page.locator('tr[id^="variable-"]');
   await expect(links).toHaveText([
     'alpha_name',
     'alpha-name',
@@ -414,13 +403,13 @@ test('formats printed attribute order and updates linked-list grammar live while
   expect(
     await rows.evaluateAll((elements) => elements.map((element) => element.id)),
   ).toEqual([
-    'variable-attribute-0',
-    'variable-attribute-2',
-    'variable-attribute-1',
-    'variable-attribute-3',
+    `variable-${attributeId(0)}`,
+    `variable-${attributeId(2)}`,
+    `variable-${attributeId(1)}`,
+    `variable-${attributeId(3)}`,
   ]);
-  await expect(attributeRow('conjunction')).toHaveCount(1);
-  const conjunction = attributeRow('conjunction')
+  await expect(attributeRow(conjunctionStageId)).toHaveCount(1);
+  const conjunction = attributeRow(conjunctionStageId)
     .getByRole('cell')
     .filter({ has: page.getByRole('link', { name: 'Isabel', exact: true }) });
   await expect(conjunction).toHaveText('alpha_name e Isabel');
@@ -439,18 +428,18 @@ test('formats printed attribute order and updates linked-list grammar live while
       elements.map((element) => element.getAttribute('href')),
     ),
   ).toEqual([
-    '#variable-attribute-0',
-    '#variable-attribute-2',
-    '#variable-attribute-1',
-    '#variable-attribute-3',
+    `#variable-${attributeId(0)}`,
+    `#variable-${attributeId(2)}`,
+    `#variable-${attributeId(1)}`,
+    `#variable-${attributeId(3)}`,
   ]);
   expect(
     await rows.evaluateAll((elements) => elements.map((element) => element.id)),
   ).toEqual([
-    'variable-attribute-0',
-    'variable-attribute-2',
-    'variable-attribute-1',
-    'variable-attribute-3',
+    `variable-${attributeId(0)}`,
+    `variable-${attributeId(2)}`,
+    `variable-${attributeId(1)}`,
+    `variable-${attributeId(3)}`,
   ]);
   await expect(conjunction).toHaveText('alpha_name and Isabel');
   expect(await readProtocolJson(page)).toEqual(before);
@@ -482,11 +471,11 @@ test('renders British spelling in the actual type dialog and in the stage editor
   // Two stage editors, because the copy in them is the protocol-builder
   // package's and its British overrides are a catalog of its own: a stage
   // editor reading American English is the failure this catches.
-  await page.goto('/protocol/stage/narrative-1');
+  await page.goto(`/protocol/stage/${stageIdOfType(protocol, 'Narrative')}`);
   await expect(
     page.getByRole('heading', { name: 'Visualisation presets' }),
   ).toBeVisible();
-  await page.goto('/protocol/stage/geospatial-1');
+  await page.goto(`/protocol/stage/${stageIdOfType(protocol, 'Geospatial')}`);
   await expect(
     page.getByRole('radiogroup', { name: 'Map outline and selection colour' }),
   ).toBeVisible();

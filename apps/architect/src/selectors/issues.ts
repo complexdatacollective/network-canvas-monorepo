@@ -344,6 +344,8 @@ export type TranslationRow = {
   format: LocalizedStringFormat;
   /** Whether the string is one line or several, as its field declares. */
   lines: LocalizedTextLines;
+  /** Set when the string can hold files as blocks, as its field declares. */
+  assetBlocks?: true;
   /** Every translation the string has. */
   value: LocalizedString;
   /**
@@ -356,8 +358,8 @@ export type TranslationRow = {
   arguments?: MessageArguments;
   /**
    * Where text that can show values the interview fills in sits, when it can
-   * and its stage binds any: with nothing bound, it is plain or formatted
-   * text like any other.
+   * and either its stage's text or the text itself names one: with nothing
+   * named, it is plain or formatted text like any other.
    */
   dynamicValues?: DynamicValueSite;
   /**
@@ -379,23 +381,6 @@ const PLACE_ORDER: Record<TranslationPlace['kind'], number> = {
   ego: 2,
   protocol: 3,
   interface: 4,
-};
-
-/** Whether the stage holding the text at `path` binds any value. */
-const stageBindsValues = (
-  protocol: CurrentProtocol,
-  path: readonly (string | number)[],
-) => {
-  const [root, index] = path;
-  if (root !== 'stages' || typeof index !== 'number') return false;
-  const stage: unknown = protocol.stages[index];
-  if (typeof stage !== 'object' || stage === null) return false;
-  const bindings = (stage as { dynamicValues?: unknown }).dynamicValues;
-  return (
-    typeof bindings === 'object' &&
-    bindings !== null &&
-    Object.keys(bindings).length > 0
-  );
 };
 
 /**
@@ -422,12 +407,14 @@ export const getTranslationGroups = createSelector(
         field,
         format: hit.format,
         lines: hit.lines,
+        ...(hit.assetBlocks === true && { assetBlocks: true as const }),
         value: hit.value,
         ...(supplied === undefined ? {} : { supplied }),
         schema: hit.schema,
         ...(hit.arguments === undefined ? {} : { arguments: hit.arguments }),
-        ...(hit.dynamicValues === undefined ||
-        !stageBindsValues(protocol, hit.path)
+        // Every text that can show values offers them in the table, as its
+        // editor on the stage does, whether or not it shows any yet.
+        ...(hit.dynamicValues === undefined
           ? {}
           : { dynamicValues: hit.dynamicValues }),
       });

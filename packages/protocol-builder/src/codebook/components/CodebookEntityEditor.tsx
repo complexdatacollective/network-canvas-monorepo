@@ -31,10 +31,8 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import {
   type Codebook,
-  dynamicValueArgumentsAt,
-  type DynamicValues,
   EdgeColorSequence,
-  findDynamicValueProblem,
+  findSiteMessageProblem,
   NodeColorSequence,
   nodeLabelValueContext,
   type NodeShapeReference,
@@ -53,12 +51,15 @@ import type { NodeLabelDraft } from '../../fields/NodeLabelField.tsx';
 import ShapePickerField from '../../fields/ShapePickerField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
+import { withoutUnusedConditions } from '../../localization/useDynamicValueSite.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import {
   ResourceClientProvider,
   useStagedResources,
 } from '../../resources/client.tsx';
+import { useDialogUploadCheckpoint } from '../../resources/useDialogUploadCheckpoint.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
+import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
 import { codebookEditingMessages } from '../codebookMessages.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import {
@@ -87,7 +88,7 @@ import {
 import type { CodebookWriteOutcome } from '../writes.ts';
 import NodeShapeMappingFields from './NodeShapeMappingFields.tsx';
 
-export const codebookEntityMessages = defineMessages({
+const codebookEntityMessages = defineMessages({
   nameRequired: {
     id: 'protocolBuilder.codebookEntity.nameRequired',
     defaultMessage: 'Enter a type name.',
@@ -459,6 +460,27 @@ const replaceShapeMapping = (
 const DYNAMIC_LABEL = 'dynamicLabel';
 
 /**
+ * `draft` as a save writes it: its own label without the conditions that no
+ * translation of the label names any more. They stay in the draft while it
+ * is edited, so an "If" cut from the label and pasted back, or brought back
+ * by an undo, keeps its rules. A condition the stored label already had
+ * unnamed is left alone (see `withoutUnusedConditions`).
+ */
+const withoutUnusedLabelConditions = (
+  draft: CodebookEntityDraft,
+  stored: SectionDoc | undefined,
+): CodebookEntityDraft => {
+  const label = draft[DYNAMIC_LABEL];
+  if (!isRecord(label)) return draft;
+  const storedLabel = stored?.[DYNAMIC_LABEL];
+  const kept = withoutUnusedConditions(
+    label,
+    isRecord(storedLabel) ? storedLabel : {},
+  );
+  return kept === label ? draft : { ...draft, [DYNAMIC_LABEL]: kept };
+};
+
+/**
  * What a node type's label is checked against and written with: the
  * protocol's codebook, and the type the label is for (undefined while a new
  * type is being created, which has no attributes yet).
@@ -500,14 +522,9 @@ const dynamicLabelIssue = (
     nodeType: nodeType ?? '',
     conditions,
   });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the field's own bindings, written only by its editor; each is read defensively by the checker
-  const bindings = (
-    isRecord(label.dynamicValues) ? label.dynamicValues : {}
-  ) as DynamicValues;
-  const values = dynamicValueArgumentsAt(bindings, context);
   return translations.some(
     ([locale, message]) =>
-      findDynamicValueProblem(message, values, locale) !== undefined,
+      findSiteMessageProblem(message, context, locale) !== undefined,
   )
     ? createMessageError(codebookEntityMessages.dynamicLabelProblem)
     : undefined;
@@ -616,7 +633,7 @@ export type CodebookEntityFieldsProps = Readonly<{
 }>;
 
 /** Controlled entity-property fields, independent of any host or store. */
-export function CodebookEntityFields({
+function CodebookEntityFields({
   subject,
   draft,
   onChange,
@@ -966,8 +983,17 @@ export type CodebookEntityEditorProps = CommonEditorProps &
  * Each opening is an edit of its own for the files imported in it: they are
  * promoted with the save, and discarded when the editor goes without one.
  * Keyed by the opening, so reopening starts a fresh draft and a fresh edit.
+ *
+ * Opened from inside a stage editor it is part of that stage's edit instead:
+ * its save is kept with the stage's draft (see `StagedCodebookStore`), so the
+ * files imported in it are the stage edit's too, promoted by the stage's save
+ * and discarded with its cancel. Those imported in a dialog that is cancelled
+ * are discarded with the dialog.
  */
 export default function CodebookEntityEditor(props: CodebookEntityEditorProps) {
+  if (useStagedCodebookStore() !== undefined) {
+    return <EntityEditor key={props.sessionKey} {...props} />;
+  }
   return (
     <ResourceClientProvider key={props.sessionKey}>
       <EntityEditor {...props} />
@@ -995,6 +1021,10 @@ function EntityEditor({
           nodeType: modeProps.mode === 'update' ? subject.type : undefined,
         };
   const staged = useStagedResources();
+  const partOfStageEdit = useStagedCodebookStore() !== undefined;
+  // Files imported here and abandoned with the dialog are not the stage's to
+  // promote (see `useDialogUploadCheckpoint`).
+  const keepUploads = useDialogUploadCheckpoint(partOfStageEdit);
   // The save lives in the dialog's footer, outside the `<form>` element, so it
   // names the form it submits rather than being inside it.
   const formDomId = useId();
@@ -1044,9 +1074,13 @@ function EntityEditor({
     // browser's own navigation, which is not what propagates here.
     event.stopPropagation();
     if (readOnly || busy || !dirty) return;
+    const submitted = withoutUnusedLabelConditions(
+      draft,
+      modeProps.mode === 'update' ? modeProps.authoritativeDocument : undefined,
+    );
     const nextErrors = validateFields(
       subject,
-      draft,
+      submitted,
       existingEntityNames,
       nodeLabel,
     );
@@ -1061,17 +1095,17 @@ function EntityEditor({
     try {
       document =
         modeProps.mode === 'create'
-          ? documentForNewEntity({ subject, draft })
+          ? documentForNewEntity({ subject, draft: submitted })
           : documentWithEntityProperties({
               subject,
               authoritativeDocument: modeProps.authoritativeDocument,
-              draft,
+              draft: submitted,
               // Removing every custom shape leaves the draft without the key,
               // which would otherwise keep the stored shapes.
               // which would otherwise keep the stored shapes; switching
               // Dynamic label off does the same to the stored label.
               unsetProperties: ['customShapes', DYNAMIC_LABEL].filter(
-                (key) => !Object.hasOwn(draft, key),
+                (key) => !Object.hasOwn(submitted, key),
               ),
             });
     } catch (error: unknown) {
@@ -1092,7 +1126,10 @@ function EntityEditor({
     try {
       const outcome = await onSubmit(document, staged.promotion());
       if (outcome.status === 'applied') {
-        staged.promoted();
+        // Kept with a stage's draft, the files are still the stage's to
+        // promote when it is saved.
+        if (partOfStageEdit) keepUploads();
+        else staged.promoted();
         if (modeProps.mode === 'create') modeProps.onApplied(outcome);
         else modeProps.onApplied?.(outcome);
         return;

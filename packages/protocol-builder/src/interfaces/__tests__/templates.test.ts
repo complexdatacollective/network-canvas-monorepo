@@ -4,6 +4,7 @@ import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import { stageSchema } from '@codaco/protocol-validation';
 
 import { STAGE_TYPES } from '../../stage-types.ts';
+import { testId } from '../../testing/testId.ts';
 import { getInterfaceTemplate, newStageFields } from '../templates.ts';
 
 /**
@@ -143,7 +144,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   // the protocol's languages that has them, so a name is all it needs.
   FinishSession: [],
   Geospatial: ['mapOptions', 'prompts', 'subject'],
-  Information: ['items', 'title'],
+  Information: ['content'],
   // Its choices are the protocol's own languages and its heading is supplied,
   // so a name is all it needs.
   LanguageChooser: [],
@@ -173,7 +174,7 @@ const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
 const newStage = (type: (typeof STAGE_TYPES)[number]) => ({
   ...newStageFields(type, ENGLISH),
   type,
-  id: 'stage-1',
+  id: testId('stage-1'),
   label: { en: 'A new stage' },
 });
 

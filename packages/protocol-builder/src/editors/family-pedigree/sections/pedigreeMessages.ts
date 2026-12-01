@@ -37,9 +37,9 @@ export const familyPedigreeMessages = defineMessages({
   symbolsHint: {
     id: 'protocolBuilder.pedigree.symbolsHint',
     defaultMessage:
-      'A person’s symbol comes from the shape of the person type in the codebook. Choosing an option changes that shape straight away, not when you save this stage, and changes how people of this type are drawn throughout the interview.',
+      'A person’s symbol comes from the shape of the person type in the codebook. Choosing an option changes that shape when you save this stage, and changes how people of this type are drawn throughout the interview.',
     description:
-      'Guidance under the symbols choice. The shape is the Shape setting, with its mapping from an attribute, in the node appearance group of the codebook’s node type editor. The change is written to the codebook at once, so it is not undone by cancelling the stage, and it applies on every stage that draws this node type.',
+      'Guidance under the symbols choice. The shape is the Shape setting, with its mapping from an attribute, in the node appearance group of the codebook’s node type editor. The change is saved to the codebook with the stage, so cancelling the stage undoes it, and once saved it applies on every stage that draws this node type.',
   },
   symbolsNoSource: {
     id: 'protocolBuilder.pedigree.symbolsNoSource',
@@ -442,7 +442,7 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'The interface sets this boolean attribute to true on the participant’s own person, and leaves it blank on everyone else. Use it in a stage filter to keep the participant out of later stages, such as a name generator or sociogram of their relatives, or to tell them apart in exports and analysis. Because it is blank rather than false for everyone else, filter on “is not” true to leave the participant out.',
     description:
-      'Guidance under the participant marker attribute control. A stage filter is the set of rules, in the stage’s Stage filter section, that decide which nodes a stage shows. A name generator and a sociogram are kinds of interview stage. “is not” is the name of a rule operator in the stage filter, written exactly as it appears there.',
+      'Guidance under the participant marker attribute control. A stage filter is the set of rules, in the stage’s Filter network section, that decide which nodes a stage shows. A name generator and a sociogram are kinds of interview stage. “is not” is the name of a rule operator in the stage filter, written exactly as it appears there.',
   },
   egoCreateLabel: {
     id: 'protocolBuilder.pedigree.egoCreateLabel',
@@ -966,7 +966,7 @@ export const familyPedigreeMessages = defineMessages({
   nominationVariableEmpty: {
     id: 'protocolBuilder.pedigree.nominationVariableEmpty',
     defaultMessage:
-      'This type has no boolean attributes yet. Create one to record who the participant selects.',
+      'This type has no Boolean attributes yet. Create one to record who the participant selects.',
     description:
       'Shown in place of the attribute picker’s options when the person node type has no attribute holding true or false.',
   },
@@ -1098,6 +1098,13 @@ export const familyPedigreeMessages = defineMessages({
       'The interface already records this attribute itself, so these fields cannot collect it as well. Choose another attribute, or remove the field.',
     description:
       'Refusal shown when an additional person field collects an attribute already chosen as one of the Family Pedigree’s own person attributes (name, gender identity, sex assigned at birth, participant marker or relationship to the participant) or as the attribute a nomination prompt sets.',
+  },
+  personFormReservedReason: {
+    id: 'protocolBuilder.pedigree.personFormReservedReason',
+    defaultMessage:
+      'This Family Pedigree stage already uses this attribute, so a form field cannot also collect it.',
+    description:
+      'Shown under an attribute in the attribute list of an additional person field, when the attribute is already chosen as one of the Family Pedigree’s own person attributes (name, gender identity, sex assigned at birth, participant marker or relationship to the participant) or as the attribute a nomination prompt sets.',
   },
   wordingPlaceholderParentsNote: {
     id: 'protocolBuilder.pedigree.wording.placeholderParentsNote',

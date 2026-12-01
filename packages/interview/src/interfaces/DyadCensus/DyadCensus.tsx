@@ -9,6 +9,7 @@ import BooleanField from '@codaco/fresco-ui/form/fields/Boolean';
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { springs } from '@codaco/fresco-ui/motion';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -53,7 +54,7 @@ const choiceVariants = {
   animate: {
     opacity: 1,
     translateY: '0%',
-    transition: { delay: 0.15, type: 'spring' as const },
+    transition: { ...springs.pop, delay: 0.15 },
   },
   exit: { opacity: 0, translateY: '120%' },
 };
@@ -178,7 +179,7 @@ export default function DyadCensus(props: DyadCensusProps) {
       }
 
       setPairIndex((i) => i + 1);
-      return false;
+      return 'MOVED_WITHIN_STAGE';
     }
 
     if (direction === 'backwards') {
@@ -186,7 +187,7 @@ export default function DyadCensus(props: DyadCensusProps) {
 
       if (pairIndex > 0) {
         setPairIndex((i) => i - 1);
-        return false;
+        return 'MOVED_WITHIN_STAGE';
       }
 
       // pairIndex === 0: step back to the previous prompt's last pair, or

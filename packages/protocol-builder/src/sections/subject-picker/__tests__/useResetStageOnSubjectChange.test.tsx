@@ -11,11 +11,20 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import type { RowPreviewProps } from '../../../form/rowDialog.tsx';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
+import {
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
 import { changeSubjectTo } from './changeSubject.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
 
 /** Copy in the fixture protocol's only language, as schema 9 holds it. */
 const en = (text: string) => ({ 'en-US': text });
@@ -30,7 +39,11 @@ const en = (text: string) => ({ 'en-US': text });
  */
 function RemoveAfterConsiderationSection() {
   return (
-    <BuilderSection title="Behaviours" description="How this task behaves.">
+    <BuilderSection
+      sectionKey="placing-nodes"
+      title="Behaviours"
+      description="How this task behaves."
+    >
       <Field<typeof ToggleField>
         name="behaviours.removeAfterConsideration"
         component={ToggleField}
@@ -104,17 +117,17 @@ const writeAPrompt = async (
  * (already holding the default) could never be.
  */
 const censusHoldingNonDefault = {
-  id: 'one-to-many-dyad-census-1',
+  id: fixtureStageId('one-to-many-dyad-census-1'),
   type: 'OneToManyDyadCensus' as const,
   fields: {
     label: en('One to Many Dyad Census'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', type: PERSON },
     behaviours: { removeAfterConsideration: false },
     prompts: [
       {
-        id: 'one-to-many-dyad-census-prompt-1',
+        id: testId('one-to-many-dyad-census-prompt-1'),
         text: en('Tap on all the people who this person knows'),
-        createEdge: 'knows',
+        createEdge: KNOWS,
       },
     ],
   },
@@ -160,25 +173,25 @@ describe('resetting a stage whose interface has nested defaults', () => {
 const A_PERSON_FILTER: SectionDoc = {
   rules: [
     {
-      id: 'rule-1',
+      id: testId('rule-1'),
       type: 'node',
-      options: { type: 'person', operator: 'EXISTS' },
+      options: { type: PERSON, operator: 'EXISTS' },
     },
   ],
 };
 
 const censusWithAFilter = {
-  id: 'dyad-census-1',
+  id: fixtureStageId('dyad-census-1'),
   type: 'DyadCensus' as const,
   fields: {
     label: en('Dyad Census'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', type: PERSON },
     filter: A_PERSON_FILTER,
     prompts: [
       {
-        id: 'dyad-census-prompt-1',
+        id: testId('dyad-census-prompt-1'),
         text: en('Do these two people know each other?'),
-        createEdge: 'knows',
+        createEdge: KNOWS,
       },
     ],
   },
@@ -210,7 +223,7 @@ describe('resetting a key the researcher has never looked at', () => {
     const written = await harness.submit();
 
     expect(written?.stageDocument).toMatchObject({
-      subject: { entity: 'node', type: 'family_member' },
+      subject: { entity: 'node', type: FAMILY_MEMBER },
     });
     expect(written?.stageDocument).not.toHaveProperty('filter');
   });
@@ -260,7 +273,11 @@ describe('resetting a key the form is holding parked', () => {
   function ParkableFilterSection() {
     const [mounted, setMounted] = useState(true);
     return (
-      <BuilderSection title="Who this asks about" description="A filter.">
+      <BuilderSection
+        sectionKey="filter-network"
+        title="Who this asks about"
+        description="A filter."
+      >
         <button type="button" onClick={() => setMounted((on) => !on)}>
           Toggle the field
         </button>
@@ -310,7 +327,7 @@ describe('resetting a key the form is holding parked', () => {
     const written = await harness.submit();
 
     expect(written?.stageDocument).toMatchObject({
-      subject: { entity: 'node', type: 'family_member' },
+      subject: { entity: 'node', type: FAMILY_MEMBER },
     });
     expect(written?.stageDocument).not.toHaveProperty('filter');
   });

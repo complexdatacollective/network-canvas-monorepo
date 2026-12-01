@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type {
   StoredCurrentProtocol,
   StoredSchema8Protocol,
@@ -11,17 +12,16 @@ const informationStage = (id: string) => ({
   id,
   type: 'Information' as const,
   label: id,
-  items: [],
+  content: { en: `# ${id}` },
 });
 
 type CurrentStage = StoredCurrentProtocol['protocol']['stages'][number];
 
-const currentInformationStage = (id: string): CurrentStage => ({
-  id,
+const currentInformationStage = (name: string): CurrentStage => ({
+  id: createProtocolObjectId(),
   type: 'Information',
-  label: { en: id },
-  title: { en: id },
-  items: [],
+  label: { en: name },
+  content: { en: `# ${name}` },
 });
 
 const stageIds = ['one', 'two', 'three', 'four', 'five'];

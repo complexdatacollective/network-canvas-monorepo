@@ -9,10 +9,33 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
-import { attributeField } from '../../../testing/attributePicker.ts';
-import { loadFixtureStage } from '../../../testing/protocolFixture.ts';
+import {
+  attributeField,
+  attributeTrigger,
+  closeAttributePicker,
+  unavailableAttributes,
+  unavailableReason,
+} from '../../../testing/attributePicker.ts';
+import {
+  loadFixtureStage,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testVariableId } from '../../../testing/testId.ts';
 import NameGeneratorPromptsSection from '../NameGeneratorPromptsSection.tsx';
+
+const CONTACTED = testVariableId('contacted');
+const PERSON = fixtureTypeId('node', 'person');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const FLAGGED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'flagged',
+);
+const HIGHLIGHTED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'highlighted',
+);
 
 /**
  * The prompt text is a rich-text editor, and its editing surface cannot be
@@ -70,10 +93,6 @@ const openPrompt = async (
 /** The field a stamp row picks its attribute in. */
 const STAMP_PICKER = 'Create or select an attribute';
 
-/** The two names the attribute picker's trigger goes by, before and after. */
-const isPickerTrigger = (name: string) =>
-  name === 'Select attribute' || name === 'Change attribute';
-
 const stampPicker = (dialog: OpenDialog): HTMLElement =>
   attributeField(STAMP_PICKER, dialog.element);
 
@@ -82,9 +101,7 @@ const openPicker = async (
   harness: Harness,
   dialog: OpenDialog,
 ): Promise<HTMLElement> => {
-  await harness.user.click(
-    within(stampPicker(dialog)).getByRole('button', { name: isPickerTrigger }),
-  );
+  await harness.user.click(attributeTrigger(stampPicker(dialog)));
   return await waitFor(() => {
     const window = screen
       .getAllByRole('dialog')
@@ -98,15 +115,22 @@ const openPicker = async (
 
 const expectWindowClosed = async (window: HTMLElement) => {
   await waitFor(() => {
-    if (window.isConnected) throw new Error('the attribute window is open');
+    // Closed rather than gone: Base UI keeps a combobox's popup mounted, and
+    // hidden, once its trigger has been used.
+    if (window.hasAttribute('data-open')) {
+      throw new Error('the attribute window is open');
+    }
   });
 };
 
 /** Every attribute the window is offering, by the id choosing it would store. */
+/** The attributes the window lists and that can be chosen. */
 const offeredIds = (window: HTMLElement): string[] =>
-  [...window.querySelectorAll('[role="option"]')].map(
-    (row) => row.getAttribute('data-attribute-id') ?? '',
-  );
+  [
+    ...window.querySelectorAll(
+      '[role="option"][data-attribute-id]:not([data-unavailable])',
+    ),
+  ].map((row) => row.getAttribute('data-attribute-id') ?? '');
 
 /** Points the stamp row at the attribute the codebook files under this id. */
 const chooseStamp = async (
@@ -129,7 +153,7 @@ const chooseStamp = async (
 
 /** The search box a name is typed into, which is also where one is invented. */
 const searchBox = (window: HTMLElement): HTMLElement =>
-  within(window).getByRole('searchbox', {
+  within(window).getByRole('combobox', {
     name: 'Find or create an attribute',
   });
 
@@ -188,7 +212,7 @@ describe("a name generator's prompts", () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Add new attribute to assign' }),
     );
-    await chooseStamp(harness, dialog, 'highlighted');
+    await chooseStamp(harness, dialog, HIGHLIGHTED);
     await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -198,7 +222,7 @@ describe("a name generator's prompts", () => {
     const request = await harness.submit();
     const rows = request?.stageDocument.prompts;
     expect(Array.isArray(rows) && rows[0]).toMatchObject({
-      additionalAttributes: [{ variable: 'highlighted', value: true }],
+      additionalAttributes: [{ variable: HIGHLIGHTED, value: true }],
     });
   });
 
@@ -220,9 +244,23 @@ describe("a name generator's prompts", () => {
     );
     const offered = offeredIds(await openPicker(harness, dialog));
 
-    expect(offered).toContain('highlighted');
-    expect(offered).not.toContain('name');
-    expect(offered).not.toContain('flagged');
+    expect(offered).toContain(HIGHLIGHTED);
+    expect(offered).not.toContain(NAME);
+    expect(offered).not.toContain(FLAGGED);
+    await closeAttributePicker(harness.user);
+
+    // Listed, though, each with the reason it cannot be chosen: one a form
+    // collects, and one that is not a Boolean at all.
+    const picker = stampPicker(dialog);
+    expect(await unavailableAttributes(harness.user, picker)).toEqual(
+      expect.arrayContaining([NAME, FLAGGED]),
+    );
+    expect(await unavailableReason(harness.user, picker, FLAGGED)).toBe(
+      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+    );
+    expect(await unavailableReason(harness.user, picker, NAME)).toBe(
+      'Only Boolean attributes can be used here.',
+    );
   });
 
   /**
@@ -241,7 +279,7 @@ describe("a name generator's prompts", () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Add new attribute to assign' }),
     );
-    await chooseStamp(harness, dialog, 'highlighted');
+    await chooseStamp(harness, dialog, HIGHLIGHTED);
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -266,18 +304,18 @@ describe("a name generator's prompts", () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        person: personDefinition({
-          name: {
+        [PERSON]: personDefinition({
+          [NAME]: {
             name: 'name',
             type: 'text',
             component: 'Text',
           },
-          highlighted: {
+          [HIGHLIGHTED]: {
             name: 'highlighted',
             type: 'boolean',
             component: 'Boolean',
           },
-          contacted: {
+          [CONTACTED]: {
             name: 'contacted',
             type: 'boolean',
           },
@@ -292,7 +330,7 @@ describe("a name generator's prompts", () => {
     const window = await openPicker(harness, dialog);
     // The revision reaches the picker over the protocol channel, which is a
     // microtask rather than the click that opened the dialog.
-    await waitFor(() => expect(offeredIds(window)).toContain('contacted'));
+    await waitFor(() => expect(offeredIds(window)).toContain(CONTACTED));
   });
 
   /**
@@ -332,10 +370,10 @@ describe("a name generator's prompts", () => {
    * attribute row, so a researcher who has to leave the prompt, open the
    * codebook and come back has been sent away by this builder alone.
    *
-   * The attribute is committed to the codebook as it is created, under the
-   * codebook's own lock, so it is in the protocol before the stage that
-   * references it is saved — and stays there whatever this stage edit does
-   * next.
+   * The attribute is held with the prompt's dialog as it is created, joins
+   * the stage's draft when the prompt is saved, and reaches the protocol in
+   * the same revision as the stage that references it — so a stage that is
+   * never saved leaves no attribute behind either.
    */
   it('creates the boolean attribute a stamp needs, and selects it', async () => {
     const harness = renderStageEditor({
@@ -353,7 +391,7 @@ describe("a name generator's prompts", () => {
     await harness.user.type(searchBox(window), 'nominated_early');
     await harness.user.click(
       within(window).getByRole('option', {
-        name: 'Create new attribute called “nominated_early”.',
+        name: 'Create “nominated_early”',
       }),
     );
     // A create that landed closes the window, and the row now shows what it
@@ -363,32 +401,40 @@ describe("a name generator's prompts", () => {
       within(stampPicker(dialog)).getByText('nominated_early'),
     ).toBeInTheDocument();
 
-    // A stamp is written straight onto the node, so it has to be a boolean
-    // the interview can set — the type is the section's, not the researcher's.
-    // Read from the protocol rather than from the picker: the attribute is
-    // already committed, and nothing this stage saves later can add it. The id
-    // it was filed under is the codebook's to choose, so the stamp below is
-    // compared against whatever the codebook says it is.
-    const variables = harness.hostCodebook().node?.person?.variables ?? {};
-    const [created] =
-      Object.entries(variables).find(
-        ([, variable]) => variable.name === 'nominated_early',
-      ) ?? [];
-    if (created === undefined) {
-      throw new Error('nominated_early was not added to the codebook');
-    }
-    expect(variables[created]).toMatchObject({
-      name: 'nominated_early',
-      type: 'boolean',
-    });
-
     await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
+    // A stamp is written straight onto the node, so it has to be a boolean
+    // the interview can set — the type is the section's, not the researcher's.
+    // Read from what the editor holds once the prompt is saved: the attribute
+    // joined the stage's draft with it, and is not in the protocol until the
+    // stage is. The id it was filed under is the codebook's to choose, so the
+    // stamp below is compared against whatever the codebook says it is.
+    const variables = harness.editorCodebook().node?.[PERSON]?.variables ?? {};
+    const [created] =
+      Object.entries(variables).find(
+        ([, variable]) => variable.name === 'nominated_early',
+      ) ?? [];
+    if (created === undefined) {
+      throw new Error('nominated_early was not added to the stage draft');
+    }
+    expect(variables[created]).toMatchObject({
+      name: 'nominated_early',
+      type: 'boolean',
+    });
+    expect(
+      Object.values(harness.hostCodebook().node?.[PERSON]?.variables ?? {}).map(
+        (variable) => variable.name,
+      ),
+    ).not.toContain('nominated_early');
+
     const request = await harness.submit();
+    expect(
+      harness.hostCodebook().node?.[PERSON]?.variables?.[created],
+    ).toMatchObject({ name: 'nominated_early', type: 'boolean' });
     const rows = request?.stageDocument.prompts;
     expect(Array.isArray(rows) && rows[0]).toMatchObject({
       additionalAttributes: [{ variable: created, value: true }],
@@ -428,9 +474,12 @@ describe("a name generator's prompts", () => {
     // Said on the row that would have created it, which is switched off rather
     // than offering a write the codebook is going to refuse.
     const refused = within(window).getByRole('option', {
-      name: 'Cannot create attribute named “contactType_call”: The export already has a column called “contactType_call” for option “call” of the attribute “contactType”. Choose a different name.',
+      name: 'An attribute cannot be named “contactType_call”',
     });
     expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(refused).toHaveAccessibleDescription(
+      'The export already has a column called “contactType_call” for option “call” of the attribute “contactType”. Choose a different name.',
+    );
     await harness.user.click(refused);
 
     // The name stays in the box: the refusal is ABOUT that name, and it is the
@@ -442,32 +491,25 @@ describe("a name generator's prompts", () => {
     // accessibility tree while it is up.
     await harness.user.keyboard('{Escape}');
     await expectWindowClosed(window);
-    expect(
-      within(stampPicker(dialog)).getByRole('button', {
-        name: 'Select attribute',
-      }),
-    ).toBeInTheDocument();
+    expect(attributeTrigger(stampPicker(dialog))).toBeInTheDocument();
   });
 
   /**
-   * The other refusal — the host's, not the schema's — reaches the same place.
+   * The other refusal — the host's, not the schema's — comes with the save.
    *
-   * A name the codebook would take can still be refused because a colleague is
-   * holding the section it would be written into, and that answer arrives
-   * after the researcher has pressed the create row. It is said in the window,
-   * on the name it is about, and nowhere else: this section is behind a modal
-   * while the window is up, so a sentence left here is one nobody reads until
-   * they have given up on the name it was written about — and it would still
-   * be standing there after they recovered by choosing an attribute that
-   * already exists.
+   * A colleague holding the section the attribute would be written into cannot
+   * stop it being invented: nothing is locked while it is only held in the
+   * stage's draft, so the window closes on it as for anyone. What the stage
+   * SAVE has to lock is refused, naming the holder, and the attribute stays
+   * held for the retry.
    */
-  it('says a held section inside the window, and nowhere behind it', async () => {
+  it('keeps an attribute a colleague’s hold would refuse, and says so when the stage is saved', async () => {
     const harness = renderStageEditor({
       stageId: 'name-generator-1',
       sections: prompts,
       heldSections: [
         {
-          sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+          sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
           displayName: 'Priya Raman',
         },
       ],
@@ -481,24 +523,31 @@ describe("a name generator's prompts", () => {
     await harness.user.type(searchBox(window), 'nominatedEarly');
     await harness.user.click(
       within(window).getByRole('option', {
-        name: 'Create new attribute called “nominatedEarly”.',
+        name: 'Create “nominatedEarly”',
       }),
     );
+    await expectWindowClosed(window);
+    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
 
-    expect(await within(window).findByRole('alert')).toHaveTextContent(
+    expect(await harness.submit()).toBeNull();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Priya Raman is currently editing a section needed for this change.',
     );
-    expect(searchBox(window)).toHaveValue('nominatedEarly');
-
-    // And once the researcher gives up on the name, the sentence goes with the
-    // window rather than being left standing on the section behind it.
-    await harness.user.keyboard('{Escape}');
-    await expectWindowClosed(window);
     expect(
-      dialog.queryByText(
-        'Priya Raman is currently editing a section needed for this change.',
+      Object.values(harness.hostCodebook().node?.[PERSON]?.variables ?? {}).map(
+        (variable) => variable.name,
       ),
-    ).toBeNull();
+    ).not.toContain('nominatedEarly');
+    expect(
+      Object.values(
+        harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+      ).map((variable) => variable.name),
+    ).toContain('nominatedEarly');
   });
 });
 
@@ -510,12 +559,11 @@ describe("a name generator prompt's preview", () => {
         type,
         fields: {
           ...fields,
-          dynamicValues: { today: { path: 'now' } },
           prompts: [
             {
               id: 'dated',
               text: en(
-                'Who did you see **{today}**? {today, select, missing {Anyone} other {Everyone}}',
+                'Who did you see **{now}**? {now, select, missing {Anyone} other {Everyone}}',
               ),
             },
           ],
@@ -526,14 +574,14 @@ describe("a name generator prompt's preview", () => {
 
     await waitFor(() =>
       expect(
-        document.querySelector('strong [data-token="today"]'),
+        document.querySelector('strong [data-token="now"]'),
       ).toHaveTextContent('Today’s date'),
     );
     // Outside the editor a value's versions fold into its pill.
     expect(
-      document.querySelectorAll('[data-token="today"]').length,
+      document.querySelectorAll('[data-token="now"]').length,
     ).toBeGreaterThan(1);
     expect(screen.queryByText('Everyone')).not.toBeInTheDocument();
-    expect(screen.queryByText(/\{today/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{now/)).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { Label } from '../../Label';
+import { springs } from '../../motion';
 import OptionLabel from '../../OptionLabel';
 import {
   type PresentationalText,
@@ -23,6 +24,7 @@ import {
 import { cva, cx, type VariantProps } from '../../utils/cva';
 import { isRightToLeft } from '../../utils/horizontalOverflow';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
 const richSelectGroupOwnVariants = cva({
@@ -159,12 +161,6 @@ const spacerVariants = cva({
   },
 });
 
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.3,
-  bounce: 0.15,
-};
-
 export type RichSelectOption = {
   value: string | number;
   label: PresentationalText;
@@ -258,6 +254,10 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const { onOptionToggle } = useFormFeedback();
+
+  // The person's own choice. Choosing the one option already chosen changes
+  // nothing, so it is not reported as a choice.
   const handleSelect = useCallback(
     (optionValue: string | number) => {
       if (readOnly || !onChange) return;
@@ -269,11 +269,13 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
           ? arr.filter((v) => v !== optionValue)
           : [...arr, optionValue];
         onChange(newValues);
+        onOptionToggle(!isAlreadySelected);
       } else {
         onChange(optionValue);
+        if (optionValue !== value) onOptionToggle(true);
       }
     },
-    [multiple, onChange, readOnly, value],
+    [multiple, onChange, onOptionToggle, readOnly, value],
   );
 
   const handleKeyDown = useCallback(
@@ -453,7 +455,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
           onKeyDown={(e) => handleKeyDown(e, index)}
           disabled={isOptionDisabled}
           whileTap={isOptionDisabled || readOnly ? undefined : { scale: 0.98 }}
-          transition={selectionSpring}
+          transition={springs.press}
           data-value={String(option.value)}
           {...ariaProps}
         >
@@ -478,11 +480,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
                   r="10"
                   initial={false}
                   animate={{ scale: optionSelected ? 1 : 0 }}
-                  transition={{
-                    type: 'spring',
-                    bounce: 0.3,
-                    duration: optionSelected ? 0.3 : 0.15,
-                  }}
+                  transition={springs.press}
                 />
               </svg>
             ) : (

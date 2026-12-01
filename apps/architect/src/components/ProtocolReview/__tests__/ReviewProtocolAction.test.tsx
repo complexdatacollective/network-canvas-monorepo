@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { timelineActions } from '~/ducks/middleware/timeline';
 import {
+  setProtocolDefaultLocale,
   setProtocolTranslation,
   setActiveProtocol,
 } from '~/ducks/modules/activeProtocol';
@@ -22,6 +23,10 @@ import {
   makeFinding,
   makeProtocol,
   op,
+  WELCOME_STAGE_ID,
+  NAMES_STAGE_ID,
+  NAMES_PROMPT_ID,
+  PERSON,
 } from '~/protocolReview/__tests__/fixtures';
 import type { ReviewOutcome } from '~/protocolReview/reviewClient';
 
@@ -42,10 +47,10 @@ import {
 /** A problem whose fix is made in the codebook's Person type. */
 const PERSON_FINDING = makeFinding(
   'person',
-  [op('set', '/codebook/node/person/name', 'Friend')],
+  [op('set', `/codebook/node/${PERSON}/name`, 'Friend')],
   {
     codebookEntity: 'node',
-    codebookTypeId: 'person',
+    codebookTypeId: PERSON,
     title: 'The person type is too broad',
   },
 );
@@ -502,7 +507,7 @@ describe('the results', () => {
       within(panel).getByRole('link', { name: 'Open stage 2' }),
     );
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/protocol/stage/names',
+      `/protocol/stage/${NAMES_STAGE_ID}`,
     );
     await waitFor(() =>
       expect(
@@ -817,11 +822,8 @@ describe('one problem at a time, in the panel', () => {
     ).toBeNull();
     expect(within(dialog).getByText('Name people')).toBeVisible();
     expect(within(dialog).getByText('Name everyone you know')).toBeVisible();
-    expect(
-      within(dialog).getByText(
-        'This protocol also has this text in French. Fix for me does not change that version, so check it after the fix.',
-      ),
-    ).toBeVisible();
+    expect(within(dialog).getByText('Not changed: French')).toBeVisible();
+    expect(within(dialog).queryByText(/English text/)).toBeNull();
 
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Fix for me' }),
@@ -866,10 +868,14 @@ describe('one problem at a time, in the panel', () => {
   });
 
   it('offers no link to a stage the fix removed, only to the Stages screen', async () => {
-    const remove = makeFinding('remove', [op('remove', '/stages/welcome')], {
-      stageId: 'welcome',
-      title: 'The welcome stage repeats the consent form',
-    });
+    const remove = makeFinding(
+      'remove',
+      [op('remove', `/stages/${WELCOME_STAGE_ID}`)],
+      {
+        stageId: WELCOME_STAGE_ID,
+        title: 'The welcome stage repeats the consent form',
+      },
+    );
     await reviewed(store, { ...RESULT, findings: [remove] });
     renderToolbar(store);
     const dialog = await openProblemFromList(
@@ -904,7 +910,7 @@ describe('one problem at a time, in the panel', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
     const field = within(dialog).getByRole('textbox', {
-      name: 'Prompt collection › Prompt 1 › Prompt text After the fix',
+      name: 'Prompt collection › Prompt 1 › Prompt text After the fix · English',
     });
     expect(field).toHaveTextContent('Name everyone you know');
     await userEvent.clear(field);
@@ -932,7 +938,7 @@ describe('one problem at a time, in the panel', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
     await userEvent.type(
       within(dialog).getByRole('textbox', {
-        name: 'Prompt collection › Prompt 1 › Prompt text After the fix',
+        name: 'Prompt collection › Prompt 1 › Prompt text After the fix · English',
       }),
       ' today',
     );
@@ -1068,7 +1074,7 @@ describe('one problem at a time, in the panel', () => {
     );
     expect(findingOf(store, 'title').status).toBe('mine');
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/protocol/stage/welcome',
+      `/protocol/stage/${WELCOME_STAGE_ID}`,
     );
     await waitFor(() =>
       expect(
@@ -1077,7 +1083,7 @@ describe('one problem at a time, in the panel', () => {
     );
     home.unmount();
 
-    renderToolbar(store, { path: '/protocol/stage/welcome' });
+    renderToolbar(store, { path: `/protocol/stage/${WELCOME_STAGE_ID}` });
     await userEvent.click(reviewButton());
     const panel = await screen.findByRole('dialog', {
       name: 'Protocol review',
@@ -1106,7 +1112,7 @@ describe('one problem at a time, in the panel', () => {
   it('opens on every problem from a stage with nothing left to fix there', async () => {
     await reviewed(store);
     await store.dispatch(decideFinding('title', 'mine'));
-    renderToolbar(store, { path: '/protocol/stage/names' });
+    renderToolbar(store, { path: `/protocol/stage/${NAMES_STAGE_ID}` });
     await userEvent.click(reviewButton());
     const panel = await screen.findByRole('dialog', {
       name: 'Protocol review',
@@ -1124,7 +1130,7 @@ describe('one problem at a time, in the panel', () => {
 
   it('offers the review outside the Stages screen only once there is one', async () => {
     await openProtocol(store);
-    renderToolbar(store, { path: '/protocol/stage/welcome' });
+    renderToolbar(store, { path: `/protocol/stage/${WELCOME_STAGE_ID}` });
     expect(
       screen.queryByRole('button', { name: /Review protocol/ }),
     ).toBeNull();
@@ -1306,28 +1312,55 @@ describe('one problem at a time, in the panel', () => {
     ).toBeEnabled();
   });
 
-  it('previews a fix that replaces a whole localized text, translation by translation', async () => {
+  it('says once, above the problems, which language fixes change, and links to the Languages page', async () => {
+    await reviewed(store);
+    renderToolbar(store);
+    const panel = await openPanel();
+    const note = within(panel).getByText(/Fixes change the English text only/);
+    expect(note).toHaveTextContent(
+      'Fixes change the English text only. After a fix, check your other translations on the Languages page.',
+    );
+    expect(within(note).getByRole('link', { name: 'Languages' })).toBeVisible();
+  });
+
+  it('names the language fixes change as it was when the protocol was reviewed', async () => {
+    await reviewed(store);
+    act(() => {
+      store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    });
+    renderToolbar(store);
+    const panel = await openPanel();
+    expect(
+      within(panel).getByText(/Fixes change the English text only/),
+    ).toBeVisible();
+  });
+
+  it('previews a fix that replaces a whole localized text, changing only the default language', async () => {
     await reviewed(store, {
       ...RESULT,
       findings: [
         makeFinding(
           'whole',
           [
-            op('set', '/stages/names/prompts/p1/text', {
-              en: 'Name everyone you know',
-            }),
+            op(
+              'set',
+              `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`,
+              {
+                en: 'Name everyone you know',
+              },
+            ),
           ],
-          { stageId: 'names', title: 'The prompt is vague' },
+          { stageId: NAMES_STAGE_ID, title: 'The prompt is vague' },
         ),
         makeFinding(
           'both',
           [
-            op('set', '/stages/welcome/title', {
+            op('set', `/stages/${WELCOME_STAGE_ID}/label`, {
               en: 'Welcome to our study',
               fr: 'Bienvenue dans notre étude',
             }),
           ],
-          { stageId: 'welcome', title: 'The welcome title is unclear' },
+          { stageId: WELCOME_STAGE_ID, title: 'The welcome title is unclear' },
         ),
       ],
     });
@@ -1336,27 +1369,17 @@ describe('one problem at a time, in the panel', () => {
     let dialog = await openProblemFromList('The prompt is vague');
     expect(within(dialog).getByText('Name people')).toBeVisible();
     expect(within(dialog).getByText('Name everyone you know')).toBeVisible();
-    expect(
-      within(dialog).getByText(
-        'This protocol also has this text in French. Fix for me does not change that version, so check it after the fix.',
-      ),
-    ).toBeVisible();
+    expect(within(dialog).getByText('Not changed: French')).toBeVisible();
+    expect(within(dialog).queryByText(/English text/)).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
 
     dialog = await openProblemFromListAlreadyOpen(
       'The welcome title is unclear',
     );
-    expect(within(dialog).getByText('Hello')).toBeVisible();
+    expect(within(dialog).getByText('Welcome')).toBeVisible();
     expect(within(dialog).getByText('Welcome to our study')).toBeVisible();
-    expect(within(dialog).getByText('Bonjour')).toBeVisible();
-    expect(
-      within(dialog).getByText('Bienvenue dans notre étude'),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByText('Page content › Page heading · English'),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByText('Page content › Page heading · French'),
-    ).toBeVisible();
+    expect(within(dialog).getByText('Not changed: French')).toBeVisible();
+    expect(within(dialog).queryByText('Bienvenue dans notre étude')).toBeNull();
+    expect(within(dialog).queryByText(/· French/)).toBeNull();
   });
 });

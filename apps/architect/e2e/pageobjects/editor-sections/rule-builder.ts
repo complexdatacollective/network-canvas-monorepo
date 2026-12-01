@@ -4,7 +4,7 @@ import { chooseAttribute } from './variables.js';
 
 // The rule builder `@codaco/protocol-builder` ships (`fields/RuleSetField.tsx`,
 // `rules/RuleEditorDialog.tsx`), mounted by the Skip logic section (ego rules
-// available) and by the Stage filter section (no ego rules). Facts read off
+// available) and by the Filter network section (no ego rules). Facts read off
 // that source:
 // - Add buttons: each rule set names its one add control, because a stage
 //   editor can mount both at once (`addRuleLabel` — see ADD_RULE_BUTTONS).
@@ -27,9 +27,10 @@ import { chooseAttribute } from './variables.js';
 // - Boolean 'Attribute value' is a radiogroup. Its visible option labels come
 //   from the attribute's authored markdown, while each radio exposes the
 //   stored boolean through `data-value`.
-// - The attribute is picked from a native select inside the
-//   `options.attribute` field — the same seam, a different control from the
-//   spotlight Architect used to render.
+// - The attribute is picked through the shared attribute picker inside the
+//   `options.attribute` field (`chooseAttribute`), which lists attributes a
+//   rule cannot compare under "Not available here" and takes only one that can
+//   be chosen.
 // - The join control only renders once 2+ rules exist. Its visible radios read
 //   'All rules must match' / 'Any rule can match'; a single-rule set writes no
 //   `join` key.
@@ -95,7 +96,7 @@ async function selectAttribute(
   );
 }
 
-/** Authors one rule in the Stage filter section's builder. */
+/** Authors one rule in the Filter network section's builder. */
 export async function addFilterRule(
   host: Locator,
   spec: FilterRuleSpec,

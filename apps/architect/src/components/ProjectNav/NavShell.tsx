@@ -9,13 +9,14 @@ import { useLocation } from 'wouter';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
+import { springs, stagger } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Brand from '~/components/Brand';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
 import { cx } from '~/utils/cva';
-import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
 import { NAV_ITEM_CLASS_NAME } from './NavLink';
 // `publish-colors`: dynamic-color controls on the bar derive their hover
@@ -35,9 +36,9 @@ const containerVariants: Variants = {
   visible: {
     y: 0,
     transition: {
-      type: 'spring',
+      ...springs.pop,
       delayChildren: 0.5,
-      staggerChildren: 0.1,
+      staggerChildren: stagger.loose,
     },
   },
 };
@@ -47,9 +48,7 @@ const itemVariants: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: {
-      type: 'spring',
-    },
+    transition: springs.pop,
   },
 };
 
@@ -67,6 +66,11 @@ type NavShellProps = {
    */
   end?: React.ReactNode;
 };
+
+// The bar reaches from the top of the header to its own foot: down past the
+// space the header keeps above it, by its own height.
+const reachOfBar = (bar: HTMLElement, height: number): number =>
+  bar.offsetTop + height;
 
 const NavShell = ({ leading, items, end }: NavShellProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
@@ -95,6 +99,10 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
   // anything scrolled into view lands beneath it, and the stage editor's
   // section list sticks directly underneath it.
   const navHeight = usePublishedBlockHeight(NAV_HEIGHT_VARIABLE);
+  const barReach = usePublishedBlockHeight<HTMLDivElement>(
+    NAV_BAR_REACH_VARIABLE,
+    reachOfBar,
+  );
 
   const isAtStart = location === '/';
   const handleReturnToStart = useCallback(
@@ -108,6 +116,7 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
       className="phone-landscape:px-6 pointer-events-none sticky top-0 z-20 w-full px-4 py-5 print:static print:hidden"
     >
       <motion.div
+        ref={barReach}
         className={cx(
           NAV_SURFACE,
           'phone-landscape:pe-10 phone-landscape:ps-6 @container mx-auto flex max-w-7xl flex-wrap items-center gap-5 rounded-full py-3 ps-6 pe-6',
@@ -131,7 +140,6 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
         <IconButton
           size="sm"
           variant="text"
-          color="dynamic"
           onClick={() => setMenuOpen(true)}
           aria-label="Open menu"
           lang="en"

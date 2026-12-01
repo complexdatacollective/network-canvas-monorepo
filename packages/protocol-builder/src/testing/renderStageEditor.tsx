@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { isEqual } from 'es-toolkit/compat';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { expect } from 'vitest';
 
 import { commonCatalogLoaders } from '@codaco/app-i18n/common';
@@ -42,6 +42,7 @@ import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { protocolContextFromSections } from '../protocol-context.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import { ResourceClientProvider } from '../resources/client.tsx';
+import type { SectionKey } from '../sections/sectionKeys.ts';
 import type {
   StageEditorActions,
   StageEditorComponent,
@@ -60,6 +61,12 @@ import {
 import StageEditor from '../StageEditor.tsx';
 import type { ProtocolBuilderAdapter } from '../state/context.ts';
 import {
+  overlaySections,
+  useStagedCodebookStore,
+  type StagedCodebook,
+  type StagedCodebookStore,
+} from '../state/stagedCodebook.ts';
+import {
   createInMemoryHost,
   type InMemoryHost,
 } from './host/createInMemoryHost.ts';
@@ -75,6 +82,7 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { HARNESS_PRINCIPAL, SeedProtocolCache } from './seedProtocolCache.tsx';
+import { testId } from './testId.ts';
 
 /**
  * The layers a host actually mounts, in the order Architect merges them.
@@ -271,6 +279,15 @@ export type StageEditorHarness = RenderResult &
      */
     hostCodebook(): Readonly<Codebook>;
     /**
+     * The codebook as the EDITOR shows it: the protocol's, with the codebook
+     * changes the stage is holding laid over it (see `StagedCodebookStore`).
+     * What a control inside the editor did to the codebook is here at once,
+     * and reaches `hostCodebook` only when the stage is saved.
+     */
+    editorCodebook(): Readonly<Codebook>;
+    /** The codebook changes the stage is holding, by section id. */
+    stagedCodebook(): StagedCodebook;
+    /**
      * The top-level stage keys the mounted sections have a field for.
      *
      * Read from the fields themselves — `data-field-path` is the canonical key
@@ -323,6 +340,11 @@ export type StageEditorHarness = RenderResult &
      * a host's list would use. See {@link SECTION_STATE_WORDS}.
      */
     outline(): { title: string; state: string }[];
+    /**
+     * The stable key of each section the editor publishes, in the same order
+     * as {@link outline}.
+     */
+    sectionKeys(): SectionKey[];
     /**
      * What the editor refuses about the stage that NO section answers for, as
      * the sentences a host would read out — the other half of `outline()`.
@@ -434,7 +456,7 @@ type StageEditorSeeding<T extends StageType> =
        * A call that has NOT named an interface — sections under test, the
        * dispatcher under test, a family helper passing an id it computed —
        * leaves `T` at the whole union and may pass any string; those are the
-       * calls `assertDeclaredStageType` covers at open time.
+       * calls `loadFixtureStage` checks at open time.
        */
       stageId?: StageType extends T ? string : FixtureStageId<T>;
       stage?: never;
@@ -880,6 +902,23 @@ export function renderStageEditor<T extends StageType = StageType>(
           store.sectionIds().map((id) => [id, store.read(id).document]),
         ),
       ).codebook,
+    editorCodebook: () => {
+      const staged = sectionsProbe.readStagedCodebook();
+      if (staged === undefined) {
+        throw new Error(
+          'renderStageEditor: editorCodebook() needs the stage form, which this harness has not rendered (or was rendered without action chrome).',
+        );
+      }
+      return protocolContextFromSections(
+        overlaySections(
+          staged.read(),
+          Object.fromEntries(
+            store.sectionIds().map((id) => [id, store.read(id).document]),
+          ),
+        ),
+      ).codebook;
+    },
+    stagedCodebook: () => sectionsProbe.readStagedCodebook()?.read() ?? {},
     ownedKeys: () => readOwnedKeys(view.container),
     roundTrip: async ({ unowned = [] } = {}) => {
       // Before the save, because it is a question about what is on screen and
@@ -938,6 +977,8 @@ export function renderStageEditor<T extends StageType = StageType>(
       return written;
     },
     outline: () => readOutline(sectionsProbe.read()),
+    sectionKeys: () =>
+      sectionsProbe.read().map((section) => section.sectionKey),
     problems: () =>
       sectionsProbe.readProblems().map((problem) => readMessage(problem)),
     takeOverLock: () => {
@@ -1142,13 +1183,15 @@ function NamedEditorUnderTest<T extends StageType>({
  * refused a call that gave two, so at most one of these branches can be taken.
  * See `StageEditorSeeding`.
  */
+const STAGE_UNDER_TEST = testId('stage-under-test');
+
 function seedFrom<T extends StageType>(
   options: RenderStageEditorOptions<T>,
 ): SeededStage {
   if (options.create !== undefined) {
     const { type, position, fields } = options.create;
     return {
-      id: 'stage-under-test',
+      id: STAGE_UNDER_TEST,
       type,
       // What the editor opens a create session with: the interface's own
       // authored defaults and the wording supplied in the protocol's
@@ -1162,7 +1205,7 @@ function seedFrom<T extends StageType>(
     };
   }
   if (options.stage !== undefined) {
-    const { id = 'stage-under-test', type, fields } = options.stage;
+    const { id = STAGE_UNDER_TEST, type, fields } = options.stage;
     return { id, type, fields };
   }
   if (options.stageId === undefined) {
@@ -1392,18 +1435,43 @@ function createSectionsProbe(): Readonly<{
   wrap: (inner: StageEditorActions) => StageEditorActions;
   read: () => readonly StageSection[];
   readProblems: () => readonly string[];
+  readStagedCodebook: () => StagedCodebookStore | undefined;
 }> {
   let published: StageSectionsStore | undefined;
   let publishedProblems: StageProblemsStore | undefined;
+  let stagedCodebook: StagedCodebookStore | undefined;
+  const reportStagedCodebook = (store: StagedCodebookStore | undefined) => {
+    stagedCodebook = store;
+  };
   return {
     wrap: (inner) => (context) => {
       published = context.sections;
       publishedProblems = context.problems;
-      return inner(context);
+      return (
+        <>
+          <StagedCodebookProbe report={reportStagedCodebook} />
+          {inner(context)}
+        </>
+      );
     },
     read: () => published?.getSnapshot() ?? [],
     readProblems: () => publishedProblems?.getSnapshot() ?? [],
+    readStagedCodebook: () => stagedCodebook,
   };
+}
+
+/**
+ * Hands the stage form's codebook store out of the action slot, which the
+ * shell renders inside it, for `editorCodebook`.
+ */
+function StagedCodebookProbe({
+  report,
+}: Readonly<{ report: (store: StagedCodebookStore | undefined) => void }>) {
+  const store = useStagedCodebookStore();
+  useEffect(() => {
+    report(store);
+  }, [report, store]);
+  return null;
 }
 
 function refusalOnScreen(root: Element | Document): boolean {

@@ -5,7 +5,11 @@ import {
   withInterfaceText,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
-import { type CurrentProtocol } from '@codaco/protocol-validation';
+import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import {
+  type CurrentProtocol,
+  ProtocolObjectIdSchema,
+} from '@codaco/protocol-validation';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
   actionCreators,
@@ -33,6 +37,10 @@ const makeStore = () =>
 
 type Store = ReturnType<typeof makeStore>;
 
+const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
+  '1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b',
+);
+
 const englishProtocol = (): CurrentProtocol =>
   withInterfaceText<CurrentProtocol>({
     name: 'English study',
@@ -41,7 +49,7 @@ const englishProtocol = (): CurrentProtocol =>
     assetManifest: {},
     codebook: {
       node: {
-        person: {
+        [testTypeId('person')]: {
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -52,11 +60,10 @@ const englishProtocol = (): CurrentProtocol =>
     },
     stages: [
       {
-        id: 'welcome',
+        id: WELCOME_STAGE_ID,
         type: 'Information',
         label: { en: 'Welcome' },
-        title: { en: 'Hello' },
-        items: [],
+        content: { en: '# Hello' },
       },
     ],
   });
@@ -296,7 +303,10 @@ describe('protocol language reducers and undo', () => {
             path: ['stages', 0, 'label'],
             value: { en: 'Hello', fr: 'Bonjour' },
           },
-          { path: ['stages', 0, 'title'], value: { en: 'Hi', fr: 'Salut' } },
+          {
+            path: ['stages', 0, 'content'],
+            value: { en: '# Hi', fr: '# Salut' },
+          },
         ],
       }),
     );
@@ -304,7 +314,7 @@ describe('protocol language reducers and undo', () => {
     expect(pastLength(store)).toBe(before + 1);
     expect(presentOf(store).stages[0]).toMatchObject({
       label: { en: 'Hello', fr: 'Bonjour' },
-      title: { en: 'Hi', fr: 'Salut' },
+      content: { en: '# Hi', fr: '# Salut' },
     });
 
     store.dispatch(timelineActions.undo());

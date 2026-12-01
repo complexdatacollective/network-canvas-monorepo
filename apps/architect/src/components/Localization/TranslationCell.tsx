@@ -11,9 +11,20 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { hasVersionRowBeside } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import {
+  hasVersionRowBeside,
+  type RichTextAssetBlocks,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
-import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
+import {
+  markdownElementsFor,
+  RenderMarkdown,
+} from '@codaco/fresco-ui/RenderMarkdown';
+import {
+  AssetBlockLine,
+  createAssetBlockImages,
+} from '@codaco/protocol-builder/fields/assetBlocks/assetBlockImages';
+import { createAssetBlockView } from '@codaco/protocol-builder/fields/assetBlocks/AssetBlockView';
 import {
   DynamicMessageEditor,
   type DynamicMessageSite,
@@ -33,7 +44,7 @@ import {
 import { ProtocolLocalizationProvider } from '@codaco/protocol-builder/localization/ProtocolLocalization';
 import { textFieldPropsFor } from '@codaco/protocol-builder/localization/textShape';
 import {
-  type DynamicValues,
+  assetBlockFile,
   type DynamicValueSite,
   dynamicValueContextFor,
   nodeLabelValueContext,
@@ -43,9 +54,10 @@ import {
   type MessageArguments,
 } from '@codaco/protocol-validation';
 import { lineBreaksAsSpaces } from '@codaco/shared-consts';
+import { LineInParagraph } from '~/components/LineInParagraph';
 import { useAppSelector } from '~/ducks/hooks';
 import type { TranslationRow } from '~/selectors/issues';
-import { getProtocol } from '~/selectors/protocol';
+import { getDisplayAssetManifest, getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
 import {
@@ -142,28 +154,19 @@ const headingAsParagraph = ({ children }: { children?: ReactNode }) => (
   <p className="mb-2 font-semibold last:mb-0">{children}</p>
 );
 
-// Headings would add to the page's outline from inside a table cell, and a
-// link would add a stop to the Tab order between cells, so a cell draws
-// headings as bold lines and links as their text.
-const CELL_MARKDOWN_ELEMENTS = [
-  'p',
-  'br',
-  'em',
-  'strong',
-  'ul',
-  'ol',
-  'li',
-  'hr',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-];
+// What a cell draws text with: what the interview draws it with, but for
+// links. Headings would add to the page's outline from inside a table cell,
+// and a link would add a stop to the Tab order between cells, so a cell
+// draws headings as bold lines and links as their text.
+const cellMarkdownElements = (singleLine: boolean) =>
+  markdownElementsFor(singleLine).filter((element) => element !== 'a');
+
+const CellParagraph = ({ children }: { children?: ReactNode }) => (
+  <p className="mb-2 last:mb-0">{children}</p>
+);
 
 const cellMarkdownComponents = {
-  p: ({ children }: { children?: ReactNode }) => (
-    <p className="mb-2 last:mb-0">{children}</p>
-  ),
+  p: CellParagraph,
   h1: headingAsParagraph,
   h2: headingAsParagraph,
   h3: headingAsParagraph,
@@ -172,20 +175,57 @@ const cellMarkdownComponents = {
   h6: headingAsParagraph,
 };
 
-/** The same rules for text that shows values. */
-const CELL_BLOCK_MARKDOWN: BlockMarkdown = {
-  allowedElements: CELL_MARKDOWN_ELEMENTS,
-  components: cellMarkdownComponents,
+/** The file a block names, as the protocol being translated holds it. */
+const useProtocolAsset = (assetId: string) =>
+  assetBlockFile(useAppSelector(getDisplayAssetManifest), assetId);
+
+// A file a text holds as a block is one line in a cell that shows the text
+// (see `createAssetBlockImages`), and the same line in a cell that edits it,
+// with what changes how it shows below it while it is selected. The table
+// has no way to add one: which files a page shows is the page's to decide,
+// in its stage editor, and a translation says the same page in other words.
+const CELL_BLOCK_IMAGES = createAssetBlockImages(useProtocolAsset);
+const CELL_ASSET_BLOCKS: RichTextAssetBlocks = {
+  View: createAssetBlockView({
+    useAsset: useProtocolAsset,
+    Preview: ({ kind, name }) => <AssetBlockLine kind={kind} name={name} />,
+  }),
 };
 
-const CellMarkdown = ({ children }: { children: string }) => (
-  <RenderMarkdown
-    allowedElements={CELL_MARKDOWN_ELEMENTS}
-    components={cellMarkdownComponents}
-    unwrapDisallowed
-  >
-    {children}
-  </RenderMarkdown>
+/** The same rules for text that shows values. */
+const CELL_BLOCK_MARKDOWN: BlockMarkdown = {
+  allowedElements: cellMarkdownElements(false),
+  components: cellMarkdownComponents,
+};
+const CELL_ASSET_BLOCK_MARKDOWN: BlockMarkdown = {
+  ...CELL_BLOCK_MARKDOWN,
+  blockImages: CELL_BLOCK_IMAGES,
+};
+
+const CellMarkdown = ({
+  children,
+  assetBlocks,
+  singleLine,
+}: {
+  children: string;
+  /** Whether the text holds files as blocks, which a cell then names. */
+  assetBlocks: boolean;
+  /**
+   * Whether the text is one line, which is drawn with only what the editor
+   * offers for one line (bold and italics), as the interview draws it.
+   */
+  singleLine: boolean;
+}) => (
+  <LineInParagraph singleLine={singleLine} paragraph={CellParagraph}>
+    <RenderMarkdown
+      allowedElements={cellMarkdownElements(singleLine)}
+      components={cellMarkdownComponents}
+      blockImages={assetBlocks ? CELL_BLOCK_IMAGES : undefined}
+      unwrapDisallowed
+    >
+      {children}
+    </RenderMarkdown>
+  </LineInParagraph>
 );
 
 /**
@@ -230,16 +270,25 @@ const Fallback = ({
   locale,
   localization,
   messageArguments,
-  dynamicSite,
+  dynamic,
+  assetBlocks = false,
+  singleLine = false,
 }: {
   id: string;
   value: LocalizedString | undefined;
   format: LocalizedStringFormat;
+  /** Whether the text holds files as blocks (see `CellMarkdown`). */
+  assetBlocks?: boolean;
+  /** Whether the text is one line (see `CellMarkdown`). */
+  singleLine?: boolean;
   locale: LocaleTag;
   localization: ProtocolLocalization;
   messageArguments?: MessageArguments;
-  /** Where text with values sits, for text that shows them. */
-  dynamicSite?: DynamicMessageSite;
+  /**
+   * For text that shows values: where it sits, and whether its field holds
+   * several lines (see `DynamicMessageSummary`).
+   */
+  dynamic?: Readonly<{ site: DynamicMessageSite; singleLine: boolean }>;
 }) => {
   const intl = useAppIntl();
   const languageName = useLanguageName();
@@ -275,14 +324,22 @@ const Fallback = ({
       )}
     >
       <div lang={shown.lang} className="w-full text-current/60">
-        {dynamicSite !== undefined ? (
-          <DynamicMessageSummary
-            message={shown.text}
-            markdown={format === 'markdown'}
-            locale={shown.lang}
-            site={dynamicSite}
-            blockMarkdown={CELL_BLOCK_MARKDOWN}
-          />
+        {dynamic !== undefined ? (
+          <LineInParagraph
+            singleLine={dynamic.singleLine}
+            paragraph={CellParagraph}
+          >
+            <DynamicMessageSummary
+              message={shown.text}
+              markdown={format === 'markdown'}
+              multiline={!dynamic.singleLine}
+              locale={shown.lang}
+              site={dynamic.site}
+              blockMarkdown={
+                assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
+              }
+            />
+          </LineInParagraph>
         ) : messageArguments !== undefined ? (
           <LocalizedMessageVersionsSummary
             message={shown.text}
@@ -290,7 +347,9 @@ const Fallback = ({
             locale={shown.lang}
           />
         ) : format === 'markdown' ? (
-          <CellMarkdown>{shown.text}</CellMarkdown>
+          <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
+            {shown.text}
+          </CellMarkdown>
         ) : (
           shown.text
         )}
@@ -429,6 +488,7 @@ const PlainTextCell = ({
             id={fallbackId}
             value={rowValueWithCell(row, locale, text)}
             format={row.format}
+            singleLine={singleLine}
             locale={locale}
             localization={localization}
           />
@@ -496,8 +556,7 @@ const CELL_EDITOR_CLASSES = cx(
   '[&>:first-child]:min-h-0 [&>:first-child]:px-3 [&>:first-child]:py-2',
   '[&_.tiptap.ProseMirror]:min-h-0 [&>:first-child>.tiptap]:py-0',
   '[&_.tiptap_:is(h1,h2,h3,h4)]:mt-0 [&_.tiptap_:is(h1,h2,h3,h4)]:mb-2 [&_.tiptap_:is(h1,h2,h3,h4)]:font-[inherit] [&_.tiptap_:is(h1,h2,h3,h4)]:text-base [&_.tiptap_:is(h1,h2,h3,h4)]:font-semibold',
-  '[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--translation-table-sticky-top) [&_[role=toolbar]]:z-1 [&_[role=toolbar]]:mx-0.5 [&_[role=toolbar]]:mt-0.5 [&_[role=toolbar]]:w-auto [&_[role=toolbar]]:min-w-0 [&_[role=toolbar]]:flex-wrap [&_[role=toolbar]]:gap-0.5 [&_[role=toolbar]]:px-1 [&_[role=toolbar]]:py-1',
-  '[&_[role=toolbar]_[role=separator]]:mx-1',
+  '[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--translation-table-sticky-top) [&_[role=toolbar]]:z-1 [&_[role=toolbar]]:mx-0.5 [&_[role=toolbar]]:mt-0.5 [&_[role=toolbar]]:w-auto [&_[role=toolbar]]:min-w-0 [&_[role=toolbar]]:px-1 [&_[role=toolbar]]:py-1',
 );
 
 const EDITABLE_SELECTOR = '[contenteditable="true"]';
@@ -680,7 +739,7 @@ const RichTextCell = ({
   // The editor the text's field declares, as the stage editor offers it: a
   // one-line text gets bold and italics, a text of several lines the whole
   // toolbar, whatever its translations hold now.
-  const { singleLine } = textFieldPropsFor(row);
+  const { singleLine, assetBlocks } = textFieldPropsFor(row);
   const draft = useTranslationDraft({ row, locale });
   const { text, error } = draft;
   const { editing, revision, cellProps } = useEditedCell({
@@ -718,6 +777,8 @@ const RichTextCell = ({
                 id={contentId}
                 value={value}
                 format={row.format}
+                assetBlocks={assetBlocks}
+                singleLine={singleLine}
                 locale={locale}
                 localization={localization}
               />
@@ -733,6 +794,7 @@ const RichTextCell = ({
             value={text}
             onChange={(markdown) => draft.change(markdown ?? '')}
             singleLine={singleLine}
+            assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
             // In this column's language, as the plain-text cell's box is.
             dir={localeDirection(locale)}
             className={CELL_EDITOR_CLASSES}
@@ -747,6 +809,8 @@ const RichTextCell = ({
                 id={contentId}
                 value={value}
                 format={row.format}
+                assetBlocks={assetBlocks}
+                singleLine={singleLine}
                 locale={locale}
                 localization={localization}
               />
@@ -755,7 +819,9 @@ const RichTextCell = ({
                 id={contentId}
                 className={cx(CELL_TEXT_CLASSES, 'col-start-1 row-start-1')}
               >
-                <CellMarkdown>{text}</CellMarkdown>
+                <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
+                  {text}
+                </CellMarkdown>
               </div>
             )}
           </div>
@@ -897,8 +963,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * What text at `path` can show: the roles on screen where it sits and their
- * attributes, and its stage's bindings. The table never adds a binding; a
- * translation shows the values the stage already names.
+ * attributes, and the conditions its stage declares. The table never adds
+ * or changes a condition; a translation tests the ones the stage has.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],
@@ -912,7 +978,7 @@ const useDynamicSite = (
       : undefined;
   const codebook = protocol?.codebook;
   // A node type's own label sits in the codebook, and shows what is known
-  // of the node it is on rather than what a stage binds.
+  // of the node it is on rather than what a stage shows.
   const labelledNodeType =
     site === 'nodeLabel' && root === 'codebook' && path[1] === 'node'
       ? path[2]
@@ -929,7 +995,6 @@ const useDynamicSite = (
           nodeType: labelledNodeType,
           conditions: nodeLabel?.conditions,
         }),
-        bindings: nodeLabel?.dynamicValues ?? {},
         // Read, to say what each "If" in the label tests.
         conditions: {
           values: nodeLabel?.conditions ?? {},
@@ -939,16 +1004,10 @@ const useDynamicSite = (
         },
       };
     }
-    const bindings = (
-      isRecord(stage) && isRecord(stage.dynamicValues)
-        ? stage.dynamicValues
-        : {}
-    ) as DynamicValues;
     const subject: unknown =
       isRecord(stage) && 'subject' in stage ? stage.subject : undefined;
     return {
       context: dynamicValueContextFor({ codebook, stage, sitePath, site }),
-      bindings,
       conditions: {
         values:
           isRecord(stage) && isRecord(stage.conditions) ? stage.conditions : {},
@@ -970,7 +1029,7 @@ const useDynamicSite = (
 /**
  * Text that can show values the interview fills in: shown with its values
  * as pills until the cell has focus, then edited in the cell with the stage
- * editor's own editor, offering the values the stage already binds.
+ * editor's own editor, offering the values text there can show.
  */
 const DynamicCell = ({
   row,
@@ -990,7 +1049,7 @@ const DynamicCell = ({
   const draft = useTranslationDraft({ row, locale });
   const { text: message, error } = draft;
   // As the text's field declares it (see `RichTextCell`).
-  const { markdown, singleLine } = textFieldPropsFor(row);
+  const { markdown, singleLine, assetBlocks } = textFieldPropsFor(row);
   const { editing, revision, cellProps } = useEditedCell({
     draft,
     singleLine,
@@ -1030,9 +1089,10 @@ const DynamicCell = ({
                   id={contentId}
                   value={value}
                   format={row.format}
+                  assetBlocks={assetBlocks}
                   locale={locale}
                   localization={localization}
-                  dynamicSite={site}
+                  dynamic={{ site, singleLine }}
                 />
               </div>
             )}
@@ -1047,6 +1107,7 @@ const DynamicCell = ({
               readOnly={false}
               markdown={markdown}
               singleLine={singleLine}
+              assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
               message={message}
               onMessageChange={(next) => draft.change(next ?? '')}
               locale={locale}
@@ -1063,9 +1124,10 @@ const DynamicCell = ({
                   id={contentId}
                   value={value}
                   format={row.format}
+                  assetBlocks={assetBlocks}
                   locale={locale}
                   localization={localization}
-                  dynamicSite={site}
+                  dynamic={{ site, singleLine }}
                 />
               ) : (
                 <div
@@ -1075,13 +1137,23 @@ const DynamicCell = ({
                     'col-start-1 row-start-1',
                   )}
                 >
-                  <DynamicMessageSummary
-                    message={message}
-                    markdown={markdown}
-                    locale={locale}
-                    site={site}
-                    blockMarkdown={CELL_BLOCK_MARKDOWN}
-                  />
+                  <LineInParagraph
+                    singleLine={singleLine}
+                    paragraph={CellParagraph}
+                  >
+                    <DynamicMessageSummary
+                      message={message}
+                      markdown={markdown}
+                      multiline={!singleLine}
+                      locale={locale}
+                      site={site}
+                      blockMarkdown={
+                        assetBlocks
+                          ? CELL_ASSET_BLOCK_MARKDOWN
+                          : CELL_BLOCK_MARKDOWN
+                      }
+                    />
+                  </LineInParagraph>
                 </div>
               )}
             </div>

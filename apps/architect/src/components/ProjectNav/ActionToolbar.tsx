@@ -1,9 +1,4 @@
-import {
-  AnimatePresence,
-  motion,
-  type Transition,
-  type Variants,
-} from 'motion/react';
+import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   createContext,
   type ReactNode,
@@ -15,9 +10,13 @@ import {
   useState,
 } from 'react';
 
+import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
+import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
+import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
+import { FLOATING_FEEDBACK_CLEARANCE } from '~/utils/floatingFeedbackWidth';
 
 export type ActionToolbarProps = {
   'children': ReactNode;
@@ -124,12 +123,12 @@ export const toolbarEnterExitMotion = {
   },
 } satisfies Variants;
 
-export const toolbarEnterExitSpring = {
-  type: 'spring',
-  stiffness: 360,
-  damping: 24,
-  mass: 0.8,
-} satisfies Transition;
+// The toolbar reaches from the bottom of the window to its own top: up past
+// the space it is held off the bottom, by its own height.
+const reachOfToolbar = (toolbar: HTMLElement, height: number): number => {
+  const held = Number.parseFloat(getComputedStyle(toolbar).bottom);
+  return height + (Number.isFinite(held) ? held : 0);
+};
 
 /**
  * The toolbar surface itself. Deliberately module-private: it is `fixed`, and
@@ -149,12 +148,15 @@ const ActionToolbar = ({
   const leadingAriaLabel = providedLeadingAriaLabel ?? 'History actions';
   const hasLeadingActions = leadingActions !== undefined;
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
-  const toolbarTransition = shouldReduceMotion
-    ? { duration: 0 }
-    : toolbarEnterExitSpring;
+  const reach = usePublishedBlockHeight<HTMLDivElement>(
+    ACTION_TOOLBAR_REACH_VARIABLE,
+    reachOfToolbar,
+  );
+  const toolbarTransition = reduced(springs.pop, shouldReduceMotion);
 
   return (
     <motion.div
+      ref={reach}
       initial="hidden"
       animate="visible"
       exit="hidden"
@@ -162,7 +164,10 @@ const ActionToolbar = ({
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <div className="mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2">
+      <div
+        className="mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
+        style={{ paddingInlineStart: FLOATING_FEEDBACK_CLEARANCE }}
+      >
         <AnimatePresence>
           {hasLeadingActions ? (
             <motion.div

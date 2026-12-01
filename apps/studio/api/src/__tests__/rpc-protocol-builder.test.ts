@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import {
   Cause,
@@ -9,6 +11,13 @@ import {
   Redacted,
 } from 'effect';
 import { beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  CurrentProtocolSchema,
+  createVariableId,
+  isEntityTypeId,
+} from '@codaco/protocol-validation';
+import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createStudio, type Studio } from '../app.ts';
 import { resolve as resolveEnv } from '../env/resolve.ts';
@@ -52,8 +61,22 @@ import {
 
 const limiterUrl = await reachableRedis(REDIS_DATABASES.protocolBuilder);
 
-// The sample protocol's finish stages, in order.
-const ENDINGS = ['finish', 'finish-declined'];
+// The sample protocol's finish stages, in order: its main ending, then the one
+// participants who decline consent are sent to.
+const ENDINGS = CurrentProtocolSchema.parse(
+  JSON.parse(
+    readFileSync(
+      fileURLToPath(import.meta.resolve('@codaco/protocols/sample')),
+      'utf8',
+    ),
+  ),
+)
+  .stages.filter((stage) => stage.type === 'FinishSession')
+  .map((stage) => stage.id);
+const [FINISH, DECLINED] = ENDINGS;
+if (FINISH === undefined || DECLINED === undefined) {
+  throw new Error('the sample protocol does not end with two finish stages');
+}
 
 describe.skipIf(!testDb)('the protocol-builder host surface', () => {
   const suite = setupProtocolBuilderSuite();
@@ -250,8 +273,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         document: Redacted.make({
           type: 'Information',
           label: inEnglish('Created by the host'),
-          title: inEnglish('Created by the host'),
-          items: [],
+          content: inEnglish('# Created by the host'),
         }),
         position: 1,
       }),
@@ -289,7 +311,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       throw new Error('stageOrder is not a list');
     // The sample protocol ends with two finish stages: its main ending, and
     // the one participants who decline consent are sent to.
-    const firstFinish = orderBefore.indexOf('finish');
+    const firstFinish = orderBefore.indexOf(FINISH);
     expect(orderBefore.slice(firstFinish)).toEqual(ENDINGS);
 
     const unplaced = await createStage(ADA, 'Created with no position');
@@ -302,8 +324,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         document: Redacted.make({
           type: 'Information',
           label: inEnglish('Created past the end'),
-          title: inEnglish('Created past the end'),
-          items: [],
+          content: inEnglish('# Created past the end'),
         }),
         position: orderBefore.length + 5,
       }),
@@ -357,7 +378,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       ADA,
       host.rpc('Delete', {
         protocolId: target,
-        sectionId: stageSection('finish-declined'),
+        sectionId: stageSection(DECLINED),
       }),
     );
     const before = await call(
@@ -367,15 +388,15 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     const orderBefore = Redacted.value(before.document).stages;
     if (!Array.isArray(orderBefore))
       throw new Error('stageOrder is not a list');
-    expect(orderBefore.at(-1)).toBe('finish');
-    expect(orderBefore).not.toContain('finish-declined');
+    expect(orderBefore.at(-1)).toBe(FINISH);
+    expect(orderBefore).not.toContain(DECLINED);
 
     const error = await expectRpcFailure(
       callExit(
         ADA,
         host.rpc('Delete', {
           protocolId: target,
-          sectionId: stageSection('finish'),
+          sectionId: stageSection(FINISH),
         }),
       ),
       'ReferencesRemain',
@@ -416,7 +437,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     const orderBefore = Redacted.value(before.document).stages;
     if (!Array.isArray(orderBefore))
       throw new Error('stageOrder is not a list');
-    const firstFinish = orderBefore.indexOf('finish');
+    const firstFinish = orderBefore.indexOf(FINISH);
     expect(orderBefore.slice(firstFinish)).toEqual(ENDINGS);
 
     const appended = await call(
@@ -473,13 +494,12 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
   it.each([
     {
       direction: 'the finish stage into another kind of stage',
-      stageId: () => 'finish',
+      stageId: () => FINISH,
       rewrite: (document: Readonly<Record<string, unknown>>) => ({
         id: document.id,
         type: 'Information',
         label: inEnglish('No longer the end'),
-        title: inEnglish('No longer the end'),
-        items: [],
+        content: inEnglish('# No longer the end'),
       }),
     },
     {
@@ -755,7 +775,11 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
             action: 'SKIP',
             filter: {
               rules: [
-                { type: 'node', id: 'rule-1', options: { operator: 'EXISTS' } },
+                {
+                  type: 'node',
+                  id: '32676988-70f3-5a08-b8f7-14db24ca9a7b',
+                  options: { operator: 'EXISTS' },
+                },
               ],
             },
             destination: {
@@ -885,8 +909,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
             document: Redacted.make({
               type: 'Information',
               label: inEnglish('Never registered'),
-              title: inEnglish('Never registered'),
-              items: [],
+              content: inEnglish('# Never registered'),
             }),
           }),
         ),
@@ -929,8 +952,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     const document = Redacted.make({
       type: 'Information',
       label: inEnglish('Made once'),
-      title: inEnglish('Made once'),
-      items: [],
+      content: inEnglish('# Made once'),
     });
     const promote = {
       editId: EDIT,
@@ -1004,8 +1026,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       document: Redacted.make({
         type: 'Information',
         label: inEnglish('Made without a promotion'),
-        title: inEnglish('Made without a promotion'),
-        items: [],
+        content: inEnglish('# Made without a promotion'),
       }),
     };
     const created = await call(ADA, host.rpc('Create', creating));
@@ -1075,8 +1096,32 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     );
   });
 
+  it('gives a node type it creates a UUID id', async () => {
+    const created = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'codebookNode',
+        document: Redacted.make({
+          name: 'Minted',
+          color: 'node-color-seq-3',
+          icon: 'add-a-person',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
+      }),
+    );
+    const parsed = parseSectionId(created.sectionId);
+    expect(parsed.kind).toBe('codebookNode');
+    expect(
+      parsed.kind === 'codebookNode' && isEntityTypeId(parsed.typeId),
+    ).toBe(true);
+  });
+
   it('creates the ego codebook a protocol does not have yet, once', async () => {
     const EGO = sid('codebook:ego');
+    const egoAge = createVariableId();
     await expectRpcFailure(
       callExit(
         ADA,
@@ -1096,7 +1141,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         kind: 'codebookEgo',
         document: Redacted.make({
           variables: {
-            ego_age: {
+            [egoAge]: {
               name: 'ego_age',
               type: 'number',
               component: 'Number',
@@ -1111,7 +1156,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       host.rpc('GetSection', { protocolId: egolessProtocolId, sectionId: EGO }),
     );
     expect(Redacted.value(ego.document).variables).toMatchObject({
-      ego_age: { name: 'ego_age' },
+      [egoAge]: { name: 'ego_age' },
     });
 
     const error = await expectRpcFailure(
@@ -1448,8 +1493,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       document: Redacted.make({
         type: 'Information',
         label: inEnglish(label),
-        title: inEnglish(label),
-        items: [],
+        content: inEnglish(`# ${label}`),
       }),
     });
     try {
@@ -1564,8 +1608,7 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
           document: Redacted.make({
             type: 'Information',
             label: inEnglish('Created with its words'),
-            title: inEnglish('Created with its words'),
-            items: [],
+            content: inEnglish('# Created with its words'),
           }),
           interfaceText: [
             { group: 'geospatial', key: 'mapUnavailable', value: reworded },
@@ -1684,6 +1727,370 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       expect(Redacted.value(stage.document).label).not.toEqual(
         inEnglish('Refused with its words'),
       );
+    });
+  });
+  describe('codebook sections saved with a stage', () => {
+    const INVENTED = sid(`codebook:node:${randomUUID()}`);
+    const invented = {
+      name: 'Invented',
+      color: 'node-color-seq-2',
+      icon: 'add-a-person',
+      shape: { default: 'circle' },
+      variables: {},
+    };
+
+    const read = (sectionId: ReturnType<typeof sid>) =>
+      call(ADA, host.rpc('GetSection', { protocolId, sectionId }));
+
+    it('writes a changed codebook section in the stage’s revision', async () => {
+      const sectionId = stageSection(reference.stageId);
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+      const codebookSection = sid(`codebook:node:${reference.typeId}`);
+      // The requester's own lock on the codebook section is no obstacle.
+      const typeLock = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId: codebookSection }),
+      );
+      if (typeLock.lock !== 'held') throw new Error('the type was taken');
+      const recoloured = {
+        ...Redacted.value(typeLock.document),
+        color: 'node-color-seq-6',
+      };
+
+      try {
+        const written = await call(
+          ADA,
+          host.rpc('Submit', {
+            protocolId,
+            requestId: randomUUID(),
+            sectionId,
+            document: Redacted.make({
+              ...Redacted.value(held.document),
+              label: inEnglish('Saved with its codebook'),
+            }),
+            revision: held.revision,
+            codebook: [
+              {
+                sectionId: codebookSection,
+                document: Redacted.make(recoloured),
+              },
+            ],
+          }),
+        );
+
+        const after = await read(codebookSection);
+        expect(Redacted.value(after.document).color).toBe('node-color-seq-6');
+        expect(after.revision.sequence).toBe(written.revision.sequence);
+      } finally {
+        await call(
+          ADA,
+          host.rpc('ReleaseLock', { protocolId, sectionId: codebookSection }),
+        );
+        await call(ADA, host.rpc('ReleaseLock', { protocolId, sectionId }));
+      }
+    });
+
+    it('creates a node type the protocol does not hold, with a created stage', async () => {
+      const created = await call(
+        ADA,
+        host.rpc('Create', {
+          protocolId,
+          requestId: randomUUID(),
+          kind: 'stage',
+          document: Redacted.make({
+            type: 'Information',
+            label: inEnglish('Created with a type'),
+            content: inEnglish('# Created with a type'),
+          }),
+          codebook: [
+            { sectionId: INVENTED, document: Redacted.make(invented) },
+          ],
+        }),
+      );
+
+      const type = await read(INVENTED);
+      expect(Redacted.value(type.document).name).toBe('Invented');
+      expect(type.revision.sequence).toBe(created.revision.sequence);
+    });
+
+    it('refuses while another editor holds a codebook section', async () => {
+      const stage = await createStage(ADA, 'Saved behind a held type');
+      const codebookSection = sid(`codebook:node:${reference.typeId}`);
+      const theirs = await call(
+        GRACE,
+        host.rpc('AcquireLock', { protocolId, sectionId: codebookSection }),
+      );
+      expect(theirs.lock).toBe('held');
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+      );
+      const before = await read(codebookSection);
+
+      try {
+        const error = await expectRpcFailure(
+          callExit(
+            ADA,
+            host.rpc('Submit', {
+              protocolId,
+              requestId: randomUUID(),
+              sectionId: stage.sectionId,
+              document: held.document,
+              revision: held.revision,
+              codebook: [
+                {
+                  sectionId: codebookSection,
+                  document: Redacted.make({
+                    ...Redacted.value(before.document),
+                    color: 'node-color-seq-7',
+                  }),
+                },
+              ],
+            }),
+          ),
+          'SectionsLocked',
+        );
+        expect(error.blocked.map((entry) => entry.sectionId)).toEqual([
+          codebookSection,
+        ]);
+        expect(error.blocked[0]?.holder?.userId).toBe(GRACE.principal.userId);
+        expect((await read(codebookSection)).revision).toEqual(before.revision);
+      } finally {
+        await call(
+          GRACE,
+          host.rpc('ReleaseLock', { protocolId, sectionId: codebookSection }),
+        );
+        await call(
+          ADA,
+          host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+        );
+      }
+    });
+
+    it('writes nothing when a codebook section is malformed', async () => {
+      const malformed = sid(`codebook:node:${randomUUID()}`);
+      const sectionId = stageSection(reference.stageId);
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+
+      const refused = await expectRpcFailure(
+        callExit(
+          ADA,
+          host.rpc('Submit', {
+            protocolId,
+            requestId: randomUUID(),
+            sectionId,
+            document: Redacted.make({
+              ...Redacted.value(held.document),
+              label: inEnglish('Refused with its codebook'),
+            }),
+            revision: held.revision,
+            codebook: [
+              { sectionId: malformed, document: Redacted.make({ name: 7 }) },
+            ],
+          }),
+        ),
+        'InvalidShape',
+      );
+      await call(ADA, host.rpc('ReleaseLock', { protocolId, sectionId }));
+
+      expect(refused.sectionId).toBe(malformed);
+      const listed = await call(ADA, host.rpc('ListSections', { protocolId }));
+      expect(listed.sectionIds).not.toContain(malformed);
+      const stage = await read(sectionId);
+      expect(Redacted.value(stage.document).label).not.toEqual(
+        inEnglish('Refused with its codebook'),
+      );
+    });
+
+    it('refuses a codebook on a section that is not a stage', async () => {
+      const sectionId = sid(`codebook:node:${reference.typeId}`);
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+
+      try {
+        await expectRpcFailure(
+          callExit(
+            ADA,
+            host.rpc('Submit', {
+              protocolId,
+              requestId: randomUUID(),
+              sectionId,
+              document: held.document,
+              revision: held.revision,
+              codebook: [
+                { sectionId: INVENTED, document: Redacted.make(invented) },
+              ],
+            }),
+          ),
+          'InvalidShape',
+        );
+      } finally {
+        await call(ADA, host.rpc('ReleaseLock', { protocolId, sectionId }));
+      }
+    });
+
+    it('refuses an existing codebook section the writer does not hold, writing nothing', async () => {
+      const stage = await createStage(ADA, 'Saved without the type lock');
+      const codebookSection = sid(`codebook:node:${reference.typeId}`);
+      const before = await read(codebookSection);
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+
+      try {
+        const refused = await expectRpcFailure(
+          callExit(
+            ADA,
+            host.rpc('Submit', {
+              protocolId,
+              requestId: randomUUID(),
+              sectionId: stage.sectionId,
+              document: Redacted.make({
+                ...Redacted.value(held.document),
+                label: inEnglish('Refused without the type lock'),
+              }),
+              revision: held.revision,
+              codebook: [
+                {
+                  sectionId: codebookSection,
+                  document: Redacted.make({
+                    ...Redacted.value(before.document),
+                    color: 'node-color-seq-7',
+                  }),
+                },
+              ],
+            }),
+          ),
+          'InvalidShape',
+        );
+
+        expect(refused.sectionId).toBe(codebookSection);
+        expect(refused.issues[0]?.path).toEqual(['codebook']);
+        expect((await read(codebookSection)).revision).toEqual(before.revision);
+        expect(
+          Redacted.value((await read(stage.sectionId)).document).label,
+        ).not.toEqual(inEnglish('Refused without the type lock'));
+      } finally {
+        await call(
+          ADA,
+          host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+        );
+      }
+    });
+
+    it('refuses a section someone else created after the writer found it missing', async () => {
+      const contested = sid(`codebook:node:${randomUUID()}`);
+      const stage = await createStage(ADA, 'Saved over a contested type');
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+      await call(
+        GRACE,
+        host.rpc('Create', {
+          protocolId,
+          requestId: randomUUID(),
+          kind: 'stage',
+          document: Redacted.make({
+            type: 'Information',
+            label: inEnglish('Created beside the contested type'),
+            content: inEnglish('# Created beside the contested type'),
+          }),
+          codebook: [
+            {
+              sectionId: contested,
+              document: Redacted.make({ ...invented, name: 'Grace’s type' }),
+            },
+          ],
+        }),
+      );
+
+      try {
+        const refused = await expectRpcFailure(
+          callExit(
+            ADA,
+            host.rpc('Submit', {
+              protocolId,
+              requestId: randomUUID(),
+              sectionId: stage.sectionId,
+              document: Redacted.make({
+                ...Redacted.value(held.document),
+                label: inEnglish('Refused over a contested type'),
+              }),
+              revision: held.revision,
+              codebook: [
+                { sectionId: contested, document: Redacted.make(invented) },
+              ],
+            }),
+          ),
+          'InvalidShape',
+        );
+
+        expect(refused.sectionId).toBe(contested);
+        expect(Redacted.value((await read(contested)).document).name).toBe(
+          'Grace’s type',
+        );
+      } finally {
+        await call(
+          ADA,
+          host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+        );
+      }
+    });
+
+    it('refuses a create carrying an existing codebook section the writer does not hold', async () => {
+      const codebookSection = sid(`codebook:node:${reference.typeId}`);
+      const before = await read(codebookSection);
+      const stagesBefore = (
+        await call(ADA, host.rpc('ListSections', { protocolId }))
+      ).sectionIds.length;
+
+      const refused = await expectRpcFailure(
+        callExit(
+          ADA,
+          host.rpc('Create', {
+            protocolId,
+            requestId: randomUUID(),
+            kind: 'stage',
+            document: Redacted.make({
+              type: 'Information',
+              label: inEnglish('Refused create'),
+              content: inEnglish('# Refused create'),
+            }),
+            codebook: [
+              {
+                sectionId: codebookSection,
+                document: Redacted.make({
+                  ...Redacted.value(before.document),
+                  color: 'node-color-seq-7',
+                }),
+              },
+            ],
+          }),
+        ),
+        'InvalidShape',
+      );
+
+      expect(refused.sectionId).toBe(codebookSection);
+      expect((await read(codebookSection)).revision).toEqual(before.revision);
+      expect(
+        (await call(ADA, host.rpc('ListSections', { protocolId }))).sectionIds
+          .length,
+      ).toBe(stagesBefore);
     });
   });
 });

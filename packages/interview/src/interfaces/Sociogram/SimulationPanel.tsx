@@ -34,7 +34,6 @@ export default function SimulationPanel({
       <TooltipTrigger
         render={
           <IconButton
-            color="dynamic"
             aria-label={label}
             icon={simulationEnabled ? <PauseIcon /> : <PlayIcon />}
             onClick={onToggle}

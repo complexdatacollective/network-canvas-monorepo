@@ -4,9 +4,11 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
-import { beforeCall } from '../../../testing/host/beforeCall.ts';
 import type { InMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
+import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
 
 const nodeSection = (typeId: string) =>
   sectionId({ kind: 'codebookNode', typeId });
@@ -22,7 +24,8 @@ export const personVariable = (
   harness: StageEditorHarness,
   variableId: string,
 ): Readonly<Record<string, unknown>> => {
-  const variable = harness.hostCodebook().node?.person?.variables?.[variableId];
+  const variable =
+    harness.hostCodebook().node?.[PERSON]?.variables?.[variableId];
   if (variable === undefined) {
     throw new Error(`the person type has no "${variableId}" attribute`);
   }
@@ -43,7 +46,7 @@ const typeDocument = (
 
 /** The person type as the authoritative protocol currently holds it. */
 export const personDocument = (harness: StageEditorHarness) =>
-  typeDocument(harness, 'person');
+  typeDocument(harness, PERSON);
 
 /**
  * One attribute of one type, left there by a COLLABORATOR.
@@ -83,34 +86,6 @@ export const collaboratorSets = (
 };
 
 /**
- * A host that holds every write open until the test releases it.
- *
- * "A write of this section's own is in flight" is a state with rules of its
- * own — every box disabled, and a collaborator's move on another type deferred
- * rather than dropped — and a test can only stand in it if it decides when the
- * host answers. `inner` is the adapter the rest of the fixture would have
- * used, so a protocol seeded as already protecting something can be gated too.
- */
-export const heldWrites = (
-  inner: (host: InMemoryHost) => ProtocolBuilderAdapter = (host) =>
-    host.adapter,
-): Readonly<{
-  release: () => void;
-  adapter: (host: InMemoryHost) => ProtocolBuilderAdapter;
-}> => {
-  const gate = Promise.withResolvers<void>();
-  return {
-    release: () => {
-      gate.resolve();
-    },
-    adapter: (host: InMemoryHost) =>
-      beforeCall(inner(host), (tag) =>
-        tag === 'Submit' ? gate.promise : undefined,
-      ),
-  };
-};
-
-/**
  * Opens one type's panel the way a researcher does.
  *
  * A type nothing protects yet starts switched off, so a test about its
@@ -140,7 +115,7 @@ export const switchOnType = async (
  * both — which is what the tests that deliver one afterwards are about.
  */
 export const alreadyProtecting =
-  (variableId: string, typeId = 'person') =>
+  (variableId: string, typeId = PERSON) =>
   (host: InMemoryHost): ProtocolBuilderAdapter => {
     const section = nodeSection(typeId);
     const definition = host.store.read(section).document;
@@ -163,14 +138,14 @@ export const alreadyProtecting =
 export const personRule = (id: string, attribute: string): SectionDoc => ({
   id,
   type: 'node',
-  options: { type: 'person', attribute, operator: 'EXACTLY', value: 'Ada' },
+  options: { type: PERSON, attribute, operator: 'EXACTLY', value: 'Ada' },
 });
 
 /** A node rule asking only whether one `person` attribute was answered. */
 export const answeredRule = (id: string, attribute: string): SectionDoc => ({
   id,
   type: 'node',
-  options: { type: 'person', attribute, operator: 'EXISTS' },
+  options: { type: PERSON, attribute, operator: 'EXISTS' },
 });
 
 /**

@@ -74,7 +74,6 @@ export function EditingLanguageSwitcher({
               // stays legible on dark and coloured surfaces. Hover tints that
               // same colour rather than inverting to `--published-bg`, which
               // a surface may not set.
-              color="dynamic"
               className="ui-enabled:not-aria-expanded:hover:bg-current/10 ui-enabled:not-aria-expanded:hover:text-current"
               icon={<Languages aria-hidden="true" />}
             />

@@ -2,8 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import StageEditor from '../../StageEditor.tsx';
+import {
+  fixtureStageId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
 import { informationStageEditor } from './InformationStageEditor.ts';
 
@@ -11,7 +16,7 @@ const meta = {
   title: 'Protocol Builder/Stage editors/Information',
   component: StageEditorStoryHost,
   args: {
-    stageId: 'information-1',
+    stageId: fixtureStageId('information-1'),
     // Through the dispatcher rather than by naming the component, so the story
     // also shows that this editor claims the interface its stage is of.
     renderEditor: ({ actions, ...editor }) => (
@@ -27,7 +32,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The editor for a page the participant reads rather than a task they do: a heading and an ordered list of blocks of text and media, plus the skip logic and interviewer guidance every stage carries. It is opened here over a real editing session holding the shared all-interfaces protocol.',
+          'The editor for a page the participant reads rather than a task they do: one text holding its heading, its words and its images, audio and video in the order they are read, plus the skip logic and interviewer guidance every stage carries. It is opened here over a real editing session holding the shared all-interfaces protocol.',
       },
     },
   },
@@ -65,21 +70,27 @@ export const Spectating: Story = {
 };
 
 /**
- * A value the interview fills in, inserted into the heading: typing `{`
- * offers what the heading can show, and choosing the participant's name
- * binds it to the stage, inside versions for when it is known and when it is
- * not.
+ * A value the interview fills in, inserted into the page: typing `{`
+ * offers what the page can show, and choosing the participant's name
+ * writes it into the text by its attribute's id, inside versions for when it
+ * is known and when it is not.
  */
+const EGO_NAME = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: fixtureVariableId('ego', 'ego_name'),
+});
+
 export const ShowingAValue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     await awaitPassiveEffects();
 
-    const heading = await canvas.findByRole('textbox', {
-      name: 'Page heading',
+    const page = await canvas.findByRole('textbox', {
+      name: /^Rich Text/,
     });
-    await userEvent.click(heading);
+    await userEvent.click(page);
     await userEvent.keyboard(' {{');
     await body.findByRole('combobox', { name: 'Search' });
     await userEvent.keyboard('ego_name{Enter}');
@@ -95,7 +106,9 @@ export const ShowingAValue: Story = {
         canvas.getByRole('region', {
           name: 'What the host was asked to commit',
         }),
-      ).toHaveTextContent('"path": "ego.ego_name"');
+      ).toHaveTextContent(
+        `{${EGO_NAME}, select, missing {} other {{${EGO_NAME}}}}`,
+      );
     });
   },
 };

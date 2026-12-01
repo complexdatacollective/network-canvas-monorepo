@@ -397,7 +397,7 @@ export default function GeospatialSearch({
           <IconButton
             ref={buttonRef}
             icon={<Search />}
-            color={isOpen ? 'secondary' : 'dynamic'}
+            color={isOpen ? 'secondary' : 'default'}
             aria-label={isOpen ? 'Close search' : 'Search location'}
             lang="en"
             aria-expanded={isOpen}

@@ -27,7 +27,7 @@ const { launchAnimationControls, motionPreferences } = vi.hoisted(() => ({
     start: vi.fn(() => Promise.resolve()),
     stop: vi.fn(),
   },
-  motionPreferences: { shouldReduce: false },
+  motionPreferences: { shouldReduce: false, heroInView: true },
 }));
 
 vi.mock('../../ui/HomepagePageBackground', () => ({
@@ -49,8 +49,27 @@ type MotionMockProps = {
   transition?: unknown;
   variants?: unknown;
   viewport?: unknown;
+  whileHover?: unknown;
   whileInView?: unknown;
 };
+
+function MotionAnchor({
+  animate: _animate,
+  children,
+  exit: _exit,
+  initial: _initial,
+  layout: _layout,
+  layoutId: _layoutId,
+  onViewportEnter: _onViewportEnter,
+  transition: _transition,
+  variants: _variants,
+  viewport: _viewport,
+  whileHover: _whileHover,
+  whileInView: _whileInView,
+  ...props
+}: ComponentPropsWithoutRef<'a'> & MotionMockProps) {
+  return <a {...props}>{children}</a>;
+}
 
 function MotionDiv({
   animate: _animate,
@@ -175,6 +194,7 @@ vi.mock('motion/react', () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => children,
   LayoutGroup: ({ children }: { children: ReactNode }) => children,
   motion: {
+    a: MotionAnchor,
     circle: MotionCircle,
     create: (Component: ComponentType) => Component,
     div: MotionDiv,
@@ -186,6 +206,7 @@ vi.mock('motion/react', () => ({
   },
   useAnimation: () => ({ start: vi.fn() }),
   useAnimationControls: () => launchAnimationControls,
+  useInView: () => motionPreferences.heroInView,
   useMotionValue: (value: number) => ({
     get: () => value,
     set: vi.fn(),
@@ -249,6 +270,7 @@ afterEach(() => {
   launchAnimationControls.start.mockClear();
   launchAnimationControls.stop.mockClear();
   motionPreferences.shouldReduce = false;
+  motionPreferences.heroInView = true;
 });
 
 describe('SummerUpdatePage', () => {
@@ -726,5 +748,25 @@ describe('SummerUpdatePage', () => {
 
     expect(projectName.style.animation).toBe('');
     expect(projectName.style.webkitTextFillColor).toBe('var(--color-white)');
+  });
+
+  it('runs the text glow only while the project name is in view', () => {
+    const playStateOfGlow = () =>
+      within(
+        screen.getByRole('heading', {
+          name: 'Introducing the next generation of Network Canvas apps',
+        }),
+      ).getByText('Network Canvas').style.animationPlayState;
+
+    // The glow repaints the text, and a browser keeps a repainting animation
+    // going for an element that has scrolled away.
+    motionPreferences.heroInView = false;
+    const { unmount } = renderWithIntl(<SummerUpdatePage />);
+    expect(playStateOfGlow()).toBe('paused');
+    unmount();
+
+    motionPreferences.heroInView = true;
+    renderWithIntl(<SummerUpdatePage />);
+    expect(playStateOfGlow()).toBe('running');
   });
 });

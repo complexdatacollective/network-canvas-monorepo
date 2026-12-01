@@ -6,13 +6,25 @@ import {
   chooseAttributeById,
   inventAttribute,
 } from '../../../testing/attributePicker.ts';
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { ordinalBinStageEditor } from '../OrdinalBinStageEditor.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const CONTACT_FREQ = personVariable('contactFreq');
+
 /** Where a host would insert a new one: over the stage the fixture holds. */
-const ORDINAL_BIN_INDEX = fixtureStageIds().indexOf('ordinal-bin-1');
+const ORDINAL_BIN_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('ordinal-bin-1'),
+);
 
 const stageNameInput = (): HTMLInputElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
@@ -72,7 +84,7 @@ describe('creating an ordinal bin stage', () => {
     await chooseAttributeById(
       harness.user,
       await findAttributePicker(),
-      'contactFreq',
+      CONTACT_FREQ,
     );
     await harness.user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
@@ -83,13 +95,13 @@ describe('creating an ordinal bin stage', () => {
     expect(request?.stageDocument).toMatchObject({
       type: 'OrdinalBin',
       label: { 'en-US': 'Person Ordinal Bin' },
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', type: PERSON },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {
         id: expect.any(String) as unknown as string,
         text: { 'en-US': 'How often do you see them?' },
-        variable: 'contactFreq',
+        variable: CONTACT_FREQ,
         color: 'ord-color-seq-1',
       },
     ]);
@@ -97,8 +109,8 @@ describe('creating an ordinal bin stage', () => {
 
   /**
    * The scale lives in the codebook rather than in the stage, so inventing one
-   * from inside a prompt writes the codebook first and the prompt is then
-   * pointed at it.
+   * from inside a prompt makes it part of the stage's draft first, the prompt
+   * is pointed at it, and the one save writes both.
    *
    * Only the second half is asked here — that the pick reaches the STAGE save.
    * What the codebook is asked, and what it refuses, belongs to the codebook's
@@ -147,16 +159,6 @@ describe('creating an ordinal bin stage', () => {
       screen.getByRole('button', { name: 'Create attribute' }),
     );
 
-    // The attribute lands in the codebook under a record key the researcher
-    // never sees, so it is looked up by the name they typed.
-    const created = await waitFor(() => {
-      const variables = harness.hostCodebook().node?.person?.variables ?? {};
-      const entry = Object.entries(variables).find(
-        ([, variable]) => variable.name === 'closenessBand',
-      );
-      if (entry === undefined) throw new Error('the attribute was not created');
-      return entry[0];
-    });
     // The picker shows the researcher's NAME for it; that the prompt holds the
     // attribute just created — rather than another of that name — is what the
     // saved id below says.
@@ -171,7 +173,22 @@ describe('creating an ordinal bin stage', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
+    // The attribute is filed under a record key the researcher never sees, so
+    // it is looked up by the name they typed. Saving the prompt made it the
+    // stage's: the editor has it, the protocol does not until the stage is
+    // saved.
+    const created = Object.entries(
+      harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+    ).find(([, variable]) => variable.name === 'closenessBand')?.[0];
+    if (created === undefined) throw new Error('the attribute was not created');
+    expect(harness.hostCodebook().node?.[PERSON]?.variables).not.toHaveProperty(
+      created,
+    );
+
     const request = await harness.submit();
+    expect(harness.hostCodebook().node?.[PERSON]?.variables).toHaveProperty(
+      created,
+    );
     expect(prompts(request?.stageDocument ?? {})[0]?.variable).toBe(created);
   });
 });
