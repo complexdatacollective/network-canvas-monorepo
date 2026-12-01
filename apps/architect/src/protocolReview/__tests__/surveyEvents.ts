@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import { posthog } from '~/analytics';
+import { sendFeedbackEvent } from '~/analytics';
 
 /**
  * The feedback surveys as PostHog holds them, written out again here so that
@@ -15,10 +15,13 @@ export const COMMENT = '$survey_response_d1404b0d-14be-4a2f-befe-577bd0afedee';
 
 type SurveyEvent = Record<string, unknown>;
 
-/** Every `survey sent` event captured, in order; for one survey when named. */
+/**
+ * Every `survey sent` event handed to the anonymous sender, in order; for one
+ * survey when named.
+ */
 export const surveyEvents = (surveyId?: string): SurveyEvent[] =>
   vi
-    .mocked(posthog.capture)
+    .mocked(sendFeedbackEvent)
     .mock.calls.filter(
       ([event, properties]) =>
         event === 'survey sent' &&

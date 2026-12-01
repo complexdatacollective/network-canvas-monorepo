@@ -6,7 +6,7 @@ import {
   type ReviewErrorCode,
   type ReviewProvider,
 } from '@codaco/protocol-review-worker/contract';
-import { posthog } from '~/analytics';
+import { posthog, sendFeedbackEvent } from '~/analytics';
 
 import type {
   FeedbackRating,
@@ -91,7 +91,9 @@ export const captureReviewDecision = (payload: DecisionPayload) => {
  * with its own controls. Unlike the events above, these carry the review's id
  * (only for a review that was shared, so it matches the copy the service
  * keeps), each problem's id within it, and whatever the researcher writes;
- * never the review's own text. The ids are the surveys' and
+ * never the review's own text. They are sent as anonymous events
+ * (`sendFeedbackEvent`), so they point at the review and its problems but not
+ * at this installation or its other events. The ids are the surveys' and
  * their questions' in PostHog; each answer is sent as the English choice text
  * the survey holds, so the two must change together.
  */
@@ -135,15 +137,15 @@ type SurveyResponse = {
   properties?: Record<string, string>;
 };
 
-const captureSurveyResponse = ({
+const sendSurveyResponse = ({
   surveyId,
   submissionId,
   subject: { reviewId, shared, provider },
   answers,
   completed,
   properties,
-}: SurveyResponse) => {
-  posthog.capture('survey sent', {
+}: SurveyResponse) =>
+  sendFeedbackEvent('survey sent', {
     $survey_id: surveyId,
     $survey_submission_id: submissionId,
     $survey_completed: completed,
@@ -157,7 +159,6 @@ const captureSurveyResponse = ({
     shared,
     provider,
   });
-};
 
 type FindingFeedbackPayload = SurveySubject & {
   finding: Pick<Finding, 'id' | 'severity' | 'category'>;
@@ -168,14 +169,14 @@ type FindingFeedbackPayload = SurveySubject & {
  * One problem of a review: what became of it, and the rating when there is
  * one. Sent again under the same submission whenever it changes, so
  * PostHog holds one response per problem; one without a rating is an
- * incomplete response.
+ * incomplete response. Rejects unless the relay accepts it.
  */
-export const captureFindingFeedback = ({
+export const sendFindingFeedback = ({
   finding,
   feedback: { outcome, rating, reason },
   ...subject
-}: FindingFeedbackPayload) => {
-  captureSurveyResponse({
+}: FindingFeedbackPayload) =>
+  sendSurveyResponse({
     surveyId: PROBLEM_SURVEY.id,
     submissionId: `${subject.reviewId}:${finding.id}`,
     subject,
@@ -191,7 +192,6 @@ export const captureFindingFeedback = ({
       category: finding.category,
     },
   });
-};
 
 type ReviewCommentPayload = SurveySubject & { comment: string };
 
@@ -199,15 +199,14 @@ type ReviewCommentPayload = SurveySubject & { comment: string };
  * What the researcher wrote about a review, shared or not. An empty comment
  * takes back the one sent before, as an incomplete response.
  */
-export const captureReviewComment = ({
+export const sendReviewComment = ({
   comment,
   ...subject
-}: ReviewCommentPayload) => {
-  captureSurveyResponse({
+}: ReviewCommentPayload) =>
+  sendSurveyResponse({
     surveyId: REVIEW_SURVEY.id,
     submissionId: subject.reviewId,
     subject,
     answers: { [REVIEW_SURVEY.commentQuestion]: comment || null },
     completed: comment !== '',
   });
-};

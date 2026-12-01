@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Annulla la revisione",
   "architect.protocolReview.popover.commentCancel": "Annulla",
   "architect.protocolReview.popover.commentChange": "Modifica le tue impressioni",
+  "architect.protocolReview.popover.commentFailed": "Non è stato possibile inviare le tue impressioni. Controlla la connessione a Internet e riprova.",
   "architect.protocolReview.popover.commentHint": "Di’ al team di Network Canvas cosa pensi di questa revisione. Non includere nomi né altre informazioni che possano identificare una persona.",
   "architect.protocolReview.popover.commentOpen": "Lascia le tue impressioni su questa revisione",
   "architect.protocolReview.popover.commentRefused": "Non è stato possibile salvare le tue impressioni, perché questo protocollo è aperto per la modifica in un’altra scheda. In quella scheda, lascia le tue impressioni sulla revisione.",

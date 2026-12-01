@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "取消审查",
   "architect.protocolReview.popover.commentCancel": "取消",
   "architect.protocolReview.popover.commentChange": "修改您的反馈",
+  "architect.protocolReview.popover.commentFailed": "无法发送您的反馈。请检查网络连接，然后重试。",
   "architect.protocolReview.popover.commentHint": "请告诉 Network Canvas 团队您对此次审查的看法。请勿在反馈中包含姓名或其他任何可用于识别个人身份的信息。",
   "architect.protocolReview.popover.commentOpen": "对此次审查提供反馈",
   "architect.protocolReview.popover.commentRefused": "无法保存您的反馈，因为此协议正在另一个标签页中打开以供编辑。请在那个标签页中对此次审查提供反馈。",

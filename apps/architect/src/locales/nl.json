@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Beoordeling annuleren",
   "architect.protocolReview.popover.commentCancel": "Annuleren",
   "architect.protocolReview.popover.commentChange": "Je feedback wijzigen",
+  "architect.protocolReview.popover.commentFailed": "Je feedback kon niet worden verstuurd. Controleer je internetverbinding en probeer het opnieuw.",
   "architect.protocolReview.popover.commentHint": "Laat het Network Canvas-team weten wat je van deze beoordeling vond. Vermeld geen namen of iets anders waarmee iemand kan worden geïdentificeerd.",
   "architect.protocolReview.popover.commentOpen": "Feedback op deze beoordeling geven",
   "architect.protocolReview.popover.commentRefused": "Je feedback kon niet worden opgeslagen, omdat dit protocol in een ander tabblad open staat om te bewerken. Geef in dat tabblad je feedback op de beoordeling.",

@@ -57,8 +57,8 @@ import {
   recordFix,
 } from '~/protocolReview/protocolFix';
 import {
-  captureFindingFeedback,
-  captureReviewComment,
+  sendFindingFeedback,
+  sendReviewComment,
   captureReviewCompleted,
   captureReviewDecision,
   captureReviewFailed,
@@ -1184,7 +1184,8 @@ export const dismissReview =
     });
     if (dismissed) {
       cancelScheduledFeedback();
-      if (due) captureDueFeedback(due);
+      // Nothing is left to retry from, so a send that fails is lost.
+      if (due) void sendDueFeedback(due);
     }
     return dismissed;
   };
@@ -1535,25 +1536,31 @@ export const rateFinding =
   };
 
 /**
+ * What became of written feedback: sent, not recorded because another tab
+ * owns the protocol, or recorded but not accepted by the relay. Feedback that
+ * failed is sent again with the next send.
+ */
+export type CommentResult = 'sent' | 'refused' | 'failed';
+
+/**
  * Records what the researcher wrote about the review as a whole, shared or
- * not, and sends it now with the rest of the feedback. Answers whether it was
- * recorded; an empty comment takes the one sent before back.
+ * not, and sends it now with the rest of the feedback. An empty comment takes
+ * the one sent before back.
  */
 export const commentOnReview =
-  (comment: string): Thunk<Promise<boolean>> =>
+  (comment: string): Thunk<Promise<CommentResult>> =>
   async (dispatch, getState) => {
     const active = activeReview(getState());
-    if (!active) return false;
+    if (!active) return 'refused';
+    const recorded = comment.trim().slice(0, FEEDBACK_COMMENT_MAX_LENGTH);
     const saved = await saveRecord(dispatch, getState, {
       ...active.record,
-      review: {
-        ...active.review,
-        comment: comment.trim().slice(0, FEEDBACK_COMMENT_MAX_LENGTH),
-      },
+      review: { ...active.review, comment: recorded },
     });
-    if (!saved) return false;
-    void dispatch(sendFeedback());
-    return true;
+    if (!saved) return 'refused';
+    await dispatch(sendFeedback());
+    const sent = activeReview(getState())?.review.feedbackSent?.comment ?? '';
+    return sent === recorded ? 'sent' : 'failed';
   };
 
 /** How long after the last change feedback is sent, in milliseconds. */
@@ -1633,35 +1640,71 @@ const dueFeedback = (getState: GetState): DueFeedback | null => {
   };
 };
 
-const captureDueFeedback = ({
+/** Whether the relay accepted an event. */
+const delivered = (sending: Promise<void>) =>
+  sending.then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Sends what is due, and resolves to the feedback known to be sent after it:
+ * what was sent before, with each part the relay accepted this time. A part it
+ * did not accept stays due, to go with the next send.
+ */
+const sendDueFeedback = async ({
   review,
   feedback,
   findings,
   comment,
-}: DueFeedback) => {
+}: DueFeedback): Promise<ReviewFeedback> => {
   const subject = {
     reviewId: review.reviewId,
     shared: review.shared === true,
     provider: review.provider,
   };
-  for (const due of findings) captureFindingFeedback({ ...subject, ...due });
-  if (comment) captureReviewComment({ ...subject, comment: feedback.comment });
+  const [findingsSent, commentSent] = await Promise.all([
+    Promise.all(
+      findings.map((due) =>
+        delivered(sendFindingFeedback({ ...subject, ...due })),
+      ),
+    ),
+    comment
+      ? delivered(sendReviewComment({ ...subject, comment: feedback.comment }))
+      : Promise.resolve(true),
+  ]);
+  if (commentSent && findingsSent.every(Boolean)) return feedback;
+  const before = review.feedbackSent ?? { findings: {}, comment: '' };
+  return {
+    findings: {
+      ...before.findings,
+      ...Object.fromEntries(
+        findings.flatMap(({ finding, feedback: sent }, index) =>
+          findingsSent[index] ? [[finding.id, sent]] : [],
+        ),
+      ),
+    },
+    comment: commentSent ? feedback.comment : before.comment,
+  };
 };
 
 /**
  * Sends the feedback on the active protocol's review now, if any is due
  * (`dueFeedback`): each problem that changed, and the comment if it did,
- * then remembers what was sent.
+ * then remembers what was sent. The record may have changed while the events
+ * were on their way, so what was sent is saved onto the record as it is then.
  */
 export const sendFeedback =
   (): Thunk<Promise<void>> => async (dispatch, getState) => {
     cancelScheduledFeedback();
     const due = dueFeedback(getState);
     if (!due) return;
-    captureDueFeedback(due);
+    const sent = await sendDueFeedback(due);
+    const now = activeReview(getState());
+    if (now?.review.reviewId !== due.review.reviewId) return;
     await saveRecord(dispatch, getState, {
-      ...due.record,
-      review: { ...due.review, feedbackSent: due.feedback },
+      ...now.record,
+      review: { ...now.review, feedbackSent: sent },
     });
   };
 

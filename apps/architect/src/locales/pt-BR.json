@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Cancelar revisão",
   "architect.protocolReview.popover.commentCancel": "Cancelar",
   "architect.protocolReview.popover.commentChange": "Alterar seu feedback",
+  "architect.protocolReview.popover.commentFailed": "Não foi possível enviar seu feedback. Verifique sua conexão com a internet e tente novamente.",
   "architect.protocolReview.popover.commentHint": "Conte à equipe do Network Canvas o que você achou desta revisão. Não inclua nomes nem qualquer outra informação que possa identificar uma pessoa.",
   "architect.protocolReview.popover.commentOpen": "Deixar feedback sobre esta revisão",
   "architect.protocolReview.popover.commentRefused": "Não foi possível salvar seu feedback, porque este protocolo está aberto para edição em outra aba. Deixe feedback sobre a revisão nessa aba.",

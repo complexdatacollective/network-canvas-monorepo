@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { posthog } from '~/analytics';
+import { posthog, sendFeedbackEvent } from '~/analytics';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import {
   cancelReview,
@@ -30,7 +30,10 @@ import {
 } from './reviewTestHarness';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 // Nothing here may reach a network: the review, and the question of which
 // providers have budget left. Feedback goes to the mocked PostHog.
@@ -88,6 +91,7 @@ beforeEach(() => {
   client.requestReview.mockReset();
   client.requestProviderStatus.mockReset().mockResolvedValue(null);
   vi.mocked(posthog.capture).mockClear();
+  vi.mocked(sendFeedbackEvent).mockReset().mockResolvedValue(undefined);
   store = makeStore();
   localStorage.clear();
 });
@@ -231,5 +235,72 @@ describe('a review that was shared', () => {
     await userEvent.click(panel.getByRole('button', { name: 'Cancel' }));
     expect(panel.queryByRole('textbox')).not.toBeInTheDocument();
     expect(sentComments()).toHaveLength(1);
+  });
+});
+
+describe('written feedback that cannot be sent', () => {
+  const writeFeedback = async (text: string) => {
+    const panel = within(await openPanel());
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Leave feedback on this review' }),
+    );
+    const box = await panel.findByRole('textbox', {
+      name: 'Leave feedback on this review',
+    });
+    await userEvent.type(box, text);
+    return {
+      panel,
+      box,
+      send: panel.getByRole('button', { name: 'Send feedback' }),
+    };
+  };
+
+  it('says so, keeps the text, and sends it on another try', async () => {
+    await reviewed(store, true);
+    renderToolbar(store);
+    vi.mocked(sendFeedbackEvent).mockRejectedValueOnce(new Error('offline'));
+    const { panel, box, send } = await writeFeedback('Too many suggestions.');
+    await userEvent.click(send);
+
+    expect(await panel.findByRole('alert')).toHaveTextContent(
+      'Your feedback could not be sent.',
+    );
+    expect(box).toHaveValue('Too many suggestions.');
+    expect(send).not.toHaveAttribute('aria-disabled');
+
+    await userEvent.click(send);
+    await waitFor(() =>
+      expect(
+        panel.getByRole('button', { name: 'Change your feedback' }),
+      ).toBeInTheDocument(),
+    );
+    expect(panel.queryByRole('alert')).not.toBeInTheDocument();
+    expect(sentComments().at(-1)).toMatchObject({
+      [COMMENT]: 'Too many suggestions.',
+    });
+  });
+
+  it('holds the box and the button while it is being sent', async () => {
+    await reviewed(store, true);
+    renderToolbar(store);
+    let deliver = () => {};
+    vi.mocked(sendFeedbackEvent).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          deliver = resolve;
+        }),
+    );
+    const { panel, box, send } = await writeFeedback('Helpful.');
+    await userEvent.click(send);
+
+    await waitFor(() => expect(send).toHaveAttribute('aria-disabled', 'true'));
+    expect(box).toHaveAttribute('readonly');
+    await userEvent.click(send);
+    expect(sentComments()).toHaveLength(1);
+
+    deliver();
+    expect(
+      await panel.findByRole('button', { name: 'Change your feedback' }),
+    ).toBeInTheDocument();
   });
 });

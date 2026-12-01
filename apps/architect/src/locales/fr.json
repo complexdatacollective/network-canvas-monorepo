@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Annuler la revue",
   "architect.protocolReview.popover.commentCancel": "Annuler",
   "architect.protocolReview.popover.commentChange": "Modifier votre commentaire",
+  "architect.protocolReview.popover.commentFailed": "Votre commentaire n’a pas pu être envoyé. Vérifiez votre connexion Internet et réessayez.",
   "architect.protocolReview.popover.commentHint": "Dites à l’équipe de Network Canvas ce que vous avez pensé de cette revue. N’indiquez aucun nom ni aucune autre information permettant d’identifier une personne.",
   "architect.protocolReview.popover.commentOpen": "Laisser un commentaire sur cette revue",
   "architect.protocolReview.popover.commentRefused": "Votre commentaire n’a pas pu être enregistré, car ce protocole est ouvert en modification dans un autre onglet. Dans l’autre onglet, rédigez votre commentaire sur la revue.",

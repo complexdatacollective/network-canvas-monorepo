@@ -70,7 +70,10 @@ import {
   PROTOCOL_REVIEW_QUOTA_KEY,
 } from '~/utils/storageNames';
 
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 const makeStore = () => {
   const created = configureStore({

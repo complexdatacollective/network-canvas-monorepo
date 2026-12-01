@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Cancel review",
   "architect.protocolReview.popover.commentCancel": "Cancel",
   "architect.protocolReview.popover.commentChange": "Change your feedback",
+  "architect.protocolReview.popover.commentFailed": "Your feedback could not be sent. Check your internet connection and try again.",
   "architect.protocolReview.popover.commentHint": "Tell the Network Canvas team what you thought of this review. Leave out names and anything else that could identify a person.",
   "architect.protocolReview.popover.commentOpen": "Leave feedback on this review",
   "architect.protocolReview.popover.commentRefused": "Your feedback could not be saved, because this protocol is open for editing in another tab. Leave feedback on the review in that tab.",

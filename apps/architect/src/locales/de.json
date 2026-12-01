@@ -590,6 +590,7 @@
   "architect.protocolReview.popover.cancelReview": "Prüfung abbrechen",
   "architect.protocolReview.popover.commentCancel": "Abbrechen",
   "architect.protocolReview.popover.commentChange": "Feedback ändern",
+  "architect.protocolReview.popover.commentFailed": "Ihr Feedback konnte nicht gesendet werden. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
   "architect.protocolReview.popover.commentHint": "Teilen Sie dem Team von Network Canvas mit, was Sie von dieser Prüfung halten. Lassen Sie Namen und alles andere weg, anhand dessen eine Person identifiziert werden könnte.",
   "architect.protocolReview.popover.commentOpen": "Feedback zu dieser Prüfung geben",
   "architect.protocolReview.popover.commentRefused": "Ihr Feedback konnte nicht gespeichert werden, weil dieses Protokoll in einem anderen Tab zur Bearbeitung geöffnet ist. Geben Sie Ihr Feedback im anderen Tab ab.",

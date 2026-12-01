@@ -8,7 +8,7 @@ import {
   REVIEW_PATH,
   type ReviewResult,
 } from '@codaco/protocol-review-worker/contract';
-import { posthog } from '~/analytics';
+import { posthog, sendFeedbackEvent } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
@@ -30,7 +30,10 @@ import { rootReducer } from '~/ducks/modules/root';
 import {
   makeFinding,
   makeProtocol,
+  NAMES_PROMPT_ID,
+  NAMES_STAGE_ID,
   op,
+  WELCOME_STAGE_ID,
 } from '~/protocolReview/__tests__/fixtures';
 import {
   COMMENT,
@@ -44,7 +47,10 @@ import { FEEDBACK_COMMENT_MAX_LENGTH } from '~/protocolReview/reviewFeedback';
 import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
 import { readReviewRecord } from '~/protocolReview/reviewStore';
 
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 const makeStore = () => {
   const created = configureStore({
@@ -61,13 +67,19 @@ type Store = ReturnType<typeof makeStore>;
 const FINDINGS: Finding[] = [
   makeFinding(
     'prompt',
-    [op('set', '/stages/names/prompts/p1/text', 'Name everyone you know')],
-    { stageId: 'names', severity: 'serious', category: 'wording' },
+    [
+      op(
+        'set',
+        `/stages/${NAMES_STAGE_ID}/prompts/${NAMES_PROMPT_ID}/text`,
+        'Name everyone you know',
+      ),
+    ],
+    { stageId: NAMES_STAGE_ID, severity: 'serious', category: 'wording' },
   ),
   makeFinding(
     'title',
-    [op('set', '/stages/welcome/title/en', 'Welcome to our study')],
-    { stageId: 'welcome', severity: 'suggestion', category: 'burden' },
+    [op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study')],
+    { stageId: WELCOME_STAGE_ID, severity: 'suggestion', category: 'burden' },
   ),
   makeFinding('advice', [], { category: 'research_fit' }),
 ];
@@ -126,6 +138,7 @@ const reviewed = async (share: boolean) => {
   });
   await store.dispatch(checkFixAvailability());
   vi.mocked(posthog.capture).mockClear();
+  vi.mocked(sendFeedbackEvent).mockClear();
   return id;
 };
 
@@ -198,7 +211,7 @@ describe('feedback on a review that was not shared', () => {
   it('sends written feedback, without the review id', async () => {
     await reviewed(false);
     expect(await store.dispatch(commentOnReview('Too many suggestions.'))).toBe(
-      true,
+      'sent',
     );
     expect(commentEvents()).toEqual([
       {
@@ -364,7 +377,7 @@ describe('feedback on a shared review', () => {
   it('sends written feedback as soon as it is made, trimmed and within the limit', async () => {
     await reviewed(true);
     const long = 'x'.repeat(FEEDBACK_COMMENT_MAX_LENGTH + 50);
-    expect(await store.dispatch(commentOnReview(`  ${long}  `))).toBe(true);
+    expect(await store.dispatch(commentOnReview(`  ${long}  `))).toBe('sent');
     expect(commentEvents()).toEqual([
       {
         $survey_id: REVIEW_SURVEY_ID,
@@ -393,5 +406,86 @@ describe('feedback on a shared review', () => {
     expect(problemEvents()).toEqual([]);
     expect(await store.dispatch(dismissReview())).toBe(true);
     expect(outcomes()).toEqual({ advice: 'dismissed' });
+  });
+});
+
+describe('sending feedback', () => {
+  it('goes anonymously, never through the identified PostHog client', async () => {
+    await reviewed(true);
+    await store.dispatch(rateFinding('title', 'useful'));
+    await store.dispatch(commentOnReview('Helpful.'));
+    expect(problemEvents().length).toBeGreaterThan(0);
+    expect(commentEvents()).toHaveLength(1);
+    expect(
+      vi
+        .mocked(posthog.capture)
+        .mock.calls.filter(([event]) => event === 'survey sent'),
+    ).toEqual([]);
+  });
+
+  it('keeps a problem the relay refused due, and sends only it again', async () => {
+    await reviewed(true);
+    await store.dispatch(rateFinding('prompt', 'useful'));
+    await store.dispatch(rateFinding('title', 'not_useful'));
+    vi.mocked(sendFeedbackEvent).mockImplementation(
+      async (_event, properties) => {
+        if (properties.finding_id === 'title') throw new Error('offline');
+      },
+    );
+    await store.dispatch(sendFeedback());
+    const first = problemEvents().length;
+
+    vi.mocked(sendFeedbackEvent).mockImplementation(async () => {});
+    await store.dispatch(sendFeedback());
+    const resent = problemEvents().slice(first);
+    expect(resent).toHaveLength(1);
+    expect(resent[0]).toMatchObject({
+      finding_id: 'title',
+      [RATING]: 'Not useful',
+    });
+
+    await store.dispatch(sendFeedback());
+    expect(problemEvents()).toHaveLength(first + 1);
+  });
+
+  it('says written feedback failed, keeps it, and sends it with the next send', async () => {
+    await reviewed(false);
+    vi.mocked(sendFeedbackEvent).mockRejectedValueOnce(new Error('offline'));
+    expect(await store.dispatch(commentOnReview('Too long.'))).toBe('failed');
+    expect(getProtocolReviewComment(store.getState())).toBe('Too long.');
+
+    await store.dispatch(sendFeedback());
+    expect(commentEvents()).toHaveLength(2);
+    expect(commentEvents()[1]).toMatchObject({ [COMMENT]: 'Too long.' });
+    await store.dispatch(sendFeedback());
+    expect(commentEvents()).toHaveLength(2);
+  });
+
+  it('keeps a change made while a send was on its way', async () => {
+    await reviewed(true);
+    await store.dispatch(rateFinding('prompt', 'useful'));
+    let deliver = () => {};
+    vi.mocked(sendFeedbackEvent).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          deliver = resolve;
+        }),
+    );
+    const sending = store.dispatch(sendFeedback());
+    await vi.waitFor(() => expect(problemEvents().length).toBeGreaterThan(0));
+    await store.dispatch(rateFinding('title', 'useful'));
+    deliver();
+    await sending;
+
+    expect(
+      getProtocolReviewFindings(store.getState()).find(
+        (finding) => finding.id === 'title',
+      )?.rating,
+    ).toBe('useful');
+    const before = problemEvents().length;
+    await store.dispatch(sendFeedback());
+    expect(problemEvents().slice(before)).toEqual([
+      expect.objectContaining({ finding_id: 'title', [RATING]: 'Useful' }),
+    ]);
   });
 });

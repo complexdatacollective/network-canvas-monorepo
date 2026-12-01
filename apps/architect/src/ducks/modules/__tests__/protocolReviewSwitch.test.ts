@@ -42,7 +42,10 @@ import {
  * thunk's awaits open, switches protocols, then lets it finish.
  */
 
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 const client = vi.hoisted(() => ({ requestReview: vi.fn() }));
 vi.mock('~/protocolReview/reviewClient', async (importOriginal) => ({

@@ -55,6 +55,13 @@ const messages = defineMessages({
     description:
       'Notice when written feedback about the review was refused because another browser tab holds this protocol for editing.',
   },
+  commentFailed: {
+    id: 'architect.protocolReview.popover.commentFailed',
+    defaultMessage:
+      'Your feedback could not be sent. Check your internet connection and try again.',
+    description:
+      'Error shown above the box for written feedback about the review when sending it to the Network Canvas team failed, usually because the computer is offline. What the researcher wrote stays in the box.',
+  },
 });
 
 type ReviewCommentProps = {
@@ -80,6 +87,10 @@ const ReviewComment = ({
   const dispatch = useAppDispatch();
   const sent = useAppSelector(getProtocolReviewComment);
   const [refused, setRefused] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Counts failed sends, so that the error is announced again on each one.
+  const [failures, setFailures] = useState(0);
+  const [failed, setFailed] = useState(false);
   // Whether the button that opens the box takes focus as it returns: the box
   // it replaces has gone, and focus with it.
   const focusButton = useRef(false);
@@ -87,14 +98,19 @@ const ReviewComment = ({
   const hintId = useId();
 
   const close = () => {
+    setFailed(false);
     focusButton.current = true;
     onDraftChange(null);
   };
   const send = async () => {
-    if (draft === null) return;
-    const recorded = await dispatch(commentOnReview(draft));
-    setRefused(!recorded);
-    if (!recorded) return;
+    if (draft === null || sending) return;
+    setSending(true);
+    const result = await dispatch(commentOnReview(draft));
+    setSending(false);
+    setRefused(result === 'refused');
+    setFailed(result === 'failed');
+    if (result === 'failed') setFailures((count) => count + 1);
+    if (result !== 'sent') return;
     announce(draft.trim() === '' ? 'Feedback removed.' : 'Feedback sent.');
     close();
   };
@@ -105,6 +121,18 @@ const ReviewComment = ({
         <Alert variant="warning" density="compact" className="my-0">
           <AlertDescription className="text-sm">
             {intl.formatMessage(messages.commentRefused)}
+          </AlertDescription>
+        </Alert>
+      )}
+      {failed && draft !== null && (
+        <Alert
+          key={failures}
+          variant="destructive"
+          density="compact"
+          className="my-0"
+        >
+          <AlertDescription className="text-sm">
+            {intl.formatMessage(messages.commentFailed)}
           </AlertDescription>
         </Alert>
       )}
@@ -120,7 +148,10 @@ const ReviewComment = ({
             variant="text"
             className="-ms-3"
             icon={<MessageSquare aria-hidden />}
-            onClick={() => onDraftChange(sent)}
+            onClick={() => {
+              setFailed(false);
+              onDraftChange(sent);
+            }}
           >
             {intl.formatMessage(
               sent === '' ? messages.commentOpen : messages.commentChange,
@@ -142,6 +173,7 @@ const ReviewComment = ({
             maxLength={FEEDBACK_COMMENT_MAX_LENGTH}
             className="[&>textarea]:field-sizing-content [&>textarea]:max-h-48 [&>textarea]:min-h-20"
             value={draft}
+            readOnly={sending}
             onChange={(next) => onDraftChange(next ?? '')}
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -151,7 +183,7 @@ const ReviewComment = ({
             <GuardedButton
               size="sm"
               color="primary"
-              unavailable={draft.trim() === sent}
+              unavailable={sending || (!failed && draft.trim() === sent)}
               onClick={() => void send()}
             >
               {intl.formatMessage(messages.commentSend)}

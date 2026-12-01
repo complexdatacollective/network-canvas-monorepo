@@ -49,7 +49,10 @@ import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListe
  * `protocolReview/__tests__/reviewRules.test.ts`).
  */
 
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 const client = vi.hoisted(() => ({ requestReview: vi.fn() }));
 vi.mock('~/protocolReview/reviewClient', async (importOriginal) => ({
