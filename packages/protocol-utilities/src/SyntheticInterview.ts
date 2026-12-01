@@ -27,6 +27,8 @@ import {
   isVariableId,
   type MessageArguments,
   messageText,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
   suppliedStageSettingPaths,
@@ -123,6 +125,8 @@ import type {
   NetworkComposerFormFieldInput,
   NodeEntry,
   NodeTypeEntry,
+  NodeTypeSortRuleEntry,
+  NodeTypeSortRuleInput,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
   PresetEntry,
@@ -560,11 +564,21 @@ const withRowIds = <Row extends object>(
     ),
   }));
 
-// A sort rule that names no node type sorts the stage's first node type.
-const typedSortRules = <Rule extends { type?: string }>(
-  rules: readonly Rule[],
+// A sort rule that names no node type sorts the stage's first node type,
+// unless it sorts by nomination order or by node type.
+const typedSortRules = (
+  rules: readonly NodeTypeSortRuleInput[],
   nodeType: string,
-) => rules.map((rule) => ({ ...rule, type: rule.type ?? nodeType }));
+): NodeTypeSortRuleEntry[] =>
+  rules.map((rule): NodeTypeSortRuleEntry => {
+    if (rule.property === NOMINATION_ORDER_SORT_KEY && 'direction' in rule) {
+      return { property: NOMINATION_ORDER_SORT_KEY, direction: rule.direction };
+    }
+    if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
+      return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
+    }
+    return { ...rule, type: rule.type ?? nodeType };
+  });
 
 const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   filter: F,
@@ -1854,7 +1868,6 @@ export class SyntheticInterview {
             sortOrder: typedSortRules(opts.sortOrder, nodeTypeId),
           }
         : {}),
-      ...(opts?.nodeTypeOrder ? { nodeTypeOrder: opts.nodeTypeOrder } : {}),
       ...(edges ? { edges } : {}),
       ...(highlight ? { highlight } : {}),
       ...(opts?.allowPositioning === false ? { allowPositioning: false } : {}),
@@ -2003,14 +2016,8 @@ export class SyntheticInterview {
       ...(opts?.bucketSortOrder
         ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, nodeTypeId) }
         : {}),
-      ...(opts?.bucketNodeTypeOrder
-        ? { bucketNodeTypeOrder: opts.bucketNodeTypeOrder }
-        : {}),
       ...(opts?.binSortOrder
         ? { binSortOrder: typedSortRules(opts.binSortOrder, nodeTypeId) }
-        : {}),
-      ...(opts?.binNodeTypeOrder
-        ? { binNodeTypeOrder: opts.binNodeTypeOrder }
         : {}),
     };
   }

@@ -2076,29 +2076,27 @@ describe('e2e-matrix builder extensions', () => {
       initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
     });
     soc.addPrompt({
-      sortOrder: [{ type: place.id, property: 'name', direction: 'desc' }],
-      nodeTypeOrder: [place.id, person.id],
-    });
-    expect(synth.getProtocol().stages[0]).toMatchObject({
-      prompts: [
-        {
-          sortOrder: [
-            {
-              id: anObjectId,
-              type: place.id,
-              property: 'name',
-              direction: 'desc',
-            },
-          ],
-          nodeTypeOrder: [place.id, person.id],
-        },
+      sortOrder: [
+        { property: '@type', order: [place.id, person.id] },
+        { type: place.id, property: 'name', direction: 'desc' },
+        { property: '*', direction: 'asc' },
       ],
     });
+    // The rules by node type and by nomination order name no node type.
+    const stage = synth.getProtocol().stages[0] as {
+      prompts: { sortOrder?: unknown }[];
+    };
+    expect(stage.prompts[0]?.sortOrder).toEqual([
+      { id: anObjectId, property: '@type', order: [place.id, person.id] },
+      { id: anObjectId, type: place.id, property: 'name', direction: 'desc' },
+      { id: anObjectId, property: '*', direction: 'asc' },
+    ]);
     expect(synth.getNetwork().nodes.map(({ type }) => type)).toEqual([
       person.id,
       person.id,
       place.id,
     ]);
+    expectValid(synth);
   });
 
   it('builds a One-to-Many prompt with a focal role and typed sort rules for several node types', () => {
@@ -2114,8 +2112,10 @@ describe('e2e-matrix builder extensions', () => {
       createEdge: visits.id,
       focalRole: 'target',
       bucketSortOrder: [{ property: 'name', direction: 'asc' }],
-      binSortOrder: [{ type: person.id, property: 'name', direction: 'desc' }],
-      binNodeTypeOrder: [person.id, place.id],
+      binSortOrder: [
+        { property: '@type', order: [person.id, place.id] },
+        { type: person.id, property: 'name', direction: 'desc' },
+      ],
     });
     expect(synth.getProtocol().stages[0]).toMatchObject({
       prompts: [
@@ -2131,6 +2131,7 @@ describe('e2e-matrix builder extensions', () => {
             },
           ],
           binSortOrder: [
+            { id: anObjectId, property: '@type', order: [person.id, place.id] },
             {
               id: anObjectId,
               type: person.id,
@@ -2138,7 +2139,6 @@ describe('e2e-matrix builder extensions', () => {
               direction: 'desc',
             },
           ],
-          binNodeTypeOrder: [person.id, place.id],
         },
       ],
     });

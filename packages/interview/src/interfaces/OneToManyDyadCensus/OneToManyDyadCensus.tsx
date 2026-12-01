@@ -71,22 +71,13 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const dispatch = useAppDispatch();
 
   const {
-    prompt: {
-      createEdge,
-      focalRole,
-      bucketSortOrder,
-      bucketNodeTypeOrder,
-      binSortOrder,
-      binNodeTypeOrder,
-    },
+    prompt: { createEdge, focalRole, bucketSortOrder, binSortOrder },
     promptIndex,
   } = usePrompts<{
     createEdge: string;
     focalRole?: 'target';
     bucketSortOrder?: NodeTypeSortRule[];
-    bucketNodeTypeOrder?: string[];
     binSortOrder?: NodeTypeSortRule[];
-    binNodeTypeOrder?: string[];
   }>();
 
   const nodes = useStageSelector(getNetworkNodesForType);
@@ -138,7 +129,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const bucketOrder = useNodeTypeStepOrder(
     nodes,
     bucketSortOrder,
-    bucketNodeTypeOrder,
     subjectTypes,
     promptIndex,
   );
@@ -209,7 +199,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const sortedTargets = useNodeTypeSortedList(
     targets,
     binSortOrder,
-    binNodeTypeOrder,
     subjectTypes,
   );
 

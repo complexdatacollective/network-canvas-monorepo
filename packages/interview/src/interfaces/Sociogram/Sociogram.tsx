@@ -99,7 +99,6 @@ const Sociogram = (stageProps: SociogramProps) => {
   const sortedUnplacedNodes = useNodeTypeSortedList(
     unplacedNodes,
     prompt.sortOrder,
-    prompt.nodeTypeOrder,
     stage.subject.types,
   );
 

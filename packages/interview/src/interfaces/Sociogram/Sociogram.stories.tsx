@@ -865,8 +865,10 @@ const buildSeveralNodeTypes = () => {
   const [personName] = si.getVariableIds(person.id);
   stage.addPrompt({
     text: 'Place the people you know and the places you go.',
-    sortOrder: [{ type: person.id, property: personName!, direction: 'asc' }],
-    nodeTypeOrder: [place.id, person.id],
+    sortOrder: [
+      { property: '@type', order: [place.id, person.id] },
+      { type: person.id, property: personName!, direction: 'asc' },
+    ],
   });
   nameNodes(si, [
     { typeId: person.id, name: 'Casey' },

@@ -1880,7 +1880,7 @@ function buildEndpointRulesDim(): ScenarioDefinition {
 function buildSortByNodeType(): ScenarioDefinition {
   return {
     id: 'sort-by-node-type',
-    covers: ['prompts[].sortOrder[].type', 'prompts[].nodeTypeOrder'],
+    covers: ['prompts[].sortOrder[].type', 'prompts[].sortOrder=@type'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -1909,17 +1909,18 @@ function buildSortByNodeType(): ScenarioDefinition {
       // Venues first, each type sorted by its own rule.
       stage.addPrompt({
         text: 'Venues first, then people.',
-        nodeTypeOrder: [venueType.id, personType.id],
         sortOrder: [
+          { property: '@type', order: [venueType.id, personType.id] },
           { type: personType.id, property: personName.id, direction: 'asc' },
           { type: venueType.id, property: venueName.id, direction: 'desc' },
         ],
       });
-      // No node type order: people first, as the stage lists them, in the
-      // order they were added; venues by name.
+      // People first, in the order they were added, as no rule sorts them;
+      // venues by name.
       stage.addPrompt({
         text: 'People first, then venues by name.',
         sortOrder: [
+          { property: '@type', order: [personType.id, venueType.id] },
           { type: venueType.id, property: venueName.id, direction: 'asc' },
         ],
       });

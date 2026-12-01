@@ -134,8 +134,16 @@ const rule = (type: string, property: string): NodeTypeSortRule => ({
   direction: 'asc',
 });
 
+// Places first, though the subject lists people first.
+const placesFirst: NodeTypeSortRule = {
+  id: testId('sort by node type'),
+  property: '@type',
+  order: [PLACE, PERSON],
+};
+
 const byText = [rule(PERSON, NAME), rule(PLACE, TITLE)];
 const byTextThenNumber = [
+  placesFirst,
   rule(PERSON, NAME),
   rule(PERSON, AGE),
   rule(PLACE, TITLE),
@@ -201,12 +209,7 @@ function renderSorted(
   );
   const rendered = renderHook(
     () => {
-      const sorted = useNodeTypeSortedList(
-        nodes,
-        rules,
-        [PLACE, PERSON],
-        [PERSON, PLACE],
-      );
+      const sorted = useNodeTypeSortedList(nodes, rules, [PERSON, PLACE]);
       seen.push(ids(sorted));
       return sorted;
     },
@@ -230,7 +233,7 @@ describe('useNodeTypeSortedList with encrypted attributes', () => {
     const store = createTypedStore(nodes);
     await unlockWith(store, 'pw');
 
-    const { result } = renderSorted(store, nodes, byText);
+    const { result } = renderSorted(store, nodes, [placesFirst, ...byText]);
 
     await waitFor(() =>
       expect(ids(result.current)).toEqual([
@@ -278,6 +281,37 @@ describe('useNodeTypeSortedList with encrypted attributes', () => {
     for (const order of seen) {
       expect(order.slice(2)).toEqual(peopleByNumber);
     }
+  });
+
+  it("waits only for the answers of its own type's nodes", async () => {
+    const people = await named();
+    const alice = people.find(
+      (node) => node[entityPrimaryKeyProperty] === 'alice',
+    );
+    if (!alice) throw new Error('No alice');
+    // A place carrying Alice's stored name, which the key refuses there. The
+    // rule is about people, so it never compares the place.
+    const shed: NcNode = {
+      ...alice,
+      [entityPrimaryKeyProperty]: 'shed',
+      type: PLACE,
+    };
+    const nodes = [...people, shed];
+    const store = createTypedStore(nodes);
+    await unlockWith(store, 'pw');
+
+    const { result } = renderSorted(store, nodes, [rule(PERSON, NAME)]);
+
+    await waitFor(() =>
+      expect(ids(result.current)).toEqual([
+        'alice',
+        'bob',
+        'carol',
+        'park',
+        'cafe',
+        'shed',
+      ]),
+    );
   });
 
   it('leaves the rules out again once the key stops being in force', async () => {
@@ -343,10 +377,9 @@ describe('useNodeTypeSortedList collation', () => {
       </Provider>
     );
     return ids(
-      renderHook(
-        () => useNodeTypeSortedList(nodes, byText, undefined, [PERSON, PLACE]),
-        { wrapper },
-      ).result.current,
+      renderHook(() => useNodeTypeSortedList(nodes, byText, [PERSON, PLACE]), {
+        wrapper,
+      }).result.current,
     );
   };
 
