@@ -1444,6 +1444,15 @@ describe('providers', () => {
   const NOW = Date.parse('2026-11-12T12:00:00.000Z');
   const LATER = '2026-11-13T00:00:00.000Z';
   const MUCH_LATER = '2026-12-01T00:00:00.000Z';
+
+  // LATER and MUCH_LATER are fixed dates, so the clock must stay before them.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const idle = { status: 'idle' } as const;
   const refused = (
     provider: 'anthropic' | 'openai',
@@ -1684,7 +1693,6 @@ describe('providers', () => {
     expect(getProtocolReviewStartBlock(store.getState(), NOW)).toEqual({
       code: 'budget_spent',
     });
-    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     expect(await store.dispatch(startReview())).toEqual({
       status: 'refused',
       reason: 'budget_spent',
@@ -1697,7 +1705,6 @@ describe('providers', () => {
       status: 'completed',
     });
     expect(reviews.map((review) => review.provider)).toEqual(['openai']);
-    vi.useRealTimers();
   });
 
   it('replaces what it knew with each answer, and keeps it when no answer comes', async () => {
