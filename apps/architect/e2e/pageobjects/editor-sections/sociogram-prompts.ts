@@ -9,30 +9,28 @@ import { chooseOrCreateAttribute } from './variables.js';
 // with "Add"). The layout is not a prompt setting: the stage's own "Layout"
 // section chooses it once for every prompt (`chooseStageLayout`). Four
 // sections:
-// - "Participant prompt" holds the rich-text field "Prompt text" (`text`).
-// - "Task" holds one choice, "Task type" (`task`), between "Position nodes"
-//   (the default), "Highlight nodes" and "Connect nodes". The task is not
-//   saved: the prompt's `highlight` or `edges.create` says which it is.
-//   "Highlight nodes" and "Connect nodes" also show the switch "Allow
-//   positioning" (`allowPositioning`), which is on by default and
-//   saved only when it is off. This page object leaves it on. Choosing "Connect
-//   nodes" reveals the edge-type radiogroup "Created edge type"
+// - "Configure prompt" holds the rich-text field "Prompt text" (`text`) and
+//   one choice, "Task type" (`task`), between "Position nodes" (the default),
+//   "Nominate nodes" and "Connect nodes". The task is not saved: the prompt's
+//   `highlight` or `edges.create` says which it is. "Nominate nodes" and
+//   "Connect nodes" also show the switch "Allow nodes to be repositioned"
+//   (`allowPositioning`), which is on by default and saved only when it is
+//   off. This page object leaves it on.
+// - "Nomination configuration", shown only for "Nominate nodes", holds the
+//   field "Node types" (`highlight`): one row for each node type the stage
+//   shows, in the stage's order, each with a switch "Nominate nodes of type
+//   <name>". A row that is switched on shows a required Boolean attribute
+//   picker (`highlight.<type id>`), whose create row makes a `boolean`
+//   attribute of that type. On a stage with one type, the switch starts on.
+// - "Sort unplaced nodes" is a switchable section, closed unless the prompt
+//   has sort rules. This page object leaves it closed.
+// - "Edges" holds the tick list "Edges to display" (`edges.display`) and, for
+//   "Connect nodes", the edge-type radiogroup "Edge type to create"
 //   (`edges.create`), which offers only edge types whose allowed connections
-//   permit a pair of the stage's node types. Choosing "Highlight nodes"
-//   reveals one Boolean attribute picker for each node type the stage shows:
-//   `highlightVariable` for the first type, `highlightVariable2` for the
-//   second and so on (`highlightFieldName` in `SociogramPromptFields`). On a
-//   stage with one type the picker is required; with several, each is
-//   optional and a type left empty is not highlighted. Each picker's create
-//   row makes a `boolean` attribute of its own type. The saved prompt keeps
-//   only its own task's fields.
-// - "Unplaced nodes" holds the sort rules for each node type and, on a stage
-//   with several node types, the "Order of node types" field
-//   (`nodeTypeOrder`). This page object leaves both at their defaults.
-// - "Displayed edges" holds the tick list "Edge types"
-//   (`edges.display`). Choosing a connection type to CREATE here ticks that
-//   type and locks its box, so a displayed-edges list that names it is
-//   already satisfied — hence the guarded check rather than a blind one.
+//   permit a pair of the stage's node types. The type chosen to create is
+//   ticked and locked in "Edges to display", so a displayed-edges list that
+//   names it is already satisfied — hence the guarded check rather than a
+//   blind one.
 export type SociogramPromptSpec = {
   text: string;
   /** Left out, the prompt keeps the default task: positioning nodes. */
@@ -42,7 +40,7 @@ export type SociogramPromptSpec = {
         edgeName: string;
         createNewEdgeType?: boolean;
         /**
-         * When given, the edge types "Created edge type" must offer, and no
+         * When given, the edge types "Edge type to create" must offer, and no
          * other.
          */
         offeredEdgeNames?: readonly string[];
@@ -50,18 +48,15 @@ export type SociogramPromptSpec = {
     | {
         kind: 'highlight';
         /**
-         * The Boolean attribute to highlight for each node type the stage
-         * shows, in the stage's order of types. `undefined` leaves that type
-         * out of the task, which only a stage with several types allows.
+         * The Boolean attribute that records the nomination for each node
+         * type the stage shows, in the stage's order of types. `undefined`
+         * leaves that type switched off, which only a stage with several
+         * types allows.
          */
         variableNames: readonly (string | undefined)[];
       };
   displayEdges?: string[];
 };
-
-/** Mirrors `highlightFieldName` in `SociogramPromptFields`. */
-const highlightFieldName = (index: number): string =>
-  index === 0 ? 'highlightVariable' : `highlightVariable${index + 1}`;
 
 export async function addSociogramPrompt(
   editor: StageEditor,
@@ -77,7 +72,7 @@ export async function addSociogramPrompt(
         .getByRole('listbox', { name: 'Task type', exact: true });
       if (task.kind === 'connect') {
         if (task.createNewEdgeType) {
-          // The prompt dialog's "Created edge type" control is
+          // The prompt dialog's "Edge type to create" control is
           // `EntityTypePickerField`, which chooses among the edge types the
           // codebook already has and offers no way to add one — the "Create a
           // new edge type" button belongs to the stage's own subject section,
@@ -106,14 +101,19 @@ export async function addSociogramPrompt(
           .locator('xpath=ancestor::label[1]')
           .click();
       } else {
-        await taskType
-          .getByRole('option', { name: /^Highlight nodes/ })
-          .click();
+        await taskType.getByRole('option', { name: /^Nominate nodes/ }).click();
+        const rows = editor.field('highlight').getByRole('listitem');
+        await expect(rows).toHaveCount(task.variableNames.length);
         for (const [index, variableName] of task.variableNames.entries()) {
+          const row = rows.nth(index);
+          const nominate = row.getByRole('switch');
+          if ((await nominate.isChecked()) !== (variableName !== undefined)) {
+            await nominate.click();
+          }
           if (variableName === undefined) continue;
           // Boolean, so this create row writes the attribute too.
           await chooseOrCreateAttribute(
-            editor.field(highlightFieldName(index)),
+            row.locator('[data-field-name^="highlight."]'),
             variableName,
           );
         }

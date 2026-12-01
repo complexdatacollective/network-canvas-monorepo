@@ -1,9 +1,6 @@
-import { X } from 'lucide-react';
-import { type ComponentType, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import { Button } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import RichSelectGroupField, {
   type RichSelectOption,
@@ -21,8 +18,8 @@ import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
 import NodeTypeOrderField from '../../../../fields/NodeTypeOrderField.tsx';
+import NominationField from '../../../../fields/NominationField.tsx';
 import type { SortableProperty } from '../../../../fields/sortOrderOptions.ts';
-import VariablePickerField from '../../../../fields/VariablePickerField.tsx';
 import type {
   RowEditorProps,
   RowPreviewProps,
@@ -35,12 +32,7 @@ import {
   variablesForSubject,
 } from '../../../../protocol-context.ts';
 import { canvasMessages } from '../../../../sections/canvas/canvasMessages.ts';
-import {
-  BOOLEAN_TYPE,
-  BOOLEAN_TYPES,
-  useEdgeTypeChoices,
-  useVariableChoices,
-} from '../../../../sections/canvas/codebookChoices.ts';
+import { useEdgeTypeChoices } from '../../../../sections/canvas/codebookChoices.ts';
 import OptionalTickList from '../../../../sections/canvas/OptionalTickList.tsx';
 import {
   asIdList,
@@ -50,7 +42,6 @@ import {
   useStableIdList,
 } from '../../../../sections/canvas/rowValues.ts';
 import { useLostReferences } from '../../../../sections/canvas/useLostReferences.ts';
-import { useCreateAttributeForSlot } from '../../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import SortOrderRows from '../../../../sections/prompts/SortOrderRows.tsx';
 import { typedSortFieldName } from '../../../../sections/prompts/typedSortRules.ts';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
@@ -75,28 +66,16 @@ const CREATE_EDGE_FIELD = 'edges.create';
  */
 export const TASK_FIELD = 'task';
 /**
- * Whether a highlight or connect task also lets the participant position
+ * Whether a nomination or connect task also lets the participant position
  * nodes. The saved prompt keeps it only when it is off, as
  * `allowPositioning: false`.
  */
 export const ALLOW_POSITIONING_FIELD = 'allowPositioning';
 /**
- * The attribute a highlight prompt marks, held in the dialog under its own name.
- * The saved prompt keeps it in a highlight entry, which
- * `SociogramPromptsSection` builds from this value when the row is saved.
+ * The node types a nomination prompt lets participants nominate, and the
+ * attribute that records each. The dialog field is the saved `highlight` list.
  */
-const HIGHLIGHT_VARIABLE_FIELD = 'highlightVariable';
-
-/**
- * The dialog field holding the highlight attribute for the stage's node type
- * at `index`. A stage that shows several node types marks an attribute of
- * each, so each type has a field of its own; the first keeps the name a
- * single-type stage uses.
- */
-export const highlightFieldName = (index: number): string =>
-  index === 0
-    ? HIGHLIGHT_VARIABLE_FIELD
-    : `${HIGHLIGHT_VARIABLE_FIELD}${index + 1}`;
+export const HIGHLIGHT_FIELD = 'highlight';
 
 /**
  * The dialog field holding the sort rules for the stage's node type at
@@ -105,10 +84,6 @@ export const highlightFieldName = (index: number): string =>
  */
 const sortFieldName = (index: number) => typedSortFieldName('sortOrder', index);
 
-/** Both pickers take an open prop bag from the field wrapper. */
-const VariablePicker = VariablePickerField as ComponentType<
-  Record<string, unknown>
->;
 const EntityTypePicker = EntityTypePickerField;
 
 export const TASK_LAYOUT = 'layout';
@@ -140,86 +115,6 @@ const subjectOf = (
   nodeType: NodeTypeChoice | undefined,
 ): CodebookSubject | undefined =>
   nodeType === undefined ? undefined : { entity: 'node', type: nodeType.id };
-
-/**
- * The attribute a highlight prompt toggles on nodes of one of the stage's node
- * types. On a stage that shows several types each one is optional, because a
- * type the prompt does not highlight is one whose nodes cannot be tapped;
- * `SociogramPromptsSection` refuses a prompt that highlights no type at all.
- */
-function HighlightField({ item, index, nodeType, several }: PerTypeProps) {
-  const intl = useAppIntl();
-  const name = highlightFieldName(index);
-  const subject = useMemo(() => subjectOf(nodeType), [nodeType]);
-  // Writes reach THIS dialog's form, not the stage's: the prompt is the
-  // researcher's unsaved row until they save it.
-  const setRowValue = useFormStore((store) => store.setFieldValue);
-  const highlightCreate = useCreateAttributeForSlot({
-    subject,
-    variableType: BOOLEAN_TYPE,
-    title: intl.formatMessage(messages.promptCreateHighlightLabel),
-    onCreated: (variableId) => setRowValue(name, variableId),
-  });
-  const committed = asText(item[name]);
-  const chosen = asText(useFormValue([name])[name]);
-
-  // The interview writes a mark around the codebook's rules as a tap toggles
-  // it, so the attribute may not be one a form field collects.
-  const options = useVariableChoices({
-    subject,
-    types: BOOLEAN_TYPES,
-    writerClass: 'unvalidated',
-    ...(committed === undefined ? {} : { currentValue: committed }),
-  });
-
-  return (
-    <>
-      <Field<typeof VariablePicker>
-        name={name}
-        label={
-          several && nodeType !== undefined
-            ? intl.formatMessage(messages.promptHighlightLabelForType, {
-                nodeType: nodeType.label,
-              })
-            : intl.formatMessage(messages.promptHighlightLabel)
-        }
-        hint={intl.formatMessage(
-          several
-            ? messages.promptHighlightHintSeveral
-            : messages.promptHighlightHint,
-        )}
-        component={VariablePicker}
-        options={options}
-        emptyMessage={intl.formatMessage(messages.promptHighlightEmpty)}
-        initialValue={committed}
-        {...(several
-          ? {}
-          : { required: intl.formatMessage(messages.promptHighlightRequired) })}
-        {...highlightCreate.createProps}
-      />
-      {/*
-        The picker cannot be emptied once an attribute is chosen, and on a
-        stage that shows several types an empty picker is how a type is left
-        out of the task.
-      */}
-      {several && nodeType !== undefined && chosen !== undefined && (
-        <Button
-          type="button"
-          size="sm"
-          variant="text"
-          icon={<X aria-hidden="true" />}
-          className="-mt-4 mb-8"
-          onClick={() => setRowValue(name, undefined)}
-        >
-          {intl.formatMessage(messages.promptHighlightClearForType, {
-            nodeType: nodeType.label,
-          })}
-        </Button>
-      )}
-      {highlightCreate.editor}
-    </>
-  );
-}
 
 /**
  * The rules that order the unplaced nodes of one of the stage's node types.
@@ -275,14 +170,13 @@ function TypeSortRows({ item, index, nodeType, several }: PerTypeProps) {
  * screen.
  *
  * A prompt is one of three tasks: the participant places nodes (layout), taps
- * nodes to mark them (highlight), or taps two nodes to connect them (connect).
- * A highlight or connect task also lets the participant place nodes unless
- * the researcher turns that off. The attributes and edge types the task names
- * are read from the protocol
- * here, so a collaborator's change to the codebook changes what this dialog
- * offers. On a stage that shows several node types, the highlight attribute
- * and the sort rules are set for each type, and the order the types are
- * handed over in is set too.
+ * nodes to nominate them (stored as `highlight`), or taps two nodes to connect
+ * them (connect). A nomination or connect task also lets the participant place
+ * nodes unless the researcher turns that off. The attributes and edge types
+ * the task names are read from the protocol here, so a collaborator's change
+ * to the codebook changes what this dialog offers. On a stage that shows
+ * several node types, nomination and the sort rules are set for each type,
+ * and the order the types are handed over in is set too.
  */
 export function SociogramPromptFields({ item }: RowEditorProps) {
   const intl = useAppIntl();
@@ -300,8 +194,8 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
     [nodeTypeIds, protocolContext],
   );
   const several = nodeTypes.length > 1;
-  // A stage with no node type yet still shows one picker and one sort group,
-  // which wait for it.
+  // A stage with no node type yet still shows one sort group, which waits for
+  // it.
   const perType: (NodeTypeChoice | undefined)[] =
     nodeTypes.length === 0 ? [undefined] : nodeTypes;
 
@@ -318,17 +212,30 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
   const committedNodeTypeOrder = useStableIdList(
     asIdList(item[NODE_TYPE_ORDER_FIELD]),
   );
+  const hasSortRules =
+    committedNodeTypeOrder !== undefined ||
+    perType.some((_nodeType, index) => {
+      const rules = item[sortFieldName(index)];
+      return Array.isArray(rules) && rules.length > 0;
+    });
 
+  const committedCreate = asNestedText(item.edges, 'create');
+  const committedTask = asTask(item[TASK_FIELD]) ?? TASK_LAYOUT;
+  const committedAllowPositioning = item[ALLOW_POSITIONING_FIELD] !== false;
+  // The type a connect task creates is always shown, so the list opens with it
+  // ticked even when the stored prompt does not list it.
+  const storedDisplay = asNestedIdList(item.edges, 'display') ?? [];
   // Held as the same array while its contents do not change: a field's
   // starting value is part of its registration, and a new array every render
   // re-registers the field — which supersedes the validation a submit is
   // running and silently refuses the save.
   const committedDisplay = useStableIdList(
-    asNestedIdList(item.edges, 'display'),
+    committedTask === TASK_CONNECT &&
+      committedCreate !== undefined &&
+      !storedDisplay.includes(committedCreate)
+      ? [...storedDisplay, committedCreate]
+      : asNestedIdList(item.edges, 'display'),
   );
-  const committedCreate = asNestedText(item.edges, 'create');
-  const committedTask = asTask(item[TASK_FIELD]) ?? TASK_LAYOUT;
-  const committedAllowPositioning = item[ALLOW_POSITIONING_FIELD] !== false;
 
   const live = useFormValue([
     TASK_FIELD,
@@ -348,46 +255,13 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
     [live],
   );
 
-  /**
-   * Whether the connection this prompt draws was chosen HERE, in this dialog.
-   *
-   * The two rules below hang on it, and both are about a choice the researcher
-   * has just made rather than about the prompt they opened. Held as state
-   * rather than a ref because it is rendered: the notice and the locked tick
-   * box are what the rule looks like on screen.
-   */
-  const [drawChosenHere, setDrawChosenHere] = useState(false);
-  // Latched as soon as a connection other than the stored one is chosen, and
-  // adjusted during render rather than in an effect: the notice and the locked
-  // tick box it shows must not trail the choice by a frame.
-  if (
-    !drawChosenHere &&
-    createdEdge !== undefined &&
-    createdEdge !== committedCreate
-  ) {
-    setDrawChosenHere(true);
-  }
-
-  /**
-   * A connection the researcher has just said this prompt draws is shown too.
-   *
-   * Drawing a connection the participant cannot see is not what somebody
-   * picking a connection type here can have meant, and the interview draws it
-   * regardless of the tick list.
-   *
-   * Only that choice, though. A prompt STORED as `create` with an empty
-   * `display` is a real and deliberate configuration — the interview filters
-   * the ties it renders strictly by `edges.display`, and the
-   * `edges-full-matrix` end-to-end scenario collects a tie without showing it
-   * on exactly that shape — so an effect that ran on mount would make merely
-   * opening a prompt and saving it change what the participant sees.
-   */
+  // The interview always shows the edges that a prompt creates, so the type
+  // chosen here is ticked in the list as soon as it is chosen.
   useEffect(() => {
-    if (!drawChosenHere) return;
     if (createdEdge === undefined) return;
     if (displayedEdges.includes(createdEdge)) return;
     setRowValue(DISPLAY_EDGES_FIELD, [...displayedEdges, createdEdge]);
-  }, [createdEdge, displayedEdges, drawChosenHere, setRowValue]);
+  }, [createdEdge, displayedEdges, setRowValue]);
 
   /**
    * The connection types on offer, plus the ones this prompt names and the
@@ -405,8 +279,9 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
   const lostEdgeTypes = useLostReferences(displayedEdges, knownEdgeTypes);
 
   const edgeChoices = useMemo(() => {
+    // The type that this prompt creates is ticked and cannot be unticked.
     const offered = edgeChoicesOffered.map((option) =>
-      drawChosenHere && option.value === createdEdge
+      option.value === createdEdge
         ? { value: option.value, label: option.label, disabled: true }
         : { value: option.value, label: option.label },
     );
@@ -420,7 +295,7 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
         }),
       })),
     ];
-  }, [createdEdge, drawChosenHere, edgeChoicesOffered, intl, lostEdgeTypes]);
+  }, [createdEdge, edgeChoicesOffered, intl, lostEdgeTypes]);
 
   // Held for as long as the reader's language does not change: the control's
   // options are part of what it registers with, and a fresh array every render
@@ -434,8 +309,8 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
       },
       {
         value: TASK_HIGHLIGHT,
-        label: intl.formatMessage(messages.taskHighlightLabel),
-        description: intl.formatMessage(messages.taskHighlightDescription),
+        label: intl.formatMessage(messages.taskNominateLabel),
+        description: intl.formatMessage(messages.taskNominateDescription),
       },
       {
         value: TASK_CONNECT,
@@ -449,12 +324,13 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
   return (
     <>
       <Section
-        title={intl.formatMessage(messages.promptTextTitle)}
-        description={intl.formatMessage(messages.promptTextSectionDescription)}
+        title={intl.formatMessage(messages.configurePromptTitle)}
+        description={intl.formatMessage(messages.configurePromptDescription)}
       >
         <Field<typeof LocalizedRichTextField>
           name={TEXT_FIELD}
           label={intl.formatMessage(messages.promptTextLabel)}
+          hint={intl.formatMessage(messages.promptTextHint)}
           component={LocalizedRichTextField}
           shape={PROMPT_TEXT_SHAPE}
           dynamicValues="prompt"
@@ -462,43 +338,15 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
           initialValue={asLocalizedString(item[TEXT_FIELD])}
           required={intl.formatMessage(messages.promptTextRequired)}
         />
-      </Section>
-
-      <Section
-        title={intl.formatMessage(messages.taskTitle)}
-        description={intl.formatMessage(messages.taskDescription)}
-      >
         <Field<typeof RichSelectGroupField>
           name={TASK_FIELD}
           label={intl.formatMessage(messages.taskLabel)}
+          hint={intl.formatMessage(messages.taskHint)}
           component={RichSelectGroupField}
           options={taskOptions}
           initialValue={committedTask}
           required={intl.formatMessage(messages.taskRequired)}
         />
-        {task === TASK_CONNECT && (
-          <Field<typeof EntityTypePicker>
-            name={CREATE_EDGE_FIELD}
-            label={intl.formatMessage(messages.promptCreateEdgeLabel)}
-            component={EntityTypePicker}
-            entityType="edge"
-            {...(offerEdgeType === undefined
-              ? {}
-              : { offerType: offerEdgeType })}
-            initialValue={committedCreate}
-            required={intl.formatMessage(messages.promptCreateEdgeRequired)}
-          />
-        )}
-        {task === TASK_HIGHLIGHT &&
-          perType.map((nodeType, index) => (
-            <HighlightField
-              key={nodeType?.id ?? index}
-              item={item}
-              index={index}
-              nodeType={nodeType}
-              several={several}
-            />
-          ))}
         {task !== TASK_LAYOUT && (
           <Field<typeof ToggleField>
             name={ALLOW_POSITIONING_FIELD}
@@ -511,7 +359,24 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
         )}
       </Section>
 
+      {task === TASK_HIGHLIGHT && (
+        <Section
+          title={intl.formatMessage(messages.nominationTitle)}
+          description={intl.formatMessage(messages.nominationDescription)}
+        >
+          <NominationField
+            name={HIGHLIGHT_FIELD}
+            label={intl.formatMessage(messages.nominationLabel)}
+            hint={intl.formatMessage(messages.nominationHint)}
+            nodeTypes={nodeTypeIds}
+            committed={item[HIGHLIGHT_FIELD]}
+          />
+        </Section>
+      )}
+
       <Section
+        toggleable
+        defaultOpen={hasSortRules}
         title={intl.formatMessage(messages.promptPositionsTitle)}
         description={intl.formatMessage(messages.promptPositionsDescription)}
       >
@@ -540,26 +405,28 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
         title={intl.formatMessage(messages.promptEdgesTitle)}
         description={intl.formatMessage(messages.promptEdgesDescription)}
       >
-        {/*
-          Said only where it is TRUE: this prompt's connection type is locked
-          into the list because the researcher chose it a moment ago and the
-          effect above put it there. A prompt that arrived drawing a connection
-          it does not show is not locked and is not claimed to be.
-        */}
-        {drawChosenHere && createdEdge !== undefined && (
-          <Alert variant="info" className="my-7">
-            <AlertDescription>
-              {intl.formatMessage(messages.promptCreatedEdgeAlwaysShown)}
-            </AlertDescription>
-          </Alert>
-        )}
         <Field<typeof OptionalTickList>
           name={DISPLAY_EDGES_FIELD}
           label={intl.formatMessage(messages.promptDisplayEdgesLabel)}
+          hint={intl.formatMessage(messages.promptDisplayEdgesHint)}
           component={OptionalTickList}
           options={edgeChoices}
           initialValue={committedDisplay}
         />
+        {task === TASK_CONNECT && (
+          <Field<typeof EntityTypePicker>
+            name={CREATE_EDGE_FIELD}
+            label={intl.formatMessage(messages.promptCreateEdgeLabel)}
+            hint={intl.formatMessage(messages.promptCreateEdgeHint)}
+            component={EntityTypePicker}
+            entityType="edge"
+            {...(offerEdgeType === undefined
+              ? {}
+              : { offerType: offerEdgeType })}
+            initialValue={committedCreate}
+            required={intl.formatMessage(messages.promptCreateEdgeRequired)}
+          />
+        )}
       </Section>
     </>
   );

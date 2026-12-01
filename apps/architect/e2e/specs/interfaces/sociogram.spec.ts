@@ -229,9 +229,10 @@ test('shows two node types the protocol already has', async ({
   });
 });
 
-// On a stage that shows two node types, a highlight task has one Boolean
-// attribute picker for each type, and the saved prompt has one highlight
-// entry per type, each naming its own type's attribute.
+// On a stage that shows two node types, a nomination task has one row for
+// each type. Each type that is switched on has its own Boolean attribute, and
+// the saved prompt has one highlight entry per type, each naming its own
+// type's attribute.
 test('saves a highlight task with an attribute for each node type', async ({
   architectPage,
   seed,
@@ -286,7 +287,7 @@ test('saves a highlight task with an attribute for each node type', async ({
 
 // A connect task on the fixture's directed edge type (`asks_for_advice`,
 // allowed from person to person and from person to family member) saves the
-// type it creates, and the type is displayed too. The "Created edge type"
+// type it creates, and the type is displayed too. The "Edge type to create"
 // control offers only the types whose allowed connections permit a pair of
 // the stage's node types, so `lives_with` (family member to family member
 // only) is not offered on a stage that shows people.

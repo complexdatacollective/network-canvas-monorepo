@@ -123,7 +123,7 @@ export const LayoutTask: Story = {
 };
 
 /**
- * A highlighting task prints one row for each node type it marks, and says
+ * A nomination task prints one row for each node type it nominates, and says
  * that participants can also position nodes.
  */
 export const HighlightTaskForEachNodeType: Story = {
@@ -136,13 +136,13 @@ export const HighlightTaskForEachNodeType: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(rowLabelled(canvasElement, 'Task')).toHaveTextContent(
-      'Highlight nodes',
+      'Nominate nodes',
     );
     await expect(
       rowLabelled(canvasElement, 'Allow positioning'),
     ).toHaveTextContent('Yes');
     const rows = within(canvasElement)
-      .getAllByText('Highlight attribute')
+      .getAllByText('Nomination attribute')
       .map((rowLabel) => rowValue(rowLabel.closest('tr')));
     await expect(rows).toHaveLength(2);
     await expect(rows[0]).toHaveTextContent('Personclose');
@@ -173,7 +173,7 @@ export const ConnectTaskOnADirectedEdgeType: Story = {
       }),
     ).toHaveAttribute('href', `#entity-${ADVICE}`);
     await expect(
-      within(canvasElement).queryByText('Highlight attribute'),
+      within(canvasElement).queryByText('Nomination attribute'),
     ).not.toBeInTheDocument();
   },
 };

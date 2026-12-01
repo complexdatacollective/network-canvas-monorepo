@@ -95,7 +95,7 @@ const index = [
 ];
 
 describe('Protocol Summary Sociogram task', () => {
-  it('prints the highlight task and each highlight entry', () => {
+  it('prints the nomination task and each highlight entry', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <SummaryContext.Provider
@@ -114,9 +114,9 @@ describe('Protocol Summary Sociogram task', () => {
     );
 
     const taskRow = screen.getByText('Task').closest('tr');
-    expect(taskRow).toHaveTextContent('Highlight nodes');
+    expect(taskRow).toHaveTextContent('Nominate nodes');
     const highlightRows = screen
-      .getAllByText('Highlight attribute')
+      .getAllByText('Nomination attribute')
       .map((label) => label.closest('tr'));
     expect(highlightRows).toHaveLength(2);
     expect(highlightRows[0]).toHaveTextContent('Person');
@@ -140,7 +140,7 @@ describe('Protocol Summary Sociogram task', () => {
     );
 
     expect(screen.getByText('Task').closest('tr')).toHaveTextContent(label);
-    expect(screen.queryByText('Highlight attribute')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nomination attribute')).not.toBeInTheDocument();
   });
 
   it.each([

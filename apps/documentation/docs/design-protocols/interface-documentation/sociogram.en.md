@@ -37,15 +37,15 @@ Positions are stored as normalized coordinates that a [responsive SVG background
 
 ### Prompt tasks
 
-Each prompt has a **Task**, which is one of the following:
+Each prompt has a task, which you choose in **Task type**. It is one of the following:
 
 - **Position nodes**: the participant drags nodes onto the canvas and moves them. In manual mode, they can also drag nodes back to the bucket. This is the task of a new prompt.
-- **Highlight nodes**: the participant taps nodes to set a boolean attribute to true or false.
-- **Connect nodes**: the participant taps two nodes to create an edge of the type that you choose in **Created edge type**.
+- **Nominate nodes**: the participant taps nodes to nominate them. Each tap switches a boolean attribute between true and false.
+- **Connect nodes**: the participant taps two nodes to create an edge of the type that you choose in **Edge type to create**.
 
-During a highlight or connect task, the participant can also position nodes in the same way as during a positioning task. To prevent this, turn off **Allow positioning** on the prompt. Placed nodes then cannot be moved during the prompt, and nodes that are still in the bucket cannot be placed.
+During a nominate or connect task, the participant can also position nodes in the same way as during a positioning task. To prevent this, turn off **Allow nodes to be repositioned** on the prompt. Placed nodes then cannot be moved during the prompt, and nodes that are still in the bucket cannot be placed.
 
-Only nodes that are already on the canvas can be highlighted or connected. If the stage is the first to use its layout, is in manual mode, and its first prompt does not let the participant position nodes, Architect shows the alert "Nodes are not placed before this task".
+Only nodes that are already on the canvas can be nominated or connected. If the stage is the first to use its layout, is in manual mode, and its first prompt does not let the participant position nodes, Architect shows the alert "Nodes are not placed before this task".
 
 </AppOnly>
 
@@ -78,7 +78,7 @@ Consider customizing the background to orient participants to the activity or to
 
 <AppOnly app="current">
 
-When the stage shows several node types, each type has its own sort rules for its unplaced nodes, under the **Sort unplaced nodes of type** setting for that type. You can also set the order in which the types are listed in the bucket under **Order of node types**. If you do not set an order, the types follow the order in which the stage lists them.
+To sort the nodes that have not been placed yet, turn on the prompt's **Sort unplaced nodes** section. The section is closed on a new prompt and open on a prompt that already has sort rules. When the stage shows several node types, each type has its own sort rules for its unplaced nodes, under the **Sort unplaced nodes of type** setting for that type. You can also set the order in which the types are listed in the bucket under **Order of node types**. If you do not set an order, the types follow the order in which the stage lists them.
 
 </AppOnly>
 
@@ -90,7 +90,9 @@ Tapping a node can let the participant draw ties. On a prompt configured for **e
 
 If the created edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), the order of the taps matters. Tapping one node and then another creates an edge from the first node to the second, and the canvas draws an arrowhead at the second node. Tapping the same two nodes in the same order again removes the edge. Tapping them in the opposite order creates the edge in the other direction. When edges run in both directions between two nodes, the canvas draws one line with an arrowhead at each end. Removing one direction leaves the other edge with its single arrowhead.
 
-If the edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. Other nodes are dimmed and cannot be tapped. The **Created edge type** picker offers only edge types that can connect at least one pair of the stage's node types.
+If the edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. Other nodes are dimmed and cannot be tapped. The **Edge type to create** picker offers only edge types that can connect at least one pair of the stage's node types.
+
+You choose the edge types that a prompt displays in **Edges to display**, in the prompt's **Edges** section. On a connect task, the edge type that the prompt creates is ticked there and cannot be unticked.
 
 </AppOnly>
 
@@ -102,9 +104,9 @@ Independently, a prompt can **display** one or more edge types, which is useful 
 
 <AppOnly app="current">
 
-On a **Highlight nodes** prompt, tapping a node switches a boolean attribute between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute, such as whether each alter belongs to a group, directly on the canvas.
+On a **Nominate nodes** prompt, tapping a node switches a boolean attribute between true and false, and nodes whose value is true are highlighted. This lets you collect a yes/no attribute, such as whether each alter belongs to a group, directly on the canvas.
 
-When the stage shows several node types, you choose the attribute for each type separately, in the **Boolean attribute for** setting for that type. Nodes of a type that has no highlight attribute on the prompt cannot be tapped during that prompt. The participant can still move them, unless the prompt turns off **Allow positioning**.
+In the prompt's **Nomination configuration** section, each node type that the stage shows has a switch. Turn on each type that the participant can nominate, and choose the attribute that records the nomination in the **Boolean attribute for** setting for that type. At least one type must be turned on. On a stage that shows one node type, its switch is already on. Nodes of a type that is turned off cannot be tapped during that prompt. The participant can still move them, unless the prompt turns off **Allow nodes to be repositioned**.
 
 A schema 9 Sociogram no longer highlights nodes on prompts of the other two tasks. To show an attribute during discussion, use a [Narrative](/en/design-protocols/interface-documentation/narrative) stage.
 

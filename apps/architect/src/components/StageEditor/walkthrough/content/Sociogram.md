@@ -76,14 +76,18 @@ In **Automatic mode**, Network Canvas arranges the nodes for the participant whe
 Each prompt sets one task:
 
 - **Position nodes**: the participant drags nodes onto the canvas and moves them. This is the default.
-- **Highlight nodes**: the participant taps nodes to set a Boolean attribute to true or false.
+- **Nominate nodes**: the participant taps nodes to nominate them. Each tap switches a Boolean attribute between true and false.
 - **Connect nodes**: the participant taps two nodes to create an edge of the type you choose.
 
-During a highlight or connect task, the participant can also drag nodes onto the canvas and move them. To prevent this, turn off **Allow positioning**.
+During a nominate or connect task, the participant can also drag nodes onto the canvas and move them. To prevent this, turn off **Allow nodes to be repositioned**.
 
-When the stage shows several node types, you set the highlight attribute for each type separately. Nodes of a type with no highlight attribute cannot be tapped during that prompt. Each type also has its own sort rules, which set the order of its unplaced nodes, and you can set the order in which the types are listed.
+For a nominate task, **Nomination configuration** lists each node type that the stage shows. Turn on each type that the participant can nominate, and choose the Boolean attribute that records the nomination for that type. Nodes of a type that is turned off cannot be tapped during that prompt.
 
-The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be highlighted or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, Architect shows a warning in this section.
+To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes**. Each node type has its own sort rules, and you can set the order in which the types are listed.
+
+Under **Edges**, tick the edge types that the prompt shows. For a connect task, also choose the **Edge type to create**. The prompt always shows the edges that it creates.
+
+The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be nominated or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, Architect shows a warning in this section.
 
 Every prompt uses the stage's layout, so positions carry over from one prompt to the next. To show nodes in a different arrangement, add another Sociogram stage that uses a different layout.
 
@@ -96,7 +100,7 @@ Read more about [prompts](https://documentation.networkcanvas.com/design-protoco
 
 If the edge type that a connect task creates is directed, the order of the taps matters. Tapping one node and then another creates an edge from the first node to the second, and the canvas draws an arrowhead at the second node. Tapping the same two nodes in the same order again removes the edge. Tapping them in the opposite order creates the edge in the other direction.
 
-If the edge type has rules about which node types it can connect, the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. The **Created edge type** picker offers only edge types that can connect at least one pair of the stage's node types.
+If the edge type has rules about which node types it can connect, the participant can only start an edge at a node that the rules allow, and can only finish it at a node that the rules allow for that start. The **Edge type to create** picker offers only edge types that can connect at least one pair of the stage's node types.
 
 <!-- include: background -->
 

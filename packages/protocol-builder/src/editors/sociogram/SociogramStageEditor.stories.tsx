@@ -76,10 +76,10 @@ export const Editing: Story = {
 
 /**
  * Choosing what a prompt asks the participant to do. Each task shows only its
- * own settings: highlighting asks for the attribute it marks, connecting
- * asks for the kind of connection it creates, and positioning asks for
- * neither. Highlighting and connecting also offer a switch, on by default,
- * that lets the participant position nodes during the task.
+ * own settings: nominating asks for the attribute that records a nomination,
+ * connecting asks for the type of edge it creates, and positioning asks for
+ * neither. Nominating and connecting also offer a switch, on by default, that
+ * lets the participant reposition nodes during the task.
  */
 export const ChoosingATask: Story = {
   play: async ({ canvasElement }) => {
@@ -95,15 +95,17 @@ export const ChoosingATask: Story = {
     const dialog = within(await screen.findByRole('dialog'));
 
     await userEvent.click(
-      dialog.getByRole('option', { name: /Highlight nodes/u }),
+      dialog.getByRole('option', { name: /Nominate nodes/u }),
     );
     await waitFor(async () => {
-      await expect(dialog.getByText('Boolean attribute')).toBeVisible();
+      await expect(
+        dialog.getByText('Boolean attribute for person'),
+      ).toBeVisible();
     });
-    await expect(dialog.queryByText('Created edge type')).toBeNull();
+    await expect(dialog.queryByText('Edge type to create')).toBeNull();
     await expect(
       dialog.getByRole('switch', {
-        name: 'Allow positioning',
+        name: 'Allow nodes to be repositioned',
       }),
     ).toBeChecked();
 
@@ -111,12 +113,12 @@ export const ChoosingATask: Story = {
       dialog.getByRole('option', { name: /Connect nodes/u }),
     );
     await waitFor(async () => {
-      await expect(dialog.getByText('Created edge type')).toBeVisible();
+      await expect(dialog.getByText('Edge type to create')).toBeVisible();
     });
-    await expect(dialog.queryByText('Boolean attribute')).toBeNull();
+    await expect(dialog.queryByText('Boolean attribute for person')).toBeNull();
     await expect(
       dialog.getByRole('switch', {
-        name: 'Allow positioning',
+        name: 'Allow nodes to be repositioned',
       }),
     ).toBeChecked();
 
@@ -124,13 +126,13 @@ export const ChoosingATask: Story = {
       dialog.getByRole('option', { name: /Position nodes/u }),
     );
     await waitFor(async () => {
-      await expect(dialog.queryByText('Created edge type')).toBeNull();
+      await expect(dialog.queryByText('Edge type to create')).toBeNull();
     });
-    await expect(dialog.queryByText('Boolean attribute')).toBeNull();
+    await expect(dialog.queryByText('Boolean attribute for person')).toBeNull();
     // A positioning task always lets the participant position nodes.
     await expect(
       dialog.queryByRole('switch', {
-        name: 'Allow positioning',
+        name: 'Allow nodes to be repositioned',
       }),
     ).toBeNull();
   },
@@ -244,8 +246,8 @@ export const FirstPromptDoesNotPositionNodes: Story = {
 
 /**
  * A stage that shows two node types. The subject is a set of tick boxes, and
- * each prompt sets a highlight attribute and sort rules for each type, and the
- * order the types are handed over in.
+ * each prompt sets nomination and sort rules for each type, and the order the
+ * types are handed over in.
  */
 export const SeveralNodeTypes: Story = {
   args: {
@@ -309,8 +311,15 @@ export const SeveralNodeTypes: Story = {
       ).toBeVisible();
     });
     await expect(
-      dialog.getByText('Boolean attribute for family member'),
-    ).toBeVisible();
+      dialog.getByRole('switch', { name: 'Nominate nodes of type person' }),
+    ).toBeChecked();
+    const nominateFamily = dialog.getByRole('switch', {
+      name: 'Nominate nodes of type family member',
+    });
+    await expect(nominateFamily).not.toBeChecked();
+    await expect(
+      dialog.queryByText('Boolean attribute for family member'),
+    ).toBeNull();
     await expect(
       dialog.getByRole('switch', {
         name: 'Sort unplaced nodes of type person',
@@ -323,8 +332,14 @@ export const SeveralNodeTypes: Story = {
     ).toBeChecked();
     await expect(dialog.getByText('Order of node types')).toBeVisible();
 
-    // Choosing an attribute for a second type, then emptying it again, leaves
-    // that type out of the task.
+    // Turning nomination on for a second type and choosing its attribute,
+    // then turning it off again, leaves that type out of the task.
+    await userEvent.click(nominateFamily);
+    await waitFor(async () => {
+      await expect(
+        dialog.getByText('Boolean attribute for family member'),
+      ).toBeVisible();
+    });
     const familyField = dialog
       .getByText('Boolean attribute for family member', {
         selector: 'label[id$="-label"]',
@@ -343,15 +358,10 @@ export const SeveralNodeTypes: Story = {
       return row;
     });
     await userEvent.click(option);
-    const clear = await dialog.findByRole('button', {
-      name: 'Do not highlight nodes of type family member',
-    });
-    await userEvent.click(clear);
+    await userEvent.click(nominateFamily);
     await waitFor(async () => {
       await expect(
-        dialog.queryByRole('button', {
-          name: 'Do not highlight nodes of type family member',
-        }),
+        dialog.queryByText('Boolean attribute for family member'),
       ).toBeNull();
     });
 

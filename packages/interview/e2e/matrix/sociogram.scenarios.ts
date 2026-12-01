@@ -924,7 +924,7 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
         edges: { display: [friendshipType.id, workType.id] },
       });
       // prompt2: create work edges with an explicitly EMPTY display — proves
-      // edges.create is not auto-added to edges.display at runtime.
+      // the created type is shown even when edges.display omits it.
       stage.addPrompt({
         text: 'Connect colleagues.',
         edges: { create: workType.id, display: [] },
@@ -982,10 +982,10 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
       );
       expect(new Set(strokes).size).toBe(2);
 
-      // prompt2 (gotcha): create is set but display is empty, so a new work
-      // edge lands in the network yet nothing new renders.
+      // prompt2: display is empty, but the created type is always shown, so
+      // the seeded work edge (Ash—Bea) renders and the friendship does not.
       await interview.nextButton.click();
-      await expect(lines).toHaveCount(0);
+      await expect(lines).toHaveCount(1);
 
       await stage.sociogram.clickNode('Cy');
       await expect(stage.sociogram.getNode('Cy')).toHaveAttribute(
@@ -1002,8 +1002,8 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
           return state?.edges.filter((e) => e.type === workTypeId).length ?? 0;
         })
         .toBe(2);
-      // edges.create is NOT auto-added to edges.display — still nothing renders.
-      await expect(lines).toHaveCount(0);
+      // The new work edge (Cy—Dee) renders beside the seeded one.
+      await expect(lines).toHaveCount(2);
     },
   };
 }

@@ -131,7 +131,7 @@ describe('the warning about a Sociogram layout with no positions', () => {
     const prompt = await openPrompt(harness);
     await harness.user.click(
       prompt.getByRole('switch', {
-        name: 'Allow positioning',
+        name: 'Allow nodes to be repositioned',
       }),
     );
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));

@@ -30,17 +30,25 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Guidance under the sociogram prompt list, addressed to the researcher building the stage.',
   },
-  promptTextTitle: {
-    id: 'protocolBuilder.networkCanvas.promptTextTitle',
-    defaultMessage: 'Participant prompt',
+  configurePromptTitle: {
+    id: 'protocolBuilder.networkCanvas.configurePromptTitle',
+    defaultMessage: 'Configure prompt',
     description:
-      'Heading of the group inside the sociogram prompt dialog holding the words the participant reads. A prompt is one task the participant is set.',
+      "Heading of the first group in the prompt dialog of a Sociogram stage in Architect's stage editor. It contains the prompt text, the task and the switch that lets participants reposition nodes. Configure is a verb. A prompt is one task that the participant is set during the stage. Read by the researcher who designs the protocol.",
   },
-  promptTextSectionDescription: {
-    id: 'protocolBuilder.networkCanvas.promptTextSectionDescription',
+  configurePromptDescription: {
+    id: 'protocolBuilder.networkCanvas.configurePromptDescription',
     defaultMessage:
-      'Write the instruction or question participants see for this task.',
-    description: 'Description of the participant-prompt group.',
+      'Set up what this prompt asks the participant to do, and how it behaves.',
+    description:
+      "Description of the Configure prompt group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
+  },
+  promptTextHint: {
+    id: 'protocolBuilder.networkCanvas.promptTextHint',
+    defaultMessage:
+      'Provide instructions to the participant about how to complete this task.',
+    description:
+      "Guidance under the prompt text box in the prompt dialog of a Sociogram stage in Architect's stage editor. The participant reads the prompt text during the interview. Read by the researcher who designs the protocol.",
   },
   promptTextLabel: {
     id: 'protocolBuilder.networkCanvas.promptTextLabel',
@@ -62,9 +70,9 @@ export const sociogramPromptMessages = defineMessages({
   },
   promptPositionsTitle: {
     id: 'protocolBuilder.networkCanvas.promptPositionsTitle',
-    defaultMessage: 'Unplaced nodes',
+    defaultMessage: 'Sort unplaced nodes',
     description:
-      'Heading of the group inside the sociogram prompt dialog deciding the order of the nodes the participant has not placed yet.',
+      "Heading, with a switch that opens and closes it, of the optional group in the prompt dialog of a Sociogram stage in Architect's stage editor that decides the order of the nodes that the participant has not placed yet. Sort is a verb. Read by the researcher who designs the protocol.",
   },
   promptPositionsDescription: {
     id: 'protocolBuilder.networkCanvas.promptPositionsDescription',
@@ -103,24 +111,18 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Shown in place of the sort-rules list while the prompt sorts by nothing in particular, saying what happens instead.',
   },
-  taskTitle: {
-    id: 'protocolBuilder.networkCanvas.taskTitle',
-    defaultMessage: 'Task',
-    description:
-      "Heading of the group inside the sociogram prompt dialog that chooses what the participant does while this prompt is shown. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
-  },
-  taskDescription: {
-    id: 'protocolBuilder.networkCanvas.taskDescription',
-    defaultMessage:
-      'Choose what participants do on the canvas while this prompt is shown.',
-    description:
-      "Description of the task group in the sociogram prompt dialog. The canvas is the area on which the participant places nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
-  },
   taskLabel: {
     id: 'protocolBuilder.networkCanvas.taskLabel',
     defaultMessage: 'Task type',
     description:
-      "Label of the control that chooses one of the three tasks a sociogram prompt can set: positioning nodes, highlighting nodes, or connecting nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Label of the control that chooses one of the three tasks a sociogram prompt can set: positioning nodes, nominating nodes, or connecting nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+  },
+  taskHint: {
+    id: 'protocolBuilder.networkCanvas.taskHint',
+    defaultMessage:
+      'Choose the primary task for this prompt. This will determine how the participant can interact with the nodes that are shown.',
+    description:
+      "Guidance under the Task type control in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
   },
   taskRequired: {
     id: 'protocolBuilder.networkCanvas.taskRequired',
@@ -141,18 +143,18 @@ export const sociogramPromptMessages = defineMessages({
     description:
       "Says what the participant does in the positioning task. A layout is a named set of node positions in the codebook; the stage chooses one. It is the sentence under the Position nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskHighlightLabel: {
-    id: 'protocolBuilder.networkCanvas.taskHighlightLabel',
-    defaultMessage: 'Highlight nodes',
+  taskNominateLabel: {
+    id: 'protocolBuilder.networkCanvas.taskNominateLabel',
+    defaultMessage: 'Nominate nodes',
     description:
-      "Name of the sociogram task in which tapping a node turns a true-or-false attribute on and off. The sentence under it is taskHighlightDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Name of the sociogram task in which the participant taps a node to nominate it, which switches a Boolean attribute of the node between true and false. The sentence under it is taskNominateDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
-  taskHighlightDescription: {
-    id: 'protocolBuilder.networkCanvas.taskHighlightDescription',
+  taskNominateDescription: {
+    id: 'protocolBuilder.networkCanvas.taskNominateDescription',
     defaultMessage:
-      'Participants tap a node to set a Boolean attribute to true or false.',
+      'Participants tap a node to nominate it. Each tap switches a Boolean attribute between true and false.',
     description:
-      "Says what the participant does in the highlighting task. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Highlight nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Says what the participant does in the nomination task. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Nominate nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
   taskConnectLabel: {
     id: 'protocolBuilder.networkCanvas.taskConnectLabel',
@@ -169,16 +171,16 @@ export const sociogramPromptMessages = defineMessages({
   },
   taskAllowPositioningLabel: {
     id: 'protocolBuilder.networkCanvas.taskAllowPositioningLabel',
-    defaultMessage: 'Allow positioning',
+    defaultMessage: 'Allow nodes to be repositioned',
     description:
-      "Label of the switch shown under the Highlight nodes and Connect nodes tasks of a sociogram prompt. When it is on, the participant can also drag nodes onto the canvas and move them during that task; when it is off, they can only tap nodes. It is on by default. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Label of the switch shown under the Nominate nodes and Connect nodes tasks of a sociogram prompt. When it is on, the participant can also drag nodes to new positions during that task; when it is off, they can only tap nodes. It is on by default. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
   taskAllowPositioningHint: {
     id: 'protocolBuilder.networkCanvas.taskAllowPositioningHint',
     defaultMessage:
-      'Participants can drag nodes onto the canvas and move them while this prompt is shown.',
+      'With this enabled, participants can drag nodes to reposition them on this prompt.',
     description:
-      "Guidance under the switch that lets the participant position nodes during a highlighting or connecting task of a sociogram prompt. The canvas is the area on which the participant places nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
+      "Guidance under the switch that lets the participant reposition nodes during a nomination or connection task of a sociogram prompt. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
   firstUseTitle: {
     id: 'protocolBuilder.networkCanvas.firstUseTitle',
@@ -189,15 +191,22 @@ export const sociogramPromptMessages = defineMessages({
   firstUseDescription: {
     id: 'protocolBuilder.networkCanvas.firstUseDescription',
     defaultMessage:
-      'Some of the nodes that this stage shows are not placed in this layout by any earlier stage, and the first prompt of this stage does not let participants position nodes. Nodes that are not placed cannot be highlighted or connected. Let participants position nodes during the first prompt, or choose Automatic mode under Layout.',
+      'Some of the nodes that this stage shows are not placed in this layout by any earlier stage, and the first prompt of this stage does not let participants position nodes. Nodes that are not placed cannot be nominated or connected. Let participants position nodes during the first prompt, or choose Automatic mode under Layout.',
     description:
-      'Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch "Allow positioning" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect\'s stage editor, and the researcher reads it.',
+      'Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch "Allow nodes to be repositioned" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect\'s stage editor, and the researcher reads it.',
   },
   promptCreateEdgeLabel: {
     id: 'protocolBuilder.networkCanvas.promptCreateEdgeLabel',
-    defaultMessage: 'Created edge type',
+    defaultMessage: 'Edge type to create',
     description:
-      'Label of the picker naming which kind of relationship tapping two nodes draws.',
+      "Label of the picker in the Edges group of a Sociogram prompt dialog in Architect's stage editor. It chooses the type of edge that is created when the participant taps two nodes during a Connect nodes task. Read by the researcher who designs the protocol.",
+  },
+  promptCreateEdgeHint: {
+    id: 'protocolBuilder.networkCanvas.promptCreateEdgeHint',
+    defaultMessage:
+      'Select the type of edge that will be created on this prompt.',
+    description:
+      "Guidance under the Edge type to create picker in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
   },
   promptCreateEdgeRequired: {
     id: 'protocolBuilder.networkCanvas.promptCreateEdgeRequired',
@@ -205,60 +214,31 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Refusal shown under the connection-type-created picker when the researcher saves a prompt that draws connections without saying which kind.',
   },
-  promptHighlightLabel: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightLabel',
-    defaultMessage: 'Boolean attribute',
-    description:
-      'Label of the picker naming which true-or-false codebook attribute tapping a node turns on and off.',
-  },
-  promptHighlightHint: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightHint',
-    defaultMessage:
-      'Select the attribute toggled when a participant taps a node.',
-    description: 'Guidance under the attribute-marked picker.',
-  },
-  promptHighlightEmpty: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightEmpty',
-    defaultMessage:
-      'This type has no Boolean attributes yet. Create one to record which nodes the participant marks.',
-    description:
-      'Shown under the attribute-marked picker when the node type that this stage is about has no attributes at all in the codebook. "This type" is that node type. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it.',
-  },
-  promptHighlightRequired: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightRequired',
-    defaultMessage: 'Choose the attribute tapping a node turns on and off.',
-    description:
-      'Refusal shown under the attribute-marked picker when the researcher saves a prompt that marks nodes without saying which attribute it marks.',
-  },
-  promptCreateHighlightLabel: {
-    id: 'protocolBuilder.networkCanvas.promptCreateHighlightLabel',
-    defaultMessage: 'Create a new Boolean attribute',
-    description:
-      'Button beside the attribute-marked picker that adds a boolean attribute to the codebook without leaving the stage. Also the title of the dialog it opens.',
-  },
   promptEdgesTitle: {
     id: 'protocolBuilder.networkCanvas.promptEdgesTitle',
-    defaultMessage: 'Displayed edges',
+    defaultMessage: 'Edges',
     description:
-      'Heading of the group inside the sociogram prompt dialog deciding which kinds of relationship are drawn while this prompt is on screen.',
+      "Heading of the group in the prompt dialog of a Sociogram stage in Architect's stage editor that chooses which edges are shown during this prompt and which type of edge it creates. An edge is a connection between two nodes. Read by the researcher who designs the protocol.",
   },
   promptEdgesDescription: {
     id: 'protocolBuilder.networkCanvas.promptEdgesDescription',
-    defaultMessage: 'Choose the edge types shown on this prompt.',
-    description: 'Description of the connections-shown group.',
-  },
-  promptCreatedEdgeAlwaysShown: {
-    id: 'protocolBuilder.networkCanvas.promptCreatedEdgeAlwaysShown',
     defaultMessage:
-      'The kind of connection this prompt creates is always shown, so it cannot be unticked.',
+      'Configure how edges are displayed or created on this prompt.',
     description:
-      'Notice above the connection-types tick list explaining why one entry is ticked and cannot be changed: drawing a connection the participant cannot see is not something a researcher can have meant.',
+      "Description of the Edges group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
   },
   promptDisplayEdgesLabel: {
     id: 'protocolBuilder.networkCanvas.promptDisplayEdgesLabel',
-    defaultMessage: 'Edge types',
+    defaultMessage: 'Edges to display',
     description:
-      'Label of the tick list choosing which edge types are drawn while one sociogram prompt is on screen.',
+      "Label of the tick list in the Edges group of a Sociogram prompt dialog in Architect's stage editor. It chooses which edge types are drawn while this prompt is shown. Read by the researcher who designs the protocol.",
+  },
+  promptDisplayEdgesHint: {
+    id: 'protocolBuilder.networkCanvas.promptDisplayEdgesHint',
+    defaultMessage:
+      'Select all edges that should be displayed on this prompt. Edge types that can be created here are always shown.',
+    description:
+      "Guidance under the Edges to display tick list in the prompt dialog of a Sociogram stage in Architect's stage editor. The type of edge that a Connect nodes task creates is always ticked and cannot be unticked. Read by the researcher who designs the protocol.",
   },
   promptEmptyPreview: {
     id: 'protocolBuilder.networkCanvas.promptEmptyPreview',
@@ -266,31 +246,37 @@ export const sociogramPromptMessages = defineMessages({
     description:
       'Stands in for a prompt’s text in the collapsed row of the sociogram prompt list while the researcher has not written any yet.',
   },
-  promptHighlightLabelForType: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightLabelForType',
-    defaultMessage: 'Boolean attribute for {nodeType}',
+  promptNominationRequired: {
+    id: 'protocolBuilder.networkCanvas.promptNominationRequired',
+    defaultMessage: 'Turn on nomination for at least one node type.',
     description:
-      'Label of one of the pickers in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member, naming which true-or-false attribute tapping a node of one kind turns on and off. {nodeType} is the name the researcher gave that kind, such as "Person" or "Place".',
+      "Error shown under the nomination settings of a Sociogram prompt in Architect's stage editor when the researcher saves a Nominate nodes prompt with nomination turned off for every node type. Read by the researcher who designs the protocol.",
   },
-  promptHighlightHintSeveral: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightHintSeveral',
+  nominationTitle: {
+    id: 'protocolBuilder.networkCanvas.nominationTitle',
+    defaultMessage: 'Nomination configuration',
+    description:
+      "Heading of the group in the prompt dialog of a Sociogram stage in Architect's stage editor that is shown for the Nominate nodes task. It chooses which node types participants can nominate, and the Boolean attribute that records the nomination for each type. Read by the researcher who designs the protocol.",
+  },
+  nominationDescription: {
+    id: 'protocolBuilder.networkCanvas.nominationDescription',
     defaultMessage:
-      'Select the attribute that is turned on and off when a participant taps a node of this type. Leave it empty if nodes of this type should not be highlighted during this prompt.',
+      'Configure the behaviour of node attribute nomination. If this stage shows multiple node types, you can choose to specify or omit configuration for each type.',
     description:
-      'Guidance under each attribute picker in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member. Nodes of a kind with no attribute chosen cannot be tapped during this prompt.',
+      "Description of the Nomination configuration group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol.",
   },
-  promptHighlightClearForType: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightClearForType',
-    defaultMessage: 'Do not highlight nodes of type {nodeType}',
+  nominationLabel: {
+    id: 'protocolBuilder.networkCanvas.nominationLabel',
+    defaultMessage: 'Node types',
     description:
-      'Button under one of the attribute pickers in the sociogram prompt dialog, read by the researcher designing a stage that shows several kinds of network member. It empties the picker, so that participants cannot tap nodes of that kind during this prompt. {nodeType} is the name the researcher gave that kind, such as "Person" or "Place".',
+      "Label of the list of node types in the Nomination configuration group of a Sociogram prompt dialog in Architect's stage editor. Each node type has a switch that turns nomination on for it. Read by the researcher who designs the protocol.",
   },
-  promptHighlightRequiredSeveral: {
-    id: 'protocolBuilder.networkCanvas.promptHighlightRequiredSeveral',
+  nominationHint: {
+    id: 'protocolBuilder.networkCanvas.nominationHint',
     defaultMessage:
-      'For at least one node type, choose the attribute that is turned on and off when a participant taps a node.',
+      'Turn on each node type that participants can nominate, and choose the Boolean attribute that records the nomination.',
     description:
-      'Refusal shown under the first attribute picker of a sociogram prompt on a stage that shows several kinds of network member, when the researcher saves a prompt that marks nodes without choosing an attribute for any kind.',
+      "Guidance under the list of node types in the Nomination configuration group of a Sociogram prompt dialog in Architect's stage editor. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol.",
   },
   promptSortTitleForType: {
     id: 'protocolBuilder.networkCanvas.promptSortTitleForType',

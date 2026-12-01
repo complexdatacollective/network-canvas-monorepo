@@ -1,6 +1,5 @@
 import { createSelector, type Selector } from '@reduxjs/toolkit';
 import { isNil } from 'es-toolkit';
-import { get } from 'es-toolkit/compat';
 
 import type { NcEdge, NcNode } from '@codaco/shared-consts';
 
@@ -21,9 +20,21 @@ const getStageLayout = createSelector(getCurrentStage, (stage) =>
     : null,
 );
 
+/**
+ * The edge types the current prompt shows: those it lists in `edges.display`,
+ * and the type it creates, which is always shown so that the participant can
+ * see the edges they create.
+ */
 const getPromptDisplayEdges = createDeepEqualSelector(
   getCurrentPrompt,
-  (prompt) => (prompt ? get(prompt, 'edges.display', []) : []),
+  (prompt): string[] => {
+    const edges = prompt && 'edges' in prompt ? prompt.edges : undefined;
+    const display = edges?.display ?? [];
+    const create = edges?.create;
+    return create === undefined || display.includes(create)
+      ? display
+      : [...display, create];
+  },
 );
 
 /**

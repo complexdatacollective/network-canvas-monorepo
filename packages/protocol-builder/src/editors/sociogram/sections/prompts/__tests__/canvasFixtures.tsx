@@ -85,9 +85,9 @@ export const openPrompt = async (
  * One of the open prompt dialog's attribute pickers, waited for.
  *
  * `attributeField` is synchronous, and the picker a prompt marks nodes with is
- * drawn only once the prompt is a highlight task — so it is not on screen
- * at the moment that answer is given. Waiting here keeps that wait covering ONE
- * thing: the picker arriving.
+ * drawn only once the prompt is a nomination task and its node type is switched
+ * on — so it is not on screen at the moment that answer is given. Waiting here
+ * keeps that wait covering ONE thing: the picker arriving.
  */
 export const promptAttributeField = async (
   label: string,

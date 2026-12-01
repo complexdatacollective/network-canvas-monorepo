@@ -3,7 +3,6 @@ import { useCallback, useMemo } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import {
-  createProtocolObjectId,
   firstPromptStartsWithUnplacedNodes,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -12,6 +11,7 @@ import {
   buildVariableRoleMap,
   hasValidatedUse,
 } from '../../../../codebook/variableRoles.ts';
+import { asNominationEntries } from '../../../../fields/NominationField.tsx';
 import { stagePlacement } from '../../../../fields/stageDestination.ts';
 import {
   crossClassPickIssue,
@@ -39,7 +39,7 @@ import { useProtocolContext } from '../../../../state/protocolContext.ts';
 import { useDraftSociogram } from '../useDraftSociogram.ts';
 import {
   ALLOW_POSITIONING_FIELD,
-  highlightFieldName,
+  HIGHLIGHT_FIELD,
   NODE_TYPE_ORDER_FIELD,
   SociogramPromptFields,
   SociogramPromptPreview,
@@ -70,15 +70,14 @@ const savedHighlightFor = (highlight: unknown, type: string): string =>
 /** The task of a saved prompt, read from its shape. */
 const taskOf = (row: RowValues): string => {
   if (asNestedText(row.edges, 'create') !== undefined) return TASK_CONNECT;
-  if (recordsOf(row.highlight).length > 0) return TASK_HIGHLIGHT;
+  if (recordsOf(row[HIGHLIGHT_FIELD]).length > 0) return TASK_HIGHLIGHT;
   return TASK_LAYOUT;
 };
 
 /**
  * Opens a prompt with its task in its own dialog field, and with each node
- * type's highlight attribute and sort rules in that type's own dialog fields,
- * so each picker edits one value and each sort group edits one type's rules
- * rather than the saved lists of every type.
+ * type's sort rules in that type's own dialog field, so each sort group edits
+ * one type's rules rather than the saved list of every type.
  */
 const expandPromptFor =
   (types: readonly string[]) =>
@@ -90,14 +89,7 @@ const expandPromptFor =
     // Until the stage has a node type, its rules stay as they are for the
     // one sort group that waits for it.
     if (types.length === 0) return row;
-    const expanded = expandTypedSortRules(row, 'sortOrder', types);
-    types.forEach((type, index) => {
-      const variable = asText(entryForType(row.highlight, type)?.variable);
-      if (variable !== undefined) {
-        expanded[highlightFieldName(index)] = variable;
-      }
-    });
-    return expanded;
+    return expandTypedSortRules(row, 'sortOrder', types);
   };
 
 /**
@@ -122,7 +114,7 @@ const withDraftInPlace = (
  * The list, its ordering, its dialog and its rule that a stage must ask
  * something are the package's shared prompt section. This section adds the
  * shape of a saved prompt, which depends on its task, the check that a
- * highlight task does not mark an attribute a form collects, and a warning
+ * nomination task does not mark an attribute a form collects, and a warning
  * when no node can have been placed before this stage's first prompt.
  */
 export default function SociogramPromptsSection() {
@@ -164,35 +156,37 @@ export default function SociogramPromptsSection() {
       if (types.length === 0) return { row };
       if (row[TASK_FIELD] !== TASK_HIGHLIGHT) return { row };
 
-      const fieldErrors: Record<string, string> = {};
-      types.forEach((type, index) => {
-        const field = highlightFieldName(index);
-        const pick = asText(row[field]);
-        if (pick === undefined) return;
-        const subject: CodebookSubject = { entity: 'node', type };
-        const issue = crossClassPickIssue({
-          variableId: pick,
-          originalVariableId: savedMarkFor(context.openedOn.id, type),
-          hasConflictingUse: (variableId) =>
-            hasValidatedUse(roleMap, subject, variableId),
-          allVariables: variablesForSubject(protocolContext, subject),
-          message: validatedElsewhereMessage,
-        });
-        if (issue !== undefined) fieldErrors[field] = issue;
-      });
-      // A single type's picker is required by its own field; on a stage that
-      // shows several, each is optional but the prompt must mark something.
-      const picked = types.some(
-        (_type, index) => asText(row[highlightFieldName(index)]) !== undefined,
+      const entries = asNominationEntries(row[HIGHLIGHT_FIELD]).filter(
+        (entry) => types.includes(entry.type),
       );
-      if (types.length > 1 && !picked) {
-        fieldErrors[highlightFieldName(0)] = intl.formatMessage(
-          messages.promptHighlightRequiredSeveral,
-        );
+      if (entries.length === 0) {
+        return {
+          refused: {
+            fieldErrors: {
+              [HIGHLIGHT_FIELD]: intl.formatMessage(
+                messages.promptNominationRequired,
+              ),
+            },
+          },
+        };
       }
-      return Object.keys(fieldErrors).length === 0
+      const issue = entries
+        .map((entry) => {
+          if (entry.variable === undefined) return undefined;
+          const subject: CodebookSubject = { entity: 'node', type: entry.type };
+          return crossClassPickIssue({
+            variableId: entry.variable,
+            originalVariableId: savedMarkFor(context.openedOn.id, entry.type),
+            hasConflictingUse: (variableId) =>
+              hasValidatedUse(roleMap, subject, variableId),
+            allVariables: variablesForSubject(protocolContext, subject),
+            message: validatedElsewhereMessage,
+          });
+        })
+        .find((message) => message !== undefined);
+      return issue === undefined
         ? { row }
-        : { refused: { fieldErrors } };
+        : { refused: { fieldErrors: { [HIGHLIGHT_FIELD]: issue } } };
     },
     [intl, protocolContext, roleMap, savedMarkFor, types],
   );
@@ -202,8 +196,9 @@ export default function SociogramPromptsSection() {
   /**
    * The saved shape of a prompt: only the fields of its own task. Fields of a
    * task the researcher switched away from are dropped, and the task itself
-   * is not saved: it is read from the prompt's shape. A highlight task gets
-   * an entry for each node type it marks, and a highlight or connect task
+   * is not saved: it is read from the prompt's shape. A nomination task gets
+   * an entry for each stage node type that it nominates, a connect task
+   * always displays the type it creates, and a nomination or connect task
    * keeps `allowPositioning` only when it is off. The sort rules of every
    * type are joined into one list with each rule naming its type, and the
    * order of the node types is kept only on a stage that shows several.
@@ -211,26 +206,27 @@ export default function SociogramPromptsSection() {
   const collapseRow = useCallback(
     (row: unknown): unknown => {
       if (!isRecord(row)) return row;
-      // The first highlight field goes whether or not the stage has a type
-      // yet: it is the dialog's, never the saved prompt's.
-      const perTypeFields = new Set([
-        highlightFieldName(0),
-        ...types.map((_type, index) => highlightFieldName(index)),
-      ]);
       const {
-        highlight,
+        [HIGHLIGHT_FIELD]: highlight,
         edges,
         [NODE_TYPE_ORDER_FIELD]: nodeTypeOrder,
         [TASK_FIELD]: task,
         [ALLOW_POSITIONING_FIELD]: allowPositioning,
-        ...others
+        ...rest
       } = collapseTypedSortRules(row, 'sortOrder', types);
-      const rest = Object.fromEntries(
-        Object.entries(others).filter(([key]) => !perTypeFields.has(key)),
-      );
       const connects = task === TASK_CONNECT;
-      const display = isRecord(edges) ? edges.display : undefined;
+      const storedDisplay = isRecord(edges) ? edges.display : undefined;
       const create = isRecord(edges) ? edges.create : undefined;
+      // The type that a connect task creates is always displayed.
+      const createdType = connects ? asText(create) : undefined;
+      const display =
+        createdType === undefined ||
+        (Array.isArray(storedDisplay) && storedDisplay.includes(createdType))
+          ? storedDisplay
+          : [
+              ...(Array.isArray(storedDisplay) ? storedDisplay : []),
+              createdType,
+            ];
       // Only a connect task keeps an empty display: on any other task an
       // edges object that displays nothing is refused by the schema.
       const keepDisplay =
@@ -240,25 +236,18 @@ export default function SociogramPromptsSection() {
         ...(keepDisplay ? { display } : {}),
         ...(connects && create !== undefined ? { create } : {}),
       };
-      const highlightEntries = types.flatMap((type, index) => {
-        const variable = asText(row[highlightFieldName(index)]);
-        if (variable === undefined) return [];
-        return [
-          {
-            id:
-              asText(entryForType(highlight, type)?.id) ??
-              createProtocolObjectId(),
-            type,
-            variable,
-          },
-        ];
-      });
+      const highlightEntries = asNominationEntries(highlight).flatMap(
+        ({ id, type, variable }) =>
+          variable === undefined || (types.length > 0 && !types.includes(type))
+            ? []
+            : [{ id, type, variable }],
+      );
       const order = nodeTypeOrderToSave(nodeTypeOrder, types);
       return {
         ...rest,
         ...(Object.keys(keptEdges).length === 0 ? {} : { edges: keptEdges }),
         ...(task === TASK_HIGHLIGHT && highlightEntries.length > 0
-          ? { highlight: highlightEntries }
+          ? { [HIGHLIGHT_FIELD]: highlightEntries }
           : {}),
         ...(task !== TASK_LAYOUT && allowPositioning === false
           ? { [ALLOW_POSITIONING_FIELD]: false }

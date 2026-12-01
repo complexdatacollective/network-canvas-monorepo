@@ -70,9 +70,9 @@ const extraMessages = defineMessages({
   },
   taskHighlight: {
     id: 'architect.summary.prompt.taskHighlight',
-    defaultMessage: 'Highlight nodes',
+    defaultMessage: 'Nominate nodes',
     description:
-      "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to set a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to nominate them, which sets a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
   },
   taskConnect: {
     id: 'architect.summary.prompt.taskConnect',
@@ -94,9 +94,9 @@ const extraMessages = defineMessages({
   },
   highlightattribute: {
     id: 'architect.summary.prompt.highlightattribute',
-    defaultMessage: 'Highlight attribute',
+    defaultMessage: 'Nomination attribute',
     description:
-      "Row label in a Sociogram prompt's table in the printable protocol summary; its value is a node type and the Boolean variable set when a participant highlights a node of that type. The table has one such row for each node type the prompt highlights. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
+      "Row label in a Sociogram prompt's table in the printable protocol summary; its value is a node type and the Boolean variable set when a participant nominates a node of that type. The table has one such row for each node type that the prompt nominates. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to.",
   },
   negativeOptionLabel: {
     id: 'architect.summary.prompt.negativeOptionLabel',
