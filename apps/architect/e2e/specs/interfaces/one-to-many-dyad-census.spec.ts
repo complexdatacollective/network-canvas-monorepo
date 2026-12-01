@@ -169,8 +169,10 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
   expect(stage.prompts[0]).toMatchObject({
     createEdge: advice,
     focalRole: 'target',
+    // A new prompt removes nodes after their turn, and keeps that setting
+    // while it is hidden, so it still applies if the edge type changes.
+    removeAfterConsideration: true,
   });
-  expect(stage.prompts[0]).not.toHaveProperty('removeAfterConsideration');
 });
 
 // On a stage with two node types, a prompt names its focal node types. A new
@@ -283,7 +285,7 @@ test('saves the focal node types of prompts on a stage with two node types', asy
     focalTypes: [familyMember],
   });
   expect(stage.prompts[1]).not.toHaveProperty('focalRole');
-  expect(stage.prompts[1]).not.toHaveProperty('removeAfterConsideration');
+  expect(stage.prompts[1]).toHaveProperty('removeAfterConsideration', true);
   expect(stage.prompts[2]).toMatchObject({
     createEdge: advice,
     focalTypes: [person, familyMember],
