@@ -62,7 +62,7 @@ The **Created edge type** controls what is created by nominating an alter. If th
 
 When the stage shows more than one node type, **Focal node types** sets which alters take a turn as the focal node. Only the alters of the ticked types take a turn.
 
-When the edge type is directed, **Edges created on this prompt** sets which way the edges point. They either go from the focal node to the listed alters, or go from the listed alters to the focal node. If only one direction works for the focal node types, Architect chooses it for you.
+When the edge type is directed, **Edges created on this prompt** sets which way the edges point. Choose **From the focal node to the listed nodes** or **From the listed nodes to the focal node**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select. If only one direction works for the focal node types, Architect chooses it for you.
 
 The summary **Who is asked about whom** lists, for each focal node type, the node types that its alters are asked about. It warns you if a node type on the stage is not part of the prompt. When the edge type is undirected, it also notes when a pair of focal nodes is asked about twice, once from each alter.
 

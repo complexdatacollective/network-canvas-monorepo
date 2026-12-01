@@ -86,7 +86,7 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
 });
 
 // On the fixture's directed edge type (`asks_for_advice`), the prompt asks
-// which way each edge points. Choosing "go from the listed nodes to the focal
+// which way each edge points. Choosing "From the listed nodes to the focal
 // node" saves the focal role `target`. The control is absent for an
 // undirected type. The edge type picker offers every edge type, including
 // `lives_with`, whose allowed connections do not include person: choosing it

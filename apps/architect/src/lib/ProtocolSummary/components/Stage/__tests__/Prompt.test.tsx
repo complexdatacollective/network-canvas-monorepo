@@ -359,8 +359,8 @@ const renderCensusPrompt = (prompt: Record<string, unknown>) =>
 
 describe('Protocol Summary One to Many Dyad Census prompt', () => {
   it.each([
-    [undefined, 'go from the focal node to the listed nodes'],
-    ['target', 'go from the listed nodes to the focal node'],
+    [undefined, 'From the focal node to the listed nodes'],
+    ['target', 'From the listed nodes to the focal node'],
   ])(
     'prints the direction of a directed prompt with focal role %s',
     (focalRole, label) => {

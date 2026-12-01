@@ -126,7 +126,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.censusPrompts.oneToManyDirectionLabel',
     defaultMessage: 'Edges created on this prompt',
     description:
-      'Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed. Each choice completes the sentence that the label begins, for example “Edges created on this prompt go from the focal node to the listed nodes”.',
+      'Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed. Its two choices say which way the edges point, for example “From the focal node to the listed nodes”.',
   },
   directionHint: {
     id: 'protocolBuilder.censusPrompts.oneToManyDirectionHint',
@@ -137,15 +137,15 @@ const messages = defineMessages({
   },
   directionFromFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManyDirectionFromFocal',
-    defaultMessage: 'go from the focal node to the listed nodes',
+    defaultMessage: 'From the focal node to the listed nodes',
     description:
-      'One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It completes the sentence that the label begins. With this choice, each edge points from the focal node to a node that the participant selects.',
+      'One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from the focal node to a node that the participant selects.',
   },
   directionToFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManyDirectionToFocal',
-    defaultMessage: 'go from the listed nodes to the focal node',
+    defaultMessage: 'From the listed nodes to the focal node',
     description:
-      'One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It completes the sentence that the label begins. With this choice, each edge points from a node that the participant selects to the focal node.',
+      'One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from a node that the participant selects to the focal node.',
   },
   directionFromFocalProblem: {
     id: 'protocolBuilder.censusPrompts.oneToManyDirectionFromFocalProblem',

@@ -18,8 +18,8 @@ export const edgeDirection = (dialog: Locator): Locator =>
   });
 
 const DIRECTION_LABELS = {
-  fromFocal: 'go from the focal node to the listed nodes',
-  toFocal: 'go from the listed nodes to the focal node',
+  fromFocal: 'From the focal node to the listed nodes',
+  toFocal: 'From the listed nodes to the focal node',
 } as const;
 
 export const directionChoice = (

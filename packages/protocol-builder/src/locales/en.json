@@ -648,8 +648,8 @@
     "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
   },
   "protocolBuilder.censusPrompts.oneToManyDirectionFromFocal": {
-    "defaultMessage": "go from the focal node to the listed nodes",
-    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It completes the sentence that the label begins. With this choice, each edge points from the focal node to a node that the participant selects."
+    "defaultMessage": "From the focal node to the listed nodes",
+    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from the focal node to a node that the participant selects."
   },
   "protocolBuilder.censusPrompts.oneToManyDirectionFromFocalProblem": {
     "defaultMessage": "{count, plural, one {This edge type cannot go from a node of type {nodeTypes} to any node type on this stage. Choose the other direction.} other {This edge type cannot go from nodes of these types to any node type on this stage: {nodeTypes}. Choose the other direction.}}",
@@ -661,11 +661,11 @@
   },
   "protocolBuilder.censusPrompts.oneToManyDirectionLabel": {
     "defaultMessage": "Edges created on this prompt",
-    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed. Each choice completes the sentence that the label begins, for example “Edges created on this prompt go from the focal node to the listed nodes”."
+    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed. Its two choices say which way the edges point, for example “From the focal node to the listed nodes”."
   },
   "protocolBuilder.censusPrompts.oneToManyDirectionToFocal": {
-    "defaultMessage": "go from the listed nodes to the focal node",
-    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It completes the sentence that the label begins. With this choice, each edge points from a node that the participant selects to the focal node."
+    "defaultMessage": "From the listed nodes to the focal node",
+    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from a node that the participant selects to the focal node."
   },
   "protocolBuilder.censusPrompts.oneToManyDirectionToFocalProblem": {
     "defaultMessage": "{count, plural, one {This edge type cannot go to a node of type {nodeTypes} from any node type on this stage. Choose the other direction.} other {This edge type cannot go to nodes of these types from any node type on this stage: {nodeTypes}. Choose the other direction.}}",

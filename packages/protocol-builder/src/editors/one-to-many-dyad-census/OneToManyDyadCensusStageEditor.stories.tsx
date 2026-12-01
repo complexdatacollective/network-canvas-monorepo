@@ -68,7 +68,7 @@ export const Spectating: Story = {
 
 /**
  * A stage that shows two node types, with a prompt about a directed edge type
- * whose edges can only go to a family member. Only the direction "go from the
+ * whose edges can only go to a family member. Only the direction "From the
  * listed nodes to the focal node" works for both focal node types, so it is
  * chosen, and the summary says who each focal node type is asked about.
  */
@@ -126,7 +126,7 @@ export const SeveralNodeTypesDirected: Story = {
     await waitFor(async () => {
       await expect(
         dialog.getByRole('radio', {
-          name: 'go from the listed nodes to the focal node',
+          name: 'From the listed nodes to the focal node',
         }),
       ).toBeChecked();
     });

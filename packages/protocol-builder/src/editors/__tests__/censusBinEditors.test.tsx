@@ -493,7 +493,7 @@ const CASES: readonly EditorCase[] = [
       focalRole: [
         {
           role: 'radio',
-          name: 'go from the listed nodes to the focal node',
+          name: 'From the listed nodes to the focal node',
           checked: true,
         },
       ],

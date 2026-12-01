@@ -33,7 +33,7 @@ When the stage shows more than one node type, [piped text](/en/design-protocols/
 
 ### Directed edge types
 
-When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), **Edges created on this prompt** sets which way the edges point. The edges either **go from the focal node to the listed nodes**, which is the default, or **go from the listed nodes to the focal node**. The focal node is the node that the participant is asked about, and the listed nodes are the nodes that the participant can select. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
+When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), **Edges created on this prompt** sets which way the edges point. The two choices are **From the focal node to the listed nodes**, which is the default, and **From the listed nodes to the focal node**. The focal node is the node that the participant is asked about, and the listed nodes are the nodes that the participant can select. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
 
 If the edge type's allowed connections permit only one of the two directions for the focal node types, Architect chooses that direction for you. If you choose a direction that does not work for one of the focal node types, Architect shows an error and asks you to choose the other direction. If neither direction works for every focal node type, the error under **Focal node types** names the node types to ask about in one prompt and the node types to ask about in another.
 

@@ -69,8 +69,8 @@ const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
 const ASKED_ORDER = 'Bucket order';
 const CHOICE_ORDER = 'Bin order';
 const DIRECTION = 'Edges created on this prompt';
-const FROM_FOCAL = 'go from the focal node to the listed nodes';
-const TO_FOCAL = 'go from the listed nodes to the focal node';
+const FROM_FOCAL = 'From the focal node to the listed nodes';
+const TO_FOCAL = 'From the listed nodes to the focal node';
 const FOCAL_TYPES = 'Focal node types';
 const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
 const LIVES_WITH = fixtureTypeId('edge', 'lives_with');

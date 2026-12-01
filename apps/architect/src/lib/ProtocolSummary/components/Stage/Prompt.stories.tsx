@@ -250,6 +250,6 @@ export const OneToManyDyadCensusDirection: Story = {
   play: async ({ canvasElement }) => {
     await expect(
       rowLabelled(canvasElement, 'Edges created on this prompt'),
-    ).toHaveTextContent('go from the listed nodes to the focal node');
+    ).toHaveTextContent('From the listed nodes to the focal node');
   },
 };

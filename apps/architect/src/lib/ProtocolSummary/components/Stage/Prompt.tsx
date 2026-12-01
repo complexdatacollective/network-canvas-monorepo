@@ -158,19 +158,19 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.edgesCreated',
     defaultMessage: 'Edges created on this prompt',
     description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value completes the sentence that the label begins, for example “go from the focal node to the listed nodes”.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”.",
   },
   edgesFromFocal: {
     id: 'architect.summary.prompt.edgesFromFocal',
-    defaultMessage: 'go from the focal node to the listed nodes',
+    defaultMessage: 'From the focal node to the listed nodes',
     description:
-      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list.",
+      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list.",
   },
   edgesToFocal: {
     id: 'architect.summary.prompt.edgesToFocal',
-    defaultMessage: 'go from the listed nodes to the focal node',
+    defaultMessage: 'From the listed nodes to the focal node',
     description:
-      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It completes the sentence that the label begins: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
+      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
