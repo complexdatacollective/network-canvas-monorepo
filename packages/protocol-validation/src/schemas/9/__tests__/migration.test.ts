@@ -3099,7 +3099,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
     },
   );
 
-  it("Sociogram sort rules gain the stage's node type and no nodeTypeOrder", () => {
+  it("Sociogram sort rules about an attribute gain the stage's node type", () => {
     const migrated = migrateReadable(
       withSociogramPrompts([
         {
@@ -3123,7 +3123,6 @@ describe('Migrating layouts from schema 8 to 9', () => {
       },
       {
         id: expect.stringMatching(UUID),
-        type: 'person',
         property: '*',
         direction: 'asc',
       },
@@ -3132,12 +3131,9 @@ describe('Migrating layouts from schema 8 to 9', () => {
       map?.prompts[0]?.sortOrder?.[1]?.id,
     );
     expect(map?.prompts[1]).not.toHaveProperty('sortOrder');
-    for (const prompt of map?.prompts ?? []) {
-      expect(prompt).not.toHaveProperty('nodeTypeOrder');
-    }
   });
 
-  it("One-to-Many bucket and bin sort rules gain the stage's node type", () => {
+  it("One-to-Many bucket and bin sort rules about an attribute gain the stage's node type", () => {
     const migrated = migrateReadable(
       schema8({
         node: {
@@ -3190,15 +3186,13 @@ describe('Migrating layouts from schema 8 to 9', () => {
     });
     expect(first?.bucketSortOrder).toEqual([rule('close', 'desc')]);
     expect(first?.binSortOrder).toEqual([
-      rule('*', 'asc'),
+      { id: expect.stringMatching(UUID), property: '*', direction: 'asc' },
       rule('close', 'asc'),
     ]);
     expect(first?.binSortOrder?.[0]?.id).not.toBe(first?.binSortOrder?.[1]?.id);
     expect(second).not.toHaveProperty('bucketSortOrder');
     expect(second).not.toHaveProperty('binSortOrder');
     for (const prompt of census?.prompts ?? []) {
-      expect(prompt).not.toHaveProperty('bucketNodeTypeOrder');
-      expect(prompt).not.toHaveProperty('binNodeTypeOrder');
       expect(prompt).not.toHaveProperty('focalRole');
     }
   });

@@ -28,6 +28,7 @@ import {
   dynamicValueReferencesIn,
   parseDynamicValueName,
 } from '../dynamic-values.ts';
+import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import {
   assignCodebookIds,
   renameCodebookIds,
@@ -291,8 +292,12 @@ const withEveryReference = () => {
         property: 'name',
         direction: 'asc',
       },
+      {
+        id: testId('sociogram node type sort'),
+        property: NODE_TYPE_SORT_KEY,
+        order: ['person'],
+      },
     ];
-    sociogramPrompt.nodeTypeOrder = ['person'];
     sociogramPrompt.edges = { display: ['knows'] };
   }
 
@@ -403,7 +408,7 @@ const EVERY_REFERENCE_KIND = [
   'T Sociogram stages.#.prompts.#.edges.create',
   'T Sociogram stages.#.prompts.#.edges.display.#',
   'T Sociogram stages.#.prompts.#.highlight.#.type',
-  'T Sociogram stages.#.prompts.#.nodeTypeOrder.#',
+  'T Sociogram stages.#.prompts.#.sortOrder.#.order.#',
   'T Sociogram stages.#.prompts.#.sortOrder.#.type',
   'T Sociogram stages.#.subject.types.#',
   'T TieStrengthCensus stages.#.prompts.#.createEdge',

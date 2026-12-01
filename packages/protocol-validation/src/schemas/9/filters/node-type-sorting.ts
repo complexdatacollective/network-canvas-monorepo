@@ -1,61 +1,60 @@
-import type { NodeTypeSortRule } from './sort.ts';
+import { NODE_TYPE_SORT_KEY, type NodeTypeSortRule } from './sort.ts';
 
 type SortingIssue = { path: (string | number)[]; message: string };
 
 /**
- * The problems with a stage's sorting by node type: each typed rule must be
- * about one of the stage's node types, and a node type order must name each
- * of them exactly once.
+ * The problems with a stage's sort order over several node types: a rule
+ * about an attribute must be about one of the stage's node types, and a rule
+ * that sorts by node type may list only the stage's node types, each once.
  */
 export const findNodeTypeSortingProblems = ({
   nodeTypeNames,
   nodeTypes,
   rules,
   rulesPath,
-  order,
-  orderPath,
 }: {
   nodeTypeNames: Readonly<Record<string, { name?: string } | undefined>>;
   nodeTypes: readonly string[];
   rules: readonly NodeTypeSortRule[] | undefined;
   rulesPath: readonly (string | number)[];
-  order: readonly string[] | undefined;
-  orderPath: readonly (string | number)[];
 }): SortingIssue[] => {
   const nameOf = (type: string) =>
     Object.hasOwn(nodeTypeNames, type)
       ? (nodeTypeNames[type]?.name ?? type)
       : type;
-  const issues: SortingIssue[] = [];
-  rules?.forEach((rule, index) => {
-    if (nodeTypes.includes(rule.type)) return;
-    issues.push({
-      path: [...rulesPath, index, 'type'],
-      message: `A sort rule is about node type "${nameOf(rule.type)}", which this stage does not show.`,
-    });
-  });
-  if (order === undefined) return issues;
-  const seen = new Set<string>();
-  order.forEach((type, index) => {
-    if (!nodeTypes.includes(type)) {
-      issues.push({
-        path: [...orderPath, index],
-        message: `The node type order names node type "${nameOf(type)}", which this stage does not show.`,
-      });
-    } else if (seen.has(type)) {
-      issues.push({
-        path: [...orderPath, index],
-        message: `The node type order names node type "${nameOf(type)}" more than once.`,
-      });
+  return (rules ?? []).flatMap((rule, index): SortingIssue[] => {
+    if ('type' in rule) {
+      return nodeTypes.includes(rule.type)
+        ? []
+        : [
+            {
+              path: [...rulesPath, index, 'type'],
+              message: `A sort rule is about node type "${nameOf(rule.type)}", which this stage does not show.`,
+            },
+          ];
     }
-    seen.add(type);
-  });
-  for (const type of nodeTypes) {
-    if (seen.has(type)) continue;
-    issues.push({
-      path: [...orderPath],
-      message: `The node type order does not name node type "${nameOf(type)}".`,
+    if (rule.property !== NODE_TYPE_SORT_KEY) return [];
+    const seen = new Set<string>();
+    return rule.order.flatMap((type, typeIndex): SortingIssue[] => {
+      const path = [...rulesPath, index, 'order', typeIndex];
+      const repeated = seen.has(type);
+      seen.add(type);
+      if (!nodeTypes.includes(type)) {
+        return [
+          {
+            path,
+            message: `A sort rule lists node type "${nameOf(type)}", which this stage does not show.`,
+          },
+        ];
+      }
+      return repeated
+        ? [
+            {
+              path,
+              message: `A sort rule lists node type "${nameOf(type)}" more than once.`,
+            },
+          ]
+        : [];
     });
-  }
-  return issues;
+  });
 };

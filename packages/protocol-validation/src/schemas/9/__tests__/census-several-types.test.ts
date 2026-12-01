@@ -10,6 +10,7 @@ import {
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-values.ts';
+import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
@@ -99,6 +100,12 @@ const sortRule = (type: string, property: string) => ({
   type,
   property,
   direction: 'asc',
+});
+
+const nodeTypeRule = (order: string[]) => ({
+  id: testId(`sort node type ${order.join(' ')}`),
+  property: NODE_TYPE_SORT_KEY,
+  order,
 });
 
 const PERSON_TO_VENUE = {
@@ -197,16 +204,20 @@ describe('a census showing several node types', () => {
     ).toEqual([]);
   });
 
-  it('rejects a One-to-Many sort rule or node type order that does not follow the stage types', () => {
+  it('rejects a One-to-Many sort rule that does not follow the stage types', () => {
     const issues = issuesOf({
       stageType: 'OneToManyDyadCensus',
       types: ['person'],
       prompts: [
         {
-          bucketSortOrder: [sortRule('colleague', 'department')],
-          bucketNodeTypeOrder: ['person', 'person'],
-          binSortOrder: [sortRule('colleague', 'colleagueName')],
-          binNodeTypeOrder: ['person', 'person'],
+          bucketSortOrder: [
+            sortRule('colleague', 'department'),
+            nodeTypeRule(['person', 'person']),
+          ],
+          binSortOrder: [
+            sortRule('colleague', 'colleagueName'),
+            nodeTypeRule(['person', 'person']),
+          ],
         },
       ],
     });
@@ -217,12 +228,10 @@ describe('a census showing several node types', () => {
         message:
           'A sort rule is about node type "Colleague", which this stage does not show.',
       });
-    }
-    for (const orderKey of ['bucketNodeTypeOrder', 'binNodeTypeOrder']) {
       expect(issues).toContainEqual({
-        path: `stages.1.prompts.0.${orderKey}.1`,
+        path: `stages.1.prompts.0.${rulesKey}.1.order.1`,
         code: 'custom',
-        message: 'The node type order names node type "Person" more than once.',
+        message: 'A sort rule lists node type "Person" more than once.',
       });
     }
     expect(
@@ -230,10 +239,11 @@ describe('a census showing several node types', () => {
         stageType: 'OneToManyDyadCensus',
         prompts: [
           {
-            bucketSortOrder: [sortRule('colleague', 'department')],
-            bucketNodeTypeOrder: ['colleague', 'person'],
-            binSortOrder: [sortRule('person', 'age')],
-            binNodeTypeOrder: ['person', 'colleague'],
+            bucketSortOrder: [
+              nodeTypeRule(['colleague', 'person']),
+              sortRule('colleague', 'department'),
+            ],
+            binSortOrder: [sortRule('person', 'age'), nodeTypeRule(['person'])],
           },
         ],
       }),

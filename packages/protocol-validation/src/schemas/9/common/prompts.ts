@@ -5,10 +5,7 @@ import { asExclusiveVariants } from '../declared-variants.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { SortOrderSchema } from '../filters/index.ts';
-import {
-  NodeTypeOrderSchema,
-  NodeTypeSortOrderSchema,
-} from '../filters/sort.ts';
+import { NodeTypeSortOrderSchema } from '../filters/sort.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
@@ -91,11 +88,10 @@ export const highlightAttributeSchema = ({ writes }: { writes: boolean }) =>
     }),
   });
 
-// The bucket of unplaced nodes is grouped by node type, in `nodeTypeOrder`
-// or else subject order, and each group is sorted by its type's rules.
+// The bucket of unplaced nodes is sorted by the prompt's rules, and then
+// grouped by node type in subject order.
 const sociogramPromptBase = promptSchema.extend({
   sortOrder: NodeTypeSortOrderSchema.optional(),
-  nodeTypeOrder: NodeTypeOrderSchema.optional(),
 });
 
 // A Sociogram prompt sets one task. Without `highlight` or `edges.create`
@@ -312,9 +308,7 @@ export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   // edges the prompt asks about. Absent, it is the source.
   focalRole: z.literal('target').optional(),
   bucketSortOrder: NodeTypeSortOrderSchema.optional(),
-  bucketNodeTypeOrder: NodeTypeOrderSchema.optional(),
   binSortOrder: NodeTypeSortOrderSchema.optional(),
-  binNodeTypeOrder: NodeTypeOrderSchema.optional(),
 });
 
 export const geospatialPromptSchema = promptSchema.extend({

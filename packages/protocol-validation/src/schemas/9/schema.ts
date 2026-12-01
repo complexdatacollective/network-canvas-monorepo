@@ -1569,8 +1569,6 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           nodeTypes,
           rules: prompt.sortOrder,
           rulesPath: [...promptPath, 'sortOrder'],
-          order: prompt.nodeTypeOrder,
-          orderPath: [...promptPath, 'nodeTypeOrder'],
         })) {
           ctx.addIssue({ code: 'custom' as const, ...issue });
         }
@@ -1647,8 +1645,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
 
     // 3d.iii. Census stages: each prompt's edge type must allow some pair
     // among the stage's node types, a focal role is a choice only for a
-    // directed edge type, and a One-to-Many prompt's typed sort rules and
-    // node type orders follow the stage's node types.
+    // directed edge type, and a One-to-Many prompt's sort rules follow the
+    // stage's node types.
     if (
       stage.type === 'DyadCensus' ||
       stage.type === 'TieStrengthCensus' ||
@@ -1681,17 +1679,12 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             path: [...promptPath, 'focalRole'],
           });
         }
-        for (const [rulesKey, orderKey] of [
-          ['bucketSortOrder', 'bucketNodeTypeOrder'],
-          ['binSortOrder', 'binNodeTypeOrder'],
-        ] as const) {
+        for (const rulesKey of ['bucketSortOrder', 'binSortOrder'] as const) {
           for (const issue of findNodeTypeSortingProblems({
             nodeTypeNames: protocol.codebook.node ?? {},
             nodeTypes,
             rules: oneToManyPrompt[rulesKey],
             rulesPath: [...promptPath, rulesKey],
-            order: oneToManyPrompt[orderKey],
-            orderPath: [...promptPath, orderKey],
           })) {
             ctx.addIssue({ code: 'custom' as const, ...issue });
           }
