@@ -127,6 +127,25 @@ describe('resolveDynamicText', () => {
     expect(resolve(`{${N.name}, select, other {}`, {})).toBeUndefined();
   });
 
+  it('keeps a value in its place in the sentence that it is read in as one string', () => {
+    const asking = (locale: string) => (name: string) =>
+      resolve(`Who knows {${N.name}}?`, { [NAME]: name }, locale);
+    // In Arabic every value is isolated, so a Latin name that ends in
+    // punctuation keeps it at its own end.
+    expect(asking('ar')('team-b!')?.text).toBe(
+      'Who knows \u2068team-b!\u2069?',
+    );
+    // In English only a value with right-to-left text in it is isolated.
+    expect(asking('en')('team-b!')?.text).toBe('Who knows team-b!?');
+    expect(asking('en')('سارة')?.text).toBe('Who knows \u2068سارة\u2069?');
+    // On screen each value is already set apart, so the parts are as they were.
+    expect(asking('ar')('team-b!')?.parts).toEqual([
+      'Who knows ',
+      { name: N.name, text: 'team-b!' },
+      '?',
+    ]);
+  });
+
   it('reads a name that stands for nothing as missing', () => {
     expect(
       resolve('{unknown, select, missing {Nobody} other {Somebody}}', {}),
