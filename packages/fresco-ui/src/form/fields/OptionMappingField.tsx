@@ -61,6 +61,14 @@ type OptionMappingFieldProps<T extends OptionMappingOption> = Omit<
        * is already a control surface.
        */
       bare?: boolean;
+      /**
+       * Controls drawn after the tiles, such as a button that adds an option.
+       * They are not options, so they sit beside the radio group rather than
+       * inside it. With several rows they follow the last row's tiles.
+       */
+      afterOptions?: ReactNode;
+      /** Drawn below the rows, divided from them like a further row. */
+      footer?: ReactNode;
     }
   >,
   'onChange'
@@ -89,6 +97,8 @@ export default function OptionMappingField<T extends OptionMappingOption>(
     showOptionLabels = false,
     rowLabelsHidden = false,
     bare = false,
+    afterOptions,
+    footer,
     value,
     disabled,
     readOnly,
@@ -164,66 +174,78 @@ export default function OptionMappingField<T extends OptionMappingOption>(
                 )}
               </div>
             )}
-            <RadioGroup
-              value={current.find((entry) => entry.id === row.id)?.value ?? ''}
-              onValueChange={(next) => handleRowChange(row.id, next)}
-              disabled={disabled}
-              readOnly={readOnly}
-              name={name ? `${name}.${row.id}` : undefined}
-              aria-required={rest['aria-required'] || undefined}
-              aria-label={rowLabelsHidden ? rest['aria-label'] : undefined}
-              aria-labelledby={
-                rowLabelsHidden
-                  ? rest['aria-labelledby']
-                  : `${headingId}-${rowIndex}`
-              }
-              aria-describedby={
-                rowLabelsHidden || row.note === undefined
-                  ? undefined
-                  : `${headingId}-${rowIndex}-note`
-              }
-              // The tiles' own padding stands them off the label; the negative
-              // margin lines the first tile's content up with it.
-              className="-mx-1.5 flex flex-wrap gap-1"
-            >
-              {options.map((option) => (
-                <Radio.Root
-                  key={option.value}
-                  value={option.value}
-                  nativeButton
-                  render={
-                    <button
-                      type="button"
-                      aria-label={option.ariaLabel ?? option.label}
-                    />
-                  }
-                  className={cx(
-                    'focusable flex flex-col items-center gap-1 rounded-sm border-2 border-transparent p-1.5',
-                    'transition-colors duration-200',
-                    'data-checked:border-selected data-checked:bg-selected/20',
-                    showOptionLabels && 'w-24',
-                    disabled
-                      ? 'cursor-not-allowed opacity-50'
-                      : readOnly
-                        ? 'cursor-default'
-                        : 'hover:bg-input-contrast/5 data-checked:hover:bg-selected/20 cursor-pointer',
-                  )}
-                >
-                  {renderOption(option)}
-                  {showOptionLabels && (
-                    <span
-                      aria-hidden
-                      className="w-full text-center text-xs leading-4 wrap-break-word"
-                    >
-                      {option.label}
-                    </span>
-                  )}
-                </Radio.Root>
-              ))}
-            </RadioGroup>
+            {/* The tiles' own padding stands them off the label; the negative
+                margin lines the first tile's content up with it. */}
+            <div className="-mx-1.5 flex flex-wrap items-start gap-1">
+              <RadioGroup
+                value={
+                  current.find((entry) => entry.id === row.id)?.value ?? ''
+                }
+                onValueChange={(next) => handleRowChange(row.id, next)}
+                disabled={disabled}
+                readOnly={readOnly}
+                name={name ? `${name}.${row.id}` : undefined}
+                aria-required={rest['aria-required'] || undefined}
+                aria-label={rowLabelsHidden ? rest['aria-label'] : undefined}
+                aria-labelledby={
+                  rowLabelsHidden
+                    ? rest['aria-labelledby']
+                    : `${headingId}-${rowIndex}`
+                }
+                aria-describedby={
+                  rowLabelsHidden || row.note === undefined
+                    ? undefined
+                    : `${headingId}-${rowIndex}-note`
+                }
+                className="flex flex-wrap gap-1"
+              >
+                {options.map((option) => (
+                  <Radio.Root
+                    key={option.value}
+                    value={option.value}
+                    nativeButton
+                    render={
+                      <button
+                        type="button"
+                        aria-label={option.ariaLabel ?? option.label}
+                      />
+                    }
+                    className={cx(
+                      'focusable flex flex-col items-center gap-1 rounded-sm border-2 border-transparent p-1.5',
+                      'transition-colors duration-200',
+                      'data-checked:border-selected data-checked:bg-selected/20',
+                      showOptionLabels && 'w-24',
+                      disabled
+                        ? 'cursor-not-allowed opacity-50'
+                        : readOnly
+                          ? 'cursor-default'
+                          : 'hover:bg-input-contrast/5 data-checked:hover:bg-selected/20 cursor-pointer',
+                    )}
+                  >
+                    {renderOption(option)}
+                    {showOptionLabels && (
+                      <span
+                        aria-hidden
+                        className="w-full text-center text-xs leading-4 wrap-break-word"
+                      >
+                        {option.label}
+                      </span>
+                    )}
+                  </Radio.Root>
+                ))}
+              </RadioGroup>
+              {rowIndex === rows.length - 1 && afterOptions}
+            </div>
           </div>
         ))}
       </fieldset>
+      {footer !== undefined && (
+        <div
+          className={cx('border-input-contrast/10 border-t-2', !bare && 'py-3')}
+        >
+          {footer}
+        </div>
+      )}
     </div>
   );
 }

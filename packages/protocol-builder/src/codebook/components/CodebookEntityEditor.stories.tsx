@@ -257,9 +257,9 @@ export const WithAShapeMapping: Story = {
 };
 
 /**
- * A node type with its own shapes: each is listed with a preview and a name,
- * offered in the default picker and in every mapping row after the built-in
- * shapes, and cannot be removed while the type still uses it.
+ * A node type with its own shapes: each is offered in the default picker and
+ * in every mapping row after the built-in shapes. "Edit custom shapes" lists
+ * them, and a shape cannot be deleted while the type still uses it.
  */
 export const WithCustomShapes: Story = {
   render: () => (
@@ -296,19 +296,97 @@ export const WithCustomShapes: Story = {
         { name: 'Select shape School' },
       ),
     ).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Edit custom shapes' }),
+    );
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
+    );
     await expect(
-      dialog.getByRole('button', { name: 'Remove shape Home' }),
+      list.getByRole('button', { name: 'Delete shape Home' }),
     ).toBeDisabled();
     await expect(
-      dialog.getByRole('button', { name: 'Remove shape School' }),
+      list.getByRole('button', { name: 'Delete shape School' }),
     ).toBeDisabled();
+  },
+};
+
+/** The same type, with a third shape that nothing uses yet. */
+const PLACE_WITH_AN_UNUSED_SHAPE: SectionDoc = {
+  ...PLACE_WITH_CUSTOM_SHAPES,
+  customShapes: {
+    home: { name: 'Home', asset: 'home-image' },
+    school: { name: 'School', asset: 'school-image' },
+    cabin: { name: 'Cabin', asset: 'home-image' },
+  },
+};
+
+/**
+ * Editing the custom shapes: a shape is renamed in place, and deleting one
+ * asks first, because saving the node type also deletes its image from the
+ * protocol unless something else uses it.
+ */
+export const EditingCustomShapes: Story = {
+  render: () => (
+    <CodebookEntityEditor
+      mode="update"
+      sessionKey="storybook-place-edit-shapes-1"
+      dialog={{ title: 'Edit this node type', open: true }}
+      subject={{ entity: 'node', type: PLACE_ID }}
+      initialDraft={PLACE_WITH_AN_UNUSED_SHAPE}
+      authoritativeDocument={PLACE_WITH_AN_UNUSED_SHAPE}
+      existingEntityNames={['Person']}
+      onCancel={() => undefined}
+      onSubmit={() =>
+        Promise.resolve({
+          status: 'refused' as const,
+          message: codebookRefusalMessage({ kind: 'unreachable' }),
+          refusal: { kind: 'unreachable' } as const,
+        })
+      }
+    />
+  ),
+  play: async () => {
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this node type' }),
+    );
+    await userEvent.click(
+      editor.getByRole('button', { name: 'Edit custom shapes' }),
+    );
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
+    );
+
+    await userEvent.click(
+      list.getByRole('button', { name: 'Rename shape Cabin' }),
+    );
+    const name = list.getByRole('textbox', { name: 'Shape name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Cottage{Enter}');
+    await expect(
+      await list.findByRole('button', { name: 'Rename shape Cottage' }),
+    ).toBeVisible();
+
+    await userEvent.click(
+      list.getByRole('button', { name: 'Delete shape Cottage' }),
+    );
+    const confirm = within(
+      await screen.findByRole('dialog', { name: 'Delete this shape?' }),
+    );
+    await userEvent.click(
+      confirm.getByRole('button', { name: 'Delete shape' }),
+    );
+    await expect(
+      list.queryByRole('button', { name: 'Delete shape Cottage' }),
+    ).not.toBeInTheDocument();
   },
 };
 
 /**
  * A save refused because the image behind one custom shape has gone: the
- * refusal is shown under the custom shapes field and names the shape, and
- * focus moves to that field.
+ * refusal is shown under the shape field and names the shape, and focus moves
+ * to that field.
  */
 export const ShapeImageUnavailable: Story = {
   render: () => (
@@ -344,16 +422,16 @@ export const ShapeImageUnavailable: Story = {
 
     await expect(
       await dialog.findByText(
-        'The image for the shape "School" is no longer available. Remove this shape and add it again.',
+        'The image for the shape "School" is no longer available. Delete this shape and add it again.',
       ),
     ).toBeVisible();
   },
 };
 
 /**
- * Adding a shape: "Add a shape" opens a browser where the researcher imports
- * an SVG file or picks an SVG image the protocol already holds. Choosing one
- * adds a shape named after the image.
+ * Adding a shape: the "Add custom shape" tile opens a dialog where the
+ * researcher imports an SVG file or chooses an SVG image that the protocol
+ * already contains, then names the shape. The new shape becomes the default.
  */
 export const AddingAShape: Story = {
   render: () => (
@@ -379,25 +457,30 @@ export const AddingAShape: Story = {
     const editor = within(
       await screen.findByRole('dialog', { name: 'Edit this node type' }),
     );
-    await userEvent.click(editor.getByRole('button', { name: 'Add a shape' }));
+    await userEvent.click(
+      editor.getByRole('button', { name: 'Add custom shape' }),
+    );
 
-    const browser = within(
-      await screen.findByRole('dialog', { name: 'Choose a node shape' }),
+    const adding = within(
+      await screen.findByRole('dialog', { name: 'Add a custom shape' }),
     );
     await expect(
-      browser.getByText('Import a shape from an SVG file'),
+      adding.getByText('Import a shape from an SVG file'),
     ).toBeVisible();
     await userEvent.click(
-      await browser.findByRole('button', { name: 'school.svg' }),
+      await adding.findByRole('button', { name: 'school.svg' }),
     );
+    await expect(await adding.findByDisplayValue('school')).toBeVisible();
+    await userEvent.click(adding.getByRole('button', { name: 'Add shape' }));
 
-    await expect(await editor.findByDisplayValue('school')).toBeInTheDocument();
     await expect(
-      within(editor.getByRole('radiogroup', { name: /^Shape/ })).getByRole(
-        'radio',
-        { name: 'Select shape school' },
-      ),
-    ).toBeInTheDocument();
+      await within(
+        editor.getByRole('radiogroup', { name: /^Shape/ }),
+      ).findByRole('radio', { name: 'Select shape school' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await expect(
+      editor.getByRole('button', { name: 'Edit custom shapes' }),
+    ).toBeVisible();
   },
 };
 

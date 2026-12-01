@@ -170,7 +170,11 @@ type ResourceBrowserBodyProps = Readonly<{
   disabled: boolean;
 }>;
 
-function ResourceBrowserBody({
+/**
+ * The import control and the protocol's resources, for a dialog of its own
+ * that chooses a resource as one of its steps.
+ */
+export function ResourceBrowserBody({
   kind,
   selectedId,
   onSelect,
