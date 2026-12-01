@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redacted } from 'effect';
-import { useCallback, useRef } from 'react';
+import { type ReactNode, useCallback, useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
@@ -8,7 +8,9 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog, { type DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import Section from '@codaco/fresco-ui/Section';
+import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { useProtocolBuilderContext } from '../../state/context.ts';
@@ -20,6 +22,7 @@ import {
   type NodeShapeNotice,
 } from './nodeShapeResource.ts';
 import ResourceChoiceCard from './ResourceChoiceCard.tsx';
+import ResourceChoiceTile from './ResourceChoiceTile.tsx';
 import ResourceFailureNotice from './ResourceFailureNotice.tsx';
 import {
   browsableKinds,
@@ -168,7 +171,52 @@ type ResourceBrowserBodyProps = Readonly<{
   /** Reports whether the import control is holding unsaved researcher input. */
   onDraftChange: (hasDraft: boolean) => void;
   disabled: boolean;
+  /**
+   * Plain headings and small tiles that show only the picture and the name,
+   * for a dialog that offers one kind of image.
+   */
+  compact?: boolean;
 }>;
+
+type BrowserGroupProps = Readonly<{
+  compact: boolean;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}>;
+
+function BrowserGroup({
+  compact,
+  title,
+  description,
+  children,
+}: BrowserGroupProps) {
+  if (!compact) {
+    return (
+      <Section
+        title={title}
+        {...(description === undefined ? {} : { description })}
+      >
+        {children}
+      </Section>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <Heading level="h3" margin="none" className="text-lg">
+          {title}
+        </Heading>
+        {description !== undefined && (
+          <Paragraph margin="none" emphasis="muted">
+            {description}
+          </Paragraph>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /**
  * The import control and the protocol's resources, for a dialog of its own
@@ -180,6 +228,7 @@ export function ResourceBrowserBody({
   onSelect,
   onDraftChange,
   disabled,
+  compact = false,
 }: ResourceBrowserBodyProps) {
   const intl = useAppIntl();
   const copy = RESOURCE_PICKER_COPY[kind];
@@ -241,7 +290,10 @@ export function ResourceBrowserBody({
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title={intl.formatMessage(copy.importTitle)}>
+      <BrowserGroup
+        compact={compact}
+        title={intl.formatMessage(copy.importTitle)}
+      >
         {kind === 'apikey' ? (
           <ResourceSecretControl
             onStaged={onSelect}
@@ -258,9 +310,10 @@ export function ResourceBrowserBody({
             disabled={disabled}
           />
         )}
-      </Section>
+      </BrowserGroup>
 
-      <Section
+      <BrowserGroup
+        compact={compact}
         title={intl.formatMessage(messages.libraryTitle)}
         description={intl.formatMessage(
           kind === 'nodeShape'
@@ -294,16 +347,30 @@ export function ResourceBrowserBody({
         {offered.length > 0 && (
           <ul
             aria-label={intl.formatMessage(messages.libraryTitle)}
-            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4"
+            className={cx(
+              'grid',
+              compact
+                ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3'
+                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4',
+            )}
           >
             {offered.map((descriptor) => (
               <li key={descriptor.id} className="flex min-w-0">
-                <ResourceChoiceCard
-                  descriptor={descriptor}
-                  current={descriptor.id === selectedId}
-                  onSelect={chooseExisting}
-                  disabled={disabled || checkingShape}
-                />
+                {compact ? (
+                  <ResourceChoiceTile
+                    descriptor={descriptor}
+                    current={descriptor.id === selectedId}
+                    onSelect={chooseExisting}
+                    disabled={disabled || checkingShape}
+                  />
+                ) : (
+                  <ResourceChoiceCard
+                    descriptor={descriptor}
+                    current={descriptor.id === selectedId}
+                    onSelect={chooseExisting}
+                    disabled={disabled || checkingShape}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -317,7 +384,7 @@ export function ResourceBrowserBody({
         >
           {checkingShape ? 'Checking the image…' : ''}
         </span>
-      </Section>
+      </BrowserGroup>
     </div>
   );
 }

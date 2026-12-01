@@ -125,7 +125,7 @@ export default function OptionMappingField<T extends OptionMappingOption>(
       className={cx(
         '@container w-full',
         !bare && [
-          'rounded border-2',
+          'publish-colors rounded border-2',
           inputControlVariants(),
           groupSpacingVariants({ size: 'md' }),
           'tablet-landscape:py-2 py-2',

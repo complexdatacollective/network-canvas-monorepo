@@ -196,7 +196,12 @@ export const InADialog: Story = {
       within(dialog)
         .getAllByRole('heading')
         .map((heading) => heading.textContent),
-    ).toEqual(['Edit this node type', 'Type identity', 'Node appearance']);
+    ).toEqual([
+      'Edit this node type',
+      'Type identity',
+      'Node appearance',
+      'Map attribute to shape',
+    ]);
 
     // The dialog's own footer, which is what pins Cancel to the left of the
     // row: a control rendered anywhere else in here is part of the form.
@@ -305,10 +310,10 @@ export const WithCustomShapes: Story = {
     );
     await expect(
       list.getByRole('button', { name: 'Delete shape Home' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     await expect(
       list.getByRole('button', { name: 'Delete shape School' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   },
 };
 
@@ -358,14 +363,11 @@ export const EditingCustomShapes: Story = {
       await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
     );
 
-    await userEvent.click(
-      list.getByRole('button', { name: 'Rename shape Cabin' }),
-    );
-    const name = list.getByRole('textbox', { name: 'Shape name' });
+    const name = list.getByDisplayValue('Cabin');
     await userEvent.clear(name);
-    await userEvent.type(name, 'Cottage{Enter}');
+    await userEvent.type(name, 'Cottage');
     await expect(
-      await list.findByRole('button', { name: 'Rename shape Cottage' }),
+      await list.findByRole('button', { name: 'Delete shape Cottage' }),
     ).toBeVisible();
 
     await userEvent.click(

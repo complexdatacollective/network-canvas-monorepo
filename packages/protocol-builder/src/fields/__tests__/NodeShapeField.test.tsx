@@ -288,7 +288,7 @@ describe('NodeShapeField', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renames a shape in the list, refusing a name that another shape has', async () => {
+  it('renames a shape as its name is typed, refusing a name that another shape has', async () => {
     const user = userEvent.setup();
     const { states } = renderField({
       shapes: {
@@ -298,21 +298,21 @@ describe('NodeShapeField', () => {
     });
 
     const dialog = await openEditDialog(user);
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Rename shape School' }),
-    );
-    const name = within(dialog).getByRole('textbox', { name: 'Shape name' });
+    const name = within(dialog).getByDisplayValue('School');
     await user.clear(name);
-    await user.type(name, 'home{Enter}');
+    await user.type(name, 'home');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(
       within(dialog).getByText(
         'Another shape of this node type is already named "home".',
       ),
     ).toBeInTheDocument();
-    expect(states).toEqual([]);
+    expect(
+      states.some(({ shapes }) => shapes?.b?.name.toLowerCase() === 'home'),
+    ).toBe(false);
 
     await user.clear(name);
-    await user.type(name, 'College{Enter}');
+    await user.type(name, 'College');
     await waitFor(() =>
       expect(states.at(-1)?.shapes).toEqual({
         a: { name: 'Home', asset: 'stored-home' },
@@ -332,14 +332,17 @@ describe('NodeShapeField', () => {
     });
 
     const dialog = await openEditDialog(user);
+    const deleteHome = within(dialog).getByRole('button', {
+      name: 'Delete shape Home',
+    });
+    expect(deleteHome).toHaveAttribute('aria-disabled', 'true');
+    expect(deleteHome).toHaveAccessibleDescription(
+      'This shape is the default shape, so it cannot be deleted. Choose another default shape first.',
+    );
+    await user.click(deleteHome);
     expect(
-      within(dialog).getByRole('button', { name: 'Delete shape Home' }),
-    ).toBeDisabled();
-    expect(
-      within(dialog).getByText(
-        'Used as the default shape. To delete this shape, choose another default shape.',
-      ),
-    ).toBeInTheDocument();
+      screen.queryByRole('dialog', { name: 'Delete this shape?' }),
+    ).not.toBeInTheDocument();
 
     await user.click(
       within(dialog).getByRole('button', { name: 'Delete shape School' }),
@@ -348,7 +351,7 @@ describe('NodeShapeField', () => {
       name: 'Delete this shape?',
     });
     expect(confirm).toHaveTextContent(
-      'When you save this node type, its SVG image will also be deleted',
+      'The shape ‘School’ will be deleted. The SVG image will also be deleted from the resources of this protocol, unless it is used elsewhere.',
     );
     await user.click(
       within(confirm).getByRole('button', { name: 'Delete shape' }),

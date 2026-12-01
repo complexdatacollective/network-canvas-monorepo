@@ -273,7 +273,7 @@ export default function AddCustomShapeDialog({
       description={intl.formatMessage(messages.description, {
         link: renderCustomShapesDocsLink,
       })}
-      size={chosen === undefined ? 'workspace' : 'readable'}
+      size="readable"
       {...(finalFocus === undefined ? {} : { finalFocus })}
       footer={
         <>
@@ -303,6 +303,7 @@ export default function AddCustomShapeDialog({
         <div ref={chooseStep} tabIndex={-1} className="outline-none">
           <ResourceBrowserBody
             kind="nodeShape"
+            compact
             onSelect={handleSelect}
             onDraftChange={onDraftChange}
             disabled={disabled}

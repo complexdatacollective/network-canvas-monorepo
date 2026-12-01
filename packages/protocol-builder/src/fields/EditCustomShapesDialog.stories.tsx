@@ -52,7 +52,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The custom shapes of a node type, to rename or delete them or to add another. A shape that the type uses as its default shape or in its shape mapping cannot be deleted, and the reason is shown under it.',
+          'The custom shapes of a node type, to rename or delete them or to add another. Each valid change to a name is saved at once. A shape that the type uses as its default shape or in its shape mapping cannot be deleted, and the tooltip on its delete button gives the reason.',
       },
     },
   },
@@ -83,36 +83,44 @@ export const ShapesInUse: Story = {
       await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
     );
 
-    await expect(
-      dialog.getByRole('button', { name: 'Delete shape Home' }),
-    ).toBeDisabled();
+    const deleteHome = dialog.getByRole('button', {
+      name: 'Delete shape Home',
+    });
+    await expect(deleteHome).toHaveAttribute('aria-disabled', 'true');
     await expect(
       dialog.getByRole('button', { name: 'Delete shape School' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     await expect(
       dialog.getByRole('button', { name: 'Delete shape Cabin' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
+
+    await userEvent.hover(deleteHome);
+    await expect(
+      await screen.findByRole('tooltip', {
+        name: 'This shape is the default shape. To delete it, choose another default shape.',
+      }),
+    ).toBeVisible();
   },
 };
 
-/** Renaming a shape, which refuses a name that another shape has. */
+/** Renaming a shape as its name is typed, refusing a name that another shape has. */
 export const RenamingAShape: Story = {
   play: async () => {
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
     );
-    await userEvent.click(
-      dialog.getByRole('button', { name: 'Rename shape Cabin' }),
-    );
 
-    const name = dialog.getByRole('textbox', { name: 'Shape name' });
+    const name = dialog.getByDisplayValue('Cabin');
     await userEvent.clear(name);
-    await userEvent.type(name, 'Home{Enter}');
+    await userEvent.type(name, 'Home');
     await expect(name).toHaveAttribute('aria-invalid', 'true');
 
     await userEvent.clear(name);
-    await userEvent.type(name, 'Cottage{Enter}');
-    await expect(await dialog.findByText('Cottage')).toBeVisible();
+    await userEvent.type(name, 'Cottage');
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
+    await expect(
+      await dialog.findByRole('button', { name: 'Delete shape Cottage' }),
+    ).toBeVisible();
   },
 };
 
@@ -148,6 +156,8 @@ export const Locked: Story = {
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Edit custom shapes' }),
     );
+
+    await expect(dialog.getByDisplayValue('Cabin')).toBeDisabled();
 
     await expect(
       dialog.getByRole('button', { name: 'Add custom shape' }),

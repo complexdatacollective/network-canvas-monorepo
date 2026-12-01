@@ -1744,7 +1744,7 @@
     "description": "Confirm button of the confirmation shown before a custom node shape is deleted."
   },
   "protocolBuilder.editCustomShapes.confirmDescription": {
-    "defaultMessage": "The shape {name} will be deleted. When you save this node type, its SVG image will also be deleted from the resources of this protocol, unless another part of the protocol uses it.",
+    "defaultMessage": "The shape ‘{name}’ will be deleted. The SVG image will also be deleted from the resources of this protocol, unless it is used elsewhere.",
     "description": "Body of the confirmation shown before a custom node shape is deleted. name is the shape’s name. SVG is a file format name and is not translated."
   },
   "protocolBuilder.editCustomShapes.confirmTitle": {
@@ -1764,8 +1764,8 @@
     "description": "Shown in place of the list of custom node shapes when the researcher has deleted all of them."
   },
   "protocolBuilder.editCustomShapes.inUse": {
-    "defaultMessage": "{usage, select, default {Used as the default shape. To delete this shape, choose another default shape.} mapping {Used in the shape mapping. To delete this shape, choose other shapes there.} other {Used as the default shape and in the shape mapping. To delete this shape, choose other shapes in both places.}}",
-    "description": "Shown under a custom node shape that cannot be deleted because the node type uses it. usage says where: as the default shape, in the mapping from an attribute to shapes, or both."
+    "defaultMessage": "{usage, select, default {This shape is the default shape. To delete it, choose another default shape.} mapping {This shape is used in the shape mapping. To delete it, choose other shapes there.} other {This shape is the default shape and is used in the shape mapping. To delete it, choose other shapes in both places.}}",
+    "description": "Tooltip on the disabled delete button of a custom node shape that cannot be deleted because the node type uses it. usage says where: as the default shape, in the mapping from an attribute to shapes, or both."
   },
   "protocolBuilder.editCustomShapes.title": {
     "defaultMessage": "Edit custom shapes",

@@ -139,10 +139,10 @@ export const WithCustomShapes: Story = {
     );
     await expect(
       dialog.getByRole('button', { name: 'Delete shape Home' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     await expect(
       dialog.getByRole('button', { name: 'Delete shape School' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
   },
 };
 
