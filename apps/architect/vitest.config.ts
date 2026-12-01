@@ -132,6 +132,9 @@ export default defineConfig({
             '@codaco/fresco-ui > @tiptap/extension-ordered-list',
             '@codaco/fresco-ui > @tiptap/extension-paragraph',
             '@codaco/fresco-ui > @tiptap/extension-placeholder',
+            // The rich text editor's caret between blocks that contain no
+            // text (`richText/gapCaret.ts`).
+            '@codaco/fresco-ui > @tiptap/pm/gapcursor',
             '@codaco/fresco-ui > @tiptap/pm/history',
             '@codaco/fresco-ui > @tiptap/pm/model',
             '@codaco/fresco-ui > @tiptap/pm/state',
