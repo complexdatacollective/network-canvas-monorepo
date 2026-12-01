@@ -28,6 +28,7 @@ import {
 import {
   heldByDraft,
   pedigreeUsesEdgeType,
+  stagesLeftWithUnworkableFocalTypes,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
   stagesWithDraft,
@@ -334,6 +335,19 @@ function EntityEditorDialog({
         return refusedWrite({
           kind: 'endpointRulesLeaveStageWithoutWork',
           stages: withoutWork,
+        });
+      }
+      const unworkable = stagesLeftWithUnworkableFocalTypes(
+        judgedStages(),
+        codebook,
+        typeId,
+        { stored: editedDocument, document },
+        nameStage,
+      );
+      if (unworkable.length > 0) {
+        return refusedWrite({
+          kind: 'endpointRulesLeaveFocalTypesUnworkable',
+          stages: unworkable,
         });
       }
     }

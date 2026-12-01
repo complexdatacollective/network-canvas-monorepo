@@ -59,6 +59,13 @@ const messages = defineMessages({
     description:
       'Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. Read by the researcher who designs the protocol. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
   },
+  endpointRulesLeaveFocalTypesUnworkable: {
+    id: 'protocolBuilder.compoundFailure.endpointRulesLeaveFocalTypesUnworkable',
+    defaultMessage:
+      '{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any node type on that stage, in the direction that the prompt sets. Nothing was saved. Change the focal node types or the direction of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any node type on that stage, in the direction that the prompt sets. Nothing was saved. Change the focal node types or the direction of those prompts first, or allow the connections that they need.}}',
+    description:
+      'Refusal shown in the edge type editor when the allowed connections or the direction that the researcher set for an edge type would leave a One-to-Many Dyad Census prompt with a focal node type whose nodes could be asked about nobody. Read by the researcher who designs the protocol. The focal node is the node that the participant is asked about at that moment. stages is the names of the stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
+  },
   promotionFailed: {
     id: 'protocolBuilder.compoundFailure.promotionFailed',
     defaultMessage:
@@ -145,6 +152,14 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
         count: refusal.stages.length,
         stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
       });
+    case 'endpointRulesLeaveFocalTypesUnworkable':
+      return createMessageError(
+        messages.endpointRulesLeaveFocalTypesUnworkable,
+        {
+          count: refusal.stages.length,
+          stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+        },
+      );
     case 'promotionFailed':
       return createMessageError(messages.promotionFailed);
     case 'sectionGone':

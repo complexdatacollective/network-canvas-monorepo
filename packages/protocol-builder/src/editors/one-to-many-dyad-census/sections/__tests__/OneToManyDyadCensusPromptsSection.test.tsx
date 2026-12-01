@@ -68,6 +68,12 @@ const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
 // groups are headed exactly as they are in a bin prompt.
 const ASKED_ORDER = 'Bucket order';
 const CHOICE_ORDER = 'Bin order';
+const DIRECTION = 'Edges created on this prompt';
+const FROM_FOCAL = 'go from the focal node to the listed nodes';
+const TO_FOCAL = 'go from the listed nodes to the focal node';
+const FOCAL_TYPES = 'Focal node types';
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
+const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
 
 describe('the questions a one-to-many dyad census asks', () => {
   it('saves the stage it opened, unchanged', async () => {
@@ -282,8 +288,6 @@ describe('a one-to-many prompt whose connection type is no longer in the codeboo
 });
 
 describe('OneToManyDyadCensusPromptsSection', () => {
-  const DIRECTION = 'Direction of each edge';
-
   it('offers the focal setting only for a directed type', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(await findFirstEditPrompt());
@@ -300,12 +304,12 @@ describe('OneToManyDyadCensusPromptsSection', () => {
     );
     expect(
       direction.getByRole('radio', {
-        name: 'From the focal node to each selected node',
+        name: FROM_FOCAL,
       }),
     ).toBeChecked();
     await harness.user.click(
       direction.getByRole('radio', {
-        name: 'From each selected node to the focal node',
+        name: TO_FOCAL,
       }),
     );
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
@@ -337,7 +341,7 @@ describe('OneToManyDyadCensusPromptsSection', () => {
       within(
         await screen.findByRole('radiogroup', { name: DIRECTION }),
       ).getByRole('radio', {
-        name: 'From each selected node to the focal node',
+        name: TO_FOCAL,
       }),
     );
 
@@ -499,5 +503,296 @@ describe('OneToManyDyadCensusPromptsSection', () => {
         direction: 'asc',
       },
     ]);
+  });
+});
+
+const focalTypesGroup = () => screen.getByRole('group', { name: FOCAL_TYPES });
+
+const saveAndClose = async (
+  harness: ReturnType<typeof renderStageEditor>,
+): Promise<Record<string, unknown> | undefined> => {
+  await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  const request = await harness.submit();
+  return prompts(request?.stageDocument ?? {})[0];
+};
+
+/** Whether `first` comes before `second` in the document. */
+const precedes = (first: Element, second: Element) =>
+  (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+  0;
+
+describe('the focal node types and direction of a one-to-many prompt', () => {
+  it('shows its fields in the order that a researcher sets them', async () => {
+    const harness = renderStageEditor(twoTypeStage({ createEdge: KNOWS }));
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
+      },
+    });
+    await harness.user.click(await findFirstEditPrompt());
+
+    const ordered = [
+      await screen.findByRole('textbox', { name: 'Prompt text' }),
+      screen.getByRole('radio', { name: 'knows' }),
+      focalTypesGroup(),
+      screen.getByRole('radiogroup', { name: DIRECTION }),
+      screen.getByText('Who is asked about whom'),
+      screen.getByRole('switch', { name: ASKED_ORDER }),
+      screen.getByRole('switch', { name: CHOICE_ORDER }),
+    ];
+    ordered.slice(1).forEach((element, index) => {
+      const before = ordered[index];
+      if (before === undefined) throw new Error('missing element');
+      expect(precedes(before, element)).toBe(true);
+    });
+  });
+
+  it('has no focal node types on a stage with one node type, and saves none', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(await findFirstEditPrompt());
+    await screen.findByRole('radio', { name: 'knows' });
+    expect(screen.queryByRole('group', { name: FOCAL_TYPES })).toBeNull();
+
+    expect(await saveAndClose(harness)).not.toHaveProperty('focalTypes');
+  });
+
+  it('offers only the stage’s node types, with an edit button for each ticked type and no way to make one', async () => {
+    const harness = renderStageEditor(twoTypeStage({ focalTypes: [PERSON] }));
+    await harness.user.click(await findFirstEditPrompt());
+
+    const group = await screen.findByRole('group', { name: FOCAL_TYPES });
+    const offered = within(group)
+      .getAllByRole('checkbox')
+      .map((box) => box.getAttribute('aria-label') ?? box.textContent);
+    expect(offered).toHaveLength(2);
+    expect(
+      within(group).getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      within(group).getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Edit the node type “person”' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Edit the node type “family member”',
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Create new node type' }),
+    ).toBeNull();
+
+    expect(await saveAndClose(harness)).toMatchObject({ focalTypes: [PERSON] });
+  });
+
+  it('offers an edge type that cannot connect the stage’s nodes, and says why it does not work', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(await findFirstEditPrompt());
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+    expect(
+      await screen.findByText(
+        'This edge type cannot connect two nodes of type person. Choose another edge type, or change the allowed connections of this one.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('starts a new prompt with the focal node types that its first edge type can connect', async () => {
+    const harness = renderStageEditor(twoTypeStage({}));
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    const group = await screen.findByRole('group', { name: FOCAL_TYPES });
+    expect(
+      within(group).getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      within(group).getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+
+    await harness.user.click(screen.getByRole('radio', { name: 'lives_with' }));
+
+    await waitFor(() =>
+      expect(
+        within(focalTypesGroup()).getByRole('checkbox', { name: 'person' }),
+      ).not.toBeChecked(),
+    );
+    expect(
+      within(focalTypesGroup()).getByRole('checkbox', {
+        name: 'family member',
+      }),
+    ).toBeChecked();
+  });
+
+  it('keeps a focal node type that a new edge type cannot connect, with an error, and refuses the save until it is removed', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({ focalTypes: [PERSON, FAMILY_MEMBER] }),
+    );
+    await harness.user.click(await findFirstEditPrompt());
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+    const error =
+      'This edge type cannot connect person to any node type on this stage.';
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    expect(
+      within(focalTypesGroup()).getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await harness.user.click(
+      within(focalTypesGroup()).getByRole('checkbox', { name: 'person' }),
+    );
+    await waitFor(() => expect(screen.queryByText(error)).toBeNull());
+    expect(await saveAndClose(harness)).toMatchObject({
+      createEdge: LIVES_WITH,
+      focalTypes: [FAMILY_MEMBER],
+    });
+  });
+
+  it('chooses the only direction that works for every focal node type, and keeps the field', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({ focalTypes: [FAMILY_MEMBER] }),
+    );
+    await harness.user.click(await findFirstEditPrompt());
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'asks_for_advice' }),
+    );
+    const direction = within(
+      await screen.findByRole('radiogroup', { name: DIRECTION }),
+    );
+    await waitFor(() =>
+      expect(direction.getByRole('radio', { name: TO_FOCAL })).toBeChecked(),
+    );
+    expect(direction.getByRole('radio', { name: FROM_FOCAL })).toBeEnabled();
+
+    expect(await saveAndClose(harness)).toMatchObject({
+      createEdge: ASKS_FOR_ADVICE,
+      focalTypes: [FAMILY_MEMBER],
+      focalRole: 'target',
+    });
+  });
+
+  it('reports a direction that does not work for a focal node type, and refuses the save', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({
+        createEdge: ASKS_FOR_ADVICE,
+        focalTypes: [PERSON, FAMILY_MEMBER],
+        focalRole: 'target',
+      }),
+    );
+    await harness.user.click(await findFirstEditPrompt());
+
+    await harness.user.click(
+      within(
+        await screen.findByRole('radiogroup', { name: DIRECTION }),
+      ).getByRole('radio', { name: FROM_FOCAL }),
+    );
+    expect(
+      await screen.findByText(
+        'This edge type cannot go from a node of type family member to any node type on this stage. Choose the other direction.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('asks for separate prompts when no direction works for every focal node type', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({ focalTypes: [PERSON, FAMILY_MEMBER] }),
+    );
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          directed: true,
+          endpointRules: [{ sourceType: PERSON, targetType: FAMILY_MEMBER }],
+        },
+      },
+    });
+    await harness.user.click(await findFirstEditPrompt());
+
+    expect(
+      await screen.findByText(
+        'No direction of this edge type works for every focal node type. Ask about person in one prompt and about family member in another.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('the summary of a one-to-many prompt', () => {
+  it('lists who each focal node type is asked about', async () => {
+    const harness = renderStageEditor(twoTypeStage({}));
+    await harness.user.click(await findFirstEditPrompt());
+
+    expect(
+      await screen.findByText(
+        'Each person is asked about: person and family member.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Each family member is asked about: person and family member.',
+      ),
+    ).toBeInTheDocument();
+    // The stage removes a node once it has been asked about, so no pair is
+    // asked about twice.
+    expect(screen.queryByText(/is asked about twice/)).toBeNull();
+  });
+
+  it('warns about a node type that is neither focal nor listed', async () => {
+    const harness = renderStageEditor(
+      twoTypeStage({ createEdge: LIVES_WITH, focalTypes: [FAMILY_MEMBER] }),
+    );
+    await harness.user.click(await findFirstEditPrompt());
+
+    expect(
+      await screen.findByText(
+        'Each family member is asked about: family member.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Nodes of type person are not part of this prompt, because the type is not a focal node type and no focal node is asked about nodes of that type.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('notes that an undirected pair of focal nodes is asked about twice while nodes stay in the list', async () => {
+    const stage = twoTypeStage({});
+    const harness = renderStageEditor({
+      ...stage,
+      stage: {
+        ...stage.stage,
+        fields: {
+          ...stage.stage.fields,
+          behaviours: { removeAfterConsideration: false },
+        },
+      },
+    });
+    await harness.user.click(await findFirstEditPrompt());
+
+    expect(
+      await screen.findByText(
+        'This edge type is undirected, so a pair of focal nodes is asked about twice, once from each node. To ask about each pair once, choose “Remove them from the list” under Node availability.',
+      ),
+    ).toBeInTheDocument();
   });
 });

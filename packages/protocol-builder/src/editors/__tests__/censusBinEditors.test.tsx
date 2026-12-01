@@ -127,7 +127,14 @@ type Control = Readonly<{
    * way the researcher reads it, by the label of the FIELD, and found through
    * that.
    */
-  role: 'textbox' | 'combobox' | 'switch' | 'radio' | 'attribute' | 'list';
+  role:
+    | 'textbox'
+    | 'combobox'
+    | 'switch'
+    | 'radio'
+    | 'checkbox'
+    | 'attribute'
+    | 'list';
   /** Its accessible name, as the researcher reads it. */
   name: string;
   /**
@@ -217,13 +224,14 @@ const TIE_STRENGTH_PROMPT = {
 /**
  * Every key a One-to-Many Dyad Census prompt allows. Its sort rules about an
  * attribute each name the node type that they order, and a rule that sorts by
- * node type and the focal setting need a stage that shows two node types and a
- * directed edge type.
+ * node type, the focal node types and the focal setting need a stage that
+ * shows two node types and a directed edge type.
  */
 const ONE_TO_MANY_PROMPT = {
   id: testId('p1'),
   text: { 'en-US': 'Who does this person know?' },
   createEdge: KNOWS,
+  focalTypes: [PERSON, FAMILY_MEMBER],
   focalRole: 'target',
   bucketSortOrder: [
     {
@@ -478,10 +486,14 @@ const CASES: readonly EditorCase[] = [
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
+      focalTypes: [
+        { role: 'checkbox', name: 'person', checked: true },
+        { role: 'checkbox', name: 'family member', checked: true },
+      ],
       focalRole: [
         {
           role: 'radio',
-          name: 'From each selected node to the focal node',
+          name: 'go from the listed nodes to the focal node',
           checked: true,
         },
       ],

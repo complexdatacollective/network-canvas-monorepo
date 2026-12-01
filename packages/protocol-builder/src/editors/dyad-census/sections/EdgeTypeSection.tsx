@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
@@ -64,6 +65,16 @@ export type EdgeTypeSectionProps = Readonly<{
   hint?: string;
   /** Shown when the prompt is saved without a connection type. */
   requiredMessage: string;
+  /**
+   * Why the chosen connection type does not suit the stage, or `undefined`
+   * while it does. With it, every connection type is offered and one that
+   * does not suit the stage is reported as the field's error; without it, a
+   * type that could never be asked about here is not offered at all.
+   *
+   * A getter of the latest verdict, because `useField` memoises its
+   * validation on a JSON of its props, which drops functions.
+   */
+  connectionProblem?: () => string | undefined;
 }>;
 
 /**
@@ -75,7 +86,8 @@ export type EdgeTypeSectionProps = Readonly<{
  * the picker, which is where they went looking for it.
  *
  * A type whose endpoint rules allow no pair of the stage's node types could
- * never be asked about here, so it is not offered.
+ * never be asked about here, so it is not offered, unless the family reports
+ * it through `connectionProblem` instead.
  */
 export default function EdgeTypeSection({
   title,
@@ -83,15 +95,23 @@ export default function EdgeTypeSection({
   label,
   hint,
   requiredMessage,
+  connectionProblem,
 }: EdgeTypeSectionProps) {
   const nodeTypes = useStageNodeTypes();
   const offerType = useMemo(
     () =>
-      nodeTypes.length === 0
+      nodeTypes.length === 0 || connectionProblem !== undefined
         ? undefined
         : (edgeType: string, codebook: EdgeRulesCodebook) =>
             edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
-    [nodeTypes],
+    [connectionProblem, nodeTypes],
+  );
+  const custom = useMemo(
+    () =>
+      connectionProblem === undefined
+        ? undefined
+        : messageRuleValidation([() => connectionProblem()]),
+    [connectionProblem],
   );
 
   const control = (
@@ -102,6 +122,7 @@ export default function EdgeTypeSection({
       label={label}
       {...(hint === undefined ? {} : { hint })}
       {...(offerType === undefined ? {} : { offerType })}
+      {...(custom === undefined ? {} : { custom })}
       required={requiredMessage}
     />
   );

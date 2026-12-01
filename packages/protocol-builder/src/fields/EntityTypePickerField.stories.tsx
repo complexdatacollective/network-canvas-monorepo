@@ -12,6 +12,7 @@ import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
 import { testTypeId } from '../testing/testId.ts';
 import EntityTypePickerField, {
   EntitySubjectPickerField,
+  NodeTypeListPickerField,
 } from './EntityTypePickerField.tsx';
 
 const ORGANISATION = testTypeId('organisation');
@@ -422,5 +423,49 @@ export const OfferingSomeTypes: Story = {
       await canvas.findByRole('radio', { name: 'family_edge' }),
     ).toBeInTheDocument();
     await expect(canvas.queryByRole('radio', { name: 'knows' })).toBeNull();
+  },
+};
+
+/**
+ * Several node types picked from among a stage's own, for a setting that names
+ * some of them, such as the focal node types of a One-to-Many Dyad Census
+ * prompt. Only the types on offer are shown, no type can be made here, and
+ * each ticked type has a button that opens its editor.
+ */
+export const SomeOfTheStageTypes: Story = {
+  args: {
+    stageId: fixtureStageId('one-to-many-dyad-census-1'),
+    children: (
+      <Field<typeof NodeTypeListPickerField>
+        name="focalTypes"
+        component={NodeTypeListPickerField}
+        offerType={(typeId) => typeId === PERSON || typeId === FAMILY_MEMBER}
+        initialValue={[PERSON]}
+        label="Focal node types"
+        hint="Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const person = await canvas.findByRole('checkbox', { name: 'person' });
+    const family = canvas.getByRole('checkbox', { name: 'family member' });
+    await expect(person).toBeChecked();
+    await expect(family).not.toBeChecked();
+    await expect(
+      canvas.queryByRole('button', { name: 'Create new node type' }),
+    ).toBeNull();
+    await expect(
+      canvas.getByRole('button', { name: 'Edit the node type “person”' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(family);
+    await expect(
+      await canvas.findByRole('button', {
+        name: 'Edit the node type “family member”',
+      }),
+    ).toBeInTheDocument();
   },
 };

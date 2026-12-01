@@ -1408,6 +1408,53 @@ describe('an edge type’s direction and allowed connections', () => {
     );
   });
 
+  it('refuses rules that leave a focal node type of a One-to-Many prompt with nobody to be asked about', async () => {
+    const host = createInMemoryHost({
+      sections: seededSections((sections) => {
+        const prompts =
+          sections[stageSection('one-to-many-dyad-census-1')]?.prompts;
+        layOver(sections, stageSection('one-to-many-dyad-census-1'), {
+          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+          prompts: (Array.isArray(prompts) ? prompts : []).map(
+            (prompt: unknown) =>
+              isRecord(prompt)
+                ? {
+                    ...prompt,
+                    createEdge: KNOWS,
+                    focalTypes: [PERSON, FAMILY_MEMBER],
+                  }
+                : prompt,
+          ),
+        });
+      }),
+    });
+    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+    const dialog = await editorDialog();
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Add connection' }),
+    );
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Between' }),
+      PERSON,
+    );
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'and' }),
+      PERSON,
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    // Every stage still has two people to connect, but a family member
+    // taking a turn as the focal node would have nobody to be asked about.
+    const alert = await within(dialog).findByText(/Nothing was saved\./);
+    expect(alert.textContent).toBe(
+      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage, in the direction that the prompt sets. Nothing was saved. Change the focal node types or the direction of that prompt first, or allow the connections that it needs.',
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDocument(host, edgeSection(KNOWS)).endpointRules).toBe(
+      undefined,
+    );
+  });
+
   it('saves a change that leaves no stage newly without work, even where one already was', async () => {
     // The rules already leave every stage that creates knows edges with no
     // pair; renaming the type does not make that worse.

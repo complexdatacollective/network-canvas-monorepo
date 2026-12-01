@@ -67,9 +67,10 @@ export const Spectating: Story = {
 };
 
 /**
- * A stage that shows two node types, with a prompt about a directed edge type.
- * The prompt sets the direction of each edge, sort rules for each node type,
- * and the order of the node types for both lists.
+ * A stage that shows two node types, with a prompt about a directed edge type
+ * whose edges can only go to a family member. Only the direction "go from the
+ * listed nodes to the focal node" works for both focal node types, so it is
+ * chosen, and the summary says who each focal node type is asked about.
  */
 export const SeveralNodeTypesDirected: Story = {
   args: {
@@ -79,7 +80,10 @@ export const SeveralNodeTypesDirected: Story = {
         name: 'knows',
         color: 'edge-color-seq-1',
         directed: true,
-        endpointRules: [{ sourceType: PERSON, targetType: FAMILY_MEMBER }],
+        endpointRules: [
+          { sourceType: PERSON, targetType: PERSON },
+          { sourceType: PERSON, targetType: FAMILY_MEMBER },
+        ],
       },
     },
     stage: {
@@ -93,6 +97,7 @@ export const SeveralNodeTypesDirected: Story = {
             id: testId('several-types-one-to-many-prompt'),
             text: { 'en-US': 'Which of these people does this person know?' },
             createEdge: KNOWS,
+            focalTypes: [PERSON, FAMILY_MEMBER],
             focalRole: 'target',
             bucketSortOrder: [
               {
@@ -121,10 +126,19 @@ export const SeveralNodeTypesDirected: Story = {
     await waitFor(async () => {
       await expect(
         dialog.getByRole('radio', {
-          name: 'From each selected node to the focal node',
+          name: 'go from the listed nodes to the focal node',
         }),
       ).toBeChecked();
     });
+    await expect(
+      dialog.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+    await expect(
+      dialog.getByText('Each person is asked about: person.'),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Each family member is asked about: person.'),
+    ).toBeVisible();
     await expect(
       dialog.getByRole('switch', { name: 'Bucket order' }),
     ).toBeChecked();
@@ -136,5 +150,63 @@ export const SeveralNodeTypesDirected: Story = {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['family member', 'person']);
+  },
+};
+
+/**
+ * A prompt on a stage with two node types whose edge type connects only one
+ * of them. The summary warns that family members are left out; ticking family
+ * member as a focal node type shows why it does not work, and the prompt
+ * cannot be saved while it stays ticked.
+ */
+export const AFocalTypeThatCannotBeConnected: Story = {
+  args: {
+    stageId: testId('unworkable-focal-one-to-many'),
+    edgeTypes: {
+      [KNOWS]: {
+        name: 'knows',
+        color: 'edge-color-seq-1',
+        endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+      },
+    },
+    stage: {
+      type: 'OneToManyDyadCensus',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        behaviours: { removeAfterConsideration: false },
+        prompts: [
+          {
+            id: testId('unworkable-focal-one-to-many-prompt'),
+            text: { 'en-US': 'Who does this person know?' },
+            createEdge: KNOWS,
+            focalTypes: [PERSON],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit prompt' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await expect(
+      await dialog.findByText(
+        'Nodes of type family member are not part of this prompt, because the type is not a focal node type and no focal node is asked about nodes of that type.',
+      ),
+    ).toBeVisible();
+
+    await userEvent.click(
+      dialog.getByRole('checkbox', { name: 'family member' }),
+    );
+    await expect(
+      await dialog.findByText(
+        'This edge type cannot connect family member to any node type on this stage.',
+      ),
+    ).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await expect(screen.getByRole('dialog')).toBeInTheDocument();
   },
 };

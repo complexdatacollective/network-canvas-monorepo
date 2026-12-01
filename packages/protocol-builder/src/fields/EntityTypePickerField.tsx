@@ -255,6 +255,12 @@ const messages = defineMessages({
     description:
       'Name of the one chip standing for a node or edge type the protocol’s codebook no longer defines. typeId is the raw stored identifier of that type — there is no name left to show, because the definition it would have come from has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records.',
   },
+  editPickedNodeType: {
+    id: 'protocolBuilder.entitySelect.editPickedNodeType',
+    defaultMessage: 'Edit the node type “{nodeType}”',
+    description:
+      'Button beside a list of node types that a researcher can tick, one for each ticked type, which opens the editor of that node type in the codebook. nodeType is the name of the node type. A node type is a kind of network member the study records, such as a person or a place.',
+  },
   missingType: {
     id: 'protocolBuilder.entitySelect.missingType',
     defaultMessage:
@@ -530,8 +536,51 @@ function EntityOption({
   );
 }
 
+/** One type this control can open the editor of, and what its button says. */
+type EditableType = Readonly<{ typeId: string; label: string }>;
+
 /**
- * Making a node or edge type, and changing the one this control holds.
+ * The button that opens the editor of one type the control holds.
+ *
+ * Only for a type that is still there to edit. A stored id the codebook no
+ * longer describes is shown as the current choice so the researcher can see
+ * what they have to repair: there is nothing behind it for an editor to open.
+ */
+function EditEntityTypeButton({
+  entityType,
+  typeId,
+  label,
+  buttonRef,
+  onOpen,
+}: Readonly<{
+  entityType: RuleEntityTarget;
+  typeId: string;
+  label: string;
+  buttonRef: (element: HTMLButtonElement | null) => void;
+  onOpen: () => void;
+}>) {
+  const document = useCodebookSectionDocument(
+    useMemo(
+      () => ({ entity: entityType, type: typeId }) as const,
+      [entityType, typeId],
+    ),
+  );
+  if (document === undefined) return null;
+  return (
+    <Button
+      ref={buttonRef}
+      type="button"
+      color="default"
+      icon={<Pencil aria-hidden="true" />}
+      onClick={onOpen}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/**
+ * Making a node or edge type, and changing the ones this control holds.
  *
  * Inside the field rather than beside it, which is Josh's instruction and
  * Architect's own shape (`EntitySelectField` renders its create button and
@@ -555,15 +604,18 @@ function EntityOption({
  */
 function EntityTypeCodebookControls({
   entityType,
-  heldType,
+  editableTypes,
+  allowCreate = true,
   disabled,
   readOnly,
   select,
   offerType,
 }: Readonly<{
   entityType: RuleEntityTarget;
-  /** The type the stage holds and the codebook still defines, if any. */
-  heldType?: string;
+  /** The types the control holds, each with an edit button of its own. */
+  editableTypes: readonly EditableType[];
+  /** Whether a new type can be made here. */
+  allowCreate?: boolean;
   disabled: boolean;
   readOnly: boolean;
   /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
@@ -575,12 +627,7 @@ function EntityTypeCodebookControls({
   const { session, openSession, closeSession, onSessionExited } =
     useDialogSession<CodebookEntityEditorSession>();
   const createTrigger = useRef<HTMLButtonElement>(null);
-  const editTrigger = useRef<HTMLButtonElement>(null);
-  const heldDocument = useCodebookSectionDocument(
-    heldType === undefined
-      ? undefined
-      : ({ entity: entityType, type: heldType } as const),
-  );
+  const editTriggers = useRef(new Map<string, HTMLButtonElement>());
 
   /*
     The triggers go when editing does, because an act nobody may start is not
@@ -590,50 +637,51 @@ function EntityTypeCodebookControls({
     itself once its save is refused. It takes `readOnly` for exactly this, and
     it is the rule the row dialogs already follow.
   */
-  const offerTriggers = !readOnly && !disabled;
+  const offerTriggers =
+    !readOnly && !disabled && (allowCreate || editableTypes.length > 0);
 
   return (
     <>
       {offerTriggers && (
         <div className="flex flex-row flex-wrap items-start gap-3">
-          <Button
-            ref={createTrigger}
-            type="button"
-            color="primary"
-            icon={<Plus aria-hidden="true" />}
-            onClick={() =>
-              openSession({
-                key: uuid(),
-                entity: entityType,
-                typeId: createEntityTypeId(),
-                mode: 'create',
-              })
-            }
-          >
-            {intl.formatMessage(createEntityLabels[entityType])}
-          </Button>
-          {/* Only for a type that is still there to edit. A stored id the
-              codebook no longer describes is shown as the current choice so
-              the researcher can see what they have to repair — there is
-              nothing behind it for an editor to open. */}
-          {heldType !== undefined && heldDocument !== undefined && (
+          {allowCreate && (
             <Button
-              ref={editTrigger}
+              ref={createTrigger}
               type="button"
-              color="default"
-              icon={<Pencil aria-hidden="true" />}
+              color="primary"
+              icon={<Plus aria-hidden="true" />}
               onClick={() =>
                 openSession({
                   key: uuid(),
                   entity: entityType,
-                  typeId: heldType,
-                  mode: 'edit',
+                  typeId: createEntityTypeId(),
+                  mode: 'create',
                 })
               }
             >
-              {intl.formatMessage(editEntityLabels[entityType])}
+              {intl.formatMessage(createEntityLabels[entityType])}
             </Button>
           )}
+          {editableTypes.map(({ typeId, label }) => (
+            <EditEntityTypeButton
+              key={typeId}
+              entityType={entityType}
+              typeId={typeId}
+              label={label}
+              buttonRef={(element) => {
+                if (element === null) editTriggers.current.delete(typeId);
+                else editTriggers.current.set(typeId, element);
+              }}
+              onOpen={() =>
+                openSession({
+                  key: uuid(),
+                  entity: entityType,
+                  typeId,
+                  mode: 'edit',
+                })
+              }
+            />
+          ))}
         </div>
       )}
       {session !== null && (
@@ -644,7 +692,7 @@ function EntityTypeCodebookControls({
           finalFocus={() =>
             session.mode === 'create'
               ? createTrigger.current
-              : editTrigger.current
+              : (editTriggers.current.get(session.typeId) ?? null)
           }
           readOnly={readOnly}
           // The selection goes through the picker's own `select`, so it is
@@ -923,9 +971,16 @@ export default function EntityTypePickerField({
       {allowCodebookEditing && (
         <EntityTypeCodebookControls
           entityType={entityType}
-          {...(value === undefined || value === '' || isMissing
-            ? {}
-            : { heldType: value })}
+          editableTypes={
+            value === undefined || value === '' || isMissing
+              ? []
+              : [
+                  {
+                    typeId: value,
+                    label: intl.formatMessage(editEntityLabels[entityType]),
+                  },
+                ]
+          }
           disabled={disabled}
           readOnly={readOnly}
           select={select}
@@ -1009,6 +1064,9 @@ function NodeTypesPicker({
   confirmLastRemoval,
   refuseRemoval,
   blockChangeReason,
+  offerType,
+  allowCreate = true,
+  editPickedTypes = false,
   disabled,
   readOnly: readOnlyProp,
   className,
@@ -1019,6 +1077,12 @@ function NodeTypesPicker({
   id?: string;
   name?: string;
   types: readonly string[];
+  /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
+  offerType?: OfferType;
+  /** Whether a new node type can be made here. */
+  allowCreate?: boolean;
+  /** Whether each ticked type has a button that opens its editor. */
+  editPickedTypes?: boolean;
   onChange: (types: readonly string[]) => void;
   onBlur?: EntitySubjectPickerFieldProps['onBlur'];
   onFocus?: EntitySubjectPickerFieldProps['onFocus'];
@@ -1048,9 +1112,18 @@ function NodeTypesPicker({
   const shapeSvgs = useNodeShapeSvgs(
     summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
   );
+  const { codebook } = useProtocolContext();
   const definedOptions = useMemo(
-    () => summaries.map((summary) => typeOption(summary, 'node', shapeSvgs)),
-    [shapeSvgs, summaries],
+    () =>
+      summaries
+        .map((summary) => typeOption(summary, 'node', shapeSvgs))
+        .filter(
+          (option) =>
+            offerType === undefined ||
+            types.includes(option.value) ||
+            offerType(option.value, codebook),
+        ),
+    [codebook, offerType, shapeSvgs, summaries, types],
   );
   const missing = types.filter(
     (type) => !definedOptions.some((option) => option.value === type),
@@ -1203,8 +1276,22 @@ function NodeTypesPicker({
       )}
       <EntityTypeCodebookControls
         entityType="node"
+        editableTypes={
+          editPickedTypes
+            ? definedOptions
+                .filter((option) => types.includes(option.value))
+                .map((option) => ({
+                  typeId: option.value,
+                  label: intl.formatMessage(messages.editPickedNodeType, {
+                    nodeType: option.label,
+                  }),
+                }))
+            : []
+        }
+        allowCreate={allowCreate}
         disabled={disabled}
         readOnly={readOnly}
+        {...(offerType === undefined ? {} : { offerType })}
         select={add}
       />
     </div>
@@ -1305,6 +1392,48 @@ export function EntitySubjectPickerField({
       entityType={entityType}
       value={pickedSubjectType(entityType, value)}
       onChange={(nextType) => onChange?.(entitySubject(entityType, nextType))}
+    />
+  );
+}
+
+export type NodeTypeListPickerFieldProps = CreateFormFieldProps<
+  string[],
+  'div',
+  {
+    /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
+    offerType?: OfferType;
+  }
+>;
+
+/**
+ * Several node types, ticked from among those that `offerType` offers, for a
+ * setting that names some of a stage's node types rather than the stage's
+ * subject. No type can be made here, because the types on offer are the
+ * stage's own, and each ticked type has a button that opens its editor.
+ */
+export function NodeTypeListPickerField({
+  value,
+  onChange,
+  offerType,
+  ...props
+}: NodeTypeListPickerFieldProps) {
+  return (
+    <NodeTypesPicker
+      {...(props.id === undefined ? {} : { id: props.id })}
+      {...(props.name === undefined ? {} : { name: props.name })}
+      types={value ?? []}
+      onChange={(types) => onChange?.([...types])}
+      onBlur={props.onBlur}
+      onFocus={props.onFocus}
+      {...(offerType === undefined ? {} : { offerType })}
+      allowCreate={false}
+      editPickedTypes
+      disabled={props.disabled ?? false}
+      readOnly={props.readOnly ?? false}
+      className={props.className}
+      ariaDescribedBy={props['aria-describedby']}
+      ariaInvalid={props['aria-invalid'] === true}
+      ariaLabelledBy={props['aria-labelledby']}
     />
   );
 }

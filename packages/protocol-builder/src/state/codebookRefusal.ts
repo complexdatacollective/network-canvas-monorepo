@@ -28,6 +28,15 @@ export type CodebookRefusal =
       stages: readonly string[];
     }>
   /**
+   * The edge type's allowed connections or direction would leave a prompt on
+   * each of these One-to-Many Dyad Census stages with a focal node type that
+   * it cannot connect to anything in the prompt's direction.
+   */
+  | Readonly<{
+      kind: 'endpointRulesLeaveFocalTypesUnworkable';
+      stages: readonly string[];
+    }>
+  /**
    * The host would not take the files imported while the editor was open.
    * `resourceId` names the file it stopped at, when the host said which.
    */
