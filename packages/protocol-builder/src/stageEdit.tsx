@@ -26,7 +26,12 @@ import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';
 import { newStageFields } from './interfaces/templates.ts';
 import { useProtocolLocalization } from './localization/ProtocolLocalization.tsx';
-import { useStagedResources } from './resources/client.tsx';
+import {
+  useResourceClient,
+  useStagedResources,
+  type ResourceClient,
+  type StagedResources,
+} from './resources/client.tsx';
 import {
   createStageIdentity,
   stageDocument,
@@ -41,6 +46,7 @@ import { useProtocolBuilderContext } from './state/context.ts';
 import {
   nonEmpty,
   useSectionMutation,
+  type ResourcePromotion,
   type SectionAccess,
   type SubmitResult,
 } from './state/hooks.ts';
@@ -50,6 +56,7 @@ import {
   readSavedCodebook,
   codebookPayload,
   retirePayload,
+  savedResourceReferences,
   stageAskHash,
   withStagedCodebook,
   type CodebookSave,
@@ -206,6 +213,7 @@ function EditingStage({
   const { adapter, protocolId } = useProtocolBuilderContext();
   const section = useSectionMutation(sectionId);
   const staged = useStagedResources();
+  const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
   const { submit, access, holder } = section;
 
@@ -249,19 +257,22 @@ function EditingStage({
         protocolId,
         codebook ?? NOTHING_STAGED,
         async (changes): Promise<StageSaveOutcome> => {
+          const document = stageDocument(identity, fields);
           // Carried by the submit rather than committed before it: the
           // section and the bytes it names are one revision, so a refused
           // save leaves the files staged for the next attempt instead of
           // committing them for a stage nobody saved.
-          const promotion = staged.promotion();
+          const promotion = staged.promotion(
+            savedResourceReferences(document, changes),
+          );
           const result = await submit(
-            stageDocument(identity, fields),
+            document,
             promotion,
             interfaceText,
             changes,
           );
           if (result.status === 'written') {
-            staged.promoted();
+            await settleStagedResources(staged, resourceClient, promotion);
             onSaved?.(sectionId);
             return { status: 'saved', sectionId };
           }
@@ -275,7 +286,16 @@ function EditingStage({
           }
         : outcome;
     },
-    [adapter, identity, onSaved, protocolId, sectionId, staged, submit],
+    [
+      adapter,
+      identity,
+      onSaved,
+      protocolId,
+      resourceClient,
+      sectionId,
+      staged,
+      submit,
+    ],
   );
 
   const edit = useMemo<StageEdit>(
@@ -318,6 +338,7 @@ function CreatingStage({
   const formId = useFormId(requestedFormId);
   const { adapter, protocolId } = useProtocolBuilderContext();
   const staged = useStagedResources();
+  const resourceClient = useResourceClient();
   const queryClient = useQueryClient();
   const addKey = useKeptRequestId();
   const { stageType, position } = target;
@@ -353,8 +374,10 @@ function CreatingStage({
       // it, and there is no earlier revision of that stage to have promoted it
       // with. The section, its place in the stage order and the manifest
       // entries are one revision.
-      const promotion = staged.promotion();
       const document = stageDocument(identity, fields);
+      const promotion = staged.promotion(
+        savedResourceReferences(document, codebook),
+      );
       // One id for this attempt to add the stage, so a transport that
       // re-sends the request after a lost answer — or a researcher pressing
       // Save again because they were told the add failed — is told which
@@ -393,7 +416,7 @@ function CreatingStage({
       }
       const { data } = created;
       await readSavedCodebook(queryClient, adapter, protocolId, codebook);
-      staged.promoted();
+      await settleStagedResources(staged, resourceClient, promotion);
       onSaved?.(data.sectionId);
       return { status: 'saved', sectionId: data.sectionId };
     },
@@ -405,6 +428,7 @@ function CreatingStage({
       position,
       protocolId,
       queryClient,
+      resourceClient,
       staged,
     ],
   );
@@ -447,6 +471,30 @@ function CreatingStage({
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
+}
+
+/**
+ * Settles what the edit staged once a save carrying `promotion` was written.
+ *
+ * A staged resource the promotion left out is one nothing the save wrote
+ * names, such as the image of a custom shape that was deleted again, so it is
+ * discarded rather than kept for a later save to commit. This runs only once
+ * the save is written: a refused save leaves the edit as it was, so the same
+ * draft can be saved again. A discard that fails leaves the resource staged,
+ * and the edit discards it when it closes.
+ */
+async function settleStagedResources(
+  staged: StagedResources,
+  client: ResourceClient,
+  promotion: ResourcePromotion | undefined,
+): Promise<void> {
+  staged.promoted(promotion);
+  const promoted = new Set(promotion?.resourceIds);
+  await Promise.all(
+    staged.staged
+      .filter(({ id }) => !promoted.has(id))
+      .map(({ id }) => client.discardStaged(id)),
+  );
 }
 
 /**

@@ -408,7 +408,7 @@ describe('NodeShapeField', () => {
     expect(states.at(-1)?.shapes).toBeUndefined();
   });
 
-  it('discards an image imported earlier in the edit, after the node type was reopened', async () => {
+  it('keeps an image imported before the node type was reopened, which the earlier draft still uses', async () => {
     const user = userEvent.setup();
     const { states, discarded } = renderField();
 
@@ -439,6 +439,10 @@ describe('NodeShapeField', () => {
       within(confirm).getByRole('button', { name: 'Delete shape' }),
     );
 
-    await waitFor(() => expect(discarded).toEqual([asset]));
+    // Cancelling this editor would put the earlier draft back, shape and all,
+    // so the stage's save decides whether the image is still used.
+    await waitFor(() => expect(states.at(-1)?.shapes).toBeUndefined());
+    expect(asset).toBeDefined();
+    expect(discarded).toEqual([]);
   });
 });

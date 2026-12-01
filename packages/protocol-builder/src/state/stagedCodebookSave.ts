@@ -3,7 +3,10 @@ import { Redacted } from 'effect';
 import { isEqual } from 'es-toolkit';
 
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
-import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
+import {
+  collectAssetReferences,
+  type InterfaceTextUpdate,
+} from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
   parseSectionId,
@@ -65,6 +68,64 @@ export function retirePayload(
     ),
   ];
   return first === undefined ? undefined : [first, ...rest];
+}
+
+/**
+ * Codebook sections laid out where a protocol keeps them, so the schema's
+ * reference tags can be walked over them. Sections that are not part of the
+ * codebook are left out.
+ */
+function codebookOf(
+  sections: readonly (readonly [string, SectionDoc])[],
+): Readonly<{
+  node: Record<string, SectionDoc>;
+  edge: Record<string, SectionDoc>;
+  ego?: SectionDoc;
+}> {
+  const node: Record<string, SectionDoc> = {};
+  const edge: Record<string, SectionDoc> = {};
+  let ego: SectionDoc | undefined;
+  for (const [id, document] of sections) {
+    const ref = parseSectionId(id);
+    if (ref.kind === 'codebookNode') node[ref.typeId] = document;
+    else if (ref.kind === 'codebookEdge') edge[ref.typeId] = document;
+    else if (ref.kind === 'codebookEgo') ego = document;
+  }
+  return { node, edge, ...(ego === undefined ? {} : { ego }) };
+}
+
+/**
+ * Every resource a stage's save names: in the stage document, and in the
+ * codebook sections it writes. A resource staged in the stage's edit can be
+ * named by nothing else, since the rest of the protocol was written without
+ * it.
+ *
+ * The researcher's codebook changes are read as well as the sections made
+ * from them. A retry of a save whose first attempt landed finds its changes
+ * already in the protocol and writes no sections, but it still names the
+ * images that attempt committed.
+ */
+export function savedResourceReferences(
+  document: SectionDoc,
+  codebook: CodebookSave | undefined,
+): ReadonlySet<string> {
+  const written = codebookOf(
+    (codebook?.sections ?? []).map((section): readonly [string, SectionDoc] => [
+      section.sectionId,
+      section.document,
+    ]),
+  );
+  const changed = codebookOf(
+    Object.entries(codebook?.staged ?? {}).map(
+      ([id, entry]): readonly [string, SectionDoc] => [id, entry.edited],
+    ),
+  );
+  return new Set(
+    [
+      ...collectAssetReferences({ stages: [document], codebook: written }),
+      ...collectAssetReferences({ codebook: changed }),
+    ].map((hit) => hit.assetId),
+  );
 }
 
 /**

@@ -1100,12 +1100,13 @@ function EntityEditor({
 
     setBusy(true);
     try {
-      const outcome = await onSubmit(document, staged.promotion());
+      const promotion = staged.promotion();
+      const outcome = await onSubmit(document, promotion);
       if (outcome.status === 'applied') {
         // Kept with a stage's draft, the files are still the stage's to
         // promote when it is saved.
         if (partOfStageEdit) keepUploads();
-        else staged.promoted();
+        else staged.promoted(promotion);
         if (modeProps.mode === 'create') modeProps.onApplied(outcome);
         else modeProps.onApplied?.(outcome);
         return;

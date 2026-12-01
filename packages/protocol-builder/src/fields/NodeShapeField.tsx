@@ -68,8 +68,10 @@ export type NodeShapeFieldProps = ShapePickerFieldProps &
  * shapes: a tile that adds one, and, once there are any, a button that opens
  * the list where they are renamed and deleted.
  *
- * An image imported for a shape is discarded again when that shape is deleted
- * before the node type is saved. Saving deletes from the protocol the image
+ * An image imported while this editor is open is discarded again when its
+ * shape is deleted before the node type is saved. An image imported earlier in
+ * the same stage edit is left to the stage's save, which commits only the
+ * images that the saved stage uses. Saving deletes from the protocol the image
  * of every shape that was saved before and is now deleted, unless another
  * part of the protocol uses it.
  */
@@ -86,6 +88,12 @@ export default function NodeShapeField({
   const intl = useAppIntl();
   const resources = useResourceClient();
   const { staged } = useStagedResources();
+  // The field mounts when its node type editor opens. An image staged before
+  // then belongs to a draft that cancelling this editor keeps, so only the
+  // images imported since may be discarded here.
+  const [stagedBefore] = useState(
+    () => new Set(staged.map((descriptor) => descriptor.id)),
+  );
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -100,8 +108,7 @@ export default function NodeShapeField({
   const nameOf = (shapeId: string) => shapes[shapeId]?.name.trim() ?? '';
 
   const releaseImage = (asset: string) => {
-    // The edit, not this field, knows what it staged: a shape imported
-    // before the node type editor was last closed is still in it.
+    if (stagedBefore.has(asset)) return;
     if (!staged.some((descriptor) => descriptor.id === asset)) return;
     void resources.discardStaged(asset);
   };
