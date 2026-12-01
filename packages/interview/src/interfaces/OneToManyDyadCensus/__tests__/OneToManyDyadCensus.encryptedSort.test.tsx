@@ -64,6 +64,14 @@ class StubObserver {
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', StubObserver);
   vi.stubGlobal('IntersectionObserver', StubObserver);
+  // jsdom has no matchMedia either; the stage sizes the focal node by the
+  // width of the screen.
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 });
 
 const EDGE_TYPE = testTypeId('friendship');

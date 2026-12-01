@@ -31,6 +31,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useMediaQuery from '../../hooks/useMediaQuery';
 import useSortedNodeList, { useStepOrder } from '../../hooks/useSortedNodeList';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
@@ -43,6 +44,22 @@ import type { Direction, StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
+
+/**
+ * The focal person is drawn as an `sm` node, the size of the nodes in the
+ * list, and scaled up to the size of an `md` node. With a 16 px root font
+ * size, an `sm` node is 96 px across and an `md` node is 112 px across, or
+ * 128 px from Tailwind's `tablet-portrait` breakpoint (768 px, set in the
+ * Fresco theme). Both sizes are set in rem, so the ratios hold at any root
+ * font size. A node's label is fitted to the width at which the node is laid
+ * out, and `md` labels use a larger type size and their own fitting steps, so
+ * an `md` label can break its lines in different places from an `sm` one.
+ * Drawn at `sm`, the label breaks its lines in the same places at the top and
+ * in the list, so a person who moves between the two only moves and changes
+ * scale.
+ */
+const TABLET_PORTRAIT = '(min-width: 768px)';
+const FOCAL_SCALE = { base: 112 / 96, tabletPortrait: 128 / 96 } as const;
 
 type Swaps = {
   focal: string | undefined;
@@ -325,6 +342,9 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const { measured, rtl, width, height } = useJoinedFrame(stageRef, pinRef);
+  const focalScale = useMediaQuery(TABLET_PORTRAIT)
+    ? FOCAL_SCALE.tabletPortrait
+    : FOCAL_SCALE.base;
   const { skip, reduced } = useJoinedMotionMode();
 
   const listed = useMemo(
@@ -396,15 +416,32 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
                   change={change}
                   movesIn={moves && swaps.movesIn}
                 >
-                  <ConnectedMotionNode
-                    nodeId={source[entityPrimaryKeyProperty]}
-                    type={source.type}
-                    size="md"
-                    layoutId={source[entityPrimaryKeyProperty]}
-                    // Their place in the list is hidden at once, rather than
-                    // fading out as they fade in, so they leave it in full.
-                    layoutCrossfade={false}
-                  />
+                  {/* The space of an `md` node, around the scaled node. A
+                      transform does not change the layout, so without it the
+                      card would be placed, and the join drawn, around the
+                      unscaled node: JoinedHeader measures the layout. */}
+                  <div className="tablet-portrait:size-32 flex size-28 items-center justify-center">
+                    <ConnectedMotionNode
+                      nodeId={source[entityPrimaryKeyProperty]}
+                      type={source.type}
+                      size="sm"
+                      // The scale is a transform of the element that has the
+                      // layout id, so the layout animation that moves the
+                      // person between the list and the top includes it.
+                      // Motion measures the element's layout without its own
+                      // transform, and applies that transform to the box
+                      // that it animates the element towards. It measures
+                      // the place that the person moves from as it is drawn,
+                      // scale included. The person therefore grows or shrinks
+                      // between their size in the list and their size at the
+                      // top, and nothing jumps when the animation ends.
+                      style={{ scale: focalScale }}
+                      layoutId={source[entityPrimaryKeyProperty]}
+                      // Their place in the list is hidden at once, rather than
+                      // fading out as they fade in, so they leave it in full.
+                      layoutCrossfade={false}
+                    />
+                  </div>
                 </JoinedPerson>
               )}
             </AnimatePresence>

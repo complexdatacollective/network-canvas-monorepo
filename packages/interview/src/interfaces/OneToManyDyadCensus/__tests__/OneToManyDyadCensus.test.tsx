@@ -96,9 +96,26 @@ class StubObserver {
   disconnect() {}
 }
 
+/**
+ * The width of the screen, in px, that media queries about a minimum width
+ * are answered for; every other media query does not match. jsdom has no
+ * matchMedia, and the stage sizes the focal node by the width of the screen.
+ */
+let screenWidth = 1280;
+const matchesQuery = (query: string) => {
+  const match = /\((?:min-width:\s*|width\s*>=\s*)(\d+)px\)/.exec(query);
+  return match ? screenWidth >= Number(match[1]) : false;
+};
+
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', StubObserver);
   vi.stubGlobal('IntersectionObserver', StubObserver);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: matchesQuery(query),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 });
 
 afterAll(() => {
@@ -895,6 +912,47 @@ describe('OneToManyDyadCensus joined layout', () => {
     expect(screen.getByRole('option', { name: 'Carol' })).toBe(carol);
     expect(carol).toHaveAttribute('aria-selected', 'false');
   });
+});
+
+describe('OneToManyDyadCensus focal node size', () => {
+  afterEach(() => {
+    screenWidth = 1280;
+  });
+
+  /** The classes that set a node's size, at every breakpoint. */
+  const sizeClasses = (element: Element) =>
+    [...element.classList].filter((name) => /(^|:)size-/.test(name)).toSorted();
+
+  /** The scale that an element is drawn at, from its transform. */
+  const drawnScale = (element: HTMLElement) => {
+    const match = /scale\(([\d.]+)\)/.exec(element.style.transform);
+    return match ? Number(match[1]) : 1;
+  };
+
+  // An `sm` node is 96 px across. An `md` node is 112 px across below
+  // Tailwind's tablet-portrait breakpoint (768 px), and 128 px from it.
+  it.each([
+    ['below the tablet-portrait breakpoint', 767, 112 / 96],
+    ['at the tablet-portrait breakpoint', 768, 128 / 96],
+    ['above the tablet-portrait breakpoint', 1440, 128 / 96],
+  ])(
+    'draws the focal node at the size of the nodes listed, scaled up to the size of an md node, %s',
+    async (_, width, scale) => {
+      screenWidth = width;
+      renderInterface([], { showList: true });
+      const listed = await screen.findByRole('option', { name: 'Carol' });
+      const focal = document.querySelector<HTMLElement>(
+        '[data-slide-header] button',
+      );
+      if (!focal) throw new Error('No focal node is shown.');
+
+      // Its label is laid out as it is in the list, so it breaks its lines
+      // in the same places in both.
+      expect(sizeClasses(listed)).not.toEqual([]);
+      expect(sizeClasses(focal)).toEqual(sizeClasses(listed));
+      expect(drawnScale(focal)).toBeCloseTo(scale, 4);
+    },
+  );
 });
 
 describe('OneToManyDyadCensus focal people coming and going', () => {
