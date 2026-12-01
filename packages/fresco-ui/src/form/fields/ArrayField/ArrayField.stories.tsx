@@ -211,6 +211,13 @@ immediately upon creation.
       control: 'number',
       description: 'Hide the add action after this many items are present',
     },
+    'density': {
+      control: 'inline-radio',
+      options: ['default', 'compact'],
+      description:
+        'Draw the rows with less padding and less space between them, for a list of short entries',
+      table: { defaultValue: { summary: 'default' } },
+    },
     'confirmDelete': {
       control: 'boolean',
       description: 'Show a confirmation dialog before deleting an item',
@@ -924,6 +931,77 @@ For simple lists where items are added with default values:
         itemComponent={DisplayOnlyItem}
       />
     );
+  },
+};
+
+function OrderedValueItem({
+  item,
+  isSortable,
+  dragControls,
+  index,
+  itemCount,
+  onMove,
+  disabled,
+}: ArrayFieldItemProps<SimpleItemType>) {
+  return (
+    <div className="flex w-full items-center gap-2">
+      {isSortable && (
+        <ArrayFieldDragHandle
+          dragControls={dragControls}
+          index={index}
+          itemCount={itemCount}
+          onMove={onMove}
+          disabled={disabled}
+          label={`Move ${item.label ?? ''}`}
+        />
+      )}
+      <span className="flex-1">{item.label}</span>
+    </div>
+  );
+}
+
+const orderedValues: SimpleItemType[] = [
+  { id: '1', label: 'Family Member' },
+  { id: '2', label: 'Friends' },
+  { id: '3', label: 'Work Colleague' },
+  { id: '4', label: 'School' },
+];
+
+/**
+ * A compact list puts a fixed set of short entries in order, such as the
+ * options of an attribute in a sort rule. Its rows have less padding and sit
+ * closer together, and each drag handle is a 24 px wide target of its own.
+ */
+export const Compact: Story = {
+  render: function Render() {
+    const [items, setItems] = useState(orderedValues);
+    return (
+      <ArrayField<SimpleItemType>
+        sortable
+        density="compact"
+        maxItems={items.length}
+        confirmDelete={false}
+        aria-label="Order of values"
+        value={items}
+        onChange={(newValue) => {
+          setItems(newValue ?? []);
+          action('onChange')(newValue);
+        }}
+        getId={(item) => item.id}
+        itemComponent={OrderedValueItem}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const handle = await canvas.findByRole('button', {
+      name: 'Move Family Member',
+    });
+    const { width, height } = handle.getBoundingClientRect();
+    await expect(width).toBeGreaterThanOrEqual(24);
+    await expect(height).toBeGreaterThanOrEqual(24);
+    const row = handle.closest('li');
+    await expect(row?.getBoundingClientRect().height ?? 0).toBeLessThan(48);
   },
 };
 

@@ -143,6 +143,7 @@ function SortValueOrderList({
       value={items}
       onChange={(next) => onChange?.(reorderedValue(value, items, next))}
       sortable
+      density="compact"
       maxItems={items.length}
       confirmDelete={false}
       getId={(item) => item.id}
