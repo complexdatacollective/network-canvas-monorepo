@@ -26,9 +26,10 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   optional and a type left empty is not highlighted. Each picker's create
 //   row makes a `boolean` attribute of its own type. The saved prompt keeps
 //   only its own task's fields.
-// - "Unplaced nodes" holds the sort rules for each node type and, on a stage
-//   with several node types, the "Order of node types" field
-//   (`nodeTypeOrder`). This page object leaves both at their defaults.
+// - "Unplaced nodes" holds the prompt's one list of sort rules
+//   (`sortOrder`). On a stage with several node types, a rule about an
+//   attribute names its node type, and a rule can also sort by node type.
+//   This page object leaves the list at its default.
 // - "Displayed edges" holds the tick list "Edge types"
 //   (`edges.display`). Choosing a connection type to CREATE here ticks that
 //   type and locks its box, so a displayed-edges list that names it is

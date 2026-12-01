@@ -53,7 +53,10 @@ describe('the protocol reference', () => {
     expect(PROTOCOL_REFERENCE).toContain(
       '"highlight": [{ "id", "type": <nodeTypeId>',
     );
-    expect(PROTOCOL_REFERENCE).toContain('"nodeTypeOrder"?');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "id", "property": "@type", "order": [stage node types',
+    );
+    expect(PROTOCOL_REFERENCE).not.toMatch(/NodeTypeOrder|nodeTypeOrder/u);
     expect(PROTOCOL_REFERENCE).not.toMatch(/allowHighlighting/u);
   });
 

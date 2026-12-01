@@ -36,7 +36,7 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
   // two `SortOrderRows` groups ("Bucket order" / "Bin order", the bins' own
   // two sections, which Architect mounts here unchanged), both disabled until a
   // connection type is chosen and entirely optional
-  // (`SortOrderSchema.optional()` in protocol-validation), so left untouched
+  // (`NodeTypeSortOrderSchema.optional()` in protocol-validation), so left untouched
   // here.
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Who does this person know?');
