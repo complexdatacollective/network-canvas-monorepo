@@ -21,32 +21,30 @@ import type {
 } from './types';
 import { getElementBounds, rafThrottle } from './utils';
 
-type FocusBehaviorOnDrop = 'follow-item' | 'stay-in-source' | 'none';
-
 type DropTargetOptions = {
   id: string; // Required stable ID for the drop target
   accepts: string[];
-  acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
+  /**
+   * Whether the target takes a thing of an accepted type. A drag is taken
+   * only when every thing it carries is.
+   */
+  acceptsFilter?: (item: DragMetadata) => boolean;
   /**
    * Human-readable name for screen reader announcements, and the drop zone's
    * accessible name. Without it, a keyboard drag announces the target by its
    * position alone.
    */
   announcedName?: string;
+  /** Carries out a drop, with everything the drag carries. */
   onDrop?: DropCallback;
   /**
    * What a drop here means, for an enclosing `DragFeedbackListener`, passed
    * to the listener with each drop: see `DropFeedback`.
    */
   dropFeedback?: DropFeedback;
-  onDragEnter?: (metadata?: DragMetadata) => void;
-  onDragLeave?: (metadata?: DragMetadata) => void;
+  onDragEnter?: (items: readonly DragMetadata[]) => void;
+  onDragLeave?: (items: readonly DragMetadata[]) => void;
   disabled?: boolean;
-  // Focus behavior after a successful drop:
-  // - 'follow-item': Focus moves to the dropped item in this zone (default)
-  // - 'stay-in-source': Focus stays in the source zone
-  // - 'none': No automatic focus management
-  focusBehaviorOnDrop?: FocusBehaviorOnDrop;
 };
 
 export function useDropTarget(
@@ -62,7 +60,6 @@ export function useDropTarget(
     onDragEnter,
     onDragLeave,
     disabled = false,
-    focusBehaviorOnDrop = 'stay-in-source',
   } = options;
 
   const dropIdRef = useRef<string>(id);
@@ -85,7 +82,6 @@ export function useDropTarget(
     (state) => state.unregisterDropTarget,
   );
   const updateDropTarget = useDndStore((state) => state.updateDropTarget);
-  const requestFocus = useDndStore((state) => state.requestFocus);
 
   // Use targeted selectors to prevent unnecessary re-renders
   const isOver = useDndStore((state) => {
@@ -108,8 +104,7 @@ export function useDropTarget(
   // Stable wrapper that delegates to the ref so the store always calls the latest filter
   const stableAcceptsFilter = useMemo(() => {
     if (!acceptsFilter) return undefined;
-    return (metadata: DragMetadata | undefined) =>
-      acceptsFilterRef.current?.(metadata) ?? true;
+    return (item: DragMetadata) => acceptsFilterRef.current?.(item) ?? true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!acceptsFilter]);
 
@@ -292,16 +287,16 @@ export function useDropTarget(
     const prevIsOver = prevIsOverRef.current;
     prevIsOverRef.current = isOver;
 
-    if (isOver && !prevIsOver && onDragEnter && dragItem?.metadata) {
-      onDragEnter(dragItem.metadata);
+    if (isOver && !prevIsOver && onDragEnter && dragItem) {
+      onDragEnter(dragItem.items);
     } else if (
       !isOver &&
       prevIsOver &&
       onDragLeave &&
-      lastDragItemRef.current?.metadata &&
+      lastDragItemRef.current &&
       !dropOccurredRef.current // Don't announce leave if a drop just occurred
     ) {
-      onDragLeave(lastDragItemRef.current.metadata);
+      onDragLeave(lastDragItemRef.current.items);
     }
   }, [isOver, onDragEnter, onDragLeave, dragItem]);
 
@@ -335,33 +330,14 @@ export function useDropTarget(
           if (wasOver && draggedItem && canDrop) {
             dropOccurredRef.current = true;
 
-            // Handle focus behavior after drop
-            const droppedItemId = draggedItem.metadata?.id;
-            if (
-              focusBehaviorOnDrop === 'follow-item' &&
-              typeof droppedItemId === 'string' &&
-              droppedItemId
-            ) {
-              // Focus the dropped item in this (target) zone
-              requestFocus(dropIdRef.current, droppedItemId);
-            } else if (focusBehaviorOnDrop === 'stay-in-source') {
-              // Focus should stay in the source zone
-              const sourceZoneId = draggedItem._sourceZone;
-              if (sourceZoneId) {
-                requestFocus(sourceZoneId, null);
-              }
-            }
-            // 'none' - no automatic focus management
-
             // Call user's onDrop callback, through the feedback listener,
             // which carries it out as part of the drop it reports and is
             // told whether it took the drop.
             const feedback = dropFeedbackRef.current;
+            const { items } = draggedItem;
             reportDrop(
-              typeof feedback === 'function'
-                ? feedback(draggedItem.metadata)
-                : feedback,
-              () => onDrop?.(draggedItem.metadata),
+              typeof feedback === 'function' ? feedback(items) : feedback,
+              () => onDrop?.(items),
             );
           }
         }
@@ -369,15 +345,7 @@ export function useDropTarget(
     );
 
     return unsubscribe;
-  }, [
-    canDrop,
-    onDrop,
-    reportDrop,
-    updateBoundsImmediate,
-    storeApi,
-    focusBehaviorOnDrop,
-    requestFocus,
-  ]);
+  }, [canDrop, onDrop, reportDrop, updateBoundsImmediate, storeApi]);
 
   // Clean up on unmount or when disabled
   useEffect(() => {

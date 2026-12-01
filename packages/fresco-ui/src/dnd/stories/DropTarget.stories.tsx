@@ -19,8 +19,7 @@ function DraggableItem({
   style?: React.CSSProperties;
 }) {
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: `${type} ${id}`,
   });
 
@@ -70,7 +69,7 @@ function DropTargetExample({
     id: `drop-${dropId}`,
     accepts,
     announcedName: name ?? 'Drop Target',
-    onDrop,
+    onDrop: (items) => onDrop?.(items[0]),
     onDragEnter,
     onDragLeave,
   });
@@ -127,7 +126,7 @@ The \`useDropTarget\` hook creates drop zones that can receive draggable items. 
 const { dropProps, isOver, willAccept } = useDropTarget({
   id: 'my-drop-zone',
   accepts: ['item'],
-  onDrop: (metadata) => console.log('Dropped:', metadata),
+  onDrop: (items) => console.log('Dropped:', items),
 });
 
 return <div {...dropProps}>Drop Zone</div>;

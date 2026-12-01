@@ -6,7 +6,10 @@ import { DndStoreProvider } from '../DndStoreProvider';
 import { useDragSource } from '../useDragSource';
 
 function NativeButtonSource({ onClick }: { onClick: () => void }) {
-  const { dragProps } = useDragSource({ type: 'item', announcedName: 'Pear' });
+  const { dragProps } = useDragSource({
+    payload: () => ({ type: 'item', items: [{ id: 'pear' }] }),
+    announcedName: 'Pear',
+  });
   return (
     <button type="button" {...dragProps} onClick={onClick}>
       Pear
@@ -15,7 +18,10 @@ function NativeButtonSource({ onClick }: { onClick: () => void }) {
 }
 
 function RoleButtonSource({ onClick }: { onClick: () => void }) {
-  const { dragProps } = useDragSource({ type: 'item', announcedName: 'Plum' });
+  const { dragProps } = useDragSource({
+    payload: () => ({ type: 'item', items: [{ id: 'plum' }] }),
+    announcedName: 'Plum',
+  });
   return (
     <div {...dragProps} onClick={onClick}>
       Plum
