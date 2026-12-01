@@ -793,25 +793,53 @@ const flushMicrotasks = () =>
     await Promise.resolve();
   });
 
-describe('OneToManyDyadCensus joined layout', () => {
-  // Every element measures as this size, the stage that the focal person and
-  // the card share included.
-  const measureAs = (width: number, height: number) => {
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
-      configurable: true,
-      get: () => width,
-    });
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
-      configurable: true,
-      get: () => height,
-    });
-  };
-
-  afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
-    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
-    document.documentElement.removeAttribute('dir');
+/**
+ * Every element measures as this size inside, the stage that the focal person
+ * and the card share included.
+ */
+const measureAs = (width: number, height: number) => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => width,
   });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => height,
+  });
+};
+
+/** Every element measures as this size outside, the focal person included. */
+const sizeAs = (size: number) => {
+  for (const side of ['offsetWidth', 'offsetHeight']) {
+    Object.defineProperty(HTMLElement.prototype, side, {
+      configurable: true,
+      get: () => size,
+    });
+  }
+};
+
+// jsdom defines the outer size on HTMLElement itself, and the inner size on
+// Element, so the sizes that HTMLElement had before are put back.
+const SIDES = ['clientWidth', 'clientHeight', 'offsetWidth', 'offsetHeight'];
+const measuredSides = new Map(
+  SIDES.map((side) => [
+    side,
+    Object.getOwnPropertyDescriptor(HTMLElement.prototype, side),
+  ]),
+);
+const forgetMeasurements = () => {
+  for (const [side, descriptor] of measuredSides) {
+    if (descriptor) {
+      Object.defineProperty(HTMLElement.prototype, side, descriptor);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, side);
+    }
+  }
+  document.documentElement.removeAttribute('dir');
+};
+
+describe('OneToManyDyadCensus joined layout', () => {
+  afterEach(forgetMeasurements);
 
   // The join is drawn towards the card's start edge, and turned a quarter to
   // reach its top edge instead.
@@ -871,16 +899,30 @@ describe('OneToManyDyadCensus focal people coming and going', () => {
   // across. Moving on, they arrive from the reading end.
   const ACROSS = 'translateX';
 
-  it('brings the first focal person in along the join as the stage appears', async () => {
+  afterEach(forgetMeasurements);
+
+  it('brings the first focal person in across the top edge of the card, when the stage is taller than it is wide', async () => {
     await withAnimationsEnabled(async () => {
+      measureAs(700, 1200);
       renderInterface();
       await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
 
-      // Along the join, which edge it is joined to is read once the stage has
-      // been measured: after the first person has mounted.
       expect(headerPerson('Alice').style.opacity).toBe('0');
-      expect(headerPerson('Alice').style.transform).toMatch(
-        /translate[XY]\(56px\) scale\(0\.7\)/,
+      expect(headerPerson('Alice').style.transform).toBe(
+        'translateX(56px) scale(0.7)',
+      );
+    });
+  });
+
+  it('brings the first focal person in down the start edge of the card, when the stage is wider than it is tall', async () => {
+    await withAnimationsEnabled(async () => {
+      measureAs(1200, 700);
+      renderInterface();
+      await waitFor(() => expect(headerPeople()).toEqual(['Alice']));
+
+      expect(headerPerson('Alice').style.opacity).toBe('0');
+      expect(headerPerson('Alice').style.transform).toBe(
+        'translateY(56px) scale(0.7)',
       );
     });
   });
@@ -980,6 +1022,60 @@ describe('OneToManyDyadCensus focal people coming and going', () => {
     });
   });
 
+  /**
+   * Every radius that the disc is drawn at from now on. The focal person is
+   * 96 px across, so the disc is hidden behind them at a radius of 36 px.
+   */
+  const recordJoinRadii = () => {
+    const disc = document.querySelector('[data-slide-header] svg circle');
+    if (!disc) throw new Error('The join is not drawn.');
+    const radii: number[] = [];
+    const observer = new MutationObserver(() => {
+      radii.push(Number(disc.getAttribute('r')));
+    });
+    observer.observe(disc, { attributes: true, attributeFilter: ['r'] });
+    return { radii, stop: () => observer.disconnect() };
+  };
+  const PERSON_SIZE = 96;
+  const HIDDEN_RADIUS = PERSON_SIZE / 2 - 12;
+  const shownWithNobody = (radii: number[]) =>
+    radii.filter((r) => r > 0 && r < HIDDEN_RADIUS);
+
+  it('lets go of a focal person who moves into the list as they go, leaving no disc behind', async () => {
+    await withAnimationsEnabled(async () => {
+      sizeAs(PERSON_SIZE);
+      const { navigate } = renderInterface();
+      await waitFor(() => expect(joinRadius()).toBe(PERSON_SIZE / 2 + 14));
+      const { radii, stop } = recordJoinRadii();
+
+      await navigate('forwards');
+      await waitFor(() => expect(joinRadius()).toBe(0));
+      stop();
+
+      // Alice moves to her place in the list at once: the disc shrinks to
+      // nothing rather than to where she was.
+      expect(shownWithNobody(radii)).not.toEqual([]);
+    });
+  });
+
+  it('lets go of a focal person who leaves where they are by going behind them', async () => {
+    await withAnimationsEnabled(async () => {
+      sizeAs(PERSON_SIZE);
+      const { navigate } = renderInterface([], {
+        removeAfterConsideration: true,
+      });
+      await waitFor(() => expect(joinRadius()).toBe(PERSON_SIZE / 2 + 14));
+      const { radii, stop } = recordJoinRadii();
+
+      await navigate('forwards');
+      await waitFor(() => expect(joinRadius()).toBe(0));
+      stop();
+
+      expect(radii).not.toEqual([]);
+      expect(shownWithNobody(radii)).toEqual([]);
+    });
+  });
+
   it.each([
     ['skipped', false],
     ['reduced', true],
@@ -998,7 +1094,7 @@ describe('OneToManyDyadCensus focal people coming and going', () => {
 });
 
 describe('OneToManyDyadCensus people listed coming and going', () => {
-  it('keeps a person in the list while they leave it to become focal, and grows the person who was focal into it', async () => {
+  it('keeps a person in the list while they leave it to become focal, and moves the person who was focal into it at their own size', async () => {
     await withAnimationsEnabled(async () => {
       const { getFocalLabel, navigate } = renderInterface([], {
         showList: true,
@@ -1019,14 +1115,13 @@ describe('OneToManyDyadCensus people listed coming and going', () => {
       // (In jsdom it never finishes going: it shares Bob's layout id, and
       // jsdom has no layout to finish the animation.)
       expect(listed()).toContain('Bob');
-      // Alice grows into her place in the list, from 0.6 of her size.
+      // Alice moves into her place in the list from the focal place: the
+      // layout animation that the two places share moves her, and the list
+      // neither grows nor fades her in as well.
       const alice = screen.getByRole('option', { name: 'Alice', hidden: true });
-      const growing = alice.closest<HTMLElement>('[style*="scale"]');
-      const scale = Number(
-        /scale\(([\d.]+)\)/.exec(growing?.style.transform ?? '')?.[1],
-      );
-      expect(scale).toBeLessThan(0.7);
-      expect(Number(growing?.style.opacity)).toBeLessThan(0.5);
+      const place = alice.closest('[data-stagger-item]')?.parentElement;
+      expect(place?.style.opacity).toBe('1');
+      expect(place?.style.transform).not.toContain('scale');
     });
   });
 });

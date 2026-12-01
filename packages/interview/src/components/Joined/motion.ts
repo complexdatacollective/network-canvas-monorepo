@@ -23,6 +23,12 @@ export const MOTION = {
   lift: 12,
   answersOut: { duration: 0.18, ease: [0.4, 0, 1, 1] },
   release: { delay: 0.06, duration: 0.22, ease: [0.65, 0, 0.35, 1] },
+  /**
+   * A person who moves to a place of their own elsewhere on screen leaves the
+   * join at once, with nothing to go behind: the join lets go as they start
+   * to move, and the disc shrinks to nothing before they have left it.
+   */
+  releaseAway: { duration: 0.16, ease: [0, 0, 0.2, 1] },
   scrollToTop: { duration: 0.52, ease: [0.65, 0, 0.35, 1] },
   /**
    * The card takes the next person's height while it is empty: from when

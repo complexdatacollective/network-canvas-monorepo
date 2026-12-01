@@ -192,7 +192,7 @@ export default function JoinedSlides({
   const scrollAreaRef = useRef<HTMLElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { landscape, overflows, rtl, width, height } = useJoinedFrame(
+  const { measured, landscape, overflows, rtl, width, height } = useJoinedFrame(
     scrollAreaRef,
     pinRef,
     bodyRef,
@@ -217,9 +217,9 @@ export default function JoinedSlides({
     settled.current = onSettled;
   }, [onSettled]);
 
-  // 1 while joined to a person, 0 between people. The first person is
+  // Joined to a person, or let go between people. The first person is
   // joined as they arrive.
-  const join = useJoinGrip(index, { header, skip, reduced });
+  const join = useJoinGrip(index, { header, skip, reduced, measured });
 
   useEffect(() => {
     if (skip || reduced) {
@@ -385,6 +385,7 @@ export default function JoinedSlides({
           <JoinedHeader
             ref={pinRef}
             join={join}
+            measured={measured}
             width={width}
             height={height}
             rtl={rtl}

@@ -3,6 +3,12 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
 export type JoinedFrame = {
+  /**
+   * The stage has been measured. Until it has, the rest is a guess: nobody
+   * should be shown or start to arrive, since which edge they join, and so
+   * which way they arrive from, is not yet known.
+   */
+  measured: boolean;
   /** The stage is wider than it is tall. */
   landscape: boolean;
   /** The stage's content is taller than the stage, so it scrolls. */
@@ -26,6 +32,7 @@ export function useJoinedFrame(
   bodyRef?: RefObject<HTMLElement | null>,
 ) {
   const [frame, setFrame] = useState<JoinedFrame>({
+    measured: false,
     landscape: true,
     overflows: false,
     rtl: false,
@@ -39,6 +46,7 @@ export function useJoinedFrame(
     if (!stage || !pin || (bodyRef && !body)) return undefined;
     const measure = () => {
       const next = {
+        measured: true,
         landscape: stage.clientWidth > stage.clientHeight,
         overflows: stage.scrollHeight > stage.clientHeight + 1,
         rtl: getComputedStyle(stage).direction === 'rtl',
@@ -46,6 +54,7 @@ export function useJoinedFrame(
         height: pin.offsetHeight,
       };
       setFrame((known) =>
+        known.measured &&
         known.landscape === next.landscape &&
         known.overflows === next.overflows &&
         known.rtl === next.rtl &&

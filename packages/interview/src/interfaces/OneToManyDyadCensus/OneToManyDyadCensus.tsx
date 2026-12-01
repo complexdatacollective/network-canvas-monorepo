@@ -47,6 +47,8 @@ type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
 
 type Swaps = {
   focal: string | undefined;
+  /** The person who was focal until the last change. */
+  left: string | undefined;
   /** The people listed, and the prompt that the list belongs to. */
   listed: ReadonlySet<string>;
   prompt: number;
@@ -76,6 +78,7 @@ function useSwaps(
 ): Swaps {
   const [known, setKnown] = useState<Swaps>({
     focal,
+    left: undefined,
     listed,
     prompt,
     movesIn: false,
@@ -85,6 +88,7 @@ function useSwaps(
   if (known.focal !== focal) {
     const next = {
       focal,
+      left: known.focal,
       listed,
       prompt,
       movesIn: focal !== undefined && known.listed.has(focal),
@@ -321,13 +325,13 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const {
+    measured,
     landscape: beside,
     rtl,
     width,
     height,
   } = useJoinedFrame(stageRef, pinRef);
   const { skip, reduced } = useJoinedMotionMode();
-  const join = useJoinGrip(focalId, { header: 'person', skip, reduced });
 
   const listed = useMemo(
     () =>
@@ -347,6 +351,22 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     }),
     movesOut: moves && swaps.movesOut,
   };
+  const join = useJoinGrip(focalId, {
+    header: 'person',
+    skip,
+    reduced,
+    measured,
+    away: change.movesOut,
+  });
+  // The person who was focal moves into their place in the list, rather than
+  // growing into it as a person newly listed does.
+  const movingIn = useMemo(
+    () =>
+      change.movesOut && swaps.left !== undefined
+        ? new Set([swaps.left])
+        : undefined,
+    [change.movesOut, swaps.left],
+  );
 
   return (
     <div className="interface">
@@ -374,6 +394,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           <JoinedHeader
             ref={pinRef}
             join={join}
+            measured={measured}
             width={width}
             height={height}
             rtl={rtl}
@@ -420,6 +441,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
             selectedKeys={connectedTargets}
             onSelectionChange={handleSelectionChange}
             layoutGroupId={null}
+            movingInKeys={movingIn}
             animationKey={promptIndex}
             aria-label="Target nodes"
           />

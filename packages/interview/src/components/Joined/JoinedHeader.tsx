@@ -123,18 +123,30 @@ const JOIN_FILL = {
   ],
 } as const;
 
-/** The disc's radius, from hidden behind the person to joined. */
-const discRadius = (held: number, { person, radius }: JoinShape) =>
-  held <= 0 ? 0 : person - JOIN.hidden + (radius - person + JOIN.hidden) * held;
+/**
+ * The disc's radius, from let go to joined. Letting go of a person who leaves
+ * where they are, the disc shrinks until it is hidden behind them, then goes.
+ * Letting go of a person who moves `away`, it shrinks to nothing, since they
+ * are no longer there to hide it.
+ */
+const discRadius = (
+  held: number,
+  away: boolean,
+  { person, radius }: JoinShape,
+) => {
+  if (held <= 0) return 0;
+  if (away) return radius * held;
+  return person - JOIN.hidden + (radius - person + JOIN.hidden) * held;
+};
 
 /**
  * The fill between the discs at the header's two ends, as deep as the discs
  * when joined and thinning with how much of their ring shows, so it goes
  * when they go behind the people.
  */
-function bodyPath(held: number, shape: JoinShape) {
+function bodyPath(held: number, away: boolean, shape: JoinShape) {
   const { span, person } = shape;
-  const r = discRadius(held, shape);
+  const r = discRadius(held, away, shape);
   const showing = Math.min(1, Math.max(0, (r - person) / JOIN.ring));
   const half = r * showing;
   if (span <= 0 || half <= 0) return NO_NECK;
@@ -147,9 +159,9 @@ function bodyPath(held: number, shape: JoinShape) {
  * the disc at that end and the edge, whose radius is found from the neck's
  * width as the join lets go.
  */
-function neckPath(held: number, shape: JoinShape) {
+function neckPath(held: number, away: boolean, shape: JoinShape) {
   const { person, reach, neck, span } = shape;
-  const r = discRadius(held, shape);
+  const r = discRadius(held, away, shape);
   // How much of the ring shows beyond the person.
   const showing = (r - person) / JOIN.ring;
   const w =
@@ -181,93 +193,119 @@ type JoinGripOptions = {
   header: HeaderKind;
   skip: boolean;
   reduced: boolean;
+  /**
+   * The stage has been measured (see useJoinedFrame). Until it has, nobody
+   * is shown, so there is nobody to hold.
+   */
+  measured: boolean;
+  /**
+   * The person leaving, as `who` changes, moves to a place of their own
+   * elsewhere on screen (see ChangeStyle's `movesOut`): the join lets go of
+   * them at once, and shrinks to nothing rather than behind them.
+   */
+  away?: boolean;
+};
+
+/** How firmly the join holds the header, and how it lets go. */
+export type JoinGrip = {
+  /** From 0 (let go) to 1 (joined). */
+  held: MotionValue<number>;
+  /** The join is letting go of a person who moves away. */
+  away: MotionValue<boolean>;
 };
 
 /**
- * How firmly the join holds the header, from 0 (let go) to 1 (joined). It
- * takes hold of the first person as they arrive. Each time `who` changes it
- * lets go before the person leaves, and takes hold once the next has
+ * How firmly the join holds the header. It takes hold of the first person as
+ * they arrive. Each time `who` changes it lets go before the person leaves,
+ * or as they leave if they move away, and takes hold once the next has
  * arrived. While `who` is undefined there is nobody to hold, and the join
  * lets go. With reduced or skipped motion it stays where it is.
  */
 export function useJoinGrip(
   who: string | number | undefined,
-  { header, skip, reduced }: JoinGripOptions,
-) {
+  { header, skip, reduced, measured, away = false }: JoinGripOptions,
+): JoinGrip {
+  const holding = measured ? who : undefined;
   const still = skip || reduced;
-  const join = useMotionValue(still && who !== undefined ? 1 : 0);
+  const held = useMotionValue(still && holding !== undefined ? 1 : 0);
+  const letGoAway = useMotionValue(false);
   // Whether anyone has been held yet: the first person is taken hold of on
   // the intro's timeline, whenever they arrive.
-  const held = useRef(false);
+  const anyoneHeld = useRef(false);
+  // Read as `who` changes, from the same render.
+  const movesAway = useRef(away);
+  useLayoutEffect(() => {
+    movesAway.current = away;
+  }, [away]);
 
+  // Nobody is shown before the first render, so the first person is taken
+  // hold of like anyone who arrives after nobody.
+  const shown = useRef<string | number | undefined>(undefined);
   useEffect(() => {
-    if (still || who === undefined) return undefined;
-    held.current = true;
-    const { delay, ...grab } = grabFor(header);
-    join.set(0);
-    const controls = animate(join, 1, {
-      ...grab,
-      delay: arrival(delay, true),
-    });
-    return () => {
-      controls.stop();
-      join.set(1);
-    };
-    // Once, as the header appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const shown = useRef(who);
-  useEffect(() => {
-    if (shown.current === who) return undefined;
+    if (shown.current === holding) return undefined;
     const before = shown.current;
-    shown.current = who;
-    const rest = who === undefined ? 0 : 1;
+    shown.current = holding;
+    const rest = holding === undefined ? 0 : 1;
     if (still) {
-      join.set(rest);
+      held.set(rest);
       return undefined;
     }
 
     const { delay, ...grab } = grabFor(header);
     const stops: (() => void)[] = [];
+    // Taking hold once let go, `letGo` seconds into the change: a value runs
+    // one animation at a time.
+    const takeHold = (letGo: number) => () => {
+      letGoAway.set(false);
+      if (holding === undefined) return;
+      stops.push(animate(held, 1, { ...grab, delay: delay - letGo }).stop);
+    };
     if (before === undefined) {
       // Nobody to let go of.
-      const first = !held.current;
-      held.current = true;
+      const first = !anyoneHeld.current;
+      anyoneHeld.current = true;
       stops.push(
-        animate(join, 1, { ...grab, delay: arrival(delay, first) }).stop,
+        animate(held, 1, { ...grab, delay: arrival(delay, first) }).stop,
+      );
+    } else if (movesAway.current) {
+      const { duration, ease } = MOTION.releaseAway;
+      letGoAway.set(true);
+      stops.push(
+        animate(held, 0, { duration, ease, onComplete: takeHold(duration) })
+          .stop,
       );
     } else {
       const { release } = MOTION;
       const letGo = release.delay + release.duration;
       stops.push(
-        animate(join, [1, 1, 0], {
+        animate(held, [1, 1, 0], {
           duration: letGo,
           times: [0, release.delay / letGo, 1],
           ease: ['linear', release.ease],
-          // Taking hold once let go: a value runs one animation at a time.
-          onComplete: () => {
-            if (who === undefined) return;
-            stops.push(
-              animate(join, 1, { ...grab, delay: delay - letGo }).stop,
-            );
-          },
+          onComplete: takeHold(letGo),
         }).stop,
       );
     }
     return () => {
       for (const stop of stops) stop();
-      join.set(rest);
+      letGoAway.set(false);
+      held.set(rest);
     };
-  }, [who, still, header, join]);
+  }, [holding, still, header, held, letGoAway]);
 
-  return join;
+  return { held, away: letGoAway };
 }
 
 type JoinedHeaderProps = {
   ref?: Ref<HTMLDivElement>;
   /** How firmly the join holds the header (see useJoinGrip). */
-  join: MotionValue<number>;
+  join: JoinGrip;
+  /**
+   * The stage has been measured (see useJoinedFrame). Until it has, nobody
+   * is shown: which edge they join, and so which way they arrive from, is
+   * not yet known.
+   */
+  measured: boolean;
   /** The header's width and height, in px, from useJoinedFrame. */
   width: number;
   height: number;
@@ -294,6 +332,7 @@ type JoinedHeaderProps = {
 export function JoinedHeader({
   ref,
   join,
+  measured,
   width,
   height,
   rtl,
@@ -313,9 +352,15 @@ export function JoinedHeader({
   useLayoutEffect(() => {
     shape.set(joinShape(width, height, beside));
   }, [shape, width, height, beside]);
-  const disc = useTransform(() => discRadius(join.get(), shape.get()));
-  const neck = useTransform(() => neckPath(join.get(), shape.get()));
-  const body = useTransform(() => bodyPath(join.get(), shape.get()));
+  const disc = useTransform(() =>
+    discRadius(join.held.get(), join.away.get(), shape.get()),
+  );
+  const neck = useTransform(() =>
+    neckPath(join.held.get(), join.away.get(), shape.get()),
+  );
+  const body = useTransform(() =>
+    bodyPath(join.held.get(), join.away.get(), shape.get()),
+  );
   const { span } = joinShape(width, height, beside);
 
   // The join is drawn towards +x, then turned to face the card.
@@ -347,7 +392,7 @@ export function JoinedHeader({
           <motion.path d={neck} />
         </g>
       </motion.svg>
-      {children}
+      {measured && children}
     </motion.div>
   );
 }

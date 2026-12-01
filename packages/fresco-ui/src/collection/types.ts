@@ -276,6 +276,15 @@ export type CollectionProps<T> = SortProps &
     'layoutGroupId'?: string | null;
 
     /**
+     * Keys of items that move in from elsewhere on screen as they are added,
+     * moved by a layout animation that the two places share (`layoutId`).
+     * They are added without the enter animation, so the layout animation
+     * alone moves them, at their own size and opacity. Other items enter as
+     * usual. Read only as an item is added.
+     */
+    'movingInKeys'?: ReadonlySet<Key>;
+
+    /**
      * Render function that receives the rendered collection items node
      * (`CollectionElements`) and must render it somewhere in its output.
      * This lets callers compose arbitrary UI (sort buttons, filter inputs,
