@@ -24,6 +24,7 @@ import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import {
   type FieldText,
   fieldBlockNodeOf,
+  type InlineLogicLabels,
 } from '../../localization/messageDocument.ts';
 import type {
   CodebookSubject,
@@ -210,6 +211,9 @@ export function FormDocumentEditor({
   // The editor's commands, for giving the keyboard back once a picker shuts
   // and for putting a field's own block in.
   const commands = useRef<RichTextCommands | null>(null);
+  // What the text calls its inline logic, for the questions of the fields
+  // put in as blocks.
+  const logicLabels = useRef<InlineLogicLabels | null>(null);
 
   const startField = useCallback(
     (fieldId: string) => latestStage()?.onFieldStarted(fieldId),
@@ -231,7 +235,11 @@ export function FormDocumentEditor({
       const replacement =
         !blocksHaveText || text === undefined || !hasText || !handle.isEmpty()
           ? undefined
-          : fieldBlockNodeOf(fieldId, { ...text, variable });
+          : fieldBlockNodeOf(
+              fieldId,
+              { ...text, variable },
+              logicLabels.current ?? undefined,
+            );
       if (replacement === undefined || commands.current === null) {
         handle.update({ variable, fieldId });
         return;
@@ -341,7 +349,11 @@ export function FormDocumentEditor({
             return text === undefined ||
               (text.prompt === undefined && text.hint === undefined)
               ? undefined
-              : fieldBlockNodeOf(fieldId, text)?.content;
+              : fieldBlockNodeOf(
+                  fieldId,
+                  text,
+                  logicLabels.current ?? undefined,
+                )?.content;
           },
           createId: createProtocolObjectId,
           onInsert,
@@ -379,6 +391,7 @@ export function FormDocumentEditor({
           insertTool: fieldInsertTool,
         }}
         commandsRef={commands}
+        logicLabelsRef={logicLabels}
         message={message}
         onMessageChange={onMessageChange}
         locale={locale}

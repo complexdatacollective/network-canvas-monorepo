@@ -19,6 +19,8 @@ import {
   isCompilablePattern,
   isFilterOperator,
   isPresenceOperator,
+  operatorLabel,
+  operatorsForSubject,
   operatorsWithOptionCount,
   operatorsWithRegExp,
   type PresenceOperator,
@@ -147,6 +149,7 @@ export const RULE_PROBLEM_CODES = [
   'incomplete',
   'missingId',
   'duplicateId',
+  'missingFunction',
 ] as const;
 
 export type RuleProblemCode = (typeof RULE_PROBLEM_CODES)[number];
@@ -237,6 +240,20 @@ export type RuleDescription = Readonly<{
   problems: readonly RuleProblem[];
 }>;
 
+/**
+ * How a rule set reads the uses of functions that its function rules
+ * compare: the owner's, which only the owner knows.
+ */
+export type FunctionRuleReading = Readonly<{
+  /**
+   * A use, as its pill names it, or undefined for one that the owner does
+   * not declare.
+   */
+  label: (id: string) => string | undefined;
+  /** What the use gives, or undefined for one that the owner does not declare. */
+  resultType: (id: string) => 'text' | 'number' | undefined;
+}>;
+
 export type DescribeRuleInput = Readonly<{
   /** A stored or in-progress rule. Any shape; nothing here trusts it. */
   rule: unknown;
@@ -274,6 +291,12 @@ export type DescribeRuleInput = Readonly<{
    * a type is drawn as a circle.
    */
   shapeSvgs?: Readonly<Record<string, string>>;
+  /**
+   * The owner's uses of functions, for a rule set whose rules may compare a
+   * function's result (a condition's). Absent, a function rule is not
+   * offered.
+   */
+  functions?: FunctionRuleReading;
   /**
    * Whether the rule set holding this rule may compare an encrypted
    * attribute's answers, rather than only check whether it is answered.
@@ -669,6 +692,165 @@ export const edgeCountMessages = defineMessages({
   },
 });
 
+/** How a rule that compares the result of a function reads. */
+export const functionRuleMessages = defineMessages({
+  hasAnswer: {
+    id: 'protocolBuilder.ruleDescription.functionHasAnswer',
+    defaultMessage: 'has an answer',
+    description:
+      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Node number.',
+  },
+  hasNoAnswer: {
+    id: 'protocolBuilder.ruleDescription.functionHasNoAnswer',
+    defaultMessage: 'has no answer',
+    description:
+      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives no answer, as in “Find attribute (name) has no answer”.',
+  },
+  unnamedFunction: {
+    id: 'protocolBuilder.ruleDescription.unnamedFunction',
+    defaultMessage: 'a function',
+    description:
+      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the text or when its settings were deleted, as in “a function is greater than 3”.',
+  },
+  comparison: {
+    id: 'protocolBuilder.ruleDescription.functionComparison',
+    defaultMessage: '{function} {comparison}',
+    description:
+      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its settings, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
+  },
+});
+
+/**
+ * How a function rule's comparison reads: whether the function gives an
+ * answer is said as such, and any other comparison as the attribute rules
+ * say it.
+ */
+export const functionOperatorText = (
+  operator: FilterOperator,
+  intl: IntlShape = englishIntl,
+): string => {
+  if (operator === 'EXISTS') {
+    return intl.formatMessage(functionRuleMessages.hasAnswer);
+  }
+  if (operator === 'NOT_EXISTS') {
+    return intl.formatMessage(functionRuleMessages.hasNoAnswer);
+  }
+  return operatorLabel(operator, intl);
+};
+
+/**
+ * A rule that compares the result of one of the owner's uses of a function,
+ * read back. Refused where the rule set reads no functions, and where the
+ * owner no longer declares the use.
+ */
+const describeFunctionRule = (
+  rule: RuleDraft,
+  {
+    functions,
+    duplicateIds,
+    intl,
+  }: Readonly<{
+    functions: DescribeRuleInput['functions'];
+    duplicateIds: DescribeRuleInput['duplicateIds'];
+    intl: IntlShape;
+  }>,
+): RuleDescription => {
+  const problems: RuleProblem[] = [];
+  const options = ruleDraftOptions(rule);
+  const functionId =
+    typeof options.function === 'string' && options.function !== ''
+      ? options.function
+      : undefined;
+  const label =
+    functionId === undefined ? undefined : functions?.label(functionId);
+  const resultType =
+    functionId === undefined ? undefined : functions?.resultType(functionId);
+  if (functions === undefined) {
+    problems.push({
+      code: 'targetNotOffered',
+      message: intl.formatMessage(problemMessages.functionNotOffered),
+    });
+  } else if (functionId !== undefined && label === undefined) {
+    problems.push({
+      code: 'missingFunction',
+      message: intl.formatMessage(problemMessages.missingFunction),
+    });
+  }
+  const operatorId =
+    typeof options.operator === 'string' && options.operator !== ''
+      ? options.operator
+      : undefined;
+  if (
+    resultType !== undefined &&
+    operatorId !== undefined &&
+    !(
+      isFilterOperator(operatorId) &&
+      operatorsForSubject(resultType).has(operatorId)
+    )
+  ) {
+    problems.push({
+      code: 'invalidOperator',
+      message: intl.formatMessage(problemMessages.invalidOperator),
+    });
+  }
+  if (!isCompleteRule(rule)) {
+    problems.push({
+      code: 'incomplete',
+      message: intl.formatMessage(problemMessages.incomplete),
+    });
+  }
+  if (typeof rule.id !== 'string') {
+    problems.push({
+      code: 'missingId',
+      message: intl.formatMessage(problemMessages.missingId),
+    });
+  } else if (duplicateIds?.has(rule.id) === true) {
+    problems.push({
+      code: 'duplicateId',
+      message: intl.formatMessage(problemMessages.duplicateId),
+    });
+  }
+  const comparison =
+    operatorId === undefined
+      ? ''
+      : isFilterOperator(operatorId)
+        ? functionOperatorText(operatorId, intl)
+        : operatorId.toLowerCase();
+  // A function that cannot be named is still said to be one, so that the
+  // comparison does not read as a rule about its value alone.
+  const shown =
+    label ??
+    (functionId === undefined
+      ? undefined
+      : intl.formatMessage(functionRuleMessages.unnamedFunction));
+  const text =
+    shown === undefined || comparison === ''
+      ? (shown ?? '')
+      : intl.formatMessage(functionRuleMessages.comparison, {
+          function: shown,
+          comparison,
+        });
+  const items =
+    operatorId !== undefined && isPresenceOperator(operatorId)
+      ? []
+      : operandItems(options.value, (item) => item, intl);
+  const operand: RuleDescriptionOperand | undefined =
+    items.length === 0
+      ? undefined
+      : Object.freeze({ items: Object.freeze(items), authoredLabels: false });
+  return Object.freeze({
+    target: undefined,
+    entity: undefined,
+    attribute: undefined,
+    operator: Object.freeze({ id: operatorId, text }),
+    operand,
+    attributePresence: false,
+    columns: false,
+    text: [text, ...items.map(String)].filter((part) => part !== '').join(' '),
+    problems: Object.freeze(problems),
+  });
+};
+
 /**
  * A rule that asks whether a node is the participant, as one sentence, by
  * the answer that it matches.
@@ -834,6 +1016,7 @@ export function describeRule({
   intl = englishIntl,
   localization,
   locale,
+  functions,
 }: DescribeRuleInput): RuleDescription {
   const problems: RuleProblem[] = [];
   const say = (message: MessageDescriptor, values?: Record<string, string>) =>
@@ -860,6 +1043,10 @@ export function describeRule({
 
   if (rule.type === 'participant') {
     return describeParticipantRule(rule, { targets, duplicateIds, intl });
+  }
+
+  if (rule.type === 'function') {
+    return describeFunctionRule(rule, { functions, duplicateIds, intl });
   }
 
   const options = ruleDraftOptions(rule);
@@ -1399,6 +1586,20 @@ function sentence(
  * standing in front of the control that holds the fault.
  */
 const problemMessages = defineMessages({
+  functionNotOffered: {
+    id: 'protocolBuilder.ruleDescription.problemFunctionNotOffered',
+    defaultMessage:
+      'This rule compares the result of a function, which these rules cannot do. Delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter.',
+  },
+  missingFunction: {
+    id: 'protocolBuilder.ruleDescription.problemMissingFunction',
+    defaultMessage:
+      'This rule compares the result of a function whose settings are no longer in the protocol. Edit or delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose settings have been deleted.',
+  },
   unknownTarget: {
     id: 'protocolBuilder.ruleDescription.problemUnknownTarget',
     defaultMessage:

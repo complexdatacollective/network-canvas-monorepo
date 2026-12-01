@@ -24,11 +24,7 @@ export {
   formShownFields,
   type ShownFormFields,
 } from './formShownFields.ts';
-export {
-  findAttributeCandidates,
-  type FunctionReads,
-  functionReads,
-} from './functions.ts';
+export { type FunctionReads, functionReads } from './functions.ts';
 export {
   attributesLabelMayShow,
   evaluateNodeLabel,

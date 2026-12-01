@@ -1,19 +1,26 @@
 'use client';
 
 import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
+import { Bold, Italic, Smile } from 'lucide-react';
 import {
   createContext,
   Fragment,
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useContext,
   useLayoutEffect,
   useState,
 } from 'react';
 
 import { buttonVariants, iconButtonVariants } from '../../../Button';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../Popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
+import { EMOJI_MENU_LIMIT } from './emojiMenu';
+import { EmojiMenuList, type RichTextEmojiMenuItem } from './EmojiMenuList';
 import { placeToolbarRules, type ToolbarLinePart } from './toolbarLines';
 
 /**
@@ -73,6 +80,72 @@ export const toolbarLabelledButtonStyles = buttonVariants({
     'h-10 gap-1.5 px-2.5 text-sm data-pressed:bg-primary data-pressed:text-primary-contrast data-popup-open:bg-primary data-popup-open:text-primary-contrast [&_.lucide]:h-[1.2em] [&_.lucide]:w-[1.2em] [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:2.4]',
 });
 
+/**
+ * The toolbar's emoji button and the searchable menu it opens: the field's
+ * own, and a version's Show field's (see `RichTextVersionField`). The menu
+ * opens under the button, or at `anchor` when one is given (where a name was
+ * typed), and hands focus back through `finalFocus` as it closes.
+ */
+export function EmojiMenuButton({
+  label,
+  open,
+  onOpenChange,
+  items,
+  onPick,
+  disabled,
+  anchor,
+  finalFocus,
+  onTriggerMouseDown,
+}: Readonly<{
+  /** Names the button and the menu. */
+  label: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  items: readonly RichTextEmojiMenuItem[];
+  onPick: (item: RichTextEmojiMenuItem) => void;
+  disabled: boolean;
+  anchor?: RefObject<Element | null>;
+  finalFocus?: () => boolean;
+  onTriggerMouseDown?: () => void;
+}>) {
+  return (
+    <Popover open={open && !disabled} onOpenChange={onOpenChange}>
+      <Tooltip>
+        <PopoverTrigger asChild nativeButton disabled={disabled}>
+          <TooltipTrigger
+            render={
+              <ToolbarButton
+                className={toolbarButtonStyles}
+                disabled={disabled}
+                aria-label={label}
+                onMouseDown={onTriggerMouseDown}
+              >
+                <Smile aria-hidden />
+              </ToolbarButton>
+            }
+          />
+        </PopoverTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        aria-label={label}
+        // A list of options, padded as menus and comboboxes are.
+        spacing="xs"
+        anchor={anchor}
+        finalFocus={finalFocus}
+      >
+        <EmojiMenuList
+          menu={{ label, items }}
+          onPick={onPick}
+          limit={EMOJI_MENU_LIMIT}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** One group of the toolbar: what it is called, and the controls in it. */
 export type ToolbarGroup = Readonly<{
   key: string;
@@ -89,6 +162,72 @@ export type ToolbarGroup = Readonly<{
    */
   named?: boolean;
 }>;
+
+/** A mark that the Formatting group of a toolbar turns on and off. */
+type FormattingMark = 'bold' | 'italic';
+
+/**
+ * The toolbar's Formatting group: Bold and Italic, as `offered` says, each
+ * pressed while `active` says its mark is on, and turned on or off through
+ * `toggle`. The field's toolbar and a version's Show field's (see
+ * `RichTextVersionField`) both use it.
+ */
+export const formattingToolbarGroup = ({
+  offered,
+  active,
+  disabled,
+  toggle,
+}: Readonly<{
+  offered: Readonly<Record<FormattingMark, boolean>>;
+  active: Readonly<Record<FormattingMark, boolean>>;
+  disabled: boolean;
+  toggle: (mark: FormattingMark) => void;
+}>): ToolbarGroup => ({
+  key: 'formatting',
+  label: 'Formatting',
+  items: [
+    offered.bold && (
+      <ToolbarToggleButton
+        key="bold"
+        className={toolbarButtonStyles}
+        disabled={disabled}
+        value="bold"
+        lang="en"
+        aria-label="Bold"
+      >
+        <Bold />
+      </ToolbarToggleButton>
+    ),
+    offered.italic && (
+      <ToolbarToggleButton
+        key="italic"
+        className={toolbarButtonStyles}
+        disabled={disabled}
+        value="italic"
+        lang="en"
+        aria-label="Italic"
+      >
+        <Italic />
+      </ToolbarToggleButton>
+    ),
+  ],
+  // One element carrying both the toolbar-group and toggle-group behaviours:
+  // a ToggleGroup nested inside a Toolbar.Group wrapper renders two nested
+  // `group` roles announcing nothing new.
+  toggles: (
+    <ToggleGroup
+      value={[
+        ...(active.bold ? ['bold'] : []),
+        ...(active.italic ? ['italic'] : []),
+      ]}
+      onValueChange={(values: string[]) => {
+        if (values.includes('bold') !== active.bold) toggle('bold');
+        if (values.includes('italic') !== active.italic) toggle('italic');
+      }}
+      multiple
+    />
+  ),
+});
 
 /** Whether an entry of a group's list is a control, not one left out. */
 const isDrawn = (item: ReactNode): boolean =>

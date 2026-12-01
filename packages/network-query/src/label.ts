@@ -4,6 +4,7 @@ import {
   type Conditions,
   defaultNodeLabelValueNames,
   dynamicValueNameFor,
+  findAttributeCandidates,
   functionInputName,
   type Functions,
   type Label,
@@ -27,7 +28,7 @@ import {
   labelPartOf,
   type TextSources,
 } from './entityText.ts';
-import { findAttributeCandidates, functionReads } from './functions.ts';
+import { functionReads } from './functions.ts';
 import type { NetworkIndex } from './networkIndex.ts';
 import type { AttributeReading } from './sources.ts';
 

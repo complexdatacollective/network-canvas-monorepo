@@ -268,7 +268,7 @@ describe('VariablePill', () => {
     );
   });
 
-  it('says a dynamic attribute and a missing one in plain English', () => {
+  it('says a dynamic attribute, a missing one and a deleted function in plain English', () => {
     const { container, rerender } = render(
       <VariablePill name="their / her / his" kind="dynamic" describeKind />,
     );
@@ -279,6 +279,18 @@ describe('VariablePill', () => {
     rerender(<VariablePill name="closeness" missing describeKind />);
     expect(pillOf(container).querySelector('.sr-only')).toHaveTextContent(
       /^\(attribute is no longer in the codebook\)$/,
+    );
+
+    rerender(
+      <VariablePill
+        name="Deleted function"
+        kind="function"
+        missing
+        describeKind
+      />,
+    );
+    expect(pillOf(container).querySelector('.sr-only')).toHaveTextContent(
+      /^\(function whose settings are no longer in the protocol\)$/,
     );
   });
 

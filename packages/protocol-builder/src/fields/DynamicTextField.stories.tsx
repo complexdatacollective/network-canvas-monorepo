@@ -63,7 +63,7 @@ export const InsertingAValue: Story = {
     const menu = await body.findByRole('dialog', {
       name: 'Insert an attribute',
     });
-    await expect(within(menu).getByText('Interview attributes')).toBeVisible();
+    await expect(within(menu).getByText('Interview')).toBeVisible();
     await userEvent.click(
       within(menu).getByRole('option', { name: /^Today’s date/ }),
     );

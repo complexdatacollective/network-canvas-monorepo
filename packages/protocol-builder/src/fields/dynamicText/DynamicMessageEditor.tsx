@@ -1,5 +1,12 @@
 import { Split } from 'lucide-react';
-import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -9,6 +16,7 @@ import RichTextEditorField, {
   type RichTextFieldBlocks,
   type RichTextInlineValues,
   type RichTextInsertState,
+  type RichTextVersionsHandle,
   ToolbarButton,
   toolbarLabelledButtonStyles,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -16,6 +24,7 @@ import {
   dynamicValueNamesIn,
   findSiteMessageProblem,
   type LocaleTag,
+  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
@@ -26,6 +35,7 @@ import {
 import {
   documentToMessage,
   type FieldText,
+  type InlineLogicLabels,
   type MessageDocumentFormat,
   messageToDocument,
 } from '../../localization/messageDocument.ts';
@@ -37,7 +47,18 @@ import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
 import { variablePillSpec } from '../VariablePill.tsx';
 import { AttributeMenu } from './AttributeMenu.tsx';
+import {
+  type CodebookDefinitionSlot,
+  useCodebookDefinitionSlot,
+  type ValuePopoverProps,
+} from './codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
+import { FunctionPopover } from './FunctionPopover.tsx';
+import { inlineLogicChange, versionWithoutValue } from './inlineLogicModel.ts';
+import {
+  InlineLogicPopover,
+  inlineLogicTitle,
+} from './InlineLogicSettings.tsx';
 import {
   type LogicBlockState,
   logicBlockOf,
@@ -46,8 +67,10 @@ import {
 } from './logicBlockModel.ts';
 import { useLogicBlocks } from './LogicBlockView.tsx';
 import { firstAvailableLogicOption } from './logicOptions.ts';
+import { writeConditionsTo } from './LogicSettingsControls.tsx';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
+import { inlineLogicLabels } from './versionLabels.ts';
 
 const messages = defineMessages({
   logicBlock: {
@@ -61,7 +84,7 @@ const messages = defineMessages({
     defaultMessage:
       'This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.',
     description:
-      'Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence.',
+      'Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence in a way that the editor does not recognise.',
   },
 });
 
@@ -121,23 +144,68 @@ type DynamicMessageEditorProps = Readonly<{
    * the text from outside the toolbar.
    */
   commandsRef?: RefObject<RichTextCommands | null>;
+  /**
+   * Given what the text calls its inline logic (`InlineLogicLabels`), for a
+   * host that puts in content read outside the editor, such as a field's
+   * block with its question.
+   */
+  logicLabelsRef?: RefObject<InlineLogicLabels | null>;
 }>;
 
 /**
  * What the toolbar calls the group of insert tools, by what the tools put
- * in: a form's text offers fields, and text of several lines offers logic
- * blocks. English, as every name in the toolbar is.
+ * in: every text offers attributes and logic, a form's text offers fields,
+ * and text of several lines offers logic blocks. English, as every name in
+ * the toolbar is.
  */
 const INSERT_TOOLS_LABELS = {
   text: {
-    singleLine: 'Insert an attribute',
-    multiLine: 'Insert an attribute or logic block',
+    singleLine: 'Insert an attribute or logic',
+    multiLine: 'Insert an attribute, logic or a logic block',
   },
   form: {
-    singleLine: 'Insert an attribute or field',
-    multiLine: 'Insert an attribute, field or logic block',
+    singleLine: 'Insert an attribute, logic or a field',
+    multiLine: 'Insert an attribute, logic, a field or a logic block',
   },
 } as const;
+
+/**
+ * Whether the pill of the value `valueName` opens a popover: a function's
+ * settings, and the Label or a dynamic attribute where the codebook's
+ * editors provide them (`CodebookDefinitionSlot`). An attribute's opens none.
+ */
+const opensPopover = (
+  valueName: string,
+  slot: CodebookDefinitionSlot,
+): boolean => {
+  const parsed = parseDynamicValueName(valueName);
+  switch (parsed?.kind) {
+    case 'function':
+      return true;
+    case 'intrinsic':
+      return parsed.name === 'now';
+    case 'label':
+      return slot.LabelPopover !== undefined;
+    case 'dynamicAttribute':
+      return slot.DynamicAttributePopover !== undefined;
+    case 'attribute':
+    case 'condition':
+    case undefined:
+    default:
+      return false;
+  }
+};
+
+/**
+ * A value whose popover is open, the pill it opened from, and where its
+ * “Remove from this wording” takes it out: the text, or the version of inline
+ * logic whose Show field the pill is in.
+ */
+type OpenValue = Readonly<{
+  valueName: string;
+  anchor: HTMLElement;
+  placedIn: 'text' | Readonly<{ logic: RichTextVersionsHandle; key: string }>;
+}>;
 const EMPTY_DOCUMENT: RichTextContent = {
   type: 'doc',
   content: [{ type: 'paragraph' }],
@@ -146,8 +214,16 @@ const EMPTY_DOCUMENT: RichTextContent = {
 /**
  * One translation of text that a participant reads, with values that the
  * interview fills in. Values show as pills; the Attribute menu (the toolbar
- * button, or typing `{`) offers what this place can show. Text of several
- * lines can also contain logic blocks: content shown only in some cases.
+ * button, or typing `{`) offers what this place can show, and a function's
+ * pill (or, where the codebook's editors provide them, a Label's or a
+ * dynamic attribute's) opens its settings. Inline logic (the Logic tool)
+ * chooses the wording of part of a line by rules, an answer or a number; its
+ * pill opens its settings (`InlineLogicPopover`). Text of several lines can
+ * also contain logic blocks: content shown only in some cases.
+ *
+ * The conditions that its logic creates are written to the owner of the
+ * text (`EditorOwner`): the stage, or the codebook entity type whose Label
+ * or dynamic attribute the text is.
  */
 export function DynamicMessageEditor({
   id,
@@ -171,6 +247,7 @@ export function DynamicMessageEditor({
   showsProblems = true,
   className,
   commandsRef,
+  logicLabelsRef,
 }: DynamicMessageEditorProps) {
   const intl = useAppIntl();
   const holdsAssetBlocks = assetBlocks !== undefined;
@@ -190,6 +267,13 @@ export function DynamicMessageEditor({
   const commands = commandsRef ?? ownCommands;
 
   const logicBlocks = useLogicBlocks();
+  const slot = useCodebookDefinitionSlot();
+  // The inline logic whose settings are open, and the value whose popover
+  // is open.
+  const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
+    null,
+  );
+  const [openValue, setOpenValue] = useState<OpenValue | null>(null);
 
   const { environment, naming, choices, pillLabelsKey } = useEditorEnvironment({
     site,
@@ -223,14 +307,37 @@ export function DynamicMessageEditor({
     written: choices
       .filter((choice: DynamicValueChoice) => !isFlagChoice(choice))
       .map((choice) => ({ id: choice.name, text: `{${choice.name}}` })),
+    onActivate: (valueName, anchor) => {
+      if (!opensPopover(valueName, slot)) return;
+      // A pill in a Show field is in a version of the open inline logic.
+      const versionKey = anchor
+        .closest('[data-version-field]')
+        ?.getAttribute('data-version-field');
+      if (versionKey === null || versionKey === undefined) {
+        setOpenValue({ valueName, anchor, placedIn: 'text' });
+      } else if (openLogic !== null) {
+        setOpenValue({
+          valueName,
+          anchor,
+          placedIn: { logic: openLogic, key: versionKey },
+        });
+      }
+    },
   };
+  const logicLabels = inlineLogicLabels({ intl, naming, locale });
+  useEffect(() => {
+    if (logicLabelsRef !== undefined) logicLabelsRef.current = logicLabels;
+  });
 
   const opened = useMessageDocument({
     text: message,
     // The fields' text is read as the document opens; the message decides it.
-    openKey: `${markdown}:${singleLine}:${holdsAssetBlocks}:${fields?.blocks.text ?? ''}`,
+    // What inline logic is called follows the interface's language and the
+    // language being edited.
+    openKey: `${markdown}:${singleLine}:${holdsAssetBlocks}:${fields?.blocks.text ?? ''}:${intl.locale}:${locale}`,
     open: (text) =>
       messageToDocument(text, format, {
+        inlineLogic: logicLabels,
         ...(fields !== undefined && {
           fieldText: fields.fieldText,
           fieldBlockText: fields.blocks.text ?? 'editable',
@@ -292,18 +399,65 @@ export function DynamicMessageEditor({
     setPendingLogicBlock(element);
   };
 
+  // Takes the value whose popover is open out of the wording that it is in.
+  const removeOpenValue = ({ valueName, placedIn }: OpenValue) => {
+    if (placedIn === 'text') {
+      commands.current?.removeInlineValues(valueName);
+      return;
+    }
+    const attributes = placedIn.logic.attributes();
+    if (attributes === undefined) return;
+    placedIn.logic.update(
+      versionWithoutValue(attributes, placedIn.key, valueName),
+    );
+  };
+
+  const logicOption = firstAvailableLogicOption(intl, {
+    writesConditions,
+    choices,
+  });
+
+  // Wraps the line, or what is selected, in new inline logic whose first
+  // version contains it; its settings open as it is drawn.
+  const insertInlineLogic = (insert: RichTextInsertState) => {
+    if (logicOption === undefined) return;
+    const written: Record<string, ConditionDraft> = {};
+    const empty: LogicBlockState = {
+      option: logicOption,
+      conditionVersions: [],
+      value: undefined,
+      answerKeys: [],
+    };
+    const state = logicBlockWithOption(empty, logicOption, choices, (when) => {
+      const added = newConditionVersion(when);
+      written[added.conditionVersion.conditionId] = added.condition;
+      return added.conditionVersion;
+    });
+    const element = insert.commands.insertVersions({
+      ...inlineLogicChange(state, locale, logicLabels),
+      wrapSelection: true,
+    });
+    // The text is changed first and the owner after it, as the field hands
+    // the editor its own document back only while it writes the message.
+    if (element !== null) writeConditionsTo(environment, written);
+  };
+
   const renderInsertTools = (insert: RichTextInsertState) => (
     <>
       <AttributeMenu insert={insert} />
+      <ToolbarButton
+        className={toolbarLabelledButtonStyles}
+        disabled={!insert.canInsertVersions || logicOption === undefined}
+        onClick={() => insertInlineLogic(insert)}
+      >
+        <Split aria-hidden className="rotate-90" />
+        {intl.formatMessage(inlineLogicTitle)}
+      </ToolbarButton>
       {fields?.insertTool(insert)}
       {multiLine && (
         <ToolbarButton
           className={toolbarLabelledButtonStyles}
-          disabled={
-            !insert.canInsertSections ||
-            firstAvailableLogicOption(intl, { writesConditions, choices }) ===
-              undefined
-          }
+          disabled={!insert.canInsertSections || logicOption === undefined}
           onClick={insertLogicBlock}
         >
           <Split aria-hidden className="rotate-90" />
@@ -341,6 +495,11 @@ export function DynamicMessageEditor({
           changeMode="input"
           toolbarOptions={toolbarOptions}
           inlineValues={inlineValues}
+          versions={{
+            mode: 'settings',
+            onActivate: (_meta, _element, _position, handle) =>
+              setOpenLogic(handle),
+          }}
           insertTools={{ label: insertToolsLabel, render: renderInsertTools }}
           {...(multiLine && { logicBlocks })}
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
@@ -355,7 +514,62 @@ export function DynamicMessageEditor({
             {problem}
           </output>
         )}
+        {openLogic !== null && (
+          <InlineLogicPopover
+            handle={openLogic}
+            open
+            onOpenChange={(next) => {
+              if (!next) setOpenLogic(null);
+            }}
+          />
+        )}
+        {openValue !== null && (
+          <ValuePopover
+            {...openValue}
+            slot={slot}
+            onClose={() => setOpenValue(null)}
+            {...(!readOnly &&
+              disabled !== true && {
+                onRemove: () => removeOpenValue(openValue),
+              })}
+          />
+        )}
       </div>
     </DynamicTextEnvironmentContext>
   );
+}
+
+/** The popover of the value whose pill was activated (`opensPopover`). */
+function ValuePopover({
+  valueName,
+  anchor,
+  slot,
+  onClose,
+  onRemove,
+}: OpenValue &
+  Readonly<{
+    slot: CodebookDefinitionSlot;
+    onClose: () => void;
+    onRemove?: () => void;
+  }>) {
+  const props: ValuePopoverProps = {
+    anchor,
+    open: true,
+    onOpenChange: (next) => {
+      if (!next) onClose();
+    },
+    valueName,
+    ...(onRemove !== undefined && { onRemove }),
+  };
+  const parsed = parseDynamicValueName(valueName);
+  if (parsed?.kind === 'label' && slot.LabelPopover !== undefined) {
+    return <slot.LabelPopover {...props} />;
+  }
+  if (
+    parsed?.kind === 'dynamicAttribute' &&
+    slot.DynamicAttributePopover !== undefined
+  ) {
+    return <slot.DynamicAttributePopover {...props} />;
+  }
+  return opensPopover(valueName, slot) ? <FunctionPopover {...props} /> : null;
 }

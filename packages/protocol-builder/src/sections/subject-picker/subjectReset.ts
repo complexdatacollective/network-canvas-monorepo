@@ -13,7 +13,7 @@ import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
  * rather than about the type. A roster also keeps its data file, which lists
  * the same people whatever type they become: its column mapping, which names
  * the old type's attributes, is reset, and the editor maps the file's columns
- * to the new type's attributes (`useAutomaticColumnMapping`). The words a
+ * to the new type's attributes (`useMaintainedColumnMapping`). The words a
  * stage shows participants
  * (`minNodesNotice`, `outsideAreasLabel`, a Family Pedigree's `wording` and
  * the rest) are prose the same way, and Network Canvas seeds them on every new

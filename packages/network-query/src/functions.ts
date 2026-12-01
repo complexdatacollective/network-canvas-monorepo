@@ -1,10 +1,10 @@
 import {
   type DynamicValueRole,
+  findAttributeCandidates,
   functionInputName,
   type Functions,
   type FunctionUse,
   parseDynamicValueName,
-  type Variable,
 } from '@codaco/protocol-validation';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
@@ -15,31 +15,6 @@ import {
   MISSING,
   readAttributeOf,
 } from './sources.ts';
-
-/** A name as Find attribute compares it: composed, and ignoring case. */
-const folded = (text: string): string => text.normalize('NFC').toLowerCase();
-
-/**
- * The attributes Find attribute (`search`) looks at among `variables`, in
- * the order it looks at them: the text attributes whose name contains
- * `search`, ignoring case; one whose name is exactly `search` first, then the
- * others in codebook order.
- */
-export const findAttributeCandidates = (
-  search: string,
-  variables: Readonly<Record<string, Variable>>,
-): readonly string[] => {
-  const wanted = folded(search);
-  const exact: string[] = [];
-  const others: string[] = [];
-  for (const [variableId, variable] of Object.entries(variables)) {
-    if (variable.type !== 'text') continue;
-    const name = folded(variable.name);
-    if (name === wanted) exact.push(variableId);
-    else if (name.includes(wanted)) others.push(variableId);
-  }
-  return [...exact, ...others];
-};
 
 /**
  * The Node number of the node in `role`: the number its host gives a node

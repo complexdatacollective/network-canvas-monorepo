@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 
 import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
-import type { ConditionRole, LocaleTag } from '@codaco/protocol-validation';
+import {
+  type ConditionRole,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
+  dynamicValueNameFor,
+  type FunctionUse,
+  type LocaleTag,
+} from '@codaco/protocol-validation';
 
 import {
   asConditionDraft,
@@ -18,11 +25,60 @@ import {
 import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
-import type { DynamicTextEnvironment } from './editorEnvironment.ts';
+import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import {
+  type DynamicTextEnvironment,
+  type EditorEntity,
+  EditorOwnerContext,
+  type FunctionRuleSource,
+  type TextDefinitions,
+  type TextOwner,
+} from './editorEnvironment.ts';
+import { functionsOf, functionUseAddition } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor, type ValueNaming } from './valueNaming.ts';
 
 const NOTHING: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * The roles in the order in which the text names the entities in context:
+ * the node or edge that it is about, then the participant (as the Insert
+ * attribute menu lists them).
+ */
+const ENTITY_ORDER: readonly DynamicValueRole[] = [
+  'node',
+  'focal',
+  'dyadSource',
+  'dyadTarget',
+  'edge',
+  'edgeFrom',
+  'edgeTo',
+  'ego',
+];
+
+/** The entities in context at a site, with their codebook types. */
+export const entitiesInContext = (
+  context: DynamicValueSiteContext,
+): EditorEntity[] =>
+  ENTITY_ORDER.filter((role) => context.roles.has(role)).map((role) => {
+    const type = context.entityTypeOf?.(role);
+    return {
+      role,
+      entity: role === 'ego' ? 'ego' : role === 'edge' ? 'edge' : 'node',
+      ...(type !== undefined && { type }),
+    };
+  });
+
+/** Who a text at a site belongs to, where nothing above the editor says. */
+const ownerOfSite = (context: DynamicValueSiteContext): TextOwner => {
+  if (context.codebookEntity === undefined) return { kind: 'stage' };
+  const type = context.entityTypeOf?.(context.codebookEntity);
+  return {
+    kind: 'codebook',
+    entity: context.codebookEntity,
+    ...(type !== undefined && { type }),
+  };
+};
 
 type EditorEnvironmentOptions = Readonly<{
   site: DynamicMessageSite;
@@ -63,8 +119,23 @@ export function useEditorEnvironment({
   const appDirection = useAppDirection();
   const { localization } = useEditingLanguage();
   const { context } = site;
-  const conditionValues = site.conditions?.values ?? NOTHING;
-  const setConditions = readOnly ? undefined : site.conditions?.set;
+  // The owner that the editor is inside, which declares the text's
+  // conditions and functions; else what the site gives of them, which can
+  // be read and whose conditions can be written.
+  const givenOwner = useContext(EditorOwnerContext);
+  const definitions: TextDefinitions = givenOwner?.definitions ?? {
+    conditions: site.conditions?.values ?? NOTHING,
+    functions: context.functions ?? NOTHING,
+  };
+  const conditionValues = definitions.conditions;
+  const writeDefinitions =
+    readOnly || disabled === true ? undefined : givenOwner?.writeDefinitions;
+  const setConditions = readOnly
+    ? undefined
+    : writeDefinitions === undefined
+      ? site.conditions?.set
+      : (next: Readonly<Record<string, unknown>>) =>
+          writeDefinitions((current) => ({ ...current, conditions: next }));
   const subject = site.conditions?.subject;
   const codebook = site.conditions?.codebook;
   const aboutChoices = conditionAboutChoices(context, subject);
@@ -93,12 +164,29 @@ export function useEditorEnvironment({
   const participantRoles = new Set<ConditionRole>(
     aboutChoices.filter((role) => context.participantRoles?.has(role) === true),
   );
+  const entities = entitiesInContext(context);
+  const functionRules: FunctionRuleSource = {
+    naming,
+    choices,
+    entities,
+    codebook,
+    readsDynamicAttributes: false,
+    functions: functionsOf(definitions.functions),
+    ...(writeDefinitions !== undefined && {
+      add: (use: FunctionUse) => {
+        const { id, add } = functionUseAddition(use);
+        writeDefinitions(add);
+        return id;
+      },
+    }),
+  };
   const scope: ConditionScope = {
     aboutChoices,
     codebook,
     subject,
     allowEgoRules,
     participantRoles,
+    functionRules,
   };
   const sentenceOf = (condition: ConditionDraft): string =>
     conditionSentence(condition, {
@@ -111,6 +199,7 @@ export function useEditorEnvironment({
       intl,
       localization,
       locale,
+      functions: functionRuleReadingOf(functionRules),
     });
 
   const environment: DynamicTextEnvironment = {
@@ -118,6 +207,11 @@ export function useEditorEnvironment({
     defaultLocale: localization?.defaultLocale ?? locale,
     naming,
     choices,
+    owner: givenOwner?.owner ?? ownerOfSite(context),
+    definitions,
+    ...(writeDefinitions !== undefined && { writeDefinitions }),
+    entities,
+    codebook,
     conditions: {
       values: conditionValues,
       ...(setConditions !== undefined && { set: setConditions }),
@@ -152,8 +246,14 @@ export function useEditorEnvironment({
           presentationalTextValue(naming.valueLabel(choice)),
         ]),
         // The names of the codebook's dynamic attributes, which their pills
-        // show.
+        // show, and of every use of a function, which its pill shows with its
+        // settings.
         [...context.roles].map((role) => context.dynamicAttributesFor?.(role)),
+        Object.keys(context.functions ?? {}).map((id) =>
+          presentationalTextValue(
+            naming.recordedLabel(dynamicValueNameFor({ kind: 'function', id })),
+          ),
+        ),
       ]),
     [locale, intl.locale, appDirection, choices, naming, context],
   );

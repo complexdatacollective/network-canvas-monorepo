@@ -205,9 +205,14 @@ describe('the labels of a localized message’s arguments', () => {
       label: 'Find attribute (label)',
       number: 'Node number',
     });
+    // Each version is headed by the rule that chooses it.
     expect(own.caseLabels.hasName).toEqual({
-      true: 'When it has an answer',
-      other: 'When it has no answer',
+      true: 'If Find attribute (name) has an answer',
+      other: 'If Find attribute (name) has no answer',
+    });
+    expect(own.caseLabels.hasLabel).toEqual({
+      true: 'If Find attribute (label) has an answer',
+      other: 'If Find attribute (label) has no answer',
     });
 
     const shared = labelsOf();

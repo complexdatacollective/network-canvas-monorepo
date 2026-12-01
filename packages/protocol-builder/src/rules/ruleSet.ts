@@ -12,6 +12,7 @@ import {
   describeRule,
   duplicateRuleIds,
   type RuleProblem,
+  type FunctionRuleReading,
   type RuleProblemCode,
 } from './ruleDescription.ts';
 
@@ -113,6 +114,8 @@ type RuleSetReading = Readonly<{
   intl?: IntlShape;
   /** See `ruleSetAllowsEncryptedAttributes`. Off unless the set says so. */
   allowEncryptedAttributes?: boolean;
+  /** See `DescribeRuleInput`'s `functions`: a condition's. */
+  functions?: FunctionRuleReading;
 }>;
 
 /**
@@ -334,6 +337,10 @@ const RULE_PROBLEM_SUMMARIES: Readonly<
   // rather than for anything about the codebook, and opening it is what fixes
   // it — so it summarises with the sentence that says exactly that.
   duplicateId: 'unusable',
+  // The settings of the function that the rule compares were deleted. They
+  // belong to the owner of the rules, not to the codebook; the row says what
+  // is wrong.
+  missingFunction: 'unusable',
 });
 
 const ruleProblemSummary = (problem: RuleProblem): RuleProblemSummary =>
@@ -362,7 +369,11 @@ export const ruleSetIssues = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  { intl = englishIntl, allowEncryptedAttributes = false }: RuleSetReading = {},
+  {
+    intl = englishIntl,
+    allowEncryptedAttributes = false,
+    functions,
+  }: RuleSetReading = {},
 ): RuleSetIssue[] => {
   const rules = ruleSetRules(value);
   // Worked out once for the set rather than per rule: whether an id is a
@@ -377,6 +388,7 @@ export const ruleSetIssues = (
       duplicateIds,
       allowEncryptedAttributes,
       intl,
+      ...(functions !== undefined && { functions }),
     });
     return problems.map((problem) => ({
       position: index + 1,
@@ -396,7 +408,11 @@ export const ruleSetValidationMessage = (
   value: unknown,
   codebook: Readonly<Codebook>,
   targets: readonly RuleTargetType[],
-  { intl = englishIntl, allowEncryptedAttributes = false }: RuleSetReading = {},
+  {
+    intl = englishIntl,
+    allowEncryptedAttributes = false,
+    functions,
+  }: RuleSetReading = {},
 ): string | undefined => {
   const shape = ruleSetProblem(value, intl);
   if (shape !== undefined) return shape;
@@ -404,6 +420,7 @@ export const ruleSetValidationMessage = (
   const issues = ruleSetIssues(value, codebook, targets, {
     intl,
     allowEncryptedAttributes,
+    ...(functions !== undefined && { functions }),
   });
   const first = issues[0];
   if (first === undefined) return undefined;

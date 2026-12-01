@@ -1,11 +1,17 @@
 import {
   type ComponentProps,
   createContext,
+  Fragment,
   type ReactNode,
   useContext,
 } from 'react';
 
 import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
+import {
+  InlineLogicPillMark,
+  inlineLogicPillLookClasses,
+  InlineLogicPillSeparator,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import {
   markdownElementsFor,
@@ -17,6 +23,7 @@ import {
   type MessageNode,
   type MessageSwitch,
   messageStructure,
+  readInlineLogic,
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
@@ -30,9 +37,13 @@ import { resolveTranslation } from '../../localization/localizedText.ts';
 import {
   branchesOfLogic,
   editableContentDocument,
+  inlineContentNodes,
+  inlineLogicVersions,
+  isBlankStructure,
   metaOfLogic,
 } from '../../localization/messageDocument.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
+import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
 import { logicOptionLabel } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
@@ -147,6 +158,32 @@ const wholeSwitch = (
   return only.length === 1 && one?.kind === 'switch' ? one : undefined;
 };
 
+/**
+ * The pill of inline logic, as its editor draws it: the logic mark, then
+ * each version that shows something, separated by slashes, each drawn by
+ * `renderVersion`.
+ */
+function InlineLogicSummaryPill({
+  versions,
+  renderVersion,
+}: Readonly<{
+  versions: readonly (readonly MessageNode[])[];
+  renderVersion: (nodes: readonly MessageNode[]) => ReactNode;
+}>) {
+  const shown = versions.filter((nodes) => !isBlankStructure(nodes));
+  return (
+    <span data-inline-logic-summary="" className={inlineLogicPillLookClasses()}>
+      <InlineLogicPillMark />
+      {shown.map((nodes, index) => (
+        <Fragment key={index}>
+          {index > 0 && <InlineLogicPillSeparator />}
+          {renderVersion(nodes)}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 /** A value's pill, inside a line of text. */
 const pill = (props: VariablePillProps, key: number) => (
   <VariablePill key={key} {...props} size="inline" />
@@ -154,8 +191,9 @@ const pill = (props: VariablePillProps, key: number) => (
 
 /**
  * A message's words, read-only, each value as the pill an editor shows, and
- * each set of versions of wording that Network Canvas supplies folded to the
- * pill of the value it is on.
+ * each set of versions folded to a pill: the pill of the value it is on, for
+ * wording that Network Canvas supplies, or the pill of its versions, for the
+ * inline logic of researcher text (`inlineLogic`).
  */
 export function MessageNodesSummary({
   nodes,
@@ -165,6 +203,7 @@ export function MessageNodesSummary({
   valuePill,
   switchPill,
   versionLabel,
+  inlineLogic = false,
 }: Readonly<{
   nodes: readonly MessageNode[];
   /** Whether the words are markdown, drawn here with their formatting. */
@@ -183,6 +222,12 @@ export function MessageNodesSummary({
    * line for each version. Without this, every set is a pill.
    */
   versionLabel?: (node: MessageSwitch, key: string) => string;
+  /**
+   * Whether the text is researcher text, whose sets of versions among words
+   * are inline logic (`readInlineLogic`), each drawn as the pill of its
+   * versions.
+   */
+  inlineLogic?: boolean;
 }>) {
   const elements = multiline ? blockMarkdown : LABEL_MARKDOWN;
   const allowedElements = [...elements.allowedElements, 'span'];
@@ -191,6 +236,7 @@ export function MessageNodesSummary({
   function render(
     levelNodes: readonly MessageNode[],
     plural: string | undefined,
+    inPill = false,
   ): ReactNode {
     const whole =
       versionLabel === undefined ? undefined : wholeSwitch(levelNodes);
@@ -249,16 +295,33 @@ export function MessageNodesSummary({
       const piece = held[index];
       if (piece === undefined) return undefined;
       if (typeof piece === 'string') return pill(valuePill(piece), at);
+      const logic = inlineLogic ? readInlineLogic(piece) : undefined;
+      if (logic !== undefined) {
+        return (
+          <InlineLogicSummaryPill
+            key={at}
+            versions={inlineLogicVersions(logic).versions.map(({ content }) =>
+              inlineContentNodes(content),
+            )}
+            renderVersion={(version) => render(version, undefined, true)}
+          />
+        );
+      }
       return pill(switchPill?.(piece) ?? valuePill(piece.argument), at);
     };
     if (markdown) {
       return (
         <SummaryValueContext value={(index) => shown(index, 0)}>
           <RenderMarkdown
-            allowedElements={allowedElements}
+            // A version in a pill is part of a line, whatever the text is.
+            allowedElements={
+              inPill
+                ? [...LABEL_MARKDOWN.allowedElements, 'span']
+                : allowedElements
+            }
             rehypePlugins={SUMMARY_REHYPE_PLUGINS}
             components={{ ...elements.components, span: SummaryValueSpan }}
-            blockImages={elements.blockImages}
+            blockImages={inPill ? undefined : elements.blockImages}
           >
             {source}
           </RenderMarkdown>
@@ -277,7 +340,9 @@ export function MessageNodesSummary({
 /**
  * One translation of text with values, read-only, for a place that shows
  * text rather than editing it (a cell of the translation table): its words,
- * with each value as a pill, and each logic block as its branches, each
+ * with each value as a pill (a function's, a Label's and a dynamic
+ * attribute's as their editor draws them), each piece of inline logic as
+ * the pill of its versions, and each logic block as its branches, each
  * labelled with the case in which it is shown.
  */
 export function DynamicMessageSummary({
@@ -330,6 +395,7 @@ export function DynamicMessageSummary({
       multiline={multiline}
       {...(blockMarkdown !== undefined && { blockMarkdown })}
       valuePill={valuePill}
+      inlineLogic
     />
   );
 
@@ -347,6 +413,10 @@ export function DynamicMessageSummary({
 
   const subject = site.conditions?.subject;
   const aboutChoices = conditionAboutChoices(context, subject);
+  const functionRuleReading = functionRuleReadingOf({
+    functions: context.functions ?? {},
+    naming,
+  });
   const sentence = (conditionId: string) => {
     const condition = asConditionDraft(
       Object.hasOwn(conditionValues, conditionId)
@@ -363,6 +433,7 @@ export function DynamicMessageSummary({
       intl,
       localization,
       locale,
+      functions: functionRuleReading,
     });
   };
 

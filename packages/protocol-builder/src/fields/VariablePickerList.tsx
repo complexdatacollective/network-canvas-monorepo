@@ -54,6 +54,30 @@ export type VariablePickerGroup = Readonly<{
   id: string;
   label: string;
   options: readonly VariablePickerOption[];
+  /**
+   * The entity that the group is part of (the Insert attribute menu's
+   * "First node", "Participant"…), whose heading is drawn once, above the
+   * first of the groups that name it in a row. `color` is the colour of its
+   * type, drawn as a dot beside it.
+   */
+  entity?: Readonly<{ id: string; label: string; color?: string }>;
+  /**
+   * Whether the options keep the order in which they are given (a Label
+   * before the other dynamic attributes, functions in the order of the
+   * catalogue) rather than being sorted by name.
+   */
+  ordered?: boolean;
+  /**
+   * The one row at the end of the group that does something other than
+   * choose an option, such as creating a dynamic attribute. Shown while
+   * nothing is searched for. Choosing it calls `onAction` and closes the
+   * list.
+   */
+  action?: Readonly<{
+    label: string;
+    description?: string;
+    onAction: () => void;
+  }>;
 }>;
 
 export type VariablePickerListProps = Readonly<{
@@ -75,6 +99,18 @@ export type VariablePickerListProps = Readonly<{
    * a dynamic attribute's row shows its values.
    */
   'optionPill'?: (option: VariablePickerOption) => VariablePillProps;
+  /**
+   * Whether choosing `option` opens a step of its own (the settings of a
+   * function) rather than choosing it at once: the list then calls
+   * `onSelect` and stays open, for the caller to draw the step.
+   */
+  'opensStep'?: (option: VariablePickerOption) => boolean;
+  /**
+   * What the search box says, where the list contains more than attributes;
+   * `searchLabel` is its accessible name, in English.
+   */
+  'searchPlaceholder'?: string;
+  'searchLabel'?: string;
   /** The attribute held now, which the list marks with a check. */
   'value'?: string;
   /** An attribute that can be chosen has been chosen. */
@@ -276,7 +312,15 @@ type Section = Readonly<{
   id: string;
   label?: string;
   rows: readonly VariablePickerOption[];
+  entity?: VariablePickerGroup['entity'];
+  action?: VariablePickerGroup['action'];
 }>;
+
+/**
+ * The value of a group's action row. No attribute id can be it, as with
+ * `CREATE_VALUE`.
+ */
+const actionValue = (groupId: string) => `\u0000action:${groupId}`;
 
 /**
  * The searchable list of attributes that every attribute picker shows.
@@ -298,6 +342,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     options = [],
     groups = [],
     optionPill,
+    opensStep,
+    searchPlaceholder,
+    searchLabel,
     value,
     onSelect,
     onCreateOption,
@@ -349,24 +396,35 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   );
 
   const sections = useMemo<readonly Section[]>(() => {
-    const filtered = (list: readonly VariablePickerOption[]) =>
+    const filtered = (list: readonly VariablePickerOption[], ordered = false) =>
       fuzzyFilter(
-        list.toSorted((first, second) =>
-          first.label.localeCompare(second.label, intl.locale),
-        ),
+        ordered
+          ? list
+          : list.toSorted((first, second) =>
+              first.label.localeCompare(second.label, intl.locale),
+            ),
         query,
         (option) => option.label,
         intl.locale,
       );
-    // A group with nothing that matches the search is left out.
+    const searching = query.trim() !== '';
+    // A group with nothing that matches the search is left out; a group with
+    // an action is shown for it while nothing is searched for.
     return [
       { id: '', rows: filtered(options) },
-      ...groups.map((group) => ({
+      ...groups.map((group): Section => ({
         id: group.id,
         label: group.label,
-        rows: filtered(group.options),
+        rows: filtered(group.options, group.ordered),
+        ...(group.entity !== undefined && { entity: group.entity }),
+        ...(group.action !== undefined &&
+          !searching && {
+            action: group.action,
+          }),
       })),
-    ].filter((section) => section.rows.length > 0);
+    ].filter(
+      (section) => section.rows.length > 0 || section.action !== undefined,
+    );
   }, [groups, intl.locale, options, query]);
 
   const matching = sections.flatMap((section) => section.rows);
@@ -485,6 +543,15 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       void requestCreate();
       return;
     }
+    const acted = sections.find(
+      (section) =>
+        section.action !== undefined && actionValue(section.id) === next,
+    );
+    if (acted?.action !== undefined) {
+      onOpenChange?.(false);
+      acted.action.onAction();
+      return;
+    }
     const option = everyOption.find((candidate) => candidate.value === next);
     if (option?.unavailableReason !== undefined) {
       // Base UI does nothing at all for a `disabled` item, so an unavailable
@@ -495,6 +562,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       return;
     }
     onSelect(next);
+    // A step of its own follows, which the caller draws in the list's place.
+    if (option !== undefined && opensStep?.(option) === true) return;
     onOpenChange?.(false);
   };
 
@@ -720,12 +789,50 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     query.trim() === '' &&
     everyOption.length > 0;
 
+  const actionRow = (section: Section) => {
+    const { action } = section;
+    if (action === undefined) return null;
+    const titleId = `${scopeId}-${section.id}-action`;
+    const detailId = `${scopeId}-${section.id}-action-detail`;
+    return (
+      <Combobox.Item
+        key={actionValue(section.id)}
+        value={actionValue(section.id)}
+        aria-labelledby={titleId}
+        aria-describedby={
+          action.description === undefined ? undefined : detailId
+        }
+        aria-disabled={busy || undefined}
+        data-group-action={section.id}
+        className={ITEM_CLASSES}
+      >
+        <Plus aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <span className="flex min-w-0 flex-col gap-1">
+          <span id={titleId} className="font-semibold break-words">
+            {action.label}
+          </span>
+          {action.description !== undefined && (
+            <span id={detailId} className="text-sm text-current/70">
+              {action.description}
+            </span>
+          )}
+        </span>
+      </Combobox.Item>
+    );
+  };
+
   let drawnBefore = offersCreate;
+  let entityBefore: string | undefined;
   const sectionElements = sections.map((section) => {
     const rows = shownRows(section);
-    if (rows.length === 0) return null;
-    const separated = drawnBefore;
+    if (rows.length === 0 && section.action === undefined) return null;
+    const { entity } = section;
+    // The entity's heading goes above the first of its groups, and a rule
+    // goes between entities rather than between the groups of one.
+    const opensEntity = entity !== undefined && entity.id !== entityBefore;
+    const separated = drawnBefore && (entity === undefined || opensEntity);
     drawnBefore = true;
+    entityBefore = entity?.id;
     if (section.label === undefined) {
       return <Fragment key="ungrouped">{rows.map(attributeRow)}</Fragment>;
     }
@@ -733,15 +840,46 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       <Combobox.Group
         key={section.id}
         data-attribute-group={section.id}
+        data-entity={entity?.id}
         className={cx(
           'flex flex-col',
           separated && 'border-outline mt-2 border-t pt-2',
         )}
       >
-        <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
-          {section.label}
+        <Combobox.GroupLabel className="flex flex-col">
+          {entity !== undefined &&
+            (opensEntity ? (
+              <span
+                data-entity-heading={entity.id}
+                className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
+              >
+                {entity.color !== undefined && (
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: entity.color }}
+                  />
+                )}
+                {entity.label}
+                {/* A pause between the entity and the group's own name.
+                    Screen-reader text, which stays English. */}
+                <span className="sr-only">, </span>
+              </span>
+            ) : (
+              // Each group of an entity is named with it.
+              <span className="sr-only">{`${entity.label}, `}</span>
+            ))}
+          <span
+            className={cx(
+              'px-4 py-1.5 text-sm font-semibold text-current/70',
+              entity !== undefined && 'text-xs tracking-wide uppercase',
+            )}
+          >
+            {section.label}
+          </span>
         </Combobox.GroupLabel>
         {rows.map(attributeRow)}
+        {actionRow(section)}
       </Combobox.Group>
     );
   });
@@ -757,15 +895,19 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           // Both the name and the placeholder say whether this list can
           // create an attribute.
           aria-label={
-            onCreateOption === undefined
+            searchLabel ??
+            (onCreateOption === undefined
               ? 'Find an attribute'
-              : 'Find or create an attribute'
+              : 'Find or create an attribute')
           }
-          placeholder={intl.formatMessage(
-            onCreateOption === undefined
-              ? messages.searchOnlyPlaceholder
-              : messages.searchPlaceholder,
-          )}
+          placeholder={
+            searchPlaceholder ??
+            intl.formatMessage(
+              onCreateOption === undefined
+                ? messages.searchOnlyPlaceholder
+                : messages.searchPlaceholder,
+            )
+          }
           readOnly={busy}
           render={({ onChange: nativeOnChange, ...renderProps }) => (
             <InputField

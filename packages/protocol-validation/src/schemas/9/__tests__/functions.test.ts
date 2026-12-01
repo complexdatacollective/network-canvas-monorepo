@@ -11,6 +11,7 @@ import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { getEntityTypeReferenceDescriptor } from '../entity-type-reference.ts';
 import {
   createFunctionId,
+  findAttributeCandidates,
   FUNCTION_KINDS,
   FUNCTION_RESULT_TYPES,
   functionInputName,
@@ -281,5 +282,42 @@ describe('rules that compare a function’s result, or ask whether a node is the
         rules: [participantRule('yes')],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('the attributes that Find attribute looks at', () => {
+  const NAME_ATTRIBUTE = testVariableId('name');
+  const FIRST_NAME = testVariableId('first-name');
+  const NICKNAME = testVariableId('nickname');
+  const AGE = testVariableId('age');
+  const NAMED = testVariableId('named');
+  const variables = {
+    [FIRST_NAME]: { name: 'First name', type: 'text' },
+    [AGE]: { name: 'Name age', type: 'number' },
+    [NICKNAME]: { name: 'nickname', type: 'text' },
+    [NAME_ATTRIBUTE]: { name: 'NAME', type: 'text' },
+    [NAMED]: { name: 'Named after', type: 'text' },
+  } as const;
+
+  it('puts the attribute whose name is exactly the text first, then the others in codebook order, and never one that is not text', () => {
+    expect(findAttributeCandidates('name', variables)).toEqual([
+      NAME_ATTRIBUTE,
+      FIRST_NAME,
+      NICKNAME,
+      NAMED,
+    ]);
+  });
+
+  it('ignores case and composes the names it compares', () => {
+    expect(findAttributeCandidates('NiCk', variables)).toEqual([NICKNAME]);
+    expect(
+      findAttributeCandidates('zoe\u0301', {
+        [NAME_ATTRIBUTE]: { name: 'Zo\u00e9', type: 'text' },
+      }),
+    ).toEqual([NAME_ATTRIBUTE]);
+  });
+
+  it('finds nothing when no text attribute contains the text', () => {
+    expect(findAttributeCandidates('zzz', variables)).toEqual([]);
   });
 });

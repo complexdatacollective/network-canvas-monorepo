@@ -5,6 +5,7 @@ import {
   withMessage,
   withTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
+import { textFieldPropsFor } from '@codaco/protocol-builder/localization/textShape';
 import {
   isBlankMessage,
   isBlankText,
@@ -12,9 +13,20 @@ import {
   type LocalizedString,
 } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
-import { getTranslationGroups, type TranslationRow } from '~/selectors/issues';
+import {
+  getLocalizationCoverage,
+  getTranslationGroups,
+  type TranslationRow,
+} from '~/selectors/issues';
 
 import { pathKey, type TextPath } from './cellNames';
+import {
+  hasUntranslatedVersion,
+  isUnwrittenLogic,
+  type MissingVersion,
+  startingTranslation,
+  withMissingVersions,
+} from './sourceLogic';
 
 /** The table's rows by path, made once for each set of rows. */
 const getTranslationRows = createSelector(
@@ -53,13 +65,128 @@ export const storedTranslation = (row: TranslationRow, locale: LocaleTag) =>
     ? (row.value[locale] ?? '')
     : translationText(row.value, locale);
 
+/** Whether the row's text is text of several lines, read as a document. */
+const isMultiLine = (row: TranslationRow) => {
+  const { markdown, singleLine } = textFieldPropsFor(row);
+  return markdown && !singleLine;
+};
+
 /**
  * Whether a cell's text is no translation at all, by the test the protocol
- * itself applies: blank, or only characters participants would not see.
- * Such a cell clears its translation.
+ * itself applies: blank, or only characters participants would not see. So
+ * is logic that started from the source's logic and was given no words
+ * (`isUnwrittenLogic`), with any form fields it keeps. Such a cell clears
+ * its translation.
  */
 export const isBlankTranslation = (row: TranslationRow, text: string) =>
-  kindOf(row) === 'message' ? isBlankMessage(text) : isBlankText(text);
+  kindOf(row) === 'message'
+    ? isBlankMessage(text) || isUnwrittenLogic(text, isMultiLine(row))
+    : isBlankText(text);
+
+const NO_MISSING_VERSIONS: readonly MissingVersion[] = [];
+
+/**
+ * The versions of its source's logic that each translation lacks, by the
+ * key of the translation's path and language (`pathKey`), as validation
+ * finds them in the protocol (`missing-version`).
+ */
+export const getMissingVersions = createSelector(
+  [getLocalizationCoverage],
+  (coverage): ReadonlyMap<string, readonly MissingVersion[]> =>
+    new Map(
+      coverage.warnings.flatMap((warning) =>
+        warning.code === 'missing-version'
+          ? [[pathKey([...warning.path, warning.locale]), warning.versions]]
+          : [],
+      ),
+    ),
+);
+
+/** The versions of its source's logic that a translation lacks. */
+export const missingVersionsOf = (
+  missing: ReadonlyMap<string, readonly MissingVersion[]>,
+  path: TextPath,
+  locale: LocaleTag,
+): readonly MissingVersion[] =>
+  missing.get(pathKey([...path, locale])) ?? NO_MISSING_VERSIONS;
+
+/**
+ * The text that the row's translations translate: the row's text in the
+ * protocol's default language, for a text that can contain logic, which only
+ * text kept as a message can. Undefined in the default language itself.
+ */
+const sourceOf = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  defaultLocale: LocaleTag,
+): string | undefined =>
+  kindOf(row) === 'message' && locale !== defaultLocale
+    ? row.value[defaultLocale]
+    : undefined;
+
+/**
+ * The message that a cell holding `text` shows and edits. A translation
+ * with none of its own starts from the source's logic
+ * (`startingTranslation`), and a translation that lacks versions of the
+ * source's logic shows them empty (`withMissingVersions`). Otherwise `text`.
+ */
+export const cellMessage = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  defaultLocale: LocaleTag,
+  text: string,
+  missing: readonly MissingVersion[],
+): string => {
+  const source = sourceOf(row, locale, defaultLocale);
+  if (source === undefined) return text;
+  if (text !== '') return withMissingVersions(source, text, missing);
+  return startingTranslation(source, locale, isMultiLine(row)) ?? '';
+};
+
+/**
+ * Whether a cell's translation `text`, which is not blank, still needs
+ * translating: it lacks a version of its source's logic, or leaves one
+ * empty that the source has words in (`hasUntranslatedVersion`).
+ */
+export const hasUntranslatedVersions = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  defaultLocale: LocaleTag,
+  text: string,
+  missing: readonly MissingVersion[],
+): boolean => {
+  const source = sourceOf(row, locale, defaultLocale);
+  return (
+    source !== undefined &&
+    !isBlankTranslation(row, text) &&
+    hasUntranslatedVersion(source, text, missing)
+  );
+};
+
+/**
+ * Whether the row needs translating in `locale`, as the protocol has it: it
+ * is used there and has no translation in it, or its translation still has
+ * versions to translate (`hasUntranslatedVersions`).
+ */
+export const needsTranslation = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  defaultLocale: LocaleTag,
+  missing: ReadonlyMap<string, readonly MissingVersion[]>,
+): boolean => {
+  if (!row.expectedLocales.includes(locale)) return false;
+  const translation = row.value[locale];
+  return (
+    translation === undefined ||
+    hasUntranslatedVersions(
+      row,
+      locale,
+      defaultLocale,
+      translation,
+      missingVersionsOf(missing, row.path, locale),
+    )
+  );
+};
 
 /**
  * `value` with the cell's translation in `locale` replaced by `text`. An

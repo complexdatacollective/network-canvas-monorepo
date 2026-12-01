@@ -1,4 +1,5 @@
 import { CornerDownRight, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -71,7 +72,25 @@ type ConditionVersionsProps = Readonly<{
   ) => void;
   /** Each condition version's problem, by its condition id. */
   problems?: Readonly<Record<string, string>>;
+  /**
+   * For logic whose versions are written in its settings (inline logic):
+   * each condition version is drawn as a case with a heading, its rules,
+   * and then what `content` draws, the version that it shows.
+   */
+  cases?: Readonly<{
+    heading: (conditionVersion: ConditionVersionMeta) => string;
+    content: (conditionVersion: ConditionVersionMeta) => ReactNode;
+  }>;
 }>;
+
+/** The frame of one case of logic whose versions are written in its settings. */
+export const LOGIC_CASE_CLASSES =
+  'border-outline not-last:mb-4 rounded-sm border p-4';
+
+/** The heading of one case of logic whose versions are written in its settings. */
+export function LogicCaseHeading({ children }: Readonly<{ children: string }>) {
+  return <p className="text-info mb-3 text-sm font-bold">{children}</p>;
+}
 
 /**
  * The rules of each condition version of an “If” (the first condition version,
@@ -84,6 +103,7 @@ export function ConditionVersions({
   conditions,
   onChange,
   problems = {},
+  cases,
 }: ConditionVersionsProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
@@ -96,12 +116,21 @@ export function ConditionVersions({
       {conditionVersions.map((conditionVersion, index) => (
         <div
           key={conditionVersion.conditionId}
-          data-condition-conditionVersion={conditionVersion.conditionId}
-          className="not-last:mb-8"
+          data-condition-version={conditionVersion.conditionId}
+          className={cases === undefined ? 'not-last:mb-8' : LOGIC_CASE_CLASSES}
         >
+          {cases !== undefined && (
+            <LogicCaseHeading>
+              {cases.heading(conditionVersion)}
+            </LogicCaseHeading>
+          )}
           <ConditionRulesControl
             name={`${name}-${conditionVersion.conditionId}`}
-            label={versionRulesLabel(intl, index, conditionVersions.length)}
+            label={
+              cases === undefined
+                ? versionRulesLabel(intl, index, conditionVersions.length)
+                : intl.formatMessage(conditionVersionsMessages.rules)
+            }
             condition={
               conditions[conditionVersion.conditionId] ?? { rules: [] }
             }
@@ -134,6 +163,7 @@ export function ConditionVersions({
               {intl.formatMessage(conditionVersionsMessages.removeRow)}
             </Button>
           )}
+          {cases?.content(conditionVersion)}
         </div>
       ))}
       {!readOnly && (

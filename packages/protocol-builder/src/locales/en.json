@@ -289,7 +289,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading used in two places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading used in three places. In the list of what Network Canvas’s supplied wording can show, it is above the values that the wording changes with, such as a number of people. In the list of what can be inserted into text, it is above the Label and the other dynamic attributes of one node, edge or the participant. In the translation table, it is above the dynamic attributes of a node type, an edge type or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -303,10 +303,6 @@
     "defaultMessage": "Ego attributes",
     "description": "Heading of a group in an attribute list, above the attributes of the participant (the ego) of the interview."
   },
-  "protocolBuilder.attributeGroups.firstNode": {
-    "defaultMessage": "First node attributes",
-    "description": "Heading of a group in an attribute list, above the attributes of the first of the two nodes that an edge connects."
-  },
   "protocolBuilder.attributeGroups.formAnswers": {
     "defaultMessage": "Answers on this form",
     "description": "Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form."
@@ -319,13 +315,13 @@
     "defaultMessage": "Node attributes",
     "description": "Heading of a group in an attribute list, above the attributes of the node (the person or thing) that the text or form refers to."
   },
-  "protocolBuilder.attributeGroups.secondNode": {
-    "defaultMessage": "Second node attributes",
-    "description": "Heading of a group in an attribute list, above the attributes of the second of the two nodes that an edge connects."
-  },
   "protocolBuilder.attributeMenu.attribute": {
     "defaultMessage": "Attribute",
     "description": "Button in the toolbar of a text editor that opens the list of attributes that can be put in the text, such as the name of the node or today’s date."
+  },
+  "protocolBuilder.attributeMenu.searchPlaceholder": {
+    "defaultMessage": "Find an attribute or function…",
+    "description": "Placeholder in the search box at the top of the list of what can be inserted into text: attributes, dynamic attributes, interview attributes and functions."
   },
   "protocolBuilder.attributeMenu.switchHasNoLabels": {
     "defaultMessage": "A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.",
@@ -1351,6 +1347,110 @@
     "defaultMessage": "Write what this answer says, or clear both to offer Yes and No.",
     "description": "Refusal shown under one of the two answers of a yes/no attribute when it has been left blank while the other is written. Clearing both is a real answer: an attribute that names neither is offered to the participant as Yes and No."
   },
+  "protocolBuilder.columnMapping.attributeHeading": {
+    "defaultMessage": "Attribute of {type} nodes",
+    "description": "Heading of the second column of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  },
+  "protocolBuilder.columnMapping.attributesGroup": {
+    "defaultMessage": "Attributes of {type} nodes",
+    "description": "Heading of the group of attributes in the list that opens from a row of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  },
+  "protocolBuilder.columnMapping.columnHeading": {
+    "defaultMessage": "Column in the data file",
+    "description": "Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file."
+  },
+  "protocolBuilder.columnMapping.createDescription": {
+    "defaultMessage": "You can choose its type next.",
+    "description": "Line under the choice that creates a new attribute for a column, saying that a type control appears beside the attribute once it has been created."
+  },
+  "protocolBuilder.columnMapping.createNamed": {
+    "defaultMessage": "Create a new attribute named <code>{heading}</code>",
+    "description": "Choice in a row’s attribute list that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated; the code tags show it in a monospaced font."
+  },
+  "protocolBuilder.columnMapping.description": {
+    "defaultMessage": "Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this stage creates.",
+    "description": "Description of the section that maps the columns of a roster’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  },
+  "protocolBuilder.columnMapping.encrypted": {
+    "defaultMessage": "Encrypted attributes cannot store a column, because the data file is stored without encryption.",
+    "description": "Shown beside an encrypted attribute in a row’s attribute list, which cannot be chosen."
+  },
+  "protocolBuilder.columnMapping.fileUnreadable": {
+    "defaultMessage": "The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.",
+    "description": "Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) whose file could not be read, so its columns could not be mapped."
+  },
+  "protocolBuilder.columnMapping.leaveUnmapped": {
+    "defaultMessage": "Leave this column unmapped",
+    "description": "Choice in a row’s attribute list that stores the column of the data file in no attribute, so the nodes that the stage creates do not include it."
+  },
+  "protocolBuilder.columnMapping.mapped": {
+    "defaultMessage": "Mapped",
+    "description": "Badge on a row whose column is stored in an attribute that the researcher chose."
+  },
+  "protocolBuilder.columnMapping.matchedByName": {
+    "defaultMessage": "Matched by name",
+    "description": "Badge on a row whose column is stored in the attribute that has the same name as the column’s heading."
+  },
+  "protocolBuilder.columnMapping.matchedSummary": {
+    "defaultMessage": "{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute.} other {# were mapped automatically, because their headings are the names of attributes.}}",
+    "description": "Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading. matched is how many such columns there are."
+  },
+  "protocolBuilder.columnMapping.missingColumns": {
+    "defaultMessage": "Some of the columns that are mapped are not in the data file. Remove their rows, or choose a data file that has these columns.",
+    "description": "Refusal shown under the table that maps the columns of a data file to attributes, when the mapping names a column that the chosen data file does not have, for example after the file was replaced by another one. Each such row is marked in the table and has a Remove button."
+  },
+  "protocolBuilder.columnMapping.newAttribute": {
+    "defaultMessage": "New attribute",
+    "description": "Badge on a row whose column is stored in an attribute that was created for it while this stage was being edited."
+  },
+  "protocolBuilder.columnMapping.noColumns": {
+    "defaultMessage": "The data file has no columns to map.",
+    "description": "Shown in place of the table that maps the columns of a data file to attributes, when the file has no columns."
+  },
+  "protocolBuilder.columnMapping.notInFile": {
+    "defaultMessage": "Not in the data file",
+    "description": "Badge on a row whose column the mapping names but the chosen data file does not have, for example after the file was replaced by another one."
+  },
+  "protocolBuilder.columnMapping.notIncluded": {
+    "defaultMessage": "Not included",
+    "description": "Badge on a row whose column is stored in no attribute, so the nodes that the stage creates do not include it."
+  },
+  "protocolBuilder.columnMapping.notMapped": {
+    "defaultMessage": "Not mapped",
+    "description": "Shown in a row’s attribute control while the column of the data file is not stored in any attribute."
+  },
+  "protocolBuilder.columnMapping.note": {
+    "defaultMessage": "Card display, Roster sorting and Roster search offer only the attributes that columns are mapped to. If you change the stage’s node type, the columns are mapped again for the new type.",
+    "description": "Note under the table that maps the columns of a roster’s data file to attributes. Card display, Roster sorting and Roster search are the headings of three other sections of the roster stage editor, and must match them."
+  },
+  "protocolBuilder.columnMapping.remove": {
+    "defaultMessage": "Remove",
+    "description": "Button on a row whose column is not in the data file, which removes the row from the mapping."
+  },
+  "protocolBuilder.columnMapping.stillReading": {
+    "defaultMessage": "The data file is still being read, so its columns are not mapped yet. Save again in a moment.",
+    "description": "Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) and before the file’s columns have been read, so the columns could not be mapped yet."
+  },
+  "protocolBuilder.columnMapping.summary": {
+    "defaultMessage": "<b>{mapped, number} of {total, plural, one {# column is mapped.} other {# columns are mapped.}}</b>",
+    "description": "First sentence above the table that maps the columns of a data file to attributes. mapped is how many columns are stored in an attribute; total is how many columns the file has. The b tags make the sentence bold."
+  },
+  "protocolBuilder.columnMapping.title": {
+    "defaultMessage": "Data file columns",
+    "description": "Heading of the section of a roster stage that maps each column of the data file to an attribute of the stage’s node type. A roster is a list of people imported from a data file."
+  },
+  "protocolBuilder.columnMapping.typeLabel": {
+    "defaultMessage": "Type",
+    "description": "Label of the control beside an attribute that was just created for a column of a data file, which chooses what kind of answer the attribute records."
+  },
+  "protocolBuilder.columnMapping.usedByColumn": {
+    "defaultMessage": "Already used by the <code>{column}</code> column",
+    "description": "Shown beside an attribute in a row’s attribute list that cannot be chosen, because another column of the data file is already stored in it. column is that column’s heading and is not translated; the code tags show it in a monospaced font."
+  },
+  "protocolBuilder.columnMapping.waitingDescription": {
+    "defaultMessage": "Select a node type and a data file to map the columns of the data file to attributes.",
+    "description": "Shown in place of the description of the section that maps the columns of a roster’s data file to attributes, while the stage has no node type or no data file yet."
+  },
   "protocolBuilder.compoundFailure.heldBy": {
     "defaultMessage": "{holder} is currently editing a section needed for this change.",
     "description": "Refusal shown in a codebook editor when a named collaborator is editing part of the protocol the change needs. holder is that person’s display name, which the host supplies."
@@ -1599,6 +1699,10 @@
     "defaultMessage": "Deleted dynamic attribute",
     "description": "Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant."
   },
+  "protocolBuilder.dynamicText.deletedFunction": {
+    "defaultMessage": "Deleted function",
+    "description": "Shown in place of a function in a piece of text that a participant reads, when the settings of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number."
+  },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
     "description": "Label of a version of a piece of text that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook."
@@ -1626,6 +1730,14 @@
   "protocolBuilder.dynamicText.ifRow": {
     "defaultMessage": "If: {rules}",
     "description": "Label of the first version of a dynamic attribute or a logic block with “If” logic: the version shown when its rules are met. rules is those rules as a phrase, such as “Age is more than 30” or “Friend exists and Close is true”."
+  },
+  "protocolBuilder.dynamicText.interviewId": {
+    "defaultMessage": "Interview ID",
+    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview."
+  },
+  "protocolBuilder.dynamicText.interviewLanguage": {
+    "defaultMessage": "Interview language",
+    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in."
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "Label",
@@ -1655,17 +1767,21 @@
     "defaultMessage": "(no rules yet)",
     "description": "Stands in for the rules of an “If” when it has none yet, in a label such as “If: (no rules yet)”."
   },
+  "protocolBuilder.dynamicText.protocolName": {
+    "defaultMessage": "Protocol name",
+    "description": "Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking."
+  },
   "protocolBuilder.dynamicText.removeIfRow": {
     "defaultMessage": "Remove this case",
     "description": "Button that removes one “Else if” (its rules and its version) from a dynamic attribute or a logic block."
   },
   "protocolBuilder.dynamicText.today": {
     "defaultMessage": "Today’s date",
-    "description": "A value a researcher can insert into text a participant reads: the date on the day the participant reads it."
+    "description": "A value a researcher can insert into text a participant reads: the date on the day the participant reads it. Presented as a function, a calculation that Network Canvas provides."
   },
   "protocolBuilder.dynamicText.unreadable": {
     "defaultMessage": "This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.",
-    "description": "Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence."
+    "description": "Shown in place of a text editor when the stored text cannot be opened, such as text in an imported or hand-written protocol that chooses between versions inside a sentence in a way that the editor does not recognise."
   },
   "protocolBuilder.dynamicText.versionMissing": {
     "defaultMessage": "If not known",
@@ -1686,6 +1802,58 @@
   "protocolBuilder.dynamicText.yes": {
     "defaultMessage": "Yes",
     "description": "Label of the version of a piece of text shown when a yes-or-no attribute is yes."
+  },
+  "protocolBuilder.entityGroups.addsToEdgeType": {
+    "defaultMessage": "Adds it to the {type} edge type.",
+    "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the edge type, such as “Friends”."
+  },
+  "protocolBuilder.entityGroups.addsToNodeType": {
+    "defaultMessage": "Adds it to the {type} node type.",
+    "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.entityGroups.addsToParticipant": {
+    "defaultMessage": "Adds it to the participant.",
+    "description": "Second line of the row that creates a dynamic attribute, when it is created for the participant (the person being interviewed)."
+  },
+  "protocolBuilder.entityGroups.attributes": {
+    "defaultMessage": "Attributes",
+    "description": "Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and the interview records."
+  },
+  "protocolBuilder.entityGroups.createDynamicAttribute": {
+    "defaultMessage": "Create dynamic attribute",
+    "description": "Row at the end of the dynamic attributes of one node, edge or the participant, in the list of what can be inserted into text. Choosing it creates a new dynamic attribute and inserts it. A dynamic attribute is wording that the codebook defines for a node type, an edge type or the participant."
+  },
+  "protocolBuilder.entityGroups.edge": {
+    "defaultMessage": "Edge",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the edge (the relationship between two nodes) that the text refers to."
+  },
+  "protocolBuilder.entityGroups.firstNode": {
+    "defaultMessage": "First node",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the first of two nodes: the first node of a pair that a question asks about, or the first of the two nodes that an edge connects."
+  },
+  "protocolBuilder.entityGroups.focal": {
+    "defaultMessage": "Focal node",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the node that a question asks about together with each of the others, one at a time."
+  },
+  "protocolBuilder.entityGroups.functions": {
+    "defaultMessage": "Functions",
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that are read on one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides."
+  },
+  "protocolBuilder.entityGroups.interview": {
+    "defaultMessage": "Interview",
+    "description": "Heading in the list of what can be inserted into text, above the facts about the interview itself that text can show, such as the interview ID and the protocol name."
+  },
+  "protocolBuilder.entityGroups.node": {
+    "defaultMessage": "Node",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the node (the person or thing) that the text refers to."
+  },
+  "protocolBuilder.entityGroups.participant": {
+    "defaultMessage": "Participant",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the participant (the person being interviewed)."
+  },
+  "protocolBuilder.entityGroups.secondNode": {
+    "defaultMessage": "Second node",
+    "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the second of two nodes: the second node of a pair that a question asks about, or the second of the two nodes that an edge connects."
   },
   "protocolBuilder.entitySelect.edgeChangeBlockedTitle": {
     "defaultMessage": "Cannot change edge type",
@@ -1794,14 +1962,6 @@
   "protocolBuilder.exportColumn.writtenOption": {
     "defaultMessage": "In the export, the column “{column}” for option “{value}” of “{name}” and the column “{siblingColumn}” of the attribute “{siblingName}” would become the same column, “{writtenColumn}”. Change the option value or the attribute name.",
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
-  },
-  "protocolBuilder.externalDataSource.columnsDescription": {
-    "defaultMessage": "The data file has these columns: {names}.",
-    "description": "Body of the notice listing the columns of the chosen data file. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated."
-  },
-  "protocolBuilder.externalDataSource.columnsTitle": {
-    "defaultMessage": "What this data file contains",
-    "description": "Heading of the notice listing the columns of the chosen data file."
   },
   "protocolBuilder.externalDataSource.description": {
     "defaultMessage": "Select the network data file that supplies nodes for this roster.",
@@ -2271,6 +2431,170 @@
     "defaultMessage": "The selected input control will cause this attribute to be defined as type <strong>{variableType}</strong>. Once set, this cannot be changed (although you may change the input control within this type).",
     "description": "Shown while the field is inventing an attribute, saying which kind the chosen input control will make it. variableType is that kind, already translated."
   },
+  "protocolBuilder.functions.back": {
+    "defaultMessage": "Back",
+    "description": "Button under the settings of a function chosen from the list of what can be inserted into text, which goes back to the list without inserting it."
+  },
+  "protocolBuilder.functions.countInvalid": {
+    "defaultMessage": "Enter a whole number from 1 to 100.",
+    "description": "Shown under the box for how many letters the function First letters keeps, when what is entered is not a whole number from 1 to 100."
+  },
+  "protocolBuilder.functions.countLabel": {
+    "defaultMessage": "How many letters",
+    "description": "Label of the box in the settings of the function First letters where the researcher chooses how many letters it keeps."
+  },
+  "protocolBuilder.functions.example": {
+    "defaultMessage": "For example, <b>{example}</b> becomes <b>{result}</b>.",
+    "description": "An example of what the function First letters or Initials does to an answer, under its settings. example is a name, such as “Alice Smith”; result is what the function makes of it, such as “AS”. The b tags make both bold."
+  },
+  "protocolBuilder.functions.exampleFullName": {
+    "defaultMessage": "Alice Smith",
+    "description": "A first name and a family name used in an example of what the function Initials does, such as “Alice Smith becomes AS”. Use a common full name in your language."
+  },
+  "protocolBuilder.functions.exampleName": {
+    "defaultMessage": "Alice",
+    "description": "A first name used in an example of what the function First letters does, such as “Alice becomes A”. Use a common first name in your language."
+  },
+  "protocolBuilder.functions.findAttribute": {
+    "defaultMessage": "Find attribute",
+    "description": "Name of a function that a researcher can insert into text that a participant reads. It shows the answer to the first of a node’s text attributes whose name contains some text that the researcher chooses, such as “name”. A function is a calculation that Network Canvas provides."
+  },
+  "protocolBuilder.functions.findAttributeDescription": {
+    "defaultMessage": "Shows the answer to the first of the node’s text attributes whose name contains this text. An attribute whose name is exactly this text comes first, then the others in codebook order.",
+    "description": "Explains the function Find attribute in its settings. The codebook is where the protocol defines its node types and their attributes; codebook order is the order in which the attributes are listed there."
+  },
+  "protocolBuilder.functions.findAttributeMenu": {
+    "defaultMessage": "Find attribute (text to look for)",
+    "description": "An entry in the list of what a researcher can insert into text: the function Find attribute, with the name of its one setting, the text that it looks for in the names of the node’s attributes, in brackets."
+  },
+  "protocolBuilder.functions.findAttributeUse": {
+    "defaultMessage": "Find attribute ({search})",
+    "description": "What the pill of the function Find attribute shows in a researcher’s text. search is the text that it looks for in the names of the node’s attributes, as the researcher typed it, such as “name”."
+  },
+  "protocolBuilder.functions.firstLetters": {
+    "defaultMessage": "First letters",
+    "description": "Name of a function that a researcher can insert into text that a participant reads: the first few letters of the answer to an attribute."
+  },
+  "protocolBuilder.functions.firstLettersDescription": {
+    "defaultMessage": "Shows the first letters of the answer to an attribute.",
+    "description": "Explains the function First letters in its settings."
+  },
+  "protocolBuilder.functions.firstLettersMenu": {
+    "defaultMessage": "First letters (attribute, how many)",
+    "description": "An entry in the list of what a researcher can insert into text: the function First letters, with the names of its two settings, the attribute whose answer it shortens and how many letters it keeps, in brackets."
+  },
+  "protocolBuilder.functions.firstLettersUse": {
+    "defaultMessage": "First letters ({attribute}, {count, number})",
+    "description": "What the pill of the function First letters shows in a researcher’s text. attribute is the name of the attribute whose answer it shortens, such as “nickname”; count is how many letters it keeps."
+  },
+  "protocolBuilder.functions.initials": {
+    "defaultMessage": "Initials",
+    "description": "Name of a function that a researcher can insert into text that a participant reads: the first letter of each word of the answer to an attribute."
+  },
+  "protocolBuilder.functions.initialsDescription": {
+    "defaultMessage": "Shows the first letter of each word of the answer to an attribute.",
+    "description": "Explains the function Initials in its settings."
+  },
+  "protocolBuilder.functions.initialsMenu": {
+    "defaultMessage": "Initials (attribute)",
+    "description": "An entry in the list of what a researcher can insert into text: the function Initials, with the name of its one setting, the attribute whose answer it takes the initials of, in brackets."
+  },
+  "protocolBuilder.functions.initialsUse": {
+    "defaultMessage": "Initials ({attribute})",
+    "description": "What the pill of the function Initials shows in a researcher’s text. attribute is the name of the attribute whose answer it takes the initials of, such as “name”."
+  },
+  "protocolBuilder.functions.insert": {
+    "defaultMessage": "Insert",
+    "description": "Button under the settings of a function chosen from the list of what can be inserted into text, which puts the function into the text with these settings."
+  },
+  "protocolBuilder.functions.matchesNow": {
+    "defaultMessage": "Attributes of {nodeType} nodes that it finds now",
+    "description": "Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. nodeType is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.functions.noMatches": {
+    "defaultMessage": "No text attribute of {nodeType} nodes has a name that contains this text.",
+    "description": "Shown in the settings of the function Find attribute when none of the text attributes of the node type has a name that contains the text that it looks for. nodeType is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.functions.noSettings": {
+    "defaultMessage": "This function has no settings.",
+    "description": "Shown in the settings of a function that has none to choose, such as Node number or Today’s date."
+  },
+  "protocolBuilder.functions.noTextValues": {
+    "defaultMessage": "There is no attribute that contains text to choose here.",
+    "description": "Shown in place of the attribute list in the settings of the functions First letters and Initials, when the entity has no attribute that records text."
+  },
+  "protocolBuilder.functions.nodeNumber": {
+    "defaultMessage": "Node number",
+    "description": "Name of a function that a researcher can insert into text that a participant reads: the position of a node among the nodes of its type, in the order in which they were added (1, 2, 3…). A node is one entity in the network, which may not be a person."
+  },
+  "protocolBuilder.functions.nodeNumberAnyTypeDescription": {
+    "defaultMessage": "The node’s position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.",
+    "description": "Explains the function Node number in its settings, for a node that can be of any type (one end of an edge)."
+  },
+  "protocolBuilder.functions.nodeNumberDescription": {
+    "defaultMessage": "The node’s position among the {nodeType} nodes, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again.",
+    "description": "Explains the function Node number in its settings. nodeType is the name of the node type, such as “Person”."
+  },
+  "protocolBuilder.functions.nodeTypeLabel": {
+    "defaultMessage": "Node type",
+    "description": "Label of the control in the settings of the function Number of nodes where the researcher chooses the node type whose nodes it counts."
+  },
+  "protocolBuilder.functions.nodeTypeRequired": {
+    "defaultMessage": "Choose a node type.",
+    "description": "Shown under the node type control in the settings of the function Number of nodes while no node type is chosen."
+  },
+  "protocolBuilder.functions.numberOfNodes": {
+    "defaultMessage": "Number of nodes",
+    "description": "Name of a function that a researcher can insert into text that a participant reads: how many nodes of one type the network contains."
+  },
+  "protocolBuilder.functions.numberOfNodesDescription": {
+    "defaultMessage": "How many nodes of a type the network contains.",
+    "description": "Explains the function Number of nodes in its settings."
+  },
+  "protocolBuilder.functions.numberOfNodesMenu": {
+    "defaultMessage": "Number of nodes (node type)",
+    "description": "An entry in the list of what a researcher can insert into text: the function Number of nodes, with the name of its one setting, the node type whose nodes it counts, in brackets."
+  },
+  "protocolBuilder.functions.numberOfNodesUse": {
+    "defaultMessage": "Number of nodes ({nodeType})",
+    "description": "What the pill of the function Number of nodes shows in a researcher’s text. nodeType is the name of the node type whose nodes it counts, such as “Person”."
+  },
+  "protocolBuilder.functions.remove": {
+    "defaultMessage": "Remove from this wording",
+    "description": "Button in the settings of a function that has been inserted into text, which takes the function out of the text. The function’s settings go with it."
+  },
+  "protocolBuilder.functions.searchHasSpaces": {
+    "defaultMessage": "The text cannot start or end with a space.",
+    "description": "Shown under the box for the text that the function Find attribute looks for, when the text starts or ends with a space."
+  },
+  "protocolBuilder.functions.searchLabel": {
+    "defaultMessage": "Text to look for",
+    "description": "Label of the box in the settings of the function Find attribute where the researcher types the text that it looks for in the names of the node’s attributes, such as “name”."
+  },
+  "protocolBuilder.functions.searchRequired": {
+    "defaultMessage": "Enter the text to look for.",
+    "description": "Shown under the box for the text that the function Find attribute looks for, while the box is empty."
+  },
+  "protocolBuilder.functions.todayDescription": {
+    "defaultMessage": "The date on the day of the interview, written in the way that is usual in the participant’s language.",
+    "description": "Explains the function Today’s date in its settings."
+  },
+  "protocolBuilder.functions.valueHint": {
+    "defaultMessage": "The attribute can also be a dynamic attribute or another function.",
+    "description": "Guidance under the attribute control in the settings of the functions First letters and Initials. A dynamic attribute is wording that the codebook defines for a node type, an edge type or the participant; a function is a calculation that Network Canvas provides."
+  },
+  "protocolBuilder.functions.valueHintForRules": {
+    "defaultMessage": "The attribute can also be another function.",
+    "description": "Guidance under the attribute control in the settings of the functions First letters and Initials, where a rule compares the function’s result (so a dynamic attribute cannot be chosen)."
+  },
+  "protocolBuilder.functions.valueLabel": {
+    "defaultMessage": "Attribute",
+    "description": "Label of the control in the settings of the functions First letters and Initials where the researcher chooses the attribute whose answer the function reads."
+  },
+  "protocolBuilder.functions.valueRequired": {
+    "defaultMessage": "Choose an attribute.",
+    "description": "Shown under the attribute control in the settings of the functions First letters and Initials while no attribute is chosen."
+  },
   "protocolBuilder.geospatial.accessDescription": {
     "defaultMessage": "Provide the Mapbox API key required to display the map.",
     "description": "Description of the map-access section. Mapbox is the third-party map provider, and the researcher holds their own account with it."
@@ -2567,6 +2891,66 @@
     "defaultMessage": "Outside selectable areas",
     "description": "Label of the field holding the button that lets the participant choose a place outside the areas the map allows."
   },
+  "protocolBuilder.inlineLogic.answersWithWording": {
+    "defaultMessage": "Answers with their own wording",
+    "description": "Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has wording of its own in logic inside a sentence. Wording for the other answers is under “Any other answer”."
+  },
+  "protocolBuilder.inlineLogic.dropConfirm": {
+    "defaultMessage": "Delete wording",
+    "description": "Button that confirms a change to logic inside a sentence that deletes the wording of some of its cases."
+  },
+  "protocolBuilder.inlineLogic.dropDescription": {
+    "defaultMessage": "This change removes {count, plural, one {a case that contains wording} other {# cases that contain wording}}. The wording is deleted with {count, plural, one {it} other {them}}.",
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to logic inside a sentence. count is how many cases with wording the change removes. A case is one of the alternatives, of which the participant is shown one."
+  },
+  "protocolBuilder.inlineLogic.dropTitle": {
+    "defaultMessage": "Delete wording?",
+    "description": "Title of the dialog that asks a researcher to confirm a change to logic inside a sentence that removes cases that contain wording. A case is one of the alternatives, of which the participant is shown one."
+  },
+  "protocolBuilder.inlineLogic.elseIfCase": {
+    "defaultMessage": "Else if",
+    "description": "Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are met."
+  },
+  "protocolBuilder.inlineLogic.elseIfNotCase": {
+    "defaultMessage": "Else if not",
+    "description": "Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are NOT met."
+  },
+  "protocolBuilder.inlineLogic.ifCase": {
+    "defaultMessage": "If",
+    "description": "Heading of the first version of inline logic with “If” logic: the wording shown when its rules are met. Inline logic is wording inside a sentence that changes with the case."
+  },
+  "protocolBuilder.inlineLogic.ifNotCase": {
+    "defaultMessage": "If not",
+    "description": "Heading of the first version of inline logic with “If not” logic: the wording shown when its rules are NOT met."
+  },
+  "protocolBuilder.inlineLogic.languages": {
+    "defaultMessage": "The rules are the same in every language. Each language has its own cases and wording: a translation can add or remove cases where its grammar needs them.",
+    "description": "Note in the settings of logic inside a sentence. The rules decide which wording is shown; the cases are the alternatives, each with its wording."
+  },
+  "protocolBuilder.inlineLogic.nothingShown": {
+    "defaultMessage": "Nothing is shown",
+    "description": "Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place."
+  },
+  "protocolBuilder.inlineLogic.remove": {
+    "defaultMessage": "Delete logic",
+    "description": "Button that deletes logic inside a sentence from the text, with the wording of all of its cases."
+  },
+  "protocolBuilder.inlineLogic.removeDescription": {
+    "defaultMessage": "This logic contains wording, which is deleted with it.",
+    "description": "Explanation in the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording."
+  },
+  "protocolBuilder.inlineLogic.removeTitle": {
+    "defaultMessage": "Delete logic?",
+    "description": "Title of the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording."
+  },
+  "protocolBuilder.inlineLogic.show": {
+    "defaultMessage": "Show",
+    "description": "Label of the field in the settings of logic inside a sentence where the researcher writes the wording that is shown in one case."
+  },
+  "protocolBuilder.inlineLogic.title": {
+    "defaultMessage": "Logic",
+    "description": "Heading of the popover where the settings of logic inside a sentence are edited: wording that changes with the case, such as “Are you” for the participant and “Is this person” for anyone else. Also the toolbar button that puts such logic into text."
+  },
   "protocolBuilder.integerField.notAWholeNumber": {
     "defaultMessage": "This has to be a whole number of people.",
     "description": "Refusal shown against a box that counts people when the researcher has typed something that is not a whole number — a decimal on its way to being one, or a stray character. Every control this rule guards counts people, which is why the sentence names them rather than saying \"a whole number\"."
@@ -2763,6 +3147,22 @@
     "defaultMessage": "When the parent is the egg parent",
     "description": "Heading over the version of a message used when it is about the parent who gave the egg."
   },
+  "protocolBuilder.localizedMessage.caseFindLabelHasAnswer": {
+    "defaultMessage": "If Find attribute (label) has an answer",
+    "description": "Heading over the version of the default label of a node that is used when the node has an answer to a text attribute whose name contains “label”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names."
+  },
+  "protocolBuilder.localizedMessage.caseFindLabelHasNoAnswer": {
+    "defaultMessage": "If Find attribute (label) has no answer",
+    "description": "Heading over the version of the default label of a node that is used when the node has no answer to a text attribute whose name contains “label”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names."
+  },
+  "protocolBuilder.localizedMessage.caseFindNameHasAnswer": {
+    "defaultMessage": "If Find attribute (name) has an answer",
+    "description": "Heading over the version of the default label of a node that is used when the node has an answer to a text attribute whose name contains “name”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names."
+  },
+  "protocolBuilder.localizedMessage.caseFindNameHasNoAnswer": {
+    "defaultMessage": "If Find attribute (name) has no answer",
+    "description": "Heading over the version of the default label of a node that is used when the node has no answer to a text attribute whose name contains “name”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names."
+  },
   "protocolBuilder.localizedMessage.caseFirstIsParticipant": {
     "defaultMessage": "When the first person is the participant",
     "description": "Heading over the version of a message used when the first of the two people it is about is the participant themself."
@@ -2774,14 +3174,6 @@
   "protocolBuilder.localizedMessage.caseGameteWording": {
     "defaultMessage": "When using egg and sperm parent wording",
     "description": "Heading over the version of a message used when the family tree names parents by the egg or sperm they gave."
-  },
-  "protocolBuilder.localizedMessage.caseHasAnswer": {
-    "defaultMessage": "When it has an answer",
-    "description": "Heading over the version of the default label of a node that is used when the attribute found by the function “Find attribute” has an answer."
-  },
-  "protocolBuilder.localizedMessage.caseHasNoAnswer": {
-    "defaultMessage": "When it has no answer",
-    "description": "Heading over the version of the default label of a node that is used when no attribute found by the function “Find attribute” has an answer."
   },
   "protocolBuilder.localizedMessage.caseMotherFatherWording": {
     "defaultMessage": "When using mother and father wording",
@@ -3076,12 +3468,12 @@
     "description": "Read by a screen reader as the description of the Attribute button of the toolbar, above wording that Network Canvas supplies, while the version of the wording being written lacks something it must include, such as the name of the person. The button shows a dot for sighted users."
   },
   "protocolBuilder.localizedMessage.switchAnchorIsYou": {
-    "defaultMessage": "Person they are added to: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person a new family member is being added to is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the person they are added to is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person a new family member is being added to is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchChildIsYou": {
-    "defaultMessage": "Child: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child the text is about is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the child is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchCurrent": {
     "defaultMessage": "Current or ended partnership",
@@ -3096,8 +3488,8 @@
     "description": "Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “name”. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchFirstIsYou": {
-    "defaultMessage": "First of the two people: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the first of the two people the text is about is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the first of the two people is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the first of the two people the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchFraming": {
     "defaultMessage": "Words used for parents",
@@ -3116,32 +3508,32 @@
     "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether a surrogate is recorded as having carried the people the text is about. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchIsYou": {
-    "defaultMessage": "Participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the family member the text is about is the participant themself or someone else in their family. The participant never sees this name."
+    "defaultMessage": "Whether it is about the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the family member the text is about is the participant themself or someone else in their family. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchNamed": {
     "defaultMessage": "Named or unnamed",
     "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person the text is about has a name or not. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchOtherIsYou": {
-    "defaultMessage": "Other parent: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child’s other parent is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the other parent is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child’s other parent is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchParent": {
     "defaultMessage": "Egg or sperm parent",
     "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the parent the text is about is the egg parent or the sperm parent. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchParentIsYou": {
-    "defaultMessage": "Parent: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the parent the text is about is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the parent is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the parent the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchPartnerIsYou": {
-    "defaultMessage": "Partner: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the partner the text is about is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the partner is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the partner the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchPersonIsYou": {
-    "defaultMessage": "Person: participant or someone else",
-    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person the text is about is the participant themself or someone else. The participant never sees this name."
+    "defaultMessage": "Whether the person is the participant",
+    "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.switchRelation": {
     "defaultMessage": "Relation of the person being added or edited",
@@ -3445,7 +3837,7 @@
   },
   "protocolBuilder.logicBlock.attribute": {
     "defaultMessage": "Attribute",
-    "description": "Label of the control where a researcher chooses the attribute whose answer (or number) decides which content of a logic block is shown."
+    "description": "Label of the control where a researcher chooses the attribute whose answer (or number) decides which version of a logic block, or of logic inside a sentence, is shown."
   },
   "protocolBuilder.logicBlock.dropConfirm": {
     "defaultMessage": "Delete content",
@@ -3453,11 +3845,11 @@
   },
   "protocolBuilder.logicBlock.dropDescription": {
     "defaultMessage": "This change removes {count, plural, one {a version that contains content} other {# versions that contain content}}. The content is deleted with {count, plural, one {it} other {them}}.",
-    "description": "Explanation in the dialog that asks a researcher to confirm a change to a logic block. count is how many versions with content the change removes. A version is one of the alternative contents of the logic block."
+    "description": "Explanation in the dialog that asks a researcher to confirm a change to a logic block. count is how many versions with content the change removes. A version is one of the alternatives, of which the participant is shown one."
   },
   "protocolBuilder.logicBlock.dropTitle": {
     "defaultMessage": "Delete content?",
-    "description": "Title of the dialog that asks a researcher to confirm a change to a logic block that removes versions that contain content. A version is one of the alternative contents of the logic block."
+    "description": "Title of the dialog that asks a researcher to confirm a change to a logic block that removes versions that contain content. A version is one of the alternatives, of which the participant is shown one."
   },
   "protocolBuilder.logicBlock.emptyBranch": {
     "defaultMessage": "Nothing is shown.",
@@ -4751,6 +5143,14 @@
     "defaultMessage": "This will delete your panel configuration",
     "description": "Title of the dialog asking a researcher to confirm switching off the section that adds panels of people beside a name generator for the participant to nominate from."
   },
+  "protocolBuilder.nodePanels.columnsGroupDescription": {
+    "defaultMessage": "Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this panel creates.",
+    "description": "Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
+  },
+  "protocolBuilder.nodePanels.columnsGroupTitle": {
+    "defaultMessage": "Data file columns",
+    "description": "Heading of the part of the side-panel dialog that maps each column of the panel’s data file to an attribute of the stage’s node type. Shown only when the panel lists the people in a data file."
+  },
   "protocolBuilder.nodePanels.configurationGroupDescription": {
     "defaultMessage": "Name this panel, and choose where the people it lists come from.",
     "description": "Description of the first half of the side-panel dialog, saying what its two controls settle: what the participant reads above the panel, and whether it lists the people named so far in the interview or the contents of an imported file."
@@ -4775,9 +5175,9 @@
     "defaultMessage": "Panels",
     "description": "Label of the list of side panels inside the section."
   },
-  "protocolBuilder.nodePanels.fileUnreadable": {
-    "defaultMessage": "The data file could not be read, so its columns could not be matched to attributes. Try saving the panel again, or choose another data file.",
-    "description": "Refusal shown above the fields of the side-panel dialog when the panel’s data file could not be read as the panel was saved. The columns of the file are matched to the attributes of the stage’s node type when a panel is saved, and that cannot be done without reading the file."
+  "protocolBuilder.nodePanels.fileUnreadableTitle": {
+    "defaultMessage": "This data file could not be read",
+    "description": "Warning heading in the side-panel dialog when the panel’s data file could not be opened, so its columns cannot be mapped. The reason underneath comes from the application hosting this editor."
   },
   "protocolBuilder.nodePanels.filterClearConfirm": {
     "defaultMessage": "Clear filter",
@@ -7179,6 +7579,18 @@
     "defaultMessage": "that has selected options not equal to",
     "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
+  "protocolBuilder.ruleDescription.functionComparison": {
+    "defaultMessage": "{function} {comparison}",
+    "description": "Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its settings, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”."
+  },
+  "protocolBuilder.ruleDescription.functionHasAnswer": {
+    "defaultMessage": "has an answer",
+    "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Node number."
+  },
+  "protocolBuilder.ruleDescription.functionHasNoAnswer": {
+    "defaultMessage": "has no answer",
+    "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives no answer, as in “Find attribute (name) has no answer”."
+  },
   "protocolBuilder.ruleDescription.participantIs": {
     "defaultMessage": "The node is the participant",
     "description": "Describes a rule that a node meets when it is the participant (the person being interviewed), such as on the person form of a Family Pedigree stage, where the participant is one of the people in the family. Also a choice in the rule editor."
@@ -7202,6 +7614,10 @@
   "protocolBuilder.ruleDescription.problemEncryptedAttribute": {
     "defaultMessage": "This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all."
+  },
+  "protocolBuilder.ruleDescription.problemFunctionNotOffered": {
+    "defaultMessage": "This rule compares the result of a function, which these rules cannot do. Delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter."
   },
   "protocolBuilder.ruleDescription.problemIncomplete": {
     "defaultMessage": "This rule is not complete. Edit it to fill in every part, or delete it.",
@@ -7234,6 +7650,10 @@
   "protocolBuilder.ruleDescription.problemMissingEgo": {
     "defaultMessage": "This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more."
+  },
+  "protocolBuilder.ruleDescription.problemMissingFunction": {
+    "defaultMessage": "This rule compares the result of a function whose settings are no longer in the protocol. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose settings have been deleted."
   },
   "protocolBuilder.ruleDescription.problemMissingId": {
     "defaultMessage": "This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.",
@@ -7311,6 +7731,10 @@
     "defaultMessage": "This rule is about a node, which these rules cannot ask about. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to."
   },
+  "protocolBuilder.ruleDescription.unnamedFunction": {
+    "defaultMessage": "a function",
+    "description": "Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the text or when its settings were deleted, as in “a function is greater than 3”."
+  },
   "protocolBuilder.ruleDescription.unreadableOperand": {
     "defaultMessage": "(a value this editor cannot read)",
     "description": "Stands in for the value a rule compares against when the protocol holds something there that cannot be written out at all. Shown in place of the value inside the rule sentence, so the researcher can see which rule to repair."
@@ -7326,6 +7750,14 @@
   "protocolBuilder.ruleEditor.attributeRegExpHint": {
     "defaultMessage": "Enter a regular expression to compare against.",
     "description": "Guidance under the value control, for a rule about a node or edge attribute whose comparison matches text against a regular expression."
+  },
+  "protocolBuilder.ruleEditor.backToFunctions": {
+    "defaultMessage": "Back",
+    "description": "Button under the settings of a function chosen in the rule editor, which goes back to the list of functions without choosing it."
+  },
+  "protocolBuilder.ruleEditor.changeFunction": {
+    "defaultMessage": "Change function",
+    "description": "Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number."
   },
   "protocolBuilder.ruleEditor.description": {
     "defaultMessage": "Rules are used to filter the data in your study. You can use them to show or hide nodes and edges based on their attributes. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic> and <networkFiltering>network filtering</networkFiltering>.",
@@ -7399,6 +7831,26 @@
     "defaultMessage": "Select the operator that will be used to compare the entity type to the value.",
     "description": "Guidance under the comparison control, for a rule about whether anything of a node or edge type is in the interview network at all."
   },
+  "protocolBuilder.ruleEditor.functionLabel": {
+    "defaultMessage": "Function",
+    "description": "Label of the control in the rule editor where a researcher chooses the function whose result the rule compares."
+  },
+  "protocolBuilder.ruleEditor.functionOperatorHint": {
+    "defaultMessage": "Choose how the result of the function is compared. A function has no answer when it finds nothing, such as Find attribute when no attribute’s name contains the text that it looks for.",
+    "description": "Guidance under the comparison control, for a rule that compares the result of a function, such as Node number or Find attribute."
+  },
+  "protocolBuilder.ruleEditor.functionSection": {
+    "defaultMessage": "Function",
+    "description": "Heading of the part of the rule editor where a researcher chooses the function whose result the rule compares, and how it is compared."
+  },
+  "protocolBuilder.ruleEditor.functionSectionHint": {
+    "defaultMessage": "Choose a function and its settings, then how its result is compared.",
+    "description": "Guidance under the heading of the part of the rule editor where a researcher chooses the function whose result the rule compares."
+  },
+  "protocolBuilder.ruleEditor.noFunctions": {
+    "defaultMessage": "There is no function whose result a rule can compare here.",
+    "description": "Shown in place of the list of functions in the rule editor when none can be compared where the rule is."
+  },
   "protocolBuilder.ruleEditor.nodeAttributeEmpty": {
     "defaultMessage": "This node type has no attributes a rule can compare.",
     "description": "Shown in place of the attribute list when the chosen node type records nothing a rule could compare."
@@ -7439,6 +7891,10 @@
     "defaultMessage": "A rule can only check whether an encrypted attribute is answered. Choose another operator or another attribute.",
     "description": "Refusal shown on the comparison control when the rule compares the answers to an encrypted attribute, in a rule set whose rules are checked without the participant’s passphrase and so cannot read encrypted answers. The operators still allowed are \"exists\" and \"does not exist\"."
   },
+  "protocolBuilder.ruleEditor.refuseFunctionNotOffered": {
+    "defaultMessage": "These rules cannot compare the result of a function. Choose what else the rule is about, or delete the rule.",
+    "description": "Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter."
+  },
   "protocolBuilder.ruleEditor.refuseIncomplete": {
     "defaultMessage": "This rule cannot be saved until this question is answered.",
     "description": "Refusal shown on whichever control in the rule editor is still unanswered when the researcher tries to finish the rule."
@@ -7474,6 +7930,10 @@
   "protocolBuilder.ruleEditor.refuseMissingEntityTypeUnnamed": {
     "defaultMessage": "This rule is pointed at a type that is no longer in the codebook. Choose another one.",
     "description": "Refusal shown on the type control when the node or edge type the rule names has been deleted and the rule records no identifier to name."
+  },
+  "protocolBuilder.ruleEditor.refuseMissingFunction": {
+    "defaultMessage": "The settings of this function are no longer in the protocol. Choose the function again.",
+    "description": "Refusal shown on the function control of the rule editor when the settings of the function that the rule compares have been deleted."
   },
   "protocolBuilder.ruleEditor.refuseMissingId": {
     "defaultMessage": "This rule has no identifier. Answer this question again to give it one.",
@@ -7587,6 +8047,10 @@
     "defaultMessage": "Finish and Close",
     "description": "Action that commits the rule being built and closes the rule editor dialog."
   },
+  "protocolBuilder.ruleEditor.targetFunction": {
+    "defaultMessage": "Function - compare the result of a function, such as Node number.",
+    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides, such as Node number or Find attribute."
+  },
   "protocolBuilder.ruleEditor.targetNotOfferedEdgeLabel": {
     "defaultMessage": "Edge (not offered in this rule set)",
     "description": "The choice shown, and disabled, when a stored rule is about an edge — a relationship between two network members — and this rule set does not build edge rules."
@@ -7610,6 +8074,10 @@
   "protocolBuilder.ruleEditor.unreachableScale": {
     "defaultMessage": "This attribute is answered on a scale from {min} to {max}. Choose a number in that range.",
     "description": "Refusal shown on the value control when the attribute records a reading on a fixed scale and the rule names a number off it. min and max are the ends of the scale."
+  },
+  "protocolBuilder.ruleEditor.useFunction": {
+    "defaultMessage": "Use this function",
+    "description": "Button under the settings of a function chosen in the rule editor, which makes the rule compare the result of the function with these settings."
   },
   "protocolBuilder.ruleList.emptyState": {
     "defaultMessage": "No rules have been created yet.",

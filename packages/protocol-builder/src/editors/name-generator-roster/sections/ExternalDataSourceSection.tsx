@@ -9,7 +9,6 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
-import { useAutomaticColumnMapping } from '../useAutomaticColumnMapping.ts';
 import { DATA_SOURCE, useRosterColumns } from './rosterColumns.ts';
 
 /**
@@ -70,18 +69,6 @@ const messages = defineMessages({
     description:
       'Warning body shown when the chosen data file has no columns, naming the three things that the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated.',
   },
-  columnsTitle: {
-    id: 'protocolBuilder.externalDataSource.columnsTitle',
-    defaultMessage: 'What this data file contains',
-    description:
-      'Heading of the notice listing the columns of the chosen data file.',
-  },
-  columnsDescription: {
-    id: 'protocolBuilder.externalDataSource.columnsDescription',
-    defaultMessage: 'The data file has these columns: {names}.',
-    description:
-      'Body of the notice listing the columns of the chosen data file. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated.',
-  },
 });
 
 const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
@@ -93,15 +80,13 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
  * an optional capability — and it is the first thing a researcher configures,
  * because every other roster section is chosen from this file's columns.
  *
- * What the file contains is read through the resource gateway and summarised
- * here, so a researcher comparing two similarly named rosters can tell which
- * one they have chosen without opening it. The same reading keeps the stage's
- * column mapping in step with the file (`useAutomaticColumnMapping`).
+ * The file is read through the resource gateway, and this section says when
+ * it cannot be read or has no columns. Its columns are listed by the section
+ * that maps them to attributes (`ColumnMappingSection`).
  */
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
-  useAutomaticColumnMapping(columns.names);
 
   return (
     <BuilderSection
@@ -134,31 +119,16 @@ export default function ExternalDataSourceSection() {
         </Alert>
       )}
       {/*
-        Said only about a file that was actually read. `names` is `undefined`
-        until then — nothing chosen, still reading, or unreadable — and an
-        EMPTY list is the file's own answer, which is what this warns about.
+        Said only about a file that was actually read. `columns` is
+        `undefined` until then — nothing chosen, still reading, or unreadable
+        — and an EMPTY list is the file's own answer, which is what this warns
+        about.
       */}
-      {columns.names?.length === 0 && (
+      {columns.columns?.length === 0 && (
         <Alert variant="warning" className="my-7">
           <AlertTitle>{intl.formatMessage(messages.noColumnsTitle)}</AlertTitle>
           <AlertDescription>
             {intl.formatMessage(messages.noColumnsDescription)}
-          </AlertDescription>
-        </Alert>
-      )}
-      {columns.names !== undefined && columns.names.length > 0 && (
-        <Alert variant="info" className="my-7">
-          <AlertTitle>{intl.formatMessage(messages.columnsTitle)}</AlertTitle>
-          <AlertDescription>
-            {/*
-              Joined through `formatList` rather than with a comma: how a list
-              of things reads is a fact about the reader's language — English
-              puts "and" before the last one, and other languages neither use
-              that word nor put it there.
-            */}
-            {intl.formatMessage(messages.columnsDescription, {
-              names: intl.formatList([...columns.names]),
-            })}
           </AlertDescription>
         </Alert>
       )}

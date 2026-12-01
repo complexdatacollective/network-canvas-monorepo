@@ -4,6 +4,7 @@ import { collectLocalizedStrings } from '../utils/collectLocalizedStrings.ts';
 import { localesPlacingFieldText } from './formFieldLocales.ts';
 import type { LocaleTag } from './localeTag.ts';
 import {
+  emptiedSelectVersions,
   type MissingSelectVersion,
   missingSelectVersions,
 } from './messageStructure.ts';
@@ -16,7 +17,12 @@ import { resolveLocalizedString } from './resolveLocalizedString.ts';
  * - `missing-version`: versions of logic that the default language's text
  *   gives and this language's text, which chooses by the same value, does
  *   not (`missingSelectVersions`). Its text is shown, without them, and
- *   needs translating again.
+ *   needs translating again;
+ * - `untranslated-version`: versions of this language's logic that it
+ *   leaves empty while the default language's matching version has words
+ *   (`emptiedSelectVersions`): a translation that started from the default
+ *   language's logic and is not finished. Reported only where no version is
+ *   missing, so a text is counted once.
  */
 export type ProtocolLocalizationWarning =
   | Readonly<{
@@ -28,6 +34,15 @@ export type ProtocolLocalizationWarning =
     }>
   | Readonly<{
       code: 'missing-version';
+      path: readonly (string | number)[];
+      locale: LocaleTag;
+      isDefaultLocale: false;
+      /** The language whose text is shown: this one. */
+      fallbackLocale: LocaleTag;
+      versions: readonly MissingSelectVersion[];
+    }>
+  | Readonly<{
+      code: 'untranslated-version';
       path: readonly (string | number)[];
       locale: LocaleTag;
       isDefaultLocale: false;
@@ -67,7 +82,8 @@ export const expectedLocalesOf = (
  * language a participant who selected it sees instead when their browser lists
  * no other language that has the string; and every language whose logic
  * lacks versions that the default language's logic gives
- * (`missing-version`). Missing translations never make a
+ * (`missing-version`) or leaves empty versions that it has words in
+ * (`untranslated-version`). Missing translations never make a
  * protocol invalid, so this is separate from `validateProtocol`. A string is
  * expected only in the languages that `expectedLocalesOf` gives: a form field
  * that a language's form does not place lacks nothing in that language.
@@ -128,16 +144,29 @@ export function analyzeProtocolLocalization(
               return [];
             }
             const versions = missingSelectVersions(source, translation);
-            return versions.length === 0
+            if (versions.length > 0) {
+              return [
+                {
+                  code: 'missing-version',
+                  path: hit.path,
+                  locale,
+                  isDefaultLocale: false,
+                  fallbackLocale: locale,
+                  versions,
+                },
+              ];
+            }
+            const emptied = emptiedSelectVersions(source, translation);
+            return emptied.length === 0
               ? []
               : [
                   {
-                    code: 'missing-version',
+                    code: 'untranslated-version',
                     path: hit.path,
                     locale,
                     isDefaultLocale: false,
                     fallbackLocale: locale,
-                    versions,
+                    versions: emptied,
                   },
                 ];
           });

@@ -70,6 +70,7 @@ import { getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
 import { pathKey, readTranslationFieldName } from './cellNames';
+import { getMissingVersions, needsTranslation } from './rowText';
 import { saveTranslations, settleSavedCells } from './saveTranslations';
 import { describePlace, type PlaceDetails, textSteps } from './textPlaces';
 import TranslationCell, { fallbackFor } from './TranslationCell';
@@ -137,13 +138,19 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.missingAny',
     defaultMessage: 'Missing in any shown language',
     description:
-      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown.',
+      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has versions of its logic (wording that changes with the case) still to translate.',
   },
   missingLanguage: {
     id: 'architect.localization.translationTable.missingLanguage',
     defaultMessage: 'Missing {language}',
     description:
-      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language. language is the language’s name, such as “French”.',
+      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has versions of its logic (wording that changes with the case) still to translate. language is the language’s name, such as “French”.',
+  },
+  needsTranslation: {
+    id: 'architect.localization.translationTable.needsTranslation',
+    defaultMessage: 'Needs translation',
+    description:
+      'Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has versions of its logic (wording that changes with the case) that are empty or missing.',
   },
   languages: {
     id: 'architect.localization.translationTable.languages',
@@ -248,11 +255,6 @@ type ShownGroup = {
 type NumberedGroup = ShownGroup & { firstRow: number };
 
 const NAME_SEPARATOR = ' › ';
-
-// A string that is not used in a language lacks nothing there.
-const isMissingIn = (row: ShownRow, locale: LocaleTag) =>
-  row.row.expectedLocales.includes(locale) &&
-  !Object.hasOwn(row.row.value, locale);
 
 const renderMuted = (chunks: ReactNode[]) => (
   <span className="text-current/70">{chunks}</span>
@@ -429,7 +431,13 @@ const TranslationTableRow = memo(function TranslationTableRow({
   onMove,
   measure,
 }: TranslationTableRowProps) {
+  const intl = useAppIntl();
+  const missing = useAppSelector(getMissingVersions);
   const rowId = `${groupId}-row-${currentRow}`;
+  // The cells say so to a screen reader themselves.
+  const untranslated = locales.some((locale) =>
+    needsTranslation(row.row, locale, localization.defaultLocale, missing),
+  );
   return (
     <tr
       ref={measure}
@@ -450,6 +458,19 @@ const TranslationTableRow = memo(function TranslationTableRow({
           </span>
         ) : (
           <span className="break-words">{row.name}</span>
+        )}
+        {untranslated && (
+          <Badge
+            render={<span />}
+            aria-hidden
+            data-needs-translation=""
+            size="sm"
+            tone="neutral"
+            appearance="outline"
+            className="mt-1 flex w-fit"
+          >
+            {intl.formatMessage(messages.needsTranslation)}
+          </Badge>
         )}
       </th>
       {locales.map((locale, colIndex) => (
@@ -527,6 +548,7 @@ const TranslationTableContent = ({
   const store = useAppStore();
   const groups = useAppSelector(getTranslationGroups);
   const coverage = useAppSelector(getLocalizationCoverage);
+  const missingVersions = useAppSelector(getMissingVersions);
   const baseId = useId();
   const searchId = useId();
   const filterId = useId();
@@ -642,6 +664,13 @@ const TranslationTableContent = ({
   const needle = deferredQuery.trim().toLocaleLowerCase(intl.locale);
 
   const shownGroups = useMemo(() => {
+    const needsTranslationIn = (row: ShownRow, locale: LocaleTag) =>
+      needsTranslation(
+        row.row,
+        locale,
+        localization.defaultLocale,
+        missingVersions,
+      );
     const matches = (group: ShownGroup, row: ShownRow) =>
       needle === '' ||
       [
@@ -655,9 +684,9 @@ const TranslationTableContent = ({
         case 'all':
           return true;
         case 'any':
-          return visible.some((locale) => isMissingIn(row, locale));
+          return visible.some((locale) => needsTranslationIn(row, locale));
         case 'language':
-          return isMissingIn(row, filter.locale);
+          return needsTranslationIn(row, filter.locale);
         default: {
           const unhandled: never = filter;
           throw new Error('Unhandled missing filter', { cause: unhandled });
@@ -671,7 +700,16 @@ const TranslationTableContent = ({
       );
       return rows.length > 0 ? [{ ...group, rows }] : [];
     });
-  }, [described, visible, filter, needle, kept, intl.locale]);
+  }, [
+    described,
+    visible,
+    filter,
+    needle,
+    kept,
+    intl.locale,
+    localization.defaultLocale,
+    missingVersions,
+  ]);
   const shown = shownGroups.reduce((sum, group) => sum + group.rows.length, 0);
   const filtering = filter.kind !== 'all' || needle !== '';
 

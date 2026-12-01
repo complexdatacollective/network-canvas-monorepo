@@ -4,7 +4,7 @@ import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
-import { describeRule } from '../ruleDescription.ts';
+import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
 
 const PERSON = testTypeId('person');
@@ -1182,5 +1182,93 @@ describe('a rule that asks whether the node is the participant', () => {
     expect(description.problems.map(({ code }) => code)).toEqual([
       'incomplete',
     ]);
+  });
+});
+
+describe('a rule that compares the result of a function', () => {
+  const NUMBER = testId('function/number');
+  const functions: FunctionRuleReading = {
+    label: (id) => (id === NUMBER ? 'Node number' : undefined),
+    resultType: (id) => (id === NUMBER ? 'number' : undefined),
+  };
+  const rule = (options: Record<string, unknown>) => ({
+    id: testId('rule/function'),
+    type: 'function',
+    options,
+  });
+
+  it('reads as the function, the comparison and the value', () => {
+    const description = describeRule({
+      rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 2 }),
+      codebook,
+      functions,
+    });
+    expect(description.text).toBe('Node number is greater than 2');
+    expect(description.problems).toEqual([]);
+  });
+
+  it('says that a function has an answer, or has none', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has an answer');
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'NOT_EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has no answer');
+  });
+
+  it('refuses a comparison that the type of the result does not allow', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'CONTAINS', value: 'a' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['invalidOperator']);
+  });
+
+  it('reports a function whose settings were deleted', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['missingFunction']);
+  });
+
+  it('still says that it compares a function where the function cannot be named', () => {
+    // Read without the owner's functions, as a summary of the text may be.
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 3 }),
+        codebook,
+      }).text,
+    ).toBe('a function is greater than 3');
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('a function has an answer');
+  });
+
+  it('is refused where the rules cannot compare a function', () => {
+    const [problem] = describeRule({
+      rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+      codebook,
+    }).problems;
+    expect(problem).toMatchObject({
+      code: 'targetNotOffered',
+      message: expect.stringContaining('which these rules cannot do'),
+    });
   });
 });

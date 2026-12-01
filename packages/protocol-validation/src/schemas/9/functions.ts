@@ -6,6 +6,7 @@ import {
   createProtocolObjectId,
   type ProtocolObjectId,
 } from './protocol-object-id.ts';
+import type { Variable } from './variables/variable.ts';
 
 /**
  * Functions: calculations that Network Canvas provides, which text shows,
@@ -161,3 +162,29 @@ export const functionInputName = (use: FunctionUse): string | undefined =>
   use.function === 'firstLetters' || use.function === 'initials'
     ? use.value
     : undefined;
+
+/** A name as Find attribute compares it: composed, and ignoring case. */
+const folded = (text: string): string => text.normalize('NFC').toLowerCase();
+
+/**
+ * The attributes that Find attribute (`search`) looks at among `variables`,
+ * in the order in which it looks at them: the text attributes whose name
+ * contains `search`, ignoring case; one whose name is exactly `search`
+ * first, then the others in codebook order. The interview reads the first
+ * of them that has an answer; the editor lists them.
+ */
+export const findAttributeCandidates = (
+  search: string,
+  variables: Readonly<Record<string, Variable>>,
+): readonly string[] => {
+  const wanted = folded(search);
+  const exact: string[] = [];
+  const others: string[] = [];
+  for (const [variableId, variable] of Object.entries(variables)) {
+    if (variable.type !== 'text') continue;
+    const name = folded(variable.name);
+    if (name === wanted) exact.push(variableId);
+    else if (name.includes(wanted)) others.push(variableId);
+  }
+  return [...exact, ...others];
+};

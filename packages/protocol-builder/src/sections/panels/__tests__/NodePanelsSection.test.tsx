@@ -418,10 +418,10 @@ describe('the side panels a name generator shows', () => {
       title: en('People you named earlier'),
       dataSource: 'roster_data',
       // The file's columns, each stored in the attribute of the same name,
-      // in the order in which the file's columns are read.
+      // in the order of the file.
       columnMapping: [
-        { column: 'age', variable: AGE },
         { column: 'name', variable: NAME },
+        { column: 'age', variable: AGE },
       ],
     });
   });
@@ -496,14 +496,123 @@ describe('the side panels a name generator shows', () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Broken Roster' }),
     );
-    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    // Said as soon as the file is chosen, where its columns would be listed.
+    expect(
+      await dialog.findByText('This data file could not be read'),
+    ).toBeInTheDocument();
 
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     expect(
       await dialog.findByText(
-        'The data file could not be read, so its columns could not be matched to attributes. Try saving the panel again, or choose another data file.',
+        'The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  /**
+   * A panel's mapping was made for the file it lists. Saved with another file
+   * that cannot be read, it would store the old file's columns for the new
+   * one, so the save is refused.
+   */
+  it('refuses to save a panel switched to a data file that cannot be read', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: NAME }],
+        },
+      ]),
+      assets: {
+        broken_roster: {
+          name: 'Broken Roster',
+          type: 'network',
+          source: 'broken.json',
+        },
+      },
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      await dialog.findByRole('button', { name: 'Change the data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Broken Roster' }),
+    );
+    expect(
+      await dialog.findByText('This data file could not be read'),
+    ).toBeInTheDocument();
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText(
+        'The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  /**
+   * The dialog of a panel that lists a data file has the same table as a
+   * roster stage: each column whose heading is the name of an attribute is
+   * mapped to it, and the researcher can leave a column out.
+   */
+  it('maps the columns of a panel’s data file in the panel’s dialog', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'existing',
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    // Nothing to map while the panel lists the interview's own network.
+    expect(dialog.queryByRole('table')).toBeNull();
+    await chooseImportedNetwork(harness, dialog);
+
+    const rowFor = async (heading: string) => {
+      let found: HTMLElement | undefined;
+      await waitFor(() => {
+        found = dialog
+          .getAllByRole('row')
+          .find(
+            (row) =>
+              within(row).queryAllByRole('cell')[0]?.textContent === heading,
+          );
+        expect(found).toBeDefined();
+      });
+      if (found === undefined) throw new Error(`no row for ${heading}`);
+      return found;
+    };
+    const statusOf = (row: HTMLElement) =>
+      within(row).getAllByRole('cell').at(-1)?.textContent;
+
+    expect(statusOf(await rowFor('name'))).toBe('Matched by name');
+    await harness.user.click(within(await rowFor('age')).getByRole('combobox'));
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    await waitFor(async () =>
+      expect(statusOf(await rowFor('age'))).toBe('Not included'),
+    );
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      id: testId('panel-1'),
+      title: en('People on the roster'),
+      dataSource: 'roster_data',
+      columnMapping: [{ column: 'name', variable: NAME }],
+    });
   });
 
   /**

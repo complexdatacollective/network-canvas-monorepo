@@ -18,6 +18,10 @@ import { rowTemplate } from '../form/rowDialog.tsx';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
+import {
+  functionRuleReadingOf,
+  useFunctionRules,
+} from './ruleCodebookSource.ts';
 import { describeRule, duplicateRuleIds } from './ruleDescription.ts';
 import RuleEditorDialog, { type RuleTypeOption } from './RuleEditorDialog.tsx';
 import RulePreview from './RulePreview.tsx';
@@ -98,6 +102,14 @@ function RuleListItem({
   const rule = asRule(item);
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
+  const functionRules = useFunctionRules();
+  const functions = useMemo(
+    () =>
+      functionRules === undefined
+        ? undefined
+        : functionRuleReadingOf(functionRules),
+    [functionRules],
+  );
   const textId = useId();
   const editActionId = useId();
   const deleteActionId = useId();
@@ -114,12 +126,14 @@ function RuleListItem({
         intl,
         localization,
         locale,
+        ...(functions !== undefined && { functions }),
       }),
     [
       allowEncryptedAttributes,
       allowedTargets,
       codebook,
       duplicateIds,
+      functions,
       intl,
       locale,
       localization,

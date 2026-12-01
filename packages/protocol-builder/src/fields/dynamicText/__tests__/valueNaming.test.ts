@@ -50,7 +50,11 @@ describe('the names of a node’s Label and dynamic attributes', () => {
   ])('names the Label of %s as “%s”', (role, shown) => {
     const name = dynamicValueNameFor({ kind: 'label', role });
     expect(read(name)).toBe(shown);
-    expect(naming.pillFor(name)).toMatchObject({ name: shown, kind: 'text' });
+    // Drawn as the dynamic attribute that it is.
+    expect(naming.pillFor(name)).toMatchObject({
+      name: shown,
+      kind: 'dynamic',
+    });
   });
 
   it.each<readonly [AttributeDynamicValueRole, string]>([
@@ -82,6 +86,62 @@ describe('the names of a node’s Label and dynamic attributes', () => {
     expect(naming.pillFor(name)).toMatchObject({
       kind: 'dynamic',
       missing: true,
+    });
+  });
+});
+
+describe('the names of the uses of functions', () => {
+  const NUMBER = testId('function/number');
+  const LETTERS = testId('function/letters');
+  const FIND = testId('function/find');
+  const functions = {
+    [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+    [LETTERS]: {
+      function: 'firstLetters',
+      value: dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'dyadTarget',
+        id: NICKNAME,
+      }),
+      count: 2,
+    },
+    [FIND]: { function: 'findAttribute', about: 'node', search: 'name' },
+  } as const;
+  const withFunctions = namingFor(enIntl, {
+    context: { ...context, functions },
+  });
+  const name = (id: string) => dynamicValueNameFor({ kind: 'function', id });
+
+  it.each([
+    [NUMBER, 'First node: Node number'],
+    [LETTERS, 'First letters (Second node: Nickname, 2)'],
+    [FIND, 'Find attribute (name)'],
+  ])('names %s with its settings, as “%s”', (id, shown) => {
+    expect(presentationalTextValue(withFunctions.recordedLabel(name(id)))).toBe(
+      shown,
+    );
+    expect(withFunctions.pillFor(name(id))).toMatchObject({
+      name: shown,
+      kind: 'function',
+    });
+  });
+
+  it('names a use that the owner no longer declares as deleted', () => {
+    expect(read(name(NUMBER))).toBe('Deleted function');
+    expect(naming.pillFor(name(NUMBER))).toMatchObject({
+      kind: 'function',
+      missing: true,
+    });
+  });
+
+  it('draws Today’s date as a function, and the interview’s other values as text', () => {
+    expect(naming.pillFor('now')).toMatchObject({
+      name: 'Today’s date',
+      kind: 'function',
+    });
+    expect(naming.pillFor('protocolName')).toMatchObject({
+      name: 'Protocol name',
+      kind: 'text',
     });
   });
 });

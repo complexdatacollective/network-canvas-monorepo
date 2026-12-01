@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
@@ -114,5 +115,40 @@ describe('a text Network Canvas words, in the translation table', () => {
 
     expect(title).toHaveValue('');
     await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
+  });
+
+  it('starts the default node label in a language that Network Canvas does not word from the logic of its English wording', () => {
+    renderTranslationTable({
+      ...study(),
+      localization: { defaultLocale: 'en', locales: ['en', 'ja'] },
+      codebook: { node: { person: nodeTypeFixture() }, edge: {}, ego: {} },
+    });
+
+    const header = screen
+      .getAllByRole('rowheader')
+      .find(
+        (each) =>
+          each.firstElementChild?.textContent ===
+          'Messages › Default node label',
+      );
+    const row = header?.closest('tr');
+    if (!row) throw new Error('expected the default node label row');
+    const japanese = within(row).getAllByRole('cell')[1];
+    const starting = japanese?.querySelector('[data-starting-translation]');
+    if (!starting) throw new Error('expected the English wording’s logic');
+    // The rule of each version, with none of the English wording.
+    expect(
+      Array.from(
+        starting.querySelectorAll('[data-version-summary]'),
+        (version) => version.firstElementChild?.textContent,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'If Find attribute (name) has an answer',
+        'If Find attribute (label) has an answer',
+      ]),
+    );
+    expect(starting).not.toHaveTextContent(/Node\b/);
+    expect(within(row).getByText('Needs translation')).toBeInTheDocument();
   });
 });

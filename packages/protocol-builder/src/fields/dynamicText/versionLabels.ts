@@ -6,11 +6,15 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  type LogicBlockMeta,
   type ConditionVersionMeta,
+  conditionVersionKey,
+  type InlineLogicLabels,
+  type InlineLogicMeta,
+  type LogicBlockMeta,
   MISSING_VERSION,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
+import { logicOptionLabel } from './logicOptions.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
 
 const versionLabelMessages = defineMessages({
@@ -61,6 +65,30 @@ const versionLabelMessages = defineMessages({
     defaultMessage: 'Any other answer',
     description:
       'Label of the version of a dynamic attribute or a logic block that is shown for an answer that has no version of its own.',
+  },
+  ifCase: {
+    id: 'protocolBuilder.inlineLogic.ifCase',
+    defaultMessage: 'If',
+    description:
+      'Heading of the first version of inline logic with “If” logic: the wording shown when its rules are met. Inline logic is wording inside a sentence that changes with the case.',
+  },
+  ifNotCase: {
+    id: 'protocolBuilder.inlineLogic.ifNotCase',
+    defaultMessage: 'If not',
+    description:
+      'Heading of the first version of inline logic with “If not” logic: the wording shown when its rules are NOT met.',
+  },
+  elseIfCase: {
+    id: 'protocolBuilder.inlineLogic.elseIfCase',
+    defaultMessage: 'Else if',
+    description:
+      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are met.',
+  },
+  elseIfNotCase: {
+    id: 'protocolBuilder.inlineLogic.elseIfNotCase',
+    defaultMessage: 'Else if not',
+    description:
+      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are NOT met.',
   },
   numbers: {
     id: 'protocolBuilder.dynamicText.versionNumbers',
@@ -159,6 +187,76 @@ export const logicVersionLabel = (
         : key;
   }
 };
+
+/**
+ * What a version of inline logic is called, as its heading in the logic's
+ * settings: “If”, “Else if”, “Otherwise”, an answer, “If not known”, “Any
+ * other answer”, or the numbers it is for. The rules themselves are shown
+ * beside the heading, so it does not repeat them.
+ */
+const inlineLogicVersionLabel = (
+  {
+    intl,
+    naming,
+    locale,
+  }: Pick<VersionLabelSources, 'intl' | 'naming' | 'locale'>,
+  meta: InlineLogicMeta,
+  key: string,
+): string => {
+  if (key === MISSING_VERSION) {
+    return intl.formatMessage(versionLabelMessages.missing);
+  }
+  switch (meta.kind) {
+    case 'conditions': {
+      const index = meta.conditionVersions.findIndex(
+        ({ conditionId }) => conditionVersionKey(conditionId) === key,
+      );
+      const conditionVersion = meta.conditionVersions[index];
+      if (conditionVersion === undefined) {
+        return intl.formatMessage(versionLabelMessages.otherwise);
+      }
+      const notMet = conditionVersion.when === 'notMet';
+      return intl.formatMessage(
+        index === 0
+          ? notMet
+            ? versionLabelMessages.ifNotCase
+            : versionLabelMessages.ifCase
+          : notMet
+            ? versionLabelMessages.elseIfNotCase
+            : versionLabelMessages.elseIfCase,
+      );
+    }
+    case 'answers':
+      return key === OTHERWISE_VERSION
+        ? intl.formatMessage(versionLabelMessages.otherAnswer)
+        : (naming.answerLabel(meta.value, key) ?? key);
+    case 'number':
+    default:
+      return isPluralCategory(key)
+        ? numberVersionLabel(intl, locale, key)
+        : key;
+  }
+};
+
+/**
+ * What researcher text calls its inline logic (`InlineLogicLabels`): the
+ * logic's name in the Logic control, and each version's heading.
+ */
+export const inlineLogicLabels = (
+  sources: Pick<VersionLabelSources, 'intl' | 'naming' | 'locale'>,
+): InlineLogicLabels => ({
+  logicLabel: (meta) =>
+    logicOptionLabel(
+      sources.intl,
+      meta.kind === 'conditions'
+        ? meta.conditionVersions[0]?.when === 'notMet'
+          ? 'ifNot'
+          : 'if'
+        : meta.kind,
+      'wording',
+    ),
+  versionLabel: (meta, key) => inlineLogicVersionLabel(sources, meta, key),
+});
 
 /**
  * How many examples a plural version's label gives of the numbers it is for.

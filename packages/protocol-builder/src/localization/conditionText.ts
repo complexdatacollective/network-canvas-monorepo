@@ -9,7 +9,10 @@ import {
 
 import { isRuleDraft, type RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
-import { describeRule } from '../rules/ruleDescription.ts';
+import {
+  describeRule,
+  type FunctionRuleReading,
+} from '../rules/ruleDescription.ts';
 import type { ProtocolLocalization } from './localizedText.ts';
 
 /**
@@ -61,7 +64,11 @@ export const conditionAboutChoices = (
           (role === 'edge') === (subject.entity === 'edge'),
       );
 
-/** What a condition's rules may be about, given what it is asked of. */
+/**
+ * What a condition's rules may be about, given what it is asked of. A
+ * function rule is about whatever its function is read on, and is offered
+ * apart from these (`FunctionRulesProvider`).
+ */
 export const conditionTargets = (
   about: ConditionRole | undefined,
   allowEgoRules: boolean,
@@ -115,11 +122,14 @@ export const conditionSentence = (
     intl,
     localization,
     locale,
+    functions,
   }: Readonly<{
     codebook: Readonly<Codebook>;
     intl: IntlShape;
     localization?: ProtocolLocalization | undefined;
     locale?: LocaleTag | undefined;
+    /** How the condition's function rules name the functions that they compare. */
+    functions?: FunctionRuleReading | undefined;
   }>,
 ): string => {
   const rules = condition.rules
@@ -131,6 +141,7 @@ export const conditionSentence = (
           intl,
           ...(localization !== undefined && { localization }),
           ...(locale !== undefined && { locale }),
+          ...(functions !== undefined && { functions }),
         }).text,
     )
     .filter((text) => text !== '');

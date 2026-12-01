@@ -27,7 +27,11 @@ import { isVariableType } from '../rules/operators.ts';
  * said in words by whoever renders the pill (the picker describes each row
  * with it), or, where nothing else says it, by `describeKind`.
  */
-export type VariablePillKind = VariableType | 'dynamic' | 'placeholder';
+export type VariablePillKind =
+  | VariableType
+  | 'dynamic'
+  | 'function'
+  | 'placeholder';
 
 /**
  * `inline` sits in a line of text and keeps its baseline; `sm` is for a field
@@ -40,7 +44,8 @@ export type VariablePillProps = Readonly<{
   /**
    * What the pill shows: the attribute's name (never translated), a dynamic
    * attribute's values ("their / her / his", see `dynamicAttributePillName`),
-   * or the name of an interview value such as "Today’s date".
+   * a function with its settings ("First letters (nickname, 1)"), or the name
+   * of an interview value such as "Interview ID".
    */
   name: string;
   /**
@@ -85,6 +90,15 @@ export type VariablePillProps = Readonly<{
 }>;
 
 /**
+ * The mark of a function: Lucide's "square-function" (ISC licence), drawn in
+ * white, as the other marks are. Written here as a data URL, so that the pill
+ * needs no file of its own for it.
+ */
+const FUNCTION_ICON_URL = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3"/><path d="M9 11.2h5.7"/></svg>',
+)}`;
+
+/**
  * Where each mark is served from.
  *
  * `new URL(specifier, import.meta.url)` rather than an `import` of the file,
@@ -105,6 +119,7 @@ const ICON_URLS = {
   scalar: new URL('./icons/scalar-variable.svg', import.meta.url).href,
   text: new URL('./icons/text-variable.svg', import.meta.url).href,
   dynamic: new URL('./icons/dynamic-variable.svg', import.meta.url).href,
+  function: FUNCTION_ICON_URL,
   placeholder: new URL('./icons/placeholder-variable.svg', import.meta.url)
     .href,
 } as const satisfies Record<VariablePillKind, string>;
@@ -130,6 +145,7 @@ const ACCENT_CLASSES = {
   scalar: '[--variable-pill-accent:oklch(var(--kiwi))]',
   text: '[--variable-pill-accent:oklch(var(--cerulean-blue))]',
   dynamic: '[--variable-pill-accent:oklch(var(--navy-taupe))]',
+  function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
   placeholder: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
 } as const satisfies Record<VariablePillKind, string>;
 
@@ -162,6 +178,7 @@ const ENGLISH_KIND_NAMES = {
   layout: 'Layout',
   location: 'Location',
   dynamic: 'Dynamic',
+  function: 'Function',
   placeholder: 'Placeholder',
 } as const satisfies Record<VariablePillKind, string>;
 
@@ -178,9 +195,13 @@ const variablePillKindDescription = ({
   kind,
   missing = false,
 }: Pick<VariablePillProps, 'kind' | 'missing'>): string | undefined => {
+  if (missing && kind === 'function') {
+    return '(function whose settings are no longer in the protocol)';
+  }
   if (missing) return '(attribute is no longer in the codebook)';
   if (kind === undefined) return undefined;
   if (kind === 'dynamic') return '(dynamic attribute)';
+  if (kind === 'function') return '(function)';
   if (kind === 'placeholder') return '(value shown during the interview)';
   return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;
 };

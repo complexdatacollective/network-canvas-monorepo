@@ -31,6 +31,11 @@ import {
   type BlockMarkdown,
   DynamicMessageSummary,
 } from '@codaco/protocol-builder/fields/dynamicText/DynamicMessageSummary';
+import {
+  type EditorOwner,
+  EditorOwnerContext,
+  type TextDefinitions,
+} from '@codaco/protocol-builder/fields/dynamicText/editorEnvironment';
 import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
 import {
   LocalizedMessageVersions,
@@ -55,6 +60,7 @@ import {
   ownerOfTextPath,
   type DynamicValueSite,
   dynamicValueContextFor,
+  LABEL_DEFINITION_KEY,
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
@@ -69,8 +75,17 @@ import { cx } from '~/utils/cva';
 
 import { useStablePath } from './cellNames';
 import { formVariables } from './formTranslations';
-import { isBlankTranslation, rowValueWithCell } from './rowText';
 import {
+  cellMessage,
+  getMissingVersions,
+  hasUntranslatedVersions,
+  isBlankTranslation,
+  missingVersionsOf,
+  rowValueWithCell,
+} from './rowText';
+import { isWholeLogic } from './sourceLogic';
+import {
+  type DefinitionsInTable,
   useDefinitionsInTable,
   useInTableAt,
   useTranslationDraft,
@@ -116,6 +131,12 @@ const messages = defineMessages({
     defaultMessage: 'Not used in {language}',
     description:
       'Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include, or the wording of a dynamic attribute that no text in that language shows. The cell cannot be edited. language is the name of the language.',
+  },
+  untranslatedVersions: {
+    id: 'architect.localization.translationTable.untranslatedVersions',
+    defaultMessage: 'Some versions are not translated yet.',
+    description:
+      'Screen-reader description of a cell of the translation table whose translation contains logic (wording that changes with the case, such as one version for the participant and one for someone else), when some of its versions are empty or missing and still need to be translated.',
   },
   noTranslation: {
     id: 'architect.localization.translationTable.noTranslation',
@@ -307,6 +328,62 @@ type FallbackProps = {
     singleLine: boolean;
     fieldSummary?: (fieldId: string) => ReactNode;
   }>;
+  /**
+   * The source's logic that a translation in `locale` starts from, each
+   * version empty (`startingTranslation`): drawn in place of the text that
+   * participants see, which the tag still names the language of.
+   */
+  starting?: string;
+};
+
+/**
+ * How text with values draws `message`: one piece of logic in a line is
+ * written out, each version under the case it is shown in, as text of
+ * several lines draws a logic block; other text of one line is drawn in a
+ * paragraph, with its logic as the pill of its versions.
+ */
+const linesOf = (message: string, markdown: boolean, singleLine: boolean) => {
+  const writtenOut = singleLine && markdown && isWholeLogic(message);
+  return {
+    multiline: !singleLine || writtenOut,
+    inParagraph: singleLine && !writtenOut,
+  };
+};
+
+/** A text with values, read-only, drawn as `linesOf` says. */
+const DynamicSummary = ({
+  message,
+  markdown,
+  singleLine,
+  locale,
+  site,
+  assetBlocks,
+  fieldSummary,
+}: Readonly<{
+  message: string;
+  markdown: boolean;
+  singleLine: boolean;
+  locale: LocaleTag;
+  site: DynamicMessageSite;
+  assetBlocks: boolean;
+  fieldSummary?: (fieldId: string) => ReactNode;
+}>) => {
+  const { multiline, inParagraph } = linesOf(message, markdown, singleLine);
+  return (
+    <LineInParagraph singleLine={inParagraph} paragraph={CellParagraph}>
+      <DynamicMessageSummary
+        message={message}
+        markdown={markdown}
+        multiline={multiline}
+        locale={locale}
+        site={site}
+        blockMarkdown={
+          assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
+        }
+        fieldSummary={fieldSummary}
+      />
+    </LineInParagraph>
+  );
 };
 
 const Fallback = ({
@@ -317,6 +394,7 @@ const Fallback = ({
   localization,
   messageArguments,
   dynamic,
+  starting,
   assetBlocks = false,
   singleLine = false,
 }: FallbackProps & { id: string }) => {
@@ -341,6 +419,7 @@ const Fallback = ({
 
   const { unlessBrowserLists } = shown;
   const language = languageName(shown.lang);
+  const drawn = starting ?? shown.text;
 
   // The tag lines up with the text it names the language of, not with the
   // column's language when the two are written in different directions.
@@ -353,29 +432,26 @@ const Fallback = ({
         'pointer-events-none col-start-1 row-start-1 flex flex-col items-start gap-1',
       )}
     >
-      <div lang={shown.lang} className="w-full text-current/60">
+      <div
+        lang={starting === undefined ? shown.lang : locale}
+        data-starting-translation={starting === undefined ? undefined : ''}
+        className="w-full text-current/60"
+      >
         {dynamic !== undefined ? (
-          <LineInParagraph
+          <DynamicSummary
+            message={drawn}
+            markdown={format === 'markdown'}
             singleLine={dynamic.singleLine}
-            paragraph={CellParagraph}
-          >
-            <DynamicMessageSummary
-              message={shown.text}
-              markdown={format === 'markdown'}
-              multiline={!dynamic.singleLine}
-              locale={shown.lang}
-              site={dynamic.site}
-              blockMarkdown={
-                assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
-              }
-              fieldSummary={dynamic.fieldSummary}
-            />
-          </LineInParagraph>
+            locale={starting === undefined ? shown.lang : locale}
+            site={dynamic.site}
+            assetBlocks={assetBlocks}
+            fieldSummary={dynamic.fieldSummary}
+          />
         ) : messageArguments !== undefined ? (
           <LocalizedMessageVersionsSummary
-            message={shown.text}
+            message={drawn}
             declaration={messageArguments}
-            locale={shown.lang}
+            locale={starting === undefined ? shown.lang : locale}
           />
         ) : format === 'markdown' ? (
           <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
@@ -788,6 +864,7 @@ const EditedCellFrame = ({
   note,
   formText = false,
   providesLocalization = false,
+  untranslated = false,
 }: TranslationCellProps & {
   draft: ReturnType<typeof useTranslationDraft>;
   /** Whether the text is one line, so that Enter always moves on. */
@@ -807,10 +884,17 @@ const EditedCellFrame = ({
    * text that shows values does.
    */
   providesLocalization?: boolean;
+  /**
+   * Whether the translation still has versions of its logic to translate
+   * (`hasUntranslatedVersions`), which the cell's description says.
+   */
+  untranslated?: boolean;
 }) => {
+  const intl = useAppIntl();
   const contentId = useId();
   const editorId = useId();
   const noteId = useId();
+  const untranslatedId = useId();
   const formScope = useFormFieldScope();
   const { text, error } = draft;
   const { editing, revision, cellProps } = useEditedCell({
@@ -821,8 +905,10 @@ const EditedCellFrame = ({
   });
   const empty = isBlankTranslation(row, text);
   const fallbackShown = empty && error === undefined;
+  const untranslatedShown = untranslated && !empty;
   const describedBy = [
     fallbackShown || !editing ? contentId : undefined,
+    untranslatedShown ? untranslatedId : undefined,
     error === undefined ? undefined : noteId,
   ]
     .filter(Boolean)
@@ -892,10 +978,49 @@ const EditedCellFrame = ({
         content
       )}
       {note}
+      {untranslatedShown && (
+        <span id={untranslatedId} lang={intl.locale} className="sr-only">
+          {intl.formatMessage(messages.untranslatedVersions)}
+        </span>
+      )}
       {error !== undefined && <ProblemNote id={noteId}>{error}</ProblemNote>}
       {draft.changed && <UnsavedMark />}
     </td>
   );
+};
+
+/**
+ * The message that a cell shows and edits for its translation as the table
+ * holds it (`cellMessage`): where it has none, the source's logic that it
+ * starts from (`starting`); where it lacks versions of the source's logic,
+ * the translation with them put in, empty. And whether it still has
+ * versions to translate (`untranslated`).
+ */
+const useCellLogic = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  localization: ProtocolLocalization,
+  text: string,
+) => {
+  const missing = useAppSelector((state) =>
+    missingVersionsOf(getMissingVersions(state), row.path, locale),
+  );
+  const { defaultLocale } = localization;
+  return useMemo(() => {
+    const starting = cellMessage(row, locale, defaultLocale, '', missing);
+    return {
+      message: cellMessage(row, locale, defaultLocale, text, missing),
+      starting:
+        starting !== '' && isBlankTranslation(row, text) ? starting : undefined,
+      untranslated: hasUntranslatedVersions(
+        row,
+        locale,
+        defaultLocale,
+        text,
+        missing,
+      ),
+    };
+  }, [row, locale, defaultLocale, text, missing]);
 };
 
 /**
@@ -961,6 +1086,12 @@ const MessageCell = ({
 }: TranslationCellProps & { messageArguments: MessageArguments }) => {
   const { row, locale, localization, labelledBy } = props;
   const draft = useTranslationDraft({ row, locale });
+  const { message, starting, untranslated } = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+  );
   const value = rowValueWithCell(row, locale, draft.text);
   return (
     <EditedCellFrame
@@ -968,17 +1099,19 @@ const MessageCell = ({
       draft={draft}
       // The text is one line, so Enter always moves on.
       singleLine
+      untranslated={untranslated}
       fallback={{
         value,
         format: 'plain',
         locale,
         localization,
         messageArguments,
+        starting,
       }}
       summaryClassName={PLAIN_TEXT_CLASSES}
       summary={
         <LocalizedMessageVersionsSummary
-          message={draft.text}
+          message={message}
           declaration={messageArguments}
           locale={locale}
         />
@@ -987,7 +1120,7 @@ const MessageCell = ({
         <LocalizedMessageVersions
           id={id}
           name={id}
-          message={draft.text}
+          message={message}
           onMessageChange={(next) => draft.change(next ?? '')}
           declaration={messageArguments}
           locale={locale}
@@ -1020,12 +1153,6 @@ const codebookEntityAt = (
   if (entity === 'ego') return { entity };
   return typeof type === 'string' ? { entity, type } : undefined;
 };
-
-/** The conditions and uses of functions of an owner, as the table holds them. */
-type TextDefinitions = Readonly<{
-  conditions: Readonly<Record<string, unknown>>;
-  functions: Readonly<Record<string, unknown>>;
-}>;
 
 /**
  * `codebook`, with the conditions and uses of functions of the entity type
@@ -1067,7 +1194,7 @@ const useDynamicSite = (
   path: TranslationRow['path'],
   site: DynamicValueSite,
   locale?: LocaleTag,
-): DynamicMessageSite => {
+): Readonly<{ site: DynamicMessageSite; owner: EditorOwner | null }> => {
   const protocol = useAppSelector(getProtocol);
   const stablePath = useStablePath(path);
   const definitions = useDefinitionsInTable(
@@ -1076,7 +1203,11 @@ const useDynamicSite = (
   );
   const conditions = definitions?.conditions;
   const functions = definitions?.functions;
-  return useMemo(() => {
+  const owner = useMemo(
+    () => cellEditorOwner(stablePath, conditions, functions),
+    [stablePath, conditions, functions],
+  );
+  const messageSite = useMemo((): DynamicMessageSite => {
     const [root, stageIndex, ...sitePath] = stablePath;
     const stage =
       root === 'stages' && typeof stageIndex === 'number'
@@ -1139,6 +1270,64 @@ const useDynamicSite = (
       },
     };
   }, [protocol, stablePath, site, conditions, functions]);
+  return { site: messageSite, owner };
+};
+
+/**
+ * The owner of the text of a cell, for its editor (`EditorOwnerContext`): the
+ * stage, or the codebook entity type whose definition the text is, with the
+ * conditions and uses of functions as the table holds them, and how the
+ * cell writes them (see `useDefinitionsInTable`). Null where there is no
+ * owner, or where they are only read.
+ */
+const cellEditorOwner = (
+  path: TranslationRow['path'],
+  conditions: DefinitionsInTable | undefined,
+  functions: DefinitionsInTable | undefined,
+): EditorOwner | null => {
+  if (conditions?.set === undefined || functions?.set === undefined) {
+    return null;
+  }
+  const setConditions = conditions.set;
+  const setFunctions = functions.set;
+  const definitions: TextDefinitions = {
+    conditions: conditions.values,
+    functions: functions.values,
+  };
+  const entity = codebookEntityAt(path);
+  const ownerPath = ownerOfTextPath(path);
+  if (entity === undefined && ownerPath?.[0] !== 'stages') return null;
+  // The definition's key follows its owner in the path: `label`, or
+  // `dynamicAttributes` and the dynamic attribute's id.
+  const key = path[entity?.entity === 'ego' ? 2 : 3];
+  const id = path[entity?.entity === 'ego' ? 3 : 4];
+  const definition =
+    key === LABEL_DEFINITION_KEY
+      ? LABEL_DEFINITION_KEY
+      : key === 'dynamicAttributes' && typeof id === 'string'
+        ? id
+        : undefined;
+  return {
+    owner:
+      entity === undefined
+        ? { kind: 'stage' }
+        : {
+            kind: 'codebook',
+            entity: entity.entity,
+            ...(entity.type !== undefined && { type: entity.type }),
+            ...(definition !== undefined && { definition }),
+          },
+    definitions,
+    writeDefinitions: (update) => {
+      const next = update(definitions);
+      if (next.conditions !== definitions.conditions) {
+        setConditions(next.conditions);
+      }
+      if (next.functions !== definitions.functions) {
+        setFunctions(next.functions);
+      }
+    },
+  };
 };
 
 /**
@@ -1157,7 +1346,7 @@ const CellFieldSummary = ({
   locale: LocaleTag;
   localization: ProtocolLocalization;
 }>) => {
-  const site = useDynamicSite(path, 'formField');
+  const { site } = useDynamicSite(path, 'formField');
   const shown = fallbackFor(field.prompt, locale, localization);
   return (
     <div className="border-outline my-1 min-h-8 rounded-sm border px-2 py-1">
@@ -1216,13 +1405,19 @@ const FormContentCell = ({
 }: TranslationCellProps & { formPath: TranslationRow['path'] }) => {
   const { row, locale, localization, labelledBy } = props;
   const protocol = useAppSelector(getProtocol);
-  const site = useDynamicSite(row.path, 'formField', locale);
+  const { site, owner } = useDynamicSite(row.path, 'formField', locale);
   const fields = useFieldsInTable(formPath);
   const variables = useMemo(
     () => formVariables(protocol, fields),
     [fields, protocol],
   );
   const draft = useTranslationDraft({ row, locale });
+  const { message, starting, untranslated } = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+  );
   const value = rowValueWithCell(row, locale, draft.text);
   const fieldSummary = (fieldId: string) => {
     const index = fields.findIndex(({ id }) => id === fieldId);
@@ -1244,6 +1439,7 @@ const FormContentCell = ({
       singleLine={false}
       formText
       providesLocalization
+      untranslated={untranslated}
       note={<FormTextNote />}
       fallback={{
         value,
@@ -1252,11 +1448,12 @@ const FormContentCell = ({
         locale,
         localization,
         dynamic: { site, singleLine: false, fieldSummary },
+        starting,
       }}
       summaryClassName={CELL_TEXT_CLASSES}
       summary={
         <DynamicMessageSummary
-          message={draft.text}
+          message={message}
           markdown
           multiline
           locale={locale}
@@ -1266,29 +1463,31 @@ const FormContentCell = ({
         />
       }
       renderEditor={({ id, describedBy, invalid }) => (
-        <FormDocumentEditor
-          id={id}
-          name={id}
-          ariaLabelledBy={labelledBy}
-          ariaDescribedBy={describedBy}
-          ariaInvalid={invalid}
-          ariaRequired={false}
-          autoFocus
-          editable
-          className={CELL_EDITOR_CLASSES}
-          message={draft.text}
-          onMessageChange={(next) => draft.change(next ?? '')}
-          content={value}
-          fields={fields}
-          locale={locale}
-          localization={localization}
-          interfaceText={undefined}
-          site={site}
-          showsProblems={false}
-          assetBlocks={CELL_ASSET_BLOCKS}
-          variables={variables}
-          editing={{ kind: 'translation' }}
-        />
+        <EditorOwnerContext value={owner}>
+          <FormDocumentEditor
+            id={id}
+            name={id}
+            ariaLabelledBy={labelledBy}
+            ariaDescribedBy={describedBy}
+            ariaInvalid={invalid}
+            ariaRequired={false}
+            autoFocus
+            editable
+            className={CELL_EDITOR_CLASSES}
+            message={message}
+            onMessageChange={(next) => draft.change(next ?? '')}
+            content={value}
+            fields={fields}
+            locale={locale}
+            localization={localization}
+            interfaceText={undefined}
+            site={site}
+            showsProblems={false}
+            assetBlocks={CELL_ASSET_BLOCKS}
+            variables={variables}
+            editing={{ kind: 'translation' }}
+          />
+        </EditorOwnerContext>
       )}
     />
   );
@@ -1304,8 +1503,14 @@ const DynamicCell = ({
   ...props
 }: TranslationCellProps & { dynamicValues: DynamicValueSite }) => {
   const { row, locale, localization, labelledBy } = props;
-  const site = useDynamicSite(row.path, dynamicValues, locale);
+  const { site, owner } = useDynamicSite(row.path, dynamicValues, locale);
   const draft = useTranslationDraft({ row, locale });
+  const { message, starting, untranslated } = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+  );
   // As the text's field declares it (see `RichTextCell`).
   const { markdown, singleLine, assetBlocks } = textFieldPropsFor(row);
   const value = rowValueWithCell(row, locale, draft.text);
@@ -1315,6 +1520,7 @@ const DynamicCell = ({
       draft={draft}
       singleLine={singleLine}
       providesLocalization
+      untranslated={untranslated}
       fallback={{
         value,
         format: row.format,
@@ -1322,41 +1528,40 @@ const DynamicCell = ({
         locale,
         localization,
         dynamic: { site, singleLine },
+        starting,
       }}
       summaryClassName={markdown ? CELL_TEXT_CLASSES : PLAIN_TEXT_CLASSES}
       summary={
-        <LineInParagraph singleLine={singleLine} paragraph={CellParagraph}>
-          <DynamicMessageSummary
-            message={draft.text}
-            markdown={markdown}
-            multiline={!singleLine}
-            locale={locale}
-            site={site}
-            blockMarkdown={
-              assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
-            }
-          />
-        </LineInParagraph>
-      }
-      renderEditor={({ id, describedBy, invalid }) => (
-        <DynamicMessageEditor
-          id={id}
-          name={id}
-          ariaLabelledBy={labelledBy}
-          ariaDescribedBy={describedBy}
-          ariaInvalid={invalid}
-          autoFocus
-          readOnly={false}
+        <DynamicSummary
+          message={message}
           markdown={markdown}
           singleLine={singleLine}
-          assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
-          message={draft.text}
-          onMessageChange={(next) => draft.change(next ?? '')}
           locale={locale}
           site={site}
-          showsProblems={false}
-          className={CELL_EDITOR_CLASSES}
+          assetBlocks={assetBlocks}
         />
+      }
+      renderEditor={({ id, describedBy, invalid }) => (
+        <EditorOwnerContext value={owner}>
+          <DynamicMessageEditor
+            id={id}
+            name={id}
+            ariaLabelledBy={labelledBy}
+            ariaDescribedBy={describedBy}
+            ariaInvalid={invalid}
+            autoFocus
+            readOnly={false}
+            markdown={markdown}
+            singleLine={singleLine}
+            assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
+            message={message}
+            onMessageChange={(next) => draft.change(next ?? '')}
+            locale={locale}
+            site={site}
+            showsProblems={false}
+            className={CELL_EDITOR_CLASSES}
+          />
+        </EditorOwnerContext>
       )}
     />
   );

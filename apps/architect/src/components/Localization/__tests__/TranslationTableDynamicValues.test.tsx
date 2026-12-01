@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,9 +8,11 @@ import {
 import {
   type CurrentProtocol,
   dynamicValueNameFor,
+  fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
+import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
   type RenderedTable,
@@ -174,6 +176,40 @@ describe('TranslationTable: text that shows values', () => {
     expect(offered.some((label) => label.includes('mood'))).toBe(true);
     expect(offered.some((label) => label.includes('first_name'))).toBe(true);
   });
+
+  it('puts in a function with its settings, kept with the cell for the stage', async () => {
+    const { user, form } = renderTable();
+
+    await user.click(titleCell('French'));
+    const editor = await screen.findByRole('textbox', {
+      name: cellName('French'),
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await user.click(await screen.findByRole('option', { name: /^Initials/ }));
+    await user.click(
+      await screen.findByRole('combobox', { name: /attribute/i }),
+    );
+    await user.click(await screen.findByRole('option', { name: /first_name/ }));
+    await user.click(await screen.findByRole('button', { name: 'Insert' }));
+
+    const field = translationFieldName(['stages', 0, 'content'], 'fr');
+    await waitFor(() =>
+      expect(
+        Object.values(
+          readCellValue(form().getState().getFieldState(field)?.value).logic
+            ?.functions ?? {},
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          value: { function: 'initials', value: FIRST_NAME },
+        }),
+      ]),
+    );
+    expect(
+      readCellValue(form().getState().getFieldState(field)?.value).text,
+    ).toMatch(/\{function_/);
+  });
 });
 
 /**
@@ -312,5 +348,384 @@ describe('TranslationTable: the text of a codebook definition', () => {
     // The node type's dynamic attributes are not offered as though the text
     // declared them beside it, as a stage's text does.
     expect(menu.querySelector('[data-attribute-id^="dynamic_"]')).toBeNull();
+  });
+});
+
+const SAM = testId('condition/sam');
+const ALEX = testId('condition/alex');
+const KIM = testId('condition/kim');
+const isNamed = (conditionId: string) =>
+  dynamicValueNameFor({ kind: 'condition', conditionId });
+
+/** If… else if… otherwise: one version for each of `cases`, then `otherwise`. */
+const ifChain = (
+  cases: readonly (readonly [string, string])[],
+  otherwise: string,
+): string =>
+  cases.reduceRight(
+    (rest, [conditionId, text]) =>
+      `{${isNamed(conditionId)}, select, true {${text}} other {${rest}}}`,
+    otherwise,
+  );
+
+/** That the participant's name is exactly `value`. */
+const nameIs = (value: string) => ({
+  rules: [
+    {
+      id: testId(`rule/${value}`),
+      type: 'ego',
+      options: {
+        attribute: testVariableId('firstName'),
+        operator: 'EXACTLY',
+        value,
+      },
+    },
+  ],
+});
+
+/** The French question for the town, with a version of its own for Kim. */
+const TOWN_FR = ifChain(
+  [
+    [SAM, 'Ta ville, Sam ?'],
+    [KIM, 'Ta ville, Kim ?'],
+  ],
+  'Votre ville ?',
+);
+
+const CITY = testVariableId('city');
+const TOWN = testVariableId('town');
+
+/**
+ * An Ego Form in English and French whose three questions are each one line
+ * of inline logic: the first is not translated yet, the second's French
+ * lacks the version that the English gained for Alex, and the third's French
+ * has a version of its own, for Kim, that its grammar needs.
+ */
+const inlineLogicProtocol = (() => {
+  const base = dynamicValuesProtocol({ en: WELCOME });
+  const fields = [
+    {
+      id: testId('field/first-name'),
+      variable: testVariableId('firstName'),
+      prompt: {
+        en: ifChain(
+          [
+            [SAM, 'Is your name still Sam?'],
+            [ALEX, 'Is your name still Alex?'],
+          ],
+          'What is your name?',
+        ),
+      },
+    },
+    {
+      id: testId('field/city'),
+      variable: CITY,
+      prompt: {
+        en: ifChain(
+          [
+            [SAM, 'Where do you live, Sam?'],
+            [ALEX, 'Where do you live, Alex?'],
+          ],
+          'Where do you live?',
+        ),
+        fr: ifChain([[SAM, 'Où habites-tu, Sam ?']], 'Où habitez-vous ?'),
+      },
+    },
+    {
+      id: testId('field/town'),
+      variable: TOWN,
+      prompt: {
+        en: ifChain([[SAM, 'Your town, Sam?']], 'Your town?'),
+        fr: TOWN_FR,
+      },
+    },
+  ];
+  const content = fields.map(({ id }) => fieldBlockMarkdown(id)).join('\n\n');
+  return {
+    ...base,
+    codebook: {
+      ...base.codebook,
+      ego: {
+        variables: {
+          ...base.codebook.ego?.variables,
+          [CITY]: { name: 'city', type: 'text', component: 'Text' },
+          [TOWN]: { name: 'town', type: 'text', component: 'Text' },
+        },
+      },
+    },
+    stages: [
+      {
+        id: testId('stage/about'),
+        type: 'EgoForm',
+        label: { en: 'About you', fr: 'À propos de vous' },
+        conditions: {
+          [SAM]: nameIs('Sam'),
+          [ALEX]: nameIs('Alex'),
+          [KIM]: nameIs('Kim'),
+        },
+        form: { content: { en: content, fr: content }, fields },
+      },
+    ],
+  } as unknown as CurrentProtocol;
+})();
+
+/** The cell of the question at `field` (counted from 0) in `language`. */
+const questionCell = (field: number, language: string): HTMLElement => {
+  const cell = screen.getAllByRole('button', {
+    name: new RegExp(`› Question ${language}$`),
+  })[field];
+  if (cell === undefined)
+    throw new Error(`No question ${field} in ${language}.`);
+  return cell;
+};
+
+/** The text that the cell at `opener` shows, written out by version. */
+const versionsIn = (opener: HTMLElement) =>
+  Array.from(
+    opener.closest('td')?.querySelectorAll('[data-branch-summary]') ?? [],
+    (branch) => branch.textContent,
+  );
+
+/** The row of the cell at `opener`. */
+const rowOfCell = (opener: HTMLElement) => {
+  const row = opener.closest('tr');
+  if (row === null) throw new Error('The cell is not in a row.');
+  return row;
+};
+
+const questionOf = (store: RenderedTable['store'], field: number): unknown => {
+  const stage = getProtocol(store.getState())?.stages[0];
+  return stage?.type === 'EgoForm'
+    ? stage.form.fields[field]?.prompt
+    : undefined;
+};
+
+describe('TranslationTable: inline logic', () => {
+  it('writes out a line that is inline logic, each version under the rule that chooses it', () => {
+    renderTable(inlineLogicProtocol);
+
+    expect(versionsIn(questionCell(0, 'English'))).toEqual([
+      expect.stringMatching(/^If: .*Sam.*Is your name still Sam\?$/),
+      expect.stringMatching(/^Else if: .*Alex.*Is your name still Alex\?$/),
+      'OtherwiseWhat is your name?',
+    ]);
+  });
+
+  it('starts a translation from the logic of the English text, each version empty', () => {
+    renderTable(inlineLogicProtocol);
+
+    const french = questionCell(0, 'French');
+    const td = french.closest('td');
+    // The same rules and versions, with none of the English words.
+    expect(td?.querySelector('[data-starting-translation]')).not.toBeNull();
+    expect(versionsIn(french)).toEqual([
+      expect.stringMatching(/^If: .*Sam/),
+      expect.stringMatching(/^Else if: .*Alex/),
+      'Otherwise',
+    ]);
+    expect(td).not.toHaveTextContent('Is your name still');
+    expect(td).toHaveTextContent('Shown in English');
+    expect(
+      within(rowOfCell(french)).getByText('Needs translation'),
+    ).toBeInTheDocument();
+  });
+
+  it('translates a version of the English text’s logic in a translation that had none', async () => {
+    const { store, user } = renderTable(inlineLogicProtocol);
+
+    await user.click(questionCell(0, 'French'));
+    const editor = await screen.findByRole('textbox', {
+      name: /› Question French$/,
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    const logic = editor.querySelector<HTMLElement>(
+      '[data-versions-mode="settings"] [data-versions-pill]',
+    );
+    if (logic === null) throw new Error('The editor shows no inline logic.');
+
+    // Its settings show the English text's versions, each empty and waiting
+    // for its translation.
+    await user.click(logic);
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const shows = within(settings).getAllByRole('textbox', { name: /^Show: / });
+    expect(shows.map((show) => show.getAttribute('aria-label'))).toEqual([
+      'Show: If',
+      'Show: Else if',
+      'Show: Otherwise',
+    ]);
+    for (const show of shows) expect(show).toHaveTextContent(/^$/);
+
+    const [first] = shows;
+    if (first === undefined) throw new Error('No version to translate.');
+    await user.click(first);
+    await user.keyboard('Ton nom est-il toujours Sam ?');
+    await user.keyboard('{Escape}');
+    await leaveCell(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(questionOf(store, 0)).toMatchObject({
+        fr: ifChain(
+          [
+            [SAM, 'Ton nom est-il toujours Sam ?'],
+            [ALEX, ''],
+          ],
+          '',
+        ),
+      }),
+    );
+    // The versions left empty still need translating.
+    expect(
+      within(rowOfCell(questionCell(0, 'French'))).getByText(
+        'Needs translation',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('saves nothing for a translation whose versions are all left empty', async () => {
+    const { store, user, form, onSaved } = renderTable(inlineLogicProtocol);
+
+    await user.click(questionCell(0, 'French'));
+    const editor = await screen.findByRole('textbox', {
+      name: /› Question French$/,
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    const logic = editor.querySelector<HTMLElement>(
+      '[data-versions-mode="settings"] [data-versions-pill]',
+    );
+    if (logic === null) throw new Error('The editor shows no inline logic.');
+    await user.click(logic);
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const [first] = within(settings).getAllByRole('textbox', {
+      name: /^Show: /,
+    });
+    if (first === undefined) throw new Error('No version to translate.');
+    await user.click(first);
+    await user.keyboard('X');
+    // The word taken out again, as the editor writes it: the English text's
+    // logic, with no words.
+    const prompt = questionOf(store, 0);
+    const field = translationFieldName(
+      ['stages', 0, 'form', 'fields', 0, 'prompt'],
+      'fr',
+    );
+    await waitFor(() =>
+      expect(form().getState().getFieldState(field)).toBeDefined(),
+    );
+    act(() =>
+      form()
+        .getState()
+        .setFieldValue(
+          field,
+          cellValue(
+            ifChain(
+              [
+                [SAM, ''],
+                [ALEX, ''],
+              ],
+              '',
+            ),
+          ),
+        ),
+    );
+    await user.keyboard('{Escape}');
+    await leaveCell(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    );
+    // No translation, rather than one that the protocol refuses as blank.
+    expect(questionCell(0, 'French')).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(onSaved).toHaveBeenCalled();
+    expect(questionOf(store, 0)).toEqual(prompt);
+    expect(questionOf(store, 0)).not.toHaveProperty('fr');
+  });
+
+  it('shows a version that the English gained empty in the translation, which needs translating', () => {
+    renderTable(inlineLogicProtocol);
+
+    const french = questionCell(1, 'French');
+    expect(versionsIn(french)).toEqual([
+      expect.stringMatching(/^If: .*Sam.*Où habites-tu, Sam \?$/),
+      // Gained by the English after the French was written.
+      expect.stringMatching(/^Else if: .*Alex.*$/),
+      'OtherwiseOù habitez-vous ?',
+    ]);
+    expect(versionsIn(french)[1]).not.toMatch(/Où|Where/);
+    expect(
+      within(rowOfCell(french)).getByText('Needs translation'),
+    ).toBeInTheDocument();
+    expect(french).toHaveAccessibleDescription(
+      /Some versions are not translated yet\./,
+    );
+  });
+
+  it('keeps a version that only the translation has, and needs nothing more of it', async () => {
+    const { store, user } = renderTable(inlineLogicProtocol);
+
+    const french = questionCell(2, 'French');
+    expect(versionsIn(french)).toEqual([
+      expect.stringMatching(/^If: .*Sam.*Ta ville, Sam \?$/),
+      expect.stringMatching(/^Else if: .*Kim.*Ta ville, Kim \?$/),
+      'OtherwiseVotre ville ?',
+    ]);
+    expect(
+      within(rowOfCell(french)).queryByText('Needs translation'),
+    ).toBeNull();
+
+    // Opened and left, it is saved as it is.
+    await user.click(french);
+    await leaveCell(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(questionOf(store, 2)).toMatchObject({ fr: TOWN_FR }),
+    );
+  });
+
+  it('keeps the condition that a cell’s new inline logic creates with the cell, for the stage', async () => {
+    const { user, form } = renderTable(inlineLogicProtocol);
+
+    await user.click(questionCell(2, 'English'));
+    const editor = await screen.findByRole('textbox', {
+      name: /› Question English$/,
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Logic' }));
+
+    const field = translationFieldName(
+      ['stages', 0, 'form', 'fields', 2, 'prompt'],
+      'en',
+    );
+    await waitFor(() =>
+      expect(
+        Object.keys(
+          readCellValue(form().getState().getFieldState(field)?.value).logic
+            ?.conditions ?? {},
+        ),
+      ).toHaveLength(1),
+    );
+    const [created] = Object.keys(
+      readCellValue(form().getState().getFieldState(field)?.value).logic
+        ?.conditions ?? {},
+    );
+    expect([SAM, ALEX, KIM]).not.toContain(created);
+  });
+
+  it('lists a text whose translation has versions to translate among those missing that language', async () => {
+    const { user } = renderTable(inlineLogicProtocol);
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Translations to show' }),
+      'Missing French',
+    );
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: /› Question French$/ }),
+      ).toHaveLength(2),
+    );
   });
 });

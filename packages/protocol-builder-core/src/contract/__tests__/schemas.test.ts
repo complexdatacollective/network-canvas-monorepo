@@ -25,6 +25,7 @@ import {
 import { ProtocolBuilderGroup, type ProtocolBuilderTag } from '../group.ts';
 import {
   ProtocolEventSchema,
+  ResourceInspectionSchema,
   SectionIdSchema,
   StageResourceInputSchema,
   StageSectionIdSchema,
@@ -159,6 +160,56 @@ describe("a staged file's bytes on the wire", () => {
       decoded.request.kind === 'content' &&
         Redacted.value(decoded.request.bytes),
     ).toEqual(bytes);
+  });
+});
+
+describe("a data file's columns on the wire", () => {
+  const descriptor = {
+    id: 'roster',
+    kind: 'network' as const,
+    name: Redacted.make('Roster'),
+    status: 'committed' as const,
+  };
+
+  it('keep the order of the file and the type inferred for each column', () => {
+    const columns = [
+      { heading: 'name', inferredType: { type: 'text' as const } },
+      { heading: 'age', inferredType: { type: 'number' as const } },
+      {
+        heading: 'joined',
+        inferredType: {
+          type: 'datetime' as const,
+          resolution: 'month' as const,
+        },
+      },
+    ];
+    const { decoded } = overJson(ResourceInspectionSchema, {
+      descriptor,
+      columns: Redacted.make(columns),
+    });
+    expect(decoded.columns && Redacted.value(decoded.columns)).toEqual(columns);
+  });
+
+  it('refuses a column whose type is not one that a column is inferred as', () => {
+    const encodedDescriptor = { ...descriptor, name: 'Roster' };
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ heading: 'role', inferredType: { type: 'categorical' } }],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ heading: 'born', inferredType: { type: 'datetime' } }],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ heading: 'born', inferredType: { type: 'number' } }],
+      }),
+    ).toBe(true);
   });
 });
 

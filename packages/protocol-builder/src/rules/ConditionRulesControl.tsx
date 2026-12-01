@@ -7,6 +7,7 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import type { Codebook, ConditionRole } from '@codaco/protocol-validation';
 
+import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { ConditionRuleSetField } from '../fields/RuleSetField.tsx';
 import {
   type ConditionDraft,
@@ -14,7 +15,11 @@ import {
   conditionCodebook,
   conditionTargets,
 } from '../localization/conditionText.ts';
-import { RuleCodebookProvider } from './ruleCodebookSource.ts';
+import {
+  functionRuleReadingOf,
+  FunctionRulesProvider,
+  RuleCodebookProvider,
+} from './ruleCodebookSource.ts';
 import { asRuleSetValue, ruleSetValidationMessage } from './ruleSet.ts';
 
 const messages = defineMessages({
@@ -101,6 +106,11 @@ export type ConditionScope = Readonly<{
    * a rule may ask about; absent, none.
    */
   participantRoles?: ReadonlySet<ConditionRole>;
+  /**
+   * The owner's uses of functions, which a rule may compare the result of;
+   * absent, no rule compares a function.
+   */
+  functionRules?: FunctionRuleSource;
 }>;
 
 const aboutOf = (
@@ -130,6 +140,7 @@ export const conditionProblem = (
     subject,
     allowEgoRules,
     participantRoles,
+    functionRules,
   }: ConditionScope,
   intl: IntlShape,
 ): string | undefined => {
@@ -148,7 +159,12 @@ export const conditionProblem = (
     },
     conditionCodebook(codebook, subject, about, allowEgoRules),
     conditionTargets(about, allowEgoRules),
-    { intl },
+    {
+      intl,
+      ...(functionRules !== undefined && {
+        functions: functionRuleReadingOf(functionRules),
+      }),
+    },
   );
 };
 
@@ -164,7 +180,9 @@ export const storedCondition = (
   const about = aboutOf(condition.about, aboutChoices);
   return {
     ...(about !== undefined &&
-      condition.rules.some((rule) => rule.type !== 'ego') && { about }),
+      condition.rules.some(
+        (rule) => rule.type !== 'ego' && rule.type !== 'function',
+      ) && { about }),
     ...(condition.rules.length > 1 &&
       condition.join !== undefined && { join: condition.join }),
     rules: condition.rules,
@@ -203,6 +221,7 @@ export function ConditionRulesControl({
   subject,
   allowEgoRules,
   participantRoles,
+  functionRules,
 }: ConditionRulesControlProps) {
   const intl = useAppIntl();
   const about = aboutOf(condition.about, aboutChoices);
@@ -235,36 +254,40 @@ export function ConditionRulesControl({
         />
       )}
       <RuleCodebookProvider value={ruleCodebook}>
-        <UnconnectedField
-          name={`${name}-rules`}
-          label={label}
-          component={ConditionRuleSetField}
-          targets={targets}
-          aboutEdge={about === 'edge'}
-          participantRules={mayBeParticipant(about, participantRoles)}
-          joinLabel={intl.formatMessage(messages.match)}
-          readOnly={readOnly}
-          value={
-            condition.rules.length === 0
-              ? undefined
-              : {
-                  rules: [...condition.rules],
-                  ...(condition.join !== undefined && {
-                    join: condition.join,
-                  }),
-                }
-          }
-          errors={problem === undefined ? [] : [problem]}
-          showErrors={problem !== undefined}
-          onChange={(next) => {
-            const ruleSet = asRuleSetValue(next);
-            onChange({
-              ...(condition.about !== undefined && { about: condition.about }),
-              ...(ruleSet?.join !== undefined && { join: ruleSet.join }),
-              rules: ruleSet?.rules ?? [],
-            });
-          }}
-        />
+        <FunctionRulesProvider value={functionRules}>
+          <UnconnectedField
+            name={`${name}-rules`}
+            label={label}
+            component={ConditionRuleSetField}
+            targets={targets}
+            aboutEdge={about === 'edge'}
+            participantRules={mayBeParticipant(about, participantRoles)}
+            joinLabel={intl.formatMessage(messages.match)}
+            readOnly={readOnly}
+            value={
+              condition.rules.length === 0
+                ? undefined
+                : {
+                    rules: [...condition.rules],
+                    ...(condition.join !== undefined && {
+                      join: condition.join,
+                    }),
+                  }
+            }
+            errors={problem === undefined ? [] : [problem]}
+            showErrors={problem !== undefined}
+            onChange={(next) => {
+              const ruleSet = asRuleSetValue(next);
+              onChange({
+                ...(condition.about !== undefined && {
+                  about: condition.about,
+                }),
+                ...(ruleSet?.join !== undefined && { join: ruleSet.join }),
+                rules: ruleSet?.rules ?? [],
+              });
+            }}
+          />
+        </FunctionRulesProvider>
       </RuleCodebookProvider>
     </div>
   );

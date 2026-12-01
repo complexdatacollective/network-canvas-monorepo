@@ -23,6 +23,7 @@ const EVERY_KIND: readonly VariablePillKind[] = [
   'scalar',
   'text',
   'dynamic',
+  'function',
   'placeholder',
 ];
 
@@ -76,7 +77,10 @@ export const EveryKind: Story = {
       // a missing asset decodes to a zero-width image.
       const background = getComputedStyle(root).backgroundColor;
       await expect(background).not.toBe('rgba(0, 0, 0, 0)');
-      backgrounds.add(background);
+      // A function has the accent of the pill that asks for an attribute
+      // (the approved design of function pills); each kind of value has its
+      // own.
+      if (kind !== 'placeholder') backgrounds.add(background);
 
       const icon = root.querySelector('img');
       if (!icon) throw new Error(`The ${kind} pill rendered no mark.`);
@@ -85,7 +89,7 @@ export const EveryKind: Story = {
       icons.add(icon.currentSrc || icon.src);
     }
 
-    await expect(backgrounds.size).toBe(EVERY_KIND.length);
+    await expect(backgrounds.size).toBe(EVERY_KIND.length - 1);
     await expect(icons.size).toBe(EVERY_KIND.length);
   },
 };

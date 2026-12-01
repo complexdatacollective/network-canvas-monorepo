@@ -1,8 +1,15 @@
 import { createContext, useContext } from 'react';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+  FUNCTION_RESULT_TYPES,
+} from '@codaco/protocol-validation';
 
+import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import type { FunctionRuleReading } from './ruleDescription.ts';
 
 const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
   undefined,
@@ -68,3 +75,43 @@ export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
 export function useOffersParticipantRules(): boolean {
   return useContext(ParticipantRulesContext);
 }
+
+const FunctionRulesContext = createContext<FunctionRuleSource | undefined>(
+  undefined,
+);
+
+/**
+ * Lets the rule editors beneath build rules that compare the result of a
+ * function, with the owner's uses of functions and how to add one. Only a
+ * condition holds one: its owner (a stage, or a codebook entity type)
+ * declares the functions that its rules compare.
+ */
+export const FunctionRulesProvider = FunctionRulesContext.Provider;
+
+export function useFunctionRules(): FunctionRuleSource | undefined {
+  return useContext(FunctionRulesContext);
+}
+
+/** How the rule descriptions read the uses of functions of `source`. */
+export const functionRuleReadingOf = (
+  source: Pick<FunctionRuleSource, 'functions' | 'naming'>,
+): FunctionRuleReading => {
+  const functionUseOf = (id: string) =>
+    Object.hasOwn(source.functions, id) ? source.functions[id] : undefined;
+  return {
+    label: (id) =>
+      functionUseOf(id) === undefined
+        ? undefined
+        : presentationalTextValue(
+            source.naming.recordedLabel(
+              dynamicValueNameFor({ kind: 'function', id }),
+            ),
+          ),
+    resultType: (id) => {
+      const use = functionUseOf(id);
+      return use === undefined
+        ? undefined
+        : FUNCTION_RESULT_TYPES[use.function];
+    },
+  };
+};

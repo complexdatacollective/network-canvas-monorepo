@@ -18,6 +18,10 @@ import {
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 
+import type {
+  EditorOwner,
+  TextDefinitions,
+} from '../fields/dynamicText/editorEnvironment.ts';
 import { EditedRowContext } from '../form/editedRow.ts';
 import {
   StageEditorFormContext,
@@ -123,6 +127,57 @@ export function useConditionsRegistration() {
  */
 export function useFunctionsRegistration() {
   return useStageValueRegistration(FUNCTIONS_PATH);
+}
+
+const NO_DEFINITIONS: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * The open stage as the owner of its text (`EditorOwner`): the conditions
+ * and the uses of functions that the stage declares, and how to write them
+ * on the stage. A row dialog that closes without saving puts them back
+ * (`useReleaseRowConditions`). `StageEditorShell` gives it to every text
+ * editor of the stage.
+ */
+export function useStageTextOwner(): EditorOwner {
+  const { storeApi, liveDraft, readOnly } = useStageEditorForm();
+  const rawConditions = useStageValue(CONDITIONS_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
+  return useMemo((): EditorOwner => {
+    const definitions: TextDefinitions = {
+      conditions: isRecord(rawConditions) ? rawConditions : NO_DEFINITIONS,
+      functions: isRecord(rawFunctions) ? rawFunctions : NO_DEFINITIONS,
+    };
+    if (readOnly) return { owner: { kind: 'stage' }, definitions };
+    return {
+      owner: { kind: 'stage' },
+      definitions,
+      writeDefinitions: (update) => {
+        // Read as they are now, not as this render saw them: two writes in
+        // one event build on each other.
+        const fields = stageFieldsOf(liveDraft());
+        const read = (path: string) => {
+          const held = fields[path];
+          return isRecord(held) ? held : NO_DEFINITIONS;
+        };
+        const current: TextDefinitions = {
+          conditions: read(CONDITIONS_PATH),
+          functions: read(FUNCTIONS_PATH),
+        };
+        const next = update(current);
+        const state = storeApi.getState();
+        for (const [path, before, after] of [
+          [CONDITIONS_PATH, current.conditions, next.conditions],
+          [FUNCTIONS_PATH, current.functions, next.functions],
+        ] as const) {
+          if (isEqual(before, after)) continue;
+          state.setFieldValue(
+            path,
+            Object.keys(after).length === 0 ? undefined : after,
+          );
+        }
+      },
+    };
+  }, [rawConditions, rawFunctions, readOnly, liveDraft, storeApi]);
 }
 
 function useStageValueRegistration(name: string) {

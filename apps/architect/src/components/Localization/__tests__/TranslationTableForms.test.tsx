@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -13,6 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
+import { cellValue, translationFieldName } from '../cellNames';
 import {
   type RenderedTable,
   renderTranslationTable,
@@ -143,6 +144,15 @@ const protocolWithLogic = (() => {
     ],
   } as unknown as CurrentProtocol;
 })();
+
+/**
+ * The form with a logic block above, in a protocol that also has French,
+ * into which nothing is translated yet.
+ */
+const protocolWithFrench = {
+  ...protocolWithLogic,
+  localization: { defaultLocale: 'en', locales: ['en', 'es', 'fr'] },
+} as unknown as CurrentProtocol;
 
 const renderTable = (initial: CurrentProtocol = protocol) =>
   renderTranslationTable(initial);
@@ -562,5 +572,64 @@ describe('editing the text of a form in the translation table', () => {
     expect(form?.content.es).toContain(fieldBlockMarkdown(AGE_FIELD));
     expect(form?.content.es).toContain(`{${SMOKES_NAME}, select,`);
     expect(form?.content.es).toContain(`{${INITIALS_NAME}}`);
+  });
+});
+
+describe('a form translated from its English text’s logic', () => {
+  it('starts the French text from the English logic blocks and fields', () => {
+    renderTable(protocolWithFrench);
+
+    const starting = formCell('fr').querySelector(
+      '[data-starting-translation]',
+    );
+    expect(starting).not.toBeNull();
+  });
+
+  it('saves nothing for a French text that keeps the English logic and fields but has no words', async () => {
+    const { store, user, form } = renderTable(protocolWithFrench);
+
+    await openFormText(user, 'French');
+    await user.keyboard('X');
+    const field = translationFieldName(['stages', 0, 'form', 'content'], 'fr');
+    await waitFor(() =>
+      expect(form().getState().getFieldState(field)).toBeDefined(),
+    );
+    // The text that the cell started from, as the editor writes it once a
+    // word is typed and taken out again: the fields and the logic block, with
+    // no words.
+    act(() =>
+      form()
+        .getState()
+        .setFieldValue(
+          field,
+          cellValue(
+            [
+              fieldBlockMarkdown(NAME_FIELD),
+              printContentDocument([
+                {
+                  kind: 'logic',
+                  logic: {
+                    kind: 'answers',
+                    value: SMOKES_NAME,
+                    missing: [],
+                    versions: [
+                      {
+                        caseKey: 'true',
+                        content: [{ kind: 'field', fieldId: AGE_FIELD }],
+                      },
+                    ],
+                    other: [],
+                  },
+                },
+              ]),
+            ].join('\n\n'),
+          ),
+        ),
+    );
+    await leaveCell(user);
+    await save(user);
+
+    expect(formCell('fr')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(formOf(store)?.content).not.toHaveProperty('fr');
   });
 });

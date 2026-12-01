@@ -1,0 +1,271 @@
+import { Split } from 'lucide-react';
+import { useRef } from 'react';
+
+import { commonMessages } from '@codaco/app-i18n/common';
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import {
+  BlockDeleteButton,
+  type RichTextInsertTools,
+  RichTextVersionField,
+  type RichTextVersionsHandle,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+
+import type { ConditionDraft } from '../../localization/conditionText.ts';
+import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
+import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
+import { AttributeMenu } from './AttributeMenu.tsx';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  inlineLogicChange,
+  inlineLogicOf,
+  inlineLogicStateOf,
+} from './inlineLogicModel.ts';
+import type { LogicBlockState } from './logicBlockModel.ts';
+import {
+  LogicSettingsControls,
+  useVersionDropConfirmation,
+  writeConditionsTo,
+} from './LogicSettingsControls.tsx';
+import { inlineLogicLabels } from './versionLabels.ts';
+
+const messages = defineMessages({
+  title: {
+    id: 'protocolBuilder.inlineLogic.title',
+    defaultMessage: 'Logic',
+    description:
+      'Heading of the popover where the settings of logic inside a sentence are edited: wording that changes with the case, such as “Are you” for the participant and “Is this person” for anyone else. Also the toolbar button that puts such logic into text.',
+  },
+  show: {
+    id: 'protocolBuilder.inlineLogic.show',
+    defaultMessage: 'Show',
+    description:
+      'Label of the field in the settings of logic inside a sentence where the researcher writes the wording that is shown in one case.',
+  },
+  nothingShown: {
+    id: 'protocolBuilder.inlineLogic.nothingShown',
+    defaultMessage: 'Nothing is shown',
+    description:
+      'Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place.',
+  },
+  languages: {
+    id: 'protocolBuilder.inlineLogic.languages',
+    defaultMessage:
+      'The rules are the same in every language. Each language has its own cases and wording: a translation can add or remove cases where its grammar needs them.',
+    description:
+      'Note in the settings of logic inside a sentence. The rules decide which wording is shown; the cases are the alternatives, each with its wording.',
+  },
+  remove: {
+    id: 'protocolBuilder.inlineLogic.remove',
+    defaultMessage: 'Delete logic',
+    description:
+      'Button that deletes logic inside a sentence from the text, with the wording of all of its cases.',
+  },
+  removeTitle: {
+    id: 'protocolBuilder.inlineLogic.removeTitle',
+    defaultMessage: 'Delete logic?',
+    description:
+      'Title of the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording.',
+  },
+  removeDescription: {
+    id: 'protocolBuilder.inlineLogic.removeDescription',
+    defaultMessage: 'This logic contains wording, which is deleted with it.',
+    description:
+      'Explanation in the dialog that asks a researcher to confirm deleting logic inside a sentence whose cases contain wording.',
+  },
+});
+
+/**
+ * What a Show field offers after Bold, Italic and Emoji: the Attribute menu
+ * (English, as every name in the toolbar is).
+ */
+const SHOW_FIELD_TOOLS: RichTextInsertTools = {
+  label: 'Insert an attribute',
+  render: (insert) => <AttributeMenu insert={insert} />,
+};
+
+/** The keys of the versions of the element that show something. */
+const versionsWithContent = (handle: RichTextVersionsHandle): string[] =>
+  (handle.attributes()?.versions ?? [])
+    .filter(({ content }) => content.length > 0)
+    .map(({ key }) => key);
+
+type InlineLogicSettingsProps = Readonly<{
+  /** The element of inline logic, as the editor gave it (`onActivate`). */
+  handle: RichTextVersionsHandle;
+  /**
+   * Told while a question that the settings ask (a confirmation) is open
+   * over them: they stay open behind it.
+   */
+  onAsking: (asking: boolean) => void;
+  /** Closes the settings, once the logic they belong to is deleted. */
+  onClose: () => void;
+}>;
+
+/**
+ * The settings of inline logic: its logic and rules, shared with logic
+ * blocks (`LogicSettingsControls`), the wording of each case written in a
+ * Show field (one line, with Bold, Italic, Emoji and the Attribute menu),
+ * a note on languages, and Delete logic. Each change is an edit of the text
+ * that undo reverses, in one history with the text around it; a change that
+ * removes cases with wording, and deleting logic with wording, ask first.
+ */
+function InlineLogicSettings({
+  handle,
+  onAsking,
+  onClose,
+}: InlineLogicSettingsProps) {
+  const intl = useAppIntl();
+  const { confirm } = useDialog();
+  const environment = useDynamicTextEnvironment();
+  const confirmDrop = useVersionDropConfirmation('wording', onAsking);
+  const attributes = handle.attributes();
+  const meta = inlineLogicMetaOf(attributes?.meta);
+  if (attributes === undefined || meta === undefined) return null;
+
+  const labels = inlineLogicLabels({
+    intl,
+    naming: environment.naming,
+    locale: environment.locale,
+  });
+  const keys = attributes.versions.map(({ key }) => key);
+  const state = inlineLogicStateOf(meta, keys);
+  // Named afresh rather than from the element, whose names were given as
+  // it was read and may be in another language, or none.
+  const headingOf = (key: string) => labels.versionLabel(meta, key);
+
+  const apply = async (
+    next: LogicBlockState,
+    written: Readonly<Record<string, ConditionDraft>> = {},
+  ) => {
+    const kept = new Set(inlineLogicOf(next, environment.locale).keys);
+    const dropped = versionsWithContent(handle).filter((key) => !kept.has(key));
+    if (!(await confirmDrop(dropped.length))) return;
+    // The text is changed first and the owner after it, as the field hands
+    // the editor its own document back only while it writes the message.
+    handle.update(inlineLogicChange(next, environment.locale, labels));
+    writeConditionsTo(environment, written);
+  };
+
+  const remove = async () => {
+    if (versionsWithContent(handle).length > 0) {
+      onAsking(true);
+      const confirmed = await confirm({
+        title: intl.formatMessage(messages.removeTitle),
+        description: intl.formatMessage(messages.removeDescription),
+        confirmLabel: intl.formatMessage(messages.remove),
+        cancelLabel: intl.formatMessage(commonMessages.cancel),
+        intent: 'destructive',
+        dataAttributes: FORM_DOCUMENT_POPUP.attributes,
+        onConfirm: () => undefined,
+      }).finally(() => onAsking(false));
+      if (confirmed !== true) return;
+    }
+    handle.remove();
+    onClose();
+  };
+
+  // The case's wording, written in its Show field.
+  const showField = (key: string) => (
+    <div>
+      <p className="mb-1 text-sm font-bold">
+        {intl.formatMessage(messages.show)}
+      </p>
+      <RichTextVersionField
+        versions={handle}
+        versionKey={key}
+        // Read only by a screen reader, so English (see `@codaco/app-i18n`),
+        // with the case's heading as it is shown.
+        aria-label={`Show: ${headingOf(key)}`}
+        placeholder={intl.formatMessage(messages.nothingShown)}
+        insertTools={SHOW_FIELD_TOOLS}
+      />
+    </div>
+  );
+
+  // The fields are spaced by their own margins, as every list of fields is.
+  return (
+    <div className="w-[36rem] max-w-full" data-inline-logic-settings="">
+      <LogicSettingsControls
+        name="inline-logic"
+        subject="wording"
+        state={state}
+        apply={(next, written) => void apply(next, written)}
+        cases={{
+          keys,
+          heading: headingOf,
+          content: showField,
+        }}
+      />
+      <Alert variant="info">
+        <AlertDescription>
+          {intl.formatMessage(messages.languages)}
+        </AlertDescription>
+      </Alert>
+      {environment.editable && (
+        <div className="flex justify-end">
+          <BlockDeleteButton onClick={() => void remove()}>
+            {intl.formatMessage(messages.remove)}
+          </BlockDeleteButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The name of the inline logic tool and of its settings. */
+export const inlineLogicTitle = messages.title;
+
+/**
+ * The popover that the pill of inline logic opens, beside the pill: its
+ * settings (`InlineLogicSettings`). It stays open while a question that the
+ * settings ask is open over it, and closes once the logic is gone (deleted,
+ * or undone away).
+ */
+export function InlineLogicPopover({
+  handle,
+  open,
+  onOpenChange,
+}: Readonly<{
+  handle: RichTextVersionsHandle;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}>) {
+  const intl = useAppIntl();
+  // Set while the settings ask a question over themselves.
+  const asking = useRef(false);
+  const exists = handle.attributes() !== undefined;
+  const title = intl.formatMessage(messages.title);
+  return (
+    <Popover
+      open={open && exists}
+      onOpenChange={(next) => {
+        if (!next && asking.current) return;
+        onOpenChange(next);
+      }}
+    >
+      <PopoverContent
+        anchor={handle.element()}
+        side="bottom"
+        align="start"
+        aria-label={title}
+        className="max-h-[80vh] overflow-y-auto"
+      >
+        <div className="mb-4 flex items-center gap-2">
+          <Split aria-hidden className="text-info size-5 shrink-0 rotate-90" />
+          <span className="text-lg font-bold">{title}</span>
+        </div>
+        <InlineLogicSettings
+          handle={handle}
+          onAsking={(next) => {
+            asking.current = next;
+          }}
+          onClose={() => onOpenChange(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}

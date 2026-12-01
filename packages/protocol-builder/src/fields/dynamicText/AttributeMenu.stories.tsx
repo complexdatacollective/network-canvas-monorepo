@@ -9,6 +9,7 @@ import {
   pageContentField,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
+import { CodebookDefinitionSlotContext } from './codebookDefinitionSlot.ts';
 
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Attribute menu',
@@ -18,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: the node’s, the participant’s, the dynamic attributes of the node type, then the interview’s. A value that cannot be shown here stays in its place, unavailable, with the reason.',
+          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its Label and dynamic attributes, and the functions that read it; then the interview’s own values, then the functions that read no entity (Number of nodes, Today’s date). A function with settings shows them before it is put in. A value that cannot be shown here stays in its place, unavailable, with the reason.',
       },
     },
   },
@@ -46,9 +47,12 @@ export const FromTheToolbar: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(menu.getByText('Ego attributes')).toBeVisible();
-    await expect(menu.getByText('Interview attributes')).toBeVisible();
-    // The stage has no dynamic attributes, and none can be made here.
+    await expect(menu.getByText('Participant')).toBeVisible();
+    await expect(menu.getByText('Interview')).toBeVisible();
+    await expect(
+      menu.getByRole('option', { name: /Today’s date/ }),
+    ).toBeVisible();
+    // The participant has no dynamic attributes, and none can be made here.
     await expect(menu.queryByText('Dynamic attributes')).toBeNull();
 
     await userEvent.click(menu.getByRole('option', { name: /^ego_name/ }));
@@ -73,5 +77,92 @@ export const FromABrace: Story = {
     await expect(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     ).toBeVisible();
+  },
+};
+
+/**
+ * A function with settings shows them in place of the list, and is put in
+ * with them: Number of nodes, counting the nodes of one type.
+ */
+export const AFunctionWithSettings: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await awaitPassiveEffects();
+
+    const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
+    await userEvent.click(editor);
+    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await body.findByRole('dialog', { name: 'Insert an attribute' }),
+    );
+    await userEvent.click(
+      menu.getByRole('option', { name: /Number of nodes \(node type\)/ }),
+    );
+
+    // Insert says what is missing, and puts nothing in.
+    await expect(menu.getByText('Number of nodes')).toBeVisible();
+    await userEvent.click(menu.getByRole('button', { name: 'Insert' }));
+    await expect(menu.getByText('Choose a node type.')).toBeVisible();
+    await expect(
+      editor.querySelector('[data-inline-value^="function_"]'),
+    ).toBeNull();
+
+    const nodeType = menu.getByRole('combobox', { name: /Node type/ });
+    const [first] = within(nodeType)
+      .getAllByRole<HTMLOptionElement>('option')
+      .filter((option) => option.value !== '');
+    if (first === undefined) throw new Error('The protocol has no node type.');
+    await userEvent.selectOptions(nodeType, first.value);
+    await userEvent.click(menu.getByRole('button', { name: 'Insert' }));
+    await waitFor(async () => {
+      await expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).not.toBeNull();
+    });
+  },
+};
+
+/**
+ * Where the codebook’s editors are given, each entity’s dynamic attributes
+ * end with a row that creates one on its type, which is put in once it
+ * exists. Here the stand-in creates it at once.
+ */
+export const CreateADynamicAttribute: Story = {
+  decorators: [
+    (Story) => (
+      <CodebookDefinitionSlotContext
+        value={{
+          createDynamicAttribute: (owner, onCreated) =>
+            onCreated(`${owner.role}_dynamic_created`),
+        }}
+      >
+        <Story />
+      </CodebookDefinitionSlotContext>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await awaitPassiveEffects();
+
+    const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
+    await userEvent.click(editor);
+    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await body.findByRole('dialog', { name: 'Insert an attribute' }),
+    );
+    const create = menu.getByRole('option', {
+      name: /Create dynamic attribute/,
+    });
+    await expect(create).toHaveAccessibleDescription(
+      'Adds it to the participant.',
+    );
+    await userEvent.click(create);
+    await waitFor(async () => {
+      await expect(
+        editor.querySelector('[data-inline-value="ego_dynamic_created"]'),
+      ).not.toBeNull();
+    });
   },
 };

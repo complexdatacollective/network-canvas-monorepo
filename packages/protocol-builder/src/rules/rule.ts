@@ -76,6 +76,7 @@ const isAnswered = (value: unknown): boolean => {
 export type RulePart =
   | 'target'
   | 'entityType'
+  | 'function'
   | 'attribute'
   | 'operator'
   | 'value';
@@ -126,6 +127,11 @@ export const incompleteRulePart = (
     // asks with its operator control.
     case 'participant':
       return typeof options.is === 'boolean' ? undefined : 'operator';
+    // A comparison of the result of one of the owner's uses of a function.
+    case 'function': {
+      if (!isAnswered(options.function)) return 'function';
+      return missingOperatorOrOperand(options);
+    }
     default:
       return 'target';
   }

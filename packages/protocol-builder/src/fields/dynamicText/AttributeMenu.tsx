@@ -1,135 +1,34 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import { useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { RichTextInsertState } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
-import type { DynamicValueRole } from '@codaco/protocol-validation';
-
 import {
-  type DynamicValueChoice,
-  isFlagChoice,
-} from '../../localization/dynamicValueCatalog.ts';
-import { attributeGroupMessages } from '../attributeGroups.ts';
-import type { VariablePickerOption } from '../VariablePickerField.tsx';
-import VariablePickerList, {
-  type VariablePickerGroup,
-} from '../VariablePickerList.tsx';
-import { variablePillKindOf } from '../VariablePill.tsx';
+  type DynamicValueRole,
+  dynamicValueNameFor,
+  type FunctionKind,
+  type FunctionUse,
+} from '@codaco/protocol-validation';
+
+import VariablePickerList from '../VariablePickerList.tsx';
 import {
   ATTRIBUTE_MENU_LABEL,
   AttributeMenuButton,
   useAttributeMenuState,
 } from './AttributeMenuButton.tsx';
+import { useCodebookDefinitionSlot } from './codebookDefinitionSlot.ts';
 import {
   type DynamicTextEnvironment,
+  type FunctionSettingsSource,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
-
-const messages = defineMessages({
-  needsAnswerLabels: {
-    id: 'protocolBuilder.dynamicText.needsAnswerLabels',
-    defaultMessage: 'Add labels for its yes and no answers first',
-    description:
-      'Second line of an entry in the insert-a-value menu that cannot be chosen yet. The entry is a yes-or-no attribute without its own words for its two answers, so the text has nothing in the protocol’s languages to show for it. The researcher can add those words where the attribute is set up.',
-  },
-  switchHasNoLabels: {
-    id: 'protocolBuilder.attributeMenu.switchHasNoLabels',
-    defaultMessage:
-      'A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.',
-    description:
-      'Shown under an entry in the attribute list of a text editor that cannot be chosen. The entry is a yes-or-no attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
-  },
-});
-
-/** The group of the attribute list that a value is listed in. */
-type GroupId =
-  | 'node'
-  | 'edge'
-  | 'firstNode'
-  | 'secondNode'
-  | 'ego'
-  | 'interview';
-
-const GROUP_ORDER: readonly GroupId[] = [
-  'node',
-  'edge',
-  'firstNode',
-  'secondNode',
-  'ego',
-  'interview',
-];
-
-const groupOfRole = (role: DynamicValueRole | undefined): GroupId => {
-  switch (role) {
-    case undefined:
-      return 'interview';
-    case 'ego':
-      return 'ego';
-    case 'edge':
-      return 'edge';
-    case 'dyadSource':
-    case 'edgeFrom':
-      return 'firstNode';
-    case 'dyadTarget':
-    case 'edgeTo':
-      return 'secondNode';
-    case 'node':
-    case 'focal':
-    default:
-      return 'node';
-  }
-};
-
-const unavailableReasonOf = (
-  intl: IntlShape,
-  choice: DynamicValueChoice,
-): string | undefined => {
-  switch (choice.unshowable) {
-    case 'needsLabels':
-      return intl.formatMessage(messages.needsAnswerLabels);
-    case 'switch':
-      return intl.formatMessage(messages.switchHasNoLabels);
-    case undefined:
-    default:
-      return undefined;
-  }
-};
-
-/**
- * The groups of the attribute list: each value that text here can show,
- * under the heading of whose it is, then the interview's own values. A value
- * that cannot be shown stays in its place, with the reason.
- */
-const attributeMenuGroups = (
-  intl: IntlShape,
-  environment: DynamicTextEnvironment,
-): VariablePickerGroup[] => {
-  const options = new Map<GroupId, VariablePickerOption[]>(
-    GROUP_ORDER.map((id) => [id, []]),
-  );
-  for (const choice of environment.choices) {
-    // A condition only chooses wording; it is never shown.
-    if (isFlagChoice(choice)) continue;
-    const type = variablePillKindOf(choice.variableType);
-    const reason = unavailableReasonOf(intl, choice);
-    options.get(groupOfRole(choice.role))?.push({
-      value: choice.name,
-      label: presentationalTextValue(environment.naming.valueLabel(choice)),
-      ...(type !== undefined && { type }),
-      ...(reason !== undefined && { unavailableReason: reason }),
-    });
-  }
-  return GROUP_ORDER.flatMap((id): VariablePickerGroup[] => {
-    const listed = options.get(id) ?? [];
-    if (listed.length === 0) return [];
-    return [
-      {
-        id,
-        label: intl.formatMessage(attributeGroupMessages[id]),
-        options: listed,
-      },
-    ];
-  });
-};
+import {
+  entityGroups,
+  opensFunctionSettings,
+  parseFunctionRow,
+} from './entityGroups.ts';
+import { FUNCTION_CATALOG, functionUseAddition } from './functionCatalog.ts';
+import { FunctionInsertStep, functionUseOfDraft } from './FunctionPopover.tsx';
 
 /**
  * The Attribute button of a text editor's toolbar, and the list it opens:
@@ -151,41 +50,140 @@ export function AttributeMenu({
 }>) {
   const { commands } = insert;
   const state = useAttributeMenuState(insert);
+  const environment = useDynamicTextEnvironment();
+  const [step, setStep] = useState<FunctionStep | undefined>(undefined);
+  const { writeDefinitions } = environment;
+  // A menu that closes forgets the function whose settings it showed.
+  // Adjusted while rendering, as React documents for state that follows
+  // another.
+  const open = state.menuOpen || insert.trigger !== null;
+  if (!open && step !== undefined) setStep(undefined);
+
+  // The text is changed first and the owner after it, as the field hands
+  // the editor its own document back only while it writes the message.
+  const insertFunction = (use: FunctionUse) => {
+    if (writeDefinitions === undefined) return;
+    const { id, add } = functionUseAddition(use);
+    commands.insertInlineValue(dynamicValueNameFor({ kind: 'function', id }));
+    writeDefinitions(add);
+  };
+  const close = () => {
+    setStep(undefined);
+    state.close();
+  };
+
   return (
     <AttributeMenuButton insert={insert} state={state}>
-      <AttributeList
-        label={ATTRIBUTE_MENU_LABEL}
-        onSelect={(name) => {
-          state.setMenuOpen(false);
-          commands.insertInlineValue(
-            counted !== undefined && name === counted.name
-              ? counted.valueId
-              : name,
-          );
-        }}
-        onClose={state.close}
-      />
+      {step === undefined ? (
+        <AttributeList
+          label={ATTRIBUTE_MENU_LABEL}
+          onSelect={(name) => {
+            const row = parseFunctionRow(name);
+            if (row === undefined) {
+              state.setMenuOpen(false);
+              commands.insertInlineValue(
+                counted !== undefined && name === counted.name
+                  ? counted.valueId
+                  : name,
+              );
+              return;
+            }
+            if (FUNCTION_CATALOG[row.kind].parameters.length > 0) {
+              setStep(row);
+              return;
+            }
+            // A function with no settings goes in at once.
+            const use = functionUseOfDraft(row.kind, row.role, {});
+            state.setMenuOpen(false);
+            if (use !== undefined) insertFunction(use);
+          }}
+          onClose={close}
+          onCreated={(valueName) => commands.insertInlineValue(valueName)}
+        />
+      ) : (
+        <FunctionInsertStep
+          kind={step.kind}
+          role={step.role}
+          source={settingsSourceOf(environment)}
+          onBack={() => setStep(undefined)}
+          onInsert={(use) => {
+            insertFunction(use);
+            close();
+          }}
+        />
+      )}
     </AttributeMenuButton>
   );
 }
+
+/** A function chosen from the list, whose settings are being chosen. */
+type FunctionStep = Readonly<{
+  kind: FunctionKind;
+  role: DynamicValueRole | undefined;
+}>;
+
+/** What the settings of a function in text can choose from. */
+const settingsSourceOf = (
+  environment: DynamicTextEnvironment,
+): FunctionSettingsSource => ({
+  naming: environment.naming,
+  choices: environment.choices,
+  entities: environment.entities,
+  codebook: environment.codebook,
+  readsDynamicAttributes: true,
+});
+
+/** The search box's name, as a screen reader says it: English. */
+const SEARCH_LABEL = 'Find an attribute or function';
+
+const searchMessages = defineMessages({
+  placeholder: {
+    id: 'protocolBuilder.attributeMenu.searchPlaceholder',
+    defaultMessage: 'Find an attribute or function…',
+    description:
+      'Placeholder in the search box at the top of the list of what can be inserted into text: attributes, dynamic attributes, interview attributes and functions.',
+  },
+});
 
 /** The list of the Attribute menu, drawn in its popover. */
 function AttributeList({
   label,
   onSelect,
   onClose,
+  onCreated,
 }: Readonly<{
   label: string;
   onSelect: (name: string) => void;
   onClose: () => void;
+  /** Puts in a dynamic attribute created from the list. */
+  onCreated: (valueName: string) => void;
 }>) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
+  const { createDynamicAttribute } = useCodebookDefinitionSlot();
+  const groups = entityGroups(intl, settingsSourceOf(environment), {
+    values: true,
+    // A function is stored with the owner of the text, so one can be
+    // inserted only where the owner can be written.
+    functions: environment.writeDefinitions !== undefined,
+    ...(createDynamicAttribute !== undefined &&
+      environment.editable && {
+        createDynamicAttribute: (owner) =>
+          createDynamicAttribute(owner, onCreated),
+      }),
+  });
   return (
     <VariablePickerList
       aria-label={label}
-      groups={attributeMenuGroups(intl, environment)}
-      optionPill={(option) => environment.naming.pillFor(option.value)}
+      groups={groups}
+      optionPill={(option) =>
+        parseFunctionRow(option.value) === undefined
+          ? environment.naming.pillFor(option.value)
+          : { name: option.label, kind: 'function' }
+      }
+      opensStep={opensFunctionSettings}
+      searchPlaceholder={intl.formatMessage(searchMessages.placeholder)}
+      searchLabel={SEARCH_LABEL}
       onSelect={onSelect}
       onOpenChange={(next) => {
         if (!next) onClose();

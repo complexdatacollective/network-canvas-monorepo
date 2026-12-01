@@ -1,0 +1,868 @@
+import { Select } from '@base-ui/react/select';
+import { Ban, Check, ChevronsUpDown, Plus } from 'lucide-react';
+import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import { Badge } from '@codaco/fresco-ui/Badge';
+import { Button } from '@codaco/fresco-ui/Button';
+import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
+import { comboboxTriggerVariants } from '@codaco/fresco-ui/form/fields/Combobox/shared';
+import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import { getInputState } from '@codaco/fresco-ui/form/utils/getInputState';
+import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
+import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@codaco/fresco-ui/Table';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+import type { Variable } from '@codaco/protocol-validation';
+
+import type { CodebookSubject } from '../codebook/editing.ts';
+import { variableTypeLabel } from '../codebook/variableTypeLabels.ts';
+import { variablesForSubject } from '../protocol-context.ts';
+import type { DataFileColumn } from '../resources/types.ts';
+import {
+  COLUMN_ATTRIBUTE_TYPES,
+  type ColumnAttributeType,
+  type ColumnMappingEntry,
+  nodeTypeName,
+  readColumnMapping,
+  useCreateColumnAttribute,
+  useSetColumnAttributeType,
+} from '../sections/data-file-columns/useColumnMapping.ts';
+import { useProtocolContext } from '../state/protocolContext.ts';
+import { VariablePill } from './VariablePill.tsx';
+
+const columnMappingMessages = defineMessages({
+  columnHeading: {
+    id: 'protocolBuilder.columnMapping.columnHeading',
+    defaultMessage: 'Column in the data file',
+    description:
+      'Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file.',
+  },
+  attributeHeading: {
+    id: 'protocolBuilder.columnMapping.attributeHeading',
+    defaultMessage: 'Attribute of {type} nodes',
+    description:
+      'Heading of the second column of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
+  },
+  attributesGroup: {
+    id: 'protocolBuilder.columnMapping.attributesGroup',
+    defaultMessage: 'Attributes of {type} nodes',
+    description:
+      'Heading of the group of attributes in the list that opens from a row of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
+  },
+  summary: {
+    id: 'protocolBuilder.columnMapping.summary',
+    defaultMessage:
+      '<b>{mapped, number} of {total, plural, one {# column is mapped.} other {# columns are mapped.}}</b>',
+    description:
+      'First sentence above the table that maps the columns of a data file to attributes. mapped is how many columns are stored in an attribute; total is how many columns the file has. The b tags make the sentence bold.',
+  },
+  matchedSummary: {
+    id: 'protocolBuilder.columnMapping.matchedSummary',
+    defaultMessage:
+      '{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute.} other {# were mapped automatically, because their headings are the names of attributes.}}',
+    description:
+      'Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading. matched is how many such columns there are.',
+  },
+  noColumns: {
+    id: 'protocolBuilder.columnMapping.noColumns',
+    defaultMessage: 'The data file has no columns to map.',
+    description:
+      'Shown in place of the table that maps the columns of a data file to attributes, when the file has no columns.',
+  },
+  notMapped: {
+    id: 'protocolBuilder.columnMapping.notMapped',
+    defaultMessage: 'Not mapped',
+    description:
+      'Shown in a row’s attribute control while the column of the data file is not stored in any attribute.',
+  },
+  leaveUnmapped: {
+    id: 'protocolBuilder.columnMapping.leaveUnmapped',
+    defaultMessage: 'Leave this column unmapped',
+    description:
+      'Choice in a row’s attribute list that stores the column of the data file in no attribute, so the nodes that the stage creates do not include it.',
+  },
+  createNamed: {
+    id: 'protocolBuilder.columnMapping.createNamed',
+    defaultMessage: 'Create a new attribute named <code>{heading}</code>',
+    description:
+      'Choice in a row’s attribute list that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated; the code tags show it in a monospaced font.',
+  },
+  createDescription: {
+    id: 'protocolBuilder.columnMapping.createDescription',
+    defaultMessage: 'You can choose its type next.',
+    description:
+      'Line under the choice that creates a new attribute for a column, saying that a type control appears beside the attribute once it has been created.',
+  },
+  usedByColumn: {
+    id: 'protocolBuilder.columnMapping.usedByColumn',
+    defaultMessage: 'Already used by the <code>{column}</code> column',
+    description:
+      'Shown beside an attribute in a row’s attribute list that cannot be chosen, because another column of the data file is already stored in it. column is that column’s heading and is not translated; the code tags show it in a monospaced font.',
+  },
+  encrypted: {
+    id: 'protocolBuilder.columnMapping.encrypted',
+    defaultMessage:
+      'Encrypted attributes cannot store a column, because the data file is stored without encryption.',
+    description:
+      'Shown beside an encrypted attribute in a row’s attribute list, which cannot be chosen.',
+  },
+  typeLabel: {
+    id: 'protocolBuilder.columnMapping.typeLabel',
+    defaultMessage: 'Type',
+    description:
+      'Label of the control beside an attribute that was just created for a column of a data file, which chooses what kind of answer the attribute records.',
+  },
+  matchedByName: {
+    id: 'protocolBuilder.columnMapping.matchedByName',
+    defaultMessage: 'Matched by name',
+    description:
+      'Badge on a row whose column is stored in the attribute that has the same name as the column’s heading.',
+  },
+  mapped: {
+    id: 'protocolBuilder.columnMapping.mapped',
+    defaultMessage: 'Mapped',
+    description:
+      'Badge on a row whose column is stored in an attribute that the researcher chose.',
+  },
+  newAttribute: {
+    id: 'protocolBuilder.columnMapping.newAttribute',
+    defaultMessage: 'New attribute',
+    description:
+      'Badge on a row whose column is stored in an attribute that was created for it while this stage was being edited.',
+  },
+  notIncluded: {
+    id: 'protocolBuilder.columnMapping.notIncluded',
+    defaultMessage: 'Not included',
+    description:
+      'Badge on a row whose column is stored in no attribute, so the nodes that the stage creates do not include it.',
+  },
+  notInFile: {
+    id: 'protocolBuilder.columnMapping.notInFile',
+    defaultMessage: 'Not in the data file',
+    description:
+      'Badge on a row whose column the mapping names but the chosen data file does not have, for example after the file was replaced by another one.',
+  },
+  remove: {
+    id: 'protocolBuilder.columnMapping.remove',
+    defaultMessage: 'Remove',
+    description:
+      'Button on a row whose column is not in the data file, which removes the row from the mapping.',
+  },
+});
+
+const UNMAPPED = 'column-mapping:unmapped';
+const CREATE = 'column-mapping:create';
+
+const CODE = {
+  code: (chunks: ReactNode[]) => (
+    <code className="font-monospace text-match-parent" dir="auto">
+      {chunks}
+    </code>
+  ),
+};
+
+const BOLD = { b: (chunks: ReactNode[]) => <strong>{chunks}</strong> };
+
+/** Whether an attribute is the one whose name or id is a column's heading. */
+const matchesHeading = (
+  heading: string,
+  variableId: string,
+  variable: Readonly<Variable> | undefined,
+): boolean =>
+  variableId === heading ||
+  (variable !== undefined &&
+    variable.name.normalize('NFC') === heading.normalize('NFC'));
+
+export type ColumnMappingFieldProps = CreateFormFieldProps<
+  Record<string, unknown>[],
+  'div',
+  {
+    /** The columns of the data file, in the order of the file. */
+    columns: readonly DataFileColumn[] | undefined;
+    /** The node type whose attributes the columns are stored in. */
+    subject: CodebookSubject | undefined;
+    /**
+     * The attributes that were created for a column while this stage was
+     * being edited. Each is shown with its type, which can still be changed.
+     */
+    created: ReadonlySet<string>;
+    /** An attribute was created for a column. */
+    onCreated: (variableId: string) => void;
+    /** A note under the table, already formatted. */
+    note?: string;
+  }
+>;
+
+type Row =
+  | Readonly<{ kind: 'column'; column: DataFileColumn; variable?: string }>
+  | Readonly<{ kind: 'missing'; heading: string; variable: string }>;
+
+/**
+ * The table that maps each column of a data file to an attribute of the
+ * stage's node type: one row for each column, in the order of the file, with
+ * the attribute that stores it, or none. A column that is not mapped is not
+ * included in the nodes that the stage creates.
+ *
+ * A column can be stored in an existing attribute, in a new attribute named
+ * after its heading, or in none. A new attribute starts with the type
+ * inferred from the column's values, and its type can be changed for as long
+ * as the stage is being edited. Each attribute stores one column at most, and
+ * an encrypted attribute stores none.
+ *
+ * A row whose column the data file does not have (the file was replaced by
+ * one without it) is marked, and can be removed; the field's rule refuses the
+ * mapping until it is.
+ */
+export default function ColumnMappingField(props: ColumnMappingFieldProps) {
+  const {
+    id,
+    value,
+    onChange,
+    columns,
+    subject,
+    created,
+    onCreated,
+    note,
+    disabled = false,
+    readOnly = false,
+    'aria-describedby': ariaDescribedBy,
+    'aria-invalid': invalid = false,
+  } = props;
+  const intl = useAppIntl();
+  const scopeId = useId();
+  const attributeHeadingId = `${scopeId}-attribute`;
+  const protocolContext = useProtocolContext();
+  const variables = useMemo(
+    () =>
+      subject === undefined
+        ? {}
+        : variablesForSubject(protocolContext, subject),
+    [protocolContext, subject],
+  );
+  const typeName = nodeTypeName(protocolContext, subject);
+  const mapping = useMemo(() => readColumnMapping(value) ?? [], [value]);
+  const locked = disabled || readOnly;
+
+  const rows = useMemo<readonly Row[]>(() => {
+    if (columns === undefined) return [];
+    const byColumn = new Map(mapping.map((entry) => [entry.column, entry]));
+    const inFile = new Set(columns.map(({ heading }) => heading));
+    return [
+      ...columns.map((column): Row => ({
+        kind: 'column',
+        column,
+        ...(byColumn.has(column.heading)
+          ? { variable: byColumn.get(column.heading)?.variable }
+          : {}),
+      })),
+      ...mapping
+        .filter(({ column }) => !inFile.has(column))
+        .map(({ column, variable }): Row => ({
+          kind: 'missing',
+          heading: column,
+          variable,
+        })),
+    ];
+  }, [columns, mapping]);
+
+  const write = useCallback(
+    (next: readonly ColumnMappingEntry[]) => {
+      onChange?.(next.map((entry) => ({ ...entry })));
+    },
+    [onChange],
+  );
+
+  const assign = useCallback(
+    (heading: string, variable: string | undefined) => {
+      const others = mapping.filter(({ column }) => column !== heading);
+      if (variable === undefined) {
+        write(others);
+        return;
+      }
+      // In the order of the file, so a mapping reads as the file does.
+      const order = new Map(
+        (columns ?? []).map(({ heading: name }, index) => [name, index]),
+      );
+      write(
+        [...others, { column: heading, variable }].toSorted(
+          (first, second) =>
+            (order.get(first.column) ?? Number.MAX_SAFE_INTEGER) -
+            (order.get(second.column) ?? Number.MAX_SAFE_INTEGER),
+        ),
+      );
+    },
+    [columns, mapping, write],
+  );
+
+  const columnOf = useMemo(
+    () => new Map(mapping.map(({ column, variable }) => [variable, column])),
+    [mapping],
+  );
+
+  // While the data file is unread there is no table, but a save made then
+  // can be refused (`useColumnMappingRule`), so the field is still there to
+  // be described by its refusal and marked invalid.
+  if (columns === undefined) {
+    return (
+      <div
+        id={id}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalid || undefined}
+      />
+    );
+  }
+
+  const mappedCount = rows.filter(
+    (row) => row.kind === 'column' && row.variable !== undefined,
+  ).length;
+  // An attribute created for a column is named after its heading, but was
+  // not matched: its row says "New attribute", and so does the count.
+  const matchedCount = rows.filter(
+    (row) =>
+      row.kind === 'column' &&
+      row.variable !== undefined &&
+      !created.has(row.variable) &&
+      matchesHeading(row.column.heading, row.variable, variables[row.variable]),
+  ).length;
+  const attributeHeading =
+    typeName === undefined
+      ? undefined
+      : intl.formatMessage(columnMappingMessages.attributeHeading, {
+          type: typeName,
+        });
+  const attributesGroup =
+    typeName === undefined
+      ? undefined
+      : intl.formatMessage(columnMappingMessages.attributesGroup, {
+          type: typeName,
+        });
+
+  return (
+    <div
+      id={id}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={invalid || undefined}
+      className="flex w-full min-w-0 flex-col"
+    >
+      {columns.length === 0 ? (
+        <p className="text-sm text-current/70 italic">
+          {intl.formatMessage(columnMappingMessages.noColumns)}
+        </p>
+      ) : (
+        <>
+          <p className="mb-4 text-sm" aria-live="polite">
+            {intl.formatMessage(columnMappingMessages.summary, {
+              mapped: mappedCount,
+              total: columns.length,
+              ...BOLD,
+            })}
+            {matchedCount > 0 && (
+              <>
+                {' '}
+                {intl.formatMessage(columnMappingMessages.matchedSummary, {
+                  matched: matchedCount,
+                })}
+              </>
+            )}
+          </p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  {intl.formatMessage(columnMappingMessages.columnHeading)}
+                </TableHead>
+                <TableHead id={attributeHeadingId}>
+                  {attributeHeading}
+                </TableHead>
+                <TableHead>
+                  <span className="sr-only" lang="en">
+                    Status
+                  </span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) =>
+                row.kind === 'column' ? (
+                  <ColumnRow
+                    key={`column:${row.column.heading}`}
+                    column={row.column}
+                    variable={row.variable}
+                    variables={variables}
+                    groupLabel={attributesGroup}
+                    columnOf={columnOf}
+                    created={created}
+                    onCreated={onCreated}
+                    subject={subject}
+                    locked={locked}
+                    labelledBy={attributeHeadingId}
+                    onAssign={assign}
+                  />
+                ) : (
+                  <MissingColumnRow
+                    key={`missing:${row.heading}`}
+                    heading={row.heading}
+                    variable={row.variable}
+                    variables={variables}
+                    locked={locked}
+                    invalid={invalid}
+                    onRemove={() => assign(row.heading, undefined)}
+                  />
+                ),
+              )}
+            </TableBody>
+          </Table>
+        </>
+      )}
+      {note !== undefined && (
+        <Alert variant="info" className="mt-6">
+          <AlertDescription>{note}</AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+/** The cell that names a column: its heading. */
+function HeadingCell({ id, heading }: { id: string; heading: string }) {
+  return (
+    <TableCell id={id} className="align-top">
+      <span
+        className="font-monospace text-match-parent wrap-anywhere"
+        dir="auto"
+      >
+        {heading}
+      </span>
+    </TableCell>
+  );
+}
+
+type ColumnRowProps = Readonly<{
+  column: DataFileColumn;
+  variable: string | undefined;
+  variables: Readonly<Record<string, Readonly<Variable>>>;
+  /** The heading of the group of attributes in the row's list. */
+  groupLabel: string | undefined;
+  columnOf: ReadonlyMap<string, string>;
+  created: ReadonlySet<string>;
+  onCreated: (variableId: string) => void;
+  subject: CodebookSubject | undefined;
+  locked: boolean;
+  labelledBy: string;
+  onAssign: (heading: string, variable: string | undefined) => void;
+}>;
+
+/** One column of the data file, and the attribute that stores it. */
+function ColumnRow({
+  column,
+  variable,
+  variables,
+  groupLabel,
+  columnOf,
+  created,
+  onCreated,
+  subject,
+  locked,
+  labelledBy,
+  onAssign,
+}: ColumnRowProps) {
+  const intl = useAppIntl();
+  const headingId = useId();
+  const typeId = useId();
+  const createAttribute = useCreateColumnAttribute(subject);
+  const setAttributeType = useSetColumnAttributeType(subject);
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const { heading } = column;
+  const held = variable === undefined ? undefined : variables[variable];
+  const isNew = variable !== undefined && created.has(variable);
+
+  // A new attribute cannot take a name that another attribute already has.
+  const nameTaken = Object.values(variables).some(
+    ({ name }) => name.normalize('NFC') === heading.normalize('NFC'),
+  );
+
+  const choose = async (next: string) => {
+    setRefusal(undefined);
+    if (next === UNMAPPED) {
+      onAssign(heading, undefined);
+      return;
+    }
+    if (next !== CREATE) {
+      onAssign(heading, next);
+      return;
+    }
+    setBusy(true);
+    const outcome = await createAttribute(column);
+    setBusy(false);
+    if (outcome.status === 'refused') {
+      setRefusal(outcome.message);
+      return;
+    }
+    onCreated(outcome.variableId);
+    onAssign(heading, outcome.variableId);
+  };
+
+  const changeType = async (type: ColumnAttributeType) => {
+    if (variable === undefined) return;
+    setRefusal(undefined);
+    setBusy(true);
+    const outcome = await setAttributeType(variable, type, column);
+    setBusy(false);
+    if (outcome.status === 'refused') setRefusal(outcome.message);
+  };
+
+  const status = (() => {
+    if (variable === undefined) {
+      return (
+        <Badge tone="neutral" appearance="outline" size="sm">
+          {intl.formatMessage(columnMappingMessages.notIncluded)}
+        </Badge>
+      );
+    }
+    if (isNew) {
+      return (
+        <Badge
+          tone="info"
+          appearance="outline"
+          size="sm"
+          icon={<Plus aria-hidden className="size-3" />}
+        >
+          {intl.formatMessage(columnMappingMessages.newAttribute)}
+        </Badge>
+      );
+    }
+    return (
+      <Badge
+        tone="success"
+        appearance="outline"
+        size="sm"
+        icon={<Check aria-hidden className="size-3" />}
+      >
+        {intl.formatMessage(
+          matchesHeading(heading, variable, held)
+            ? columnMappingMessages.matchedByName
+            : columnMappingMessages.mapped,
+        )}
+      </Badge>
+    );
+  })();
+
+  return (
+    <TableRow data-column={heading}>
+      <HeadingCell id={headingId} heading={heading} />
+      <TableCell>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-48 flex-1">
+            <ColumnAttributeSelect
+              heading={heading}
+              variable={variable}
+              variables={variables}
+              groupLabel={groupLabel}
+              columnOf={columnOf}
+              offerCreate={subject !== undefined && !nameTaken}
+              disabled={locked || busy}
+              labelledBy={`${labelledBy} ${headingId}`}
+              onChoose={(next) => {
+                void choose(next);
+              }}
+            />
+          </div>
+          {isNew && held !== undefined && (
+            <div className="flex items-center gap-2">
+              <label
+                id={typeId}
+                className="font-heading text-sm font-bold text-current/70"
+              >
+                {intl.formatMessage(columnMappingMessages.typeLabel)}
+              </label>
+              <div className="w-40">
+                <SelectField
+                  aria-labelledby={`${typeId} ${headingId}`}
+                  size="sm"
+                  value={held.type}
+                  disabled={locked || busy}
+                  options={COLUMN_ATTRIBUTE_TYPES.map((type) => {
+                    const label = variableTypeLabel(type);
+                    return {
+                      value: type,
+                      label:
+                        label === undefined ? type : intl.formatMessage(label),
+                    };
+                  })}
+                  onChange={(next) => {
+                    const type = COLUMN_ATTRIBUTE_TYPES.find(
+                      (candidate) => candidate === next,
+                    );
+                    if (type !== undefined && type !== held.type) {
+                      void changeType(type);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+        {refusal !== undefined && (
+          <p className="text-destructive-ink mt-2 text-sm" role="alert">
+            {refusal}
+          </p>
+        )}
+      </TableCell>
+      <TableCell className="whitespace-nowrap">{status}</TableCell>
+    </TableRow>
+  );
+}
+
+/** A row whose column the data file does not have. */
+function MissingColumnRow({
+  heading,
+  variable,
+  variables,
+  locked,
+  invalid,
+  onRemove,
+}: Readonly<{
+  heading: string;
+  variable: string;
+  variables: Readonly<Record<string, Readonly<Variable>>>;
+  locked: boolean;
+  /**
+   * Whether the field's refusal is shown: the rows it is about are marked, so
+   * a refused save moves focus to the first one's Remove button.
+   */
+  invalid: boolean;
+  onRemove: () => void;
+}>) {
+  const intl = useAppIntl();
+  const headingId = useId();
+  const held = variables[variable];
+  return (
+    <TableRow data-column={heading} aria-invalid={invalid}>
+      <HeadingCell id={headingId} heading={heading} />
+      <TableCell>
+        <div className="flex flex-wrap items-center gap-3">
+          <VariablePill
+            name={held?.name ?? variable}
+            {...(held === undefined ? { missing: true } : { kind: held.type })}
+            size="md"
+          />
+          {!locked && (
+            <Button
+              type="button"
+              size="sm"
+              variant="text"
+              aria-describedby={headingId}
+              onClick={onRemove}
+            >
+              {intl.formatMessage(columnMappingMessages.remove)}
+            </Button>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        <Badge tone="destructive" appearance="outline" size="sm">
+          {intl.formatMessage(columnMappingMessages.notInFile)}
+        </Badge>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+type ColumnAttributeSelectProps = Readonly<{
+  heading: string;
+  variable: string | undefined;
+  variables: Readonly<Record<string, Readonly<Variable>>>;
+  groupLabel: string | undefined;
+  columnOf: ReadonlyMap<string, string>;
+  offerCreate: boolean;
+  disabled: boolean;
+  labelledBy: string;
+  onChoose: (value: string) => void;
+}>;
+
+/**
+ * The attribute that stores one column: none, a new one named after the
+ * column's heading, or one of the node type's attributes. An attribute that
+ * another column is stored in, or that is encrypted, is listed and cannot be
+ * chosen, with the reason beside it.
+ *
+ * A select rather than the attribute picker, because the two choices before
+ * the attributes are not attributes, and the picker lists only attributes.
+ */
+function ColumnAttributeSelect({
+  heading,
+  variable,
+  variables,
+  groupLabel,
+  columnOf,
+  offerCreate,
+  disabled,
+  labelledBy,
+  onChoose,
+}: ColumnAttributeSelectProps) {
+  const intl = useAppIntl();
+  const portalContainer = usePortalContainer();
+  const reasonPrefix = useId();
+  const held = variable === undefined ? undefined : variables[variable];
+  const attributes = useMemo(
+    () =>
+      Object.entries(variables).toSorted(([, first], [, second]) =>
+        first.name.localeCompare(second.name, intl.locale),
+      ),
+    [intl.locale, variables],
+  );
+
+  return (
+    <Select.Root
+      value={variable ?? UNMAPPED}
+      onValueChange={(next) => {
+        if (typeof next === 'string' && next !== (variable ?? UNMAPPED)) {
+          onChoose(next);
+        }
+      }}
+      disabled={disabled}
+    >
+      <Select.Trigger
+        aria-labelledby={labelledBy}
+        className={comboboxTriggerVariants({
+          className: 'w-full',
+          state: getInputState({ disabled }),
+        })}
+      >
+        <Select.Value className="min-w-0 flex-1 truncate text-start">
+          {() =>
+            variable === undefined ? (
+              <span className="text-input-contrast/70 italic">
+                {intl.formatMessage(columnMappingMessages.notMapped)}
+              </span>
+            ) : (
+              <VariablePill
+                name={held?.name ?? variable}
+                {...(held === undefined
+                  ? { missing: true }
+                  : { kind: held.type })}
+                size="sm"
+              />
+            )
+          }
+        </Select.Value>
+        <Select.Icon className="shrink-0">
+          <ChevronsUpDown aria-hidden className="h-[1.2em] w-[1.2em]" />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal container={portalContainer ?? undefined}>
+        <Select.Positioner className="z-3000" alignItemWithTrigger={false}>
+          <Select.Popup
+            className={cx(
+              'elevation-high rounded-sm border-2 border-transparent',
+              'bg-surface-popover text-surface-popover-contrast',
+              'max-h-96 max-w-(--available-width) overflow-auto',
+              'w-max min-w-[min(var(--anchor-width),var(--available-width))]',
+            )}
+          >
+            <Select.List className="p-1">
+              <Select.Item value={UNMAPPED} className={dropdownItemVariants()}>
+                <Ban aria-hidden className="h-[1.2em] w-[1.2em] shrink-0" />
+                <Select.ItemText className="flex-1">
+                  {intl.formatMessage(columnMappingMessages.leaveUnmapped)}
+                </Select.ItemText>
+                <Select.ItemIndicator>
+                  <Check aria-hidden className="h-[1.2em] w-[1.2em]" />
+                </Select.ItemIndicator>
+              </Select.Item>
+              {offerCreate && (
+                <Select.Item
+                  value={CREATE}
+                  className={dropdownItemVariants()}
+                  aria-describedby={`${reasonPrefix}-create`}
+                >
+                  <Plus aria-hidden className="h-[1.2em] w-[1.2em] shrink-0" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Select.ItemText>
+                      {intl.formatMessage(columnMappingMessages.createNamed, {
+                        heading,
+                        ...CODE,
+                      })}
+                    </Select.ItemText>
+                    <span
+                      id={`${reasonPrefix}-create`}
+                      aria-hidden
+                      className="text-sm text-current/70"
+                    >
+                      {intl.formatMessage(
+                        columnMappingMessages.createDescription,
+                      )}
+                    </span>
+                  </span>
+                </Select.Item>
+              )}
+              {attributes.length > 0 && (
+                <Select.Group>
+                  {groupLabel !== undefined && (
+                    <Select.GroupLabel className="px-4 pt-3 pb-1 text-sm font-bold text-current/70">
+                      {groupLabel}
+                    </Select.GroupLabel>
+                  )}
+                  {attributes.map(([id, attribute]) => {
+                    const usedBy = columnOf.get(id);
+                    const reason =
+                      attribute.encrypted === true
+                        ? intl.formatMessage(columnMappingMessages.encrypted)
+                        : usedBy !== undefined && usedBy !== heading
+                          ? intl.formatMessage(
+                              columnMappingMessages.usedByColumn,
+                              { column: usedBy, ...CODE },
+                            )
+                          : undefined;
+                    const reasonId = `${reasonPrefix}-${id}`;
+                    return (
+                      <Select.Item
+                        key={id}
+                        value={id}
+                        disabled={reason !== undefined}
+                        className={dropdownItemVariants()}
+                        {...(reason === undefined
+                          ? {}
+                          : { 'aria-describedby': reasonId })}
+                      >
+                        <Select.ItemText className="shrink-0">
+                          <VariablePill
+                            name={attribute.name}
+                            kind={attribute.type}
+                            size="sm"
+                          />
+                        </Select.ItemText>
+                        {reason !== undefined && (
+                          <span
+                            id={reasonId}
+                            className="text-sm whitespace-normal text-current/70"
+                          >
+                            {reason}
+                          </span>
+                        )}
+                        <Select.ItemIndicator className="ms-auto">
+                          <Check aria-hidden className="h-[1.2em] w-[1.2em]" />
+                        </Select.ItemIndicator>
+                      </Select.Item>
+                    );
+                  })}
+                </Select.Group>
+              )}
+            </Select.List>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
+  );
+}

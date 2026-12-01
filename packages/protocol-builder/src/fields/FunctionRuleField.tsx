@@ -1,0 +1,223 @@
+import { useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
+import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
+import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import {
+  type DynamicValueRole,
+  dynamicValueNameFor,
+  type FunctionKind,
+} from '@codaco/protocol-validation';
+
+import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
+import {
+  entityGroups,
+  opensFunctionSettings,
+  parseFunctionRow,
+} from './dynamicText/entityGroups.ts';
+import { FUNCTION_CATALOG } from './dynamicText/functionCatalog.ts';
+import {
+  type FunctionDraft,
+  FunctionSettings,
+  functionUseOfDraft,
+  initialDraft,
+} from './dynamicText/FunctionPopover.tsx';
+import VariablePickerList from './VariablePickerList.tsx';
+import { VariablePill } from './VariablePill.tsx';
+
+const messages = defineMessages({
+  change: {
+    id: 'protocolBuilder.ruleEditor.changeFunction',
+    defaultMessage: 'Change function',
+    description:
+      'Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number.',
+  },
+  use: {
+    id: 'protocolBuilder.ruleEditor.useFunction',
+    defaultMessage: 'Use this function',
+    description:
+      'Button under the settings of a function chosen in the rule editor, which makes the rule compare the result of the function with these settings.',
+  },
+  back: {
+    id: 'protocolBuilder.ruleEditor.backToFunctions',
+    defaultMessage: 'Back',
+    description:
+      'Button under the settings of a function chosen in the rule editor, which goes back to the list of functions without choosing it.',
+  },
+  noFunctions: {
+    id: 'protocolBuilder.ruleEditor.noFunctions',
+    defaultMessage:
+      'There is no function whose result a rule can compare here.',
+    description:
+      'Shown in place of the list of functions in the rule editor when none can be compared where the rule is.',
+  },
+});
+
+/** The accessible name of the list of functions: English. */
+const LIST_LABEL = 'Functions';
+
+type FunctionRuleFieldProps = CreateFormFieldProps<
+  string,
+  'div',
+  {
+    /** The owner's uses of functions, and how to add one. */
+    source: FunctionRuleSource;
+  }
+>;
+
+/**
+ * Chooses the use of a function whose result a rule compares, by its id
+ * among the owner's uses: the functions in the same groups as the Insert
+ * attribute menu's, without the values that text shows, then the settings
+ * of the one chosen (design §3: a rule can compare "Find attribute (name)"
+ * or "Node number"). Choosing one adds a new use to the owner, and the rule
+ * stores its id.
+ */
+export default function FunctionRuleField({
+  id,
+  value,
+  onChange,
+  source,
+  readOnly,
+  disabled,
+  'aria-describedby': ariaDescribedBy,
+}: FunctionRuleFieldProps) {
+  const intl = useAppIntl();
+  const [choosing, setChoosing] = useState(false);
+  const [step, setStep] = useState<
+    | Readonly<{
+        kind: FunctionKind;
+        role: DynamicValueRole | undefined;
+        draft: FunctionDraft;
+      }>
+    | undefined
+  >(undefined);
+  const chosen =
+    value !== undefined &&
+    value !== '' &&
+    Object.hasOwn(source.functions, value)
+      ? value
+      : undefined;
+  const editable =
+    readOnly !== true && disabled !== true && source.add !== undefined;
+
+  const choose = (
+    use: Parameters<NonNullable<FunctionRuleSource['add']>>[0],
+  ) => {
+    const added = source.add?.(use);
+    if (added === undefined) return;
+    onChange?.(added);
+    setStep(undefined);
+    setChoosing(false);
+  };
+
+  if (step !== undefined) {
+    const use = functionUseOfDraft(step.kind, step.role, step.draft);
+    return (
+      <div
+        id={id}
+        aria-describedby={ariaDescribedBy}
+        data-function-rule-step=""
+      >
+        <FunctionSettings
+          kind={step.kind}
+          role={step.role}
+          draft={step.draft}
+          onDraftChange={(draft) => setStep({ ...step, draft })}
+          source={source}
+        />
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="text"
+            onClick={() => setStep(undefined)}
+          >
+            {intl.formatMessage(messages.back)}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            color="primary"
+            disabled={use === undefined}
+            onClick={() => {
+              if (use !== undefined) choose(use);
+            }}
+          >
+            {intl.formatMessage(messages.use)}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (chosen !== undefined && !choosing) {
+    return (
+      <div
+        id={id}
+        aria-describedby={ariaDescribedBy}
+        className="flex flex-wrap items-center gap-3"
+      >
+        <VariablePill
+          {...source.naming.pillFor(
+            dynamicValueNameFor({ kind: 'function', id: chosen }),
+          )}
+          size="md"
+          describeKind
+        />
+        {editable && (
+          <Button
+            type="button"
+            size="sm"
+            variant="text"
+            onClick={() => setChoosing(true)}
+          >
+            {intl.formatMessage(messages.change)}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const groups = entityGroups(intl, source, {
+    values: false,
+    functions: editable,
+  });
+  return (
+    <div
+      id={id}
+      aria-describedby={ariaDescribedBy}
+      className="border-outline rounded-sm border"
+    >
+      <VariablePickerList
+        aria-label={LIST_LABEL}
+        groups={groups}
+        emptyMessage={intl.formatMessage(messages.noFunctions)}
+        optionPill={(option) => ({
+          name: presentationalTextValue(option.label),
+          kind: 'function',
+        })}
+        opensStep={opensFunctionSettings}
+        onSelect={(row) => {
+          const parsed = parseFunctionRow(row);
+          if (parsed === undefined) return;
+          if (FUNCTION_CATALOG[parsed.kind].parameters.length > 0) {
+            setStep({
+              kind: parsed.kind,
+              role: parsed.role,
+              draft: initialDraft(parsed.kind, source),
+            });
+            return;
+          }
+          const use = functionUseOfDraft(parsed.kind, parsed.role, {});
+          if (use !== undefined) choose(use);
+        }}
+        onOpenChange={(next) => {
+          if (!next && chosen !== undefined) setChoosing(false);
+        }}
+      />
+    </div>
+  );
+}

@@ -41,10 +41,12 @@ import {
   contentHash,
 } from '@codaco/studio-sync/apply';
 
+import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import {
   useConditionsRegistration,
   useFunctionsRegistration,
+  useStageTextOwner,
 } from '../localization/useDynamicValueSite.ts';
 import type {
   StageEditorActions,
@@ -827,7 +829,11 @@ function StageEditorFormBody({
                   unable to write is a property of the edit, not of any one
                   field, so no section has to remember to pass it down.
                 */}
-                <FieldsDisabled disabled={readOnly}>{children}</FieldsDisabled>
+                <StageTextOwner>
+                  <FieldsDisabled disabled={readOnly}>
+                    {children}
+                  </FieldsDisabled>
+                </StageTextOwner>
               </LayoutGroup>
             </form>
             {actions?.({
@@ -842,6 +848,15 @@ function StageEditorFormBody({
       </div>
     </StageEditorFormContext>
   );
+}
+
+/**
+ * Makes the stage the owner of every text editor in it: the conditions and
+ * the uses of functions that a text declares are kept on the stage.
+ */
+function StageTextOwner({ children }: Readonly<{ children: ReactNode }>) {
+  const owner = useStageTextOwner();
+  return <EditorOwnerContext value={owner}>{children}</EditorOwnerContext>;
 }
 
 /**

@@ -6,20 +6,25 @@ import {
   dynamicValueStatus,
   dynamicValueUnshowableReason,
   FALSE_CASE,
+  FUNCTION_RESULT_TYPES,
+  functionInputName,
+  type FunctionUse,
   INTRINSIC_DYNAMIC_VALUES,
   type IntrinsicDynamicValue,
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
   optionCaseKey,
   type ParsedDynamicValuePath,
+  parseDynamicValueName,
   TRUE_CASE,
 } from '@codaco/protocol-validation';
 
 /**
- * Something a piece of stage text can show at one place: a value the
- * interview knows, or an attribute or the label of a node or edge on screen
- * there. What Architect offers to insert, built from the same availability
- * rules the protocol is validated against (`dynamicValueStatus`).
+ * Something a piece of text can show at one place: a value the interview
+ * knows, an attribute, the Label or a dynamic attribute of an entity in
+ * context there, or a use of a function declared beside the text. What
+ * Architect offers to insert, built from the same availability rules the
+ * protocol is validated against (`dynamicValueStatus`).
  */
 export type DynamicValueChoice = Readonly<{
   /**
@@ -29,18 +34,35 @@ export type DynamicValueChoice = Readonly<{
    */
   name: string;
   /**
-   * What it is: a value the interview knows, an attribute, a node's Label,
-   * or a condition declared beside the text.
+   * What it is: a value the interview knows, an attribute, a node's Label, a
+   * dynamic attribute of an entity's type, a use of a function, or a
+   * condition declared beside the text.
    */
-  kind: 'intrinsic' | 'attribute' | 'label' | 'condition';
+  kind:
+    | 'intrinsic'
+    | 'attribute'
+    | 'label'
+    | 'dynamicAttribute'
+    | 'function'
+    | 'condition';
   /** The condition a condition value names. */
   condition?: Readonly<{ id: string }>;
-  /** The role whose value it is, or undefined for an interview value. */
+  /** The use of a function that a function value names. */
+  function?: FunctionUse;
+  /**
+   * The role whose value it is: for a function, the role of the entity that
+   * it is read on. Undefined for an interview value and for a function that
+   * is about no entity (Number of nodes).
+   */
   role: DynamicValueRole | undefined;
-  /** The attribute's id, or the interview value's key; empty for a label. */
+  /**
+   * The attribute's id, the dynamic attribute's id, the function's id, or
+   * the interview value's key; empty for a label.
+   */
   variableId: string;
   /**
-   * The codebook's name for the attribute; undefined for an interview value.
+   * The codebook's name for the attribute or the dynamic attribute;
+   * undefined for anything else.
    */
   variableName: string | undefined;
   variableType: string;
@@ -143,11 +165,7 @@ export const dynamicValueChoices = (
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys of a const object are exactly IntrinsicDynamicValue, which is defined as keyof it
     (Object.keys(INTRINSIC_DYNAMIC_VALUES) as IntrinsicDynamicValue[])
       .filter(
-        (name) =>
-          // SHIM(W1-A): the editor offers only today's date until it names
-          // the interview attributes.
-          name === 'now' &&
-          available({ kind: 'intrinsic', name }).status === 'available',
+        (name) => available({ kind: 'intrinsic', name }).status === 'available',
       )
       .map((name): DynamicValueChoice => ({
         name: dynamicValueNameFor({ kind: 'intrinsic', name }),
@@ -247,12 +265,98 @@ export const dynamicValueChoices = (
           },
         )
       : [];
+  // An entity type's other dynamic attributes, by name.
+  const dynamicAttributesOf = (role: DynamicValueRole): DynamicValueChoice[] =>
+    isAttributeDynamicValueRole(role)
+      ? Object.entries(context.dynamicAttributesFor?.(role) ?? {})
+          .flatMap(([id, { name }]): DynamicValueChoice[] => {
+            const parsed: ParsedDynamicValuePath = {
+              kind: 'dynamicAttribute',
+              role,
+              id,
+            };
+            if (available(parsed).status !== 'available') return [];
+            return [
+              {
+                name: dynamicValueNameFor(parsed),
+                kind: 'dynamicAttribute',
+                role,
+                variableId: id,
+                variableName: name,
+                variableType: 'text',
+                optional: true,
+                numeric: false,
+                options: [],
+                unshowable: undefined,
+              },
+            ];
+          })
+          .toSorted((first, second) =>
+            (first.variableName ?? '').localeCompare(second.variableName ?? ''),
+          )
+      : [];
+  // The uses of functions declared beside the text that it can read here.
+  const functions = Object.entries(context.functions ?? {}).flatMap(
+    ([id, use]): DynamicValueChoice[] => {
+      const parsed: ParsedDynamicValuePath = { kind: 'function', id };
+      const status = available(parsed);
+      if (status.status !== 'available') return [];
+      return [
+        {
+          name: dynamicValueNameFor(parsed),
+          kind: 'function',
+          function: use,
+          role: functionRoleOf(use, context.functions),
+          variableId: id,
+          variableName: undefined,
+          variableType: FUNCTION_RESULT_TYPES[use.function],
+          optional: status.argument.optional,
+          numeric: status.argument.numeric,
+          options: [],
+          unshowable: undefined,
+        },
+      ];
+    },
+  );
   const roles = [...context.roles];
   const attributes = [
     ...roles.filter((role) => role !== 'ego'),
     ...roles.filter((role) => role === 'ego'),
-  ].flatMap((role) => [...labelOf(role), ...attributesOf(role)]);
-  return [...attributes, ...intrinsics, ...conditions];
+  ].flatMap((role) => [
+    ...labelOf(role),
+    ...attributesOf(role),
+    ...dynamicAttributesOf(role),
+  ]);
+  return [...attributes, ...intrinsics, ...functions, ...conditions];
+};
+
+/**
+ * The role of the entity that a use of a function is read on: the node that
+ * it is about, or the entity whose value it reads (through the functions
+ * whose results it takes, among `functions`); undefined for one that is
+ * about no entity (Number of nodes).
+ */
+export const functionRoleOf = (
+  use: FunctionUse,
+  functions: Readonly<Record<string, FunctionUse>> = {},
+): DynamicValueRole | undefined => {
+  const seen = new Set<FunctionUse>();
+  let current: FunctionUse | undefined = use;
+  while (current !== undefined && !seen.has(current)) {
+    seen.add(current);
+    if ('about' in current) return current.about;
+    const input = functionInputName(current);
+    const parsed =
+      input === undefined ? undefined : parseDynamicValueName(input);
+    if (parsed === undefined) return undefined;
+    if (parsed.kind !== 'function') {
+      return 'role' in parsed ? parsed.role : undefined;
+    }
+    current = Object.hasOwn(functions, parsed.id)
+      ? functions[parsed.id]
+      : undefined;
+  }
+  return undefined;
 };
 
 /**

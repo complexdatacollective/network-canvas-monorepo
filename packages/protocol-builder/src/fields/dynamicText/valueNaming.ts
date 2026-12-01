@@ -13,6 +13,8 @@ import {
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
+  type FunctionUse,
+  type IntrinsicDynamicValue,
   optionIdFromCaseKey,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
@@ -25,13 +27,36 @@ import {
   variablePillKindOf,
   type VariablePillProps,
 } from '../VariablePill.tsx';
+import {
+  functionNameMessages,
+  functionUseLabel,
+  TODAY,
+} from './functionCatalog.ts';
 
 export const valueNamingMessages = defineMessages({
-  today: {
-    id: 'protocolBuilder.dynamicText.today',
-    defaultMessage: 'Today’s date',
+  protocolName: {
+    id: 'protocolBuilder.dynamicText.protocolName',
+    defaultMessage: 'Protocol name',
     description:
-      'A value a researcher can insert into text a participant reads: the date on the day the participant reads it.',
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking.',
+  },
+  interviewLanguage: {
+    id: 'protocolBuilder.dynamicText.interviewLanguage',
+    defaultMessage: 'Interview language',
+    description:
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in.',
+  },
+  interviewId: {
+    id: 'protocolBuilder.dynamicText.interviewId',
+    defaultMessage: 'Interview ID',
+    description:
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview.',
+  },
+  deletedFunction: {
+    id: 'protocolBuilder.dynamicText.deletedFunction',
+    defaultMessage: 'Deleted function',
+    description:
+      'Shown in place of a function in a piece of text that a participant reads, when the settings of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
   },
   firstNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadSourceValue',
@@ -150,6 +175,14 @@ export type ValueNaming = Readonly<{
   pillFor: (name: string) => VariablePillProps;
 }>;
 
+/** What each value that the interview knows is called. */
+const INTRINSIC_NAMES = {
+  now: functionNameMessages[TODAY],
+  protocolName: valueNamingMessages.protocolName,
+  interviewLanguage: valueNamingMessages.interviewLanguage,
+  interviewId: valueNamingMessages.interviewId,
+} as const satisfies Record<IntrinsicDynamicValue, unknown>;
+
 export const namingFor = (
   intl: IntlShape,
   sources: NamingSources,
@@ -203,12 +236,47 @@ export const namingFor = (
       : codebookVariable(sources.codebook, parsed.variableId);
   };
   const wordingText = (wording: unknown) => sources.labelText?.(wording) ?? '';
+  const functionUseOf = (id: string): FunctionUse | undefined => {
+    const functions = sources.context.functions;
+    return functions !== undefined && Object.hasOwn(functions, id)
+      ? functions[id]
+      : undefined;
+  };
+  const nodeTypeName = (type: string): string => {
+    const definition = sources.codebook?.node?.[type];
+    return typeof definition?.name === 'string' ? definition.name : type;
+  };
+  // A use of a function, with its settings, said of the node that it is
+  // read on where that is one of two nodes. The values that it reads are
+  // named as they are anywhere else, so each says whose it is.
+  const functionLabel = (
+    id: string,
+    seen: ReadonlySet<string>,
+  ): PresentationalText => {
+    const use = functionUseOf(id);
+    if (use === undefined || seen.has(id)) {
+      return intl.formatMessage(valueNamingMessages.deletedFunction);
+    }
+    const within = new Set([...seen, id]);
+    const text = functionUseLabel(intl, use, {
+      valueName: (name) => {
+        const parsed = parseDynamicValueName(name);
+        return presentationalTextValue(
+          parsed?.kind === 'function'
+            ? functionLabel(parsed.id, within)
+            : recordedLabel(name),
+        );
+      },
+      nodeTypeName,
+    });
+    return 'about' in use ? ofEntity(use.about, text) : text;
+  };
   const recordedLabel = (name: string): PresentationalText => {
     const parsed = parseDynamicValueName(name);
     if (parsed === undefined) return { text: name, dir: 'auto' };
     switch (parsed.kind) {
       case 'intrinsic':
-        return intl.formatMessage(valueNamingMessages.today);
+        return intl.formatMessage(INTRINSIC_NAMES[parsed.name]);
       case 'label':
         return labelOf(parsed.role);
       case 'condition':
@@ -218,18 +286,13 @@ export const namingFor = (
           : intl.formatMessage(valueNamingMessages.deletedCondition);
       case 'dynamicAttribute': {
         // A codebook entity type's, by its name.
-        const named =
-          parsed.role === undefined
-            ? undefined
-            : codebookDynamicAttributeName(parsed.role, parsed.id);
-        return parsed.role === undefined || named === undefined
+        const named = codebookDynamicAttributeName(parsed.role, parsed.id);
+        return named === undefined
           ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
           : attributeLabel(parsed.role, named);
       }
-      // SHIM(W1-A): a function is named as a name that refers to nothing,
-      // until the editor names functions.
       case 'function':
-        return { text: name, dir: 'auto' };
+        return functionLabel(parsed.id, new Set());
       case 'attribute': {
         const variableName = variableOfParsed(parsed)?.name;
         return typeof variableName === 'string' && variableName !== ''
@@ -243,15 +306,25 @@ export const namingFor = (
     }
   };
   const valueLabel = (choice: DynamicValueChoice): PresentationalText => {
-    if (choice.role === undefined) {
-      return intl.formatMessage(valueNamingMessages.today);
+    switch (choice.kind) {
+      case 'intrinsic':
+      case 'condition':
+      case 'function':
+        return recordedLabel(choice.name);
+      case 'label':
+        return choice.role === undefined
+          ? recordedLabel(choice.name)
+          : labelOf(choice.role);
+      case 'dynamicAttribute':
+      case 'attribute':
+      default:
+        return choice.role === undefined
+          ? recordedLabel(choice.name)
+          : attributeLabel(
+              choice.role,
+              choice.variableName ?? choice.variableId,
+            );
     }
-    if (choice.kind === 'condition') return recordedLabel(choice.name);
-    if (choice.kind === 'label') return labelOf(choice.role);
-    return attributeLabel(
-      choice.role,
-      choice.variableName ?? choice.variableId,
-    );
   };
   const answerLabel = (argument: string, key: string): string | undefined => {
     if (key === TRUE_CASE || key === FALSE_CASE) {
@@ -296,15 +369,18 @@ export const namingFor = (
         : interfaceLanguage(label, sources.interfaceLanguage);
     const shown = { name: presentationalTextValue(label), ...language };
     switch (parsed?.kind) {
+      // Today's date is presented as a function; the interview attributes
+      // are text.
       case 'intrinsic':
-        return { ...shown, kind: 'datetime' };
+        return { ...shown, kind: parsed.name === 'now' ? 'function' : 'text' };
+      // A node's Label is a dynamic attribute of its type.
       case 'label':
-        return { ...shown, kind: 'text' };
+        return { ...shown, kind: 'dynamic' };
       case 'condition':
         return { ...shown, kind: 'boolean' };
       case 'dynamicAttribute':
-        return parsed.role === undefined ||
-          codebookDynamicAttributeName(parsed.role, parsed.id) === undefined
+        return codebookDynamicAttributeName(parsed.role, parsed.id) ===
+          undefined
           ? { ...shown, kind: 'dynamic', missing: true }
           : { ...shown, kind: 'dynamic' };
       case 'attribute': {
@@ -318,8 +394,10 @@ export const namingFor = (
               ),
             };
       }
-      // SHIM(W1-A): the editor shows no function yet.
       case 'function':
+        return functionUseOf(parsed.id) === undefined
+          ? { ...shown, kind: 'function', missing: true }
+          : { ...shown, kind: 'function' };
       case undefined:
       default:
         return { ...shown, missing: true };

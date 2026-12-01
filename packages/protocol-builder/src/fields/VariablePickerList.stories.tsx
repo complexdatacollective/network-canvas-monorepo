@@ -9,7 +9,9 @@ import {
   dynamicPill,
   useAttributeGroups,
 } from '../testing/attributePickerGroups.ts';
-import VariablePickerList from './VariablePickerList.tsx';
+import VariablePickerList, {
+  type VariablePickerGroup,
+} from './VariablePickerList.tsx';
 
 function ListHarness() {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
@@ -116,5 +118,125 @@ export const ReasonsInPlace: Story = {
     await userEvent.click(row);
     await expect(canvas.getByTestId('chosen')).toHaveTextContent('nothing');
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
+  },
+};
+
+/** The groups of one entity, as the Insert attribute menu lists them. */
+function EntityGroupsHarness() {
+  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const [closeRequests, setCloseRequests] = useState(0);
+  const [created, setCreated] = useState(0);
+  const node = { id: 'node', label: 'Node', color: 'oklch(0.7 0.15 30)' };
+  const groups: VariablePickerGroup[] = [
+    {
+      id: 'node-attributes',
+      label: 'Attributes',
+      entity: node,
+      ordered: true,
+      options: [
+        { value: 'node_name', label: 'name', type: 'text' },
+        { value: 'node_age', label: 'age', type: 'number' },
+      ],
+    },
+    {
+      id: 'node-dynamic',
+      label: 'Dynamic attributes',
+      entity: node,
+      ordered: true,
+      options: [{ value: 'node_label', label: 'Label' }],
+      action: {
+        label: 'Create dynamic attribute',
+        description: 'Adds it to the Person node type.',
+        onAction: () => setCreated((count) => count + 1),
+      },
+    },
+    {
+      id: 'node-functions',
+      label: 'Functions',
+      entity: node,
+      ordered: true,
+      options: [
+        { value: 'node-number', label: 'Node number' },
+        { value: 'find-attribute', label: 'Find attribute (text to look for)' },
+      ],
+    },
+    {
+      id: 'interview',
+      label: 'Interview',
+      ordered: true,
+      options: [{ value: 'protocolName', label: 'Protocol name' }],
+    },
+  ];
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-8">
+      <Surface floating spacing="none" noContainer>
+        <VariablePickerList
+          groups={groups}
+          onSelect={setChosen}
+          // Find attribute's settings come next, in the same popover.
+          opensStep={(option) => option.value === 'find-attribute'}
+          onOpenChange={(open) => {
+            if (!open) setCloseRequests((count) => count + 1);
+          }}
+          aria-label="Insert an attribute"
+          searchPlaceholder="Find an attribute or function…"
+          searchLabel="Find an attribute or function"
+        />
+      </Surface>
+      <output data-testid="chosen">{chosen ?? 'nothing'}</output>
+      <output data-testid="close-requests">{closeRequests}</output>
+      <output data-testid="created">{created}</output>
+    </div>
+  );
+}
+
+/**
+ * The Insert attribute menu's groups: an entity's heading, in the colour of
+ * its type, above all of its groups, each group named with the entity; a
+ * row that creates a dynamic attribute; and a function whose settings come
+ * next, which is chosen without closing the list.
+ */
+export const GroupedByEntity: Story = {
+  render: () => <EntityGroupsHarness />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('combobox', {
+      name: 'Find an attribute or function',
+    });
+    // One heading for the node, above its three groups.
+    await expect(
+      canvasElement.querySelectorAll('[data-entity-heading="node"]'),
+    ).toHaveLength(1);
+    await expect(
+      canvasElement.querySelectorAll('[data-entity="node"]'),
+    ).toHaveLength(3);
+    await expect(canvas.getByText('Interview')).toBeVisible();
+
+    // A function whose settings come next is chosen, and the list stays.
+    await userEvent.click(
+      canvas.getByRole('option', { name: /Find attribute/ }),
+    );
+    await expect(canvas.getByTestId('chosen')).toHaveTextContent(
+      'find-attribute',
+    );
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
+
+    // The row that creates a dynamic attribute closes the list first.
+    const create = canvas.getByRole('option', {
+      name: /Create dynamic attribute/,
+    });
+    await expect(create).toHaveAccessibleDescription(
+      'Adds it to the Person node type.',
+    );
+    await userEvent.click(create);
+    await expect(canvas.getByTestId('created')).toHaveTextContent('1');
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('1');
+
+    // Any other choice closes it.
+    await userEvent.click(canvas.getByRole('option', { name: /Node number/ }));
+    await waitFor(() =>
+      expect(canvas.getByTestId('chosen')).toHaveTextContent('node-number'),
+    );
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('2');
   },
 };

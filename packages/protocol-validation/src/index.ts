@@ -128,6 +128,7 @@ export {
   type InlineLogic,
   type InlineNode,
   logicBlocksIn,
+  logicSwitchNodes,
   printContentDocument,
   readContentDocument,
   readInlineLogic,
@@ -215,6 +216,7 @@ export {
   type MessageStructureProblem,
   type MessageSwitch,
   type MessageVersion,
+  emptiedSelectVersions,
   messageStructure,
   printMessageStructure,
 } from './localization/messageStructure.ts';
@@ -348,6 +350,7 @@ export {
 // id beside its owner's conditions.
 export {
   createFunctionId,
+  findAttributeCandidates,
   FUNCTION_KINDS,
   FUNCTION_RESULT_TYPES,
   type FunctionKind,
@@ -359,6 +362,7 @@ export {
   type FunctionUse,
   FunctionUseSchema,
 } from './schemas/9/functions.ts';
+export { functionReadsDynamicAttribute } from './schemas/9/function-validation.ts';
 // The default Label: Network Canvas's wording for a node's Label, which
 // every node type starts with; and the one lookup of a node type's Label.
 export {

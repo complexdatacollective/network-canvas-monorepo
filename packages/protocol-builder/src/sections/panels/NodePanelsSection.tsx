@@ -1,10 +1,22 @@
 import { Redacted } from 'effect';
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  defineMessages,
+  formatMessageError,
+} from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
@@ -14,8 +26,8 @@ import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers
 import Section from '@codaco/fresco-ui/Section';
 import type { Asset } from '@codaco/protocol-validation';
 
-import { usePanelColumnMapping } from '../../editors/name-generator-roster/useAutomaticColumnMapping.ts';
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
+import ColumnMappingField from '../../fields/ColumnMappingField.tsx';
 import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { FilterRuleSetField } from '../../fields/RuleSetField.tsx';
@@ -31,7 +43,9 @@ import {
   type RowValues,
   type RowEditorProps,
   type RowPreviewProps,
+  type RowSaveOutcome,
 } from '../../form/rowDialog.tsx';
+import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
 import { asLocalizedString } from '../../localization/localizedText.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
@@ -56,6 +70,14 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import { useRowValue } from '../AttributeCodebookControls.tsx';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
+import {
+  readColumnMapping,
+  type ColumnMappingEntry,
+  nodeTypeName,
+  useDataFileColumns,
+  useColumnMappingRule,
+  useMaintainedColumnMapping,
+} from '../data-file-columns/useColumnMapping.ts';
 import { useStageSubject } from '../useStageSubject.ts';
 
 /** Where every name generator that offers side panels keeps them. */
@@ -300,6 +322,25 @@ export const nodePanelsMessages = defineMessages({
     description:
       'Stands in for the name of a side panel in the list while the researcher has not given it one.',
   },
+  columnsGroupTitle: {
+    id: 'protocolBuilder.nodePanels.columnsGroupTitle',
+    defaultMessage: 'Data file columns',
+    description:
+      'Heading of the part of the side-panel dialog that maps each column of the panel’s data file to an attribute of the stage’s node type. Shown only when the panel lists the people in a data file.',
+  },
+  columnsGroupDescription: {
+    id: 'protocolBuilder.nodePanels.columnsGroupDescription',
+    defaultMessage:
+      'Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this panel creates.',
+    description:
+      'Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
+  },
+  fileUnreadableTitle: {
+    id: 'protocolBuilder.nodePanels.fileUnreadableTitle',
+    defaultMessage: 'This data file could not be read',
+    description:
+      'Warning heading in the side-panel dialog when the panel’s data file could not be opened, so its columns cannot be mapped. The reason underneath comes from the application hosting this editor.',
+  },
   panelSummary: {
     id: 'protocolBuilder.nodePanels.panelSummary',
     defaultMessage:
@@ -503,13 +544,6 @@ export default function NodePanelsSection() {
   // codebook would be offering nothing at all.
   const waiting = subject === undefined;
   const panelsValidation = usePanelsValidation();
-  // Keeps each panel's column mapping in step with its data file when the
-  // panel is saved. Stable, so the list keeps one configuration.
-  const panelColumnMapping = usePanelColumnMapping();
-  const panelRows = useMemo<RowListConfig>(
-    () => ({ ...PANEL_ROWS, beforeSave: panelColumnMapping }),
-    [panelColumnMapping],
-  );
 
   return (
     <BuilderSection
@@ -523,7 +557,7 @@ export default function NodePanelsSection() {
       disabled={waiting}
       capability={PANELS_CAPABILITY}
     >
-      <RowList config={panelRows}>
+      <RowList config={PANEL_ROWS}>
         <Field<typeof ArrayField<RowValues>>
           name={PANELS}
           label={intl.formatMessage(nodePanelsMessages.fieldLabel)}
@@ -557,8 +591,7 @@ const newPanel = () => ({ dataSource: INTERVIEW_NETWORK });
  *
  * A module constant, because nothing in it varies with the stage — see
  * `RowListConfig` for why an identity that moved would cost the researcher the
- * dialog they had open. `NodePanelsSection` adds the step that keeps a panel's
- * column mapping, which keeps one identity as well.
+ * dialog they had open.
  */
 const PANEL_ROWS: RowListConfig = {
   Preview: PanelPreview,
@@ -567,6 +600,7 @@ const PANEL_ROWS: RowListConfig = {
   editTitle: nodePanelsMessages.editTitle,
   formId: 'panel-editor',
   name: PANELS,
+  beforeSave: withPanelColumnMapping,
   normalize: (row) => withoutAbsentEntries(row),
 };
 
@@ -656,6 +690,13 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
           required={PANEL_SOURCE_REQUIRED}
         />
       </Section>
+      {dataSource !== INTERVIEW_NETWORK && (
+        <PanelColumnMapping
+          resourceId={dataSource}
+          openedDataSource={openedDataSource}
+          openedMapping={item.columnMapping}
+        />
+      )}
       <Section
         title={intl.formatMessage(nodePanelsMessages.filterGroupTitle)}
         description={intl.formatMessage(
@@ -681,6 +722,115 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
         />
       </Section>
     </>
+  );
+}
+
+/** Where a panel keeps the attribute that each column of its file is stored in. */
+const COLUMN_MAPPING = 'columnMapping';
+
+/**
+ * The `beforeSave` of a side-panel row: a panel that lists the interview's
+ * own network has no column mapping, which the schema refuses there. A panel
+ * that lists a data file keeps the mapping made in its dialog, whose rule
+ * (`useColumnMappingRule`) refuses the save until there is one.
+ */
+function withPanelColumnMapping(row: RowValues): RowSaveOutcome {
+  const dataSource = asString(row.dataSource);
+  if (dataSource !== undefined && dataSource !== INTERVIEW_NETWORK) {
+    return { row };
+  }
+  const { [COLUMN_MAPPING]: _mapping, ...withoutMapping } = row;
+  return { row: withoutMapping };
+}
+
+/**
+ * Which attribute of the stage's node type stores each column of the panel's
+ * data file: the same table as a roster stage's (`ColumnMappingField`), kept
+ * in step with the panel's file and the stage's node type
+ * (`useMaintainedColumnMapping`).
+ */
+function PanelColumnMapping({
+  resourceId,
+  openedDataSource,
+  openedMapping,
+}: Readonly<{
+  resourceId: string;
+  openedDataSource: string;
+  openedMapping: unknown;
+}>) {
+  const intl = useAppIntl();
+  const storeApi = useContext(FormStoreContext);
+  const { readOnly } = useStageEditorForm();
+  const subject = useStageSubject('node');
+  const protocolContext = useProtocolContext();
+  const typeName = nodeTypeName(protocolContext, subject) ?? '';
+  const { columns, problem } = useDataFileColumns(resourceId);
+  const mapping = useRowValue(COLUMN_MAPPING) ?? openedMapping;
+  const write = useCallback(
+    (next: ColumnMappingEntry[]) => {
+      storeApi?.getState().setFieldValue(COLUMN_MAPPING, next);
+    },
+    [storeApi],
+  );
+  const mappingIsCurrent = useMaintainedColumnMapping({
+    resourceId,
+    mappedFor: openedDataSource,
+    subject,
+    columns,
+    mapping,
+    readOnly,
+    write,
+  });
+  const [created, setCreated] = useState<ReadonlySet<string>>(() => new Set());
+  const onCreated = useCallback((variableId: string) => {
+    setCreated((held) => new Set([...held, variableId]));
+  }, []);
+  const mappingRule = useColumnMappingRule({
+    resourceId,
+    columns,
+    problem,
+    mappingIsCurrent,
+  });
+  const validation = useMemo(
+    () => ({ custom: messageRuleValidation([mappingRule]) }),
+    [mappingRule],
+  );
+  const initialValue = useMemo(
+    () => readColumnMapping(openedMapping)?.map((entry) => ({ ...entry })),
+    [openedMapping],
+  );
+
+  return (
+    <Section
+      title={intl.formatMessage(nodePanelsMessages.columnsGroupTitle)}
+      description={intl.formatMessage(
+        nodePanelsMessages.columnsGroupDescription,
+        { type: typeName },
+      )}
+    >
+      {problem !== undefined && (
+        <Alert variant="warning" className="mb-6">
+          <AlertTitle>
+            {intl.formatMessage(nodePanelsMessages.fileUnreadableTitle)}
+          </AlertTitle>
+          <AlertDescription>
+            {formatMessageError(problem, intl) ?? problem}
+          </AlertDescription>
+        </Alert>
+      )}
+      <Field<typeof ColumnMappingField>
+        name={COLUMN_MAPPING}
+        label={intl.formatMessage(nodePanelsMessages.columnsGroupTitle)}
+        labelHidden
+        component={ColumnMappingField}
+        columns={columns}
+        subject={subject}
+        created={created}
+        onCreated={onCreated}
+        initialValue={initialValue}
+        {...validation}
+      />
+    </Section>
   );
 }
 

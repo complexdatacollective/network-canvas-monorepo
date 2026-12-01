@@ -1,6 +1,7 @@
 'use client';
 
-import { Braces } from 'lucide-react';
+import { Braces, Split } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
 
 import {
   type PresentationalText,
@@ -47,6 +48,198 @@ export const VersionsPillContent = ({
         {first}
       </span>
       {rest}
+    </>
+  );
+};
+
+/**
+ * The look of the pill that inline logic is drawn as, wherever it is drawn
+ * (in an editor, or in a read-only summary of text): a logic block drawn
+ * among words, in the logic block's colours and the type of the text around
+ * it, wrapping like that text, with no padding above or below, so the line
+ * keeps its baseline and its height.
+ */
+export const inlineLogicPillLookClasses = (className?: string) =>
+  cx(
+    'mx-0.5 rounded-xs border-[1.5px] box-decoration-clone px-1.5 py-0',
+    'border-info/50 bg-info/10',
+    className,
+  );
+
+/**
+ * The classes of the pill that inline logic is drawn as in an editor (a set
+ * of versions whose settings the consumer opens: `RichTextVersionsOptions`,
+ * mode `'settings'`): its look, and how it shows that it can be activated
+ * and is selected.
+ */
+export const inlineLogicPillClasses = (className?: string) =>
+  inlineLogicPillLookClasses(
+    cx(
+      'cursor-pointer',
+      'data-selected:outline-info data-selected:outline-2 data-selected:outline-offset-2',
+      className,
+    ),
+  );
+
+/** The logic mark at the start of an inline logic pill. */
+export const InlineLogicPillMark = () => (
+  <Split
+    aria-hidden
+    className="text-info me-1 inline-block size-[0.9em] align-[-0.1em]"
+  />
+);
+
+/** The slash between two versions in an inline logic pill. */
+export const InlineLogicPillSeparator = () => (
+  <span aria-hidden className="text-info/70 mx-1 font-normal">
+    /
+  </span>
+);
+
+/** The most characters of one version that the pill shows before `…`. */
+export const INLINE_LOGIC_VERSION_LENGTH = 40;
+
+/** A piece of a version as its pill shows it. */
+export type InlineLogicPart =
+  | Readonly<{ kind: 'text'; text: string; bold: boolean; italic: boolean }>
+  | Readonly<{ kind: 'value'; id: string }>
+  | Readonly<{ kind: 'nested'; text: string }>;
+
+/** One version as its pill shows it, and whether it was cut short. */
+export type InlineLogicVersionPreview = Readonly<{
+  key: string;
+  parts: readonly InlineLogicPart[];
+  cut: boolean;
+}>;
+
+type PreviewNode = Readonly<{
+  type?: string;
+  text?: string;
+  marks?: readonly Readonly<{ type: string }>[];
+  attrs?: Readonly<Record<string, unknown>>;
+}>;
+
+/**
+ * What the pill shows of one version's line: its words with their bold and
+ * italic, its values, and the name of a set of versions inside it, cut short
+ * with `…` after `limit` characters (a value counts as its words). A line
+ * that shows nothing but spaces has no parts.
+ */
+export const inlineLogicVersionPreview = (
+  key: string,
+  content: readonly PreviewNode[],
+  words: Readonly<{
+    value: (id: string) => string;
+    nested: (node: PreviewNode) => string;
+  }>,
+  limit: number = INLINE_LOGIC_VERSION_LENGTH,
+): InlineLogicVersionPreview => {
+  const parts: InlineLogicPart[] = [];
+  let left = limit;
+  let cut = false;
+  for (const node of content) {
+    if (left <= 0) {
+      cut = true;
+      break;
+    }
+    if (node.type === 'text') {
+      const characters = Array.from(node.text ?? '');
+      const marks = node.marks ?? [];
+      const shown = characters.slice(0, left).join('');
+      if (characters.length > left) cut = true;
+      left -= characters.length;
+      if (shown !== '') {
+        parts.push({
+          kind: 'text',
+          text: shown,
+          bold: marks.some((mark) => mark.type === 'bold'),
+          italic: marks.some((mark) => mark.type === 'italic'),
+        });
+      }
+      continue;
+    }
+    if (node.type === 'hardBreak') {
+      left -= 1;
+      parts.push({ kind: 'text', text: ' ', bold: false, italic: false });
+      continue;
+    }
+    const id = node.attrs?.id;
+    if (typeof id === 'string') {
+      left -= Array.from(words.value(id)).length;
+      parts.push({ kind: 'value', id });
+      continue;
+    }
+    const nested = words.nested(node);
+    if (nested !== '') {
+      left -= Array.from(nested).length;
+      parts.push({ kind: 'nested', text: nested });
+    }
+  }
+  const showsSomething = parts.some(
+    (part) => part.kind !== 'text' || part.text.trim() !== '',
+  );
+  return { key, parts: showsSomething ? parts : [], cut };
+};
+
+/** The words of a version's preview, each value by its words. */
+export const inlineLogicPreviewText = (
+  preview: InlineLogicVersionPreview,
+  value: (id: string) => string,
+): string =>
+  `${preview.parts
+    .map((part) => (part.kind === 'value' ? value(part.id) : part.text))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()}${preview.cut ? '…' : ''}`;
+
+/**
+ * The pill's contents: the logic mark, then each version that shows
+ * something, separated by slashes. A version's values are drawn by
+ * `renderValue`. With no version that shows anything, `fallback` (what the
+ * versions depend on) stands in their place.
+ */
+export const InlineLogicPillContent = ({
+  versions,
+  fallback,
+  renderValue,
+}: {
+  versions: readonly InlineLogicVersionPreview[];
+  fallback: PresentationalText;
+  renderValue: (id: string) => ReactNode;
+}) => {
+  const shown = versions.filter((version) => version.parts.length > 0);
+  return (
+    <>
+      <InlineLogicPillMark />
+      {shown.length === 0 && (
+        <span className="italic opacity-70">
+          {presentationalTextValue(fallback)}
+        </span>
+      )}
+      {shown.map((version, index) => (
+        <Fragment key={version.key}>
+          {index > 0 && <InlineLogicPillSeparator />}
+          {version.parts.map((part, at) => {
+            if (part.kind === 'value') {
+              return <Fragment key={at}>{renderValue(part.id)}</Fragment>;
+            }
+            if (part.kind === 'nested') {
+              return (
+                <span key={at} className="italic">
+                  {part.text}
+                </span>
+              );
+            }
+            const text = part.italic ? <em>{part.text}</em> : part.text;
+            return part.bold ? (
+              <strong key={at}>{text}</strong>
+            ) : (
+              <Fragment key={at}>{text}</Fragment>
+            );
+          })}
+          {version.cut && '…'}
+        </Fragment>
+      ))}
     </>
   );
 };

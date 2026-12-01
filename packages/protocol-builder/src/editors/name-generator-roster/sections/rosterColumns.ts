@@ -1,4 +1,3 @@
-import { Redacted } from 'effect';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -17,7 +16,8 @@ import type {
 } from '../../../form/arrayFields/MultiSelect.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
-import { useResourceInspection } from '../../../resources/components/useResourceInspection.ts';
+import type { DataFileColumn } from '../../../resources/types.ts';
+import { useDataFileColumns } from '../../../sections/data-file-columns/useColumnMapping.ts';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
@@ -72,25 +72,22 @@ export type RosterColumns = Readonly<{
    *
    * `undefined` while no data file is chosen, while the stage has no node
    * type, and while the stage has no mapping yet (the automatic mapping writes
-   * one once the file has been read, see `useAutomaticColumnMapping`). An
+   * one once the file has been read, see `useMaintainedColumnMapping`). An
    * EMPTY list is a real answer: no column is mapped, so every setting the
    * stage holds names an attribute that its people do not carry.
    */
   attributes: readonly SortableProperty[] | undefined;
   /**
-   * The headings of the data file's columns, once the file has been read —
-   * and `undefined` until it has been.
+   * The columns of the data file, in the order of the file, once the file
+   * has been read — and `undefined` until it has been.
    *
    * The two are different answers and every reader has to tell them apart. An
    * EMPTY list is a real fact about a real file: its people carry nothing, so
-   * there is nothing to show on a card, sort by or search, and every row a
-   * stage already holds is certainly pointing at a column that is not there.
-   * `undefined` is the state that says nothing at all — no file chosen yet, the
-   * bytes still being read, or a file that could not be read — where judging a
-   * row would report every one of them as dangling. See
-   * `unusableSortProperties`, which draws the same line for the same reason.
+   * there is nothing to map. `undefined` is the state that says nothing at
+   * all — no file chosen yet, the bytes still being read, or a file that could
+   * not be read.
    */
-  names: readonly string[] | undefined;
+  columns: readonly DataFileColumn[] | undefined;
   /** No data file is chosen, so there is nothing to configure against. */
   waiting: boolean;
   /** The file could not be read — its message, in the host's own words. */
@@ -99,7 +96,7 @@ export type RosterColumns = Readonly<{
 
 const NO_ATTRIBUTES: readonly SortableProperty[] = Object.freeze([]);
 const NO_ORPHANS: readonly SortableProperty[] = Object.freeze([]);
-const NO_COLUMNS: readonly string[] = Object.freeze([]);
+const NO_NAMES: readonly string[] = Object.freeze([]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -160,7 +157,7 @@ export function useRosterColumns(): RosterColumns {
     typeof dataSource === 'string' && dataSource !== ''
       ? dataSource
       : undefined;
-  const { inspection, failure } = useResourceInspection(resourceId);
+  const { columns, problem } = useDataFileColumns(resourceId);
 
   const attributes = useMemo(
     () =>
@@ -178,17 +175,11 @@ export function useRosterColumns(): RosterColumns {
   return useMemo(
     () => ({
       attributes,
-      // The inspection is dropped before a newly chosen file is asked about,
-      // so this carries the `undefined` that `RosterColumns.names` documents
-      // in every state where the file the stage holds NOW is unread.
-      names:
-        inspection?.variableNames === undefined
-          ? undefined
-          : Redacted.value(inspection.variableNames),
+      columns,
       waiting: resourceId === undefined,
-      ...(failure === undefined ? {} : { problem: failure.message }),
+      ...(problem === undefined ? {} : { problem }),
     }),
-    [attributes, failure, inspection, resourceId],
+    [attributes, columns, problem, resourceId],
   );
 }
 
@@ -196,11 +187,11 @@ export function useRosterColumns(): RosterColumns {
  * What a section chosen from the data file's columns says about itself, and
  * whether it can be edited at all.
  *
- * Three states rather than two, because `RosterColumns.names` has three (see
- * its own note) and a section reading `waiting` alone collapses two of them. A
- * file the host REFUSED — a manifest entry whose bytes cannot be read, which an
- * imported protocol carrying a broken asset arrives holding — leaves `names`
- * undefined with a file chosen, so such a section renders enabled under its
+ * Three states rather than two, because `RosterColumns.columns` has three
+ * (see its own note) and a section reading `waiting` alone collapses two of
+ * them. A file the host REFUSED — a manifest entry whose bytes cannot be read,
+ * which an imported protocol carrying a broken asset arrives holding — leaves
+ * `columns` undefined with a file chosen, so such a section renders enabled under its
  * ordinary description over an empty list: a required Attribute cell inviting a
  * choice among nothing, and a search section inviting the researcher to pick
  * the attributes people would search for when none are offered. The stage still
@@ -216,7 +207,8 @@ export function useRosterColumns(): RosterColumns {
  *
  * Here rather than as a check in each section, because the distinction belongs
  * to the columns rather than to any one thing chosen from them: the card, sort
- * and search sections ask the same question and have to answer it the same way.
+ * and search sections ask the same question and have to answer it the same way,
+ * and so does the section that maps the columns.
  */
 export function useColumnSectionShell(
   columns: RosterColumns,
@@ -229,12 +221,17 @@ export function useColumnSectionShell(
    * keeps saying what it is for.
    */
   waitingDescription?: MessageDescriptor,
+  /** The values of `description`'s arguments. */
+  values?: Readonly<Record<string, string>>,
 ): Readonly<{ description: string; disabled: boolean }> {
   const intl = useAppIntl();
   return useMemo(() => {
     if (columns.waiting) {
       return {
-        description: intl.formatMessage(waitingDescription ?? description),
+        description: intl.formatMessage(
+          waitingDescription ?? description,
+          waitingDescription === undefined ? values : undefined,
+        ),
         disabled: true,
       };
     }
@@ -244,8 +241,18 @@ export function useColumnSectionShell(
         disabled: true,
       };
     }
-    return { description: intl.formatMessage(description), disabled: false };
-  }, [columns.problem, columns.waiting, description, intl, waitingDescription]);
+    return {
+      description: intl.formatMessage(description, values),
+      disabled: false,
+    };
+  }, [
+    columns.problem,
+    columns.waiting,
+    description,
+    intl,
+    values,
+    waitingDescription,
+  ]);
 }
 
 /**
@@ -394,7 +401,7 @@ function useOrphanedColumnNames(
       attributes?.map(({ value, label }) => ({ value, label })),
       intl,
     ).map(({ option }) => option.value);
-    return found.length === 0 ? NO_COLUMNS : found;
+    return found.length === 0 ? NO_NAMES : found;
   }, [attributes, intl, named]);
 }
 

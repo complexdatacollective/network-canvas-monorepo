@@ -32,6 +32,7 @@ import {
   findCollidingAttributeNames,
   findRosterCharacterProblems,
   isUsableExternalAttributeName,
+  readDataFileColumns,
   readRosterCsv,
 } from '@codaco/protocol-validation';
 import {
@@ -465,6 +466,16 @@ export class StagedImports extends Context.Service<
       resourceId: string,
     ) => Effect.Effect<ResourceOutcome<Preview> | undefined, StagingError>;
     /**
+     * The columns of a committed network data file
+     * (`committedNetworkColumns`), read from the object store that this
+     * service stages into, for an inspection of a resource that no edit
+     * names. Never fails: a file that cannot be read now has no columns.
+     */
+    readonly committedColumns: (
+      assets: SectionDoc,
+      resourceId: string,
+    ) => Effect.Effect<Inspection['columns'] | undefined>;
+    /**
      * Drops everything a tab staged on the draft once its reconnection never
      * came, in every edit it had open. Never fails: what it leaves behind, the
      * worker's collection takes.
@@ -492,6 +503,39 @@ export class StagedImports extends Context.Service<
       const store = yield* ObjectStore;
       const withDatabase = <A, E>(effect: Effect.Effect<A, E, Database>) =>
         Effect.provideService(effect, Database, database);
+
+      /**
+       * The columns of a staged network data file, read from its staged
+       * bytes; `undefined` for any other resource, and for a file whose bytes
+       * cannot be read now, which the editor shows as a file that could not
+       * be read.
+       */
+      const stagedColumns = Effect.fnUntraced(function* (row: {
+        readonly descriptor: Descriptor;
+        readonly objectKey: StagingKey | undefined;
+        readonly contentType: string | null;
+      }) {
+        const { source } = row.descriptor;
+        if (
+          row.descriptor.kind !== 'network' ||
+          row.objectKey === undefined ||
+          source === undefined ||
+          !store.configured
+        ) {
+          return undefined;
+        }
+        const read = yield* Effect.exit(store.getStaged(row.objectKey));
+        if (Exit.isFailure(read)) return undefined;
+        const bytes = read.value;
+        if (Option.isNone(bytes)) return undefined;
+        return yield* Effect.promise(() =>
+          networkColumns(
+            bytes.value,
+            Redacted.value(source),
+            row.contentType ?? FALLBACK_MEDIA_TYPE,
+          ),
+        );
+      });
 
       // Every staging call is decided on the role and grants locked in its
       // own transaction.
@@ -803,6 +847,7 @@ export class StagedImports extends Context.Service<
         inspect: Effect.fnUntraced(function* (edit, resourceId) {
           const [row] = yield* readRows(edit, [resourceId]);
           if (row === undefined) return undefined;
+          const columns = yield* stagedColumns(row);
           return {
             status: 'ok',
             data: {
@@ -810,6 +855,7 @@ export class StagedImports extends Context.Service<
               ...(row.secret === undefined
                 ? {}
                 : { value: row.secret(edit.session.cipher) }),
+              ...(columns === undefined ? {} : { columns }),
             },
           };
         }),
@@ -841,6 +887,11 @@ export class StagedImports extends Context.Service<
             },
           };
         }),
+
+        committedColumns: (assets, resourceId) =>
+          committedNetworkColumns(assets, resourceId).pipe(
+            Effect.provideService(ObjectStore, store),
+          ),
 
         releaseOwner: (session) =>
           Effect.gen(function* () {
@@ -915,6 +966,67 @@ export function committedInspection(
       ...(typeof value === 'string' ? { value: Redacted.make(value) } : {}),
     },
   };
+}
+
+/**
+ * The columns of a committed network data file, read from the bytes stored
+ * under its content hash: the headings of a CSV file, or the attribute names
+ * of a JSON network's nodes, in the order of the file and each with the type
+ * inferred from its values. A stage maps these columns to attributes.
+ *
+ * `undefined` for any other resource, for a file that this host has no copy
+ * of, and for one that cannot be read now. `committedInspection` answers
+ * without them.
+ */
+export const committedNetworkColumns = Effect.fnUntraced(function* (
+  assets: SectionDoc,
+  resourceId: string,
+) {
+  const store = yield* ObjectStore;
+  const descriptor = committedDescriptor(assets, resourceId);
+  if (
+    descriptor?.kind !== 'network' ||
+    descriptor.source === undefined ||
+    !store.configured
+  ) {
+    return undefined;
+  }
+  const source = Redacted.value(descriptor.source);
+  const hash = hashOfSource(source);
+  if (hash === undefined) return undefined;
+  const stored = yield* Effect.exit(store.get(hash));
+  if (Exit.isFailure(stored) || Option.isNone(stored.value)) return undefined;
+  const { body, mediaType } = stored.value.value;
+  const bytes = yield* Effect.tryPromise(
+    async () => new Uint8Array(await new Response(body).arrayBuffer()),
+  ).pipe(Effect.option);
+  if (Option.isNone(bytes)) return undefined;
+  return yield* Effect.promise(() =>
+    networkColumns(bytes.value, source, mediaType),
+  );
+});
+
+/**
+ * A network data file's columns as an inspection carries them, read with
+ * protocol-validation's `readDataFileColumns`, the reader that the 8→9
+ * migration uses. The kind of file is decided as a roster's is: by its
+ * extension, and by its media type only when the name says nothing.
+ * `undefined` for a file that cannot be read.
+ */
+async function networkColumns(
+  bytes: Uint8Array,
+  source: string,
+  contentType: string,
+): Promise<Inspection['columns'] | undefined> {
+  try {
+    const columns = await readDataFileColumns({
+      content: new TextDecoder().decode(bytes),
+      kind: isCsvRoster(source, contentType) ? 'csv' : 'json',
+    });
+    return Redacted.make(columns);
+  } catch {
+    return undefined;
+  }
 }
 
 export function committedPreview(

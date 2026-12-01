@@ -7,8 +7,12 @@ import {
   mergeAttributes,
   Node as TiptapNode,
 } from '@tiptap/core';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin } from '@tiptap/pm/state';
+import {
+  type DOMOutputSpec,
+  DOMSerializer,
+  type Node as ProseMirrorNode,
+} from '@tiptap/pm/model';
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import {
   EditorContent,
   type JSONContent,
@@ -21,6 +25,8 @@ import {
 import { isEqual } from 'es-toolkit';
 import {
   createContext,
+  Fragment as ReactFragment,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -40,9 +46,30 @@ import {
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { cx } from '../../../utils/cva';
+import {
+  EditorToolbar,
+  EmojiMenuButton,
+  formattingToolbarGroup,
+  type ToolbarGroup,
+} from './EditorToolbar';
+import { emojiMenuItems, loadEmoji } from './emojiMenu';
+import type { RichTextEmojiMenuItem } from './EmojiMenuList';
 import { emojiSuggestionsShowing } from './emojiSuggestionState';
 import { contentInSchema, readableContent } from './fitToSchema';
-import { VersionsPillContent, versionsPillClasses } from './versionsPill';
+import {
+  INSERT_TRIGGER,
+  type RichTextCommands,
+  type RichTextInsertState,
+  type RichTextInsertTools,
+} from './insertTools';
+import {
+  InlineLogicPillContent,
+  inlineLogicPillClasses,
+  inlineLogicPreviewText,
+  inlineLogicVersionPreview,
+  VersionsPillContent,
+  versionsPillClasses,
+} from './versionsPill';
 
 /**
  * One version of a piece of text: what it reads in one case, such as when a
@@ -94,9 +121,144 @@ type NestedEditing = Readonly<{
   active?: boolean;
   /** What a placeholder is called, for a folded element's preview. */
   tokenLabel?: (id: string) => string | undefined;
+  /** How a set of versions among words is edited; `'rows'` when not given. */
+  mode?: RichTextVersionsMode;
+  /** Asks the consumer to open an element's settings, in `'settings'` mode. */
+  onActivate?: RichTextVersionsActivate;
+  /**
+   * How a value is drawn (`RichTextInlineValues.spec`), for the pill of an
+   * element in `'settings'` mode, which shows its versions' values.
+   */
+  valueSpec?: (id: string) => DOMOutputSpec | undefined;
+  /** Changes whenever what any value is drawn as changes. */
+  valuesVersion?: string;
+  /** What the field gives a version's Show field (`RichTextVersionField`). */
+  versionField?: VersionFieldSupport;
 }>;
 
 export const NestedEditingContext = createContext<NestedEditing | null>(null);
+
+/**
+ * How a set of versions among words is edited.
+ *
+ * - `'rows'`: its pill opens in place, one labelled row for each version,
+ *   each edited where it is (wording that Network Canvas supplies, the
+ *   translation table's cells). A text that is nothing but one set of
+ *   versions lists them open.
+ * - `'settings'`: inline logic. The element is always a pill that shows its
+ *   versions; clicking it, or Enter or Space while it is selected, asks the
+ *   consumer to open its settings (`RichTextVersionsOptions.onActivate`),
+ *   where each version is written in a Show field (`RichTextVersionField`).
+ */
+export type RichTextVersionsMode = 'rows' | 'settings';
+
+/**
+ * Asks the consumer to open the settings of an element: its `meta`, the pill
+ * as drawn (for anchoring), where the element is in its editor's document,
+ * and the element itself, to read and change while the settings are open.
+ */
+export type RichTextVersionsActivate = (
+  meta: unknown,
+  element: HTMLElement,
+  position: number,
+  versions: RichTextVersionsHandle,
+) => void;
+
+/** How a field holds versions (`versions` of `RichTextEditorField`). */
+export type RichTextVersionsOptions = Readonly<{
+  mode: RichTextVersionsMode;
+  /** For `'settings'` mode: opens the element's settings. */
+  onActivate?: RichTextVersionsActivate;
+}>;
+
+/**
+ * A change to an element (`RichTextVersionsHandle.update`). What is not given
+ * is kept. A version given without `content` keeps the content of the
+ * version it had with the same key, or starts empty.
+ */
+export type RichTextVersionsChange = Readonly<{
+  label?: string;
+  summary?: PresentationalText | null;
+  meta?: unknown;
+  versions?: readonly Readonly<{
+    key: string;
+    label: string;
+    content?: readonly JSONContent[];
+  }>[];
+}>;
+
+/**
+ * One element (a set of versions) in a field's text, for the consumer's
+ * settings to read and change while they are open. Each change is one edit
+ * of the field's text, undone and redone with the rest of its history. Once
+ * the element has gone (deleted, or undone away), `attributes` and
+ * `position` are undefined and the rest do nothing.
+ */
+export type RichTextVersionsHandle = Readonly<{
+  /** The element's attributes now. */
+  attributes: () => RichTextVersionsAttributes | undefined;
+  /** Where the element is in its editor's document now. */
+  position: () => number | undefined;
+  /** The element's pill as drawn now, for anchoring. */
+  element: () => HTMLElement | null;
+  /** Changes the element, as one undoable edit. */
+  update: (change: RichTextVersionsChange) => void;
+  /** Deletes the element, as one undoable edit, with the caret where it was. */
+  remove: () => void;
+  /** Selects the element in its line and gives the line the keyboard. */
+  select: () => void;
+}>;
+
+/**
+ * What the field gives the Show fields of its versions
+ * (`RichTextVersionField`): their editors' extensions (single-line, with the
+ * field's marks, values and history), what their toolbar offers, and how
+ * they look.
+ */
+export type VersionFieldSupport = Readonly<{
+  createExtensions: (
+    hooks: Readonly<{
+      /** Absent when the Show field has no insert tools. */
+      onTrigger?: (editor: Editor, position: number) => void;
+      placeholder: () => string;
+    }>,
+  ) => AnyExtension[];
+  bold: boolean;
+  italic: boolean;
+  /** Names the emoji button; absent when the field offers no emoji. */
+  emojiLabel?: string;
+  /** Shown in an empty Show field unless its consumer says otherwise. */
+  placeholder: string;
+  containerClassName: string;
+  contentClassName: string;
+  /**
+   * Reports what the field holds and has not reported, as the field's own
+   * blur does, when focus leaves a Show field for somewhere outside the field.
+   */
+  flush: (next: EventTarget | null) => void;
+}>;
+
+/** What a handle acts on: the element's editor and where the element is. */
+type VersionsHandleInternals = Readonly<{
+  editor: Editor;
+  nested: () => NestedEditing | null;
+}>;
+
+const handleInternals = new WeakMap<
+  RichTextVersionsHandle,
+  VersionsHandleInternals
+>();
+
+/**
+ * Elements just put in by `insertVersions` in `'settings'` mode, whose
+ * settings open as soon as they are drawn.
+ */
+const activateWhenDrawn = new WeakSet<ProseMirrorNode>();
+
+/** Opens the settings of `node` as soon as its pill is drawn. */
+export const activateOnceDrawn = (node: ProseMirrorNode) => {
+  activateWhenDrawn.add(node);
+};
 
 /**
  * One version a piece of text is in: the `meta` of the set of versions it
@@ -394,12 +556,23 @@ function VersionEditor({
   meta,
   onChange,
   onEscape,
+  field,
 }: {
   version: RichTextVersion;
   /** The `meta` of the set of versions this one belongs to. */
   meta: unknown;
   onChange: (content: JSONContent[]) => void;
-  onEscape: () => void;
+  /** Absent, Escape is left to whatever is around the version. */
+  onEscape?: () => void;
+  /**
+   * Drawn as a Show field (`RichTextVersionField`) rather than as a row: no
+   * label beside it, its own name and classes, and its editor reported.
+   */
+  field?: Readonly<{
+    accessibleName?: string;
+    className: string;
+    onEditor: (editor: Editor | null) => void;
+  }>;
 }) {
   const nested = useContext(NestedEditingContext);
   // A version's label is the interface's words, like a pill's.
@@ -423,9 +596,10 @@ function VersionEditor({
   // another version names both, so it is not mistaken for its namesakes.
   const labels = path.map(({ label }) => label);
   const accessibleName =
-    labels.length === 1
+    field?.accessibleName ??
+    (labels.length === 1
       ? version.label
-      : intl.formatList(labels, { type: 'unit', style: 'short' });
+      : intl.formatList(labels, { type: 'unit', style: 'short' }));
 
   const extensions = nested?.extensions;
   const schema = useMemo(
@@ -483,12 +657,13 @@ function VersionEditor({
             }
             return false;
           }
-          if (event.key !== 'Escape') return false;
+          const escape = onEscapeRef.current;
+          if (event.key !== 'Escape' || escape === undefined) return false;
           event.preventDefault();
           // Escape is spent here: a dialog around the text must not also
           // take it as a request to close.
           event.stopPropagation();
-          onEscapeRef.current();
+          escape();
           return true;
         },
       },
@@ -568,6 +743,21 @@ function VersionEditor({
     });
   }, [editor, version.key, accessibleName, framesRows]);
 
+  const onEditor = field?.onEditor;
+  useEffect(() => {
+    if (onEditor === undefined) return undefined;
+    onEditor(editor);
+    return () => onEditor(null);
+  }, [editor, onEditor]);
+
+  if (field !== undefined) {
+    return (
+      <VersionPathContext.Provider value={path}>
+        <EditorContent editor={editor} className={field.className} />
+      </VersionPathContext.Provider>
+    );
+  }
+
   return (
     <span className={versionClasses}>
       <span
@@ -605,7 +795,7 @@ function VersionEditor({
   );
 }
 
-function VersionsView({
+function VersionRowsView({
   node,
   editor,
   getPos,
@@ -820,6 +1010,304 @@ function VersionsView({
   );
 }
 
+/** The attributes of the element at `position` in `editor`, if one is there. */
+const versionsAt = (
+  editor: Editor,
+  position: number,
+): RichTextVersionsAttributes | undefined => {
+  if (editor.isDestroyed) return undefined;
+  const node = editor.state.doc.nodeAt(position);
+  return node?.type.name === VERSIONS_NODE
+    ? versionsAttributesOf(node.attrs)
+    : undefined;
+};
+
+/** Rewrites the element at `position` with `change`, as one edit. */
+const rewriteVersions = (
+  editor: Editor,
+  position: number,
+  change: RichTextVersionsChange,
+) => {
+  const { state } = editor;
+  const node = state.doc.nodeAt(position);
+  if (node?.type.name !== VERSIONS_NODE) return;
+  const current = versionsAttributesOf(node.attrs);
+  const kept = new Map(
+    current.versions.map((version) => [version.key, version.content]),
+  );
+  const versions =
+    change.versions?.map((version): RichTextVersion => ({
+      key: version.key,
+      label: version.label,
+      content: version.content ?? kept.get(version.key) ?? [],
+    })) ?? current.versions;
+  const attrs = {
+    ...node.attrs,
+    ...(change.label !== undefined && { label: change.label }),
+    ...(change.summary !== undefined && { summary: change.summary }),
+    ...(Object.hasOwn(change, 'meta') && { meta: change.meta ?? null }),
+    versions,
+  };
+  if (isEqual(attrs, node.attrs)) return;
+  editor.view.dispatch(state.tr.setNodeMarkup(position, undefined, attrs));
+};
+
+/**
+ * A handle on the element that `position` finds, while its view is drawn
+ * (see `RichTextVersionsHandle`).
+ */
+const createVersionsHandle = ({
+  editor,
+  position: positionNow,
+  element,
+  nested,
+}: Readonly<{
+  editor: Editor;
+  position: () => number | undefined;
+  element: () => HTMLElement | null;
+  nested: () => NestedEditing | null;
+}>): RichTextVersionsHandle => {
+  const position = () => {
+    if (editor.isDestroyed) return undefined;
+    const at = positionNow();
+    return typeof at === 'number' && versionsAt(editor, at) !== undefined
+      ? at
+      : undefined;
+  };
+  const handle: RichTextVersionsHandle = {
+    attributes: () => {
+      const at = position();
+      return at === undefined ? undefined : versionsAt(editor, at);
+    },
+    position,
+    element: () => (position() === undefined ? null : element()),
+    update: (change) => {
+      const at = position();
+      if (at === undefined || !editor.isEditable) return;
+      rewriteVersions(editor, at, change);
+    },
+    remove: () => {
+      const at = position();
+      const node = at === undefined ? null : editor.state.doc.nodeAt(at);
+      if (at === undefined || node === null || !editor.isEditable) return;
+      const tr = editor.state.tr.delete(at, at + node.nodeSize);
+      editor.view.dispatch(
+        tr.setSelection(TextSelection.create(tr.doc, at)).scrollIntoView(),
+      );
+      editor.view.focus();
+    },
+    select: () => {
+      const at = position();
+      if (at === undefined) return;
+      const { state } = editor;
+      editor.view.dispatch(
+        state.tr.setSelection(NodeSelection.create(state.doc, at)),
+      );
+      editor.view.focus();
+    },
+  };
+  handleInternals.set(handle, { editor, nested });
+  return handle;
+};
+
+/** A value in an inline logic pill, drawn as the field draws values. */
+function DrawnValue({ id }: { id: string }) {
+  const nested = useContext(NestedEditingContext);
+  const spec = nested?.valueSpec;
+  const version = nested?.valuesVersion;
+  const tokenLabel = nested?.tokenLabel;
+  // Drawn as the frame mounts, and again whenever what values are drawn as
+  // changes (`version`), which gives the callback a new identity.
+  const draw = useCallback(
+    (frame: HTMLSpanElement | null) => {
+      if (frame === null) return;
+      frame.dataset.drawn = version ?? '';
+      const drawn = spec?.(id);
+      if (drawn === undefined) {
+        frame.textContent = tokenLabel?.(id) ?? id;
+        return;
+      }
+      frame.replaceChildren(
+        DOMSerializer.renderSpec(frame.ownerDocument, drawn).dom,
+      );
+    },
+    [id, spec, version, tokenLabel],
+  );
+  return (
+    <span
+      ref={draw}
+      data-inline-logic-value={id}
+      className="mx-0.5 inline text-[0.8em]"
+    />
+  );
+}
+
+/** What a set of versions inside a version is called in a pill. */
+const nestedVersionsWords = (
+  node: Readonly<{ type?: string; attrs?: unknown }>,
+) =>
+  node.type === VERSIONS_NODE && isRecord(node.attrs)
+    ? presentationalTextValue(
+        versionsAttributesOf(node.attrs).summary ??
+          versionsAttributesOf(node.attrs).label,
+      )
+    : '';
+
+/**
+ * Inline logic (`'settings'` mode): a pill that shows the element's versions
+ * and asks the consumer to open its settings when it is clicked, or when
+ * Enter or Space is pressed while it is selected. It never opens in place.
+ */
+function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
+  const nested = useContext(NestedEditingContext);
+  // Whether the element is the line's selection, read from the editor's
+  // state rather than the view's \`selected\`: selecting an element that is
+  // already selected (as \`select\` does when the settings close) does not
+  // draw the view again.
+  const selected = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      const { selection } = current.state;
+      return selection instanceof NodeSelection && selection.from === getPos();
+    },
+  });
+  const attributes = useMemo(
+    () => versionsAttributesOf(node.attrs),
+    [node.attrs],
+  );
+  const pill = useRef<HTMLSpanElement>(null);
+  const wrapperRef = useRef<HTMLElement>(null);
+  // Read by the handle, which outlives a render.
+  const latest = useRef({ getPos, nested });
+  useLayoutEffect(() => {
+    latest.current = { getPos, nested };
+  });
+  // The element, for the consumer's settings. It finds the element through
+  // the view, so it goes dead with it (`getPos` has nothing to give then).
+  const handleRef = useRef<RichTextVersionsHandle | null>(null);
+  useEffect(() => {
+    handleRef.current ??= createVersionsHandle({
+      editor,
+      position: () => latest.current.getPos(),
+      element: () => pill.current,
+      nested: () => latest.current.nested,
+    });
+  });
+  const tokenLabel = nested?.tokenLabel;
+  const valueWords = useCallback(
+    (id: string) => tokenLabel?.(id) ?? id,
+    [tokenLabel],
+  );
+  const previews = useMemo(
+    () =>
+      attributes.versions.map((version) =>
+        inlineLogicVersionPreview(version.key, version.content, {
+          value: valueWords,
+          nested: nestedVersionsWords,
+        }),
+      ),
+    [attributes.versions, valueWords],
+  );
+  // What a screen reader calls the pill: what the consumer calls the logic,
+  // then every version it shows, in full.
+  const accessibleName = useMemo(() => {
+    const shown = attributes.versions
+      .map((version) =>
+        inlineLogicPreviewText(
+          inlineLogicVersionPreview(
+            version.key,
+            version.content,
+            { value: valueWords, nested: nestedVersionsWords },
+            Number.POSITIVE_INFINITY,
+          ),
+          valueWords,
+        ),
+      )
+      .filter((text) => text !== '');
+    const label = attributes.label.trim();
+    if (shown.length === 0) return label;
+    return label === '' ? shown.join(' / ') : `${label}: ${shown.join(' / ')}`;
+  }, [attributes.label, attributes.versions, valueWords]);
+
+  const activate = () => {
+    const position = getPos();
+    const element = pill.current;
+    const handle = handleRef.current;
+    if (typeof position !== 'number' || element === null || handle === null) {
+      return;
+    }
+    nested?.onActivate?.(node.attrs.meta as unknown, element, position, handle);
+  };
+  const activateRef = useRef(activate);
+  useLayoutEffect(() => {
+    activateRef.current = activate;
+  });
+
+  useEffect(() => {
+    const element = wrapperRef.current;
+    if (element === null) return undefined;
+    const expand = () => activateRef.current();
+    element.addEventListener(EXPAND_EVENT, expand);
+    return () => element.removeEventListener(EXPAND_EVENT, expand);
+  }, []);
+
+  // Just put in by `insertVersions`: its settings open at once.
+  useEffect(() => {
+    if (!activateWhenDrawn.has(node)) return;
+    activateWhenDrawn.delete(node);
+    activateRef.current();
+  }, [node]);
+
+  return (
+    <NodeViewWrapper
+      ref={wrapperRef}
+      as="span"
+      data-versions-element=""
+      data-versions-mode="settings"
+    >
+      {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events -- an atom in the editor's line: the caret reaches it as a node selection and the editor's Enter and Space shortcuts activate it (openOrEnter), so it is not a tab stop of its own. */}
+      <span
+        ref={pill}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above: a <button> would be a tab stop inside the editable line.
+        role="button"
+        aria-haspopup="dialog"
+        aria-label={accessibleName}
+        data-versions-pill=""
+        data-selected={selected || undefined}
+        className={inlineLogicPillClasses()}
+        onClick={() => {
+          // Selected without taking focus back from the settings that open.
+          const position = getPos();
+          if (typeof position === 'number' && !editor.isDestroyed) {
+            editor.view.dispatch(
+              editor.state.tr.setSelection(
+                NodeSelection.create(editor.state.doc, position),
+              ),
+            );
+          }
+          activate();
+        }}
+      >
+        <InlineLogicPillContent
+          versions={previews}
+          fallback={attributes.summary ?? attributes.label}
+          renderValue={(id) => <DrawnValue id={id} />}
+        />
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
+/** A set of versions, drawn as its field's mode says (`RichTextVersionsMode`). */
+function VersionsView(props: ReactNodeViewProps) {
+  const nested = useContext(NestedEditingContext);
+  return nested?.mode === 'settings' ? (
+    <InlineLogicView {...props} />
+  ) : (
+    <VersionRowsView {...props} />
+  );
+}
+
 // An event in one of the versions' own editors is that editor's to handle.
 const isInVersionEditor = (event: Event) =>
   event.target instanceof Element &&
@@ -852,6 +1340,45 @@ const openOrEnter = ({ editor }: { editor: Editor }) => {
   const first = element.querySelector<HTMLElement>('[role="textbox"]');
   if (first === null) return false;
   first.focus();
+  return true;
+};
+
+/** Whether `element` is laid out right to left. */
+const readsRightToLeft = (element: HTMLElement): boolean => {
+  try {
+    if (element.matches(':dir(rtl)')) return true;
+  } catch {
+    // A browser without `:dir()` goes by the computed direction.
+  }
+  return getComputedStyle(element).direction === 'rtl';
+};
+
+/**
+ * In `'settings'` mode, an arrow key on a selected element moves the caret
+ * off it, to the side the arrow points to (the start of the line is on the
+ * right where it reads right to left). The browser's own caret, left to
+ * ProseMirror, stays on an element at the start of a line.
+ */
+const stepOff = (editor: Editor, arrow: 'left' | 'right'): boolean => {
+  const { selection, doc } = editor.state;
+  if (
+    !(selection instanceof NodeSelection) ||
+    selection.node.type.name !== VERSIONS_NODE
+  ) {
+    return false;
+  }
+  const drawn = editor.view.nodeDOM(selection.from);
+  const element =
+    drawn instanceof HTMLElement
+      ? drawn.querySelector<HTMLElement>('[data-versions-mode="settings"]')
+      : null;
+  if (element === null) return false;
+  const forward = (arrow === 'right') !== readsRightToLeft(element);
+  editor.view.dispatch(
+    editor.state.tr.setSelection(
+      TextSelection.create(doc, forward ? selection.to : selection.from),
+    ),
+  );
   return true;
 };
 
@@ -964,6 +1491,8 @@ export const VersionsNode = TiptapNode.create({
     return {
       Enter: openOrEnter,
       Space: openOrEnter,
+      ArrowLeft: ({ editor }) => stepOff(editor, 'left'),
+      ArrowRight: ({ editor }) => stepOff(editor, 'right'),
     };
   },
 
@@ -1005,3 +1534,317 @@ export const VersionsNode = TiptapNode.create({
     });
   },
 });
+
+/** What a Show field (`RichTextVersionField`) is given. */
+export type RichTextVersionFieldProps = Readonly<{
+  /** The element, as its settings were given it (`onActivate`). */
+  'versions': RichTextVersionsHandle;
+  /** Which of its versions this field writes. */
+  'versionKey': string;
+  /** Names the field to a screen reader; the version's label when absent. */
+  'aria-label'?: string;
+  /** Shown while the version is empty; the field's own words when absent. */
+  'placeholder'?: string;
+  /**
+   * The consumer's tools for putting things in the version, such as its
+   * Attribute menu, drawn after Bold, Italic and Emoji (see
+   * `RichTextInsertTools`). Typing `{` asks them for a value.
+   */
+  'insertTools'?: RichTextInsertTools;
+}>;
+
+// `Array.isArray` does not narrow a `readonly` array out of a union.
+const isContentList = (
+  content: JSONContent | readonly JSONContent[],
+): content is readonly JSONContent[] => Array.isArray(content);
+
+/** Where a typed `{` sits in a Show field, and where it is drawn. */
+type ShowFieldTrigger = Readonly<{
+  position: number;
+  anchor: Readonly<{ left: number; top: number; height: number }>;
+}>;
+
+/**
+ * One version of an element in `'settings'` mode, written in the consumer's
+ * settings: the Show field of inline logic. A single-line rich text editor
+ * with its own toolbar (Bold, Italic and Emoji as the field offers them,
+ * then the consumer's `insertTools`). Its edits are edits of the field's
+ * text, so undo and redo, in the Show field or in the field, step through
+ * one history.
+ */
+export function RichTextVersionField({
+  'versions': handle,
+  versionKey,
+  'aria-label': ariaLabel,
+  placeholder,
+  insertTools,
+}: RichTextVersionFieldProps) {
+  const internals = handleInternals.get(handle);
+  const nested = internals?.nested() ?? null;
+  const support = nested?.versionField;
+  const attributes = useEditorState({
+    editor: internals?.editor ?? null,
+    selector: () => handle.attributes(),
+    equalityFn: isEqual,
+  });
+  const version = attributes?.versions.find(({ key }) => key === versionKey);
+  const [own, setOwn] = useState<Editor | null>(null);
+  const [triggered, setTriggered] = useState<ShowFieldTrigger | null>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiItems, setEmojiItems] = useState<
+    readonly RichTextEmojiMenuItem[]
+  >([]);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const placeholderText = placeholder ?? support?.placeholder ?? '';
+  const placeholderRef = useRef(placeholderText);
+  useLayoutEffect(() => {
+    placeholderRef.current = placeholderText;
+  });
+  const offersTrigger = insertTools !== undefined;
+  const onTrigger = useCallback((typedIn: Editor, position: number) => {
+    const coords = typedIn.view.coordsAtPos(position);
+    setTriggered({
+      position,
+      anchor: {
+        left: coords.left,
+        top: coords.top,
+        height: coords.bottom - coords.top,
+      },
+    });
+  }, []);
+  const extensions = useMemo(
+    () =>
+      support?.createExtensions({
+        ...(offersTrigger && { onTrigger }),
+        placeholder: () => placeholderRef.current,
+      }) ?? [],
+    [support, offersTrigger, onTrigger],
+  );
+  const ownNested = useMemo(
+    (): NestedEditing | null =>
+      nested === null
+        ? null
+        : {
+            ...nested,
+            extensions,
+            // The field's toolbar does not act on a Show field: it has its
+            // own.
+            onFocusEditor: () => undefined,
+            active: true,
+          },
+    [nested, extensions],
+  );
+  const marks = useEditorState({
+    editor: own,
+    selector: ({ editor: current }) => ({
+      bold: current?.isActive('bold') ?? false,
+      italic: current?.isActive('italic') ?? false,
+    }),
+  });
+
+  // The Show field's commands, for its insert tools: one object for its
+  // life, acting on its editor as it is when they run.
+  const latestOwn = useRef(own);
+  const latestTrigger = useRef(triggered);
+  useLayoutEffect(() => {
+    latestOwn.current = own;
+    latestTrigger.current = triggered;
+  });
+  const [commands] = useState((): RichTextCommands => {
+    const editable = () => {
+      const into = latestOwn.current;
+      return into === null || into.isDestroyed || !into.isEditable
+        ? null
+        : into;
+    };
+    const insertContent = (given: JSONContent | readonly JSONContent[]) => {
+      const into = editable();
+      if (into === null) return;
+      const content = isContentList(given) ? [...given] : given;
+      const typed = latestTrigger.current;
+      const { doc, selection } = into.state;
+      const range =
+        typed !== null &&
+        doc.textBetween(
+          typed.position,
+          Math.min(typed.position + INSERT_TRIGGER.length, doc.content.size),
+        ) === INSERT_TRIGGER
+          ? {
+              from: typed.position,
+              to: typed.position + INSERT_TRIGGER.length,
+            }
+          : { from: selection.from, to: selection.to };
+      into.chain().focus().insertContentAt(range, content).run();
+      setTriggered(null);
+    };
+    return {
+      insertInlineValue: (id) =>
+        insertContent({ type: 'inlineValue', attrs: { id } }),
+      insertContent,
+      // A Show field is one line: no blocks, and no logic of its own.
+      insertFieldBlock: () => null,
+      insertLogicBlock: () => null,
+      insertVersions: () => null,
+      removeInlineValues: (id) => {
+        const into = editable();
+        if (into === null) return;
+        const ranges: { from: number; to: number }[] = [];
+        into.state.doc.descendants((node, position) => {
+          if (node.type.name === 'inlineValue' && node.attrs.id === id) {
+            ranges.push({ from: position, to: position + node.nodeSize });
+          }
+          return true;
+        });
+        if (ranges.length === 0) return;
+        const tr = into.state.tr;
+        for (const range of ranges.toReversed())
+          tr.delete(range.from, range.to);
+        into.view.dispatch(tr);
+        into.view.focus();
+      },
+      focus: () => {
+        const into = latestOwn.current;
+        if (into !== null && !into.isDestroyed) into.view.focus();
+      },
+      returnFocus: () => {
+        const into = latestOwn.current;
+        if (into === null || into.isDestroyed) return true;
+        const active = into.view.dom.ownerDocument.activeElement;
+        if (active instanceof Node && into.view.dom.contains(active)) {
+          return false;
+        }
+        queueMicrotask(() => {
+          if (!into.isDestroyed) into.view.focus();
+        });
+        return false;
+      },
+    };
+  });
+
+  if (
+    internals === undefined ||
+    support === undefined ||
+    ownNested === null ||
+    attributes === null ||
+    attributes === undefined ||
+    version === undefined
+  ) {
+    return null;
+  }
+
+  const editable = ownNested.editable;
+  const insertState: RichTextInsertState = {
+    commands,
+    canInsertSections: false,
+    canInsertVersions: false,
+    editable,
+    trigger:
+      triggered === null
+        ? null
+        : { anchor: anchorRef, dismiss: () => setTriggered(null) },
+    versionPlace: own === null ? [] : versionPlaceOf(own),
+  };
+  const toggle = (mark: 'bold' | 'italic') => {
+    if (own === null || own.isDestroyed) return;
+    if (mark === 'bold') own.chain().focus().toggleBold().run();
+    else own.chain().focus().toggleItalic().run();
+  };
+  const groups: readonly ToolbarGroup[] = [
+    formattingToolbarGroup({
+      offered: { bold: support.bold, italic: support.italic },
+      active: { bold: marks?.bold ?? false, italic: marks?.italic ?? false },
+      disabled: !editable,
+      toggle,
+    }),
+    {
+      key: 'insert',
+      label: 'Insert an emoji',
+      items: [
+        support.emojiLabel !== undefined && (
+          <EmojiMenuButton
+            key="emoji"
+            label={support.emojiLabel}
+            items={emojiItems}
+            open={emojiOpen}
+            disabled={!editable}
+            onOpenChange={(open) => {
+              if (open) {
+                void loadEmoji().then((loaded) =>
+                  setEmojiItems(emojiMenuItems(loaded)),
+                );
+              }
+              setEmojiOpen(open);
+            }}
+            finalFocus={commands.returnFocus}
+            onPick={(item) => {
+              setEmojiOpen(false);
+              commands.insertContent(item.content);
+            }}
+          />
+        ),
+      ],
+    },
+    {
+      key: 'insertTools',
+      label: insertTools?.label ?? '',
+      items: [
+        insertTools !== undefined && (
+          <ReactFragment key="insertTools">
+            {insertTools.render(insertState)}
+          </ReactFragment>
+        ),
+      ],
+      named: true,
+    },
+  ];
+
+  return (
+    <NestedEditingContext.Provider value={ownNested}>
+      <div
+        className={support.containerClassName}
+        data-version-field={versionKey}
+        onBlur={(event) => {
+          if (
+            event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            return;
+          }
+          support.flush(event.relatedTarget);
+        }}
+      >
+        <VersionEditor
+          version={version}
+          meta={attributes.meta ?? null}
+          onChange={(content) => {
+            const current = handle.attributes();
+            if (current === undefined) return;
+            handle.update({
+              versions: current.versions.map((each) =>
+                each.key === versionKey ? { ...each, content } : each,
+              ),
+            });
+          }}
+          field={{
+            accessibleName: ariaLabel,
+            className: support.contentClassName,
+            onEditor: setOwn,
+          }}
+        />
+        <EditorToolbar groups={groups} unavailable={!editable} />
+        {triggered !== null && (
+          // Where `{` was typed, for the insert tools to open beside.
+          <span
+            ref={anchorRef}
+            aria-hidden
+            className="pointer-events-none fixed w-0"
+            style={{
+              left: triggered.anchor.left,
+              top: triggered.anchor.top,
+              height: triggered.anchor.height,
+            }}
+          />
+        )}
+      </div>
+    </NestedEditingContext.Provider>
+  );
+}

@@ -562,7 +562,7 @@ describe("a name generator prompt's preview", () => {
    * inline logic here chooses by a condition of the stage, so the preview can
    * only name it if the section reads the stage's conditions.
    */
-  it('shows inline logic as the pill of the condition it chooses by', async () => {
+  it('shows inline logic as the pill of its versions', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
     const named = testId('condition/named');
     const sentence = (people: string) =>
@@ -596,17 +596,14 @@ describe("a name generator prompt's preview", () => {
       sections: prompts,
     });
 
-    // The logic is folded into the pill of the condition it chooses by, which
-    // names the condition only while the stage has it.
+    // The logic is drawn as the pill of its versions, as the editor draws it.
     const logic = await waitFor(() => {
-      const pill = document.querySelector(
-        'data[data-attribute-type="boolean"]',
-      );
+      const pill = document.querySelector('[data-inline-logic-summary]');
       expect(pill).not.toBeNull();
       return pill;
     });
-    expect(logic).toHaveTextContent(/^Yes$/);
-    expect(logic).not.toHaveAttribute('data-attribute-missing');
+    expect(logic).toHaveTextContent(/Name the friends you saw\./);
+    expect(logic).toHaveTextContent(/Name the people you saw\./);
     expect(screen.queryByText(/\{(now|condition_)/)).not.toBeInTheDocument();
   });
 });

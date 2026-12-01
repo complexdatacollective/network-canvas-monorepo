@@ -136,14 +136,19 @@ const SLOT_INVENT_LABEL_IDS = [
  *   network composer form field's create row opens. That row is landing on
  *   this branch (spec §3.1's remaining work), and its slot is not one of the
  *   nineteen until it does.
+ * - `columnMapping.createNamed` is an item of the attribute list in each row
+ *   of a data file's column mapping, which creates an attribute named after
+ *   the column's heading: creation offered inside the picker's own list, as
+ *   it belongs.
  *
- * An entry may be absent — one of these two is being removed and the other
- * added while this is written — so the check below is a subset rather than an
+ * An entry may be absent — one of these is being removed and another added
+ * while this is written — so the check below is a subset rather than an
  * equality.
  */
 const ALSO_ACCOUNTED_FOR = [
   'protocolBuilder.formFields.createNewOption',
   'protocolBuilder.networkCanvas.formFieldVariableCreateTitle',
+  'protocolBuilder.columnMapping.createNamed',
 ] as const;
 
 const catalog = enCatalog as Record<string, { defaultMessage: string }>;

@@ -12,6 +12,7 @@ import {
 
 import type { RichTextContent } from '../../markdown/markdownAdapter';
 import {
+  conditionVersionKey,
   countTokenId,
   documentToMessage,
   documentToMessageNodes,
@@ -146,10 +147,10 @@ describe('researcher text of one line', () => {
     expect(ast(roundTrip(message, PLAIN).message ?? '')).toEqual(ast(message));
   });
 
-  it('refuses a choice of versions inside the line', () => {
+  it('refuses a choice inside the line that is not inline logic', () => {
     expect(
       problemOf(
-        'Tell us about {name, select, missing {this person} other {{name}}}.',
+        'Tell us about {kind, select, a {A} other {B}}.',
         MARKDOWN_LINE,
       ),
     ).toBe('inlineChoice');
@@ -267,10 +268,10 @@ describe('researcher text of several lines', () => {
     );
   });
 
-  it('refuses a choice inside a sentence', () => {
-    expect(
-      problemOf(`Hello {${CONDITION_A}, select, true {a} other {b}}`, DOCUMENT),
-    ).toBe('inlineChoice');
+  it('refuses a choice inside a sentence that is not inline logic', () => {
+    expect(problemOf('Hello {kind, select, a {A} other {B}}', DOCUMENT)).toBe(
+      'inlineChoice',
+    );
   });
 
   it('refuses a whole-block choice of no logic shape', () => {
@@ -335,6 +336,29 @@ describe('a form document', () => {
     expect(field && fieldBlockNodeOf(FIELD_1, field)).toEqual(
       messageToDocument(message, DOCUMENT, { fieldText }).content?.[1],
     );
+  });
+
+  it('names the inline logic in a field’s question as the editor names it', () => {
+    const block = fieldBlockNodeOf(
+      FIELD_1,
+      {
+        variable: 'v1',
+        showValidationHints: true,
+        prompt: `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`,
+      },
+      {
+        logicLabel: (meta) => `Logic ${meta.kind}`,
+        versionLabel: (_meta, key) => `Version ${key}`,
+      },
+    );
+    const element = block && firstVersions(block);
+    expect(element?.attrs?.label).toBe('Logic conditions');
+    expect(element?.attrs?.versions).toEqual([
+      expect.objectContaining({
+        label: `Version ${conditionVersionKey(COND_A)}`,
+      }),
+      expect.objectContaining({ label: 'Version otherwise' }),
+    ]);
   });
 
   it('writes the document back, with the text of each field beside it', () => {
@@ -481,3 +505,174 @@ describe('a count pill of supplied wording outside its plural', () => {
 function messageStructureText(document: RichTextContent): string {
   return documentToMessage(document, DOCUMENT).message ?? '';
 }
+
+/** The first versions element in a document, at any depth. */
+const firstVersions = (
+  content: RichTextContent,
+): RichTextContent | undefined => {
+  if (content.type === 'versions') return content;
+  for (const child of content.content ?? []) {
+    const found = firstVersions(child);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
+describe('inline logic in researcher text', () => {
+  const IF_ELSE = `{${CONDITION_A}, select, true {Are you living?} other {{${CONDITION_B}, select, false {Is **{name}** living?} other {Is this person living?}}}}`;
+
+  it('reads an “If” with an “Else if not” as one element with its versions', () => {
+    const element = firstVersions(
+      messageToDocument(`${IF_ELSE} Please answer.`, MARKDOWN_LINE, {
+        inlineLogic: {
+          logicLabel: (meta) => `Logic ${meta.kind}`,
+          versionLabel: (_meta, key) => `Version ${key}`,
+        },
+      }),
+    );
+    expect(element?.attrs).toEqual({
+      label: 'Logic conditions',
+      meta: {
+        kind: 'conditions',
+        conditionVersions: [
+          { conditionId: COND_A, when: 'met' },
+          { conditionId: COND_B, when: 'notMet' },
+        ],
+      },
+      versions: [
+        {
+          key: conditionVersionKey(COND_A),
+          label: `Version ${conditionVersionKey(COND_A)}`,
+          content: [{ type: 'text', text: 'Are you living?' }],
+        },
+        {
+          key: conditionVersionKey(COND_B),
+          label: `Version ${conditionVersionKey(COND_B)}`,
+          content: [
+            { type: 'text', text: 'Is ' },
+            {
+              type: 'inlineValue',
+              attrs: { id: 'name' },
+              marks: [{ type: 'bold' }],
+            },
+            { type: 'text', text: ' living?' },
+          ],
+        },
+        {
+          key: 'otherwise',
+          label: 'Version otherwise',
+          content: [{ type: 'text', text: 'Is this person living?' }],
+        },
+      ],
+    });
+  });
+
+  it('shows the versions of answers before the version for no answer', () => {
+    const element = firstVersions(
+      messageToDocument(
+        `{${GENDER}, select, missing {them} ${WOMAN} {her} other {him}}`,
+        MARKDOWN_LINE,
+      ),
+    );
+    expect(element?.attrs?.versions).toEqual([
+      expect.objectContaining({ key: WOMAN }),
+      expect.objectContaining({ key: 'missing' }),
+      expect.objectContaining({ key: 'otherwise' }),
+    ]);
+    expect(element?.attrs?.meta).toEqual({ kind: 'answers', value: GENDER });
+  });
+
+  it.each([
+    ['an “If” in a sentence', `Hello ${IF_ELSE} there`, MARKDOWN_LINE],
+    [
+      'an “If not”',
+      `{${CONDITION_A}, select, false {not met} other {met}}`,
+      MARKDOWN_LINE,
+    ],
+    [
+      'answers, with a space kept at the end of a version',
+      `I see {${GENDER}, select, missing {} ${WOMAN} {her } ${MAN} {him } other {them }}today`,
+      MARKDOWN_LINE,
+    ],
+    [
+      'a number',
+      `{${AGE}, select, missing {an unknown age} other {{${AGE}, plural, one {{${AGE}} year} other {{${AGE}} years}}}}`,
+      MARKDOWN_LINE,
+    ],
+    [
+      'inline logic inside a version',
+      `{${CONDITION_A}, select, true {You are {${GENDER}, select, missing {here} ${WOMAN} {_she_} other {they}}} other {Nobody}}`,
+      MARKDOWN_LINE,
+    ],
+    [
+      'plain text',
+      `A {${CONDITION_A}, select, true {plain} other {*plain*}} title`,
+      PLAIN,
+    ],
+    [
+      'inline logic in a paragraph and in a logic block',
+      `Hello {${CONDITION_A}, select, true {you} other {them}}\n\n{${CONDITION_B}, select, true {Ask {${GENDER}, select, missing {them} other {her}}} other {}}`,
+      DOCUMENT,
+    ],
+  ])('keeps %s as it is written', (_name, message, format) => {
+    expect(roundTrip(message, format).message).toBe(message);
+  });
+
+  it('writes the number of a plural version as the value it is on', () => {
+    expect(
+      roundTrip(
+        `{${AGE}, select, missing {} other {{${AGE}, plural, other {# years}}}}`,
+        MARKDOWN_LINE,
+      ).message,
+    ).toBe(
+      `{${AGE}, select, missing {} other {{${AGE}, plural, other {{${AGE}} years}}}}`,
+    );
+  });
+
+  it('keeps inline logic in the question of a field', () => {
+    const question = `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`;
+    const field: FieldText = {
+      variable: 'v',
+      showValidationHints: false,
+      prompt: question,
+    };
+    const written = documentToMessage(
+      messageToDocument(fieldBlockMarkdown(FIELD_1), DOCUMENT, {
+        fieldText: () => field,
+      }),
+      DOCUMENT,
+    );
+    expect(written.fieldTexts.get(FIELD_1)?.prompt).toBe(question);
+  });
+
+  it('writes an “If” left with no condition version as its otherwise version', () => {
+    const document: RichTextContent = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Hello ' },
+            {
+              type: 'versions',
+              attrs: {
+                label: '',
+                meta: { kind: 'conditions', conditionVersions: [] },
+                versions: [
+                  {
+                    key: 'otherwise',
+                    label: '',
+                    content: [{ type: 'text', text: 'there' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    expect(documentToMessage(document, MARKDOWN_LINE).message).toBe(
+      'Hello there',
+    );
+  });
+});

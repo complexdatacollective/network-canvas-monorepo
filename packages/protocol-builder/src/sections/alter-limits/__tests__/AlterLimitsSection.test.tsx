@@ -106,7 +106,6 @@ describe('the nomination limits a name generator may set', () => {
         'searchOptions',
         'prompts',
         'panelTitle',
-        // SHIM(W4-D): no section shows a roster's column mapping yet.
         'columnMapping',
       ],
     });

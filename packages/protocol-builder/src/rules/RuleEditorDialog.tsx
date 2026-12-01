@@ -21,7 +21,9 @@ import {
   type VariableType,
 } from '@codaco/protocol-validation';
 
+import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
+import FunctionRuleField from '../fields/FunctionRuleField.tsx';
 import {
   emptyRuleValue,
   RULE_VALUE_FIELD,
@@ -59,6 +61,7 @@ import {
   type OperandOptionProblem,
   operandOptionProblems,
   type RuleChoiceOption,
+  DEFAULT_DATE_PARAMETERS,
   type RuleDateParameters,
   type RuleEntityTarget,
   type RuleTargetType,
@@ -73,6 +76,8 @@ import {
   ruleVariableType,
 } from './ruleCodebook.ts';
 import {
+  functionRuleReadingOf,
+  useFunctionRules,
   useHasGivenRuleCodebook,
   useOffersEdgeCountRules,
   useOffersParticipantRules,
@@ -82,6 +87,8 @@ import {
   describeRule,
   edgeCountComparisonText,
   edgeCountMessages,
+  functionOperatorText,
+  type FunctionRuleReading,
   participantRuleMessages,
   type RuleProblemCode,
 } from './ruleDescription.ts';
@@ -197,6 +204,53 @@ const messages = defineMessages({
       'Based on how many edges join the node to other nodes, or on whether it has more or fewer of them than the other nodes of its type.',
     description:
       'Explains the "Number of edges" choice for a rule about edges — relationships between network members.',
+  },
+  targetFunction: {
+    id: 'protocolBuilder.ruleEditor.targetFunction',
+    defaultMessage:
+      'Function - compare the result of a function, such as Node number.',
+    description:
+      'Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides, such as Node number or Find attribute.',
+  },
+  functionSection: {
+    id: 'protocolBuilder.ruleEditor.functionSection',
+    defaultMessage: 'Function',
+    description:
+      'Heading of the part of the rule editor where a researcher chooses the function whose result the rule compares, and how it is compared.',
+  },
+  functionSectionHint: {
+    id: 'protocolBuilder.ruleEditor.functionSectionHint',
+    defaultMessage:
+      'Choose a function and its settings, then how its result is compared.',
+    description:
+      'Guidance under the heading of the part of the rule editor where a researcher chooses the function whose result the rule compares.',
+  },
+  functionLabel: {
+    id: 'protocolBuilder.ruleEditor.functionLabel',
+    defaultMessage: 'Function',
+    description:
+      'Label of the control in the rule editor where a researcher chooses the function whose result the rule compares.',
+  },
+  functionOperatorHint: {
+    id: 'protocolBuilder.ruleEditor.functionOperatorHint',
+    defaultMessage:
+      'Choose how the result of the function is compared. A function has no answer when it finds nothing, such as Find attribute when no attribute’s name contains the text that it looks for.',
+    description:
+      'Guidance under the comparison control, for a rule that compares the result of a function, such as Node number or Find attribute.',
+  },
+  refuseMissingFunction: {
+    id: 'protocolBuilder.ruleEditor.refuseMissingFunction',
+    defaultMessage:
+      'The settings of this function are no longer in the protocol. Choose the function again.',
+    description:
+      'Refusal shown on the function control of the rule editor when the settings of the function that the rule compares have been deleted.',
+  },
+  refuseFunctionNotOffered: {
+    id: 'protocolBuilder.ruleEditor.refuseFunctionNotOffered',
+    defaultMessage:
+      'These rules cannot compare the result of a function. Choose what else the rule is about, or delete the rule.',
+    description:
+      'Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter.',
   },
   ruleKindParticipant: {
     id: 'protocolBuilder.ruleEditor.ruleKindParticipant',
@@ -567,6 +621,14 @@ const OPERATOR_FIELD = 'options.operator';
  * it is dropped when the rule is assembled (see `ruleDraftFromValues`).
  */
 const RULE_KIND_FIELD = 'ruleKind';
+
+/**
+ * A rule that compares the result of one of the owner's uses of a function:
+ * the target that the Entity control offers for it, and the field that
+ * holds the use's id.
+ */
+const FUNCTION_TARGET = 'function';
+const FUNCTION_FIELD = 'options.function';
 const VARIABLE_RULE = 'ALTER/VARIABLE';
 const TYPE_RULE = 'ALTER/TYPE';
 
@@ -599,6 +661,7 @@ const RULE_CASCADE = [
   TARGET_FIELD,
   ENTITY_TYPE_FIELD,
   RULE_KIND_FIELD,
+  FUNCTION_FIELD,
   ATTRIBUTE_FIELD,
   OPERATOR_FIELD,
 ] as const;
@@ -1047,6 +1110,7 @@ const TARGET_NOT_OFFERED_MESSAGES: Readonly<Record<RuleTargetType, string>> =
 const RULE_PART_FIELDS: Readonly<Record<RulePart, string>> = Object.freeze({
   target: TARGET_FIELD,
   entityType: ENTITY_TYPE_FIELD,
+  function: FUNCTION_FIELD,
   attribute: ATTRIBUTE_FIELD,
   operator: OPERATOR_FIELD,
   value: RULE_VALUE_FIELD,
@@ -1091,6 +1155,9 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   // shows it as an option that cannot be chosen; this is what stops the rule
   // being finished while it is still selected.
   targetNotOffered: (rule) => {
+    if (rule.type === FUNCTION_TARGET) {
+      return { field: TARGET_FIELD, message: FUNCTION_NOT_OFFERED_MESSAGE };
+    }
     // A rule that asks whether a node is the participant is a node rule.
     const target = rule.type === 'participant' ? 'node' : rule.type;
     return {
@@ -1100,6 +1167,12 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
         : INCOMPLETE_RULE_MESSAGE,
     };
   },
+  // The settings of the function that the rule compares were deleted: the
+  // function is chosen again.
+  missingFunction: () => ({
+    field: FUNCTION_FIELD,
+    message: MISSING_FUNCTION_MESSAGE,
+  }),
   missingEntityType: (rule) =>
     rule.type === 'ego'
       ? { field: TARGET_FIELD, message: MISSING_EGO_MESSAGE }
@@ -1207,7 +1280,12 @@ export const ruleDraftRefusal = (
   allowedTargets: readonly RuleTargetType[],
   {
     allowEncryptedAttributes = false,
-  }: Readonly<{ allowEncryptedAttributes?: boolean }> = {},
+    functions,
+  }: Readonly<{
+    allowEncryptedAttributes?: boolean;
+    /** The owner's uses of functions, where function rules are offered. */
+    functions?: FunctionRuleReading;
+  }> = {},
 ): DialogFormErrors | undefined => {
   // One refusal, however many problems the rule has: the dialog focuses the
   // first control it names, and the researcher fixes them one at a time.
@@ -1216,6 +1294,7 @@ export const ruleDraftRefusal = (
     codebook,
     targets: allowedTargets,
     allowEncryptedAttributes,
+    ...(functions !== undefined && { functions }),
   }).problems;
   if (problem === undefined) return undefined;
 
@@ -1538,6 +1617,76 @@ function EntityRuleFields({
   );
 }
 
+/**
+ * The rule's questions when it compares the result of a function: which use
+ * of a function (its settings first), then the comparison, by the type of
+ * the function's result, then what it compares with.
+ */
+function FunctionRuleFields({
+  seed,
+  source,
+  functionId,
+  operator,
+}: Readonly<{
+  seed: RuleDraft;
+  source: FunctionRuleSource;
+  functionId: string | undefined;
+  operator: string | undefined;
+}>) {
+  const intl = useAppIntl();
+  const resultType =
+    functionId === undefined
+      ? undefined
+      : functionRuleReadingOf(source).resultType(functionId);
+  const operatorOptions = useMemo(
+    () =>
+      resultType === undefined
+        ? []
+        : ruleOperatorOptions(resultType, operator, intl).map((option) => ({
+            ...option,
+            label: functionOperatorText(option.value, intl),
+          })),
+    [intl, operator, resultType],
+  );
+  return (
+    <Section
+      title={intl.formatMessage(messages.functionSection)}
+      description={intl.formatMessage(messages.functionSectionHint)}
+    >
+      <Field
+        name={FUNCTION_FIELD}
+        label={intl.formatMessage(messages.functionLabel)}
+        component={FunctionRuleField}
+        source={source}
+        initialValue={seedString(seed, 'function')}
+        required={intl.formatMessage(ruleEditorRequiredMessage)}
+      />
+      {resultType !== undefined && (
+        <Field
+          name={OPERATOR_FIELD}
+          label={intl.formatMessage(messages.operatorLabel)}
+          hint={intl.formatMessage(messages.functionOperatorHint)}
+          component={NativeSelectField}
+          placeholder={intl.formatMessage(messages.operatorPlaceholder)}
+          options={operatorOptions}
+          initialValue={seedString(seed, 'operator')}
+          required={intl.formatMessage(ruleEditorRequiredMessage)}
+        />
+      )}
+      {resultType !== undefined && (
+        <RuleOperandField
+          variableType={resultType}
+          operator={operator}
+          options={undefined}
+          dateParameters={DEFAULT_DATE_PARAMETERS}
+          initialValue={seed.options?.value}
+          regExpHint={intl.formatMessage(messages.attributeRegExpHint)}
+        />
+      )}
+    </Section>
+  );
+}
+
 function RuleEditorFields({
   seed,
   ruleTypes,
@@ -1556,6 +1705,7 @@ function RuleEditorFields({
   const hasProtocolHost = useHasProtocolBuilderHost() && !givenCodebook;
   const offersCounts = useOffersEdgeCountRules();
   const offersParticipant = useOffersParticipantRules();
+  const functionRules = useFunctionRules();
   const intl = useAppIntl();
   const localize = useLocalizedText();
   const values = useFormValue(RULE_CASCADE);
@@ -1670,6 +1820,18 @@ function RuleEditorFields({
           component={RadioGroupField}
           options={[
             ...ruleTargetOptions(ruleTypes, seedTarget(seed) ?? '', intl),
+            // A rule that compares a function's result, where the owner's
+            // functions can be read; a stored one stays readable elsewhere,
+            // and is refused there.
+            ...(functionRules !== undefined || seed.type === FUNCTION_TARGET
+              ? [
+                  {
+                    value: FUNCTION_TARGET,
+                    label: intl.formatMessage(messages.targetFunction),
+                    ...(functionRules === undefined && { disabled: true }),
+                  },
+                ]
+              : []),
           ]}
           initialValue={seedTarget(seed)}
           required={intl.formatMessage(ruleEditorRequiredMessage)}
@@ -1731,6 +1893,15 @@ function RuleEditorFields({
       </Section>
 
       {target === 'ego' && <EgoRuleFields {...branchProps} />}
+      {values[TARGET_FIELD] === FUNCTION_TARGET &&
+        functionRules !== undefined && (
+          <FunctionRuleFields
+            seed={seed}
+            source={functionRules}
+            functionId={asString(values[FUNCTION_FIELD])}
+            operator={operator}
+          />
+        )}
       {(target === 'node' || target === 'edge') && (
         <EntityRuleFields
           {...branchProps}
@@ -1854,10 +2025,15 @@ export default function RuleEditorDialog({
    * which is what let a rule pointed at a deleted entity type be saved from
    * here and marked broken by the row a moment later.
    */
+  const functionRules = useFunctionRules();
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
     targets: allowedTargets,
     allowEncryptedAttributes,
+    functions:
+      functionRules === undefined
+        ? undefined
+        : functionRuleReadingOf(functionRules),
   });
 
   /**
@@ -1882,7 +2058,12 @@ export default function RuleEditorDialog({
         { id: ruleId.current, ...ruleDraftFromValues(values) },
         current.codebook,
         current.targets,
-        { allowEncryptedAttributes: current.allowEncryptedAttributes },
+        {
+          allowEncryptedAttributes: current.allowEncryptedAttributes,
+          ...(current.functions !== undefined && {
+            functions: current.functions,
+          }),
+        },
       );
     },
     [judgeAgainst],
@@ -1974,6 +2155,12 @@ const descriptionTags = {
 const INVALID_REG_EXP_MESSAGE = createMessageError(messages.refuseRegExp);
 const INCOMPLETE_RULE_MESSAGE = createMessageError(messages.refuseIncomplete);
 const MISSING_ID_MESSAGE = createMessageError(messages.refuseMissingId);
+const MISSING_FUNCTION_MESSAGE = createMessageError(
+  messages.refuseMissingFunction,
+);
+const FUNCTION_NOT_OFFERED_MESSAGE = createMessageError(
+  messages.refuseFunctionNotOffered,
+);
 
 /**
  * A reference the codebook has lost, named rather than described.

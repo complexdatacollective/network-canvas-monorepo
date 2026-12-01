@@ -359,7 +359,7 @@ describe("a census prompt's preview", () => {
 
     await waitFor(() =>
       expect(
-        document.querySelector('data[data-attribute-type="datetime"]'),
+        document.querySelector('data[data-attribute-type="function"]'),
       ).toHaveTextContent('Today’s date'),
     );
     expect(screen.queryByText(/\{now\}/)).not.toBeInTheDocument();
@@ -428,7 +428,7 @@ describe("a form's text", () => {
     });
     await waitFor(() =>
       expect(
-        question.querySelector('data[data-attribute-type="datetime"]'),
+        question.querySelector('data[data-attribute-type="function"]'),
       ).toHaveTextContent('Today’s date'),
     );
     expect(question).toHaveTextContent("What is this person's relationship");
@@ -441,6 +441,87 @@ describe("a form's text", () => {
     expect(
       form?.fields.find((field) => field.id === first.id)?.prompt['en-US'],
     ).toBe(`{now}${first.prompt['en-US']}`);
+  });
+});
+
+describe('a function inserted in a form’s text', () => {
+  /** Opens the Attribute menu at the start of the first field's question. */
+  const openMenu = async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      registry: alterFormStageEditor,
+    });
+    await harness.opened();
+    const editor = await formEditor();
+    const form = loadFixtureStage('alter-form-1').fields.form as {
+      fields: readonly { id: string; prompt: Record<string, string> }[];
+    };
+    const [first] = form.fields;
+    if (first === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, first.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
+    );
+    return { harness, first, menu };
+  };
+
+  /** The stage's uses of functions and the first field's question, saved. */
+  const savedText = async (
+    harness: Awaited<ReturnType<typeof openMenu>>['harness'],
+    fieldId: string,
+  ) => {
+    const saved = await harness.submit();
+    const document = saved?.stageDocument as
+      | {
+          functions?: Record<string, unknown>;
+          form?: { fields: { id: string; prompt: Record<string, string> }[] };
+        }
+      | undefined;
+    return {
+      functions: document?.functions ?? {},
+      prompt:
+        document?.form?.fields.find((field) => field.id === fieldId)?.prompt[
+          'en-US'
+        ] ?? '',
+    };
+  };
+
+  it('puts in a function without settings at once, and declares it on the stage', async () => {
+    const { harness, first, menu } = await openMenu();
+    await harness.user.click(menu.getByRole('option', { name: /Node number/ }));
+
+    const { functions, prompt } = await savedText(harness, first.id);
+    const ids = Object.keys(functions);
+    expect(ids).toHaveLength(1);
+    expect(functions[ids[0]!]).toEqual({
+      function: 'nodeNumber',
+      about: 'node',
+    });
+    expect(prompt).toBe(
+      `{${dynamicValueNameFor({ kind: 'function', id: ids[0]! })}}${first.prompt['en-US']}`,
+    );
+  });
+
+  it('asks for the settings of a function before it is put in', async () => {
+    const { harness, first, menu } = await openMenu();
+    await harness.user.click(
+      menu.getByRole('option', { name: /Find attribute/ }),
+    );
+    await harness.user.type(
+      await screen.findByRole('textbox', { name: /Text to look for/ }),
+      'name',
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
+
+    const { functions, prompt } = await savedText(harness, first.id);
+    const [id] = Object.keys(functions);
+    expect(functions).toEqual({
+      [id!]: { function: 'findAttribute', about: 'node', search: 'name' },
+    });
+    expect(prompt).toContain(
+      `{${dynamicValueNameFor({ kind: 'function', id: id! })}}`,
+    );
   });
 });
 

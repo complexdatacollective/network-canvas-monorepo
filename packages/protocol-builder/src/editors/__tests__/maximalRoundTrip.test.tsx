@@ -416,8 +416,6 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'NameGeneratorRoster',
     type: 'NameGeneratorRoster',
     fields: fixtureMaximal('name-generator-roster-1', EVERY_STAGE),
-    // SHIM(W4-D): no section shows a roster's column mapping yet.
-    unowned: ['columnMapping'],
   },
   {
     interfaceName: 'LanguageChooser',

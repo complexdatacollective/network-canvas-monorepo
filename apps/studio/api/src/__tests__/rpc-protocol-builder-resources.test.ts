@@ -1367,6 +1367,106 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     expect(listed.data.resources).toEqual([]);
   });
 
+  it('answers an inspection of a staged roster with its columns in the order of the file', async () => {
+    const edit = 'edit-roster-columns';
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: edit,
+        requestId: 'roster-columns',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Classmates'),
+          source: Redacted.make('classmates.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\nHopper,85\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+
+    const inspected = await call(
+      ADA,
+      host.rpc('ResourcesInspect', {
+        protocolId,
+        editId: edit,
+        resourceId: staged.data.descriptor.id,
+      }),
+    );
+    expect(
+      inspected.status === 'ok' &&
+        inspected.data.columns !== undefined &&
+        Redacted.value(inspected.data.columns),
+    ).toEqual([
+      { heading: 'surname', inferredType: { type: 'text' } },
+      { heading: 'age', inferredType: { type: 'number' } },
+    ]);
+    await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
+  });
+
+  it('answers an inspection of a committed roster with its columns in the order of the file', async () => {
+    const stage = await createStage(ADA, 'Commits a roster');
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: EDIT,
+        requestId: 'committed-roster-columns',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Colleagues'),
+          source: Redacted.make('colleagues.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\nHopper,85\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+    const resourceId = staged.data.descriptor.id;
+    const held = await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+    );
+    await call(
+      ADA,
+      host.rpc('Submit', {
+        protocolId,
+        requestId: randomUUID(),
+        sectionId: stage.sectionId,
+        document: Redacted.make({
+          ...Redacted.value(held.document),
+          label: inEnglish('Commits a roster'),
+        }),
+        revision: held.revision,
+        promote: { editId: EDIT, resourceIds: [resourceId] },
+      }),
+    );
+
+    const committed = await call(
+      ADA,
+      host.rpc('ResourcesInspect', { protocolId, resourceId }),
+    );
+    expect(
+      committed.status === 'ok' &&
+        committed.data.columns !== undefined &&
+        Redacted.value(committed.data.columns),
+    ).toEqual([
+      { heading: 'surname', inferredType: { type: 'text' } },
+      { heading: 'age', inferredType: { type: 'number' } },
+    ]);
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+    );
+  });
+
   it('refuses a roster holding a character exports cannot carry, saying where it is', async () => {
     const edit = 'edit-roster-characters';
     const refused = await call(

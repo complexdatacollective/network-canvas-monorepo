@@ -112,6 +112,13 @@ const rowHeaders = () =>
     .getAllByRole('rowheader')
     .filter((header) => header.getAttribute('scope') === 'row');
 
+/**
+ * The name of a row: its header's text without the tag that says the row
+ * needs translating.
+ */
+const rowName = (header: HTMLElement) =>
+  header.firstElementChild?.textContent ?? '';
+
 const stageName = (store: Rendered['store'], index: number) =>
   getProtocol(store.getState())?.stages[index]?.label;
 
@@ -163,7 +170,7 @@ describe('TranslationTable', () => {
     };
     renderTable(protocol);
 
-    const headers = rowHeaders().map((header) => header.textContent);
+    const headers = rowHeaders().map(rowName);
     expect(headers).toContain('Label');
     expect(headers).toContain('Dynamic attributes › Nickname');
     // One row each: neither has versions of its own.
@@ -177,7 +184,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     const row = rowHeaders()
-      .find((header) => header.textContent === 'Messages › Default node label')
+      .find((header) => rowName(header) === 'Messages › Default node label')
       ?.closest('tr');
     if (!row) throw new Error('expected the default node label row');
     const english = within(row).getAllByRole('cell')[0];
@@ -186,8 +193,12 @@ describe('TranslationTable', () => {
       'Find attribute (name)',
       'Find attribute (label)',
       'Node number',
-      'When it has an answer',
-      'When it has no answer',
+      // Each version is headed by the rule that chooses it, as the cases of
+      // inline logic are.
+      'If Find attribute (name) has an answer',
+      'If Find attribute (name) has no answer',
+      'If Find attribute (label) has an answer',
+      'If Find attribute (label) has no answer',
     ]) {
       expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
         0,
@@ -210,7 +221,7 @@ describe('TranslationTable', () => {
       expect.stringMatching(/^Spanish/),
     ]);
 
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
+    expect(rowHeaders().map(rowName)).toEqual([
       // Welcome: label and the page's content.
       'Stage name',
       'Content',
@@ -501,9 +512,7 @@ describe('TranslationTable', () => {
 
     await user.type(search, 'bienvenida');
     expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
-      'Stage name',
-    ]);
+    expect(rowHeaders().map(rowName)).toEqual(['Stage name']);
 
     await user.clear(search);
     await user.type(search, 'thanks');
@@ -527,7 +536,7 @@ describe('TranslationTable', () => {
     // Network Canvas supplies the default label of a node only in English
     // until its wording is translated, so it is missing in Spanish too.
     expect(shownCount()).toHaveTextContent('Showing 6 of 27 strings');
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
+    expect(rowHeaders().map(rowName)).toEqual([
       'Stage name',
       'Content',
       'Stage name',

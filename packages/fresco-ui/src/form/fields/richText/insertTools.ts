@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { ReactNode, RefObject } from 'react';
 
+import type { PresentationalText } from '../../../PresentationalText';
 import type { RichTextLogicBranch } from './logicBlockNode';
 import type { RichTextVersionPlace } from './versionsNode';
 
@@ -55,6 +56,22 @@ export type RichTextCommands = Readonly<{
     branches: readonly RichTextLogicBranch[],
   ) => HTMLElement | null;
   /**
+   * Puts in a set of versions (`RichTextVersionsAttributes`), selected, at
+   * the caret of the text being written (the field's line, or a version's),
+   * in place of what is selected. A version is one line, so a selection
+   * that spans several lines counts only as far as the end of its first
+   * line, and with everything selected (Mod-a) that is the first line of
+   * the text. With `wrapSelection`, what is selected, or the whole line when
+   * nothing is, becomes the content of the first version instead, as one
+   * line (an empty line keeps the content given for that version). In
+   * `'settings'` mode the element's settings open at once
+   * (`RichTextVersionsOptions.onActivate`). Gives back the element as
+   * drawn, or null where none can go: the field holds no versions, cannot
+   * be edited, or no versions are given, or a block is selected
+   * (`RichTextInsertState.canInsertVersions` is false).
+   */
+  insertVersions: (insert: RichTextVersionsInsert) => HTMLElement | null;
+  /**
    * Takes every value `id` out of the field's text, as one undoable edit,
    * with the keyboard back in the text. For a value's own settings, which
    * offer to remove it. Values inside a set of versions (`versions`) are
@@ -75,6 +92,23 @@ export type RichTextCommands = Readonly<{
   returnFocus: () => boolean;
 }>;
 
+/** A set of versions to put in (`RichTextCommands.insertVersions`). */
+export type RichTextVersionsInsert = Readonly<{
+  /** Whatever the consumer needs to read the element back. */
+  meta: unknown;
+  /** What the versions depend on, for the pill and for a screen reader. */
+  label?: string;
+  summary?: PresentationalText;
+  /** The versions, in order; each starts empty unless given content. */
+  versions: readonly Readonly<{
+    key: string;
+    label: string;
+    content?: readonly JSONContent[];
+  }>[];
+  /** Wraps the selection, or the line, into the first version. */
+  wrapSelection?: boolean;
+}>;
+
 /**
  * What the consumer's insert tools (`insertTools`) are drawn with: the
  * field's commands, and the state of the text as it is in this render.
@@ -83,6 +117,8 @@ export type RichTextInsertState = Readonly<{
   commands: RichTextCommands;
   /** Whether a block (a field, a logic block) can go in at the caret now. */
   canInsertSections: boolean;
+  /** Whether a set of versions (`insertVersions`) can go in at the caret now. */
+  canInsertVersions: boolean;
   /** Whether the text can be changed at all. */
   editable: boolean;
   /** Where the trigger character was typed, while it is waiting for a value. */

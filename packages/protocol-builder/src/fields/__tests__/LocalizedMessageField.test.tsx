@@ -89,11 +89,11 @@ describe('LocalizedMessageField', () => {
     expect(someoneElse).toBeVisible();
     expect(someoneElse).toHaveTextContent('Parents of Name');
     const group = screen.getByRole('group', {
-      name: 'Wording that changes with Participant or someone else',
+      name: 'Wording that changes with Whether it is about the participant',
     });
     expect(
       within(group).queryByRole('button', {
-        name: 'Participant or someone else',
+        name: 'Whether it is about the participant',
       }),
     ).toBeNull();
     // Nothing at this level to open or close; the pill that remains is the
@@ -140,7 +140,7 @@ describe('LocalizedMessageField', () => {
     // Folded, the pill says what the versions change with, then what they
     // can show.
     const pill = within(line).getByRole('button', {
-      name: /^Participant or someone else/,
+      name: /^Whether it is about the participant/,
     });
     expect(pill).toBeVisible();
     expect(pill).toHaveAttribute('aria-expanded', 'false');
@@ -247,7 +247,7 @@ describe('LocalizedMessageField', () => {
     ]);
     expect(groupOf('Dynamic attributes')).toEqual([
       expect.stringContaining('Parents missing'),
-      expect.stringContaining('Participant or someone else'),
+      expect.stringContaining('Whether it is about the participant'),
     ]);
   });
 
@@ -284,7 +284,7 @@ describe('LocalizedMessageField', () => {
     await user.click(screen.getByRole('button', { name: 'Attribute' }));
     await user.click(
       await screen.findByRole('option', {
-        name: /^Participant or someone else/,
+        name: /^Whether it is about the participant/,
       }),
     );
 
@@ -516,9 +516,12 @@ describe('LocalizedMessageVersionsSummary', () => {
     expect(pills).toHaveLength(2);
     expect(pills[0]).toHaveAttribute('value', 'Name');
     expect(pills[0]).toHaveAttribute('data-attribute-type', 'placeholder');
-    expect(pills[1]).toHaveAttribute('value', 'Participant or someone else');
+    expect(pills[1]).toHaveAttribute(
+      'value',
+      'Whether it is about the participant',
+    );
     expect(summary).toHaveTextContent(
-      'Brothers and sisters of Name: Participant or someone else',
+      'Brothers and sisters of Name: Whether it is about the participant',
     );
   });
 

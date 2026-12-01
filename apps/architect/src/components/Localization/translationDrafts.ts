@@ -622,7 +622,7 @@ export const useInTableAt = (path: readonly (string | number)[]): unknown => {
 };
 
 /** The conditions or uses of functions of one owner, and how to write them. */
-type DefinitionsInTable = Readonly<{
+export type DefinitionsInTable = Readonly<{
   values: Readonly<Record<string, unknown>>;
   /** Undefined where they are only read. */
   set?: (next: Readonly<Record<string, unknown>>) => void;

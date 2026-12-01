@@ -1,12 +1,13 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JSONContent } from '@tiptap/react';
-import { Braces } from 'lucide-react';
+import { Braces, Split, Trash2 } from 'lucide-react';
 import { type ComponentProps, useRef, useState } from 'react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
 
+import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
@@ -24,6 +25,8 @@ import type {
   RichTextInsertTools,
 } from './richText/insertTools';
 import RichTextEditorField, {
+  type RichTextVersionsHandle,
+  RichTextVersionField,
   ToolbarButton,
   toolbarLabelledButtonStyles,
 } from './RichTextEditor';
@@ -1859,5 +1862,317 @@ export const TypeOverTextTheEditorSelected: Story = {
     await userEvent.click(editor);
     await userEvent.keyboard(`${withMod('a')}Thank you`);
     await waitFor(() => expect(editor.textContent).toBe('Thank you'));
+  },
+};
+
+const IF_ELSE = [
+  { key: 'true', label: 'If' },
+  { key: 'other', label: 'Otherwise' },
+] as const;
+
+/** A consumer's Logic tool: wraps the line, or what is selected, in logic. */
+const logicTool: RichTextInsertTools = {
+  label: 'Insert logic',
+  render: (insert: RichTextInsertState) => (
+    <ToolbarButton
+      className={toolbarLabelledButtonStyles}
+      disabled={!insert.canInsertVersions}
+      onClick={() =>
+        insert.commands.insertVersions({
+          meta: { logic: 'if' },
+          label: 'Logic',
+          versions: IF_ELSE,
+          wrapSelection: true,
+        })
+      }
+    >
+      <Split aria-hidden />
+      Logic
+    </ToolbarButton>
+  ),
+};
+
+/** The Show fields' Attribute tool: puts in the Age value. */
+const attributeTool: RichTextInsertTools = {
+  label: 'Insert an attribute',
+  render: ({ commands, editable }: RichTextInsertState) => (
+    <ToolbarButton
+      className={toolbarLabelledButtonStyles}
+      disabled={!editable}
+      onClick={() => commands.insertInlineValue('age')}
+    >
+      <Braces aria-hidden />
+      Attribute
+    </ToolbarButton>
+  ),
+};
+
+type OpenedLogic = Readonly<{
+  element: HTMLElement;
+  handle: RichTextVersionsHandle;
+}>;
+
+/**
+ * A consumer's settings for inline logic: a Show field for each version,
+ * anchored to the pill. Closing them hands the keyboard back to the line,
+ * with the logic selected.
+ */
+function LogicSettings({
+  opened,
+  onClose,
+}: {
+  opened: OpenedLogic | null;
+  onClose: () => void;
+}) {
+  const versions = opened?.handle.attributes()?.versions ?? [];
+  return (
+    <Popover
+      open={opened !== null}
+      onOpenChange={(open) => {
+        if (open) return;
+        const handle = opened?.handle;
+        onClose();
+        // Back to the line, with the logic selected, once the settings
+        // have gone.
+        queueMicrotask(() => handle?.select());
+      }}
+    >
+      <PopoverContent
+        anchor={opened?.element ?? null}
+        side="bottom"
+        align="start"
+        aria-label="Logic"
+        className="w-[480px]"
+        finalFocus={false}
+      >
+        {versions.map((version) => (
+          <div key={version.key} className="mb-4">
+            <p className="text-info mb-1 text-sm font-semibold">
+              {version.label}
+            </p>
+            {opened !== null && (
+              <RichTextVersionField
+                versions={opened.handle}
+                versionKey={version.key}
+                aria-label={`Show: ${version.label}`}
+                placeholder="Nothing is shown"
+                insertTools={attributeTool}
+              />
+            )}
+          </div>
+        ))}
+        <Button
+          size="sm"
+          color="destructive"
+          icon={<Trash2 />}
+          onClick={() => {
+            opened?.handle.remove();
+            onClose();
+          }}
+        >
+          Delete logic
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function InlineLogicEditor({ initial }: { initial: JSONContent }) {
+  const [value, setValue] = useState<JSONContent | undefined>(initial);
+  const [opened, setOpened] = useState<OpenedLogic | null>(null);
+  return (
+    <div className="flex w-[560px] flex-col gap-4">
+      <RichTextEditorField
+        id="inline-logic"
+        name="inline-logic"
+        aria-label="Question"
+        singleLine
+        inlineValues={offeredValues}
+        versions={{
+          mode: 'settings',
+          onActivate: (_meta, element, _position, handle) =>
+            setOpened({ element, handle }),
+        }}
+        insertTools={logicTool}
+        changeMode="input"
+        value={value}
+        onChange={setValue}
+      />
+      <LogicSettings opened={opened} onClose={() => setOpened(null)} />
+      <pre data-testid="value" className="text-xs whitespace-pre-wrap">
+        {JSON.stringify(value)}
+      </pre>
+    </div>
+  );
+}
+
+/**
+ * Inline logic: a line of text that reads differently in different cases.
+ * `versions={{ mode: 'settings', onActivate }}` draws each set of versions
+ * as a pill that shows them ("Are you / Is this person"); clicking it, or
+ * Enter or Space while it is selected, asks the consumer to open its
+ * settings, where each version is written in a single-line Show field
+ * (`RichTextVersionField`) with Bold, Italic, Emoji and the consumer's own
+ * tools. The Show fields' edits are the line's: one history undoes both.
+ * The Logic tool here puts it in with `commands.insertVersions`, wrapping
+ * the line into the first version.
+ *
+ * ```tsx
+ * <RichTextEditorField
+ *   singleLine
+ *   versions={{ mode: 'settings', onActivate: (meta, element, position, handle) => open(...) }}
+ *   insertTools={{ label: 'Insert logic', render: ({ commands }) => (
+ *     <ToolbarButton onClick={() => commands.insertVersions({ meta, versions, wrapSelection: true })}>Logic</ToolbarButton>
+ *   ) }}
+ * />
+ * <RichTextVersionField versions={handle} versionKey="other" insertTools={attributeTool} />
+ * ```
+ */
+export const InlineLogic: Story = {
+  render: () => (
+    <InlineLogicEditor
+      initial={{
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Are you living or deceased?' }],
+          },
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+
+    // The Logic tool wraps the line into the first version, and the logic's
+    // settings open at once.
+    await userEvent.click(editor);
+    await userEvent.click(canvas.getByRole('button', { name: 'Logic' }));
+    const settings = await body.findByRole('dialog', { name: 'Logic' });
+    const ifShow = within(settings).getByRole('textbox', { name: 'Show: If' });
+    await expect(ifShow).toHaveTextContent('Are you living or deceased?');
+    const pill = canvas.getByRole('button', {
+      name: 'Logic: Are you living or deceased?',
+    });
+    await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+
+    // A Show field has Bold, Italic, Emoji and the consumer's Attribute tool.
+    const otherShow = within(settings).getByRole('textbox', {
+      name: 'Show: Otherwise',
+    });
+    const otherField = otherShow.closest<HTMLElement>('[data-version-field]');
+    if (otherField === null) throw new Error('No Show field');
+    const toolbar = within(within(otherField).getByRole('toolbar'));
+    for (const name of ['Bold', 'Italic', 'Insert emoji', 'Attribute']) {
+      await expect(toolbar.getByRole('button', { name })).toBeVisible();
+    }
+
+    // What is written there is the pill's second version.
+    await userEvent.click(otherShow);
+    await userEvent.keyboard('Is this person living?');
+    await expect(
+      await canvas.findByRole('button', {
+        name: 'Logic: Are you living or deceased? / Is this person living?',
+      }),
+    ).toBeVisible();
+
+    // Undone from the Show field, in the field's one history.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await userEvent.click(toolbar.getByRole('button', { name: 'Attribute' }));
+    await waitFor(() =>
+      expect(otherShow.querySelector('[data-inline-value="age"]')).not.toBe(
+        null,
+      ),
+    );
+    await userEvent.keyboard(withMod('z'));
+    await waitFor(() =>
+      expect(otherShow.querySelector('[data-inline-value="age"]')).toBe(null),
+    );
+
+    // Escape closes the settings, and the line has the keyboard with the
+    // logic selected.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    );
+    await waitFor(() => expect(editor).toHaveFocus());
+    const logicPill = canvas.getByRole('button', { name: /^Logic: / });
+    await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
+
+    // Enter opens the settings again; the pill never opens in place.
+    await userEvent.keyboard('{Enter}');
+    await body.findByRole('dialog', { name: 'Logic' });
+    await expect(canvas.queryByRole('textbox', { name: 'If' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(editor).toHaveFocus());
+
+    // The arrow keys pass over it: off it, then back onto it.
+    await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(logicPill).not.toHaveAttribute('data-selected'));
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
+
+    // Backspace deletes it whole; undo brings it back.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await userEvent.keyboard('{Backspace}');
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: /^Logic: / })).toBeNull(),
+    );
+    await userEvent.keyboard(withMod('z'));
+    await expect(
+      await canvas.findByRole('button', { name: /^Logic: / }),
+    ).toBeVisible();
+  },
+};
+
+function RowsLogicEditor() {
+  const [value, setValue] = useState<JSONContent | undefined>({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Thank you for your time.' }],
+      },
+    ],
+  });
+  return (
+    <div className="w-[560px]">
+      <RichTextEditorField
+        id="rows-logic"
+        name="rows-logic"
+        aria-label="Message"
+        singleLine
+        versions
+        insertTools={logicTool}
+        changeMode="input"
+        value={value}
+        onChange={setValue}
+      />
+    </div>
+  );
+}
+
+/**
+ * The same tool in a field whose versions are rows (`versions`, as wording
+ * that Network Canvas supplies and the translation table use): the versions
+ * put in by `insertVersions` open in place, one labelled row each.
+ */
+export const InsertVersionsAsRows: Story = {
+  render: () => <RowsLogicEditor />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Message' });
+    await userEvent.click(editor);
+    await userEvent.click(canvas.getByRole('button', { name: 'Logic' }));
+
+    const first = await canvas.findByRole('textbox', { name: 'If' });
+    await expect(first).toHaveTextContent('Thank you for your time.');
+    await expect(
+      canvas.getByRole('textbox', { name: 'Otherwise' }),
+    ).toBeVisible();
   },
 };

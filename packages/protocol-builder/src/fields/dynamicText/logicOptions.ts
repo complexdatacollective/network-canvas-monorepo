@@ -196,11 +196,18 @@ export const answerChoices = (
     (choice) => choice.kind === 'attribute' && choice.options.length > 0,
   );
 
-/** The number attributes text here can choose by. */
+/**
+ * The numbers text here can choose by: number attributes, and the uses of
+ * functions whose result is a number (such as Number of nodes).
+ */
 export const numberChoices = (
   choices: readonly DynamicValueChoice[],
 ): DynamicValueChoice[] =>
-  choices.filter((choice) => choice.kind === 'attribute' && choice.numeric);
+  choices.filter(
+    (choice) =>
+      (choice.kind === 'attribute' || choice.kind === 'function') &&
+      choice.numeric,
+  );
 
 /**
  * Why `option` cannot be chosen here, as a sentence, or undefined when it

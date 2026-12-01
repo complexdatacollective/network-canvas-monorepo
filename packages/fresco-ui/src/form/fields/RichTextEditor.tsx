@@ -15,7 +15,14 @@ import { Paragraph } from '@tiptap/extension-paragraph';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { type DOMOutputSpec, Fragment, Slice } from '@tiptap/pm/model';
-import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
+import {
+  AllSelection,
+  type EditorState,
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  Selection,
+} from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import {
   EditorContent,
@@ -25,16 +32,13 @@ import {
 } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
 import {
-  Bold,
   Check,
   Image,
-  Italic,
   Link,
   List,
   ListOrdered,
   Minus,
   Redo,
-  Smile,
   Trash2,
   Undo,
   Video,
@@ -67,7 +71,6 @@ import {
   multilineContentVariants,
   stateVariants,
 } from '../../styles/controlVariants';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../Tooltip';
 import { useEnclosingHeadingLevel } from '../../typography/EnclosingHeadingLevel';
 import { headingVariants } from '../../typography/Heading';
 import { paragraphVariants } from '../../typography/Paragraph';
@@ -94,13 +97,14 @@ import {
 } from './richText/blockFrames';
 import {
   EditorToolbar,
+  EmojiMenuButton,
+  formattingToolbarGroup,
   ToolbarButton,
   toolbarButtonStyles,
   type ToolbarGroup,
   ToolbarToggleButton,
 } from './richText/EditorToolbar';
 import {
-  EMOJI_MENU_LIMIT,
   type EmojiSuggestion,
   emojiMenuItems,
   loadEmoji,
@@ -108,7 +112,6 @@ import {
   typedEmojiName,
 } from './richText/emojiMenu';
 import {
-  EmojiMenuList,
   type RichTextEmojiMenu,
   type RichTextEmojiMenuItem,
 } from './richText/EmojiMenuList';
@@ -135,6 +138,7 @@ import {
   type RichTextCommands,
   type RichTextInsertState,
   type RichTextInsertTools,
+  type RichTextVersionsInsert,
 } from './richText/insertTools';
 import {
   createLogicBlockNodes,
@@ -155,8 +159,12 @@ import {
 } from './richText/sectionBlocks';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
 import {
+  activateOnceDrawn,
   hasVersionRowBeside,
   NestedEditingContext,
+  type RichTextVersionsActivate,
+  type RichTextVersionsOptions,
+  type VersionFieldSupport,
   VERSIONS_NODE,
   VersionsNode,
   versionPlaceOf,
@@ -301,11 +309,23 @@ const ASSET_BLOCK_BUTTONS = [
 ] as const;
 export type {
   RichTextVersion,
+  RichTextVersionFieldProps,
   RichTextVersionPlace,
+  RichTextVersionsActivate,
   RichTextVersionsAttributes,
+  RichTextVersionsChange,
+  RichTextVersionsHandle,
+  RichTextVersionsMode,
+  RichTextVersionsOptions,
 } from './richText/versionsNode';
-export { versionsPreview } from './richText/versionsNode';
+export type { RichTextVersionsInsert } from './richText/insertTools';
+export { RichTextVersionField, versionsPreview } from './richText/versionsNode';
 export { hasVersionRowBeside, VERSIONS_NODE };
+export {
+  InlineLogicPillMark,
+  inlineLogicPillLookClasses,
+  InlineLogicPillSeparator,
+} from './richText/versionsPill';
 
 const swallowKeystroke = () => true;
 
@@ -987,6 +1007,111 @@ const selectInsertedVersions = (
 };
 
 /**
+ * Where the first line of the text starts: the first line of its own, outside
+ * its sections (a form's fields, logic blocks), that a set of versions can go
+ * in. Undefined where it has none.
+ */
+const firstVersionsLineOf = (state: EditorState): number | undefined => {
+  const type = state.schema.nodes[VERSIONS_NODE];
+  if (type === undefined) return undefined;
+  let found: number | undefined;
+  state.doc.descendants((node, position) => {
+    if (found !== undefined || node.type.isInGroup(SECTION_GROUP)) {
+      return false;
+    }
+    if (!node.isTextblock) return true;
+    if (node.canReplaceWith(0, 0, type)) found = position + 1;
+    return false;
+  });
+  return found;
+};
+
+/**
+ * What a set of versions replaces (`RichTextCommands.insertVersions`): what is
+ * selected on its first line, since a version is one line, or, with `wrap`
+ * and nothing selected, the caret's whole line. With everything selected
+ * (Mod-a) that first line is the first line of the text, whole. Null where a
+ * set of versions cannot go: a block is selected, or the line cannot hold
+ * one. Whether it is null does not depend on `wrap`, so the same test says
+ * whether the command can run (`RichTextInsertState.canInsertVersions`).
+ */
+const versionsInsertRange = (
+  state: EditorState,
+  wrap: boolean,
+): { from: number; to: number } | null => {
+  const type = state.schema.nodes[VERSIONS_NODE];
+  if (type === undefined) return null;
+  const { selection, doc } = state;
+  if (selection instanceof AllSelection) {
+    const start = firstVersionsLineOf(state);
+    return start === undefined
+      ? null
+      : { from: start, to: doc.resolve(start).end() };
+  }
+  const { $from, $to } = selection;
+  const line = $from.parent;
+  if (
+    !line.inlineContent ||
+    !line.canReplaceWith($from.index(), $from.index(), type)
+  ) {
+    return null;
+  }
+  if (wrap && selection.empty) return { from: $from.start(), to: $from.end() };
+  return {
+    from: selection.from,
+    to: $from.sameParent($to) ? selection.to : $from.end(),
+  };
+};
+
+/**
+ * Puts a set of versions in at the caret of `into`, in place of what is
+ * selected on its first line, or wraps that (or, with nothing selected, the
+ * caret's line) into the first version (`RichTextCommands.insertVersions`;
+ * see `versionsInsertRange`), and selects it. With `activate`, its settings
+ * open as soon as it is drawn. Gives back where it went, or null where it
+ * cannot go.
+ */
+const insertVersionsInto = (
+  into: Editor,
+  insert: RichTextVersionsInsert,
+  activate: boolean,
+): number | null => {
+  const { state } = into;
+  const type = state.schema.nodes[VERSIONS_NODE];
+  const wrap = insert.wrapSelection === true;
+  const range = versionsInsertRange(state, wrap);
+  if (type === undefined || range === null || insert.versions.length === 0) {
+    return null;
+  }
+  const { from, to } = range;
+  // ProseMirror types `toJSON()` as `any`; a fragment's JSON is a list of
+  // JSONContent nodes, or null when it is empty.
+  const wrapped: JSONContent[] | null = wrap
+    ? state.doc.slice(from, to).content.toJSON()
+    : null;
+  const wrappedLine =
+    wrapped === null ? null : oneLineContentOf(wrapped, state.schema);
+  const node = type.create({
+    label: insert.label ?? '',
+    summary: insert.summary ?? null,
+    meta: insert.meta ?? null,
+    versions: insert.versions.map((version, index) => ({
+      key: version.key,
+      label: version.label,
+      content:
+        index === 0 && wrappedLine !== null
+          ? wrappedLine
+          : [...(version.content ?? [])],
+    })),
+  });
+  if (activate) activateOnceDrawn(node);
+  const tr = state.tr.replaceWith(from, to, node);
+  tr.setSelection(NodeSelection.create(tr.doc, from));
+  into.view.dispatch(tr.scrollIntoView());
+  return from;
+};
+
+/**
  * Shows the document the host holds (or, given null, an empty one) in place
  * of the editor's, without reporting it back as a change. It is not an edit
  * made in the editor, so it is kept out of the editor's history: undone, it
@@ -1179,8 +1304,16 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      * permanently open, one labelled row each: a pill that opens would hide
      * every word of such a field at rest. Versions inside a sentence, or
      * inside another version, fold to a pill.
+     *
+     * `true` is `{ mode: 'rows' }`, as just described. `{ mode: 'settings',
+     * onActivate }` holds inline logic instead: each set of versions is a
+     * pill that shows its versions, and clicking it, or Enter or Space while
+     * it is selected, calls `onActivate` for the consumer to open its
+     * settings, where each version is written in a `RichTextVersionField`
+     * (see `RichTextVersionsMode`). Put one in with
+     * `RichTextCommands.insertVersions`.
      */
-    'versions'?: boolean;
+    'versions'?: boolean | RichTextVersionsOptions;
     /**
      * Whether the editor offers emoji: suggested beside the caret as a colon
      * and the start of an emoji's name are typed (`:sm`), and from a menu in
@@ -1255,7 +1388,7 @@ export default function RichTextEditorField({
   logicBlocks: logicBlocksProp,
   insertTools,
   commandsRef,
-  versions = false,
+  versions: versionsOption = false,
   emojiMenu: offersEmoji = true,
   assetBlocks,
   className,
@@ -1264,6 +1397,11 @@ export default function RichTextEditorField({
   ...props
 }: RichTextEditorFieldProps) {
   const intl = useAppIntl();
+  const offersVersions = versionsOption !== false;
+  const versionsMode =
+    typeof versionsOption === 'object' ? versionsOption.mode : 'rows';
+  const onActivateVersions =
+    typeof versionsOption === 'object' ? versionsOption.onActivate : undefined;
   const onChangeRef = useRef(onChange);
   // Where the insert trigger was typed: the editor, and where the character
   // sits. Null until it is typed, and again once the insert tools are done.
@@ -1617,7 +1755,7 @@ export default function RichTextEditorField({
         logicBlocks: offersLogicBlocks ? sources.logicBlocks : undefined,
         assetBlocks: holdsAssetBlocks,
         interfaceLang: intl.locale,
-        versions,
+        versions: offersVersions,
         trigger: triggerCharacter,
         onTrigger,
         emojiSuggestions,
@@ -1640,7 +1778,7 @@ export default function RichTextEditorField({
       options.thematicBreak,
       singleLine,
       hasPlaceholder,
-      versions,
+      offersVersions,
       triggerCharacter,
       onTrigger,
       emojiSuggestions,
@@ -1657,7 +1795,7 @@ export default function RichTextEditorField({
   // can make, such as leaving out a greeting's name when it is not known.
   const versionExtensions = useMemo(
     () =>
-      versions
+      offersVersions
         ? createCustomExtensions({
             headingLevels: [],
             // A version holds no headings, so none needs re-levelling.
@@ -1675,7 +1813,7 @@ export default function RichTextEditorField({
             placeholderWhenReadOnly: true,
             inlineValues: offersInlineValues ? sources.inlineValues : undefined,
             interfaceLang: intl.locale,
-            versions,
+            versions: offersVersions,
             trigger: triggerCharacter,
             onTrigger,
             emojiSuggestions,
@@ -1689,7 +1827,7 @@ export default function RichTextEditorField({
       options.links,
       offersInlineValues,
       sources,
-      versions,
+      offersVersions,
       triggerCharacter,
       onTrigger,
       emojiSuggestions,
@@ -1704,23 +1842,6 @@ export default function RichTextEditorField({
   const tokenLabel = useMemo(
     () => (valueId: string) => inlineValueText?.(valueId),
     [inlineValueText],
-  );
-  const nestedEditing = useMemo(
-    () => ({
-      extensions: versionExtensions,
-      editable: !disabled && !readOnly,
-      onFocusEditor: setVersionEditor,
-      active: isActive,
-      tokenLabel,
-    }),
-    [
-      versionExtensions,
-      disabled,
-      readOnly,
-      setVersionEditor,
-      isActive,
-      tokenLabel,
-    ],
   );
   // The schema these extensions make, worked out before there is an editor to
   // ask. A value has to be flattened against the marks the field will actually
@@ -1741,6 +1862,109 @@ export default function RichTextEditorField({
   // the researcher clicked, say — is theirs, not the editor's to take back.
   const [focusAtMount] = useState(() =>
     typeof document === 'undefined' ? null : document.activeElement,
+  );
+  // The field as a whole, which focus has left when it leaves this.
+  const fieldRef = useRef<HTMLDivElement>(null);
+  // The consumer's `onActivate`, read when a pill is activated.
+  const onActivateRef = useRef(onActivateVersions);
+  useLayoutEffect(() => {
+    onActivateRef.current = onActivateVersions;
+  });
+  const [activateVersions] = useState(
+    (): RichTextVersionsActivate =>
+      (...activation) =>
+        onActivateRef.current?.(...activation),
+  );
+  // How a value is drawn, for the pill of inline logic.
+  const [valueSpec] = useState(
+    () => (valueId: string) => sources.inlineValues.current()?.spec(valueId),
+  );
+  // What a version's Show field (`RichTextVersionField`) is made with: one
+  // line, the marks and values of the field, emoji, and the field's history.
+  const showFieldState = getInputState({ disabled, readOnly });
+  const versionField = useMemo(
+    (): VersionFieldSupport => ({
+      createExtensions: ({
+        onTrigger: showTrigger,
+        placeholder: showPlaceholder,
+      }) =>
+        createCustomExtensions({
+          headingLevels: [],
+          enclosingHeadingDepth: 0,
+          enableBold: options.bold,
+          enableItalic: options.italic,
+          enableBulletList: false,
+          enableOrderedList: false,
+          // The Show field's toolbar has no link button.
+          enableLinks: false,
+          enableThematicBreak: false,
+          singleLine: true,
+          placeholder: () => showPlaceholder(),
+          placeholderWhenReadOnly: true,
+          inlineValues: offersInlineValues ? sources.inlineValues : undefined,
+          interfaceLang: intl.locale,
+          versions: offersVersions,
+          ...(showTrigger !== undefined && { trigger: INSERT_TRIGGER }),
+          onTrigger: showTrigger ?? (() => undefined),
+          emojiSuggestions,
+          history: sharedHistory,
+        }),
+      bold: options.bold,
+      italic: options.italic,
+      ...(offersEmoji && {
+        emojiLabel: intl.formatMessage(messages.emojiMenu),
+      }),
+      placeholder: emptyVersionText,
+      containerClassName: editorContainerVariants({ state: showFieldState }),
+      contentClassName: editorContentVariants({ singleLine: true }),
+      flush: (next) => {
+        if (next instanceof Node && fieldRef.current?.contains(next)) return;
+        const pending = unemittedDocumentRef.current;
+        if (changeModeRef.current !== 'blur' || pending === null) return;
+        unemittedDocumentRef.current = null;
+        onChangeRef.current?.(pending);
+      },
+    }),
+    [
+      options.bold,
+      options.italic,
+      offersInlineValues,
+      sources,
+      intl,
+      offersVersions,
+      emojiSuggestions,
+      sharedHistory,
+      offersEmoji,
+      emptyVersionText,
+      showFieldState,
+    ],
+  );
+  const nestedEditing = useMemo(
+    () => ({
+      extensions: versionExtensions,
+      editable: !disabled && !readOnly,
+      onFocusEditor: setVersionEditor,
+      active: isActive,
+      tokenLabel,
+      mode: versionsMode,
+      onActivate: activateVersions,
+      valueSpec,
+      valuesVersion: inlineValuesProp?.version,
+      versionField,
+    }),
+    [
+      versionExtensions,
+      disabled,
+      readOnly,
+      setVersionEditor,
+      isActive,
+      tokenLabel,
+      versionsMode,
+      activateVersions,
+      valueSpec,
+      inlineValuesProp?.version,
+      versionField,
+    ],
   );
 
   const editor = useEditor(
@@ -1854,6 +2078,12 @@ export default function RichTextEditorField({
       isLink: e?.isActive('link') ?? false,
       isBulletList: e?.isActive('bulletList') ?? false,
       isOrderedList: e?.isActive('orderedList') ?? false,
+      // Where the caret is, a set of versions can go in (see
+      // `insertVersions`).
+      canPlaceVersions:
+        e !== null && !e.isDestroyed
+          ? versionsInsertRange(e.state, false) !== null
+          : false,
     }),
   });
   // The field's editor keeps the history, of edits in its versions too.
@@ -2094,6 +2324,23 @@ export default function RichTextEditorField({
         if (into === null || !offersLogicBlocks) return null;
         return elementAt(into, insertLogicBlock(into, meta, branches));
       },
+      insertVersions: (insert) => {
+        // The text being written: a version's, or else the field's line.
+        const into =
+          target !== null && !target.isDestroyed && target.isEditable
+            ? target
+            : currentEditor();
+        if (into === null || !offersVersions || isDisabled) return null;
+        const position = insertVersionsInto(
+          into,
+          insert,
+          versionsMode === 'settings',
+        );
+        if (position === null) return null;
+        // Here and now: the settings that open take focus from it.
+        into.view.focus();
+        return elementAt(into, position);
+      },
       removeInlineValues: (valueId) => {
         const into = currentEditor();
         if (into === null) return;
@@ -2146,6 +2393,8 @@ export default function RichTextEditorField({
       drawnCommands.current?.insertFieldBlock(attrs) ?? null,
     insertLogicBlock: (meta, branches) =>
       drawnCommands.current?.insertLogicBlock(meta, branches) ?? null,
+    insertVersions: (insert) =>
+      drawnCommands.current?.insertVersions(insert) ?? null,
     removeInlineValues: (valueId) =>
       drawnCommands.current?.removeInlineValues(valueId),
     focus: () => drawnCommands.current?.focus(),
@@ -2161,13 +2410,6 @@ export default function RichTextEditorField({
   // A version's line is a single line of inline text, so headings, lists and
   // rules only apply to the text around it.
   const blocksEditable = actOn === editor;
-
-  const getActiveFormattingValues = () => {
-    const values: string[] = [];
-    if (editorState.isBold) values.push('bold');
-    if (editorState.isItalic) values.push('italic');
-    return values;
-  };
 
   const activeHeadingLevel = (): HeadingLevel | undefined => {
     if (editorState.isH1) return 1;
@@ -2283,55 +2525,27 @@ export default function RichTextEditorField({
     typedEmoji === null ? undefined : suggestions[typedEmoji.index];
 
   // The emoji menu, behind its toolbar button.
-  const renderEmojiMenu = (menu: RichTextEmojiMenu) => {
-    return (
-      <Popover
-        key="emoji"
-        open={openMenu === 'emoji' && !isDisabled}
-        onOpenChange={(open) => {
-          if (open) askForEmoji();
-          setOpenMenu(open ? 'emoji' : null);
-          if (open) setCaretReturnsTo(null);
-          if (!open) setTriggered(null);
-        }}
-      >
-        <Tooltip>
-          <PopoverTrigger asChild nativeButton disabled={isDisabled}>
-            <TooltipTrigger
-              render={
-                <ToolbarButton
-                  className={toolbarButtonStyles}
-                  disabled={isDisabled}
-                  aria-label={menu.label}
-                  onMouseDown={() => setTriggered(null)}
-                >
-                  <Smile aria-hidden />
-                </ToolbarButton>
-              }
-            />
-          </PopoverTrigger>
-          <TooltipContent>{menu.label}</TooltipContent>
-        </Tooltip>
-        <PopoverContent
-          align="start"
-          side="bottom"
-          aria-label={menu.label}
-          // A list of options, padded as menus and comboboxes are.
-          spacing="xs"
-          anchor={triggered === null ? undefined : caretAnchorRef}
-          // Closed by a pick, the menu hands the caret to the text
-          // the item went into.
-          finalFocus={handCaretBack}
-        >
-          <EmojiMenuList
-            menu={menu}
-            onPick={insertItem}
-            limit={EMOJI_MENU_LIMIT}
-          />
-        </PopoverContent>
-      </Popover>
-    );
-  };
+  const renderEmojiMenu = (menu: RichTextEmojiMenu) => (
+    <EmojiMenuButton
+      key="emoji"
+      label={menu.label}
+      items={menu.items}
+      open={openMenu === 'emoji'}
+      disabled={isDisabled}
+      onOpenChange={(open) => {
+        if (open) askForEmoji();
+        setOpenMenu(open ? 'emoji' : null);
+        if (open) setCaretReturnsTo(null);
+        if (!open) setTriggered(null);
+      }}
+      onTriggerMouseDown={() => setTriggered(null)}
+      anchor={triggered === null ? undefined : caretAnchorRef}
+      // Closed by a pick, the menu hands the caret to the text the item went
+      // into.
+      finalFocus={handCaretBack}
+      onPick={insertItem}
+    />
+  );
   const showHistory = options.history;
   // Undone or redone in the field's history, with the caret handed back to
   // the editor it was in: a version's, while that version is still there.
@@ -2398,33 +2612,6 @@ export default function RichTextEditorField({
         />,
       ]
     : [];
-
-  const formattingItems = [
-    options.bold && (
-      <ToolbarToggleButton
-        key="bold"
-        className={toolbarButtonStyles}
-        disabled={isDisabled}
-        value="bold"
-        lang="en"
-        aria-label="Bold"
-      >
-        <Bold />
-      </ToolbarToggleButton>
-    ),
-    options.italic && (
-      <ToolbarToggleButton
-        key="italic"
-        className={toolbarButtonStyles}
-        disabled={isDisabled}
-        value="italic"
-        lang="en"
-        aria-label="Italic"
-      >
-        <Italic />
-      </ToolbarToggleButton>
-    ),
-  ];
 
   const listItems = [
     options.lists.bullet && (
@@ -2610,6 +2797,8 @@ export default function RichTextEditorField({
     commands,
     canInsertSections:
       !isDisabled && (offersFieldBlocks || offersLogicBlocks) && blocksEditable,
+    canInsertVersions:
+      !isDisabled && offersVersions && editorState.canPlaceVersions,
     editable: !isDisabled,
     trigger:
       triggered === null
@@ -2630,31 +2819,15 @@ export default function RichTextEditorField({
   const toolbarGroups: readonly ToolbarGroup[] = [
     { key: 'history', label: 'History', items: historyItems },
     { key: 'textStyle', label: 'Text style', items: textStyleItems },
-    {
-      key: 'formatting',
-      label: 'Formatting',
-      items: formattingItems,
-      // One element carrying both the toolbar-group and toggle-group
-      // behaviours: a ToggleGroup nested inside a Toolbar.Group wrapper
-      // renders two nested `group` roles announcing nothing new.
-      toggles: (
-        <ToggleGroup
-          value={getActiveFormattingValues()}
-          onValueChange={(values: string[]) => {
-            const shouldBeBold = values.includes('bold');
-            const shouldBeItalic = values.includes('italic');
-
-            if (shouldBeBold !== editorState.isBold) {
-              actOn.chain().focus().toggleBold().run();
-            }
-            if (shouldBeItalic !== editorState.isItalic) {
-              actOn.chain().focus().toggleItalic().run();
-            }
-          }}
-          multiple
-        />
-      ),
-    },
+    formattingToolbarGroup({
+      offered: { bold: options.bold, italic: options.italic },
+      active: { bold: editorState.isBold, italic: editorState.isItalic },
+      disabled: isDisabled,
+      toggle: (mark) => {
+        if (mark === 'bold') actOn.chain().focus().toggleBold().run();
+        else actOn.chain().focus().toggleItalic().run();
+      },
+    }),
     {
       key: 'lists',
       label: 'Lists',
@@ -2700,6 +2873,7 @@ export default function RichTextEditorField({
 
   return (
     <div
+      ref={fieldRef}
       className={editorContainerVariants({
         state: inputState,
         // The frames are placed over the editor, from its corner.

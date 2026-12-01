@@ -36,6 +36,7 @@ import {
 } from '../ruleCodebookSource.ts';
 import {
   describeRule,
+  type FunctionRuleReading,
   RULE_PROBLEM_CODES,
   type RuleProblemCode,
 } from '../ruleDescription.ts';
@@ -1471,6 +1472,13 @@ describe('a rule the codebook has moved out from under', () => {
           value: 3,
         },
       },
+      // A comparison of a function's result whose settings were deleted:
+      // read with `NO_FUNCTIONS`, where no function exists.
+      missingFunction: {
+        id: testId('rule-1'),
+        type: 'function',
+        options: { function: 'deleted', operator: 'EXISTS' },
+      },
       // The only part of a rule no control on screen asks for — and the one
       // the protocol schema requires of every rule in both of its shapes.
       missingId: {
@@ -1485,8 +1493,15 @@ describe('a rule the codebook has moved out from under', () => {
       'options.type',
       'options.attribute',
       'options.operator',
+      'options.function',
       RULE_VALUE_FIELD,
     ]);
+
+    /** The uses of functions that the rules are read with: none. */
+    const NO_FUNCTIONS: FunctionRuleReading = {
+      label: () => undefined,
+      resultType: () => undefined,
+    };
 
     it.each(DRAFT_PROBLEM_CODES)('refuses a rule reported as %s', (code) => {
       const rule = DRAFTS[code];
@@ -1496,10 +1511,13 @@ describe('a rule the codebook has moved out from under', () => {
           rule,
           codebook: testCodebook,
           targets: FILTER_TARGETS,
+          functions: NO_FUNCTIONS,
         }).problems[0]?.code,
       ).toBe(code);
 
-      const refusal = ruleDraftRefusal(rule, testCodebook, FILTER_TARGETS);
+      const refusal = ruleDraftRefusal(rule, testCodebook, FILTER_TARGETS, {
+        functions: NO_FUNCTIONS,
+      });
       const fields = Object.entries(refusal?.fieldErrors ?? {});
       expect(fields).toHaveLength(1);
       const [field, message] = fields[0]!;

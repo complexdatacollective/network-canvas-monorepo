@@ -5,6 +5,7 @@ import {
 } from '@formatjs/icu-messageformat-parser';
 
 import { BOOLEAN_CASES } from '../schemas/9/dynamic-value-names.ts';
+import { isBlankText } from './blankText.ts';
 
 /**
  * A message as an editor holds it: runs of text, the values it shows, and
@@ -362,4 +363,82 @@ export const missingSelectVersions = (
     }
   }
   return missing;
+};
+
+/** Whether nodes show nothing: only blank words. */
+const isBlankNodes = (nodes: readonly MessageNode[]): boolean =>
+  nodes.every((node) => node.kind === 'text' && isBlankText(node.text));
+
+/**
+ * Whether nodes show something: words or a value, in themselves or in any
+ * version of any logic inside them.
+ */
+const hasWords = (nodes: readonly MessageNode[]): boolean =>
+  nodes.some((node) =>
+    node.kind === 'text'
+      ? !isBlankText(node.text)
+      : node.kind === 'argument' ||
+        node.kind === 'count' ||
+        node.versions.some((version) => hasWords(version.nodes)),
+  );
+
+/** Every switch in `nodes`, outer switches before the switches inside them. */
+const switchesIn = (nodes: readonly MessageNode[]): MessageSwitch[] =>
+  nodes.flatMap((node) =>
+    node.kind === 'switch'
+      ? [node, ...node.versions.flatMap((version) => switchesIn(version.nodes))]
+      : [],
+  );
+
+/**
+ * The version of the source's switch `source` that a translation's version
+ * `key` translates: the version with the same key or, for a plural category
+ * that the source's language does not give, the source's `other`, which
+ * stands for every category it does not give. Undefined for a version that
+ * only the translation has.
+ */
+const sourceVersionFor = (
+  source: MessageSwitch,
+  key: string,
+): MessageVersion | undefined =>
+  source.versions.find((version) => version.key === key) ??
+  (source.type === 'plural' && !key.startsWith('=')
+    ? source.versions.find((version) => version.key === 'other')
+    : undefined);
+
+/**
+ * The versions of the logic of `translation` that it leaves empty while the
+ * version of `source` that each translates has words (`sourceVersionFor`),
+ * in a switch that both messages choose by in the same way. A translation
+ * starts from its source's logic with each version empty, waiting for its
+ * translation; until a version is written, the text needs translating. A
+ * version that the source leaves empty too, or that only the translation
+ * has, is the translation's own choice, and is not counted. A message that
+ * cannot be read leaves nothing empty.
+ */
+export const emptiedSelectVersions = (
+  source: string,
+  translation: string,
+): readonly MissingSelectVersion[] => {
+  if (!source.includes('{') || !translation.includes('{')) return [];
+  const sourceStructure = messageStructure(source);
+  const translationStructure = messageStructure(translation);
+  if (!('nodes' in sourceStructure) || !('nodes' in translationStructure)) {
+    return [];
+  }
+  const sourceSwitches = switchesIn(sourceStructure.nodes);
+  return switchesIn(translationStructure.nodes).flatMap((node) => {
+    const matching = sourceSwitches.filter(
+      (each) => each.argument === node.argument && each.type === node.type,
+    );
+    return node.versions.flatMap(({ key, nodes }) =>
+      isBlankNodes(nodes) &&
+      matching.some((each) => {
+        const sourceVersion = sourceVersionFor(each, key);
+        return sourceVersion !== undefined && hasWords(sourceVersion.nodes);
+      })
+        ? [{ argument: node.argument, key }]
+        : [],
+    );
+  });
 };

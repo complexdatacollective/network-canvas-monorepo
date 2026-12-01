@@ -542,6 +542,39 @@ describe('the dynamic attributes of a codebook entity type', () => {
         ).toEqual([]);
       });
 
+      it('reports the versions that a translation leaves empty while the default language’s have words', () => {
+        expect(
+          warningsAt(
+            asking(
+              `{${KNOWN}, select, true {Are you} other {Is this person}} living?`,
+              `{${KNOWN}, select, true {} other {¿Está esta persona}} viva?`,
+            ),
+            PROMPT,
+          ),
+        ).toEqual([
+          {
+            code: 'untranslated-version',
+            path: ['stages', 0, 'form', 'fields', 0, 'prompt'],
+            locale: 'es',
+            isDefaultLocale: false,
+            fallbackLocale: 'es',
+            versions: [{ argument: KNOWN, key: 'true' }],
+          },
+        ]);
+      });
+
+      it('reports nothing for a version that the default language leaves empty too', () => {
+        expect(
+          warningsAt(
+            asking(
+              `Are you{${KNOWN}, select, true {} other { really}} living?`,
+              `¿Estás{${KNOWN}, select, true {} other { realmente}} viva?`,
+            ),
+            PROMPT,
+          ),
+        ).toEqual([]);
+      });
+
       it('reports nothing for an If not… on the same condition', () => {
         expect(
           warningsAt(

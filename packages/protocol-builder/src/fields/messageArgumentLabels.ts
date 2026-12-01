@@ -361,51 +361,51 @@ const messages = defineMessages({
   },
   switchIsYou: {
     id: 'protocolBuilder.localizedMessage.switchIsYou',
-    defaultMessage: 'Participant or someone else',
+    defaultMessage: 'Whether it is about the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the family member the text is about is the participant themself or someone else in their family. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the family member the text is about is the participant themself or someone else in their family. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchFirstIsYou: {
     id: 'protocolBuilder.localizedMessage.switchFirstIsYou',
-    defaultMessage: 'First of the two people: participant or someone else',
+    defaultMessage: 'Whether the first of the two people is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the first of the two people the text is about is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the first of the two people the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchParentIsYou: {
     id: 'protocolBuilder.localizedMessage.switchParentIsYou',
-    defaultMessage: 'Parent: participant or someone else',
+    defaultMessage: 'Whether the parent is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the parent the text is about is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the parent the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchChildIsYou: {
     id: 'protocolBuilder.localizedMessage.switchChildIsYou',
-    defaultMessage: 'Child: participant or someone else',
+    defaultMessage: 'Whether the child is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child the text is about is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchPersonIsYou: {
     id: 'protocolBuilder.localizedMessage.switchPersonIsYou',
-    defaultMessage: 'Person: participant or someone else',
+    defaultMessage: 'Whether the person is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person the text is about is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchPartnerIsYou: {
     id: 'protocolBuilder.localizedMessage.switchPartnerIsYou',
-    defaultMessage: 'Partner: participant or someone else',
+    defaultMessage: 'Whether the partner is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the partner the text is about is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the partner the text is about is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchAnchorIsYou: {
     id: 'protocolBuilder.localizedMessage.switchAnchorIsYou',
-    defaultMessage: 'Person they are added to: participant or someone else',
+    defaultMessage: 'Whether the person they are added to is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person a new family member is being added to is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the person a new family member is being added to is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchOtherIsYou: {
     id: 'protocolBuilder.localizedMessage.switchOtherIsYou',
-    defaultMessage: 'Other parent: participant or someone else',
+    defaultMessage: 'Whether the other parent is the participant',
     description:
-      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child’s other parent is the participant themself or someone else. The participant never sees this name.',
+      'Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the child’s other parent is the participant themself or someone else. It reads as the rule “is the participant”, which chooses the version. The participant never sees this name.',
   },
   switchSingle: {
     id: 'protocolBuilder.localizedMessage.switchSingle',
@@ -515,17 +515,29 @@ const messages = defineMessages({
     description:
       'Name of something that the default label of a node can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: whether the node has an answer to a text attribute whose name contains “label”. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names. The participant never sees this name.',
   },
-  caseHasAnswer: {
-    id: 'protocolBuilder.localizedMessage.caseHasAnswer',
-    defaultMessage: 'When it has an answer',
+  caseFindNameHasAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseFindNameHasAnswer',
+    defaultMessage: 'If Find attribute (name) has an answer',
     description:
-      'Heading over the version of the default label of a node that is used when the attribute found by the function “Find attribute” has an answer.',
+      'Heading over the version of the default label of a node that is used when the node has an answer to a text attribute whose name contains “name”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names.',
   },
-  caseHasNoAnswer: {
-    id: 'protocolBuilder.localizedMessage.caseHasNoAnswer',
-    defaultMessage: 'When it has no answer',
+  caseFindNameHasNoAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseFindNameHasNoAnswer',
+    defaultMessage: 'If Find attribute (name) has no answer',
     description:
-      'Heading over the version of the default label of a node that is used when no attribute found by the function “Find attribute” has an answer.',
+      'Heading over the version of the default label of a node that is used when the node has no answer to a text attribute whose name contains “name”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “name” in English: it is the text that the function looks for in attribute names.',
+  },
+  caseFindLabelHasAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseFindLabelHasAnswer',
+    defaultMessage: 'If Find attribute (label) has an answer',
+    description:
+      'Heading over the version of the default label of a node that is used when the node has an answer to a text attribute whose name contains “label”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names.',
+  },
+  caseFindLabelHasNoAnswer: {
+    id: 'protocolBuilder.localizedMessage.caseFindLabelHasNoAnswer',
+    defaultMessage: 'If Find attribute (label) has no answer',
+    description:
+      'Heading over the version of the default label of a node that is used when the node has no answer to a text attribute whose name contains “label”. It reads as the rule that chooses the version. “Find attribute” is the name of a function in Network Canvas. Keep “label” in English: it is the text that the function looks for in attribute names.',
   },
   placeholderMin: {
     id: 'protocolBuilder.localizedMessage.placeholderMin',
@@ -743,10 +755,6 @@ const withDefaultNodeLabelArguments = (
   labels: MessageArgumentLabels,
   text: (message: MessageDescriptor) => string,
 ): MessageArgumentLabels => {
-  const answered = {
-    true: text(messages.caseHasAnswer),
-    other: text(messages.caseHasNoAnswer),
-  };
   return {
     switchLabels: {
       ...labels.switchLabels,
@@ -755,8 +763,16 @@ const withDefaultNodeLabelArguments = (
     },
     caseLabels: {
       ...labels.caseLabels,
-      hasName: answered,
-      hasLabel: answered,
+      // Each version is headed by the rule that chooses it, as inline
+      // logic's cases are.
+      hasName: {
+        true: text(messages.caseFindNameHasAnswer),
+        other: text(messages.caseFindNameHasNoAnswer),
+      },
+      hasLabel: {
+        true: text(messages.caseFindLabelHasAnswer),
+        other: text(messages.caseFindLabelHasNoAnswer),
+      },
     },
     placeholderLabels: {
       ...labels.placeholderLabels,

@@ -4,8 +4,18 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import type {
+  DynamicValueRole,
+  DynamicValueSiteContext,
+  Functions,
+} from '@codaco/protocol-validation';
 
+import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
+import { functionUseAddition } from '../../fields/dynamicText/functionCatalog.ts';
+import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
+import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
+import { dynamicValueChoices } from '../../localization/dynamicValueCatalog.ts';
 import {
   attributeField,
   chooseAttributeById,
@@ -246,5 +256,105 @@ describe('a rule that asks whether the node is the participant', () => {
     expect(conditionProblem(IS_PARTICIPANT, NODE_SCOPE, intl)).toMatch(
       /^Whether a node is the participant is known only/,
     );
+  });
+});
+
+/**
+ * The rules of an “If” in text can compare the result of a function that
+ * the text's owner declares: choosing one adds it to the owner, and the rule
+ * stores its id.
+ */
+describe('a rule that compares the result of a function', () => {
+  const NODE_SCOPE = {
+    aboutChoices: ['node'],
+    codebook: testCodebook,
+    subject: { entity: 'node', type: PERSON },
+    allowEgoRules: true,
+  } as const satisfies ConditionScope;
+
+  let owned: Functions = {};
+
+  /** The control inside an owner whose uses of functions it can add to. */
+  function OwnedHarness() {
+    const [functions, setFunctions] = useState<Functions>({});
+    owned = functions;
+    const context: DynamicValueSiteContext = {
+      roles: new Set<DynamicValueRole>(['node']),
+      entityTypeOf: () => PERSON,
+      variablesFor: () => testCodebook.node?.[PERSON]?.variables ?? {},
+      functions,
+    };
+    const functionRules: FunctionRuleSource = {
+      naming: namingFor(createAppIntl({ locale: 'en' }), {
+        context,
+        codebook: testCodebook,
+      }),
+      choices: dynamicValueChoices(context),
+      entities: entitiesInContext(context),
+      codebook: testCodebook,
+      readsDynamicAttributes: false,
+      functions,
+      add: (use) => {
+        const { id } = functionUseAddition(use);
+        setFunctions((current) => ({ ...current, [id]: use }));
+        return id;
+      },
+    };
+    return <Harness scope={{ ...NODE_SCOPE, functionRules }} />;
+  }
+
+  it('is built by choosing the function, then the comparison and the value', async () => {
+    const user = userEvent.setup();
+    latest = { rules: [] };
+    render(
+      <RuleEditorHost sections={ruleSections()}>
+        <OwnedHarness />
+      </RuleEditorHost>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add new rule' }));
+    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await user.click(within(dialog).getByRole('radio', { name: /^Function/ }));
+    await user.click(
+      await within(dialog).findByRole('option', { name: /Node number/ }),
+    );
+
+    // Node number gives a number, so the rule compares a number.
+    expect(await offeredOperators()).toEqual(
+      expect.arrayContaining(['EXISTS', 'GREATER_THAN']),
+    );
+    expect(await offeredOperators()).not.toContain('CONTAINS');
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: /Operator/ }),
+      'GREATER_THAN',
+    );
+    await user.type(await within(dialog).findByRole('spinbutton'), '2');
+    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    const [id] = Object.keys(owned);
+    expect(owned).toEqual({ [id!]: { function: 'nodeNumber', about: 'node' } });
+    expect(latest.rules).toEqual([
+      expect.objectContaining({
+        type: 'function',
+        options: { function: id, operator: 'GREATER_THAN', value: 2 },
+      }),
+    ]);
+    // The condition is about the node only through its other rules.
+    expect(latest).not.toHaveProperty('about');
+  });
+
+  it('is not offered where the text’s functions cannot be read', async () => {
+    const user = userEvent.setup();
+    renderControl(NODE_SCOPE);
+
+    await user.click(screen.getByRole('button', { name: 'Add new rule' }));
+    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
+    expect(within(dialog).getByRole('radio', { name: /^Node/ })).toBeVisible();
+    expect(
+      within(dialog).queryByRole('radio', { name: /^Function/ }),
+    ).toBeNull();
   });
 });

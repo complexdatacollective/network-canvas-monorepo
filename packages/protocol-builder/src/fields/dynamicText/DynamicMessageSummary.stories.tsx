@@ -2,9 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { useStageDynamicValues } from '../../localization/useDynamicValueSite.ts';
 import {
+  EGO_NAME_VALUE,
   INFORMATION_STAGE,
   pageText,
   seedPageWithLogic,
@@ -13,13 +15,16 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import { DynamicMessageSummary } from './DynamicMessageSummary.tsx';
 
+/** A line whose greeting changes with whether the participant gave a name. */
+const greeting = `Hello {${dynamicValueNameFor({ kind: 'condition', conditionId: '7d6b0d58-4c0d-4b38-9a4f-3c1f3b0f9a01' })}, select, true {**{${EGO_NAME_VALUE}}**} other {there}}, and welcome.`;
+
 /** The page of the stage, summarised as a protocol summary shows it. */
-function PageSummary() {
+function PageSummary({ message = pageText }: { message?: string }) {
   const site = useStageDynamicValues();
   return (
     <div data-testid="summary">
       <DynamicMessageSummary
-        message={pageText}
+        message={message}
         markdown
         multiline
         locale="en-US"
@@ -72,5 +77,29 @@ export const APageWithLogic: Story = {
     const block = summary.querySelector('[data-logic-summary]');
     await expect(block).toHaveTextContent(SHOWN_WHEN_MET);
     await expect(block).toHaveTextContent('Otherwise');
+  },
+};
+
+/**
+ * Inline logic is drawn as its editor draws it: a pill that shows each
+ * version, separated by slashes, with their values as pills.
+ */
+export const ALineWithInlineLogic: Story = {
+  args: { children: <PageSummary message={greeting} /> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const summary = await canvas.findByTestId('summary');
+    const pill = await waitFor(() => {
+      const found = summary.querySelector('[data-inline-logic-summary]');
+      if (found === null) throw new Error('No inline logic yet');
+      return found;
+    });
+    await expect(pill).toHaveTextContent(/there$/);
+    await expect(
+      pill.querySelector('strong data[data-attribute-type="text"]'),
+    ).not.toBeNull();
+    await expect(summary).toHaveTextContent(/^Hello .+, and welcome\.$/);
   },
 };

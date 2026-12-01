@@ -598,26 +598,32 @@ export const readContentDocument: (message: string) => ContentDocumentReading =
 
 const BLOCK_SEPARATOR: MessageNode = { kind: 'text', text: '\n\n' };
 
-const version = (key: string, nodes: ContentNodes): MessageVersion => ({
-  key,
-  nodes: documentNodes(nodes),
-});
-
 /**
- * The message nodes of a logic block: one switch, in the shape of its kind.
- * A `conditions` block without versions chooses nothing, and is written as
- * its `otherwise` content.
+ * The message nodes of a piece of logic: one switch, in the shape of its
+ * kind, with each version's content written by `nodesOf`. A logic block's
+ * versions are documents and inline logic's are lines, so the one printer
+ * serves both.
+ *
+ * - If… (`conditions`): a select on the first condition, whose `other`
+ *   version is the rest of the logic ("else if"); with no conditions, the
+ *   logic chooses nothing and is written as its `otherwise` content.
+ * - Each answer: a select on the value, the version for a missing answer
+ *   first and `other` last.
+ * - Singular or plural: a select on the value for a missing answer, whose
+ *   `other` version is the plural, with `other` last as ICU requires.
  */
-const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
+export const logicSwitchNodes = <T>(
+  logic: Logic<T>,
+  nodesOf: (content: T) => readonly MessageNode[],
+): MessageNode[] => {
+  const version = (key: string, content: T): MessageVersion => ({
+    key,
+    nodes: nodesOf(content),
+  });
   switch (logic.kind) {
     case 'conditions': {
       const [first, ...rest] = logic.versions;
-      if (first === undefined) return documentNodes(logic.otherwise);
-      // Each further version is the whole `other` version ("else if").
-      const otherwise: ContentNodes =
-        rest.length === 0
-          ? logic.otherwise
-          : [{ kind: 'logic', logic: { ...logic, versions: rest } }];
+      if (first === undefined) return [...nodesOf(logic.otherwise)];
       return [
         {
           kind: 'switch',
@@ -631,7 +637,15 @@ const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
               first.when === 'met' ? TRUE_CASE : FALSE_CASE,
               first.content,
             ),
-            version(OTHER_CASE, otherwise),
+            rest.length === 0
+              ? version(OTHER_CASE, logic.otherwise)
+              : {
+                  key: OTHER_CASE,
+                  nodes: logicSwitchNodes(
+                    { ...logic, versions: rest },
+                    nodesOf,
+                  ),
+                },
           ],
         },
       ];
@@ -653,7 +667,6 @@ const logicNodes = (logic: ContentLogic): readonly MessageNode[] => {
       ];
     case 'number':
     default: {
-      // `other` last; ICU requires one.
       const plural: MessageSwitch = {
         kind: 'switch',
         argument: logic.value,
@@ -688,7 +701,7 @@ const blockNodes = (node: ContentNode): readonly MessageNode[] => {
       return [{ kind: 'text', text: fieldBlockMarkdown(node.fieldId) }];
     case 'logic':
     default:
-      return logicNodes(node.logic);
+      return logicSwitchNodes(node.logic, documentNodes);
   }
 };
 

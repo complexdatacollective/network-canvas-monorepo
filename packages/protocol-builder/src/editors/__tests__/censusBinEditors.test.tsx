@@ -633,6 +633,7 @@ const CASES: readonly EditorCase[] = [
     sections: [
       'Node setup',
       'Roster source',
+      'Data file columns',
       'Prompt collection',
       'Roster panel',
       'Card display',
@@ -655,6 +656,7 @@ const CASES: readonly EditorCase[] = [
       'allAddedNotice',
       'behaviours',
       'cardOptions',
+      'columnMapping',
       'conditions',
       'dataSource',
       'functions',
@@ -777,15 +779,11 @@ describe('the census and bin editors written as section lists', () => {
    */
   it.each(CASES)(
     '$interfaceName saves the fixture stage it opened, losing nothing',
-    async ({ interfaceName, stageId, editor, ownedKeys }) => {
+    async ({ stageId, editor, ownedKeys }) => {
       const harness = renderStageEditor({ stageId, registry: editor });
 
       await waitFor(() => expect(harness.ownedKeys()).toEqual([...ownedKeys]));
-      await harness.roundTrip({
-        // SHIM(W4-D): no section shows a roster's column mapping yet.
-        unowned:
-          interfaceName === 'NameGeneratorRoster' ? ['columnMapping'] : [],
-      });
+      await harness.roundTrip();
     },
   );
 });

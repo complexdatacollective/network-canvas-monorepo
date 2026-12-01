@@ -96,7 +96,7 @@ const namesAt = (context: DynamicValueSiteContext) =>
   dynamicValueChoices(context).map((choice) => choice.name);
 
 describe('dynamicValueChoices', () => {
-  it('offers today’s date and the attributes text can show, and nothing else', () => {
+  it('offers the attributes text can show and the interview’s own values, and nothing else', () => {
     expect(namesAt(contextFor('Information', 'stageText'))).toEqual([
       attribute('ego', NAME),
       attribute('ego', CHILDREN),
@@ -104,6 +104,9 @@ describe('dynamicValueChoices', () => {
       attribute('ego', VAPES),
       attribute('ego', DRINKS),
       'now',
+      'protocolName',
+      'interviewLanguage',
+      'interviewId',
     ]);
   });
 
@@ -126,10 +129,99 @@ describe('dynamicValueChoices', () => {
         .slice(0, firstEgo)
         .every((name) => roleOf(name)?.startsWith('dyad') === true),
     ).toBe(true);
+    const firstInterview = names.indexOf('now');
     expect(
-      names.slice(firstEgo, -1).every((name) => roleOf(name) === 'ego'),
+      names
+        .slice(firstEgo, firstInterview)
+        .every((name) => roleOf(name) === 'ego'),
     ).toBe(true);
-    expect(names.at(-1)).toBe('now');
+    expect(names.slice(firstInterview)).toEqual([
+      'now',
+      'protocolName',
+      'interviewLanguage',
+      'interviewId',
+    ]);
+  });
+
+  it('offers a node type’s dynamic attributes after its attributes, by name', () => {
+    const SHORT = testId('dynamic/short');
+    const ALIAS = testId('dynamic/alias');
+    const context: DynamicValueSiteContext = {
+      ...contextFor('DyadCensus', 'prompt'),
+      dynamicAttributesFor: (role) =>
+        role === 'dyadSource' || role === 'dyadTarget'
+          ? { [SHORT]: { name: 'Short name' }, [ALIAS]: { name: 'Alias' } }
+          : undefined,
+    };
+    const choices = dynamicValueChoices(context).filter(
+      (choice) => choice.role === 'dyadSource',
+    );
+    expect(choices.map((choice) => choice.name)).toEqual([
+      labelOf('dyadSource'),
+      attribute('dyadSource', NODE_NAME),
+      attribute('dyadSource', CLOSENESS),
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'dyadSource',
+        id: ALIAS,
+      }),
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'dyadSource',
+        id: SHORT,
+      }),
+    ]);
+    expect(choices.at(-1)).toMatchObject({
+      kind: 'dynamicAttribute',
+      variableName: 'Short name',
+      variableType: 'text',
+    });
+  });
+
+  it('offers each use of a function declared beside the text, on the entity that it reads', () => {
+    const NUMBER = testId('function/number');
+    const LETTERS = testId('function/letters');
+    const COUNT = testId('function/count');
+    const context: DynamicValueSiteContext = {
+      ...contextFor('DyadCensus', 'prompt'),
+      functions: {
+        [NUMBER]: { function: 'nodeNumber', about: 'dyadTarget' },
+        [LETTERS]: {
+          function: 'firstLetters',
+          value: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
+          count: 2,
+        },
+        [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+      },
+    };
+    const functions = dynamicValueChoices(context).filter(
+      (choice) => choice.kind === 'function',
+    );
+    expect(
+      functions.map(({ name, role, variableType }) => ({
+        name,
+        role,
+        variableType,
+      })),
+    ).toEqual([
+      {
+        name: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
+        role: 'dyadTarget',
+        variableType: 'number',
+      },
+      // Read on the node that the function whose result it takes is about.
+      {
+        name: dynamicValueNameFor({ kind: 'function', id: LETTERS }),
+        role: 'dyadTarget',
+        variableType: 'text',
+      },
+      // About no entity.
+      {
+        name: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+        role: undefined,
+        variableType: 'number',
+      },
+    ]);
   });
 
   it('offers each node on screen by its label, before its attributes', () => {
