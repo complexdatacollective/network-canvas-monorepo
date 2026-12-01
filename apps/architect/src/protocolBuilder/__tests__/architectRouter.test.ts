@@ -1305,6 +1305,38 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(getAssetManifest(store.getState())[id]).toBeDefined();
   });
 
+  it('discards an import the save left out in the same undoable step as the save', async () => {
+    const { store, client } = openProtocol();
+    const id = await importResource(client);
+    const label = stageLabel(store, INFORMATION_STAGE_ID);
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+      }),
+      revision: held.revision,
+    });
+    const depth = undoDepth(store);
+
+    await client.call('ResourcesDiscard', {
+      protocolId: PROTOCOL_ID,
+      editId: EDIT,
+      resourceId: id,
+    });
+
+    expect(getAssetManifest(store.getState())[id]).toBeUndefined();
+    expect(undoDepth(store)).toBe(depth);
+    store.dispatch(timelineActions.undo());
+    expect(stageLabel(store, INFORMATION_STAGE_ID)).toBe(label);
+  });
+
   it('keeps a retired resource that an open edit has imported', async () => {
     const { store, client } = openProtocol();
     const id = await importResource(client, OTHER_EDIT);
