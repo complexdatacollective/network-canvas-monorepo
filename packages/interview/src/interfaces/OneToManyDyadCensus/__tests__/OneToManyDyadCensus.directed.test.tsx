@@ -8,9 +8,9 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { ItemProps } from '@codaco/fresco-ui/collection/types';
+import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -37,30 +37,67 @@ import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalizati
 import OneToManyDyadCensus from '../OneToManyDyadCensus';
 
 // The real list draws its items through a virtualised collection that lays
-// out nothing under jsdom, so this draws each listed person directly.
+// out nothing under jsdom, so this draws each listed person directly, as an
+// option that a press selects or deselects, as the collection does.
 vi.mock('../../../components/NodeList', () => ({
   default: ({
     items,
     renderItem,
+    selectedKeys,
+    onSelectionChange,
     'aria-labelledby': ariaLabelledBy,
-    announcedName,
   }: {
     'items': NcNode[];
     'renderItem': (node: NcNode, itemProps: ItemProps) => ReactNode;
-    'aria-labelledby': string;
-    'announcedName': string;
-  }) => (
-    <div
-      data-testid="targets"
-      aria-labelledby={ariaLabelledBy}
-      data-announced-name={announcedName}
-    >
-      {items.map((item) => (
-        <div key={item._uid}>{renderItem(item, { ref: () => undefined })}</div>
-      ))}
-    </div>
-  ),
+    'selectedKeys'?: ReadonlySet<Key>;
+    'onSelectionChange'?: (keys: Set<Key>) => void;
+    'aria-labelledby'?: string;
+  }) => {
+    const toggle = (key: string) => () => {
+      const next = new Set(selectedKeys);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onSelectionChange?.(next);
+    };
+    return (
+      <div data-testid="targets" aria-labelledby={ariaLabelledBy}>
+        {items.map((item) => (
+          <div key={item._uid}>
+            {renderItem(item, {
+              'ref': () => undefined,
+              'role': 'option',
+              'aria-selected': selectedKeys?.has(item._uid) ?? false,
+              'onClick': toggle(item._uid),
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  },
 }));
+
+// jsdom has neither observer, nor matchMedia; the stage uses them to join the
+// focal node to the list and to size it by the width of the screen.
+class StubObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', StubObserver);
+  vi.stubGlobal('IntersectionObserver', StubObserver);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const PERSON = testTypeId('person');
 const VENUE = testTypeId('venue');
@@ -270,7 +307,7 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
     });
     // Alice is focal and the target; Bob is listed as the source.
     await waitFor(() =>
-      expect(listItem('Bob')?.getAttribute('aria-pressed')).toBe('true'),
+      expect(listItem('Bob')?.getAttribute('aria-selected')).toBe('true'),
     );
 
     fireEvent.click(listItem('Bob')!);
@@ -288,23 +325,19 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
       const naming = document.getElementById(
         list.getAttribute('aria-labelledby') ?? '',
       );
-      return [
-        naming?.textContent,
-        naming?.getAttribute('lang'),
-        list.getAttribute('data-announced-name'),
-      ];
+      return [naming?.textContent, naming?.getAttribute('lang')];
     };
 
     const asSources = renderInterface({
       stage: stageWith({ prompt: { focalRole: 'target' } }),
     });
     await waitFor(() => expect(asSources.listed()).toEqual(['Bob']));
-    expect(listName()).toEqual(['Source nodes', 'en', 'Source nodes']);
+    expect(listName()).toEqual(['Source nodes', 'en']);
     asSources.unmount();
 
     const asTargets = renderInterface({ stage: stageWith({}) });
     await waitFor(() => expect(asTargets.listed()).toEqual(['Bob']));
-    expect(listName()).toEqual(['Target nodes', 'en', 'Target nodes']);
+    expect(listName()).toEqual(['Target nodes', 'en']);
   });
 
   it('deselecting removes only the asked direction of a reciprocal pair', async () => {
@@ -313,7 +346,7 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
       edges: [edge('n1', 'n2'), edge('n2', 'n1')],
     });
     await waitFor(() =>
-      expect(listItem('Bob')?.getAttribute('aria-pressed')).toBe('true'),
+      expect(listItem('Bob')?.getAttribute('aria-selected')).toBe('true'),
     );
 
     fireEvent.click(listItem('Bob')!);
@@ -359,9 +392,11 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     });
     await waitFor(() => expect(focal()).toBe('Alice'));
     expect(listed()).toEqual(['Cafe']);
-    expect(screen.getByTestId('targets').dataset.announcedName).toBe(
-      'Target nodes',
-    );
+    expect(
+      document.getElementById(
+        screen.getByTestId('targets').getAttribute('aria-labelledby') ?? '',
+      )?.textContent,
+    ).toBe('Target nodes');
 
     expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
     await waitFor(() => expect(focal()).toBe('Bob'));
@@ -371,9 +406,11 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     await waitFor(() => expect(focal()).toBe('Cafe'));
     // The venue is the target of its edges, so it is asked about people.
     expect(listed()).toEqual(['Alice', 'Bob']);
-    expect(screen.getByTestId('targets').dataset.announcedName).toBe(
-      'Source nodes',
-    );
+    expect(
+      document.getElementById(
+        screen.getByTestId('targets').getAttribute('aria-labelledby') ?? '',
+      )?.textContent,
+    ).toBe('Source nodes');
     fireEvent.click(listItem('Bob')!);
     await waitFor(() => expect(edgePairs()).toEqual([['n2', 'v1']]));
     expect(await forwards()).toEqual([true]);
@@ -393,8 +430,8 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     await waitFor(() => expect(focal()).toBe('Bob'));
     expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
     await waitFor(() => expect(focal()).toBe('Cafe'));
-    expect(listItem('Alice')?.getAttribute('aria-pressed')).toBe('true');
-    expect(listItem('Bob')?.getAttribute('aria-pressed')).toBe('false');
+    expect(listItem('Alice')?.getAttribute('aria-selected')).toBe('true');
+    expect(listItem('Bob')?.getAttribute('aria-selected')).toBe('false');
 
     // Deselecting it on the venue's turn removes the same edge.
     fireEvent.click(listItem('Alice')!);

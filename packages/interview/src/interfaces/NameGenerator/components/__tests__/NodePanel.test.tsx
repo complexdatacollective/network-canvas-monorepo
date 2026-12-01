@@ -123,7 +123,6 @@ const renderPanel = (disableDragging = false) =>
       <NodePanel
         panelConfig={externalPanelConfig}
         disableDragging={disableDragging}
-        accepts={[]}
         panelNumber={0}
         minimize={false}
         onDrop={vi.fn()}
@@ -326,7 +325,6 @@ describe('NodePanel title with a dynamic value', () => {
                 },
               }}
               disableDragging={false}
-              accepts={[]}
               panelNumber={0}
               minimize={false}
               onDrop={vi.fn()}

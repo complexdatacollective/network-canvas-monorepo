@@ -5,7 +5,6 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
-import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
 import { springs } from '@codaco/fresco-ui/motion';
 import NodeDropAnimation from '@codaco/fresco-ui/NodeDropAnimation';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
@@ -13,11 +12,20 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import DrawerNode from '../interfaces/Sociogram/DrawerNode';
-import type { DropSound } from '../sounds/InteractionSounds';
+import {
+  type DragSourceProp,
+  type DropTargetProp,
+  toDropTargetOptions,
+} from './dragAndDropProps';
 
 type NodeDrawerProps = {
   nodes: NcNode[];
-  itemType?: string;
+  /**
+   * Makes the people in the drawer drag sources. Without it the drawer is a
+   * queue that the participant reads but does not drag from, as a bin stage
+   * in select mode is (#1652).
+   */
+  dragSource?: DragSourceProp;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   /** When true, drawer is absolutely positioned (for Sociogram canvas overlay). Defaults to false (inline flex). */
@@ -28,18 +36,7 @@ type NodeDrawerProps = {
    * the drawer manually expandable while empty, illuminates its tab during a
    * compatible drag, and expands it when that drag reaches the tab.
    */
-  dropTarget?: {
-    accepts: string[];
-    announcedName: string;
-    onDrop: DropCallback;
-    /** The sound of a drop on the drawer, by what it does. */
-    dropSound: DropSound;
-  };
-  /**
-   * False makes the drawer a queue the participant reads but does not drag
-   * from, as a bin stage in select mode is (#1652).
-   */
-  draggable?: boolean;
+  dropTarget?: DropTargetProp;
   /**
    * False keeps the drawer open whenever it holds people and drops the tab
    * that collapses it, as a bin stage in select mode needs so the person
@@ -70,12 +67,11 @@ const activeDropTargetOverBackground =
 
 export default function NodeDrawer({
   nodes,
-  itemType,
+  dragSource,
   expanded,
   onExpandedChange,
   floating = false,
   dropTarget,
-  draggable = true,
   collapsible = true,
   selectedNodeId,
   onNodeClick,
@@ -96,12 +92,10 @@ export default function NodeDrawer({
 
   const { dropProps, isOver, willAccept } = useDropTarget({
     id: 'node-drawer',
-    accepts: dropTarget?.accepts ?? [],
-    announcedName: dropTarget?.announcedName ?? 'Drawer',
-    onDrop: dropTarget?.onDrop,
-    dropFeedback: dropTarget?.dropSound,
+    ...(dropTarget
+      ? toDropTargetOptions(dropTarget)
+      : { accepts: [], announcedName: 'Drawer' }),
     disabled: !dropTarget,
-    focusBehaviorOnDrop: 'none',
   });
 
   // Hover expansion is temporary, so leaving the drawer restores the canvas
@@ -317,9 +311,8 @@ export default function NodeDrawer({
                   <DrawerNode
                     key={node[entityPrimaryKeyProperty]}
                     node={node}
-                    itemType={itemType}
+                    dragSource={dragSource}
                     onLayoutAnimationComplete={handleLayoutAnimationComplete}
-                    draggable={draggable}
                     onClick={onNodeClick}
                     disabled={nodesDisabled}
                     selected={

@@ -5,12 +5,12 @@ import { Collection } from '../../collection/components/Collection';
 import { useDragAndDrop } from '../../collection/dnd/useDragAndDrop';
 import { InlineGridLayout } from '../../collection/layout/InlineGridLayout';
 import type { ItemProps } from '../../collection/types';
+import { DELIBERATE_PRESS_DELAY } from '../../gesture/constants';
 import Node from '../../Node';
 import { ScrollArea } from '../../ScrollArea';
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
 import Heading from '../../typography/Heading';
 import { type DragMetadata, useDragSource, useDropTarget } from '../dnd';
-import { SCROLL_AXIS_DRAG_HOLD } from '../useScrollAwareDrag';
 
 type Person = { id: string; name: string };
 
@@ -71,8 +71,7 @@ function Instructions({
 /** A bin node, wired the way the Sociogram's drawer wires its nodes. */
 function BinNode({ person }: { person: Person }) {
   const { dragProps } = useDragSource({
-    type: PERSON,
-    metadata: { id: person.id },
+    payload: () => ({ type: PERSON, items: [person] }),
     announcedName: person.name,
   });
   return <Node label={person.name} size="sm" {...dragProps} />;
@@ -89,7 +88,7 @@ function Canvas({
     id: 'touch-scrolling-canvas',
     accepts: [PERSON],
     announcedName: 'Canvas',
-    onDrop,
+    onDrop: (items) => onDrop?.(items[0]),
   });
 
   return (
@@ -141,8 +140,8 @@ function SociogramBinExample({ count }: { count: number }) {
           should be picked up.
         </li>
         <li>
-          Hold a person still for {SCROLL_AXIS_DRAG_HOLD}ms (it brightens), then
-          drag sideways: it should pick up instead of scrolling.
+          Hold a person still for {DELIBERATE_PRESS_DELAY}ms (it brightens),
+          then drag sideways: it should pick up instead of scrolling.
         </li>
         <li>
           When everyone fits in the bin, a drag in any direction picks up
@@ -182,15 +181,21 @@ function PersonPanel({
   people: Person[];
   onReceive: (ids: string[]) => void;
 }) {
-  const { dragAndDropHooks } = useDragAndDrop<Person>({
-    announcedName: title,
-    getItems: (keys) => [{ type: PERSON, keys }],
-    acceptTypes: [PERSON],
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const { dragAndDropHooks } = useDragAndDrop({
     // A drag of a selected person carries everyone selected with them.
-    onDrop: ({ metadata }) => {
-      if (metadata.keys instanceof Set) {
-        onReceive([...metadata.keys].map(String));
-      }
+    drag: {
+      type: PERSON,
+      getItem: (key) => byId.get(String(key)),
+      getAnnouncedName: (keys) =>
+        keys.length === 1
+          ? byId.get(String(keys[0]))?.name
+          : `${keys.length} people`,
+    },
+    drop: {
+      accepts: [PERSON],
+      announcedName: title,
+      onDrop: (items) => onReceive(items.map((item) => String(item.id))),
     },
   });
 
@@ -249,7 +254,7 @@ function PanelsExample({ stacked }: { stacked: boolean }) {
         <li>Swipe up and down across the people: the panel should scroll.</li>
         {stacked ? (
           <li>
-            Hold a person still for {SCROLL_AXIS_DRAG_HOLD}ms (it brightens),
+            Hold a person still for {DELIBERATE_PRESS_DELAY}ms (it brightens),
             then drag it down into the lower panel.
           </li>
         ) : (
@@ -293,7 +298,7 @@ On a touch screen, a drag source inside a \`ScrollArea\` shares the gesture
 with it. Movement along an axis the region can currently scroll scrolls it;
 movement more than 30° off that axis drags. Nested regions combine, and a
 region with nothing to scroll leaves every direction to the drag. Outside any
-\`ScrollArea\` the page is assumed to scroll vertically. Holding still for ${SCROLL_AXIS_DRAG_HOLD}ms first
+\`ScrollArea\` the page is assumed to scroll vertically. Holding still for ${DELIBERATE_PRESS_DELAY}ms first
 lets a drag travel along the scroll axis too.
 
 These scenarios are for trying on a tablet or phone. With a mouse, every

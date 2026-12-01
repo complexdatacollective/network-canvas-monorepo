@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 
-import type { DragMetadata } from '@codaco/fresco-ui/dnd/types';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import Node from '@codaco/fresco-ui/Node';
 import {
@@ -51,6 +50,8 @@ type SociogramProps = StageProps<'Sociogram'>;
 // DnD item type registered while dragging an already-placed node, so the
 // unplaced-node drawer can accept it back.
 const PLACED_NODE_ITEM_TYPE = 'PLACED_NODE';
+const PLACED_NODE_DRAG_SOURCE = { type: PLACED_NODE_ITEM_TYPE };
+const UNPLACED_NODE_DRAG_SOURCE = { type: 'UNPOSITIONED_NODE' };
 
 export function unplaceNodeAttributePatch(layoutId: string): AttributePatch {
   return { set: {}, unset: [layoutId] };
@@ -368,9 +369,13 @@ const Sociogram = (stageProps: SociogramProps) => {
       announcedName: 'Drawer',
       // Back in the drawer, the person is no longer placed.
       dropSound: 'toggle-off' as const,
-      onDrop: (metadata?: DragMetadata) => {
-        const nodeId = metadata?.nodeId;
-        return typeof nodeId === 'string' && handleUnplaceNode(nodeId);
+      onDrop: async (nodes: readonly NcNode[]) => {
+        let stored = false;
+        for (const node of nodes) {
+          stored =
+            (await handleUnplaceNode(node[entityPrimaryKeyProperty])) || stored;
+        }
+        return stored;
       },
     }),
     [handleUnplaceNode],
@@ -431,9 +436,9 @@ const Sociogram = (stageProps: SociogramProps) => {
         allowDrop={allowPositioning}
         allowRepositioning={allowPositioning}
         simulation={simulationHandlers}
-        nodeDragItemType={
+        nodeDragSource={
           layoutMode === 'MANUAL' && allowPositioning
-            ? PLACED_NODE_ITEM_TYPE
+            ? PLACED_NODE_DRAG_SOURCE
             : undefined
         }
         onNodeRemove={
@@ -443,6 +448,7 @@ const Sociogram = (stageProps: SociogramProps) => {
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
+          dragSource={UNPLACED_NODE_DRAG_SOURCE}
           floating
           dropTarget={allowPositioning ? drawerDropTarget : undefined}
           nodesDisabled={!allowPositioning}

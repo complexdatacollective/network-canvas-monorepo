@@ -22,6 +22,13 @@ import NodeDrawer from '../NodeDrawer';
 
 const PERSON = testTypeId('person');
 
+/** A person placed on the canvas, dragged back to the drawer. */
+const placed: NcNode = {
+  [entityPrimaryKeyProperty]: 'n1',
+  type: PERSON,
+  [entityAttributesProperty]: {},
+};
+
 // The drawer sits inside a stage, whose node type its drop hint may name.
 vi.mock('../../hooks/useStageSubjectName', () => ({
   useStageSubjectName: () => 'Person',
@@ -170,7 +177,6 @@ describe('NodeDrawer', () => {
   it('cannot be collapsed when it is not collapsible, and still names how many people are left', () => {
     renderDrawer({
       collapsible: false,
-      draggable: false,
       selectedNodeId: 'a',
       nodes: ['a', 'b'].map((id) => ({
         [entityPrimaryKeyProperty]: id,
@@ -190,7 +196,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="a" />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" />
       </DndStoreProvider>,
     );
     const tab = screen.getByRole('button', { name: /collapse drawer/i });
@@ -199,7 +205,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="b" />
+        <NodeDrawer nodes={nodes} selectedNodeId="b" />
       </DndStoreProvider>,
     );
 
@@ -214,12 +220,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer
-          nodes={nodes}
-          draggable={false}
-          selectedNodeId="a"
-          selectionKey="prompt-1"
-        />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-1" />
       </DndStoreProvider>,
     );
     const tab = screen.getByRole('button', { name: /collapse drawer/i });
@@ -228,12 +229,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer
-          nodes={nodes}
-          draggable={false}
-          selectedNodeId="a"
-          selectionKey="prompt-2"
-        />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-2" />
       </DndStoreProvider>,
     );
 
@@ -253,7 +249,6 @@ describe('NodeDrawer', () => {
         <DndStoreProvider>
           <NodeDrawer
             nodes={nodes}
-            draggable={false}
             selectedNodeId="a"
             expanded={expanded}
             onExpandedChange={(next) => setExpanded(next)}
@@ -285,7 +280,6 @@ describe('NodeDrawer', () => {
       <DndStoreProvider>
         <NodeDrawer
           nodes={nodes}
-          draggable={false}
           expanded
           onExpandedChange={onExpandedChange}
         />
@@ -310,7 +304,7 @@ describe('NodeDrawer', () => {
     }));
     const { rerender } = render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="a" />
+        <NodeDrawer nodes={nodes} selectedNodeId="a" />
       </DndStoreProvider>,
     );
     const person = screen.getByTestId('drawer-node-c');
@@ -331,7 +325,7 @@ describe('NodeDrawer', () => {
 
     rerender(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="c" />
+        <NodeDrawer nodes={nodes} selectedNodeId="c" />
       </DndStoreProvider>,
     );
 
@@ -346,7 +340,7 @@ describe('NodeDrawer', () => {
     }));
     render(
       <DndStoreProvider>
-        <NodeDrawer nodes={nodes} draggable={false} selectedNodeId="c" />
+        <NodeDrawer nodes={nodes} selectedNodeId="c" />
       </DndStoreProvider>,
     );
     const person = screen.getByTestId('drawer-node-c');
@@ -417,7 +411,14 @@ describe('NodeDrawer', () => {
       getDndStore()
         .getState()
         .startDrag(
-          { id: 'n1', type: 'PLACED_NODE', metadata: {}, _sourceZone: null },
+          {
+            id: 'n1',
+            type: 'PLACED_NODE',
+            items: [placed],
+            sourceIds: ['n1'],
+            mode: 'pointer',
+            _sourceZone: null,
+          },
           { x: 0, y: 0, width: 10, height: 10 },
         );
     });
@@ -449,14 +450,14 @@ describe('NodeDrawer', () => {
     expect(drawer).not.toHaveAttribute('data-zone-id');
 
     act(() => {
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
     await waitFor(() => {
       expect(tab).not.toHaveAttribute('data-drop-target-valid');
     });
   });
 
-  it('calls onDrop with the drag metadata when a compatible item is dropped on it', async () => {
+  it('calls onDrop with the people dragged when a compatible drag is dropped on it', async () => {
     const onDrop = vi.fn();
     const { getDndStore } = renderDrawer({
       dropTarget: {
@@ -474,7 +475,9 @@ describe('NodeDrawer', () => {
           {
             id: 'n1',
             type: 'PLACED_NODE',
-            metadata: { nodeId: 'n1' },
+            items: [placed],
+            sourceIds: ['n1'],
+            mode: 'pointer',
             _sourceZone: null,
           },
           { x: 0, y: 0, width: 10, height: 10 },
@@ -489,11 +492,11 @@ describe('NodeDrawer', () => {
 
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
 
     await waitFor(() => {
-      expect(onDrop).toHaveBeenCalledWith({ nodeId: 'n1' });
+      expect(onDrop).toHaveBeenCalledWith([placed]);
     });
   });
 
@@ -513,7 +516,14 @@ describe('NodeDrawer', () => {
       getDndStore()
         .getState()
         .startDrag(
-          { id: 'x', type: 'OTHER_TYPE', metadata: {}, _sourceZone: null },
+          {
+            id: 'x',
+            type: 'OTHER_TYPE',
+            items: [placed],
+            sourceIds: ['x'],
+            mode: 'pointer',
+            _sourceZone: null,
+          },
           { x: 0, y: 0, width: 10, height: 10 },
         );
     });
@@ -523,7 +533,7 @@ describe('NodeDrawer', () => {
     expect(tab).toHaveAttribute('aria-expanded', 'false');
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
     await waitFor(() => {
       expect(getDndStore().getState().isDragging).toBe(false);

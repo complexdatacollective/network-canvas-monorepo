@@ -3,7 +3,6 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
 import {
   asEntityAttributeReference,
   type Variable,
@@ -15,6 +14,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
+import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import type { StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
@@ -28,12 +28,13 @@ import { decryptValue } from '../../Anonymisation/encryptionFormat';
 
 // The main list's drop handler is the subject; everything else the stage
 // renders is stubbed.
-const mainListDrops: DropCallback[] = [];
+type DropOnList = DropTargetProp['onDrop'];
+const mainListDrops: DropOnList[] = [];
 
 vi.mock('../../../components/NodeList', () => ({
-  default: (props: { id?: string; onDrop?: DropCallback }) => {
-    if (props.id === 'MAIN_NODE_LIST' && props.onDrop) {
-      mainListDrops.push(props.onDrop);
+  default: (props: { id?: string; dropTarget?: DropTargetProp }) => {
+    if (props.id === 'MAIN_NODE_LIST' && props.dropTarget) {
+      mainListDrops.push(props.dropTarget.onDrop);
     }
     return null;
   },
@@ -141,9 +142,9 @@ describe('NameGenerator with an encrypted variable in panel data', () => {
 
     // The list says it took the drop once the person is stored, which is
     // when its drop sound plays.
-    let taken: Awaited<ReturnType<DropCallback>> = undefined;
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
     await act(async () => {
-      taken = await drop(externalNode);
+      taken = await drop([externalNode]);
     });
     expect(taken).toBe(true);
 
@@ -171,13 +172,56 @@ describe('NameGenerator with an encrypted variable in panel data', () => {
     const before = store.getState().session.network;
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
 
-    let taken: Awaited<ReturnType<DropCallback>> = undefined;
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
     await act(async () => {
-      taken = await drop(externalNode);
+      taken = await drop([externalNode]);
       await encryptionFor(PASSPHRASE);
     });
 
     // Refused, so the list's drop sound does not play.
+    expect(taken).toBe(false);
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    expect(store.getState().session.network).toBe(before);
+  });
+
+  it('stores everyone dropped together', async () => {
+    const store = await makeStore({ unlocked: true });
+    const drop = renderStage(store);
+    const secondNode: NcNode = {
+      [entityPrimaryKeyProperty]: 'roster-row-2',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
+    };
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode, secondNode]);
+    });
+
+    expect(taken).toBe(true);
+    await waitFor(() => {
+      expect(
+        store
+          .getState()
+          .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]),
+      ).toEqual(['roster-row-1', 'roster-row-2']);
+    });
+  });
+
+  it('stores nobody dropped together, and asks once for the passphrase, when it could not save them', async () => {
+    const store = await makeStore({ unlocked: false });
+    const drop = renderStage(store);
+    const before = store.getState().session.network;
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([
+        externalNode,
+        { ...externalNode, [entityPrimaryKeyProperty]: 'roster-row-2' },
+      ]);
+      await encryptionFor(PASSPHRASE);
+    });
+
     expect(taken).toBe(false);
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
     expect(store.getState().session.network).toBe(before);

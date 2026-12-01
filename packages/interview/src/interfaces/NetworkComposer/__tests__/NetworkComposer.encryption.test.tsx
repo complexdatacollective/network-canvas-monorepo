@@ -10,6 +10,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   asEntityAttributeReference,
   type Variable,
@@ -290,31 +291,33 @@ function renderComposer(store: Store, composerStage = stage) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <InterviewQueryClientProvider protocolKey="test-protocol">
-          <TestProtocolLocalization>
-            <ContractProvider
-              onFinish={vi.fn()}
-              onRequestAsset={vi.fn()}
-              flags={{ isE2E: false, isDevelopment: false }}
-            >
-              <DialogProvider>
-                <WritesInFlightProvider
-                  writesSettled={store.writesSettled}
-                  trackWrite={store.trackWrite}
-                >
-                  <CurrentStepProvider
-                    currentStep={0}
-                    onStepChange={() => undefined}
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <TestProtocolLocalization>
+              <ContractProvider
+                onFinish={vi.fn()}
+                onRequestAsset={vi.fn()}
+                flags={{ isE2E: false, isDevelopment: false }}
+              >
+                <DialogProvider>
+                  <WritesInFlightProvider
+                    writesSettled={store.writesSettled}
+                    trackWrite={store.trackWrite}
                   >
-                    <StageMetadataContext.Provider value={registerBeforeNext}>
-                      {children}
-                    </StageMetadataContext.Provider>
-                  </CurrentStepProvider>
-                </WritesInFlightProvider>
-              </DialogProvider>
-            </ContractProvider>
-          </TestProtocolLocalization>
-        </InterviewQueryClientProvider>
+                    <CurrentStepProvider
+                      currentStep={0}
+                      onStepChange={() => undefined}
+                    >
+                      <StageMetadataContext.Provider value={registerBeforeNext}>
+                        {children}
+                      </StageMetadataContext.Provider>
+                    </CurrentStepProvider>
+                  </WritesInFlightProvider>
+                </DialogProvider>
+              </ContractProvider>
+            </TestProtocolLocalization>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }

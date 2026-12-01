@@ -2,9 +2,9 @@ import { configureStore } from '@reduxjs/toolkit';
 import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { ItemProps } from '@codaco/fresco-ui/collection/types';
+import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -25,22 +25,65 @@ import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalizati
 import OneToManyDyadCensus from '../OneToManyDyadCensus';
 
 // The real list draws its items through a virtualised collection that lays
-// out nothing under jsdom, so this draws each listed person directly.
+// out nothing under jsdom, so this draws each listed person directly, as an
+// option that a press selects or deselects, as the collection does.
 vi.mock('../../../components/NodeList', () => ({
   default: ({
     items,
     renderItem,
+    selectedKeys,
+    onSelectionChange,
   }: {
     items: NcNode[];
     renderItem: (node: NcNode, itemProps: ItemProps) => ReactNode;
-  }) => (
-    <div data-testid="targets">
-      {items.map((item) => (
-        <div key={item._uid}>{renderItem(item, { ref: () => undefined })}</div>
-      ))}
-    </div>
-  ),
+    selectedKeys?: ReadonlySet<Key>;
+    onSelectionChange?: (keys: Set<Key>) => void;
+  }) => {
+    const toggle = (key: string) => () => {
+      const next = new Set(selectedKeys);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onSelectionChange?.(next);
+    };
+    return (
+      <div data-testid="targets">
+        {items.map((item) => (
+          <div key={item._uid}>
+            {renderItem(item, {
+              'ref': () => undefined,
+              'role': 'option',
+              'aria-selected': selectedKeys?.has(item._uid) ?? false,
+              'onClick': toggle(item._uid),
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  },
 }));
+
+// jsdom has neither observer, nor matchMedia; the stage uses them to join the
+// focal node to the list and to size it by the width of the screen.
+class StubObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', StubObserver);
+  vi.stubGlobal('IntersectionObserver', StubObserver);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const NODE_TYPE = testTypeId('person');
 const EDGE_TYPE = testTypeId('friendship');
@@ -148,7 +191,7 @@ function renderInterface(edges: NcEdge[], directed: boolean) {
   return () =>
     container
       .querySelector('[data-testid="targets"] [aria-label="Bob"]')
-      ?.getAttribute('aria-pressed') ?? null;
+      ?.getAttribute('aria-selected') ?? null;
 }
 
 describe('OneToManyDyadCensus selected state', () => {

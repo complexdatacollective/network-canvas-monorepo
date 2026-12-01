@@ -12,6 +12,7 @@ import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -202,23 +203,28 @@ function renderInterface(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <InterviewQueryClientProvider protocolKey="test-protocol">
-          <ContractProvider
-            onFinish={vi.fn()}
-            onRequestAsset={vi.fn()}
-            flags={{ isE2E: false, isDevelopment: false }}
-          >
-            <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-              <StageMetadataContext.Provider value={registerBeforeNext}>
-                <DialogProvider>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
-                </DialogProvider>
-              </StageMetadataContext.Provider>
-            </CurrentStepProvider>
-          </ContractProvider>
-        </InterviewQueryClientProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }

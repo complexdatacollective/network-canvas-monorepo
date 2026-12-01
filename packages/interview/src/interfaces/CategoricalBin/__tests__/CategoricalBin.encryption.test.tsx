@@ -216,7 +216,9 @@ async function renderCategoricalBin({
         {
           id: subject[entityPrimaryKeyProperty],
           type: 'NODE',
-          metadata: subject,
+          items: [subject],
+          sourceIds: [subject[entityPrimaryKeyProperty]],
+          mode: 'pointer',
           _sourceZone: null,
         },
         { x: 0, y: 0, width: 10, height: 10 },
@@ -230,7 +232,7 @@ async function renderCategoricalBin({
     act(() => {
       beforeDrop?.();
       dndStore?.getState().setActiveDropTarget(target);
-      dndStore?.getState().endDrag();
+      dndStore?.getState().endDrag(true);
     });
   };
 

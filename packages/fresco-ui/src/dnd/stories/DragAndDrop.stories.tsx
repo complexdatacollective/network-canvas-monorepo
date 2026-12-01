@@ -5,6 +5,7 @@ import { action } from 'storybook/actions';
 import { Collection } from '../../collection/components/Collection';
 import { useDragAndDrop } from '../../collection/dnd/useDragAndDrop';
 import { InlineGridLayout } from '../../collection/layout/InlineGridLayout';
+import type { ItemProps } from '../../collection/types';
 import Node from '../../Node';
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
 import Heading from '../../typography/Heading';
@@ -31,29 +32,40 @@ type ItemStore = Record<string, Item[]>;
 
 function List({
   title,
-  acceptTypes,
+  kinds,
   items,
   onItemReceived,
   renderItem,
   className,
 }: {
   title: string;
-  acceptTypes: string[];
+  kinds: string[];
   items: Item[];
   onItemReceived: (metadata?: DragMetadata) => void;
-  renderItem: (
-    item: Item,
-    itemProps: React.HTMLAttributes<HTMLElement>,
-  ) => React.ReactNode;
+  renderItem: (item: Item, itemProps: ItemProps) => React.ReactNode;
   className?: string;
 }) {
-  const { dragAndDropHooks } = useDragAndDrop<Item>({
-    announcedName: title,
-    getItems: () => [{ type: 'fruit', keys: new Set() }],
-    acceptTypes,
-    onDrop: (metadata) => {
-      action('console.log')('Dropped on', title, metadata);
-      onItemReceived(metadata);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const { dragAndDropHooks } = useDragAndDrop({
+    drag: {
+      type: 'food',
+      getItem: (key) => byId.get(String(key)),
+      getAnnouncedName: (keys) =>
+        keys.length === 1
+          ? byId.get(String(keys[0]))?.name
+          : `${keys.length} items`,
+    },
+    drop: {
+      accepts: ['food'],
+      // Every kind of food is dragged as one type, so each list takes only
+      // its own kinds.
+      acceptsFilter: (item) =>
+        typeof item.type === 'string' && kinds.includes(item.type),
+      announcedName: title,
+      onDrop: (dropped) => {
+        action('console.log')('Dropped on', title, dropped);
+        dropped.forEach(onItemReceived);
+      },
     },
   });
 
@@ -76,27 +88,11 @@ function List({
   );
 }
 
-const renderItem = (
-  item: Item,
-  itemProps: React.HTMLAttributes<HTMLElement>,
-) => {
-  // Node owns the gesture contract for onDragStart/onDragEnd (pointer-based),
-  // so the HTML5 drag-event handlers in the generic attribute bag must not be
-  // spread into it.
-  const {
-    onPointerDown,
-    onPointerUp,
-    onDrag,
-    onDragStart,
-    onDragEnd,
-    ...restProps
-  } = itemProps;
+const renderItem = (item: Item, itemProps: ItemProps) => {
   return (
     <Node
       label={item.name}
-      {...restProps}
-      onPointerDown={onPointerDown as (e: React.PointerEvent) => void}
-      onPointerUp={onPointerUp as (e: React.PointerEvent) => void}
+      {...itemProps}
       color={
         item.type === 'fruit'
           ? 'node-color-seq-1'
@@ -170,7 +166,7 @@ function DragDropExample() {
         <div className="flex flex-col gap-5">
           <List
             title="All Items (Source)"
-            acceptTypes={['fruit', 'vegetable', 'protein']}
+            kinds={['fruit', 'vegetable', 'protein']}
             items={itemStore.source ?? []}
             onItemReceived={handleItemReceived('source')}
             renderItem={renderItem}
@@ -178,7 +174,7 @@ function DragDropExample() {
           />
           <List
             title="Scrollable Drop Zone"
-            acceptTypes={['fruit', 'vegetable']}
+            kinds={['fruit', 'vegetable']}
             items={itemStore.scrollable ?? []}
             onItemReceived={handleItemReceived('scrollable')}
             renderItem={renderItem}
@@ -188,28 +184,28 @@ function DragDropExample() {
           <div className="tablet-landscape:grid-cols-2 grid grid-cols-1 gap-4">
             <List
               title="Fruits Only"
-              acceptTypes={['fruit']}
+              kinds={['fruit']}
               items={itemStore.fruits ?? []}
               onItemReceived={handleItemReceived('fruits')}
               renderItem={renderItem}
             />
             <List
               title="Vegetables Only"
-              acceptTypes={['vegetable']}
+              kinds={['vegetable']}
               items={itemStore.vegetables ?? []}
               onItemReceived={handleItemReceived('vegetables')}
               renderItem={renderItem}
             />
             <List
               title="Proteins Only"
-              acceptTypes={['protein']}
+              kinds={['protein']}
               items={itemStore.proteins ?? []}
               onItemReceived={handleItemReceived('proteins')}
               renderItem={renderItem}
             />
             <List
               title="Mixed (All Types)"
-              acceptTypes={['fruit', 'vegetable', 'protein']}
+              kinds={['fruit', 'vegetable', 'protein']}
               items={itemStore.mixed ?? []}
               onItemReceived={handleItemReceived('mixed')}
               renderItem={renderItem}
@@ -259,8 +255,7 @@ The system uses React Context (DndStoreProvider) to manage drag state globally, 
 
 // Make an element draggable
 const { dragProps, isDragging } = useDragSource({
-  type: 'item',
-  metadata: { id: '1', name: 'Item 1' },
+  payload: () => ({ type: 'item', items: [{ id: '1', name: 'Item 1' }] }),
   announcedName: 'Item 1',
 });
 
@@ -268,7 +263,7 @@ const { dragProps, isDragging } = useDragSource({
 const { dropProps, isOver, willAccept } = useDropTarget({
   id: 'drop-zone-1',
   accepts: ['item'],
-  onDrop: (metadata) => console.log('Dropped:', metadata),
+  onDrop: (items) => console.log('Dropped:', items),
 });
 \`\`\`
         `,

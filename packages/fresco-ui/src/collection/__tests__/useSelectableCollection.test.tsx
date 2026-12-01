@@ -103,8 +103,14 @@ function TestComponent({
 
   return (
     <div ref={ref} data-testid="collection" {...collectionProps}>
-      <div>Item 1</div>
-      <div>Item 2</div>
+      {/* Stands for a control inside an item that acts on every key itself. */}
+      <div
+        data-testid="handles-keys"
+        onKeyDown={(event) => event.preventDefault()}
+      >
+        Item 1
+      </div>
+      <div data-testid="item-2">Item 2</div>
       <div>Item 3</div>
     </div>
   );
@@ -329,6 +335,25 @@ describe('useSelectableCollection', () => {
         expect(selectionManager.toggleSelection).toHaveBeenCalledWith('2');
       });
 
+      it.each([' ', 'Enter'])(
+        'toggles once for a held %j, ignoring its repeats',
+        (key) => {
+          selectionManager = createMockSelectionManager({ focusedKey: '2' });
+
+          const { getByTestId } = render(
+            <TestComponent
+              selectionManager={selectionManager}
+              keyboardDelegate={keyboardDelegate}
+            />,
+          );
+
+          fireEvent.keyDown(getByTestId('collection'), { key });
+          fireEvent.keyDown(getByTestId('collection'), { key, repeat: true });
+
+          expect(selectionManager.toggleSelection).toHaveBeenCalledOnce();
+        },
+      );
+
       it('should not toggle when selectionMode is none', () => {
         selectionManager = createMockSelectionManager({
           focusedKey: '2',
@@ -430,6 +455,38 @@ describe('useSelectableCollection', () => {
 
         expect(selectionManager.clearSelection).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('a key already handled inside the collection', () => {
+    // A control inside an item marks a key it has acted on as handled, as a
+    // node does when Escape closes its revealed label. The collection leaves
+    // that key alone, so the same Escape does not also clear the selection.
+    it.each([
+      ['Escape', {}, 'clearSelection'],
+      ['a', { ctrlKey: true }, 'selectAll'],
+      ['a', { metaKey: true }, 'selectAll'],
+      [' ', {}, 'toggleSelection'],
+      ['Enter', {}, 'toggleSelection'],
+      ['ArrowDown', {}, 'setFocusedKey'],
+      ['Home', { shiftKey: true }, 'extendSelection'],
+    ] as const)('is ignored: %j %o', (key, modifiers, action) => {
+      selectionManager = createMockSelectionManager({ focusedKey: '2' });
+
+      const { getByTestId } = render(
+        <TestComponent
+          selectionManager={selectionManager}
+          keyboardDelegate={keyboardDelegate}
+        />,
+      );
+
+      fireEvent.keyDown(getByTestId('handles-keys'), { key, ...modifiers });
+      expect(selectionManager[action]).not.toHaveBeenCalled();
+
+      // The same key from an element that leaves it unhandled reaches the
+      // collection.
+      fireEvent.keyDown(getByTestId('item-2'), { key, ...modifiers });
+      expect(selectionManager[action]).toHaveBeenCalled();
     });
   });
 

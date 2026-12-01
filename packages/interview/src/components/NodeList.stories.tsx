@@ -1,10 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Provider } from 'react-redux';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import type { DragMetadata } from '@codaco/fresco-ui/dnd/dnd';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
   entityAttributesProperty,
@@ -13,6 +13,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testTypeId, testVariableId } from '../__tests__/testIds';
+import type { DropTargetProp } from './dragAndDropProps';
 import NodeList from './NodeList';
 
 const PERSON = testTypeId('person');
@@ -165,9 +166,43 @@ const createMockNodes = (
   }));
 };
 
-const meta: Meta<typeof NodeList> = {
+/**
+ * The story controls. The people can be dragged only when the list has a
+ * `dragSource`, which `renderNodeList` gives it in a story that sets
+ * `dragType`. The list takes drops only when it has a `dropTarget`, which it
+ * is given in a story that sets `accepts`.
+ */
+type NodeListStoryArgs = Pick<
+  ComponentProps<typeof NodeList>,
+  'items' | 'nodeSize' | 'id' | 'className' | 'onItemClick'
+> & {
+  dragType?: string;
+  accepts?: string[];
+  onDrop?: DropTargetProp['onDrop'];
+};
+
+const renderNodeList = ({
+  dragType,
+  accepts,
+  onDrop,
+  ...props
+}: NodeListStoryArgs) => (
+  <NodeList
+    {...props}
+    dragSource={dragType ? { type: dragType } : undefined}
+    dropTarget={
+      accepts && onDrop
+        ? { accepts, onDrop, announcedName: 'People' }
+        : undefined
+    }
+  />
+);
+
+// No `component`: Storybook would type it as taking these args, which are
+// not NodeList's own props.
+const meta: Meta<NodeListStoryArgs> = {
   title: 'Components/NodeList',
-  component: NodeList,
+  render: renderNodeList,
   decorators: [ReduxDecorator],
   parameters: {
     layout: 'padded',
@@ -177,9 +212,10 @@ const meta: Meta<typeof NodeList> = {
       control: 'object',
       description: 'Array of NcNode items to display',
     },
-    itemType: {
+    dragType: {
       control: 'text',
-      description: 'Type identifier for drag operations',
+      description:
+        'The drag type of the people, which drop targets accept or refuse. The people can be dragged only when it is set.',
     },
     nodeSize: {
       control: 'select',
@@ -188,7 +224,8 @@ const meta: Meta<typeof NodeList> = {
     },
     accepts: {
       control: 'object',
-      description: 'Array of item types this list accepts for drops',
+      description:
+        'The drag types that the list accepts. The list takes drops only when it is set.',
     },
     id: {
       control: 'text',
@@ -204,17 +241,18 @@ const meta: Meta<typeof NodeList> = {
     },
     onDrop: {
       action: 'dropped',
-      description: 'Callback when a node is dropped on the list',
+      description: 'Called with everyone dropped on the list',
     },
   },
 };
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<NodeListStoryArgs>;
 
 export const Empty: Story = {
   args: {
     items: [],
+    accepts: ['NODE'],
     nodeSize: 'md',
   },
   parameters: {
@@ -283,17 +321,17 @@ export const ManyNodes: Story = {
   },
 };
 
-export const CustomItemType: Story = {
+export const CustomDragType: Story = {
   args: {
     items: createMockNodes(3),
-    itemType: 'CUSTOM_NODE',
+    dragType: 'CUSTOM_NODE',
     nodeSize: 'md',
   },
   parameters: {
     docs: {
       description: {
         story:
-          'NodeList with a custom itemType for drag operations. This allows filtering which lists can accept dropped nodes.',
+          'A NodeList whose people can be dragged, with a custom drag type. Only lists that accept this type take the people.',
       },
     },
   },
@@ -330,39 +368,32 @@ export const WithCustomClassName: Story = {
   },
 };
 
-function DragBetweenListsExample() {
+const idOf = (node: NcNode) => node[entityPrimaryKeyProperty];
+
+/**
+ * Two lists, each of which takes the people dragged from the other. With
+ * `selectable`, the people in the left list can be selected, and dragging one
+ * of the selected people drags them all.
+ */
+function DragBetweenListsExample({ selectable = false }) {
   const [leftItems, setLeftItems] = useState<NcNode[]>(createMockNodes(5));
   const [rightItems, setRightItems] = useState<NcNode[]>(
     createMockNodes(3, 'stage-1', 5),
   );
 
-  const handleDropOnLeft = (metadata?: DragMetadata) => {
-    if (!metadata) return;
-    const node = metadata as NcNode;
-    const nodeId = node[entityPrimaryKeyProperty];
-
-    // Only move if node is not already in left list
-    if (leftItems.some((n) => n[entityPrimaryKeyProperty] === nodeId)) return;
-
-    setRightItems((prev) =>
-      prev.filter((n) => n[entityPrimaryKeyProperty] !== nodeId),
-    );
-    setLeftItems((prev) => [...prev, node]);
-  };
-
-  const handleDropOnRight = (metadata?: DragMetadata) => {
-    if (!metadata) return;
-    const node = metadata as NcNode;
-    const nodeId = node[entityPrimaryKeyProperty];
-
-    // Only move if node is not already in right list
-    if (rightItems.some((n) => n[entityPrimaryKeyProperty] === nodeId)) return;
-
-    setLeftItems((prev) =>
-      prev.filter((n) => n[entityPrimaryKeyProperty] !== nodeId),
-    );
-    setRightItems((prev) => [...prev, node]);
-  };
+  // A list never takes a drop from itself, so everyone dropped on a list
+  // came from the other one.
+  const moveTo =
+    (
+      setTo: typeof setLeftItems,
+      setFrom: typeof setLeftItems,
+    ): DropTargetProp['onDrop'] =>
+    (nodes) => {
+      const moved = new Set(nodes.map(idOf));
+      setFrom((prev) => prev.filter((node) => !moved.has(idOf(node))));
+      setTo((prev) => [...prev, ...nodes]);
+      return true;
+    };
 
   return (
     <div className="flex h-[600px] gap-8">
@@ -379,9 +410,13 @@ function DragBetweenListsExample() {
             id="left-list"
             items={leftItems}
             nodeSize="md"
-            accepts={['NODE']}
-            onDrop={handleDropOnLeft}
-            announcedName="Left Node List"
+            selectionMode={selectable ? 'multiple' : undefined}
+            dragSource={{ type: 'NODE' }}
+            dropTarget={{
+              accepts: ['NODE'],
+              announcedName: 'Left Node List',
+              onDrop: moveTo(setLeftItems, setRightItems),
+            }}
           />
         </div>
       </motion.div>
@@ -398,9 +433,12 @@ function DragBetweenListsExample() {
             id="right-list"
             items={rightItems}
             nodeSize="md"
-            accepts={['NODE']}
-            onDrop={handleDropOnRight}
-            announcedName="Right Node List"
+            dragSource={{ type: 'NODE' }}
+            dropTarget={{
+              accepts: ['NODE'],
+              announcedName: 'Right Node List',
+              onDrop: moveTo(setRightItems, setLeftItems),
+            }}
           />
         </div>
       </motion.div>
@@ -420,5 +458,69 @@ export const DragBetweenLists: Story = {
           'Interactive example demonstrating drag and drop between two NodeLists. Drag a node from one list to the other to move it.',
       },
     },
+  },
+};
+
+export const DragSelectedPeople: Story = {
+  args: {
+    items: [...createMockNodes(5), ...createMockNodes(3, 'stage-1', 5)],
+  },
+  render: () => <DragBetweenListsExample selectable />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The people in the left list can be selected. Dragging one of the selected people drags everyone selected, in the order of the list, and is announced as the number of people dragged.',
+      },
+    },
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const left = await canvas.findByRole('listbox', {
+      name: 'Left Node List',
+    });
+    const right = canvas.getByRole('listbox', { name: 'Right Node List' });
+
+    await step('Select Charlie and Alice', async () => {
+      await userEvent.click(
+        within(left).getByRole('option', { name: 'Charlie' }),
+      );
+      await userEvent.click(
+        within(left).getByRole('option', { name: 'Alice' }),
+      );
+      await expect(
+        within(left).getByRole('option', { name: 'Charlie' }),
+      ).toHaveAttribute('aria-selected', 'true');
+      await expect(
+        within(left).getByRole('option', { name: 'Alice' }),
+      ).toHaveAttribute('aria-selected', 'true');
+    });
+
+    await step('Pick up the selection from the keyboard', async () => {
+      within(left).getByRole('option', { name: 'Charlie' }).focus();
+      await userEvent.keyboard('{Control>}d{/Control}');
+      await waitFor(() =>
+        expect(
+          [...canvasElement.ownerDocument.querySelectorAll('[role="status"]')]
+            .map((region) => region.textContent)
+            .join(' '),
+        ).toContain('2 people grabbed'),
+      );
+    });
+
+    await step('Drop both people on the right list', async () => {
+      await userEvent.keyboard('{ArrowDown}');
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(
+          within(right)
+            .getAllByRole('option')
+            .map((option) => option.textContent),
+        ).toEqual(['Frank', 'Grace', 'Henry', 'Alice', 'Charlie']),
+      );
+      await expect(
+        within(left).queryByRole('option', { name: 'Alice' }),
+      ).not.toBeInTheDocument();
+    });
   },
 };

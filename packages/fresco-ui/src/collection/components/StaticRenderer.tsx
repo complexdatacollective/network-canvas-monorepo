@@ -1,11 +1,16 @@
 'use client';
 
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { memo } from 'react';
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+  SwitchLayoutGroupContext,
+} from 'motion/react';
+import { memo, useContext, useMemo } from 'react';
 
 import { useStaggerAnimation } from '../hooks/useStaggerAnimation';
 import type { Layout } from '../layout/Layout';
-import type { Collection, CollectionProps, ItemRenderer } from '../types';
+import type { Collection, CollectionProps, ItemRenderer, Key } from '../types';
 import { CollectionItem } from './CollectionItem';
 
 type StaticRendererProps<T> = {
@@ -17,6 +22,7 @@ type StaticRendererProps<T> = {
   animationKey?: string | number;
   collectionId: string;
   layoutGroupId?: string | null;
+  movingInKeys?: ReadonlySet<Key>;
 };
 
 /**
@@ -38,6 +44,7 @@ function StaticRendererComponent<T>({
   animationKey,
   collectionId,
   layoutGroupId,
+  movingInKeys,
 }: StaticRendererProps<T>) {
   // Get CSS styles from layout (flexbox for list, CSS grid for grid)
   const containerStyle = layout.getContainerStyles();
@@ -51,6 +58,18 @@ function StaticRendererComponent<T>({
 
   const effectiveLayoutGroupId =
     layoutGroupId === undefined ? collectionId : (layoutGroupId ?? undefined);
+
+  // The collection clips its items to its scroll area, so an item that moves
+  // in from outside it cannot be seen until it is inside. The element that it
+  // moves from therefore keeps its full opacity, and moves with the item on
+  // top of it until the item lands, rather than fading out as the item fades
+  // in. Motion takes this setting from SwitchLayoutGroupContext as the item
+  // mounts. Every other item takes the context that the collection is given.
+  const switchLayoutGroup = useContext(SwitchLayoutGroupContext);
+  const carried = useMemo(
+    () => ({ ...switchLayoutGroup, shouldPreserveFollowOpacity: () => true }),
+    [switchLayoutGroup],
+  );
 
   // Fast path: no animation requested → skip the motion/LayoutGroup stack
   // entirely and render plain divs. Motion wrappers have a measurable cost
@@ -84,19 +103,31 @@ function StaticRendererComponent<T>({
             <motion.div
               key={node.key}
               layout="position"
-              initial={{ scale: 0.6, opacity: 0 }}
+              // An item that moves in from elsewhere on screen is moved by
+              // the layout animation alone. That animation measures the item
+              // as it mounts, so growing it in as well would make it grow past
+              // the size that the animation gives it.
+              initial={
+                movingInKeys?.has(node.key) ? false : { scale: 0.6, opacity: 0 }
+              }
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.6, opacity: 0 }}
               style={layoutItemStyle}
             >
-              <div data-stagger-item data-stagger-key={animationKey}>
-                <CollectionItem
-                  node={node}
-                  renderItem={renderItem}
-                  dragAndDropHooks={dragAndDropHooks}
-                  layout={layout}
-                />
-              </div>
+              <SwitchLayoutGroupContext.Provider
+                value={
+                  movingInKeys?.has(node.key) ? carried : switchLayoutGroup
+                }
+              >
+                <div data-stagger-item data-stagger-key={animationKey}>
+                  <CollectionItem
+                    node={node}
+                    renderItem={renderItem}
+                    dragAndDropHooks={dragAndDropHooks}
+                    layout={layout}
+                  />
+                </div>
+              </SwitchLayoutGroupContext.Provider>
             </motion.div>
           ))}
         </AnimatePresence>
