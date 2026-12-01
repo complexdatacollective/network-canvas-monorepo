@@ -280,6 +280,35 @@ describe('written feedback that cannot be sent', () => {
     });
   });
 
+  it('can still be sent after closing the box and opening it again', async () => {
+    await reviewed(store, true);
+    renderToolbar(store);
+    vi.mocked(sendFeedbackEvent).mockRejectedValueOnce(new Error('offline'));
+    const { panel, send } = await writeFeedback('Too many suggestions.');
+    await userEvent.click(send);
+    await panel.findByRole('alert');
+
+    await userEvent.click(panel.getByRole('button', { name: 'Cancel' }));
+    // Saved but not delivered: the box opens again on what was written.
+    await userEvent.click(
+      panel.getByRole('button', { name: 'Change your feedback' }),
+    );
+    expect(
+      await panel.findByRole('textbox', {
+        name: 'Leave feedback on this review',
+      }),
+    ).toHaveValue('Too many suggestions.');
+    const again = panel.getByRole('button', { name: 'Send feedback' });
+    expect(again).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(again);
+    await waitFor(() =>
+      expect(sentComments().at(-1)).toMatchObject({
+        [COMMENT]: 'Too many suggestions.',
+      }),
+    );
+    expect(sentComments()).toHaveLength(2);
+  });
+
   it('holds the box and the button while it is being sent', async () => {
     await reviewed(store, true);
     renderToolbar(store);

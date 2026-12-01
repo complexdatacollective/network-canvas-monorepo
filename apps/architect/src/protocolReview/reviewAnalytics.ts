@@ -122,6 +122,12 @@ const REASON_CHOICES: Record<FeedbackReason, string> = {
 /** The review a survey response is about. */
 type SurveySubject = {
   reviewId: string;
+  /**
+   * What the review's submission ids are made from: its id when it was
+   * shared, and otherwise its random `feedbackId`, so that an unshared
+   * review's responses carry nothing that matches the review request.
+   */
+  submissionKey: string;
   shared: boolean;
   provider: ReviewProvider | undefined;
 };
@@ -131,7 +137,11 @@ type SurveyResponse = {
   /** Sending the same one again replaces the response sent before. */
   submissionId: string;
   subject: SurveySubject;
-  /** By question id; a null answer is left out. */
+  /**
+   * By question id. A null answer is sent as an empty one: PostHog shows the
+   * latest answer each question was given under a submission id, so leaving
+   * it out would keep an earlier one that has since been taken back.
+   */
   answers: Record<string, string | null>;
   completed: boolean;
   properties?: Record<string, string>;
@@ -150,9 +160,10 @@ const sendSurveyResponse = ({
     $survey_submission_id: submissionId,
     $survey_completed: completed,
     ...Object.fromEntries(
-      Object.entries(answers).flatMap(([question, answer]) =>
-        answer === null ? [] : [[`$survey_response_${question}`, answer]],
-      ),
+      Object.entries(answers).map(([question, answer]) => [
+        `$survey_response_${question}`,
+        answer ?? '',
+      ]),
     ),
     ...(shared && { review_id: reviewId }),
     ...properties,
@@ -178,7 +189,7 @@ export const sendFindingFeedback = ({
 }: FindingFeedbackPayload) =>
   sendSurveyResponse({
     surveyId: PROBLEM_SURVEY.id,
-    submissionId: `${subject.reviewId}:${finding.id}`,
+    submissionId: `${subject.submissionKey}:${finding.id}`,
     subject,
     answers: {
       [PROBLEM_SURVEY.ratingQuestion]: rating && RATING_CHOICES[rating],
@@ -197,7 +208,8 @@ type ReviewCommentPayload = SurveySubject & { comment: string };
 
 /**
  * What the researcher wrote about a review, shared or not. An empty comment
- * takes back the one sent before, as an incomplete response.
+ * takes back the one sent before: it is sent as an empty answer, which
+ * PostHog shows in place of the earlier one.
  */
 export const sendReviewComment = ({
   comment,
@@ -205,7 +217,7 @@ export const sendReviewComment = ({
 }: ReviewCommentPayload) =>
   sendSurveyResponse({
     surveyId: REVIEW_SURVEY.id,
-    submissionId: subject.reviewId,
+    submissionId: subject.submissionKey,
     subject,
     answers: { [REVIEW_SURVEY.commentQuestion]: comment || null },
     completed: comment !== '',

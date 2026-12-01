@@ -11,6 +11,7 @@ import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   commentOnReview,
   getProtocolReviewComment,
+  getProtocolReviewCommentSent,
 } from '~/ducks/modules/protocolReview';
 import { FEEDBACK_COMMENT_MAX_LENGTH } from '~/protocolReview/reviewFeedback';
 
@@ -86,6 +87,9 @@ const ReviewComment = ({
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const sent = useAppSelector(getProtocolReviewComment);
+  // Send stays available until the team has what is written: a comment that
+  // failed to send is saved, but not delivered.
+  const delivered = useAppSelector(getProtocolReviewCommentSent);
   const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   // Counts failed sends, so that the error is announced again on each one.
@@ -183,7 +187,7 @@ const ReviewComment = ({
             <GuardedButton
               size="sm"
               color="primary"
-              unavailable={sending || (!failed && draft.trim() === sent)}
+              unavailable={sending || draft.trim() === delivered}
               onClick={() => void send()}
             >
               {intl.formatMessage(messages.commentSend)}

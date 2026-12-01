@@ -113,6 +113,13 @@ export type StoredReview = {
    * Absent from reviews saved before it existed, which read as not shared.
    */
   shared?: boolean;
+  /**
+   * A random id for this review's feedback, made when it is saved: the survey
+   * responses of a review that was not shared go under it rather than the
+   * review's own id, so they cannot be matched with the review request.
+   * Absent from reviews saved before it existed; one is made when needed.
+   */
+  feedbackId?: string;
   /** What the researcher wrote about the review as a whole, as they sent it. */
   comment?: string;
   /**

@@ -115,6 +115,17 @@ const latestByFinding = () =>
     problemEvents().map((event) => [String(event.finding_id), event]),
   );
 
+/**
+ * The random id an unshared review's responses go under, which must not be
+ * the review's own id.
+ */
+const feedbackId = () => {
+  const id = store.getState().protocolReview.record?.review?.feedbackId;
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(id).not.toBe(RESULT.reviewId);
+  return id;
+};
+
 const outcomes = () =>
   Object.fromEntries(
     Object.entries(latestByFinding()).map(([id, event]) => [id, event.outcome]),
@@ -150,7 +161,7 @@ beforeEach(() => {
 
 afterEach(() => {
   store.dispatch(cancelReview());
-  // Closing the protocol drops any feedback still waiting to be sent.
+  // Closing the protocol sends any feedback still waiting, to the mock.
   store.dispatch(setActiveProtocolId(null));
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -179,7 +190,7 @@ describe('feedback on a review that was not shared', () => {
     expect(problemEvents()).toEqual([
       {
         $survey_id: PROBLEM_SURVEY_ID,
-        $survey_submission_id: `${RESULT.reviewId}:title`,
+        $survey_submission_id: `${feedbackId()}:title`,
         $survey_completed: true,
         [RATING]: 'Not useful',
         [REASON]: 'It is wrong about my protocol',
@@ -201,7 +212,7 @@ describe('feedback on a review that was not shared', () => {
     await store.dispatch(sendFeedback());
     expect(problemEvents()).toHaveLength(3);
     expect(latestByFinding().title).toMatchObject({ $survey_completed: false });
-    expect(latestByFinding().title).not.toHaveProperty(RATING);
+    expect(latestByFinding().title).toHaveProperty(RATING, '');
 
     await store.dispatch(dismissReview());
     expect(problemEvents()).toHaveLength(3);
@@ -216,7 +227,7 @@ describe('feedback on a review that was not shared', () => {
     expect(commentEvents()).toEqual([
       {
         $survey_id: REVIEW_SURVEY_ID,
-        $survey_submission_id: RESULT.reviewId,
+        $survey_submission_id: feedbackId(),
         $survey_completed: true,
         [COMMENT]: 'Too many suggestions.',
         shared: false,
@@ -245,6 +256,9 @@ describe('feedback on a shared review', () => {
         $survey_id: PROBLEM_SURVEY_ID,
         $survey_submission_id: `${RESULT.reviewId}:title`,
         $survey_completed: false,
+        // Not rated yet: both questions are sent unanswered.
+        [RATING]: '',
+        [REASON]: '',
         review_id: RESULT.reviewId,
         finding_id: 'title',
         shared: true,
@@ -258,10 +272,10 @@ describe('feedback on a shared review', () => {
         outcome: 'dismissed',
       }),
     ]);
-    // What was sent is remembered beside the review.
+    // What was sent is remembered beside the review; a problem nothing has
+    // happened to was never due, so it is not there.
     expect((await readReviewRecord(id)).review?.feedbackSent).toEqual({
       findings: {
-        prompt: { outcome: 'undecided', rating: null, reason: null },
         title: { outcome: 'fixed', rating: null, reason: null },
         advice: { outcome: 'dismissed', rating: null, reason: null },
       },
@@ -309,9 +323,19 @@ describe('feedback on a shared review', () => {
         decideFinding('title', 'fix', { [edit.path]: 'Welcome, everyone' }),
       ),
     ).toEqual({ ok: true });
-    expect(await store.dispatch(decideFinding('prompt', 'fix'))).toEqual({
-      ok: true,
-    });
+    // Opening a value to edit and leaving it as suggested is not an edit.
+    const [unchanged] =
+      getProtocolReviewFindings(store.getState()).find(
+        (finding) => finding.id === 'prompt',
+      )?.textEdits ?? [];
+    if (!unchanged) throw new Error('The prompt fix rewrites no text');
+    expect(
+      await store.dispatch(
+        decideFinding('prompt', 'fix', {
+          [unchanged.path]: 'Name everyone you know',
+        }),
+      ),
+    ).toEqual({ ok: true });
     await store.dispatch(sendFeedback());
     expect(outcomes()).toEqual({ prompt: 'fixed', title: 'fixed_edited' });
   });
@@ -348,14 +372,14 @@ describe('feedback on a shared review', () => {
       $survey_completed: true,
       [RATING]: 'Useful',
     });
-    expect(latest.prompt).not.toHaveProperty(REASON);
+    expect(latest.prompt).toHaveProperty(REASON, '');
     expect(latest.title).toMatchObject({
       $survey_completed: true,
       [RATING]: 'Not useful',
       [REASON]: 'It does not matter for my study',
     });
     expect(latest.advice).toMatchObject({ [RATING]: 'Not useful' });
-    expect(latest.advice).not.toHaveProperty(REASON);
+    expect(latest.advice).toHaveProperty(REASON, '');
     expect(
       getProtocolReviewFindings(store.getState()).map(
         ({ rating, ratingReason }) => [rating, ratingReason],
@@ -371,7 +395,19 @@ describe('feedback on a shared review', () => {
     await store.dispatch(sendFeedback());
     expect(problemEvents()).toHaveLength(4);
     expect(latestByFinding().title).toMatchObject({ $survey_completed: false });
-    expect(latestByFinding().title).not.toHaveProperty(RATING);
+    expect(latestByFinding().title).toHaveProperty(RATING, '');
+    expect(latestByFinding().title).toHaveProperty(REASON, '');
+
+    // A reason given with Not useful is cleared when the rating becomes Useful,
+    // since PostHog would otherwise keep it beside the new rating.
+    await store.dispatch(rateFinding('advice', 'not_useful', 'wrong'));
+    await store.dispatch(sendFeedback());
+    await store.dispatch(rateFinding('advice', 'useful'));
+    await store.dispatch(sendFeedback());
+    expect(latestByFinding().advice).toMatchObject({
+      [RATING]: 'Useful',
+      [REASON]: '',
+    });
   });
 
   it('sends written feedback as soon as it is made, trimmed and within the limit', async () => {
@@ -397,7 +433,7 @@ describe('feedback on a shared review', () => {
     await store.dispatch(commentOnReview('   '));
     expect(commentEvents()).toHaveLength(2);
     expect(commentEvents()[1]).toMatchObject({ $survey_completed: false });
-    expect(commentEvents()[1]).not.toHaveProperty(COMMENT);
+    expect(commentEvents()[1]).toHaveProperty(COMMENT, '');
   });
 
   it('is sent as the review is dismissed, when some is still waiting', async () => {
@@ -459,6 +495,62 @@ describe('sending feedback', () => {
     expect(commentEvents()[1]).toMatchObject({ [COMMENT]: 'Too long.' });
     await store.dispatch(sendFeedback());
     expect(commentEvents()).toHaveLength(2);
+  });
+
+  it('sends what was waiting at once when the protocol is closed', async () => {
+    await reviewed(true);
+    await store.dispatch(rateFinding('prompt', 'useful'));
+    expect(problemEvents()).toEqual([]);
+    // Closing it before the wait is over sends now, well inside the wait.
+    store.dispatch(setActiveProtocolId(null));
+    await vi.waitFor(
+      () =>
+        expect(problemEvents()).toEqual([
+          expect.objectContaining({ finding_id: 'prompt', [RATING]: 'Useful' }),
+        ]),
+      { timeout: 1000 },
+    );
+  });
+
+  it('sends written feedback even when the protocol closes as it is saved', async () => {
+    await reviewed(false);
+    const commenting = store.dispatch(commentOnReview('Too long.'));
+    store.dispatch(setActiveProtocolId(null));
+    expect(await commenting).toBe('sent');
+    expect(commentEvents()).toEqual([
+      expect.objectContaining({ [COMMENT]: 'Too long.' }),
+    ]);
+  });
+
+  it('sends one thing at a time, in order', async () => {
+    await reviewed(true);
+    await store.dispatch(rateFinding('prompt', 'useful'));
+    let deliver = () => {};
+    vi.mocked(sendFeedbackEvent).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          deliver = resolve;
+        }),
+    );
+    const first = store.dispatch(sendFeedback());
+    await vi.waitFor(() => expect(problemEvents()).toHaveLength(1));
+
+    await store.dispatch(rateFinding('title', 'useful'));
+    const dismissing = store.dispatch(dismissReview());
+    expect(await dismissing).toBe(true);
+    // The dismissal's send waits for the one before it.
+    expect(problemEvents()).toHaveLength(1);
+    deliver();
+    await first;
+    // The first send was not yet noted, so the prompt goes again with the
+    // title, under the same submission id.
+    await vi.waitFor(() =>
+      expect(problemEvents().slice(1)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ finding_id: 'title', [RATING]: 'Useful' }),
+        ]),
+      ),
+    );
   });
 
   it('keeps a change made while a send was on its way', async () => {
