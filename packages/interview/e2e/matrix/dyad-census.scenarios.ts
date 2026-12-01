@@ -659,11 +659,14 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const dc = new DyadCensusFixture(page);
         await dc.waitForFirstPair();
 
-        // One pair, asked once in each direction, back to back.
+        // One pair, asked once in each direction, back to back. Until a
+        // step is answered "Yes" no connection is drawn, so neither step
+        // shows an arrowhead.
         await dc.waitForStep(['Ada', 'Grace']);
-        await expect(dc.arrowhead).toHaveCount(1);
+        await expect(dc.arrowhead).toHaveCount(0);
         await dc.selectYes();
         await dc.waitForStep(['Grace', 'Ada']);
+        await expect(dc.arrowhead).toHaveCount(0);
         await dc.selectNo();
 
         await expect(

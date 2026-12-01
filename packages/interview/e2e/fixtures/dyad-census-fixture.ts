@@ -87,7 +87,7 @@ export class DyadCensusFixture {
       .toEqual(expected);
   }
 
-  /** Whether the pair on screen is drawn with an arrowhead (a directed step). */
+  /** The arrowhead of the connection drawn for a directed step on screen. */
   get arrowhead(): Locator {
     return this.page.locator('[data-pair-arrowhead]');
   }

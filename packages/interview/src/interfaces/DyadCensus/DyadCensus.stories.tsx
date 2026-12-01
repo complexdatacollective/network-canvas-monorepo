@@ -158,19 +158,44 @@ const pairShown = (canvasElement: HTMLElement, label: string) =>
     { timeout: 10_000 },
   );
 
-/** A directed edge type asks each pair in both directions, one after the other. */
+const arrowheadOf = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('[data-pair-arrowhead]');
+
+/**
+ * A directed edge type asks each pair in both directions, one after the
+ * other. The arrowhead is part of the drawn connection, so it shows only for
+ * a pair that is connected: not before the question is answered, and not
+ * after the answer "No".
+ */
 export const Directed: Story = {
   render: () => (
     <PayloadShell build={() => buildDirected({ severalTypes: false })} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const step = (name: 'Previous Step' | 'Next Step') =>
+      userEvent.click(canvas.getByRole('button', { name }));
+
     await pairShown(canvasElement, 'From Ada to Grace');
-    await expect(
-      canvasElement.querySelector('[data-pair-arrowhead]'),
-    ).not.toBeNull();
+    await expect(arrowheadOf(canvasElement)).toBeNull();
     await userEvent.click(canvas.getByRole('radio', { name: 'Yes' }));
+
     await pairShown(canvasElement, 'From Grace to Ada');
+    await expect(arrowheadOf(canvasElement)).toBeNull();
+    await userEvent.click(canvas.getByRole('radio', { name: 'No' }));
+    await promptShown(canvasElement, 'After the main stage.');
+
+    // Returning to the stage starts again at its first pair, now connected.
+    await step('Previous Step');
+    await pairShown(canvasElement, 'From Ada to Grace');
+    await waitFor(() => expect(arrowheadOf(canvasElement)).not.toBeNull());
+
+    await step('Next Step');
+    await pairShown(canvasElement, 'From Grace to Ada');
+    await waitFor(() =>
+      expect(canvas.getByRole('radio', { name: 'No' })).toBeChecked(),
+    );
+    await expect(arrowheadOf(canvasElement)).toBeNull();
   },
 };
 

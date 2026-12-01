@@ -122,8 +122,9 @@ export const Undirected: Story = {
 };
 
 /**
- * A directed pair asks about a connection from the first node to the second,
- * shown by an arrowhead at the second. Its screen-reader name is English.
+ * A directed pair asks about a connection from the first node to the second.
+ * Its screen-reader name is English. Before it is answered there is no
+ * connection to draw, so neither the line nor its arrowhead shows.
  */
 export const Directed: Story = {
   args: { direction: 'forward' },
@@ -131,24 +132,28 @@ export const Directed: Story = {
     await expect(
       within(canvasElement).getByText('From Ada to Grace'),
     ).toHaveAttribute('lang', 'en');
-    const arrowhead = canvasElement.querySelector('[data-pair-arrowhead]');
-    if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
-    // The arrowhead is the only sign of the direction asked, so it is never
-    // faded.
-    await expect(getComputedStyle(arrowhead).opacity).toBe('1');
-    // Left to right, it points right as drawn.
-    await expect(getComputedStyle(arrowhead).scale).toBe('none');
-    await expectArrowPointsAtTarget(() => linePair(canvasElement));
+    const line = await pairLine(canvasElement);
+    await expect(getComputedStyle(line).backgroundPosition).toBe('100% 100%');
+    await expect(
+      canvasElement.querySelector('[data-pair-arrowhead]'),
+    ).toBeNull();
   },
 };
 
-/** The line between the nodes of an answered pair, which grows from the first. */
-const revealedLine = (canvasElement: HTMLElement) =>
+/** The arrowhead of a connected directed pair, once it has appeared. */
+const shownArrowhead = (canvasElement: HTMLElement) =>
+  waitFor(async () => {
+    const arrowhead = canvasElement.querySelector('[data-pair-arrowhead]');
+    if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
+    await expect(getComputedStyle(arrowhead).opacity).toBe('1');
+    return arrowhead;
+  });
+
+/** The line between the nodes of a pair, which grows from the first. */
+const pairLine = (canvasElement: HTMLElement) =>
   waitFor(() => {
-    const line = canvasElement.querySelector(
-      '[data-pair-arrowhead]',
-    )?.parentElement;
-    if (!line) throw new Error('The directed pair has no line.');
+    const line = canvasElement.querySelector('[data-pair-edge]');
+    if (!line) throw new Error('The pair has no line.');
     return line;
   });
 
@@ -168,11 +173,14 @@ const topmostInOverlap = (node: Element, line: Element) => {
   );
 };
 
-/** The line runs under the nodes at each end, so both nodes show whole. */
+/**
+ * A connected directed pair draws the line with an arrowhead at the second
+ * node. The line runs under the nodes at each end, so both nodes show whole.
+ */
 export const DirectedWithEdge: Story = {
   args: { direction: 'forward', hasEdge: true },
   play: async ({ canvasElement }) => {
-    const line = await revealedLine(canvasElement);
+    const line = await pairLine(canvasElement);
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
     );
@@ -182,38 +190,45 @@ export const DirectedWithEdge: Story = {
       await expect(topmost !== null && node.contains(topmost)).toBe(true);
       await expect(topmost !== null && line.contains(topmost)).toBe(false);
     }
+    // The arrowhead is the only sign of the direction asked, so once shown it
+    // is never faded. Left to right, it points right as drawn.
+    const arrowhead = await shownArrowhead(canvasElement);
+    await expect(getComputedStyle(arrowhead).scale).toBe('none');
     await expectArrowPointsAtTarget(() => linePair(canvasElement));
   },
 };
 
 /**
  * In a right-to-left interview the first node is on the right, so the line
- * grows from the right and the arrowhead points left. Unanswered, the line is
- * hidden at its left end.
+ * grows from the right. Unanswered, the line is hidden at its left end and
+ * there is no arrowhead.
  */
 export const DirectedRightToLeft: Story = {
   args: { direction: 'forward' },
   globals: { appDirection: 'rtl' },
   play: async ({ canvasElement }) => {
-    const line = await revealedLine(canvasElement);
+    const line = await pairLine(canvasElement);
     await expect(getComputedStyle(line).direction).toBe('rtl');
     await expect(getComputedStyle(line).backgroundImage).toContain('to left');
     await expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%');
-    const arrowhead = line.querySelector('[data-pair-arrowhead]');
-    if (!arrowhead) throw new Error('The directed pair has no arrowhead.');
-    // Mirrored, so it still points from the first node to the second.
-    await expect(getComputedStyle(arrowhead).scale).toBe('-1 1');
-    await expectArrowPointsAtTarget(() => linePair(canvasElement));
+    await expect(
+      canvasElement.querySelector('[data-pair-arrowhead]'),
+    ).toBeNull();
   },
 };
 
+/** Connected, the line reaches the second node and the arrowhead points left. */
 export const DirectedWithEdgeRightToLeft: Story = {
   args: { direction: 'forward', hasEdge: true },
   globals: { appDirection: 'rtl' },
   play: async ({ canvasElement }) => {
-    const line = await revealedLine(canvasElement);
+    const line = await pairLine(canvasElement);
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('100% 100%'),
     );
+    // Mirrored, so it still points from the first node to the second.
+    const arrowhead = await shownArrowhead(canvasElement);
+    await expect(getComputedStyle(arrowhead).scale).toBe('-1 1');
+    await expectArrowPointsAtTarget(() => linePair(canvasElement));
   },
 };

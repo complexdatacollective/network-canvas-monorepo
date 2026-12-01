@@ -1,9 +1,10 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { springs } from '@codaco/fresco-ui/motion';
+import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { EdgeColor } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
@@ -69,6 +70,7 @@ export default function Pair({
   direction,
 }: PairProps) {
   const intl = useAppIntl();
+  const reduceMotion = usePrefersReducedMotion();
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
 
@@ -110,8 +112,28 @@ export default function Pair({
         variants={edgeVariants}
         initial="hideEdge"
         animate={!hasEdge ? 'hideEdge' : 'showEdge'}
+        data-pair-edge
       >
-        {direction === 'forward' && <PairArrowhead />}
+        {/* The arrowhead is the end of the drawn line, so it shows only with
+            the line, and arrives as the line reaches it. */}
+        <AnimatePresence>
+          {direction === 'forward' && hasEdge && (
+            <PairArrowhead
+              initial={{ opacity: 0 }}
+              animate={{
+                opacity: 1,
+                transition: reduced(
+                  { ...springs.snap, delay: 0.15 },
+                  reduceMotion,
+                ),
+              }}
+              exit={{
+                opacity: 0,
+                transition: reduced(exitTween, reduceMotion),
+              }}
+            />
+          )}
+        </AnimatePresence>
       </motion.div>
       <Node nodeId={toNode[entityPrimaryKeyProperty]} type={toNode.type} />
     </motion.div>

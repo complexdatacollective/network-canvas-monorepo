@@ -1,3 +1,6 @@
+import { motion } from 'motion/react';
+import type { ComponentProps } from 'react';
+
 /**
  * Screen-reader-only English for a directed pair: the arrowhead it describes
  * has no wording of its own in the protocol.
@@ -13,15 +16,21 @@ export const pairDirectionLabel = (
  * 1.5rem under the second node, so its end margin of the same width puts its
  * tip at that node's edge.
  */
-export default function PairArrowhead() {
+export default function PairArrowhead(
+  props: Pick<
+    ComponentProps<typeof motion.svg>,
+    'initial' | 'animate' | 'exit'
+  >,
+) {
   return (
-    <svg
+    <motion.svg
+      {...props}
       aria-hidden
       data-pair-arrowhead
       viewBox="0 0 16 16"
       className="me-6 size-8 shrink-0 fill-(--edge-color) rtl:-scale-x-100"
     >
       <polygon points="0,0 16,8 0,16" />
-    </svg>
+    </motion.svg>
   );
 }
