@@ -68,4 +68,8 @@ jobs:
         if: steps.download-effect.outcome == 'success'
         env:
           WORKFLOW_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: node .github/scripts/dependabot-effect-apply.mjs
+        # The exemption step leaves the Dependabot branch checked out. Return
+        # to the default branch first, so the script that runs is trusted.
+        run: |
+          git switch --detach "$GITHUB_SHA"
+          node .github/scripts/dependabot-effect-apply.mjs
