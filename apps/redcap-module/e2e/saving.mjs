@@ -36,6 +36,9 @@
 //   entries of a record (works with every version of the module).
 // step-close: move to the next stage without changing anything and close
 //   the tab at once: another browser resumes at the new stage.
+// close-in-flight: add two people, start an ordinary save and hold it on the
+//   wire, then close the tab: the save sent while the tab closes contains
+//   both people, although the held save carries the same state.
 // finish-resume: stop on the Finish stage and close the tab; another browser
 //   resumes on the Finish stage and finishes without changing anything (its
 //   first write is the finish, with seq 0).
@@ -48,6 +51,7 @@
 //   record's interview into the record and removes both log entries; the
 //   interview resumes, and the move does not run again.
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -822,6 +826,61 @@ if (scenario === 'step-close') {
     out.savesAfterStageChange === 0 &&
     out.fileProgress?.unloading === true &&
     out.resumedAt.includes(STAGE_5);
+}
+
+if (scenario === 'close-in-flight') {
+  const context = await browser.newContext();
+  const s = await startSurvey(context, 'Holder');
+  out.record = s.record;
+  await driveSnaaps(s.frame, s.page, {
+    stopWhen: (t) => t.startsWith('Name the people you know'),
+  });
+  await savesSettled(s.page);
+  await quickAdd(s.frame, 'Ana');
+  await quickAdd(s.frame, 'Zed');
+  // The next ordinary save goes to a server that never answers, so it stays
+  // on the wire and never reaches REDCap. (Playwright does not see the
+  // keepalive request sent while the page closes, so that one goes to REDCap.)
+  const blackHole = http.createServer(() => {});
+  await new Promise((resolve) => blackHole.listen(0, '127.0.0.1', resolve));
+  const sink = `http://127.0.0.1:${blackHole.address().port}/`;
+  let held = 0;
+  let onHeld;
+  const heldNow = new Promise((resolve) => (onHeld = resolve));
+  await context.route('**/*', async (route) => {
+    const request = route.request();
+    const body = request.method() === 'POST' ? (request.postData() ?? '') : '';
+    if (held || !body.includes('save-progress')) return route.fallback();
+    held += 1;
+    onHeld();
+    return route.continue({ url: sink });
+  });
+  await s.page.evaluate(() => {
+    void document.getElementById('nc-frame').contentWindow.NC_SAVE_NOW();
+  });
+  await Promise.race([heldNow, sleep(10000)]);
+  out.heldOrdinarySave = held === 1;
+  out.savesInFlightBeforeClose = (await timings(s.page)).savesInFlight;
+  await s.page.close(); // pagehide: the interview saves with `unloading`
+  await sleep(3000);
+  blackHole.closeAllConnections();
+  blackHole.close();
+  out.people = await people(s.record);
+  out.fileProgress = (await networkFile(project, s.record))?.progress;
+  const fresh = await browser.newContext();
+  const other = await reopen(fresh, s.url);
+  out.freshBrowser = {
+    at: other.at.slice(0, 40),
+    people: await peopleShown(other.frame, ['Ana', 'Zed']),
+  };
+  await fresh.close();
+  await context.close();
+  out.pass =
+    out.heldOrdinarySave &&
+    out.savesInFlightBeforeClose === 1 &&
+    out.people.includes('Zed') &&
+    out.fileProgress?.unloading === true &&
+    out.freshBrowser.people.includes('Zed');
 }
 
 if (scenario === 'finish-resume') {

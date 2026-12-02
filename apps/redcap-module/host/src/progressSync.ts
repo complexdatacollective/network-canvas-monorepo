@@ -151,8 +151,15 @@ export class SavePoints {
   private waiters: Waiter[] = [];
   private idle: ReturnType<typeof setTimeout> | undefined;
   private queue: Promise<void> = Promise.resolve();
-  /** The save on the wire, so that the same state is not sent twice. */
-  private sending: (Saved & { done: Promise<void> }) | null = null;
+  /**
+   * The save on the wire, so that the same state is not sent twice. Only a
+   * save sent while the page closes has `keepalive` (see host.js), so a save
+   * while the page closes does not wait for an ordinary one: the page could
+   * cancel it.
+   */
+  private sending:
+    | (Saved & { unloading: boolean; done: Promise<void> })
+    | null = null;
 
   private readonly sync: ProgressSync;
   private readonly progressOf: (
@@ -223,13 +230,17 @@ export class SavePoints {
         return;
       }
       // The page hide and the interview's own flush can both ask for the
-      // same state: the second waits for the first.
+      // same state: the second waits for the first, unless the first can be
+      // cancelled by the closing page. The server ignores the second of two
+      // saves with the same seq.
       const same =
-        this.sending?.snapshot === snapshot && this.sending.step === step
+        this.sending?.snapshot === snapshot &&
+        this.sending.step === step &&
+        (this.sending.unloading || !unloading)
           ? this.sending.done
           : null;
       const done = same ?? this.sync.send(progress, unloading);
-      if (!same) this.sending = { snapshot, step, done };
+      if (!same) this.sending = { snapshot, step, unloading, done };
       try {
         await done;
         this.saved = { snapshot, step };
