@@ -24,11 +24,12 @@ import { UniqueRegistry } from '../constraints/uniqueRegistry.ts';
 import type { GenerationContext } from '../context.ts';
 import { discardAnswers, uniqueSlotFor } from '../uniqueClaims.ts';
 
-// A form discards the answer to a field that it does not ask or that its
-// logic hides. A unique variable's value was issued to the entity when the
-// form drew it, so discarding the answer gives the value back: a later form
-// that asks the field can issue it again. Without that, each discarded value
-// stays taken by nobody, and a value space that is just large enough for the
+// A form never draws a field that it does not ask or that its logic hides,
+// and it clears an answer that an earlier stage stored for a field that it
+// asks but hides. A unique variable's value was issued to the entity when it
+// was drawn, so clearing the answer gives the value back: a later form that
+// asks the field can issue it again. Without that, each cleared value stays
+// taken by nobody, and a value space that is just large enough for the
 // entities runs out.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -209,8 +210,10 @@ describe('a form gives back the unique values of the answers that it discards', 
   });
 
   it('on an alter form that hides the field', () => {
+    // The name generator stores a rank for each person, which the form that
+    // hides the field clears.
     const stages = [
-      nameGenerator([field(NAME)], [NAME]),
+      nameGenerator([field(NAME), field(RANK)], [NAME, RANK]),
       alterForm(
         'hides-rank',
         [whenTrue('node', NEVER_ASKED, [field(RANK)])],

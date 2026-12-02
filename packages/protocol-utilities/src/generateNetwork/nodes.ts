@@ -26,8 +26,7 @@ import {
 } from './constraints/generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
-  nodeVariablesWrittenOnCreation,
-  withRuleTiedVariables,
+  nodeVariablesDrawnOnCreation,
 } from './constraints/stageWrites.ts';
 import {
   COMPARATOR_DIRECTION,
@@ -990,14 +989,17 @@ export function createNodesForStage(
   roster: RosterDraw,
   /**
    * Settles each new node's attributes before the node is built, given the
-   * values that the node was given rather than drawn, and the nodes that
-   * this call built before it (not yet in the network): a name generator's
-   * form clears the answers that its logic hides (`formAnswers.ts`).
+   * values that the node was given rather than drawn, the nodes that this
+   * call built before it (not yet in the network), and `draw`, which draws
+   * the variables it is given that the node does not hold yet: a name
+   * generator's form answers the fields that its logic shows
+   * (`formAnswers.ts`).
    */
   settleAttributes?: (
     attributes: Record<string, VariableValue>,
     fixed: Readonly<Record<string, VariableValue>>,
     earlier: readonly NcNode[],
+    draw: (variables: ReadonlySet<string>) => void,
   ) => void,
 ): NcNode[] {
   const nodeType = getSubjectType(stage.subject, 'node');
@@ -1047,10 +1049,7 @@ export function createNodesForStage(
   // surface) keeps the conservative whole-type fallback because its rows decide
   // which values arrive.
   const stageWrites = declaresNodeCollection(stage, prompt)
-    ? withRuleTiedVariables(
-        nodeTypeDef.variables,
-        nodeVariablesWrittenOnCreation(stage, prompt),
-      )
+    ? nodeVariablesDrawnOnCreation(nodeTypeDef.variables, stage, prompt)
     : new Set(variableIds);
   const constraints: EntityConstraints =
     ctx.entityConstraints.node.get(nodeType) ?? new Map();
@@ -1192,7 +1191,22 @@ export function createNodesForStage(
       ...definedFixed,
     };
     if (hasFixed) claimFixedValues(ctx, scope, definedFixed);
-    settleAttributes?.(attrs, definedFixed, newNodes);
+    settleAttributes?.(attrs, definedFixed, newNodes, (variables) => {
+      const only = new Set(
+        variableIds.filter(
+          (id) =>
+            variables.has(id) && !(id in fixed) && !Object.hasOwn(attrs, id),
+        ),
+      );
+      if (only.size === 0) return;
+      Object.assign(
+        attrs,
+        generateAttributesForEntity(ctx, scope, nodeIndex, {
+          existing: attrs,
+          only,
+        }),
+      );
+    });
 
     const node: NcNode = {
       [entityPrimaryKeyProperty]: primaryKey,

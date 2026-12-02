@@ -13,13 +13,10 @@ import {
   type LocalizedString,
   resolveLocalizedString,
 } from '@codaco/protocol-validation';
-import {
-  entityAttributesProperty,
-  type NcEdge,
-  type NcNode,
-} from '@codaco/shared-consts';
+import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
-import type { ProtocolExportInput } from '../../input';
+import type { EdgeWithResequencedID, ProtocolExportInput } from '../../input';
+import { interviewEdge } from '../../session/resequenceIds';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getOwn } from '../../utils/general';
 import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
@@ -145,18 +142,19 @@ const formattersFor = (
 /**
  * The GraphML label of each node of a network: its type's Label
  * (`evaluateNodeLabel`) in the protocol's default language, read with the
- * network's nodes in the order they were added and its edges. A Label that
- * shows an encrypted answer is `Encrypted`, and one that comes out blank is
- * no label (undefined). A node of a type without a Label, which only a
- * schema 8 codebook lacks, is labelled as it was before schema 9
- * (`schema8NodeLabel`), because a schema 8 interview is exported as it was
- * collected.
+ * network's nodes in the order they were added and its edges as the
+ * interview recorded them (`interviewEdge`), not as the export renumbers
+ * their ends. A Label that shows an encrypted answer is `Encrypted`, and one
+ * that comes out blank is no label (undefined). A node of a type without a
+ * Label, which only a schema 8 codebook lacks, is labelled as it was before
+ * schema 9 (`schema8NodeLabel`), because a schema 8 interview is exported as
+ * it was collected.
  */
 export const nodeLabeller = (
   protocol: LabelledProtocol,
   network: Readonly<{
     nodes: readonly NcNode[];
-    edges: readonly NcEdge[];
+    edges: readonly EdgeWithResequencedID[];
     /**
      * The date of the interview, which a Label's Today's date shows (as
      * the participant saw it), never the date of the export.
@@ -168,7 +166,10 @@ export const nodeLabeller = (
   const locale = localization.defaultLocale;
   const formatters = formattersFor(protocol, localization, locale);
   const index = createNetworkIndex(network.nodes);
-  const connectivity = buildConnectivityIndex(network.nodes, network.edges);
+  const connectivity = buildConnectivityIndex(
+    network.nodes,
+    network.edges.map(interviewEdge),
+  );
   const { codebook } = protocol;
 
   return (node) => {
