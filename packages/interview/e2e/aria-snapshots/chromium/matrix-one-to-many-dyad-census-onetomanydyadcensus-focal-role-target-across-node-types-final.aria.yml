@@ -1,6 +1,6 @@
 - main:
   - status:
-    - heading "Which of these are linked by a visit?" [level=2]
+    - heading "Who visits this place?" [level=2]
   - button "Park"
   - text: Source nodes
   - listbox "Source nodes":
@@ -9,7 +9,7 @@
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x
-    - button "Previous Step"
+    - button "Previous Step" [disabled]
     - button "Next Step"
     - status
   - region "Interview notifications"

@@ -18,7 +18,7 @@ const CLOSE = testVariableId('close');
 const KIN = testVariableId('kin');
 const VISITED = testVariableId('visited');
 const ADVICE = testTypeId('advice');
-const VISITS = testTypeId('visits');
+const KNOWS = testTypeId('knows');
 
 const protocol: CurrentProtocol = {
   name: 'Sociogram',
@@ -64,12 +64,7 @@ const protocol: CurrentProtocol = {
         color: 'edge-color-seq-1',
         directed: true,
       },
-      [VISITS]: {
-        name: 'Visits',
-        color: 'edge-color-seq-2',
-        directed: true,
-        endpointRules: [{ sourceType: PERSON, targetType: PLACE }],
-      },
+      [KNOWS]: { name: 'Knows', color: 'edge-color-seq-2' },
     },
   },
   stages: [],
@@ -244,50 +239,80 @@ export const ConnectTaskOnADirectedEdgeType: Story = {
 };
 
 /**
- * A One to Many Dyad Census prompt on a directed edge type that lets a focal
- * node type be at either end of an edge says which way each created edge
- * points.
+ * A One to Many Dyad Census prompt on a directed edge type prints its focal
+ * and listed node types, and which way each created edge points.
  */
 export const OneToManyDyadCensusDirection: Story = {
   args: {
     text: { en: 'Who does this person ask for advice?' },
     stageType: 'OneToManyDyadCensus',
-    stageNodeTypes: [PERSON],
     createEdge: ADVICE,
+    focalTypes: [PERSON],
+    listedTypes: [PERSON],
     focalRole: 'target',
   },
   play: async ({ canvasElement }) => {
     await expect(
-      rowLabelled(canvasElement, 'Edges created on this prompt'),
+      rowLabelled(canvasElement, 'Focal node types'),
+    ).toHaveTextContent('Person');
+    await expect(
+      rowLabelled(canvasElement, 'Listed node types'),
+    ).toHaveTextContent('Person');
+    await expect(
+      rowLabelled(canvasElement, 'Edge direction'),
     ).toHaveTextContent('From the listed nodes to the focal node');
     await expect(
-      within(canvasElement).queryByText(
-        'Nodes that have already been the focal node',
-      ),
+      within(canvasElement).queryByText('Repeated pairs'),
     ).not.toBeInTheDocument();
   },
 };
 
 /**
- * A prompt whose focal node types are at opposite ends of a directed edge
- * type has no direction to print, and says whether a node is removed from
- * the list after its turn, because a later turn asks about the same edges.
+ * A prompt on an undirected edge type whose focal node type is also listed
+ * has no direction to print. A pair of nodes can come up twice, so the prompt
+ * says whether each pair is asked about once or twice.
  */
-export const OneToManyDyadCensusRemoval: Story = {
+export const OneToManyDyadCensusRepeatedPairs: Story = {
   args: {
-    text: { en: 'Which of these are linked by a visit?' },
+    text: { en: 'Which of these does this person know?' },
     stageType: 'OneToManyDyadCensus',
-    stageNodeTypes: [PERSON, PLACE],
-    createEdge: VISITS,
-    focalTypes: [PERSON, PLACE],
+    createEdge: KNOWS,
+    focalTypes: [PERSON],
+    listedTypes: [PERSON, PLACE],
     removeAfterConsideration: true,
   },
   play: async ({ canvasElement }) => {
     await expect(
-      rowLabelled(canvasElement, 'Nodes that have already been the focal node'),
-    ).toHaveTextContent('Remove them from the list');
+      rowLabelled(canvasElement, 'Repeated pairs'),
+    ).toHaveTextContent(
+      'Ask about each pair once. A node that has been shown is no longer listed.',
+    );
     await expect(
-      within(canvasElement).queryByText('Edges created on this prompt'),
+      within(canvasElement).queryByText('Edge direction'),
     ).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * A Dyad Census prompt on a directed edge type prints each pair of the
+ * stage's node types, with two questions about each pair of nodes: one for
+ * each direction of the edge.
+ */
+export const DyadCensusPairs: Story = {
+  args: {
+    text: { en: 'Does the first person ask the second for advice?' },
+    stageType: 'DyadCensus',
+    stageNodeTypes: [PERSON, PLACE],
+    createEdge: ADVICE,
+  },
+  play: async ({ canvasElement }) => {
+    const items = within(
+      rowLabelled(canvasElement, 'Pairs that the participant is asked about'),
+    ).getAllByRole('listitem');
+    await expect(items.map((item) => item.textContent)).toEqual([
+      'PersonPersonTwo questions about each pair, one for each direction',
+      'PersonPlaceTwo questions about each pair, one for each direction',
+      'PlacePlaceTwo questions about each pair, one for each direction',
+    ]);
   },
 };

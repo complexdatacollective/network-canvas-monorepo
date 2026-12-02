@@ -848,6 +848,8 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
               id: randomUUID(),
               text: inEnglish('Who does this person know?'),
               createEdge: edgeTypeId,
+              focalTypes: [PLACED_TYPE],
+              listedTypes: [PLACED_TYPE],
               focalRole: 'target',
             },
           ],

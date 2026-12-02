@@ -302,24 +302,29 @@ export const categoricalBinPromptSchema = promptSchema
 // carries none of them. Half of each is a prompt the schema refuses.
 asExclusiveVariants(categoricalBinPromptSchema);
 
+// A One-to-Many Dyad Census prompt asks about one connection: edges of
+// `createEdge` between a focal node, whose type is one of `focalTypes`, and
+// the nodes listed for it, whose types are among `listedTypes`. For a focal
+// node of type F, the listed nodes are those of the `listedTypes` that the
+// edge type allows opposite F, with the focal node at the `focalRole` end.
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
-  // The stage's node types whose nodes take a turn as the focal node. Absent,
-  // every node type of the stage does.
-  focalTypes: z
-    .array(entityTypeReference({ entity: 'node' }))
-    .min(1)
-    .optional(),
-  // On a directed edge type, whether a focal node whose type the edge type
-  // allows at either end is the target of the edges the prompt asks about.
-  // Absent, it is the source. A focal type that the edge type allows at one
-  // end only is always at that end.
+  // The stage's node types whose nodes take turns as the focal node.
+  focalTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
+  // The stage's node types whose nodes the participant selects from.
+  listedTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
+  // On a directed edge type, whether every focal node is the target of the
+  // edges the prompt asks about. Absent, every focal node is the source. An
+  // undirected edge type has no ends, so the protocol refuses the setting on
+  // a prompt that creates one.
   focalRole: z.literal('target').optional(),
   // Whether a node that has taken its turn as the focal node is removed from
   // the list on later turns that would ask about the same edge again. Absent,
   // it stays in the list.
   removeAfterConsideration: z.boolean().optional(),
+  // Sorts the focal nodes, so its rules are about the focal node types.
   bucketSortOrder: NodeTypeSortOrderSchema.optional(),
+  // Sorts the listed nodes, so its rules are about the listed node types.
   binSortOrder: NodeTypeSortOrderSchema.optional(),
 });
 

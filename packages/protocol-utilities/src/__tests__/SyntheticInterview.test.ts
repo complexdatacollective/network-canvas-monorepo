@@ -2110,6 +2110,7 @@ describe('e2e-matrix builder extensions', () => {
     });
     census.addPrompt({
       createEdge: visits.id,
+      focalTypes: [place.id],
       focalRole: 'target',
       bucketSortOrder: [{ property: 'name', direction: 'asc' }],
       binSortOrder: [
@@ -2121,6 +2122,8 @@ describe('e2e-matrix builder extensions', () => {
       prompts: [
         {
           createEdge: visits.id,
+          focalTypes: [place.id],
+          listedTypes: [place.id, person.id],
           focalRole: 'target',
           bucketSortOrder: [
             {
@@ -2142,6 +2145,52 @@ describe('e2e-matrix builder extensions', () => {
         },
       ],
     });
+    expectValid(synth);
+  });
+
+  it('defaults the node types of a One-to-Many prompt to those that the edge type connects', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const place = synth.addNodeType({ name: 'Place' });
+    const visits = synth.addEdgeType({
+      name: 'Visits',
+      directed: true,
+      endpointRules: [{ sourceType: person.id, targetType: place.id }],
+    });
+    const census = synth.addStage('OneToManyDyadCensus', {
+      subject: { entity: 'node', types: [person.id, place.id] },
+    });
+    census.addPrompt({ createEdge: visits.id });
+    census.addPrompt({ createEdge: visits.id, focalRole: 'target' });
+    census.addPrompt({ createEdge: visits.id, listedTypes: [place.id] });
+    census.addPrompt({ createEdge: visits.id, focalTypes: [person.id] });
+    expect(synth.getProtocol().stages[0]).toMatchObject({
+      prompts: [
+        { focalTypes: [person.id], listedTypes: [place.id] },
+        {
+          focalTypes: [place.id],
+          listedTypes: [person.id],
+          focalRole: 'target',
+        },
+        { focalTypes: [person.id], listedTypes: [place.id] },
+        { focalTypes: [person.id], listedTypes: [place.id] },
+      ],
+    });
+    expectValid(synth);
+  });
+
+  it('gives a One-to-Many prompt a focal role only when its edge type is directed', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const knows = synth.addEdgeType({ name: 'Knows' });
+    const census = synth.addStage('OneToManyDyadCensus', {
+      subject: { entity: 'node', types: [person.id] },
+    });
+    census.addPrompt({ createEdge: knows.id, focalRole: 'target' });
+    const stage = synth.getProtocol().stages[0] as {
+      prompts: Record<string, unknown>[];
+    };
+    expect(stage.prompts[0]).not.toHaveProperty('focalRole');
     expectValid(synth);
   });
 

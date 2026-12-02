@@ -137,6 +137,14 @@ function useSwaps(
   return known;
 }
 
+// A prompt is shown only when one of its focal nodes has somebody to be asked
+// about.
+const countFocalNodes = (
+  codebook: Parameters<typeof getOneToManyTurns>[0],
+  prompt: Parameters<typeof getOneToManyTurns>[1],
+  nodes: readonly NcNode[],
+) => getOneToManyTurns(codebook, prompt, nodes).length;
+
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
     stage: {
@@ -163,7 +171,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
   const { prompt, promptIndex } = usePrompts<{
     createEdge: string;
-    focalTypes?: string[];
+    focalTypes: string[];
+    listedTypes: string[];
     focalRole?: 'target';
     removeAfterConsideration?: boolean;
     bucketSortOrder?: NodeTypeSortRule[];
@@ -174,17 +183,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const codebook = useSelector(getCodebook);
-  // A prompt is shown only when one of its focal nodes has somebody to be
-  // asked about.
-  const countFocalNodes = useCallback(
-    (
-      census: Parameters<typeof getOneToManyTurns>[0],
-      censusPrompt: Parameters<typeof getOneToManyTurns>[1],
-      censusNodes: readonly NcNode[],
-    ) =>
-      getOneToManyTurns(census, censusPrompt, subjectTypes, censusNodes).length,
-    [subjectTypes],
-  );
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     prompts,
     nodes,
@@ -210,9 +208,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // and each lists its people in the order they were added to the network.
   const turns = useMemo(
     () =>
-      bucketOrder &&
-      getOneToManyTurns(codebook, prompt, subjectTypes, nodes, bucketOrder),
-    [bucketOrder, codebook, nodes, prompt, subjectTypes],
+      bucketOrder && getOneToManyTurns(codebook, prompt, nodes, bucketOrder),
+    [bucketOrder, codebook, nodes, prompt],
   );
 
   // The index of the last step.

@@ -1,7 +1,10 @@
 import { expect, gotoProtocol, test } from '../../fixtures/architect-test.js';
 import { emptyProtocol } from '../../fixtures/seed.js';
+import { typeIdNamed } from '../../helpers/codebook-ids.js';
+import { loadAllInterfacesFixture } from '../../helpers/load-fixture.js';
 import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readStageJson } from '../../helpers/read-store.js';
+import { expectCensusPairs } from '../../pageobjects/editor-sections/dyad-census-prompts.js';
 import { selectOrCreateNodeType } from '../../pageobjects/editor-sections/entity-types.js';
 import { addPrompt } from '../../pageobjects/editor-sections/prompts.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
@@ -60,6 +63,11 @@ test('creates a valid DyadCensus stage from scratch', async ({
     // dialog behind this one must not be driven through a modal still on
     // screen.
     await edgeTypeEditor.waitFor({ state: 'hidden' });
+    // The new edge type is undirected and has no allowed connections, so the
+    // one pair of node types is asked about once.
+    await expectCensusPairs(architectPage.getByRole('dialog'), [
+      'Each pair of nodes of type person is asked about once.',
+    ]);
   });
 
   await editor.expectNoIssues();
@@ -70,4 +78,70 @@ test('creates a valid DyadCensus stage from scratch', async ({
   expect(await stageSnapshotJson(stage)).toMatchSnapshot(
     'dyad-census-stage.json',
   );
+});
+
+// On a stage with two node types, the diagram shows each pair of node types
+// and how many questions it gets. `knows` connects any two node types, so
+// every pair is asked about once. The directed `asks_for_advice` goes from a
+// person to a person or to a family member: a pair of people is asked about in
+// both directions, a person and a family member only from the person, and
+// two family members not at all.
+test('shows the pairs that a prompt asks about on a stage with two node types', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const advice = typeIdNamed(protocol, 'edge', 'asks_for_advice');
+  await seed(protocol, { assets });
+  await gotoProtocol(architectPage);
+
+  const editor = new StageEditor(architectPage);
+  await editor.createNew('DyadCensus');
+  await editor.setStageName('Who asks whom for advice?');
+  await selectOrCreateNodeType(architectPage, 'person');
+  await selectOrCreateNodeType(architectPage, 'family member');
+
+  await addPrompt(editor.field('prompts'), async () => {
+    await editor.fillRichText(
+      'Prompt text',
+      'Does the first person ask the second for advice?',
+    );
+    const dialog = architectPage.getByRole('dialog');
+    const edgeTypes = editor.field('createEdge');
+
+    await edgeTypes
+      .getByRole('radio', { name: 'knows', exact: true })
+      .locator('xpath=ancestor::label[1]')
+      .click();
+    await expectCensusPairs(dialog, [
+      'Each pair of nodes of type person is asked about once.',
+      'Each pair of a node of type person and a node of type family member is asked about once.',
+      'Each pair of nodes of type family member is asked about once.',
+    ]);
+
+    await edgeTypes
+      .getByRole('radio', { name: 'asks_for_advice', exact: true })
+      .locator('xpath=ancestor::label[1]')
+      .click();
+    await expectCensusPairs(dialog, [
+      'Each pair of nodes of type person is asked about twice, once for each direction of the edge.',
+      'Each pair of a node of type person and a node of type family member is asked about once, about an edge from the node of type person to the node of type family member.',
+      'A pair of nodes of type family member is not asked about, because the allowed connections of asks_for_advice do not include this pair of node types.',
+    ]);
+    await expect(dialog).toContainText(
+      'A pair of nodes is shown once for each direction that the allowed connections of asks_for_advice include',
+    );
+  });
+
+  await editor.expectNoIssues();
+  await editor.save();
+
+  const stage = await readStageJson(architectPage, 0, (candidate) =>
+    JSON.stringify(candidate.label).includes('for advice'),
+  );
+  if (stage.type !== 'DyadCensus') {
+    throw new Error('expected a Dyad Census');
+  }
+  expect(stage.prompts).toHaveLength(1);
+  expect(stage.prompts[0]).toMatchObject({ createEdge: advice });
 });

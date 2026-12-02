@@ -98,11 +98,11 @@ describe('the protocol reference', () => {
     );
   });
 
-  // packages/protocol-validation/src/schemas/9/schema.ts: "is not directed, so
-  // the focal node cannot be chosen as the source or the target".
+  // packages/protocol-validation/src/schemas/9/schema.ts: "is undirected, so
+  // its edges have no target and the focal node cannot be the target".
   it('limits the focal role to a directed type', () => {
     expect(PROTOCOL_REFERENCE).toContain(
-      '"focalRole"?: "target" (only for a directed type, and it applies only to a focal node type that the allowed connections put at either end of an edge',
+      '"focalRole"?: "target" (only for a directed type; it applies to every focal node type of the prompt',
     );
   });
 
@@ -166,6 +166,8 @@ describe('the protocol reference', () => {
   // directed edge type may set the focal role.
   it('describes the One-to-Many focal role', () => {
     expect(PROTOCOL_REFERENCE).toContain('"focalRole"?: "target"');
+    expect(PROTOCOL_REFERENCE).toContain('"focalTypes": [<nodeTypeId>');
+    expect(PROTOCOL_REFERENCE).toContain('"listedTypes": [<nodeTypeId>');
   });
 
   // packages/protocol-validation/src/schemas/9/codebook/definitions.ts and

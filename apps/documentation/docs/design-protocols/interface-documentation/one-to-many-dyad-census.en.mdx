@@ -17,32 +17,36 @@ The interface allows for configuring whether or not the "focal node" returns to 
 
 <AppOnly app="current">
 
-### Several node types and allowed connections
+### Focal node types and listed node types
 
-In a schema 9 protocol, a One-To-Many Dyad Census can use nodes of more than one type. When the stage shows more than one node type, each prompt has a **Focal node types** setting. Only the nodes of the types that you tick there take a turn as the focal node. When you choose the first edge type for a new prompt, Architect ticks the node types that the edge type can connect.
+In a schema 9 protocol, each prompt states which nodes take part. The **Focal node types** setting lists the node types whose nodes take turns as the focal node, which is the node that the participant is asked about. The **Listed node types** setting lists the node types of the nodes that the participant can select on each turn. Each setting needs at least one node type. When the stage shows only one node type, that type is both the focal node type and the listed node type.
 
-If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list shows only the nodes that the edge type can connect to the focal node, and a focal node that the edge type cannot connect to any other node does not take a turn. Architect shows an error under **Focal node types** if the edge type cannot connect a ticked type to any node type on the stage, and you cannot save the prompt until you fix it.
+In Architect, a prompt dialog asks for these settings in order. You choose the edge type first, then, for a directed edge type, whether the focal node is the source or the target of the edges. You then choose the focal node types and the listed node types, and then write the prompt. The ordering settings come last.
 
-If you change the allowed connections of an edge type so that a focal node type of a prompt could no longer be asked about anyone, Architect does not save the change, and names the stage that it would affect.
+If the prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), the list on a turn shows only the nodes of the listed node types that the edge type can connect to the focal node. A focal node that the edge type cannot connect to any listed node does not take a turn. Architect shows an error if the edge type cannot connect a focal node type to any listed node type, or a listed node type to any focal node type, and you cannot save the prompt until you fix it.
 
-When the stage shows more than one node type, **Bucket order** and **Bin order** each contain a single list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next. Rules apply in the order that they are listed, and a rule about an attribute puts nodes of its node type before nodes of every other type, so put the **Node type** rule first.
+If you change the direction or the allowed connections of an edge type so that a prompt would have a focal node type or a listed node type with nothing to connect to, Architect does not save the change, and names the stage that it would affect.
+
+When the stage shows more than one node type, **Order of focal nodes** and **Order of the list** each contain a single list of sort rules that covers every node type that they sort. **Order of focal nodes** sorts the focal nodes, so its rules are about the focal node types. **Order of the list** sorts the listed nodes, so its rules are about the listed node types. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to nodes of that type. To put the node types themselves in order, choose **Node type** in the **Attribute** picker: all the nodes of the first type then come before the nodes of the next. Rules apply in the order that they are listed, and a rule about an attribute puts nodes of its node type before nodes of every other type, so put the **Node type** rule first.
 
 When the stage shows more than one node type, [piped text](/en/design-protocols/key-concepts/piped-text) can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 
 ### Directed edge types
 
-When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), each focal node type is placed at the end of the edge that the edge type's allowed connections permit. For example, if a person can visit a place but a place cannot visit a person, a person who is the focal node is asked about places, and a place that is the focal node is asked about people. In both cases the edge goes from the person to the place.
+When a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), the prompt states whether the focal node is the source or the target of the edges. The choice applies to every focal node type of the prompt. By default the focal node is the source, so each edge goes from the focal node to a listed node. When you choose the target, each edge goes from a listed node to the focal node. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
 
-If the allowed connections let a focal node type be at either end of an edge, the prompt shows **Edges created on this prompt**, and the hint under it names those node types. The two choices are **From the focal node to the listed nodes**, which is the default, and **From the listed nodes to the focal node**. The focal node is the node that the participant is asked about, and the listed nodes are the nodes that the participant can select. The choice applies only to the node types that the hint names. An edge that already exists in that direction shows as selected, and deselecting a node removes only the edge in that direction.
+For example, suppose a person can visit a place but a place cannot visit a person. A prompt that asks about the places that each person visits has people as its focal node type, places as its listed node type, and the focal node as the source. A prompt that asks about the people who visit each place has places as its focal node type, people as its listed node type, and the focal node as the target. In both prompts the edge goes from the person to the place.
+
+An undirected edge type has no source or target, so the prompt does not ask about the focal node's end of the edge.
 
 ### Nodes that have already been the focal node
 
-A prompt shows **Nodes that have already been the focal node** when a later turn could ask about an edge that an earlier turn has already asked about. This happens when the list on a focal node's turn can include nodes of a focal node type, and either the edge type is undirected or the two node types are at opposite ends of a directed edge. If both node types are at the same end of a directed edge, each turn asks about a different direction, so the prompt does not show the setting.
+A prompt can ask whether to remove a node from the list after it has been the focal node. Architect shows this question only when the same pair of nodes could come up on two turns, once from each node. That happens when the edge type is undirected, and a focal node type is also a listed node type that is connected to a focal node type. On a directed edge type every focal node is at the same end, so the two turns of a pair ask about edges in opposite directions, and the prompt does not show the setting.
 
-- **Remove them from the list** asks about each edge only once. Each turn has a shorter list, and a node whose list would be empty does not take a turn.
-- **Keep them in the list** shows every node on every turn, so each edge comes up twice, once from each end. Edges that already exist show as selected.
+- When nodes are removed from the list, each pair is asked about once. Each turn has a shorter list, and a node whose list would be empty does not take a turn.
+- When nodes stay in the list, every node is listed on every turn, so each pair comes up twice, once from each node. Edges that already exist show as selected.
 
-New prompts start with **Remove them from the list**. When Architect upgrades a protocol from an earlier schema, each prompt of a One-To-Many Dyad Census takes the setting that its stage had.
+New prompts remove nodes from the list. When Architect upgrades a protocol from an earlier schema, each prompt of a One-To-Many Dyad Census takes the setting that its stage had, and the stage's node type becomes both the focal node type and the listed node type.
 
 </AppOnly>
 

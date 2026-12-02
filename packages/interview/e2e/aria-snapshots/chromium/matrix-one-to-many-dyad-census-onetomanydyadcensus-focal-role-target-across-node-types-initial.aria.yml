@@ -1,10 +1,11 @@
 - main:
   - status:
-    - heading "Which of these are linked by a visit?" [level=2]
-  - button "Alice"
-  - text: Target nodes
-  - listbox "Target nodes":
-    - option "Park"
+    - heading "Who visits this place?" [level=2]
+  - button "Park"
+  - text: Source nodes
+  - listbox "Source nodes":
+    - option "Alice"
+    - option "Bob"
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x

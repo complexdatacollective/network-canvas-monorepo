@@ -13,6 +13,10 @@ import { oneToManyDyadCensusStageEditor } from '../OneToManyDyadCensusStageEdito
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
+const ASK_ONCE =
+  'Ask about each pair once. A node that has been shown is no longer listed.';
+const ASK_TWICE =
+  'Ask about each pair twice. The answers that the participant gave earlier are already selected.';
 
 /** Where a host would insert a new one: over the stage the fixture holds. */
 const ONE_TO_MANY_INDEX = fixtureStageIds().indexOf(
@@ -65,18 +69,18 @@ describe('creating a one-to-many dyad census stage', () => {
     return harness;
   };
 
-  it('starts a new prompt on an undirected edge type with removal on', async () => {
+  it('starts a new prompt on an undirected edge type that asks about each pair once', async () => {
     await openNewPrompt();
 
     expect(
-      await screen.findByRole('radio', { name: 'Remove them from the list' }),
+      await screen.findByRole('radio', { name: ASK_ONCE }),
     ).toHaveAttribute('aria-checked', 'true');
   });
 
   it('saves the new stage once it has been given a type and a question', async () => {
     const harness = await openNewPrompt();
     await harness.user.click(
-      await screen.findByRole('radio', { name: 'Keep them in the list' }),
+      await screen.findByRole('radio', { name: ASK_TWICE }),
     );
     await harness.user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
@@ -95,6 +99,8 @@ describe('creating a one-to-many dyad census stage', () => {
         id: expect.any(String) as unknown as string,
         text: { 'en-US': 'Who does this person know?' },
         createEdge: KNOWS,
+        focalTypes: [PERSON],
+        listedTypes: [PERSON],
       },
     ]);
   });

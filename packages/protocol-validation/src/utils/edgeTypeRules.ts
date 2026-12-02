@@ -112,15 +112,11 @@ export const edgeTypeAllowsAnyPair = (
   );
 
 /**
- * Which end of each edge the focal node of a One-to-Many Dyad Census prompt
- * is. See `resolveFocalRole` for how it is decided for each focal node type.
+ * Which end of each edge the focal nodes of a One-to-Many Dyad Census prompt
+ * are. The prompt's `focalRole` names it for a directed edge type; an
+ * undirected type has no ends, so its focal nodes are called the source.
  */
 export type FocalRole = 'source' | 'target';
-
-const FOCAL_ROLES: readonly FocalRole[] = ['source', 'target'];
-
-// An undirected edge type has no ends, so its focal node is called the source.
-const UNDIRECTED_FOCAL_ROLES: readonly FocalRole[] = ['source'];
 
 /**
  * Whether an edge of `edgeType` may join a focal node of `focalType` to a
@@ -160,108 +156,50 @@ export const getListedNodeTypes = (
     ),
   );
 
-const workingFocalRoles = (
+/**
+ * The node types of `nodeTypes` that can be focal on a One-to-Many Dyad
+ * Census prompt creating `edgeType` with the focal node at the `focalRole`
+ * end, when its listed node types are also drawn from `nodeTypes`: those that
+ * some type of `nodeTypes` can be listed for. In the order of `nodeTypes`.
+ */
+export const getFocalNodeTypes = (
   codebook: EdgeRulesCodebook,
   edgeType: string,
-  focalType: string,
   nodeTypes: readonly string[],
-): FocalRole[] =>
-  (isDirectedEdgeType(codebook, edgeType)
-    ? FOCAL_ROLES
-    : UNDIRECTED_FOCAL_ROLES
-  ).filter(
-    (focalRole) =>
+  focalRole: FocalRole,
+): string[] =>
+  nodeTypes.filter(
+    (focalType) =>
       getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)
         .length > 0,
   );
 
 /**
- * Whether a focal node of `focalType` could be at either end of the edges
- * that a One-to-Many Dyad Census prompt creating `edgeType` asks about, so
- * that the prompt's stored focal role decides which end it is.
+ * Whether a One-to-Many Dyad Census prompt creating `edgeType` asks about the
+ * same edge twice, once on the turn of each of its two nodes, so that its
+ * `removeAfterConsideration` setting changes something. That happens only on
+ * an undirected type, when a focal type lists a type that is also focal and
+ * is itself listed. On a directed type every focal node is at the same end,
+ * so the two turns of a pair ask about edges in opposite directions.
  */
-export const focalRoleIsAChoice = (
+export const oneToManyRepeatsPairs = (
   codebook: EdgeRulesCodebook,
   edgeType: string,
-  focalType: string,
-  nodeTypes: readonly string[],
+  focalTypes: readonly string[],
+  listedTypes: readonly string[],
 ): boolean =>
-  workingFocalRoles(codebook, edgeType, focalType, nodeTypes).length > 1;
-
-/**
- * The end of each edge that a focal node of `focalType` is on a One-to-Many
- * Dyad Census prompt creating `edgeType`, among the node types `nodeTypes`.
- * On a directed type, a focal type that some node type can be listed for in
- * only one role takes that role, and one that works in both takes
- * `preferredRole`, the role stored on the prompt. An undirected type has no
- * ends, so it answers `'source'`. Undefined when a focal node of the type has
- * nothing to be asked about.
- */
-export const resolveFocalRole = (
-  codebook: EdgeRulesCodebook,
-  edgeType: string,
-  focalType: string,
-  nodeTypes: readonly string[],
-  preferredRole: FocalRole = 'source',
-): FocalRole | undefined => {
-  const roles = workingFocalRoles(codebook, edgeType, focalType, nodeTypes);
-  return roles.includes(preferredRole) ? preferredRole : roles[0];
-};
-
-/**
- * Whether the turn of a focal node in `focalRole` and the turn of a node it
- * lists, which is focal in `listedRole`, ask about the same edge between the
- * two. On an undirected type they always do. On a directed type they do when
- * the two are at opposite ends: an edge from one to the other is asked about
- * on both turns. At the same end, each turn asks about a different direction.
- */
-export const focalTurnsAskAboutSameEdge = (
-  codebook: EdgeRulesCodebook,
-  edgeType: string,
-  focalRole: FocalRole,
-  listedRole: FocalRole,
-): boolean =>
-  !isDirectedEdgeType(codebook, edgeType) || focalRole !== listedRole;
-
-/**
- * Whether a One-to-Many Dyad Census prompt creating `edgeType` can ask about
- * the same edge twice, once on the turn of each of its two nodes: some focal
- * type lists another focal type (or itself) whose turns ask about the same
- * edge (see `focalTurnsAskAboutSameEdge`). Only then does the prompt's
- * `removeAfterConsideration` setting change anything. `focalTypes` undefined
- * makes every type of `nodeTypes` focal.
- */
-export const oneToManyAsksAboutAnEdgeTwice = (
-  codebook: EdgeRulesCodebook,
-  edgeType: string,
-  focalTypes: readonly string[] | undefined,
-  nodeTypes: readonly string[],
-  preferredRole: FocalRole = 'source',
-): boolean => {
-  const focal = (focalTypes ?? nodeTypes).filter((type) =>
-    nodeTypes.includes(type),
+  !isDirectedEdgeType(codebook, edgeType) &&
+  focalTypes.some(
+    (focalType) =>
+      listedTypes.includes(focalType) &&
+      getListedNodeTypes(
+        codebook,
+        edgeType,
+        focalType,
+        listedTypes,
+        'source',
+      ).some((listedType) => focalTypes.includes(listedType)),
   );
-  const roleOf = (type: string) =>
-    resolveFocalRole(codebook, edgeType, type, nodeTypes, preferredRole);
-  return focal.some((focalType) => {
-    const focalRole = roleOf(focalType);
-    if (focalRole === undefined) return false;
-    return getListedNodeTypes(
-      codebook,
-      edgeType,
-      focalType,
-      nodeTypes,
-      focalRole,
-    ).some((listedType) => {
-      if (!focal.includes(listedType)) return false;
-      const listedRole = roleOf(listedType);
-      return (
-        listedRole !== undefined &&
-        focalTurnsAskAboutSameEdge(codebook, edgeType, focalRole, listedRole)
-      );
-    });
-  });
-};
 
 /**
  * The pairs of `nodes` an edge of `edgeType` may join, as `[source, target]`.
@@ -287,6 +225,76 @@ export const getEligibleOrderedPairs = <N extends TypedNode>(
   });
   return pairs;
 };
+
+/**
+ * What a Dyad Census prompt creating an edge type asks about one pair of
+ * nodes, of a `first` and a `second` node type: nothing, one question about
+ * an undirected edge, one question about an edge in one direction, or two
+ * questions, one for each direction.
+ */
+export type CensusPairQuestions =
+  | 'none'
+  | 'once'
+  | 'firstToSecond'
+  | 'secondToFirst'
+  | 'bothDirections';
+
+/**
+ * The questions that a Dyad Census prompt creating `edgeType` asks about a
+ * pair of nodes of types `firstType` and `secondType`, as `getCensusSteps` in
+ * the interview asks them.
+ */
+export const getCensusPairQuestions = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  firstType: string,
+  secondType: string,
+): CensusPairQuestions => {
+  const forward = edgeTypeAllowsEndpoints(
+    codebook,
+    edgeType,
+    firstType,
+    secondType,
+  );
+  if (!isDirectedEdgeType(codebook, edgeType)) return forward ? 'once' : 'none';
+  const backward = edgeTypeAllowsEndpoints(
+    codebook,
+    edgeType,
+    secondType,
+    firstType,
+  );
+  if (forward && backward) return 'bothDirections';
+  if (forward) return 'firstToSecond';
+  return backward ? 'secondToFirst' : 'none';
+};
+
+/** How many questions a Dyad Census asks about a pair of nodes. */
+export const censusQuestionCount = (questions: CensusPairQuestions): number =>
+  questions === 'none' ? 0 : questions === 'bothDirections' ? 2 : 1;
+
+export type CensusTypePair = Readonly<{
+  first: string;
+  second: string;
+  questions: CensusPairQuestions;
+}>;
+
+/**
+ * Every pair of node types drawn from `nodeTypes`, a type with itself
+ * included, in the order of `nodeTypes`, with what a Dyad Census prompt
+ * creating `edgeType` asks about a pair of nodes of those types.
+ */
+export const getCensusTypePairs = (
+  codebook: EdgeRulesCodebook,
+  edgeType: string,
+  nodeTypes: readonly string[],
+): CensusTypePair[] =>
+  nodeTypes.flatMap((first, index) =>
+    nodeTypes.slice(index).map((second) => ({
+      first,
+      second,
+      questions: getCensusPairQuestions(codebook, edgeType, first, second),
+    })),
+  );
 
 /**
  * Checks a network's edges against the edge type rules. Networks whose nodes

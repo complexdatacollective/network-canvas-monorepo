@@ -232,6 +232,7 @@ const ONE_TO_MANY_PROMPT = {
   text: { 'en-US': 'Who does this person know?' },
   createEdge: KNOWS,
   focalTypes: [PERSON, FAMILY_MEMBER],
+  listedTypes: [PERSON, FAMILY_MEMBER],
   focalRole: 'target',
   bucketSortOrder: [
     {
@@ -488,22 +489,22 @@ const CASES: readonly EditorCase[] = [
         { role: 'checkbox', name: 'person', checked: true },
         { role: 'checkbox', name: 'family member', checked: true },
       ],
-      focalRole: [
+      listedTypes: [
+        { role: 'checkbox', name: 'person', checked: true },
+        { role: 'checkbox', name: 'family member', checked: true },
+      ],
+      focalRole: [{ role: 'radio', name: 'The target', checked: true }],
+      bucketSortOrder: [
+        ...sortRuleControls('Order of focal nodes'),
         {
-          role: 'radio',
-          name: 'From the listed nodes to the focal node',
-          checked: true,
+          role: 'list',
+          name: 'Order of node types',
+          within: 'Order of focal nodes',
         },
       ],
-      // The bins' two sections: Architect mounts the same two here and
-      // overrides only their descriptions.
-      bucketSortOrder: [
-        ...sortRuleControls('Bucket order'),
-        { role: 'list', name: 'Order of node types', within: 'Bucket order' },
-      ],
       binSortOrder: [
-        ...sortRuleControls('Bin order'),
-        { role: 'list', name: 'Order of values', within: 'Bin order' },
+        ...sortRuleControls('Order of the list'),
+        { role: 'list', name: 'Order of values', within: 'Order of the list' },
       ],
     },
     rewrite: {
@@ -522,7 +523,9 @@ const CASES: readonly EditorCase[] = [
         },
       ],
       write: async (harness) => {
-        const group = screen.getByRole('region', { name: 'Bucket order' });
+        const group = screen.getByRole('region', {
+          name: 'Order of focal nodes',
+        });
         await harness.user.selectOptions(
           within(group).getByRole('combobox', { name: 'Direction' }),
           'desc',
@@ -1097,29 +1100,29 @@ describe('the family’s editors, swept under es', () => {
  * heading, one description and one label for all five, which is what this
  * pins.
  *
- * A `title` of `undefined` means the dialog is the group: Dyad Census asks
- * about one topic, so its own title names it and its description says what it
- * decides, rather than a group inside it restating the title.
+ * A `title` of `undefined` means the dialog is the group. No editor in the
+ * family does that now: the two dyad censuses choose their edge type in a
+ * group of its own, which also shows the pairs that the edge type connects.
  */
 const PROMPT_GROUPS = [
   {
     interfaceName: 'DyadCensus',
     stageId: 'dyad-census-1',
     editor: dyadCensusStageEditor,
-    title: undefined,
+    title: 'Participant prompt',
     description:
-      'Write the participant prompt and select the edge type created by an affirmative response.',
-    edgeGroup: undefined,
+      'Write the instruction or question participants see for this task.',
+    edgeGroup: 'Edges created by this prompt',
     edgeLabel: 'Created edge type',
   },
   {
     interfaceName: 'OneToManyDyadCensus',
     stageId: 'one-to-many-dyad-census-1',
     editor: oneToManyDyadCensusStageEditor,
-    title: 'Prompt configuration',
+    title: 'Participant prompt',
     description:
-      'Write the participant prompt and select the edge type created for chosen nodes.',
-    edgeGroup: 'Prompt configuration',
+      'Write the instruction or question participants see for this task.',
+    edgeGroup: 'Edges created by this prompt',
     edgeLabel: 'Created edge type',
   },
   {

@@ -223,7 +223,8 @@ export type OneToManyDyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
-  focalTypes?: string[];
+  focalTypes: string[];
+  listedTypes: string[];
   focalRole?: 'target';
   removeAfterConsideration?: boolean;
   bucketSortOrder?: NodeTypeSortRuleEntry[];
@@ -774,12 +775,16 @@ export type AddDyadCensusPromptInput = {
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  // The node types whose nodes take a turn as the focal node. Absent, every
-  // node type of the stage does.
+  // The node types whose nodes take turns as the focal node. Absent, every
+  // node type of the stage that the edge type connects, in the focal role, to
+  // one of the listed node types.
   focalTypes?: string[];
-  // With a directed edge type, 'target' makes a focal node of a type that
-  // could be at either end of the edge the target of the edges the prompt
-  // creates.
+  // The node types the participant selects from. Absent, every node type of
+  // the stage that the edge type connects, in the focal role, to one of the
+  // focal node types.
+  listedTypes?: string[];
+  // With a directed edge type, 'target' makes every focal node the target of
+  // the edges the prompt creates. Ignored on an undirected edge type.
   focalRole?: 'target';
   // Removes a node from the list once it has taken its turn as the focal
   // node, where the later turn would ask about the same edge again.

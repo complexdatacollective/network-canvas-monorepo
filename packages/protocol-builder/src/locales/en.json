@@ -671,17 +671,89 @@
     "defaultMessage": "Enter your prompt...",
     "description": "Placeholder shown in the empty box where a researcher writes a Categorical Bin prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.dyadGuidance": {
-    "defaultMessage": "The participant sees two nodes side by side and answers yes or no, so write the question about that pair and phrase it so that yes and no are both sensible answers. To show the two nodes’ labels in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
-    "description": "Guidance shown above the box where a researcher writes a Dyad Census prompt, saying what the participant is looking at while they answer it. A node is one entity in the network, which may not be a person. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  "protocolBuilder.censusPrompts.dyadConnectionDescription": {
+    "defaultMessage": "Choose the edge type that is created when the participant answers yes. The edge type decides which pairs of nodes the participant is asked about.",
+    "description": "Description of the group in the Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates."
+  },
+  "protocolBuilder.censusPrompts.dyadConnectionTitle": {
+    "defaultMessage": "Edges created by this prompt",
+    "description": "Heading of the group in the Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates, and sees which pairs of nodes the participant is asked about."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairBothDirections": {
+    "defaultMessage": "{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about twice, once for each direction of the edge.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census prompt with a directed edge type that is asked about in both directions. sameType is true when the two node types are the same type. first and second are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairNone": {
+    "defaultMessage": "{sameType, select, true {A pair of nodes of type {first}} other {A pair of a node of type {first} and a node of type {second}}} is not asked about, because the allowed connections of {edgeType} do not include this pair of node types.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census prompt, when the participant is never asked about a pair of nodes of these types. sameType is true when the two node types are the same type. first and second are node type names, and edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairOnce": {
+    "defaultMessage": "{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about once.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census prompt with an undirected edge type. sameType is true when the two node types are the same type. first and second are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairOneDirection": {
+    "defaultMessage": "Each pair of a node of type {source} and a node of type {target} is asked about once, about an edge from the node of type {source} to the node of type {target}.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census prompt with a directed edge type that is asked about in one direction only. source and target are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance": {
+    "defaultMessage": "Write a question about an edge from the first node to the second node that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
+    "description": "Guidance shown above the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  },
+  "protocolBuilder.censusPrompts.dyadEdgeTypeUnusable": {
+    "defaultMessage": "The edge type {edgeType} cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of {edgeType}.",
+    "description": "Error under the edge type picker in the Dyad Census prompt dialog when the prompt is saved with an edge type whose allowed connections include no pair of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadPairBothDirections": {
+    "defaultMessage": "Two questions about each pair, one for each direction",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is directed: the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first."
+  },
+  "protocolBuilder.censusPrompts.dyadPairNone": {
+    "defaultMessage": "Not asked. The allowed connections of {edgeType} do not include this pair of node types.",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census prompt, when the participant is never asked about a pair of nodes of these types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadPairOnce": {
+    "defaultMessage": "One question about each pair",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is undirected: the participant is asked once about each pair of nodes of these types."
+  },
+  "protocolBuilder.censusPrompts.dyadPairOneDirection": {
+    "defaultMessage": "One question about each pair, in the direction of the arrow",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is directed, when its allowed connections permit an edge in only one direction between these types. The arrow is drawn on the line between the two node types."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsHintOneType": {
+    "defaultMessage": "The row below shows a pair of nodes of type {nodeType}, and how many questions the participant answers about each pair of nodes of this type.",
+    "description": "Guidance under the heading of the diagram in the Dyad Census prompt dialog, on a stage that shows one node type. nodeType is the name of that node type."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsHintSeveralTypes": {
+    "defaultMessage": "Each row shows two of the node types on this stage, and how many questions the participant answers about each pair of nodes of those types.",
+    "description": "Guidance under the heading of the diagram in the Dyad Census prompt dialog, on a stage that shows several node types. The diagram has one row for each pair of node types, including a node type paired with itself."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsLabel": {
+    "defaultMessage": "Pairs that the participant is asked about",
+    "description": "Heading of the diagram in the Dyad Census prompt dialog that shows which pairs of nodes the participant is asked about, and how many questions each pair gets."
   },
   "protocolBuilder.censusPrompts.dyadPlaceholder": {
     "defaultMessage": "Enter text for the prompt here...",
     "description": "Placeholder shown in the empty box where a researcher writes a Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.dyadPromptTextDescription": {
-    "defaultMessage": "Write the participant prompt and select the edge type created by an affirmative response.",
-    "description": "Said under the title of a Dyad Census prompt’s own dialog, which holds its question and the kind of connection an affirmative answer records."
+  "protocolBuilder.censusPrompts.dyadQuestionGuidance": {
+    "defaultMessage": "Write a question about the two nodes that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
+    "description": "Guidance shown above the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryAllowedDirections": {
+    "defaultMessage": "The participant is shown two nodes at a time, with an arrow from the first node to the second node, and answers yes or no. A pair of nodes is shown once for each direction that the allowed connections of {edgeType} include, as the diagram above shows. When both directions are included, the two questions come one after the other. A yes creates an edge of type {edgeType} from the first node to the second node.",
+    "description": "Summary in the Dyad Census prompt dialog, above the prompt text, when the edge type is directed and its allowed connections include only some pairs of the stage’s node types, or only one direction of a pair. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryBothDirections": {
+    "defaultMessage": "The participant is shown two nodes at a time, with an arrow from the first node to the second node, and answers yes or no. Each pair of nodes is shown twice, once in each direction, and the two questions come one after the other. A yes creates an edge of type {edgeType} from the first node to the second node.",
+    "description": "Summary in the Dyad Census prompt dialog, above the prompt text, when the edge type is directed and can connect every pair of the stage’s node types in both directions. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryOnce": {
+    "defaultMessage": "The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type {edgeType} between the two nodes.",
+    "description": "Summary in the Dyad Census prompt dialog, above the prompt text, when the edge type is undirected and can connect every pair of the stage’s node types. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryOnceIfAllowed": {
+    "defaultMessage": "The participant is shown two nodes at a time and answers yes or no. A pair of nodes is shown once if the allowed connections of {edgeType} include its two node types, as the diagram above shows. A yes creates an edge of type {edgeType} between the two nodes.",
+    "description": "Summary in the Dyad Census prompt dialog, above the prompt text, when the edge type is undirected and its allowed connections include only some pairs of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
   },
   "protocolBuilder.censusPrompts.edgeGoneRefusal": {
     "defaultMessage": "The connection type this prompt records is no longer in the codebook. Choose another one.",
@@ -691,65 +763,197 @@
     "defaultMessage": "Created edge type",
     "description": "Label of the control that picks which kind of connection between two people this prompt records."
   },
-  "protocolBuilder.censusPrompts.oneToManyAskedOrderDescription": {
-    "defaultMessage": "Order focal nodes before they are presented for evaluation.",
-    "description": "Description of the group holding the rules that order the people the participant is asked about, one at a time."
+  "protocolBuilder.censusPrompts.edgeTypeDirectedAnyPair": {
+    "defaultMessage": "Directed · connects any two node types",
+    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is directed, which means that each edge goes from a source node to a target node, and its allowed connections permit any pair of node types. The dot separates the two facts."
   },
-  "protocolBuilder.censusPrompts.oneToManyChoiceOrderDescription": {
-    "defaultMessage": "Order target nodes after they are placed in the bin.",
-    "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
+  "protocolBuilder.censusPrompts.edgeTypeDirectedPair": {
+    "defaultMessage": "{source} → {target}",
+    "description": "One pair of node types that a directed edge type allows, in the list under the edge type in a census prompt dialog: an edge can go from a node of type source to a node of type target. Point the arrow in the reading direction of the language."
   },
-  "protocolBuilder.censusPrompts.oneToManyDirectionFromFocal": {
-    "defaultMessage": "From the focal node to the listed nodes",
-    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from the focal node to a node that the participant selects."
+  "protocolBuilder.censusPrompts.edgeTypeDirectedPairs": {
+    "defaultMessage": "Directed · {pairs}",
+    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is directed. pairs is the list of the pairs of node types that its allowed connections permit, each written as “person → family member”. The dot separates the two facts."
   },
-  "protocolBuilder.censusPrompts.oneToManyDirectionHint": {
-    "defaultMessage": "{count, plural, one {This choice applies when a node of type {nodeTypes} is the focal node, because the allowed connections of {edgeType} let a node of type {nodeTypes} be at either end of an edge.} other {This choice applies when a node of one of the types {nodeTypes} is the focal node, because the allowed connections of {edgeType} let nodes of these types be at either end of an edge.}} For any other focal node type, the edges go in the only direction that the allowed connections permit. The focal node is the node that the participant is asked about, and the listed nodes are the nodes that the participant can select.",
-    "description": "Guidance under the control that decides the direction of the edges created by a One-to-Many Dyad Census prompt, in the prompt dialog. Read by the researcher designing the stage. edgeType is the name of the chosen edge type. nodeTypes is the name of one node type, or a list of names, that could be at either end of an edge of that type; count is how many there are. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  "protocolBuilder.censusPrompts.edgeTypeEditConnections": {
+    "defaultMessage": "Edit allowed connections",
+    "description": "Button beside an edge type that a census stage cannot use. It opens the edge type editor, where the researcher can change the allowed connections. Allowed connections is the name of a section in the edge type editor, and must match its translation."
   },
-  "protocolBuilder.censusPrompts.oneToManyDirectionLabel": {
-    "defaultMessage": "Edges created on this prompt",
-    "description": "Label of the two-choice control in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only when the chosen edge type is directed and its allowed connections let a focal node type be at either end of an edge. Its two choices say which way the edges point, for example “From the focal node to the listed nodes”."
+  "protocolBuilder.censusPrompts.edgeTypeEditConnectionsName": {
+    "defaultMessage": "Edit allowed connections of {edgeType}",
+    "description": "Accessible name of the button beside an edge type that a census stage cannot use, read by screen readers. edgeType is the name of the edge type. It must begin with the same words as the visible button, “Edit allowed connections”."
   },
-  "protocolBuilder.censusPrompts.oneToManyDirectionToFocal": {
-    "defaultMessage": "From the listed nodes to the focal node",
-    "description": "One choice of the control labelled “Edges created on this prompt” in the One-to-Many Dyad Census prompt dialog. It says which way the edges point. With this choice, each edge points from a node that the participant selects to the focal node."
+  "protocolBuilder.censusPrompts.edgeTypeUndirectedAnyPair": {
+    "defaultMessage": "Undirected · connects any two node types",
+    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is undirected, which means that its edges have no direction, and its allowed connections permit any pair of node types. The dot separates the two facts."
   },
-  "protocolBuilder.censusPrompts.oneToManyEdgeTypeConnectsNothingOneType": {
-    "defaultMessage": "The edge type {edgeType} cannot connect two nodes of type {nodeType}. Choose another edge type, or change the allowed connections of {edgeType}.",
-    "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog, on a stage with one node type, when the allowed connections of the chosen edge type do not include that node type with itself. edgeType is the name of the edge type, and nodeType is the name of the node type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  "protocolBuilder.censusPrompts.edgeTypeUndirectedPair": {
+    "defaultMessage": "{first} ↔ {second}",
+    "description": "One pair of node types that an undirected edge type allows, in the list under the edge type in a census prompt dialog: an edge can connect a node of type first and a node of type second."
   },
-  "protocolBuilder.censusPrompts.oneToManyEdgeTypeConnectsNothingSeveralTypes": {
-    "defaultMessage": "The edge type {edgeType} cannot connect any two of the node types on this stage, which are {nodeTypes}. Choose another edge type, or change the allowed connections of {edgeType}.",
-    "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog, on a stage with several node types, when the allowed connections of the chosen edge type include no pair of those node types. edgeType is the name of the edge type, and nodeTypes is the list of the names of the stage’s node types. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  "protocolBuilder.censusPrompts.edgeTypeUndirectedPairs": {
+    "defaultMessage": "Undirected · {pairs}",
+    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is undirected. pairs is the list of the pairs of node types that its allowed connections permit, each written as “person ↔ family member”. The dot separates the two facts."
   },
-  "protocolBuilder.censusPrompts.oneToManyFocalTypesConnectNothing": {
-    "defaultMessage": "{count, plural, one {The edge type {edgeType} cannot connect a node of type {nodeTypes} to a node of any type on this stage, so the participant would have no nodes to select when a node of type {nodeTypes} is the focal node. Remove {nodeTypes} from the focal node types, or change the allowed connections of {edgeType}.} other {The edge type {edgeType} cannot connect nodes of the types {nodeTypes} to a node of any type on this stage, so the participant would have no nodes to select when a node of one of these types is the focal node. Remove these types from the focal node types, or change the allowed connections of {edgeType}.}}",
-    "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when the allowed connections of the chosen edge type rule out every node that a focal node of the named type could be asked about. edgeType is the name of the edge type. nodeTypes is the name of one node type, or a list of names; count is how many there are. The focal node is the node that the participant is asked about at that moment. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  "protocolBuilder.censusPrompts.edgeTypeUnusableOneType": {
+    "defaultMessage": "Its allowed connections do not include an edge between two nodes of type {nodeType}.",
+    "description": "Why an edge type cannot be used on a census stage that shows one node type. nodeType is the name of that node type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.edgeTypeUnusableSeveralTypes": {
+    "defaultMessage": "Its allowed connections do not include an edge between any two of the node types on this stage, which are {nodeTypes}.",
+    "description": "Why an edge type cannot be used on a census stage that shows several node types. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.edgeTypeUnusableTitle": {
+    "defaultMessage": "Cannot be used on this stage",
+    "description": "Heading over the edge types that a census prompt cannot use, because their allowed connections do not permit any pair of the node types that the stage shows. They are shown under the edge types that can be chosen, and cannot be chosen themselves."
+  },
+  "protocolBuilder.censusPrompts.oneToManyAddSortRule": {
+    "defaultMessage": "Add a sort rule",
+    "description": "Button that adds one sort rule to a list of sort rules in the One-to-Many Dyad Census prompt dialog."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotConnect": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any node type on this stage.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the undirected edge type never include it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotGoFrom": {
+    "defaultMessage": "An edge of type {edgeType} cannot go from this node type to any node type on this stage.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never start at it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotGoTo": {
+    "defaultMessage": "An edge of type {edgeType} cannot go to this node type from any node type on this stage.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never end at it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyConnectionDescription": {
+    "defaultMessage": "Choose the edge type that this prompt creates, and the types of the nodes that it connects.",
+    "description": "Description of the group in the One-to-Many Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types at each end of the edges."
+  },
+  "protocolBuilder.censusPrompts.oneToManyConnectionTitle": {
+    "defaultMessage": "Edges created by this prompt",
+    "description": "Heading of the group in the One-to-Many Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types at each end of the edges."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgeTypeUnusable": {
+    "defaultMessage": "The edge type {edgeType} cannot connect any two of the node types on this stage. Choose another edge type, or change the allowed connections of {edgeType}.",
+    "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the allowed connections of the chosen edge type were changed so that it connects no pair of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesFromFocal": {
+    "defaultMessage": "Edges of type {edgeType} go from the focal node ({focalTypes}) to the listed nodes ({listedTypes}).",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesToFocal": {
+    "defaultMessage": "Edges of type {edgeType} go from the listed nodes ({listedTypes}) to the focal node ({focalTypes}).",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesUndirected": {
+    "defaultMessage": "Edges of type {edgeType} connect the focal node ({focalTypes}) with the listed nodes ({listedTypes}).",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderDescription": {
+    "defaultMessage": "Set the order in which the focal nodes are shown.",
+    "description": "Description of the optional group that contains the rules for the order in which the focal nodes of a One-to-Many Dyad Census prompt are shown."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderHint": {
+    "defaultMessage": "Add one or more rules to set the order in which the focal nodes are shown. The asterisk property sorts nodes by the order in which they were created.",
+    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderLabel": {
+    "defaultMessage": "Sort rules for focal nodes",
+    "description": "Label of the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderTitle": {
+    "defaultMessage": "Order of focal nodes",
+    "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order in which the focal nodes are shown."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesHint": {
-    "defaultMessage": "Nodes of these types take turns as the focal node, which is the node that the participant is asked about.",
-    "description": "Guidance under the list of focal node types in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage."
+    "defaultMessage": "{count, plural, one {Nodes of this type are shown one at a time.} other {Nodes of these types are shown one at a time.}}",
+    "description": "Guidance under the label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types on the stage."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesLabel": {
-    "defaultMessage": "Focal node types",
-    "description": "Label of the list of node types in the One-to-Many Dyad Census prompt dialog, read by the researcher designing the stage. It is shown only on a stage that has several node types. The focal node is the node that the participant is asked about at that moment, and nodes of the ticked types take turns as the focal node."
-  },
-  "protocolBuilder.censusPrompts.oneToManyFocalTypesNotOnStage": {
-    "defaultMessage": "{count, plural, one {The node type {nodeTypes} is not one of the node types on this stage. Remove it from the focal node types, or add it to the stage.} other {The node types {nodeTypes} are not among the node types on this stage. Remove them from the focal node types, or add them to the stage.}}",
-    "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when a ticked type is no longer one of the stage’s node types. nodeTypes is the name of one node type, or a list of names; count is how many there are."
+    "defaultMessage": "{count, plural, one {Focal node type} other {Focal node types}}",
+    "description": "Label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. On a stage with several node types it labels a list of node types that the researcher ticks. count is the number of node types on the stage."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesRequired": {
     "defaultMessage": "Choose at least one focal node type.",
-    "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when none is ticked. The focal node is the node that the participant is asked about at that moment."
+    "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalTypesWithoutPartner": {
+    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the focal node type {nodeTypes} to any of the listed node types. Remove it, or choose another listed node type.} other {An edge of type {edgeType} cannot connect the focal node types {nodeTypes} to any of the listed node types. Remove them, or choose other listed node types.}}",
+    "description": "Error under the focal node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked listed type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderDescription": {
+    "defaultMessage": "Set the order of the nodes in the list that the participant selects from.",
+    "description": "Description of the optional group that contains the rules for the order of the listed nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderHint": {
+    "defaultMessage": "Add one or more rules to set the order of the nodes in the list. The asterisk property sorts nodes by the order in which they were created.",
+    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderLabel": {
+    "defaultMessage": "Sort rules for the list",
+    "description": "Label of the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderTitle": {
+    "defaultMessage": "Order of the list",
+    "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order of the nodes in the list that the participant selects from."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesHint": {
+    "defaultMessage": "{count, plural, one {The participant selects nodes of this type from a list.} other {The participant selects nodes of these types from a list.}}",
+    "description": "Guidance under the label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types on the stage."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesLabel": {
+    "defaultMessage": "{count, plural, one {Listed node type} other {Listed node types}}",
+    "description": "Label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. On a stage with several node types it labels a list of node types that the researcher ticks. count is the number of node types on the stage."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesRequired": {
+    "defaultMessage": "Choose at least one listed node type.",
+    "description": "Error under the list of listed node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesWithoutPartner": {
+    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the listed node type {nodeTypes} to any of the focal node types. Remove it, or choose another focal node type.} other {An edge of type {edgeType} cannot connect the listed node types {nodeTypes} to any of the focal node types. Remove them, or choose other focal node types.}}",
+    "description": "Error under the listed node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked focal type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyNoChosenFocalPartner": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any of the chosen focal node types.",
+    "description": "Shown under a listed node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the focal node types that are ticked. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyNoChosenListedPartner": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any of the chosen listed node types.",
+    "description": "Shown under a focal node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the listed node types that are ticked. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyPlaceholder": {
     "defaultMessage": "Enter text for the prompt here...",
     "description": "Placeholder shown in the empty box where a researcher writes a One-to-Many Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.oneToManyPromptTextDescription": {
-    "defaultMessage": "Write the participant prompt and select the edge type created for chosen nodes.",
-    "description": "Description of the group holding a One-to-Many Dyad Census prompt’s question and the kind of connection selecting someone records."
+  "protocolBuilder.censusPrompts.oneToManyRoleHint": {
+    "defaultMessage": "Each edge of type {edgeType} goes from a source node to a target node. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.",
+    "description": "Guidance under the control that decides which end of a directed edge is the focal node, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleLabel": {
+    "defaultMessage": "Which end of each edge is the focal node?",
+    "description": "Label of the two-answer control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. The focal node is the node that is shown to the participant, one at a time. The two answers are “The source” and “The target”."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleSource": {
+    "defaultMessage": "The source",
+    "description": "Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from the focal node to a node that the participant selects."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleTarget": {
+    "defaultMessage": "The target",
+    "description": "Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from a node that the participant selects to the focal node."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleTypes": {
+    "defaultMessage": "Focal node types: {focalTypes}. Listed node types: {listedTypes}.",
+    "description": "Shown under each answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryFromFocal": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the node that is shown to the selected node.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryToFocal": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the selected node to the node that is shown.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryUndirected": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} between the node that is shown and the selected node.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.ordinalBinColorDescription": {
     "defaultMessage": "Choose the gradient used to distinguish ordinal options.",
@@ -1527,9 +1731,9 @@
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.",
     "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another."
   },
-  "protocolBuilder.compoundFailure.endpointRulesLeaveFocalTypesUnworkable": {
-    "defaultMessage": "{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any node type on that stage. Nothing was saved. Change the focal node types of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any node type on that stage. Nothing was saved. Change the focal node types of those prompts first, or allow the connections that they need.}}",
-    "description": "Refusal shown in the edge type editor when the allowed connections or the direction that the researcher set for an edge type would leave a One-to-Many Dyad Census prompt with a focal node type whose nodes could be asked about nobody. Read by the researcher who designs the protocol. The focal node is the node that the participant is asked about at that moment. stages is the names of the stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
+  "protocolBuilder.compoundFailure.endpointRulesLeaveOneToManyTypesUnworkable": {
+    "defaultMessage": "{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of those prompts first, or allow the connections that they need.}}",
+    "description": "Refusal shown in the edge type editor when the allowed connections or the direction that the researcher set for an edge type would leave a One-to-Many Dyad Census prompt with a focal node type whose nodes could be asked about nobody, or with a listed node type whose nodes would never be listed. Read by the researcher who designs the protocol. The focal node is the node that the participant is asked about at that moment, and the listed nodes are the nodes that the participant chooses from. stages is the names of the stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
   },
   "protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork": {
     "defaultMessage": "{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect. Nothing was saved. Add a connection between node types those stages use.}}",
@@ -6779,21 +6983,21 @@
     "defaultMessage": "Select a node type above to configure this section.",
     "description": "Shown in place of the quick-add section’s description while the researcher has not yet chosen which node type the stage is about, so there are no attributes to choose from. The node type is chosen in the section above this one."
   },
-  "protocolBuilder.removeAfterConsideration.fieldLabel": {
-    "defaultMessage": "Nodes that have already been the focal node",
-    "description": "Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether a node stays in the list after it has taken its turn as the focal node, and the name of the same setting in the printable protocol summary. The focal node is the node that the participant is asked about at that moment."
+  "protocolBuilder.removeAfterConsideration.askOnceLabel": {
+    "defaultMessage": "Ask about each pair once. A node that has been shown is no longer listed.",
+    "description": "The answer that asks about each pair of nodes once: after a node has been shown, it is removed from the list that the participant selects from."
   },
-  "protocolBuilder.removeAfterConsideration.hint": {
-    "defaultMessage": "When a node takes its turn as the focal node, the participant is asked about the edge between it and each node in the list. If the node stays in the list after its turn, the participant can be asked about the same edge again when another node is the focal node.",
-    "description": "Guidance under the control that decides whether a node stays in the list after it has taken its turn as the focal node, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when a later turn could ask about an edge that an earlier turn asked about."
+  "protocolBuilder.removeAfterConsideration.askTwiceLabel": {
+    "defaultMessage": "Ask about each pair twice. The answers that the participant gave earlier are already selected.",
+    "description": "The answer that asks about each pair of nodes twice: a node that has been shown stays in the list, and when the pair comes up again, the participant sees the answer that they gave the first time."
   },
-  "protocolBuilder.removeAfterConsideration.keepLabel": {
-    "defaultMessage": "Keep them in the list",
-    "description": "The answer that leaves a node in the list that the participant chooses from after it has taken its turn as the focal node, so that an answer can be revisited."
+  "protocolBuilder.removeAfterConsideration.repeatedPairsHint": {
+    "defaultMessage": "With these settings, each pair of nodes comes up twice: once when the first node of the pair is shown, and again when the second node is shown.",
+    "description": "Guidance under the control that decides whether a pair of nodes is asked about once or twice, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when the edge type is undirected and the same node types can be shown and listed."
   },
-  "protocolBuilder.removeAfterConsideration.removeLabel": {
-    "defaultMessage": "Remove them from the list",
-    "description": "The answer that takes a node out of the list that the participant chooses from once it has taken its turn as the focal node."
+  "protocolBuilder.removeAfterConsideration.repeatedPairsLabel": {
+    "defaultMessage": "Repeated pairs",
+    "description": "Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether the participant is asked about a pair of nodes once or twice, and the name of the same setting in the printable protocol summary. A pair comes up twice when each of its two nodes can be the node that is shown and can also be listed."
   },
   "protocolBuilder.resourceBrowser.emptyState": {
     "defaultMessage": "There are no resources to choose from yet.",
@@ -8664,8 +8868,8 @@
     "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram, or by answering the question of a Dyad Census, Tie Strength Census or One-to-Many Dyad Census. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedFocal": {
-    "defaultMessage": "{count, plural, one {Prompt {prompts} would have} other {Prompts {prompts} would have}} no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
-    "description": "Shown to the researcher in the stage editor of a One-to-Many Dyad Census when they try to remove a kind of network member from the stage, and some prompts depend on that kind. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about; each one needs another kind on the stage that its edge type (a kind of relationship) can connect it to. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
+    "defaultMessage": "{count, plural, one {Prompt {prompts} would have} other {Prompts {prompts} would have}} no focal or no listed node types left, or a node type that its edge type cannot connect to any node type at the other end. Change the focal and listed node types in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
+    "description": "Shown to the researcher in the stage editor of a One-to-Many Dyad Census when they try to remove a kind of network member from the stage, and some prompts depend on that kind. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about, and a listed node type is a kind whose members the participant selects from a list; each focal and each listed node type needs a node type at the other end that its edge type (a kind of relationship) can connect it to. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedHighlight": {
     "defaultMessage": "{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
@@ -8684,8 +8888,8 @@
     "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed."
   },
   "protocolBuilder.subjectSection.nodeRemoveFocalDescription": {
-    "defaultMessage": "Prompts on this stage use this node type as a focal node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.",
-    "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member that a One-to-Many Dyad Census stage shows. Prompts are the questions that the stage asks the participant. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about. To highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed."
+    "defaultMessage": "Prompts on this stage use this node type as a focal or a listed node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.",
+    "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member that a One-to-Many Dyad Census stage shows. Prompts are the questions that the stage asks the participant. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about, and a listed node type is a kind whose members the participant selects from a list. To highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed."
   },
   "protocolBuilder.subjectSection.nodeRemoveLastConfirm": {
     "defaultMessage": "Remove the last node type",

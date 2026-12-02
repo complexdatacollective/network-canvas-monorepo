@@ -58,7 +58,16 @@ const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
   getLastAvailableAuthoredStageIndex({ stages, codebook: {} }, on);
 
 // A census asks its prompts about this edge type.
-const censusPrompts = [{ id: 'census-prompt', createEdge: FRIEND }];
+// A One-to-Many census reads the focal and listed node types too, which the
+// other censuses ignore.
+const censusPromptsFor = (types: readonly string[]) => [
+  {
+    id: 'census-prompt',
+    createEdge: FRIEND,
+    focalTypes: types,
+    listedTypes: types,
+  },
+];
 
 describe('buildStageAvailabilityMap', () => {
   it('does not activate a destination while its owning stage remains visible', () => {
@@ -280,7 +289,7 @@ describe('buildStageAvailabilityMap', () => {
       id,
       type,
       subject: personSubject,
-      prompts: censusPrompts,
+      prompts: censusPromptsFor([PERSON]),
     });
     const friendSubject: StageSubject = { entity: 'edge', type: FRIEND };
     const edgeForm = (id: string) => ({
@@ -341,7 +350,7 @@ describe('buildStageAvailabilityMap', () => {
         id,
         type,
         subject: peopleAndPets,
-        prompts: censusPrompts,
+        prompts: censusPromptsFor([PERSON, PET]),
       });
 
       it('keeps a form whose only nodes are of its second type', () => {
@@ -432,12 +441,44 @@ describe('buildStageAvailabilityMap', () => {
         const stages = [
           {
             ...severalTypeStage('focal', 'OneToManyDyadCensus'),
-            prompts: [{ id: 'pets', createEdge: FRIEND, focalTypes: [PET] }],
+            prompts: [
+              {
+                id: 'pets',
+                createEdge: FRIEND,
+                focalTypes: [PET],
+                listedTypes: [PERSON, PET],
+              },
+            ],
           },
           finishStage(),
         ];
 
         // Two people could be asked about each other, but no pet is focal.
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')])),
+        ).toEqual(['empty', 'available']);
+        expect(
+          kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+        ).toEqual(['available', 'available']);
+      });
+
+      it('takes a One-to-Many census off the route while no node of its listed types can be asked about', () => {
+        const stages = [
+          {
+            ...severalTypeStage('focal', 'OneToManyDyadCensus'),
+            prompts: [
+              {
+                id: 'pets',
+                createEdge: FRIEND,
+                focalTypes: [PERSON],
+                listedTypes: [PET],
+              },
+            ],
+          },
+          finishStage(),
+        ];
+
+        // Two people could be asked about each other, but only pets are listed.
         expect(
           kinds(stages, withEntities([node('alex'), node('sam')])),
         ).toEqual(['empty', 'available']);
@@ -459,8 +500,19 @@ describe('buildStageAvailabilityMap', () => {
               [FRIEND]: {},
             },
           };
-          const empty = { id: 'owns-prompt', createEdge: OWNS };
-          const withPairs = { id: 'friend-prompt', createEdge: FRIEND };
+          const types = [PERSON, PET];
+          const empty = {
+            id: 'owns-prompt',
+            createEdge: OWNS,
+            focalTypes: types,
+            listedTypes: types,
+          };
+          const withPairs = {
+            id: 'friend-prompt',
+            createEdge: FRIEND,
+            focalTypes: types,
+            listedTypes: types,
+          };
           const prompts =
             emptyPosition === 'first' ? [empty, withPairs] : [withPairs, empty];
           const twoPromptStage = (id: string, type: string) => ({

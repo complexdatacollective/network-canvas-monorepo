@@ -73,7 +73,7 @@ import {
 import { isSuppliedOptionLabelSet } from './family-pedigree-option-labels.ts';
 import type { FilterRule } from './filters/index.ts';
 import { findNodeTypeSortingProblems } from './filters/node-type-sorting.ts';
-import { findFocalTypeProblems } from './focal-types.ts';
+import { findOneToManyTypeProblems } from './focal-types.ts';
 import {
   INTERFACE_OWNED_OPTION_SETS,
   optionsMatchInterfaceOwnedSet,
@@ -1645,9 +1645,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     }
 
     // 3d.iii. Census stages: each prompt's edge type must allow some pair
-    // among the stage's node types, each focal node type of a One-to-Many
-    // prompt must have a node type to be asked about, and a One-to-Many
-    // prompt's sort rules follow the stage's node types.
+    // among the stage's node types. Each focal and listed node type of a
+    // One-to-Many prompt must be one of the stage's, once, with a type on the
+    // other side that the edge type connects it to, and its bucket and bin
+    // sort rules are about its focal and its listed node types.
     if (
       stage.type === 'DyadCensus' ||
       stage.type === 'TieStrengthCensus' ||
@@ -1680,25 +1681,51 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (stage.type !== 'OneToManyDyadCensus') return;
         const oneToManyPrompt = stage.prompts[promptIndex];
         if (oneToManyPrompt === undefined) return;
-        for (const issue of findFocalTypeProblems({
+        const { focalTypes, listedTypes } = oneToManyPrompt;
+        if (
+          oneToManyPrompt.focalRole === 'target' &&
+          !isDirectedEdgeType(protocol.codebook, edgeType)
+        ) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" is undirected, so its edges have no target and the focal node cannot be the target. Remove the focal role from this prompt, or make edge type "${edgeTypeName}" directed.`,
+            path: [...promptPath, 'focalRole'],
+          });
+        }
+        for (const issue of findOneToManyTypeProblems({
           codebook: protocol.codebook,
           edgeType,
           edgeTypeName,
           nodeTypes,
-          focalTypes: oneToManyPrompt.focalTypes,
+          focalTypes,
+          listedTypes,
+          focalRole: oneToManyPrompt.focalRole ?? 'source',
           // A prompt whose edge type connects nothing is refused above, and
-          // every focal type would repeat it.
+          // every type would repeat it.
           judgeConnections: allowsAnyPair,
           promptPath,
         })) {
           ctx.addIssue({ code: 'custom' as const, ...issue });
         }
-        for (const rulesKey of ['bucketSortOrder', 'binSortOrder'] as const) {
+        const sortedTypes = [
+          {
+            rulesKey: 'bucketSortOrder',
+            types: focalTypes,
+            notAmong: 'is not one of the focal node types of this prompt',
+          },
+          {
+            rulesKey: 'binSortOrder',
+            types: listedTypes,
+            notAmong: 'is not one of the listed node types of this prompt',
+          },
+        ] as const;
+        for (const { rulesKey, types, notAmong } of sortedTypes) {
           for (const issue of findNodeTypeSortingProblems({
             nodeTypeNames: protocol.codebook.node ?? {},
-            nodeTypes,
+            nodeTypes: types,
             rules: oneToManyPrompt[rulesKey],
             rulesPath: [...promptPath, rulesKey],
+            notAmong,
           })) {
             ctx.addIssue({ code: 'custom' as const, ...issue });
           }

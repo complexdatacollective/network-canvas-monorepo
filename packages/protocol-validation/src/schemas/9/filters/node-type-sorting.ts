@@ -3,20 +3,24 @@ import { NODE_TYPE_SORT_KEY, type NodeTypeSortRule } from './sort.ts';
 type SortingIssue = { path: (string | number)[]; message: string };
 
 /**
- * The problems with a stage's sort order over several node types: a rule
- * about an attribute must be about one of the stage's node types, and a rule
- * that sorts by node type may list only the stage's node types, each once.
+ * The problems with a sort order over several node types: a rule about an
+ * attribute must be about one of `nodeTypes`, and a rule that sorts by node
+ * type may list only `nodeTypes`, each once. `nodeTypes` are the stage's node
+ * types unless `notAmong` says what they are instead: the clause that follows
+ * "which" in a message about a type outside them.
  */
 export const findNodeTypeSortingProblems = ({
   nodeTypeNames,
   nodeTypes,
   rules,
   rulesPath,
+  notAmong = 'this stage does not show',
 }: {
   nodeTypeNames: Readonly<Record<string, { name?: string } | undefined>>;
   nodeTypes: readonly string[];
   rules: readonly NodeTypeSortRule[] | undefined;
   rulesPath: readonly (string | number)[];
+  notAmong?: string;
 }): SortingIssue[] => {
   const nameOf = (type: string) =>
     Object.hasOwn(nodeTypeNames, type)
@@ -29,7 +33,7 @@ export const findNodeTypeSortingProblems = ({
         : [
             {
               path: [...rulesPath, index, 'type'],
-              message: `A sort rule is about node type "${nameOf(rule.type)}", which this stage does not show.`,
+              message: `A sort rule is about node type "${nameOf(rule.type)}", which ${notAmong}.`,
             },
           ];
     }
@@ -43,7 +47,7 @@ export const findNodeTypeSortingProblems = ({
         return [
           {
             path,
-            message: `A sort rule lists node type "${nameOf(type)}", which this stage does not show.`,
+            message: `A sort rule lists node type "${nameOf(type)}", which ${notAmong}.`,
           },
         ];
       }

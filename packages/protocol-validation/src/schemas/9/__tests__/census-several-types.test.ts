@@ -34,7 +34,8 @@ const PROMPT_FIELDS: Record<CensusType, Fields> = {
 
 // The base protocol's name generator followed by a census of `stageType`
 // about `types`, asking `prompts` about the `knows` edge type with the given
-// settings, and with the given stage `conditions`.
+// settings, and with the given stage `conditions`. A One-to-Many prompt makes
+// every type of the stage focal and listed unless its settings say otherwise.
 const NICKNAME = testVariableId('nickname');
 
 const censusProtocol = ({
@@ -84,6 +85,10 @@ const censusProtocol = ({
           id: testId(`census prompt ${index}`),
           text: localized(`Prompt ${index}`),
           createEdge: 'knows',
+          ...(stageType === 'OneToManyDyadCensus' && {
+            focalTypes: types,
+            listedTypes: types,
+          }),
           ...PROMPT_FIELDS[stageType],
           ...fields,
         })),
@@ -130,10 +135,10 @@ describe('a census showing several node types', () => {
       expect(
         issuesOf({
           stageType,
-          // A colleague has nobody to be asked about as the source of these
-          // edges, so it cannot take a turn as the focal node.
+          // Edges go from a person to a colleague only, so each person is
+          // asked about colleagues.
           ...(stageType === 'OneToManyDyadCensus' && {
-            prompts: [{ focalTypes: ['person'] }],
+            prompts: [{ focalTypes: ['person'], listedTypes: ['colleague'] }],
           }),
           knows: {
             directed: true,
@@ -199,11 +204,34 @@ describe('a census showing several node types', () => {
     ).toEqual([]);
   });
 
-  it('accepts focalRole and removeAfterConsideration where they change nothing', () => {
+  it('rejects focalRole on a prompt whose edge type is undirected', () => {
     expect(
       issuesOf({
         stageType: 'OneToManyDyadCensus',
-        prompts: [{ focalRole: 'target', removeAfterConsideration: true }],
+        prompts: [{ focalRole: 'target' }],
+      }),
+    ).toEqual([
+      {
+        code: 'custom',
+        message:
+          'Edge type "Knows" is undirected, so its edges have no target and the focal node cannot be the target. Remove the focal role from this prompt, or make edge type "Knows" directed.',
+        path: 'stages.1.prompts.0.focalRole',
+      },
+    ]);
+  });
+
+  it('accepts focalRole on a directed edge type, and removeAfterConsideration where it changes nothing', () => {
+    expect(
+      issuesOf({
+        stageType: 'OneToManyDyadCensus',
+        types: ['person', 'colleague'],
+        prompts: [
+          {
+            focalTypes: ['person'],
+            listedTypes: ['colleague'],
+            removeAfterConsideration: true,
+          },
+        ],
       }),
     ).toEqual([]);
     expect(
@@ -232,12 +260,14 @@ describe('a census showing several node types', () => {
         },
       ],
     });
-    for (const rulesKey of ['bucketSortOrder', 'binSortOrder']) {
+    for (const [rulesKey, side] of [
+      ['bucketSortOrder', 'focal'],
+      ['binSortOrder', 'listed'],
+    ]) {
       expect(issues).toContainEqual({
         path: `stages.1.prompts.0.${rulesKey}.0.type`,
         code: 'custom',
-        message:
-          'A sort rule is about node type "Colleague", which this stage does not show.',
+        message: `A sort rule is about node type "Colleague", which is not one of the ${side} node types of this prompt.`,
       });
       expect(issues).toContainEqual({
         path: `stages.1.prompts.0.${rulesKey}.1.order.1`,
@@ -429,7 +459,7 @@ describe('a census showing several node types', () => {
   });
 });
 
-describe('the focal node types of a One-to-Many prompt', () => {
+describe('the focal and listed node types of a One-to-Many prompt', () => {
   const PERSON_TO_COLLEAGUE = {
     directed: true,
     endpointRules: [{ sourceType: 'person', targetType: 'colleague' }],
@@ -449,87 +479,204 @@ describe('the focal node types of a One-to-Many prompt', () => {
       knows,
     });
 
-  it('makes every node type of the stage focal when the prompt names none', () => {
-    expect(oneToMany({})).toEqual([]);
-    expect(oneToMany({}, PERSON_WITH_PERSON)).toContainEqual({
-      path: 'stages.1.prompts.0.createEdge',
-      code: 'custom',
-      message:
-        'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any type shown on this stage, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, or change the allowed connections of edge type "Knows".',
-    });
-  });
-
-  it('accepts focal node types that each have a node type to be asked about', () => {
-    expect(oneToMany({ focalTypes: ['person'] }, PERSON_WITH_PERSON)).toEqual(
-      [],
+  it('requires both lists, each with at least one node type', () => {
+    const paths = (prompt: Fields) => oneToMany(prompt).map(({ path }) => path);
+    expect(paths({ focalTypes: undefined, listedTypes: undefined })).toEqual(
+      expect.arrayContaining([
+        'stages.1.prompts.0.focalTypes',
+        'stages.1.prompts.0.listedTypes',
+      ]),
     );
-    expect(oneToMany({ focalTypes: ['colleague', 'person'] })).toEqual([]);
+    expect(paths({ focalTypes: [], listedTypes: [] })).toEqual(
+      expect.arrayContaining([
+        'stages.1.prompts.0.focalTypes',
+        'stages.1.prompts.0.listedTypes',
+      ]),
+    );
   });
 
-  it('rejects a focal node type that the stage does not show', () => {
+  it('accepts focal and listed node types that the edge type connects', () => {
+    expect(oneToMany({})).toEqual([]);
     expect(
-      oneToMany({ focalTypes: ['person', 'colleague'] }, {}, ['person']),
-    ).toContainEqual({
+      oneToMany(
+        { focalTypes: ['person'], listedTypes: ['person'] },
+        PERSON_WITH_PERSON,
+      ),
+    ).toEqual([]);
+    expect(
+      oneToMany({ focalTypes: ['colleague'], listedTypes: ['person'] }),
+    ).toEqual([]);
+  });
+
+  it('rejects a focal or listed node type that the stage does not show', () => {
+    const issues = oneToMany(
+      { focalTypes: ['person', 'colleague'], listedTypes: ['colleague'] },
+      {},
+      ['person'],
+    );
+    expect(issues).toContainEqual({
       path: 'stages.1.prompts.0.focalTypes.1',
       code: 'custom',
       message:
         'Focal node type "Colleague" is not one of the node types shown on this stage. Remove it from the focal node types, or add it to the stage.',
     });
-  });
-
-  it('rejects a focal node type listed twice', () => {
-    expect(oneToMany({ focalTypes: ['person', 'person'] })).toContainEqual({
-      path: 'stages.1.prompts.0.focalTypes.1',
+    expect(issues).toContainEqual({
+      path: 'stages.1.prompts.0.listedTypes.0',
       code: 'custom',
       message:
-        'Focal node type "Person" appears more than once in the focal node types. Remove the repeated entry.',
+        'Listed node type "Colleague" is not one of the node types shown on this stage. Remove it from the listed node types, or add it to the stage.',
     });
+    // With no listed type on the stage, the person has nothing to be
+    // connected to, which the issue above already explains.
+    expect(issues).toHaveLength(2);
   });
 
-  it('rejects an empty list of focal node types', () => {
-    expect(
-      oneToMany({ focalTypes: [] }).map(({ path }) => path),
-    ).toContainEqual('stages.1.prompts.0.focalTypes');
+  it('rejects a focal or listed node type named twice', () => {
+    const issues = oneToMany({
+      focalTypes: ['person', 'person'],
+      listedTypes: ['colleague', 'colleague'],
+    });
+    expect(issues).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalTypes.1',
+        code: 'custom',
+        message:
+          'Focal node type "Person" appears more than once in the focal node types. Remove the repeated entry.',
+      },
+      {
+        path: 'stages.1.prompts.0.listedTypes.1',
+        code: 'custom',
+        message:
+          'Listed node type "Colleague" appears more than once in the listed node types. Remove the repeated entry.',
+      },
+    ]);
   });
 
-  it('rejects a focal node type that the edge type connects to nothing', () => {
+  it('rejects a focal node type that the edge type connects to no listed node type', () => {
     expect(
-      oneToMany({ focalTypes: ['person', 'colleague'] }, PERSON_WITH_PERSON),
+      oneToMany(
+        { focalTypes: ['person', 'colleague'], listedTypes: ['person'] },
+        PERSON_WITH_PERSON,
+      ),
     ).toEqual([
       {
         path: 'stages.1.prompts.0.focalTypes.1',
         code: 'custom',
         message:
-          'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any type shown on this stage, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, or change the allowed connections of edge type "Knows".',
+          'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any of the listed node types, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, add to the listed node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
       },
     ]);
   });
 
-  it('infers the end of the edge that each focal node type is on', () => {
-    // Edges go from a person to a colleague only, so a person is the source
-    // of its edges and a colleague the target, whatever the prompt stores.
-    expect(
-      oneToMany({ focalTypes: ['person', 'colleague'] }, PERSON_TO_COLLEAGUE),
-    ).toEqual([]);
+  it('rejects a listed node type that the edge type connects to no focal node type', () => {
     expect(
       oneToMany(
-        { focalTypes: ['person'], focalRole: 'target' },
-        PERSON_TO_COLLEAGUE,
+        { focalTypes: ['person'], listedTypes: ['person', 'colleague'] },
+        PERSON_WITH_PERSON,
       ),
-    ).toEqual([]);
-    expect(
-      oneToMany(
-        { focalTypes: ['colleague'], focalRole: 'target' },
-        PERSON_TO_COLLEAGUE,
-      ),
-    ).toEqual([]);
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.listedTypes.1',
+        code: 'custom',
+        message:
+          'Edge type "Knows" cannot connect a node of type "Colleague" to a node of any of the focal node types, so nodes of type "Colleague" would never be listed. Remove "Colleague" from the listed node types, add to the focal node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
+      },
+    ]);
   });
 
-  it('judges no focal node type on a prompt whose edge type allows no pair', () => {
+  it('puts every focal node at the end of the edge that the prompt names', () => {
+    // Edges go from a person to a colleague only.
+    expect(
+      oneToMany(
+        { focalTypes: ['person'], listedTypes: ['colleague'] },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([]);
+    expect(
+      oneToMany(
+        {
+          focalTypes: ['colleague'],
+          listedTypes: ['person'],
+          focalRole: 'target',
+        },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([]);
+    expect(
+      oneToMany(
+        { focalTypes: ['person', 'colleague'], listedTypes: ['colleague'] },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalTypes.1',
+        code: 'custom',
+        message:
+          'Edge type "Knows" does not allow an edge from a node of type "Colleague" to a node of any of the listed node types, so nodes of type "Colleague" would have no nodes to be asked about. Remove "Colleague" from the focal node types, add to the listed node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
+      },
+    ]);
+    expect(
+      oneToMany(
+        {
+          focalTypes: ['person'],
+          listedTypes: ['colleague'],
+          focalRole: 'target',
+        },
+        PERSON_TO_COLLEAGUE,
+      ),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.focalTypes.0',
+        code: 'custom',
+        message:
+          'Edge type "Knows" does not allow an edge to a node of type "Person" from a node of any of the listed node types, so nodes of type "Person" would have no nodes to be asked about. Remove "Person" from the focal node types, add to the listed node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
+      },
+      {
+        path: 'stages.1.prompts.0.listedTypes.0',
+        code: 'custom',
+        message:
+          'Edge type "Knows" does not allow an edge from a node of type "Colleague" to a node of any of the focal node types, so nodes of type "Colleague" would never be listed. Remove "Colleague" from the listed node types, add to the focal node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
+      },
+    ]);
+  });
+
+  it('judges no node type on a prompt whose edge type allows no pair', () => {
     expect(
       oneToMany({ focalTypes: ['person'] }, PERSON_TO_VENUE)
         .map(({ path }) => path)
         .filter((path) => path.startsWith('stages.')),
     ).toEqual(['stages.1.prompts.0.createEdge']);
+  });
+
+  it('sorts the focal nodes by focal node types and the listed nodes by listed node types', () => {
+    const issues = oneToMany({
+      focalTypes: ['person'],
+      listedTypes: ['colleague'],
+      bucketSortOrder: [
+        sortRule('colleague', 'department'),
+        nodeTypeRule(['person', 'colleague']),
+      ],
+      binSortOrder: [sortRule('person', 'age'), nodeTypeRule(['colleague'])],
+    });
+    expect(issues).toEqual([
+      {
+        path: 'stages.1.prompts.0.binSortOrder.0.type',
+        code: 'custom',
+        message:
+          'A sort rule is about node type "Person", which is not one of the listed node types of this prompt.',
+      },
+      {
+        path: 'stages.1.prompts.0.bucketSortOrder.0.type',
+        code: 'custom',
+        message:
+          'A sort rule is about node type "Colleague", which is not one of the focal node types of this prompt.',
+      },
+      {
+        path: 'stages.1.prompts.0.bucketSortOrder.1.order.1',
+        code: 'custom',
+        message:
+          'A sort rule lists node type "Colleague", which is not one of the focal node types of this prompt.',
+      },
+    ]);
   });
 });

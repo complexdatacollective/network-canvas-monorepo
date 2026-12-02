@@ -358,14 +358,36 @@ const renderCensusPrompt = (prompt: Record<string, unknown>) =>
         <Prompt
           text={{ en: 'Who does this person ask for advice?' }}
           stageType="OneToManyDyadCensus"
-          stageNodeTypes={[PERSON]}
+          focalTypes={[PERSON]}
+          listedTypes={[PERSON]}
           {...prompt}
         />
       </SummaryContext.Provider>
     </QueryClientProvider>,
   );
 
+const ASK_ONCE =
+  'Ask about each pair once. A node that has been shown is no longer listed.';
+const ASK_TWICE =
+  'Ask about each pair twice. The answers that the participant gave earlier are already selected.';
+
 describe('Protocol Summary One to Many Dyad Census prompt', () => {
+  it('prints the focal and the listed node types', () => {
+    renderCensusPrompt({
+      createEdge: VISITS,
+      focalTypes: [PLACE],
+      listedTypes: [PERSON],
+      focalRole: 'target',
+    });
+
+    const focal = rowLabelled('Focal node types');
+    expect(focal).toHaveTextContent('Place');
+    expect(focal).not.toHaveTextContent('Person');
+    const listed = rowLabelled('Listed node types');
+    expect(listed).toHaveTextContent('Person');
+    expect(listed).not.toHaveTextContent('Place');
+  });
+
   it.each([
     [undefined, 'From the focal node to the listed nodes'],
     ['target', 'From the listed nodes to the focal node'],
@@ -374,80 +396,38 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
     (focalRole, label) => {
       renderCensusPrompt({ createEdge: ADVICE, focalRole });
 
-      expect(rowLabelled('Edges created on this prompt')).toHaveTextContent(
-        label,
-      );
+      expect(rowLabelled('Edge direction')).toHaveTextContent(label);
     },
   );
 
   it('prints no direction for an undirected prompt', () => {
     renderCensusPrompt({ createEdge: KNOWS });
 
-    expect(
-      screen.queryByText('Edges created on this prompt'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('prints no direction where each focal node type can be at one end only', () => {
-    renderCensusPrompt({
-      createEdge: VISITS,
-      stageNodeTypes: [PERSON, PLACE],
-      focalTypes: [PERSON, PLACE],
-      focalRole: 'target',
-    });
-
-    expect(
-      screen.queryByText('Edges created on this prompt'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Edge direction')).not.toBeInTheDocument();
   });
 
   it.each([
-    [undefined, 'Keep them in the list'],
-    [true, 'Remove them from the list'],
+    [undefined, ASK_TWICE],
+    [true, ASK_ONCE],
   ])(
-    'prints the removal setting %s of a prompt whose turns ask about the same edges',
+    'prints the repeated pairs setting %s of a prompt on which a pair comes up twice',
     (removeAfterConsideration, label) => {
       renderCensusPrompt({ createEdge: KNOWS, removeAfterConsideration });
 
-      expect(
-        rowLabelled('Nodes that have already been the focal node'),
-      ).toHaveTextContent(label);
+      expect(rowLabelled('Repeated pairs')).toHaveTextContent(label);
     },
   );
 
-  it('prints the removal setting where focal node types are at opposite ends of a directed edge', () => {
-    renderCensusPrompt({
-      createEdge: VISITS,
-      stageNodeTypes: [PERSON, PLACE],
-      focalTypes: [PERSON, PLACE],
-      removeAfterConsideration: true,
-    });
+  it.each([
+    ['a directed edge type', { createEdge: ADVICE }],
+    [
+      'focal and listed node types that differ',
+      { createEdge: KNOWS, listedTypes: [PLACE] },
+    ],
+  ])('prints no repeated pairs setting for %s', (_label, prompt) => {
+    renderCensusPrompt({ ...prompt, removeAfterConsideration: true });
 
-    expect(
-      rowLabelled('Nodes that have already been the focal node'),
-    ).toHaveTextContent('Remove them from the list');
-  });
-
-  it('prints no removal setting where every turn asks about different edges', () => {
-    renderCensusPrompt({ createEdge: ADVICE, removeAfterConsideration: true });
-
-    expect(
-      screen.queryByText('Nodes that have already been the focal node'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('prints the focal node types of a prompt that names them', () => {
-    renderCensusPrompt({ createEdge: KNOWS, focalTypes: [PLACE] });
-
-    const row = rowLabelled('Focal node types');
-    expect(row).toHaveTextContent('Place');
-    expect(row).not.toHaveTextContent('Person');
-  });
-
-  it('prints no focal node types for a prompt that does not name them', () => {
-    renderCensusPrompt({ createEdge: KNOWS });
-
-    expect(screen.queryByText('Focal node types')).not.toBeInTheDocument();
+    expect(screen.queryByText('Repeated pairs')).not.toBeInTheDocument();
   });
 
   it('prints the node type rule of each sort order', () => {
@@ -484,5 +464,73 @@ describe('Protocol Summary prompt text', () => {
     renderPrompt(undefined);
 
     expect(rowLabelled('Prompt')).toHaveTextContent('Who do you know?');
+  });
+});
+
+const renderDyadCensusPrompt = (
+  createEdge: string,
+  stageNodeTypes: readonly string[],
+  stageType = 'DyadCensus',
+) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SummaryContext.Provider
+        value={{
+          protocol: censusProtocol,
+          protocolName: censusProtocol.name,
+          index,
+        }}
+      >
+        <Prompt
+          text={{ en: 'Do these two know each other?' }}
+          stageType={stageType}
+          stageNodeTypes={stageNodeTypes}
+          createEdge={createEdge}
+        />
+      </SummaryContext.Provider>
+    </QueryClientProvider>,
+  );
+
+const PAIRS = 'Pairs that the participant is asked about';
+
+const pairItems = () =>
+  within(rowLabelled(PAIRS))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+
+describe('Protocol Summary Dyad Census prompt', () => {
+  it('prints each pair of node types once for an undirected edge type', () => {
+    renderDyadCensusPrompt(KNOWS, [PERSON, PLACE]);
+
+    expect(pairItems()).toEqual([
+      'PersonPersonOne question about each pair',
+      'PersonPlaceOne question about each pair',
+      'PlacePlaceOne question about each pair',
+    ]);
+  });
+
+  it('prints each pair of node types in both directions for a directed edge type', () => {
+    renderDyadCensusPrompt(ADVICE, [PERSON]);
+
+    expect(pairItems()).toEqual([
+      'PersonPersonTwo questions about each pair, one for each direction',
+    ]);
+  });
+
+  it('prints only the pairs and the direction that the allowed connections include', () => {
+    renderDyadCensusPrompt(VISITS, [PLACE, PERSON]);
+
+    expect(pairItems()).toEqual([
+      'PersonPlaceOne question about each pair, about an edge from the node of type Person to the node of type Place',
+    ]);
+  });
+
+  it.each([
+    ['an edge type that connects no pair', VISITS, [PLACE], 'DyadCensus'],
+    ['another stage type', KNOWS, [PERSON], 'OneToManyDyadCensus'],
+  ])('prints no pairs for %s', (_label, edgeType, nodeTypes, stageType) => {
+    renderDyadCensusPrompt(edgeType, nodeTypes, stageType);
+
+    expect(screen.queryByText(PAIRS)).not.toBeInTheDocument();
   });
 });

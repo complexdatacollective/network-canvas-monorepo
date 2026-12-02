@@ -140,22 +140,24 @@ const narrativeSubjectsShown = (
   return most;
 };
 
-// The focal node types, focal role and removal setting of a One-to-Many
-// census prompt read from a prompt of any shape: only the settings that it
-// carries.
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item: unknown): item is string => typeof item === 'string')
+    : [];
+
+// The focal node types, listed node types, focal role and removal setting of
+// a One-to-Many census prompt, read from a prompt of any shape. A prompt that
+// names no focal or listed types has nobody to ask about.
 const oneToManySettings = (
   prompt: object,
 ): {
-  focalTypes?: string[];
+  focalTypes: string[];
+  listedTypes: string[];
   focalRole?: 'target';
   removeAfterConsideration?: boolean;
 } => ({
-  ...('focalTypes' in prompt &&
-    Array.isArray(prompt.focalTypes) && {
-      focalTypes: prompt.focalTypes.filter(
-        (type: unknown): type is string => typeof type === 'string',
-      ),
-    }),
+  focalTypes: 'focalTypes' in prompt ? stringsOf(prompt.focalTypes) : [],
+  listedTypes: 'listedTypes' in prompt ? stringsOf(prompt.listedTypes) : [],
   ...('focalRole' in prompt &&
     prompt.focalRole === 'target' && { focalRole: 'target' as const }),
   ...('removeAfterConsideration' in prompt &&
@@ -170,7 +172,6 @@ const oneToManySettings = (
 // somebody to be asked about.
 const censusHasAStep = (
   stage: RoutableStage,
-  stageNodeTypes: readonly string[],
   codebook: CensusCodebook,
   nodes: readonly NcNode[],
 ): boolean =>
@@ -183,7 +184,6 @@ const censusHasAStep = (
       ? getOneToManyTurns(
           codebook,
           { createEdge, ...oneToManySettings(prompt) },
-          stageNodeTypes,
           nodes,
         ).length > 0
       : getCensusSteps(codebook, { createEdge }, nodes).length > 0;
@@ -228,7 +228,7 @@ const hasNothingToAsk = (
     const shown = visible.nodes.filter((node) =>
       subjectTypes.includes(node.type),
     );
-    return !censusHasAStep(stage, subjectTypes, codebook, shown);
+    return !censusHasAStep(stage, codebook, shown);
   }
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;

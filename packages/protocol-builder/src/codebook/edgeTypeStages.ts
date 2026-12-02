@@ -2,7 +2,7 @@ import {
   type Codebook,
   collectEntityTypeReferences,
   findStagesWithoutEligibleWork,
-  findUnworkableFocalTypes,
+  findUnworkableOneToManyTypes,
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
@@ -101,15 +101,16 @@ export const stagesLeftWithoutWork = (
 
 /**
  * The names of the One-to-Many Dyad Census stages that would have a prompt
- * with a focal node type that the edge type cannot connect to any node type of
- * the stage, at either end of an edge, if the edge type were saved as
- * `document` describes it, and does not with the edge type as `stored`
- * describes it. Each focal node type of each prompt is judged on its own, so a
- * change that breaks one is refused even when another prompt of the same stage
- * was already broken. As with `stagesLeftWithoutWork`, a focal node type that
- * already had the problem is protocol validation's to report.
+ * with a focal node type that the edge type cannot connect to any of the
+ * prompt's listed node types, or a listed node type that it cannot connect to
+ * any of its focal node types, if the edge type were saved as `document`
+ * describes it, and does not with the edge type as `stored` describes it.
+ * Each node type of each prompt is judged on its own, so a change that breaks
+ * one is refused even when another prompt of the same stage was already
+ * broken. As with `stagesLeftWithoutWork`, a node type that already had the
+ * problem is protocol validation's to report.
  */
-export const stagesLeftWithUnworkableFocalTypes = (
+export const stagesLeftWithUnworkableOneToManyTypes = (
   stages: readonly Readonly<Stage>[],
   codebook: Readonly<Codebook>,
   edgeTypeId: string,
@@ -117,7 +118,7 @@ export const stagesLeftWithUnworkableFocalTypes = (
   nameStage: NameStage,
 ): string[] => {
   const found = (document: Readonly<SectionDoc>) =>
-    findUnworkableFocalTypes(
+    findUnworkableOneToManyTypes(
       { stages },
       edgeTypeId,
       rulesCodebookWith(codebook, edgeTypeId, document),
@@ -125,9 +126,10 @@ export const stagesLeftWithUnworkableFocalTypes = (
   const key = ({
     stage,
     promptId,
-    focalType,
+    side,
+    nodeType,
   }: ReturnType<typeof found>[number]) =>
-    JSON.stringify([stage.id, promptId, focalType]);
+    JSON.stringify([stage.id, promptId, side, nodeType]);
   const already = new Set(found(edits.stored).map(key));
   const stagesFound = new Set(
     found(edits.document)

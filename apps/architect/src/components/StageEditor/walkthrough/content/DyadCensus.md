@@ -58,9 +58,9 @@ Use this stage to systematically survey edges between alters, specifically in si
 
 <!-- scene: dyad-census-directed -->
 
-When a prompt's edge type is directed, the participant is asked about each pair twice, once in each direction. An arrow points from the first alter to the second, and answering yes creates an edge in that direction only.
+When a prompt's edge type is directed, the participant is asked about each pair twice, once in each direction, and the two questions come one after the other. An arrow points from the first alter to the second, and answering yes creates an edge in that direction only.
 
-If the edge type only allows some node types at each end, the census asks only about the pairs, and the directions, that the edge type allows. Architect only offers edge types that can connect at least one pair of the node types that the stage shows.
+If the allowed connections of the edge type include only some pairs of node types, the census asks only about those pairs, and only in the directions that the allowed connections include. The prompt shows which pairs are asked about, in which directions, and how many questions each pair gets.
 
 <!-- include: node-type -->
 
@@ -72,6 +72,17 @@ If the edge type only allows some node types at each end, the census asks only a
 <!-- scene: dyad-census-prompts -->
 
 Each prompt asks about one kind of relationship. The participant goes through every pair for the first prompt, then every pair again for the next, so each prompt adds as many loops as there are pairs.
+
+Under **Edges created by this prompt**, choose the **Created edge type**. Each edge type shows whether it is directed and which node types it can connect. An edge type that cannot connect any two of the node types on this stage is listed under **Cannot be used on this stage**, with the reason and a button that opens its allowed connections. A prompt whose edge type cannot connect any pair of these node types cannot be saved.
+
+Below the edge types, **Pairs that the participant is asked about** has a row for each pair of the node types on this stage. Each row says how many questions the participant answers about each pair of alters of those types:
+
+- An undirected edge type asks one question about each pair.
+- A directed edge type asks two questions about each pair, one for each direction, when its allowed connections include both directions.
+- A directed edge type asks one question about each pair, in the direction of the arrow, when its allowed connections include only that direction.
+- A pair of node types that the allowed connections do not include is not asked about, and the row says so.
+
+A summary above the prompt text says what the participant sees, and which way each edge goes.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 

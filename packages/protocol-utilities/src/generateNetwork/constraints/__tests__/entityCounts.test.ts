@@ -466,7 +466,13 @@ describe('worstCaseEntityCounts', () => {
         type: 'OneToManyDyadCensus',
         label: en('Census'),
         subject,
-        prompts: [prompt],
+        prompts: [
+          {
+            ...prompt,
+            focalTypes: ['person', 'place'],
+            listedTypes: ['person', 'place'],
+          },
+        ],
       },
     };
     const countFor = (

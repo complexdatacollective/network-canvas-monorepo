@@ -28,12 +28,13 @@ export type CodebookRefusal =
       stages: readonly string[];
     }>
   /**
-   * The edge type's allowed connections would leave a prompt on each of these
-   * One-to-Many Dyad Census stages with a focal node type that the edge type
-   * cannot connect to any node type of the stage, at either end of an edge.
+   * The edge type's allowed connections or direction would leave a prompt on
+   * each of these One-to-Many Dyad Census stages with a focal node type that
+   * the edge type cannot connect to any of the prompt's listed node types, or
+   * a listed node type that it cannot connect to any of its focal node types.
    */
   | Readonly<{
-      kind: 'endpointRulesLeaveFocalTypesUnworkable';
+      kind: 'endpointRulesLeaveOneToManyTypesUnworkable';
       stages: readonly string[];
     }>
   /**

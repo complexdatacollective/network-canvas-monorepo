@@ -2618,9 +2618,9 @@ describe('a census showing several node types', () => {
   );
 
   /**
-   * The focal role changes which node of each pair the participant sees as
-   * focal, not which ordered pairs exist, so generation ignores it and the
-   * endpoint rules alone set the direction of every edge.
+   * With every type both focal and listed, the focal role changes which node
+   * of each pair the participant sees as focal, not which ordered pairs
+   * exist, so the endpoint rules alone set the direction of every edge.
    */
   it('One-to-Many on two node types follows the endpoint rules whatever its focal role', () => {
     const census = (
@@ -2635,6 +2635,8 @@ describe('a census showing several node types', () => {
           id: testId('prompt-otm'),
           text: en('Who goes here?'),
           createEdge: 'edge-type-1',
+          focalTypes: ['node-type-2', 'node-type-1'],
+          listedTypes: ['node-type-2', 'node-type-1'],
           ...(focalRole === undefined ? {} : { focalRole }),
         },
       ],
@@ -2677,7 +2679,8 @@ describe('a census showing several node types', () => {
 
   /**
    * A One-to-Many prompt asks only about the edges of its focal nodes, at the
-   * end of the edge that each focal type takes, so no other pair gets an edge.
+   * end of the edge that the prompt's focal role names, so no other pair gets
+   * an edge.
    */
   it.each([
     [undefined, 'from'],
@@ -2700,6 +2703,7 @@ describe('a census showing several node types', () => {
                 text: en('Who does this place send people to?'),
                 createEdge: 'edge-type-2',
                 focalTypes: ['node-type-2'],
+                listedTypes: ['node-type-1', 'node-type-2'],
                 ...(focalRole === undefined ? {} : { focalRole }),
               },
             ],

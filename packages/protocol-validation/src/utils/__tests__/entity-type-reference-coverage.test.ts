@@ -40,11 +40,11 @@ const countTagged = (
 };
 
 // Update this number deliberately when adding/removing a tagged field.
-// (20: node + edge stage subjects; a Network Composer node entry's
+// (21: node + edge stage subjects; a Network Composer node entry's
 //  subject type; sociogram prompt edges.create +
 //  edges.display element; a highlight attribute's node type; DyadCensus / TieStrengthCensus /
 //  OneToManyDyadCensus createEdge; a One-to-Many prompt's focal node type
-//  element; Narrative preset edges.display element;
+//  element and listed node type element; Narrative preset edges.display element;
 //  FamilyPedigree relationship.type; filter rule options.type
 //  on the type-level and attribute-level rule branches; a condition's
 //  edge-count rule options.type; an edge type's endpoint rule sourceType
@@ -52,7 +52,7 @@ const countTagged = (
 //  element, on Sociogram prompts; a Narrative highlight attribute's node
 //  type, a separate instance because `highlightAttributeSchema` builds one
 //  per call.)
-const EXPECTED_TAGGED_FIELD_COUNT = 20;
+const EXPECTED_TAGGED_FIELD_COUNT = 21;
 
 describe('entity-type reference coverage', () => {
   it('has tagged the expected number of reference fields', () => {

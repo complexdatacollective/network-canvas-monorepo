@@ -5,11 +5,9 @@ import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { nodeTypeCapabilityOf } from '@codaco/protocol-validation';
-import {
-  edgeTypeAllowsAnyPair,
-  resolveFocalRole,
-} from '@codaco/protocol-validation/edge-type-rules';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
+import { oneToManyTypesWithoutPartner } from '../../editors/one-to-many-dyad-census/sections/oneToManyConnection.ts';
 import {
   type EntitySubject,
   EntitySubjectPickerField,
@@ -28,7 +26,7 @@ import type { SectionKey } from '../sectionKeys.ts';
 import {
   presetsDescribeNodeType,
   promptsDescribeNodeType,
-  promptsNameFocalType,
+  promptsNameOneToManyType,
   promptsNeedingNodeType,
 } from './subjectReset.ts';
 import {
@@ -144,9 +142,9 @@ const messages = defineMessages({
   nodeRemoveFocalDescription: {
     id: 'protocolBuilder.subjectSection.nodeRemoveFocalDescription',
     defaultMessage:
-      'Prompts on this stage use this node type as a focal node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+      'Prompts on this stage use this node type as a focal or a listed node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
     description:
-      'Body of the confirmation raised when a researcher removes one of several kinds of network member that a One-to-Many Dyad Census stage shows. Prompts are the questions that the stage asks the participant. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about. To highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
+      'Body of the confirmation raised when a researcher removes one of several kinds of network member that a One-to-Many Dyad Census stage shows. Prompts are the questions that the stage asks the participant. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about, and a listed node type is a kind whose members the participant selects from a list. To highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
   },
   nodeRemovePresetsDescription: {
     id: 'protocolBuilder.subjectSection.nodeRemovePresetsDescription',
@@ -203,9 +201,9 @@ const messages = defineMessages({
   nodeRemoveBlockedFocal: {
     id: 'protocolBuilder.subjectSection.nodeRemoveBlockedFocal',
     defaultMessage:
-      '{count, plural, one {Prompt {prompts} would have} other {Prompts {prompts} would have}} no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
+      '{count, plural, one {Prompt {prompts} would have} other {Prompts {prompts} would have}} no focal or no listed node types left, or a node type that its edge type cannot connect to any node type at the other end. Change the focal and listed node types in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
     description:
-      'Shown to the researcher in the stage editor of a One-to-Many Dyad Census when they try to remove a kind of network member from the stage, and some prompts depend on that kind. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about; each one needs another kind on the stage that its edge type (a kind of relationship) can connect it to. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
+      'Shown to the researcher in the stage editor of a One-to-Many Dyad Census when they try to remove a kind of network member from the stage, and some prompts depend on that kind. A focal node type is a kind of network member whose members each take a turn as the person or place that the question is about, and a listed node type is a kind whose members the participant selects from a list; each focal and each listed node type needs a node type at the other end that its edge type (a kind of relationship) can connect it to. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
   },
   edgeTitle: {
     id: 'protocolBuilder.subjectSection.edgeTitle',
@@ -442,7 +440,7 @@ export default function SubjectSection({
     (typeId: string) => {
       const answerAt = (key: string) =>
         stageAnswerAt(storeApi.getState(), committedFields, key);
-      const removalDescription = promptsNameFocalType(
+      const removalDescription = promptsNameOneToManyType(
         answerAt('prompts'),
         typeId,
       )
@@ -489,13 +487,16 @@ export default function SubjectSection({
         (edgeType, types) =>
           edgeTypeAllowsAnyPair(protocolContext.codebook, edgeType, types),
         identity.type === 'OneToManyDyadCensus'
-          ? (edgeType, focalType, types) =>
-              resolveFocalRole(
-                protocolContext.codebook,
-                edgeType,
-                focalType,
-                types,
-              ) !== undefined
+          ? ({ edgeType, focalTypes, listedTypes, focalRole }) =>
+              oneToManyTypesWithoutPartner(
+                {
+                  codebook: protocolContext.codebook,
+                  edgeType,
+                  stageNodeTypes: [...focalTypes, ...listedTypes],
+                  focalRole,
+                },
+                { focal: focalTypes, listed: listedTypes },
+              )
           : undefined,
       );
       const reasons = [

@@ -798,6 +798,8 @@
             "en": "Tap everyone who **studies with** this person."
           },
           "createEdge": "bb033990-963c-5e4b-9630-51db1773684c",
+          "focalTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
+          "listedTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
           "removeAfterConsideration": true
         }
       ]

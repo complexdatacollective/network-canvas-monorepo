@@ -499,8 +499,8 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'focal-role-inferred-per-type',
-      covers: ['focal-role-inferred-per-type'],
+      id: 'focal-role-target-across-node-types',
+      covers: ['focal-role-target-across-node-types'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -527,39 +527,29 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           [placeNameVarId]: 'Park',
         });
         stage.addPrompt({
-          text: 'Which of these are linked by a visit?',
+          text: 'Who visits this place?',
           createEdge: visits.id,
-          focalTypes: [person.id, place.id],
+          focalTypes: [place.id],
+          listedTypes: [person.id],
+          focalRole: 'target',
         });
         return synth;
       },
       run: async ({ page, interview, protocol }) => {
         const census = new OneToManyDyadCensusFixture(page);
-        // A person can only be the source of a visit, so each person is asked
-        // about the place.
-        await expect.poll(() => census.getSourceLabel()).toBe('Alice');
-        await expect.poll(() => census.getTargetLabels()).toEqual(['Park']);
-        await census.toggleTarget('Park');
-        await expect.poll(() => census.isTargetSelected('Park')).toBe(true);
-
-        await interview.nextButton.click();
-        await expect.poll(() => census.getSourceLabel()).toBe('Bob');
-
-        // A place can only be the target of a visit, so the place is asked
-        // about the people, and the visit chosen on Alice's turn is selected.
-        await interview.nextButton.click();
+        // Each place is the target of the visits that it is asked about, so
+        // the place is the focal node and the people are listed as sources.
         await expect.poll(() => census.getSourceLabel()).toBe('Park');
         await expect
           .poll(() => census.getTargetLabels())
           .toEqual(['Alice', 'Bob']);
-        await expect.poll(() => census.isTargetSelected('Alice')).toBe(true);
 
-        await census.toggleTarget('Bob');
-        await expect.poll(() => census.isTargetSelected('Bob')).toBe(true);
+        // Choosing Alice records that Alice visits the park.
+        await census.toggleTarget('Alice');
+        await expect.poll(() => census.isTargetSelected('Alice')).toBe(true);
         const network = await protocol.getNetworkState(interview.interviewId);
         expect(network?.edges.map(({ from, to }) => [from, to])).toEqual([
           ['p-alice', 'pl-park'],
-          ['p-bob', 'pl-park'],
         ]);
       },
     },
@@ -656,7 +646,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'focal-types-two-types',
-      covers: ['prompts[].focalTypes'],
+      covers: ['prompts[].focalTypes', 'prompts[].listedTypes'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -682,19 +672,21 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           text: 'Which of these places does this person visit?',
           createEdge: visits.id,
           focalTypes: [person.id],
+          listedTypes: [place.id],
         });
         return synth;
       },
       run: async ({ page, interview }) => {
         const census = new OneToManyDyadCensusFixture(page);
         // The place comes first in the stage's node types, but only people
-        // take a turn as the focal node. The place is listed for each person.
+        // take a turn as the focal node, and only places are listed. The
+        // edge type would let one person visit another.
         await expect.poll(() => census.getSourceLabel()).toBe('Alice');
-        await expect.poll(() => census.getTargetLabels()).toContain('Park');
+        await expect.poll(() => census.getTargetLabels()).toEqual(['Park']);
 
         await interview.nextButton.click();
         await expect.poll(() => census.getSourceLabel()).toBe('Bob');
-        await expect.poll(() => census.getTargetLabels()).toContain('Park');
+        await expect.poll(() => census.getTargetLabels()).toEqual(['Park']);
       },
     },
 

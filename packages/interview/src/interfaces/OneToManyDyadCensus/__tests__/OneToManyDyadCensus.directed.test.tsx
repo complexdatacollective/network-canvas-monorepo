@@ -125,6 +125,8 @@ const stageWith = ({
       id: testId('p1'),
       text: { en: 'Prompt one' },
       createEdge: EDGE_TYPE,
+      focalTypes: types,
+      listedTypes: types,
       ...(removeAfterConsideration && { removeAfterConsideration }),
       ...prompt,
     },
@@ -374,17 +376,12 @@ describe('OneToManyDyadCensus with a directed edge type', () => {
   });
 });
 
-// Edges go from a person to a venue only, and both types are focal.
+// Edges go from a person to a venue only, and both types are focal and listed.
 describe('OneToManyDyadCensus with a directed edge type allowed in one direction', () => {
-  const stage = (removeAfterConsideration = false) =>
-    stageWith({
-      types: [PERSON, VENUE],
-      removeAfterConsideration,
-      prompt: { focalTypes: [PERSON, VENUE] },
-    });
+  const stage = (prompt: Partial<Prompt> = {}) =>
+    stageWith({ types: [PERSON, VENUE], prompt });
 
-  // The stage shows people before venues, so the turns are Alice, Bob, Cafe.
-  it("asks each type from its own end of the edge, and creates the edge from the person on the venue's turn", async () => {
+  it('puts every focal node at the source end on a prompt with no focal role', async () => {
     const { listed, focal, forwards, listItem, edgePairs } = renderInterface({
       stage: stage(),
       codebook: codebookWith(PERSON_TO_VENUE),
@@ -397,14 +394,24 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
         screen.getByTestId('targets').getAttribute('aria-labelledby') ?? '',
       )?.textContent,
     ).toBe('Target nodes');
+    fireEvent.click(listItem('Cafe')!);
+    await waitFor(() => expect(edgePairs()).toEqual([['n1', 'v1']]));
 
     expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
     await waitFor(() => expect(focal()).toBe('Bob'));
     expect(listed()).toEqual(['Cafe']);
+    // A venue cannot be the source of a visit, so the cafe gets no turn.
+    expect(await forwards()).toEqual([true]);
+  });
 
-    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+  it('puts every focal node at the target end on a prompt whose focal role is the target', async () => {
+    const { listed, focal, forwards, listItem, edgePairs } = renderInterface({
+      stage: stage({ focalRole: 'target' }),
+      codebook: codebookWith(PERSON_TO_VENUE),
+      nodes: [alice, cafe, bob],
+    });
+    // A person cannot be the target of a visit, so only the cafe gets a turn.
     await waitFor(() => expect(focal()).toBe('Cafe'));
-    // The venue is the target of its edges, so it is asked about people.
     expect(listed()).toEqual(['Alice', 'Bob']);
     expect(
       document.getElementById(
@@ -416,9 +423,29 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     expect(await forwards()).toEqual([true]);
   });
 
-  it("shows an edge created on the person's turn as selected on the venue's turn", async () => {
-    const { focal, forwards, listItem, edgePairs } = renderInterface({
-      stage: stage(),
+  it("shows an edge created on a person's turn as selected on the venue's turn of a later prompt", async () => {
+    const twoPrompts: StageProps<'OneToManyDyadCensus'>['stage'] = {
+      ...stage(),
+      prompts: [
+        {
+          id: testId('p1'),
+          text: { en: 'Question 1' },
+          createEdge: EDGE_TYPE,
+          focalTypes: [PERSON],
+          listedTypes: [VENUE],
+        },
+        {
+          id: testId('p2'),
+          text: { en: 'Question 2' },
+          createEdge: EDGE_TYPE,
+          focalTypes: [VENUE],
+          listedTypes: [PERSON],
+          focalRole: 'target',
+        },
+      ],
+    };
+    const { focal, shell, listItem, edgePairs } = renderInterface({
+      stage: twoPrompts,
       codebook: codebookWith(PERSON_TO_VENUE),
       nodes: [alice, cafe, bob],
     });
@@ -426,9 +453,10 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     fireEvent.click(listItem('Cafe')!);
     await waitFor(() => expect(edgePairs()).toEqual([['n1', 'v1']]));
 
-    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    expect(await shell('forwards')).toEqual({ promptIndex: 0 });
     await waitFor(() => expect(focal()).toBe('Bob'));
-    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    expect(await shell('forwards')).toEqual({ promptIndex: 1 });
+    await waitFor(() => expect(screen.getByText('Question 2')).toBeTruthy());
     await waitFor(() => expect(focal()).toBe('Cafe'));
     expect(listItem('Alice')?.getAttribute('aria-selected')).toBe('true');
     expect(listItem('Bob')?.getAttribute('aria-selected')).toBe('false');
@@ -436,38 +464,6 @@ describe('OneToManyDyadCensus with a directed edge type allowed in one direction
     // Deselecting it on the venue's turn removes the same edge.
     fireEvent.click(listItem('Alice')!);
     await waitFor(() => expect(edgePairs()).toEqual([]));
-  });
-
-  it('with removeAfterConsideration, removes a node from the list once it has taken its turn', async () => {
-    const { listed, focal, forwards } = renderInterface({
-      stage: stage(true),
-      codebook: codebookWith(PERSON_TO_VENUE),
-      nodes: [alice, cafe, bob],
-    });
-    await waitFor(() => expect(focal()).toBe('Alice'));
-    expect(listed()).toEqual(['Cafe']);
-
-    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
-    await waitFor(() => expect(focal()).toBe('Bob'));
-    expect(listed()).toEqual(['Cafe']);
-
-    // Alice and Bob were each asked about the cafe on their own turns, so
-    // the cafe has nobody left to be asked about and gets no turn.
-    expect(await forwards()).toEqual([true]);
-  });
-
-  it('uses the stored focal role only for a focal type that could be at either end', async () => {
-    const { listed, focal } = renderInterface({
-      stage: stageWith({
-        types: [VENUE, PERSON],
-        prompt: { focalRole: 'target', focalTypes: [PERSON] },
-      }),
-      codebook: codebookWith(PERSON_TO_VENUE),
-      nodes: [alice, cafe, bob],
-    });
-    // A person can only be the source of a visit, whatever the prompt says.
-    await waitFor(() => expect(focal()).toBe('Alice'));
-    expect(listed()).toEqual(['Cafe']);
   });
 });
 
@@ -491,6 +487,8 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
       id: testId(`p${index + 1}`),
       text: { en: `Question ${index + 1}` },
       createEdge,
+      focalTypes: [PERSON, VENUE],
+      listedTypes: [PERSON, VENUE],
     })),
   });
 
@@ -547,6 +545,8 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
             id: testId('p1'),
             text: { en: 'Question 1' },
             createEdge: KNOWS,
+            focalTypes: [PERSON, VENUE],
+            listedTypes: [PERSON, VENUE],
             binSortOrder: [
               {
                 id: testId('sort-by-type'),
@@ -596,9 +596,12 @@ describe('OneToManyDyadCensus with focal node types', () => {
     expect(await forwards()).toEqual([true]);
   });
 
-  it('gives every node type a turn on a prompt that names none', async () => {
+  it('gives a turn to the nodes of every focal type', async () => {
     const { focal, forwards } = renderInterface({
-      stage: stageWith({ types: [VENUE, PERSON] }),
+      stage: stageWith({
+        types: [VENUE, PERSON],
+        prompt: { focalTypes: [VENUE, PERSON] },
+      }),
       nodes: [alice, cafe],
     });
     await waitFor(() => expect(focal()).toBe('Cafe'));
@@ -618,11 +621,14 @@ describe('OneToManyDyadCensus with focal node types', () => {
             text: { en: 'Question 1' },
             createEdge: EDGE_TYPE,
             focalTypes: [VENUE],
+            listedTypes: [PERSON, VENUE],
           },
           {
             id: testId('p2'),
             text: { en: 'Question 2' },
             createEdge: EDGE_TYPE,
+            focalTypes: [PERSON, VENUE],
+            listedTypes: [PERSON, VENUE],
           },
         ],
       },
@@ -631,6 +637,27 @@ describe('OneToManyDyadCensus with focal node types', () => {
     await waitFor(() => expect(focal()).toBe('Alice'));
     expect(store.getState().session.promptIndex).toBe(1);
     expect(screen.getByText('Question 2')).toBeTruthy();
+  });
+});
+
+describe('OneToManyDyadCensus with listed node types', () => {
+  it('lists only nodes of the listed types', async () => {
+    const { listed, focal, forwards } = renderInterface({
+      stage: stageWith({
+        types: [VENUE, PERSON],
+        prompt: { focalTypes: [PERSON], listedTypes: [VENUE] },
+      }),
+      nodes: [alice, cafe, bob],
+    });
+    // The edge type allows a person to visit a person, but only venues are
+    // listed on this prompt.
+    await waitFor(() => expect(focal()).toBe('Alice'));
+    expect(listed()).toEqual(['Cafe']);
+
+    expect(await forwards()).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() => expect(focal()).toBe('Bob'));
+    expect(listed()).toEqual(['Cafe']);
+    expect(await forwards()).toEqual([true]);
   });
 });
 

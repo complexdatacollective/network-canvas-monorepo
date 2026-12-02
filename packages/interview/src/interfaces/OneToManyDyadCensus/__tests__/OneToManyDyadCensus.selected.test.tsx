@@ -95,7 +95,13 @@ const stage: StageProps<'OneToManyDyadCensus'>['stage'] = {
   label: { en: 'One to Many' },
   subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
-    { id: testId('p1'), text: { en: 'Prompt one' }, createEdge: EDGE_TYPE },
+    {
+      id: testId('p1'),
+      text: { en: 'Prompt one' },
+      createEdge: EDGE_TYPE,
+      focalTypes: [NODE_TYPE],
+      listedTypes: [NODE_TYPE],
+    },
   ],
 };
 

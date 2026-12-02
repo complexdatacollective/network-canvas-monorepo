@@ -58,31 +58,31 @@ This interface is the lowest-burden method of collecting alter-alter edges, and 
 
 Each prompt asks about one kind of relationship. Each prompt cycles through every focal node, before advancing to the next prompt.
 
-The **Created edge type** controls what is created by nominating an alter. If the edge type only allows some node types at each end, the list shows only the alters that the edge type can connect to the focal node.
+Under **Edges created by this prompt**, choose the **Created edge type**. Each edge type shows whether it is directed and which node types it can connect. An edge type that cannot connect any two of the node types on this stage is listed under **Cannot be used on this stage**, with the reason and a button that opens its allowed connections.
 
-When the stage shows more than one node type, **Focal node types** sets which alters take a turn as the focal node. Only the alters of the ticked types take a turn.
+When the edge type is directed, choose which end of each edge the focal node is at: **The source** or **The target**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
 
-When the edge type is directed, each focal node type is placed at the end of the edge that the edge type's allowed connections permit. For example, if a person can visit a place but a place cannot visit a person, a person who is the focal node is asked about places, and a place that is the focal node is asked about people. In both cases the edge goes from the person to the place.
+When the stage shows more than one node type, choose the **Focal node types** and the **Listed node types**. Only alters of a focal node type take a turn as the focal node, and only alters of a listed node type appear in the list. A node type that the edge type cannot connect to any node type at the other end cannot be chosen, and the reason is shown next to it. New prompts start with every node type that can be used at each end. When the stage shows one node type, that node type is at both ends.
 
-If a focal node type could be at either end of a directed edge, **Edges created on this prompt** appears. Choose **From the focal node to the listed nodes** or **From the listed nodes to the focal node**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
+A summary above the prompt text says which alters are shown, which alters are listed, and which way each edge goes.
 
-**Bucket order** sets the order of the focal nodes, and **Bin order** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
+**Order of focal nodes** sets the order in which the focal nodes are shown, and **Order of the list** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
 
 When the stage shows more than one node type, piped text can show only the focal node's label, and the conditions in a prompt's text can test only edges and the ego, because the focal node can be of any of those types.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
-## Remove alters after their turn
+## Ask about each pair once or twice
 
 <!-- section: prompts -->
 <!-- scene: one-to-many-remove -->
 
-A prompt shows **Nodes that have already been the focal node** when a later turn could ask about an edge that an earlier turn has already asked about. This happens when the list on a focal node's turn can include alters of a focal node type, and either the edge type is undirected or the two node types are at opposite ends of a directed edge. If both node types are at the same end of a directed edge, each turn asks about a different direction, so the prompt does not show the setting. The setting decides whether an alter stays in the list after it has been the focal node.
+A prompt shows **Repeated pairs** when the same pair of alters can come up twice: once when the first alter is the focal node, and again when the second alter is the focal node. This happens only when the edge type is undirected and the node types of both alters are focal node types and listed node types. With a directed edge type, the two turns of a pair ask about edges in opposite directions, so the prompt does not show the setting.
 
-- **Remove them from the list** asks about every edge only once. Each turn has a shorter list, and an alter whose list would be empty does not take a turn.
-- **Keep them in the list** shows every alter on every turn. Each edge comes up twice, once from each end, and edges already made show as selected.
+- **Ask about each pair once** removes an alter from the list after it has been the focal node. Each turn has a shorter list, and an alter whose list would be empty does not take a turn.
+- **Ask about each pair twice** shows every alter on every turn. Each pair comes up twice, and the answers that the participant gave earlier are already selected.
 
-New prompts start with **Remove them from the list**.
+New prompts start with **Ask about each pair once**.
 
 <!-- include: skip-logic -->
 

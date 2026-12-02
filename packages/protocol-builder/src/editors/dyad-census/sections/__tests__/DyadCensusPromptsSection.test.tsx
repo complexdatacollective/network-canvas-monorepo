@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,6 +15,7 @@ const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
 
 /** The id the fixture gives its one prompt, read from the fixture itself. */
 const fixturePromptId = (): unknown => {
@@ -303,7 +304,7 @@ describe('a prompt whose connection type is no longer in the codebook', () => {
 });
 
 describe('EdgeTypeSection', () => {
-  it('hides edge types with no eligible pair', async () => {
+  it('lists edge types with no eligible pair apart from the others', async () => {
     const harness = renderStageEditor(openSection());
     harness.receiveCodebookUpdate({
       edge: {
@@ -326,5 +327,138 @@ describe('EdgeTypeSection', () => {
     await waitFor(() =>
       expect(screen.queryByRole('radio', { name: 'knows' })).toBeNull(),
     );
+    const unusable = within(
+      screen.getByRole('list', { name: 'Cannot be used on this stage' }),
+    );
+    expect(
+      unusable.getByRole('button', {
+        name: 'Edit allowed connections of knows',
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+const twoTypeStage = (createEdge: string) => ({
+  stage: {
+    id: testId('two-type-dyad-census'),
+    type: 'DyadCensus' as const,
+    fields: {
+      label: { 'en-US': 'People and family' },
+      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+      prompts: [
+        {
+          id: testId('two-type-dyad-census-prompt'),
+          text: { 'en-US': 'Does the first person ask the second for advice?' },
+          createEdge,
+        },
+      ],
+    },
+  },
+  sections: <DyadCensusPromptsSection />,
+});
+
+const pairsDiagram = () =>
+  within(
+    screen.getByRole('list', {
+      name: 'Pairs that the participant is asked about',
+    }),
+  );
+
+/**
+ * The diagram of the pairs that a prompt asks about follows its edge type:
+ * whether it is directed, and which pairs of node types its allowed
+ * connections include.
+ */
+describe('the pairs that a dyad census prompt asks about', () => {
+  it('asks once about each pair of people for an undirected type', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      pairsDiagram().getByText(
+        'Each pair of nodes of type person is asked about once.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows each pair of node types in the directions that a directed type allows', async () => {
+    const harness = renderStageEditor(twoTypeStage(ASKS_FOR_ADVICE));
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'asks_for_advice' });
+
+    const rows = pairsDiagram()
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.sr-only')?.textContent);
+    expect(rows).toEqual([
+      'Each pair of nodes of type person is asked about twice, once for each direction of the edge.',
+      'Each pair of a node of type person and a node of type family member is asked about once, about an edge from the node of type person to the node of type family member.',
+      'A pair of nodes of type family member is not asked about, because the allowed connections of asks_for_advice do not include this pair of node types.',
+    ]);
+    expect(
+      screen.getByText(
+        'Write a question about an edge from the first node to the second node that can be answered with yes or no.',
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('draws the pairs on the prompt in the list of prompts', () => {
+    renderStageEditor(twoTypeStage(ASKS_FOR_ADVICE));
+
+    expect(
+      screen.getByText(
+        'Each pair of a node of type person and a node of type family member is asked about once, about an edge from the node of type person to the node of type family member.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'A pair of nodes of type family member is not asked about',
+        { exact: false },
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses an edge type whose allowed connections change to include no pair on the stage', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          endpointRules: [
+            { sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER },
+          ],
+        },
+      },
+    });
+    // The diagram follows the new allowed connections before the save.
+    expect(
+      await screen.findByText(
+        'A pair of nodes of type person is not asked about, because the allowed connections of knows do not include this pair of node types.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(
+        'The edge type knows cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of knows.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

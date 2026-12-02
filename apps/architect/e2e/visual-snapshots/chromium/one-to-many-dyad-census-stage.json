@@ -6,7 +6,9 @@
   "prompts": [
     {
       "createEdge": "id-2",
-      "id": "id-3",
+      "focalTypes": ["id-3"],
+      "id": "id-4",
+      "listedTypes": ["id-3"],
       "removeAfterConsideration": true,
       "text": {
         "en": "Who does this person know?"
@@ -15,7 +17,7 @@
   ],
   "subject": {
     "entity": "node",
-    "types": ["id-4"]
+    "types": ["id-3"]
   },
   "type": "OneToManyDyadCensus"
 }

@@ -5,7 +5,6 @@
   - text: Target nodes
   - listbox "Target nodes":
     - option "Park"
-    - option "Alice"
   - navigation:
     - button "Text size"
     - progressbar "Progress indicator": x

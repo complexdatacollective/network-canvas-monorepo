@@ -549,6 +549,8 @@ const protocolDocument = () => ({
           id: 'p1',
           text: localized('Who knows whom?'),
           createEdge: 'knows',
+          focalTypes: ['person'],
+          listedTypes: ['person'],
         },
       ],
     },

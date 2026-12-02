@@ -39,6 +39,12 @@ import {
   withoutUnshownInterfaceText,
 } from '@codaco/protocol-validation';
 import {
+  edgeTypeAllowsFocalPair,
+  type FocalRole,
+  getListedNodeTypes,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
+import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNetwork,
@@ -1974,8 +1980,8 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): OneToManyDyadCensusPromptEntry {
     const promptId = this.nextObjectId('prompt');
-    const [nodeTypeId] = nodeTypesOf(entry.subject);
-    if (nodeTypeId === undefined) {
+    const stageTypes = nodeTypesOf(entry.subject);
+    if (stageTypes.length === 0) {
       throw new Error('A One-to-Many Dyad Census needs at least one node type');
     }
 
@@ -1997,21 +2003,79 @@ export class SyntheticInterview {
           : this.addEdgeType().id;
     }
 
+    const edgeType = this.edgeTypes.get(createEdge);
+    const codebook = {
+      edge: {
+        [createEdge]: {
+          ...(edgeType?.directed ? { directed: edgeType.directed } : {}),
+          ...(edgeType?.endpointRules
+            ? { endpointRules: edgeType.endpointRules }
+            : {}),
+        },
+      },
+    };
+    const focalRole: FocalRole =
+      opts?.focalRole === 'target' && isDirectedEdgeType(codebook, createEdge)
+        ? 'target'
+        : 'source';
+    // A side left unset gets the stage's node types that the edge type
+    // connects to the other side, so that the prompt is valid. When none
+    // connect, every stage type is given, and the protocol reports why.
+    const orStageTypes = (types: string[]) =>
+      types.length > 0 ? types : stageTypes;
+    const focalTypes =
+      opts?.focalTypes ??
+      orStageTypes(
+        stageTypes.filter(
+          (focalType) =>
+            getListedNodeTypes(
+              codebook,
+              createEdge,
+              focalType,
+              opts?.listedTypes ?? stageTypes,
+              focalRole,
+            ).length > 0,
+        ),
+      );
+    const listedTypes =
+      opts?.listedTypes ??
+      orStageTypes(
+        stageTypes.filter((listedType) =>
+          focalTypes.some((focalType) =>
+            edgeTypeAllowsFocalPair(
+              codebook,
+              createEdge,
+              focalType,
+              listedType,
+              focalRole,
+            ),
+          ),
+        ),
+      );
+    const [focalTypeId] = focalTypes;
+    const [listedTypeId] = listedTypes;
+    if (focalTypeId === undefined || listedTypeId === undefined) {
+      throw new Error(
+        'A One-to-Many Dyad Census prompt needs a focal and a listed node type',
+      );
+    }
+
     return {
       id: promptId,
       text:
         opts?.text ?? this.valueGen.generatePromptText('OneToManyDyadCensus'),
       createEdge,
-      ...(opts?.focalTypes ? { focalTypes: opts.focalTypes } : {}),
-      ...(opts?.focalRole ? { focalRole: opts.focalRole } : {}),
+      focalTypes,
+      listedTypes,
+      ...(focalRole === 'target' ? { focalRole } : {}),
       ...(opts?.removeAfterConsideration
         ? { removeAfterConsideration: true }
         : {}),
       ...(opts?.bucketSortOrder
-        ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, nodeTypeId) }
+        ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, focalTypeId) }
         : {}),
       ...(opts?.binSortOrder
-        ? { binSortOrder: typedSortRules(opts.binSortOrder, nodeTypeId) }
+        ? { binSortOrder: typedSortRules(opts.binSortOrder, listedTypeId) }
         : {}),
     };
   }

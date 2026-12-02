@@ -1,3 +1,4 @@
+import { findOneToManyTypesWithoutPartner } from '../schemas/9/focal-types.ts';
 // Kept out of `edgeTypeRules.ts`, which the Interviewer export worker loads
 // and which may import nothing from the schema tree.
 import { getStageNodeTypes } from '../schemas/9/stage-capabilities.ts';
@@ -5,7 +6,6 @@ import type { Stage } from '../schemas/9/stages/index.ts';
 import {
   edgeTypeAllowsAnyPair,
   edgeTypeAllowsEndpoints,
-  resolveFocalRole,
 } from './edgeTypeRules.ts';
 
 type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
@@ -85,54 +85,77 @@ export const findStagesWithoutEligibleWork = <S extends Stage>(
 ): S[] =>
   protocol.stages.filter((stage) => stageHasNoWork(stage, edgeType, codebook));
 
-const unworkableFocalTypesOf = (
+type OneToManySide = 'focal' | 'listed';
+
+const unworkableTypesOf = (
   prompt: Readonly<{
     createEdge: string;
-    focalTypes?: readonly string[];
+    focalTypes: readonly string[];
+    listedTypes: readonly string[];
+    focalRole?: 'target';
   }>,
   nodeTypes: readonly string[],
   edgeType: string,
   codebook: EdgeRulesCodebook,
-): string[] => {
+): { nodeType: string; side: OneToManySide }[] => {
   if (prompt.createEdge !== edgeType) return [];
   // A prompt with no pair at all is `findStagesWithoutEligibleWork`'s.
   if (hasNoPair(codebook, edgeType, nodeTypes)) return [];
-  return (prompt.focalTypes ?? nodeTypes).filter(
-    (focalType) =>
-      nodeTypes.includes(focalType) &&
-      resolveFocalRole(codebook, edgeType, focalType, nodeTypes) === undefined,
-  );
+  const { focal, listed } = findOneToManyTypesWithoutPartner({
+    codebook,
+    edgeType,
+    nodeTypes,
+    focalTypes: prompt.focalTypes,
+    listedTypes: prompt.listedTypes,
+    focalRole: prompt.focalRole ?? 'source',
+  });
+  return [
+    ...focal.map((nodeType) => ({ nodeType, side: 'focal' as const })),
+    ...listed.map((nodeType) => ({ nodeType, side: 'listed' as const })),
+  ];
 };
 
-/** A focal node type of a One-to-Many Dyad Census prompt, on its stage. */
-type FocalTypeOnPrompt<S> = Readonly<{
+/**
+ * A focal or a listed node type of a One-to-Many Dyad Census prompt, on its
+ * stage.
+ */
+type OneToManyTypeOnPrompt<S> = Readonly<{
   stage: S;
   promptId: string;
-  focalType: string;
+  nodeType: string;
+  side: OneToManySide;
 }>;
 
 /**
- * The focal node types of One-to-Many Dyad Census prompts creating `edgeType`
- * that would have nothing to be asked about if `codebook` held the edge type
- * as it does: no node type of the stage that the edge type connects them to,
- * at either end of the edge. A prompt whose edge type allows no pair
- * at all is left to `findStagesWithoutEligibleWork`. In stage, then prompt,
- * then focal type order.
+ * The focal and the listed node types of One-to-Many Dyad Census prompts
+ * creating `edgeType` that would have nothing at the other end if `codebook`
+ * held the edge type as it does: a focal type that the edge type connects to
+ * none of the prompt's listed types, or a listed type that it connects to
+ * none of its focal types, with every focal node at the end that the
+ * prompt's `focalRole` names. A prompt whose edge type allows no pair among
+ * the stage's node types is left to `findStagesWithoutEligibleWork`. In
+ * stage, then prompt order, with each prompt's focal types before its listed
+ * types.
  */
-export const findUnworkableFocalTypes = <S extends Stage>(
+export const findUnworkableOneToManyTypes = <S extends Stage>(
   protocol: Readonly<{ stages: readonly S[] }>,
   edgeType: string,
   codebook: EdgeRulesCodebook,
-): FocalTypeOnPrompt<S>[] =>
+): OneToManyTypeOnPrompt<S>[] =>
   protocol.stages.flatMap((stage) =>
     stage.type === 'OneToManyDyadCensus'
       ? stage.prompts.flatMap((prompt) =>
-          unworkableFocalTypesOf(
+          unworkableTypesOf(
             prompt,
             getStageNodeTypes(stage),
             edgeType,
             codebook,
-          ).map((focalType) => ({ stage, promptId: prompt.id, focalType })),
+          ).map(({ nodeType, side }) => ({
+            stage,
+            promptId: prompt.id,
+            nodeType,
+            side,
+          })),
         )
       : [],
   );

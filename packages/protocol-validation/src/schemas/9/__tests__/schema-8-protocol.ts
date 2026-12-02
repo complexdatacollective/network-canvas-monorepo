@@ -95,8 +95,9 @@ const sociogramPromptHighlights = (stage: unknown) => {
   }
 };
 
-// A schema 8 One-to-Many Dyad Census sorted its one node type, and decided
-// for the whole stage whether a node that took its turn left the list.
+// A schema 8 One-to-Many Dyad Census named no focal or listed node types,
+// sorted its one node type, and decided for the whole stage whether a node
+// that took its turn left the list.
 const oneToManySortRules = (stage: unknown) => {
   if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') return;
   if (!Array.isArray(stage.prompts)) return;
@@ -107,6 +108,8 @@ const oneToManySortRules = (stage: unknown) => {
   };
   for (const prompt of stage.prompts) {
     if (!isRecord(prompt)) continue;
+    delete prompt.focalTypes;
+    delete prompt.listedTypes;
     delete prompt.focalRole;
     delete prompt.removeAfterConsideration;
     for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {

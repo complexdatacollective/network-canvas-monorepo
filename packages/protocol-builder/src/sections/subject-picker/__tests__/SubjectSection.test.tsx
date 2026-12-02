@@ -1554,8 +1554,11 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
       },
     });
 
-  it('keeps the focal nodes of a prompt that names no focal types when a type is added', async () => {
-    const harness = renderStageEditor(census([PERSON], [knowsPrompt()]));
+  it('keeps the focal and the listed node types of a prompt when a type is added', async () => {
+    const prompts = [
+      knowsPrompt({ focalTypes: [PERSON], listedTypes: [PERSON] }),
+    ];
+    const harness = renderStageEditor(census([PERSON], prompts));
 
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'family member' }),
@@ -1566,16 +1569,19 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
       ).toBeChecked(),
     );
 
-    expect(await savedPrompts(harness)).toEqual([
-      knowsPrompt({ focalTypes: [PERSON] }),
-    ]);
+    expect(await savedPrompts(harness)).toEqual(prompts);
   });
 
-  it('asks first, then takes a removed type out of the focal node types', async () => {
+  it('asks first, then takes a removed type out of the focal and the listed node types', async () => {
     const harness = renderStageEditor(
       census(
         [PERSON, FAMILY_MEMBER, PLACE],
-        [knowsPrompt({ focalTypes: [PERSON, PLACE] })],
+        [
+          knowsPrompt({
+            focalTypes: [PERSON, PLACE],
+            listedTypes: [PERSON, PLACE],
+          }),
+        ],
       ),
     );
     addPlace(harness);
@@ -1585,7 +1591,7 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
     );
     expect(
       await screen.findByText(
-        'Prompts on this stage use this node type as a focal node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+        'Prompts on this stage use this node type as a focal or a listed node type, or highlight or sort it. Removing it from the stage removes those settings. The settings for the other node types are kept.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(
@@ -1596,14 +1602,15 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
     );
 
     expect(await savedPrompts(harness)).toEqual([
-      knowsPrompt({ focalTypes: [PERSON] }),
+      knowsPrompt({ focalTypes: [PERSON], listedTypes: [PERSON] }),
     ]);
   });
 
-  it('removes the focal node types when the stage is left showing one type', async () => {
-    const harness = renderStageEditor(
-      census([PERSON, FAMILY_MEMBER], [knowsPrompt({ focalTypes: [PERSON] })]),
-    );
+  it('removes a type that no prompt names without asking', async () => {
+    const prompts = [
+      knowsPrompt({ focalTypes: [PERSON], listedTypes: [PERSON] }),
+    ];
+    const harness = renderStageEditor(census([PERSON, FAMILY_MEMBER], prompts));
 
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'family member' }),
@@ -1614,11 +1621,16 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
       ).not.toBeChecked(),
     );
 
-    expect(await savedPrompts(harness)).toEqual([knowsPrompt()]);
+    expect(await savedPrompts(harness)).toEqual(prompts);
   });
 
   it('refuses to remove the only focal node type of a prompt', async () => {
-    const prompts = [knowsPrompt({ focalTypes: [FAMILY_MEMBER] })];
+    const prompts = [
+      knowsPrompt({
+        focalTypes: [FAMILY_MEMBER],
+        listedTypes: [PERSON, FAMILY_MEMBER],
+      }),
+    ];
     const harness = renderStageEditor(census([PERSON, FAMILY_MEMBER], prompts));
 
     await harness.user.click(
@@ -1626,7 +1638,7 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
     );
     expect(
       await screen.findByText(
-        'Prompt 1 would have no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in that prompt, or delete it, first.',
+        'Prompt 1 would have no focal or no listed node types left, or a node type that its edge type cannot connect to any node type at the other end. Change the focal and listed node types in that prompt, or delete it, first.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -1638,7 +1650,12 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
   });
 
   it('refuses to remove the only type that a focal node type can be connected to', async () => {
-    const prompts = [knowsPrompt({ focalTypes: [PERSON] })];
+    const prompts = [
+      knowsPrompt({
+        focalTypes: [PERSON, FAMILY_MEMBER],
+        listedTypes: [PLACE, FAMILY_MEMBER],
+      }),
+    ];
     const harness = renderStageEditor(
       census([PERSON, FAMILY_MEMBER, PLACE], prompts),
     );
@@ -1663,7 +1680,7 @@ describe('the focal node types of a One-to-Many Dyad Census', () => {
     );
     expect(
       await screen.findByText(
-        'Prompt 1 would have no focal node types left, or a focal node type that its edge type cannot connect to any node type left on this stage. Change the focal node types in that prompt, or delete it, first.',
+        'Prompt 1 would have no focal or no listed node types left, or a node type that its edge type cannot connect to any node type at the other end. Change the focal and listed node types in that prompt, or delete it, first.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -1918,6 +1935,8 @@ describe('the node types a One-to-Many census shows', () => {
           id: testId('census-prompt'),
           text: en('Who knows this person?'),
           createEdge: KNOWS,
+          focalTypes: [PERSON, FAMILY_MEMBER],
+          listedTypes: [PERSON, FAMILY_MEMBER],
           bucketSortOrder: [
             personRule,
             familyRule,
@@ -1949,6 +1968,8 @@ describe('the node types a One-to-Many census shows', () => {
         id: testId('census-prompt'),
         text: en('Who knows this person?'),
         createEdge: KNOWS,
+        focalTypes: [PERSON],
+        listedTypes: [PERSON],
         bucketSortOrder: [personRule],
       },
     ]);
@@ -1960,6 +1981,8 @@ describe('the node types a One-to-Many census shows', () => {
         id: testId('census-prompt'),
         text: en('Who knows this person?'),
         createEdge: KNOWS,
+        focalTypes: [PERSON],
+        listedTypes: [FAMILY_MEMBER],
       },
     ];
     const harness = renderStageEditor(census(prompts));

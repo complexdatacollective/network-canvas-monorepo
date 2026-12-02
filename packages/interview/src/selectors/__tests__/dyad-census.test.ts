@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  censusQuestionCount,
+  getCensusPairQuestions,
+} from '@codaco/protocol-validation/edge-type-rules';
+import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
@@ -68,6 +72,63 @@ describe('getCensusSteps', () => {
   });
 });
 
+/**
+ * Architect describes a Dyad Census prompt by the questions it asks about a
+ * pair of node types (`getCensusPairQuestions`). Each pair of nodes must be
+ * asked exactly that many questions, in those directions.
+ */
+describe('getCensusSteps agrees with the description in Architect', () => {
+  const codebook: Codebook = {
+    edge: {
+      knows: {},
+      worksAt: { endpointRules: [{ sourceType: 'person', targetType: 'org' }] },
+      follows: { directed: true },
+      advice: {
+        directed: true,
+        endpointRules: [
+          { sourceType: 'person', targetType: 'person' },
+          { sourceType: 'person', targetType: 'org' },
+        ],
+      },
+    },
+  };
+  const nodes = [
+    node('p1', 'person'),
+    node('o1', 'org'),
+    node('p2', 'person'),
+    node('o2', 'org'),
+  ];
+
+  it.each(['knows', 'worksAt', 'follows', 'advice'])(
+    'asks each pair of nodes what %s says about their types',
+    (edgeType) => {
+      const steps = getCensusSteps(codebook, { createEdge: edgeType }, nodes);
+      nodes.forEach((first, index) => {
+        for (const second of nodes.slice(index + 1)) {
+          const ids = [
+            first[entityPrimaryKeyProperty],
+            second[entityPrimaryKeyProperty],
+          ];
+          const asked = steps.filter(
+            ([from, to]) => ids.includes(from) && ids.includes(to),
+          );
+          const questions = getCensusPairQuestions(
+            codebook,
+            edgeType,
+            first.type,
+            second.type,
+          );
+          expect(asked).toHaveLength(censusQuestionCount(questions));
+          const forward = [ids[0], ids[1]];
+          const backward = [ids[1], ids[0]];
+          if (questions === 'firstToSecond') expect(asked).toEqual([forward]);
+          if (questions === 'secondToFirst') expect(asked).toEqual([backward]);
+        }
+      });
+    },
+  );
+});
+
 describe('getOneToManyTurns', () => {
   const cafe = node('cafe', 'place');
   const park = node('park', 'place');
@@ -83,6 +144,7 @@ describe('getOneToManyTurns', () => {
       focalRole,
       ids(listed),
     ]);
+  const knows: Codebook = { edge: { knows: {} } };
   const peopleAndPlaces: Codebook = {
     edge: {
       knows: {
@@ -102,43 +164,63 @@ describe('getOneToManyTurns', () => {
       },
     },
   };
+  const amongPeople = {
+    createEdge: 'knows',
+    focalTypes: PEOPLE,
+    listedTypes: PEOPLE,
+  };
 
   it('takes turns in the turn order and lists each turn in node order', () => {
     // Added to the network as c, a, b; the turns go a, b, c.
-    expect(
-      turnsOf(
-        { edge: { knows: {} } },
-        { createEdge: 'knows' },
-        PEOPLE,
-        [c, a, b],
-        [a, b, c],
-      ),
-    ).toEqual([
+    expect(turnsOf(knows, amongPeople, [c, a, b], [a, b, c])).toEqual([
       ['a', 'source', ['c', 'b']],
       ['b', 'source', ['c', 'a']],
       ['c', 'source', ['a', 'b']],
     ]);
   });
 
-  it('with removeAfterConsideration, gives no turn to a node whose partners all took a turn before it', () => {
+  it('gives a turn only to nodes of the focal types', () => {
     expect(
       turnsOf(
-        { edge: { knows: {} } },
-        { createEdge: 'knows', removeAfterConsideration: true },
-        PEOPLE,
-        [a, b, c],
+        peopleAndPlaces,
+        {
+          createEdge: 'knows',
+          focalTypes: ['place'],
+          listedTypes: PEOPLE_AND_PLACES,
+        },
+        [a, cafe, b, park],
       ),
     ).toEqual([
-      ['a', 'source', ['b', 'c']],
-      ['b', 'source', ['c']],
+      ['cafe', 'source', ['a', 'b']],
+      ['park', 'source', ['a', 'b']],
     ]);
+  });
+
+  it('lists only nodes of the listed types', () => {
     expect(
-      turnsOf({ edge: { knows: {} } }, { createEdge: 'knows' }, PEOPLE, [
+      turnsOf(
+        peopleAndPlaces,
+        { createEdge: 'knows', focalTypes: PEOPLE, listedTypes: ['place'] },
+        [a, cafe, b, park],
+      ),
+    ).toEqual([
+      ['a', 'source', ['cafe', 'park']],
+      ['b', 'source', ['cafe', 'park']],
+    ]);
+  });
+
+  it('with removeAfterConsideration, gives no turn to a node whose partners all took a turn before it', () => {
+    expect(
+      turnsOf(knows, { ...amongPeople, removeAfterConsideration: true }, [
         a,
         b,
         c,
       ]),
     ).toEqual([
+      ['a', 'source', ['b', 'c']],
+      ['b', 'source', ['c']],
+    ]);
+    expect(turnsOf(knows, amongPeople, [a, b, c])).toEqual([
       ['a', 'source', ['b', 'c']],
       ['b', 'source', ['a', 'c']],
       ['c', 'source', ['a', 'b']],
@@ -148,73 +230,63 @@ describe('getOneToManyTurns', () => {
   it('with removeAfterConsideration, does not count a node that never takes a turn as considered', () => {
     expect(
       turnsOf(
-        {
-          edge: {
-            knows: {
-              endpointRules: [{ sourceType: 'person', targetType: 'place' }],
-            },
-          },
-        },
+        peopleAndPlaces,
         {
           createEdge: 'knows',
-          focalTypes: ['place'],
+          focalTypes: ['person'],
+          listedTypes: PEOPLE_AND_PLACES,
           removeAfterConsideration: true,
         },
-        PEOPLE_AND_PLACES,
-        [a, b, cafe, park],
-      ).map(([focal]) => focal),
-    ).toEqual(['cafe', 'park']);
+        [cafe, a, b],
+      ),
+    ).toEqual([
+      ['a', 'source', ['cafe', 'b']],
+      ['b', 'source', ['cafe']],
+    ]);
+  });
+
+  it('with removeAfterConsideration, keeps listing a node whose turn did not list the focal node', () => {
+    // A person's turn lists only people, so the cafe still asks about a.
     expect(
       turnsOf(
         peopleAndPlaces,
         {
           createEdge: 'knows',
-          focalTypes: ['person'],
+          focalTypes: PEOPLE_AND_PLACES,
+          listedTypes: PEOPLE,
           removeAfterConsideration: true,
         },
-        PEOPLE_AND_PLACES,
-        [cafe, a, b],
-      ).map(([focal]) => focal),
-    ).toEqual(['a', 'b']);
-  });
-
-  it('asks a directed type with one allowed direction from both ends', () => {
-    // A person's turn lists places, and a place's turn lists people, but every
-    // edge goes from a person to a place.
-    expect(
-      turnsOf(visits, { createEdge: 'visits' }, PEOPLE_AND_PLACES, [
-        a,
-        cafe,
-        b,
-      ]),
-    ).toEqual([
-      ['a', 'source', ['cafe']],
-      ['cafe', 'target', ['a', 'b']],
-      ['b', 'source', ['cafe']],
-    ]);
-  });
-
-  it('with removeAfterConsideration, removes a node at the other end of a directed type once it has taken its turn', () => {
-    expect(
-      turnsOf(
-        visits,
-        { createEdge: 'visits', removeAfterConsideration: true },
-        PEOPLE_AND_PLACES,
-        [a, cafe, b, park],
+        [a, cafe, b],
       ),
     ).toEqual([
-      ['a', 'source', ['cafe', 'park']],
-      ['cafe', 'target', ['b']],
-      ['b', 'source', ['park']],
+      ['a', 'source', ['b']],
+      ['cafe', 'source', ['a', 'b']],
     ]);
   });
 
-  it('never removes a node at the same end of a directed type', () => {
+  it('ignores removeAfterConsideration when no pair is asked about on both of its turns', () => {
+    // The focal places are never listed, so no place is asked about twice.
+    expect(
+      turnsOf(
+        peopleAndPlaces,
+        {
+          createEdge: 'knows',
+          focalTypes: ['place'],
+          listedTypes: PEOPLE,
+          removeAfterConsideration: true,
+        },
+        [a, b, cafe, park],
+      ),
+    ).toEqual([
+      ['cafe', 'source', ['a', 'b']],
+      ['park', 'source', ['a', 'b']],
+    ]);
+    // On a directed type every focal node is at the same end, so the two
+    // turns of a pair ask about the two directions.
     expect(
       turnsOf(
         { edge: { knows: { directed: true } } },
-        { createEdge: 'knows', removeAfterConsideration: true },
-        PEOPLE,
+        { ...amongPeople, removeAfterConsideration: true },
         [a, b, c],
       ),
     ).toEqual([
@@ -224,28 +296,39 @@ describe('getOneToManyTurns', () => {
     ]);
   });
 
-  it('uses the stored focal role only for a focal type that works at both ends', () => {
-    expect(
-      turnsOf(
-        visits,
-        { createEdge: 'visits', focalRole: 'target' },
-        PEOPLE_AND_PLACES,
-        [a, cafe],
-      ),
-    ).toEqual([
+  it('puts every focal node of a directed type at the end that the focal role names', () => {
+    const everyone = {
+      createEdge: 'visits',
+      focalTypes: PEOPLE_AND_PLACES,
+      listedTypes: PEOPLE_AND_PLACES,
+    };
+    // As the source, a person lists places, and a place has nobody to list.
+    expect(turnsOf(visits, everyone, [a, cafe, b])).toEqual([
       ['a', 'source', ['cafe']],
-      ['cafe', 'target', ['a']],
+      ['b', 'source', ['cafe']],
     ]);
+    // As the target, a place lists people, and a person has nobody to list.
+    expect(
+      turnsOf(visits, { ...everyone, focalRole: 'target' }, [a, cafe, b]),
+    ).toEqual([['cafe', 'target', ['a', 'b']]]);
     expect(
       turnsOf(
         { edge: { knows: { directed: true } } },
-        { createEdge: 'knows', focalRole: 'target' },
-        PEOPLE,
+        { ...amongPeople, focalRole: 'target' },
         [a, b],
       ),
     ).toEqual([
       ['a', 'target', ['b']],
       ['b', 'target', ['a']],
+    ]);
+  });
+
+  it('calls the focal node the source on an undirected type, whatever its focal role', () => {
+    expect(
+      turnsOf(knows, { ...amongPeople, focalRole: 'target' }, [a, b]),
+    ).toEqual([
+      ['a', 'source', ['b']],
+      ['b', 'source', ['a']],
     ]);
   });
 });

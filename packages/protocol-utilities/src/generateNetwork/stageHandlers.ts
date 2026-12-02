@@ -1,9 +1,5 @@
 import { getStageLayoutUses } from '@codaco/protocol-validation';
-import {
-  type FocalRole,
-  isDirectedEdgeType,
-  resolveFocalRole,
-} from '@codaco/protocol-validation/edge-type-rules';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -251,33 +247,23 @@ function censusNodes(
 
 /**
  * Whether a One-to-Many prompt asks about an edge from `source` to `target`:
- * one of the two is of a focal type of the prompt, at the end of the edge that
- * `resolveFocalRole` gives that type on the stage. An undirected edge has no
- * ends, so either node being of a focal type is enough.
+ * one end is of a focal type and the other of a listed type, the focal node
+ * being at the end the prompt's `focalRole` names. An undirected edge has no
+ * ends, so either node may be the focal one.
  */
 function oneToManyAsksAbout(
   ctx: GenerationContext,
-  stage: StageOfType<'OneToManyDyadCensus'>,
   prompt: StageOfType<'OneToManyDyadCensus'>['prompts'][number],
 ): (source: NcNode, target: NcNode) => boolean {
-  const stageTypes = getStageNodeTypes(stage) ?? [];
-  const focalTypes = prompt.focalTypes ?? stageTypes;
-  const roleOf = (type: string): FocalRole | undefined =>
-    focalTypes.includes(type)
-      ? resolveFocalRole(
-          ctx.codebook,
-          prompt.createEdge,
-          type,
-          stageTypes,
-          prompt.focalRole === 'target' ? 'target' : 'source',
-        )
-      : undefined;
+  const asks = (focal: NcNode, listed: NcNode) =>
+    prompt.focalTypes.includes(focal.type) &&
+    prompt.listedTypes.includes(listed.type);
   if (!isDirectedEdgeType(ctx.codebook, prompt.createEdge)) {
-    return (source, target) =>
-      roleOf(source.type) !== undefined || roleOf(target.type) !== undefined;
+    return (source, target) => asks(source, target) || asks(target, source);
   }
-  return (source, target) =>
-    roleOf(source.type) === 'source' || roleOf(target.type) === 'target';
+  return prompt.focalRole === 'target'
+    ? (source, target) => asks(target, source)
+    : (source, target) => asks(source, target);
 }
 
 export function handleDyadCensus(
@@ -315,7 +301,7 @@ export function handleDyadCensus(
       probability,
       draft.edges,
       stage.type === 'OneToManyDyadCensus'
-        ? oneToManyAsksAbout(ctx, stage, stage.prompts[promptIndex]!)
+        ? oneToManyAsksAbout(ctx, stage.prompts[promptIndex]!)
         : undefined,
     );
     draft.edges.push(...created.map(({ edge }) => edge));

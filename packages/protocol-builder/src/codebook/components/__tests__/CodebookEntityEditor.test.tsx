@@ -1408,7 +1408,7 @@ describe('an edge type’s direction and allowed connections', () => {
     );
   });
 
-  it('refuses rules that leave a focal node type of a One-to-Many prompt with nobody to be asked about', async () => {
+  it('refuses rules that leave a focal or listed node type of a One-to-Many prompt with nothing at the other end', async () => {
     const host = createInMemoryHost({
       sections: seededSections((sections) => {
         const prompts =
@@ -1422,6 +1422,7 @@ describe('an edge type’s direction and allowed connections', () => {
                     ...prompt,
                     createEdge: KNOWS,
                     focalTypes: [PERSON, FAMILY_MEMBER],
+                    listedTypes: [PERSON, FAMILY_MEMBER],
                   }
                 : prompt,
           ),
@@ -1444,10 +1445,11 @@ describe('an edge type’s direction and allowed connections', () => {
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
     // Every stage still has two people to connect, but a family member
-    // taking a turn as the focal node would have nobody to be asked about.
+    // taking a turn as the focal node would have nobody to be asked about,
+    // and no family member would be listed.
     const alert = await within(dialog).findByText(/Nothing was saved\./);
     expect(alert.textContent).toBe(
-      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any node type on that stage. Nothing was saved. Change the focal node types of that prompt first, or allow the connections that it needs.',
+      'With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of that prompt first, or allow the connections that it needs.',
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(savedDocument(host, edgeSection(KNOWS)).endpointRules).toBe(
@@ -1455,12 +1457,15 @@ describe('an edge type’s direction and allowed connections', () => {
     );
   });
 
-  it('makes the type directed when a focal node type of a One-to-Many prompt can be asked about only from the other end', async () => {
-    const host = createInMemoryHost({
+  /*
+    Family members may know people. A One-to-Many prompt shows each node of
+    type `focal` and lists the nodes of type `listed`. An undirected type has
+    no focal role, so once the type is directed each focal node is the source
+    of the edges.
+  */
+  const familyKnowsPeople = (focal: string, listed: string) =>
+    createInMemoryHost({
       sections: seededSections((sections) => {
-        // Family members may know people. Once the type is directed, a person
-        // is at the target end of every edge, so a person who is the focal
-        // node is asked about family members from that end.
         layOver(sections, edgeSection(KNOWS), {
           endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: PERSON }],
         });
@@ -1469,28 +1474,58 @@ describe('an edge type’s direction and allowed connections', () => {
         layOver(sections, stageSection('one-to-many-dyad-census-1'), {
           subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
           prompts: (Array.isArray(prompts) ? prompts : []).map(
-            (prompt: unknown) =>
-              isRecord(prompt)
-                ? { ...prompt, createEdge: KNOWS, focalTypes: [PERSON] }
-                : prompt,
+            (prompt: unknown) => {
+              if (!isRecord(prompt)) return prompt;
+              const { focalRole: _stored, ...rest } = prompt;
+              return {
+                ...rest,
+                createEdge: KNOWS,
+                focalTypes: [focal],
+                listedTypes: [listed],
+              };
+            },
           ),
         });
       }),
     });
-    const { user, onClose } = renderEdgeTypeEditor(host, KNOWS);
+
+  const makeDirected = async (host: InMemoryHost) => {
+    const rendered = renderEdgeTypeEditor(host, KNOWS);
     const dialog = await editorDialog();
-    await user.click(
+    await rendered.user.click(
       await within(dialog).findByRole('switch', { name: 'Directed' }),
     );
     const { confirmation } = await confirmedStages(true);
-    await user.click(
+    await rendered.user.click(
       within(confirmation).getByRole('button', { name: 'Make directed' }),
     );
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+    await rendered.user.click(
+      screen.getByRole('button', { name: 'Save entity' }),
+    );
+    return { ...rendered, dialog };
+  };
+
+  it('makes the type directed when every focal node of a One-to-Many prompt is at the end of the edge that its connections allow', async () => {
+    const host = familyKnowsPeople(FAMILY_MEMBER, PERSON);
+    const { dialog, onClose } = await makeDirected(host);
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(within(dialog).queryByText(/Nothing was saved\./)).toBeNull();
     expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(true);
+  });
+
+  it('refuses to make the type directed when the focal nodes of a One-to-Many prompt would be at the other end', async () => {
+    const host = familyKnowsPeople(PERSON, FAMILY_MEMBER);
+    const { dialog, onClose } = await makeDirected(host);
+
+    // Each person would be the source of the edges, and no edge may go from
+    // a person to a family member.
+    const alert = await within(dialog).findByText(/Nothing was saved\./);
+    expect(alert.textContent).toMatch(
+      /^With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type/,
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(undefined);
   });
 
   it('saves a change that leaves no stage newly without work, even where one already was', async () => {

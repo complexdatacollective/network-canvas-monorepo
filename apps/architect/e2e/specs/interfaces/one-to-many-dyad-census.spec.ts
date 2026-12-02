@@ -6,14 +6,14 @@ import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readStageJson } from '../../helpers/read-store.js';
 import { selectOrCreateNodeType } from '../../pageobjects/editor-sections/entity-types.js';
 import {
-  chooseEdgeDirection,
-  chooseRemoval,
-  directionChoice,
-  edgeDirection,
-  focalNodeTypes,
-  removalChoice,
-  removalSetting,
-  setFocalNodeTypes,
+  chooseFocalRole,
+  chooseRepeatedPairs,
+  focalRoleChoice,
+  focalRoleSetting,
+  nodeTypesAt,
+  repeatedPairsChoice,
+  repeatedPairsSetting,
+  setNodeTypesAt,
 } from '../../pageobjects/editor-sections/one-to-many-prompts.js';
 import { addPrompt } from '../../pageobjects/editor-sections/prompts.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
@@ -35,17 +35,17 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
   // The shared prompts section's row dialog, filled with what a One-to-Many
   // prompt is made of (OneToManyDyadCensusPromptsSection.tsx): the family's
   // `PromptTextField` (`label: 'Prompt text'`) and the same `EdgeTypeSection`
-  // DyadCensus uses — rendered bare inside the "Prompt configuration" group,
-  // whose picker offers "Create new edge type", opening the codebook entity
-  // editor ("Edge type name", then "Save entity"). The dialog also renders the
-  // two `SortRulesSection` groups ("Bucket order" / "Bin order"), each a single
-  // list of sort rules covering every node type, both disabled until a
-  // connection type is chosen and entirely optional
-  // (`NodeTypeSortOrderSchema.optional()` in protocol-validation), so left
-  // untouched here. A stage with one node type has no "Focal node types"
-  // field. On an undirected edge type, each pair would be asked about from
-  // both ends, so the dialog shows the removal setting, which a new prompt
-  // starts with "Remove them from the list".
+  // DyadCensus uses, inside the "Edges created by this prompt" section, whose
+  // picker offers "Create new edge type", opening the codebook entity editor
+  // ("Edge type name", then "Save entity"). The dialog also renders the two
+  // `SortRulesSection` groups ("Order of focal nodes" / "Order of the list"),
+  // each a single list of sort rules covering every node type, both disabled
+  // until an edge type is chosen and entirely optional, so left untouched
+  // here. A stage with one node type has no "Focal node types" or "Listed node
+  // types" field: its one type is at both ends, and the prompt saves it at
+  // both. On an undirected edge type, each pair would be asked about from both
+  // ends, so the dialog shows the repeated pairs setting, which a new prompt
+  // starts with "Ask about each pair once".
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Who does this person know?');
     // Scoped to the entity editor's own dialog: the prompt dialog behind it is
@@ -74,7 +74,7 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
     // screen.
     await edgeTypeEditor.waitFor({ state: 'hidden' });
     await expect(
-      removalChoice(architectPage.getByRole('dialog'), 'remove'),
+      repeatedPairsChoice(architectPage.getByRole('dialog'), 'once'),
     ).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -88,20 +88,20 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
   );
 });
 
-// On the fixture's directed edge type (`asks_for_advice`), a person can be at
-// either end of an edge to another person, so the prompt asks which way each
-// edge points. Choosing "From the listed nodes to the focal node" saves the
+// On the fixture's directed edge type (`asks_for_advice`), the prompt asks
+// which end of each edge the focal node is at. Choosing "The target" saves the
 // focal role `target`. The control is absent for an undirected type, and the
-// removal setting is absent for the directed type, because every turn asks
-// about edges in its own direction. The edge type picker offers every edge type, including
-// `lives_with`, whose allowed connections do not include person: choosing it
-// shows why it does not work on this stage instead.
+// repeated pairs setting is absent for the directed type, because the two
+// turns of a pair ask about edges in opposite directions. The edge type
+// picker does not offer `lives_with`, whose allowed connections do not
+// include person: it is listed apart, with the reason and a way to edit it.
 test('saves a prompt that makes the focal node the target of a directed edge type', async ({
   architectPage,
   seed,
 }) => {
   const { protocol, assets } = loadAllInterfacesFixture();
   const advice = typeIdNamed(protocol, 'edge', 'asks_for_advice');
+  const person = typeIdNamed(protocol, 'node', 'person');
   await seed(protocol, { assets });
   await gotoProtocol(architectPage);
 
@@ -117,43 +117,39 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
     );
     const dialog = architectPage.getByRole('dialog');
     const edgeTypes = editor.field('createEdge');
-    for (const name of [
-      'family_edge',
-      'knows',
-      'asks_for_advice',
-      'lives_with',
-    ]) {
+    for (const name of ['family_edge', 'knows', 'asks_for_advice']) {
       await expect(
         edgeTypes.getByRole('radio', { name, exact: true }),
       ).toHaveCount(1);
     }
-    await expect(edgeTypes.getByRole('radio')).toHaveCount(4);
-    await expect(focalNodeTypes(dialog)).toHaveCount(0);
-
-    await edgeTypes
-      .getByRole('radio', { name: 'lives_with', exact: true })
-      .locator('xpath=ancestor::label[1]')
-      .click();
+    await expect(edgeTypes.getByRole('radio')).toHaveCount(3);
+    const unusable = dialog.getByRole('list', {
+      name: 'Cannot be used on this stage',
+      exact: true,
+    });
+    await expect(unusable).toContainText('lives_with');
     await expect(
-      dialog.getByText(
-        'The edge type lives_with cannot connect two nodes of type person. Choose another edge type, or change the allowed connections of lives_with.',
-      ),
+      unusable.getByRole('button', {
+        name: 'Edit allowed connections of lives_with',
+        exact: true,
+      }),
     ).toBeVisible();
 
     await edgeTypes
       .getByRole('radio', { name: 'knows', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(edgeDirection(dialog)).toHaveCount(0);
-    await expect(removalSetting(dialog)).toHaveCount(1);
+    await expect(focalRoleSetting(dialog)).toHaveCount(0);
+    await expect(repeatedPairsSetting(dialog)).toHaveCount(1);
+    await expect(nodeTypesAt(dialog, 'focal')).toHaveCount(0);
 
     await edgeTypes
       .getByRole('radio', { name: 'asks_for_advice', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(directionChoice(dialog, 'fromFocal')).toBeChecked();
-    await expect(removalSetting(dialog)).toHaveCount(0);
-    await chooseEdgeDirection(dialog, 'toFocal');
+    await expect(focalRoleChoice(dialog, 'source')).toBeChecked();
+    await expect(repeatedPairsSetting(dialog)).toHaveCount(0);
+    await chooseFocalRole(dialog, 'target');
   });
 
   await editor.expectNoIssues();
@@ -169,25 +165,26 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
   expect(stage.prompts[0]).toMatchObject({
     createEdge: advice,
     focalRole: 'target',
-    // A new prompt removes nodes after their turn, and keeps that setting
-    // while it is hidden, so it still applies if the edge type changes.
-    removeAfterConsideration: true,
+    focalTypes: [person],
+    listedTypes: [person],
   });
+  // The repeated pairs setting is saved only while the dialog shows it.
+  expect(stage.prompts[0]).not.toHaveProperty('removeAfterConsideration');
 });
 
-// On a stage with two node types, a prompt names its focal node types. A new
-// prompt starts with both; choosing `lives_with`, which connects only family
-// members, leaves only family member ticked. Ticking person again keeps it
-// with an error, because `lives_with` cannot connect a person to anything,
-// and the prompt is saved once it is unticked.
+// On a stage with two node types, a prompt names its focal and its listed
+// node types. `lives_with` connects only family members, so choosing it leaves
+// only family member at each end, and person is disabled at both ends with
+// the reason.
 //
-// `asks_for_advice` goes from a person to a person or a family member, so a
-// family member can only be the target of an edge. A prompt about family
-// members alone has nothing to choose about the direction. A prompt about
-// both types is valid: a person can be at either end, so the direction is
-// asked, and a family member's turn asks about edges that a person's turn
-// already asked about, so the removal setting is asked too.
-test('saves the focal node types of prompts on a stage with two node types', async ({
+// `asks_for_advice` goes from a person to a person or a family member. With
+// the focal node at the source end, only a person can be the focal node. With
+// the focal node at the target end, both types can be focal and only a person
+// can be listed, so the family member at the listed end is dropped.
+//
+// `knows` connects any two node types, so a new prompt starts with both types
+// at each end, and a pair can come up twice.
+test('saves the focal and listed node types of prompts on a stage with two node types', async ({
   architectPage,
   seed,
 }) => {
@@ -196,6 +193,7 @@ test('saves the focal node types of prompts on a stage with two node types', asy
   const familyMember = typeIdNamed(protocol, 'node', 'family member');
   const livesWith = typeIdNamed(protocol, 'edge', 'lives_with');
   const advice = typeIdNamed(protocol, 'edge', 'asks_for_advice');
+  const knows = typeIdNamed(protocol, 'edge', 'knows');
   await seed(protocol, { assets });
   await gotoProtocol(architectPage);
 
@@ -208,36 +206,32 @@ test('saves the focal node types of prompts on a stage with two node types', asy
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Who does this person live with?');
     const dialog = architectPage.getByRole('dialog');
-    const focal = focalNodeTypes(dialog);
-    await expect(focal.getByRole('checkbox', { name: 'person' })).toBeChecked();
-    await expect(
-      focal.getByRole('checkbox', { name: 'family member' }),
-    ).toBeChecked();
-    await expect(focal.getByRole('button', { name: /edit/i })).toHaveCount(0);
+    await expect(nodeTypesAt(dialog, 'focal')).toHaveCount(0);
 
     await editor
       .field('createEdge')
       .getByRole('radio', { name: 'lives_with', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(
-      focal.getByRole('checkbox', { name: 'person' }),
-    ).not.toBeChecked();
-
-    await setFocalNodeTypes(dialog, ['person', 'family member']);
-    await expect(
-      dialog.getByText(
-        'The edge type lives_with cannot connect a node of type person to a node of any type on this stage, so the participant would have no nodes to select when a node of type person is the focal node. Remove person from the focal node types, or change the allowed connections of lives_with.',
-      ),
-    ).toBeVisible();
-    await setFocalNodeTypes(dialog, ['family member']);
-    await expect(removalSetting(dialog)).toHaveCount(1);
+    for (const end of ['focal', 'listed'] as const) {
+      const types = nodeTypesAt(dialog, end);
+      await expect(
+        types.getByRole('checkbox', { name: 'family member' }),
+      ).toBeChecked();
+      const personBox = types.getByRole('checkbox', { name: 'person' });
+      await expect(personBox).not.toBeChecked();
+      await expect(personBox).toBeDisabled();
+      await expect(personBox).toHaveAccessibleDescription(
+        'An edge of type lives_with cannot connect this node type to any node type on this stage.',
+      );
+    }
+    await expect(repeatedPairsSetting(dialog)).toHaveCount(1);
   });
 
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText(
       'Prompt text',
-      'Who does this family member go to for advice?',
+      'Who goes to this person for advice?',
     );
     const dialog = architectPage.getByRole('dialog');
     await editor
@@ -245,23 +239,49 @@ test('saves the focal node types of prompts on a stage with two node types', asy
       .getByRole('radio', { name: 'asks_for_advice', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await setFocalNodeTypes(dialog, ['family member']);
-    await expect(edgeDirection(dialog)).toHaveCount(0);
-    await expect(removalSetting(dialog)).toHaveCount(0);
+    await expect(focalRoleChoice(dialog, 'source')).toBeChecked();
+    await expect(
+      nodeTypesAt(dialog, 'focal').getByRole('checkbox', {
+        name: 'family member',
+      }),
+    ).toBeDisabled();
+    await expect(
+      nodeTypesAt(dialog, 'listed').getByRole('checkbox', {
+        name: 'family member',
+      }),
+    ).toBeChecked();
+
+    await chooseFocalRole(dialog, 'target');
+    await expect(
+      nodeTypesAt(dialog, 'listed').getByRole('checkbox', {
+        name: 'family member',
+      }),
+    ).toBeDisabled();
+    await setNodeTypesAt(dialog, 'focal', ['person', 'family member']);
+    await expect(repeatedPairsSetting(dialog)).toHaveCount(0);
   });
 
   await addPrompt(editor.field('prompts'), async () => {
-    await editor.fillRichText('Prompt text', 'Who asks whom for advice?');
+    await editor.fillRichText('Prompt text', 'Who knows whom?');
     const dialog = architectPage.getByRole('dialog');
     await editor
       .field('createEdge')
-      .getByRole('radio', { name: 'asks_for_advice', exact: true })
+      .getByRole('radio', { name: 'knows', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await setFocalNodeTypes(dialog, ['person', 'family member']);
-    await expect(edgeDirection(dialog)).toHaveCount(1);
-    await expect(directionChoice(dialog, 'fromFocal')).toBeChecked();
-    await chooseRemoval(dialog, 'keep');
+    for (const end of ['focal', 'listed'] as const) {
+      for (const name of ['person', 'family member']) {
+        await expect(
+          nodeTypesAt(dialog, end).getByRole('checkbox', { name }),
+        ).toBeChecked();
+      }
+    }
+    await expect(focalRoleSetting(dialog)).toHaveCount(0);
+    await expect(repeatedPairsChoice(dialog, 'once')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await chooseRepeatedPairs(dialog, 'twice');
   });
 
   await editor.expectNoIssues();
@@ -277,18 +297,21 @@ test('saves the focal node types of prompts on a stage with two node types', asy
   expect(stage.prompts[0]).toMatchObject({
     createEdge: livesWith,
     focalTypes: [familyMember],
+    listedTypes: [familyMember],
     removeAfterConsideration: true,
   });
   expect(stage.prompts[0]).not.toHaveProperty('focalRole');
   expect(stage.prompts[1]).toMatchObject({
     createEdge: advice,
-    focalTypes: [familyMember],
-  });
-  expect(stage.prompts[1]).not.toHaveProperty('focalRole');
-  expect(stage.prompts[1]).toHaveProperty('removeAfterConsideration', true);
-  expect(stage.prompts[2]).toMatchObject({
-    createEdge: advice,
+    focalRole: 'target',
     focalTypes: [person, familyMember],
+    listedTypes: [person],
+  });
+  expect(stage.prompts[1]).not.toHaveProperty('removeAfterConsideration');
+  expect(stage.prompts[2]).toMatchObject({
+    createEdge: knows,
+    focalTypes: [person, familyMember],
+    listedTypes: [person, familyMember],
   });
   expect(stage.prompts[2]).not.toHaveProperty('focalRole');
   expect(stage.prompts[2]).not.toHaveProperty('removeAfterConsideration');

@@ -91,15 +91,14 @@ means:
 - `getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)`,
   for the node types that a One-to-Many Dyad Census prompt lists for a focal
   node type
-- `resolveFocalRole(codebook, edgeType, focalType, nodeTypes, preferredRole)`,
-  for the end of each edge that a focal node of a One-to-Many Dyad Census
-  prompt is on
-- `focalRoleIsAChoice(codebook, edgeType, focalType, nodeTypes)`, for whether
-  the prompt's stored focal role decides that end
-- `focalTurnsAskAboutSameEdge(codebook, edgeType, focalRole, listedRole)`, for
-  whether the turns of two focal nodes ask about the same edge
-- `oneToManyAsksAboutAnEdgeTwice(codebook, edgeType, focalTypes, nodeTypes, preferredRole)`,
-  for whether a prompt's `removeAfterConsideration` setting changes anything
+- `getFocalNodeTypes(codebook, edgeType, nodeTypes, focalRole)`, for the node
+  types of `nodeTypes` that can be focal on a One-to-Many Dyad Census prompt
+  whose focal node is at the `focalRole` end, because the edge type connects
+  them to at least one type of `nodeTypes`
+- `oneToManyRepeatsPairs(codebook, edgeType, focalTypes, listedTypes)`, for
+  whether a One-to-Many Dyad Census prompt asks about the same edge on the
+  turns of both of its nodes, so that its `removeAfterConsideration` setting
+  changes something. This happens only on an undirected edge type
 - `getEligibleOrderedPairs(codebook, edgeType, nodes)`
 - `validateNetworkAgainstEndpointRules(network, codebook)`
 - `collapseUndirectedEndpointRules(rules)`

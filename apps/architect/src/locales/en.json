@@ -3947,25 +3947,41 @@
     "defaultMessage": "descending",
     "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after a property: items are sorted from highest to lowest."
   },
+  "architect.summary.prompt.dyadCensusPairs": {
+    "defaultMessage": "Pairs that the participant is asked about",
+    "description": "Row label in a Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value lists each pair of node types whose nodes the participant is asked about, and how many questions each pair of nodes gets."
+  },
+  "architect.summary.prompt.dyadPairBothDirections": {
+    "defaultMessage": "Two questions about each pair, one for each direction",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, so the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first."
+  },
+  "architect.summary.prompt.dyadPairOnce": {
+    "defaultMessage": "One question about each pair",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is undirected, so the participant is asked once about each pair of nodes of these types."
+  },
+  "architect.summary.prompt.dyadPairOneDirection": {
+    "defaultMessage": "One question about each pair, about an edge from the node of type {source} to the node of type {target}",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, and its allowed connections permit an edge in only one direction between these types. source and target are node type names."
+  },
+  "architect.summary.prompt.edgeDirection": {
+    "defaultMessage": "Edge direction",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”."
+  },
   "architect.summary.prompt.edgeStrengthAttribute": {
     "defaultMessage": "Edge Strength Attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge variable that records the strength of a connection."
   },
-  "architect.summary.prompt.edgesCreated": {
-    "defaultMessage": "Edges created on this prompt",
-    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed and its allowed connections let a focal node type be at either end of an edge. Its value says which way the edges point for those focal node types, for example “From the focal node to the listed nodes”."
-  },
   "architect.summary.prompt.edgesFromFocal": {
     "defaultMessage": "From the focal node to the listed nodes",
-    "description": "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list."
+    "description": "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list."
   },
   "architect.summary.prompt.edgesToFocal": {
     "defaultMessage": "From the listed nodes to the focal node",
-    "description": "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about)."
+    "description": "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about)."
   },
   "architect.summary.prompt.focalTypes": {
     "defaultMessage": "Focal node types",
-    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt names its focal node types; its value is those node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's focal node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
   },
   "architect.summary.prompt.highlightattribute": {
     "defaultMessage": "Nomination attribute",
@@ -3974,6 +3990,10 @@
   "architect.summary.prompt.inThisOrder": {
     "defaultMessage": "in this order",
     "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after \"Node type\". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes."
+  },
+  "architect.summary.prompt.listedTypes": {
+    "defaultMessage": "Listed node types",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's listed node types. On each turn, the participant selects nodes of these types from a list."
   },
   "architect.summary.prompt.negativeOptionLabel": {
     "defaultMessage": "Negative Option Label",

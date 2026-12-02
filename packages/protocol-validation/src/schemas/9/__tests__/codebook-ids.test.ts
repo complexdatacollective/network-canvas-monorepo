@@ -403,6 +403,8 @@ const EVERY_REFERENCE_KIND = [
   'T NetworkComposer stages.#.edges.#.subject.type',
   'T NetworkComposer stages.#.nodes.#.subject.type',
   'T OneToManyDyadCensus stages.#.prompts.#.createEdge',
+  'T OneToManyDyadCensus stages.#.prompts.#.focalTypes.#',
+  'T OneToManyDyadCensus stages.#.prompts.#.listedTypes.#',
   'T OneToManyDyadCensus stages.#.subject.types.#',
   'T OrdinalBin stages.#.subject.types.#',
   'T Sociogram stages.#.prompts.#.edges.create',

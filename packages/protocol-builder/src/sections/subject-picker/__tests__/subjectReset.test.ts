@@ -6,7 +6,7 @@ import {
   fitPromptsToNodeTypes,
   presetsDescribeNodeType,
   promptsDescribeNodeType,
-  promptsNameFocalType,
+  promptsNameOneToManyType,
   promptsNeedingNodeType,
   SUBJECT_INDEPENDENT_FIELDS,
   SUBJECT_INDEPENDENT_PARTS,
@@ -235,78 +235,59 @@ describe('the prompts that need a node type', () => {
   });
 });
 
-describe('fitting focal node types to the node types a stage shows', () => {
+describe('fitting focal and listed node types to the node types a stage shows', () => {
   const [A, B, C] = ['type-a', 'type-b', 'type-c'];
 
-  it('takes a removed type out of the focal node types, as it does from a sort rule', () => {
-    expect(
-      fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', createEdge: 'knows', focalTypes: [A, B] }],
-        [B],
-        [A, C],
-        [A, B, C],
-      ),
-    ).toEqual([{ id: 'prompt-1', createEdge: 'knows', focalTypes: [A] }]);
-    expect(promptsDescribeNodeType([{ focalTypes: [A, B] }], B)).toBe(true);
-    expect(promptsNameFocalType([{ focalTypes: [A, B] }], B)).toBe(true);
-    expect(promptsNameFocalType([{ focalTypes: [A] }, {}], B)).toBe(false);
-  });
-
-  it('gives a prompt with no focal node types the types the stage showed before, when a type is added', () => {
+  it('takes a removed type out of the focal and the listed node types, as it does from a sort rule', () => {
     expect(
       fitPromptsToNodeTypes(
         [
-          { id: 'prompt-1', createEdge: 'knows' },
-          { id: 'prompt-2', createEdge: 'knows', focalTypes: [A] },
+          {
+            id: 'prompt-1',
+            createEdge: 'knows',
+            focalTypes: [A, B],
+            listedTypes: [B, C],
+          },
         ],
-        [],
-        [A, B],
-        [A],
-      ),
-    ).toEqual([
-      { id: 'prompt-1', createEdge: 'knows', focalTypes: [A] },
-      { id: 'prompt-2', createEdge: 'knows', focalTypes: [A] },
-    ]);
-    expect(
-      fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', createEdge: 'knows' }],
         [B],
         [A, C],
-        [A, B],
       ),
-    ).toEqual([{ id: 'prompt-1', createEdge: 'knows', focalTypes: [A] }]);
+    ).toEqual([
+      {
+        id: 'prompt-1',
+        createEdge: 'knows',
+        focalTypes: [A],
+        listedTypes: [C],
+      },
+    ]);
+    expect(
+      promptsDescribeNodeType([{ focalTypes: [A], listedTypes: [B] }], B),
+    ).toBe(true);
+    expect(promptsNameOneToManyType([{ focalTypes: [A, B] }], B)).toBe(true);
+    expect(promptsNameOneToManyType([{ listedTypes: [B] }], B)).toBe(true);
+    expect(
+      promptsNameOneToManyType([{ focalTypes: [A], listedTypes: [A] }, {}], B),
+    ).toBe(false);
   });
 
-  it('gives focal node types only to the prompts of a One-to-Many Dyad Census stage', () => {
+  it('keeps an end that a removal empties, so that the removal can be refused', () => {
     expect(
       fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', createEdge: 'knows' }],
+        [{ id: 'prompt-1', focalTypes: [B], listedTypes: [A] }],
+        [B],
+        [A],
+      ),
+    ).toEqual([{ id: 'prompt-1', focalTypes: [], listedTypes: [A] }]);
+  });
+
+  it('puts no added type into the focal or the listed node types', () => {
+    expect(
+      fitPromptsToNodeTypes(
+        [{ id: 'prompt-1', focalTypes: [A], listedTypes: [A] }],
         [],
         [A, B],
       ),
     ).toBeUndefined();
-  });
-
-  it('leaves a prompt with no focal node types alone when a type is only removed', () => {
-    expect(
-      fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', createEdge: 'knows' }],
-        [C],
-        [A, B],
-        [A, B, C],
-      ),
-    ).toBeUndefined();
-  });
-
-  it('removes the focal node types when the stage is left showing one type', () => {
-    expect(
-      fitPromptsToNodeTypes(
-        [{ id: 'prompt-1', createEdge: 'knows', focalTypes: [A] }],
-        [B],
-        [A],
-        [A, B],
-      ),
-    ).toEqual([{ id: 'prompt-1', createEdge: 'knows' }]);
   });
 });
 
@@ -315,50 +296,70 @@ describe('the One-to-Many Dyad Census prompts that need a node type', () => {
   // Knows joins a person to a place, and a group to a group.
   const allowsAnyPair = (_edgeType: string, types: readonly string[]) =>
     (types.includes(PERSON) && types.includes(PLACE)) || types.includes(GROUP);
-  const isAskedAbout = (
-    _edgeType: string,
-    focalType: string,
-    types: readonly string[],
-  ) =>
-    focalType === GROUP
-      ? types.includes(GROUP)
-      : types.includes(focalType === PERSON ? PLACE : PERSON);
+  const partnersOf = (type: string) =>
+    type === GROUP ? [GROUP] : [type === PERSON ? PLACE : PERSON];
+  const withoutPartner = ({
+    focalTypes,
+    listedTypes,
+  }: Readonly<{
+    focalTypes: readonly string[];
+    listedTypes: readonly string[];
+  }>) => ({
+    focal: focalTypes.filter(
+      (type) => !partnersOf(type).some((other) => listedTypes.includes(other)),
+    ),
+    listed: listedTypes.filter(
+      (type) => !partnersOf(type).some((other) => focalTypes.includes(other)),
+    ),
+  });
 
-  it('names a prompt that would be left with no focal node types', () => {
+  it('names a prompt that would be left with no focal or no listed node types', () => {
     expect(
       promptsNeedingNodeType(
         [
-          { createEdge: 'knows', focalTypes: [GROUP] },
-          { createEdge: 'knows', focalTypes: [GROUP, PERSON] },
+          { createEdge: 'knows', focalTypes: [GROUP], listedTypes: [GROUP] },
+          {
+            createEdge: 'knows',
+            focalTypes: [GROUP, PERSON],
+            listedTypes: [GROUP, PLACE],
+          },
+          {
+            createEdge: 'knows',
+            focalTypes: [PERSON],
+            listedTypes: [GROUP],
+          },
         ],
         GROUP,
         [PERSON, PLACE],
         allowsAnyPair,
-        isAskedAbout,
-      ),
-    ).toEqual({ highlight: [], connect: [], focal: [1] });
-  });
-
-  it('names a prompt with a focal node type that would have nobody to be asked about', () => {
-    expect(
-      promptsNeedingNodeType(
-        [
-          { createEdge: 'knows', focalTypes: [PERSON] },
-          { createEdge: 'knows', focalTypes: [GROUP] },
-          { createEdge: 'knows' },
-        ],
-        PLACE,
-        [PERSON, GROUP],
-        allowsAnyPair,
-        isAskedAbout,
+        withoutPartner,
       ),
     ).toEqual({ highlight: [], connect: [], focal: [1, 3] });
   });
 
-  it('judges focal node types only on a One-to-Many Dyad Census stage', () => {
+  it('names a prompt with a type that would have nothing to be connected to', () => {
     expect(
       promptsNeedingNodeType(
-        [{ createEdge: 'knows', focalTypes: [GROUP] }],
+        [
+          {
+            createEdge: 'knows',
+            focalTypes: [PERSON, GROUP],
+            listedTypes: [PLACE, GROUP],
+          },
+          { createEdge: 'knows', focalTypes: [GROUP], listedTypes: [GROUP] },
+        ],
+        PLACE,
+        [PERSON, GROUP],
+        allowsAnyPair,
+        withoutPartner,
+      ),
+    ).toEqual({ highlight: [], connect: [], focal: [1] });
+  });
+
+  it('judges focal and listed node types only on a One-to-Many Dyad Census stage', () => {
+    expect(
+      promptsNeedingNodeType(
+        [{ createEdge: 'knows', focalTypes: [GROUP], listedTypes: [GROUP] }],
         GROUP,
         [PERSON, PLACE],
         allowsAnyPair,

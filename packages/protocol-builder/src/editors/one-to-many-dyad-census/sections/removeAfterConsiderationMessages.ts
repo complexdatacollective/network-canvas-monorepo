@@ -1,34 +1,36 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 
 /**
- * The words for a One-to-Many Dyad Census prompt's removal setting: whether a
- * node that has taken its turn as the focal node stays in the lists of later
- * turns. The prompt dialog and the printable protocol summary both name it.
+ * The words for a One-to-Many Dyad Census prompt's removal setting, which
+ * decides whether a pair of nodes that comes up twice is asked about once or
+ * twice. The prompt dialog and the printable protocol summary both name it.
  */
 export const removeAfterConsiderationMessages = defineMessages({
   fieldLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.fieldLabel',
-    defaultMessage: 'Nodes that have already been the focal node',
+    id: 'protocolBuilder.removeAfterConsideration.repeatedPairsLabel',
+    defaultMessage: 'Repeated pairs',
     description:
-      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether a node stays in the list after it has taken its turn as the focal node, and the name of the same setting in the printable protocol summary. The focal node is the node that the participant is asked about at that moment.',
+      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether the participant is asked about a pair of nodes once or twice, and the name of the same setting in the printable protocol summary. A pair comes up twice when each of its two nodes can be the node that is shown and can also be listed.',
   },
   hint: {
-    id: 'protocolBuilder.removeAfterConsideration.hint',
+    id: 'protocolBuilder.removeAfterConsideration.repeatedPairsHint',
     defaultMessage:
-      'When a node takes its turn as the focal node, the participant is asked about the edge between it and each node in the list. If the node stays in the list after its turn, the participant can be asked about the same edge again when another node is the focal node.',
+      'With these settings, each pair of nodes comes up twice: once when the first node of the pair is shown, and again when the second node is shown.',
     description:
-      'Guidance under the control that decides whether a node stays in the list after it has taken its turn as the focal node, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when a later turn could ask about an edge that an earlier turn asked about.',
+      'Guidance under the control that decides whether a pair of nodes is asked about once or twice, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when the edge type is undirected and the same node types can be shown and listed.',
   },
   removeLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.removeLabel',
-    defaultMessage: 'Remove them from the list',
+    id: 'protocolBuilder.removeAfterConsideration.askOnceLabel',
+    defaultMessage:
+      'Ask about each pair once. A node that has been shown is no longer listed.',
     description:
-      'The answer that takes a node out of the list that the participant chooses from once it has taken its turn as the focal node.',
+      'The answer that asks about each pair of nodes once: after a node has been shown, it is removed from the list that the participant selects from.',
   },
   keepLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.keepLabel',
-    defaultMessage: 'Keep them in the list',
+    id: 'protocolBuilder.removeAfterConsideration.askTwiceLabel',
+    defaultMessage:
+      'Ask about each pair twice. The answers that the participant gave earlier are already selected.',
     description:
-      'The answer that leaves a node in the list that the participant chooses from after it has taken its turn as the focal node, so that an answer can be revisited.',
+      'The answer that asks about each pair of nodes twice: a node that has been shown stays in the list, and when the pair comes up again, the participant sees the answer that they gave the first time.',
   },
 });

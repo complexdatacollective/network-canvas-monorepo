@@ -1,4 +1,5 @@
 import { get, isNull } from 'es-toolkit/compat';
+import { ArrowLeftRight, ArrowRight, Minus } from 'lucide-react';
 import { type ReactNode, useContext } from 'react';
 
 import {
@@ -11,6 +12,10 @@ import {
   OrderedList,
   UnorderedList,
 } from '@codaco/fresco-ui/typography/UnorderedList';
+import {
+  type DrawnPair,
+  drawnPair,
+} from '@codaco/protocol-builder/editors/dyad-census/drawnCensusPairs';
 import { removeAfterConsiderationMessages } from '@codaco/protocol-builder/editors/one-to-many-dyad-census/removeAfterConsiderationMessages';
 import {
   type CurrentProtocol,
@@ -19,10 +24,9 @@ import {
   NOMINATION_ORDER_SORT_KEY,
 } from '@codaco/protocol-validation';
 import {
-  type FocalRole,
-  focalRoleIsAChoice,
+  getCensusTypePairs,
   isDirectedEdgeType,
-  oneToManyAsksAboutAnEdgeTwice,
+  oneToManyRepeatsPairs,
 } from '@codaco/protocol-validation/edge-type-rules';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
@@ -158,25 +162,56 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.focalTypes',
     defaultMessage: 'Focal node types',
     description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt names its focal node types; its value is those node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's focal node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about.",
   },
-  edgesCreated: {
-    id: 'architect.summary.prompt.edgesCreated',
-    defaultMessage: 'Edges created on this prompt',
+  listedTypes: {
+    id: 'architect.summary.prompt.listedTypes',
+    defaultMessage: 'Listed node types',
     description:
-      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed and its allowed connections let a focal node type be at either end of an edge. Its value says which way the edges point for those focal node types, for example “From the focal node to the listed nodes”.",
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's listed node types. On each turn, the participant selects nodes of these types from a list.",
+  },
+  edgeDirection: {
+    id: 'architect.summary.prompt.edgeDirection',
+    defaultMessage: 'Edge direction',
+    description:
+      "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”.",
   },
   edgesFromFocal: {
     id: 'architect.summary.prompt.edgesFromFocal',
     defaultMessage: 'From the focal node to the listed nodes',
     description:
-      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list.",
+      "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list.",
   },
   edgesToFocal: {
     id: 'architect.summary.prompt.edgesToFocal',
     defaultMessage: 'From the listed nodes to the focal node',
     description:
-      "Value of the Edges created on this prompt row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
+      "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
+  },
+  dyadCensusPairs: {
+    id: 'architect.summary.prompt.dyadCensusPairs',
+    defaultMessage: 'Pairs that the participant is asked about',
+    description:
+      "Row label in a Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value lists each pair of node types whose nodes the participant is asked about, and how many questions each pair of nodes gets.",
+  },
+  dyadPairOnce: {
+    id: 'architect.summary.prompt.dyadPairOnce',
+    defaultMessage: 'One question about each pair',
+    description:
+      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is undirected, so the participant is asked once about each pair of nodes of these types.',
+  },
+  dyadPairBothDirections: {
+    id: 'architect.summary.prompt.dyadPairBothDirections',
+    defaultMessage: 'Two questions about each pair, one for each direction',
+    description:
+      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, so the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first.',
+  },
+  dyadPairOneDirection: {
+    id: 'architect.summary.prompt.dyadPairOneDirection',
+    defaultMessage:
+      'One question about each pair, about an edge from the node of type {source} to the node of type {target}',
+    description:
+      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, and its allowed connections permit an edge in only one direction between these types. source and target are node type names.',
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
@@ -409,89 +444,70 @@ const highlightRows = (highlight: unknown, intl: IntlShape): ReactNode[][] =>
 
 type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
 
-/** The focal node types that a One to Many Dyad Census prompt names. */
-const focalTypeRows = (
-  stageType: string | undefined,
-  prompt: Record<string, unknown>,
-  intl: IntlShape,
-): ReactNode[][] =>
-  stageType === 'OneToManyDyadCensus' && Array.isArray(prompt.focalTypes)
-    ? [
-        [
-          intl.formatMessage(extraMessages.focalTypes),
-          <span key="focal-types" className="inline-flex flex-wrap gap-2">
-            {prompt.focalTypes.flatMap((type: unknown) =>
-              typeof type === 'string'
-                ? [
-                    <EntityBadge
-                      key={type}
-                      entity="node"
-                      type={type}
-                      tiny
-                      link
-                    />,
-                  ]
-                : [],
-            )}
-          </span>,
-        ],
-      ]
-    : [];
-
-const stringsOf = (value: unknown): string[] | undefined =>
+const stringsOf = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === 'string')
-    : undefined;
+    : [];
+
+const nodeTypeBadges = (key: string, types: readonly string[]) => (
+  <span key={key} className="inline-flex flex-wrap gap-2">
+    {types.map((type) => (
+      <EntityBadge key={type} entity="node" type={type} tiny link />
+    ))}
+  </span>
+);
 
 /**
- * The settings of a One to Many Dyad Census prompt that change what it asks:
- * the direction of its directed edges, where a focal node type could be at
- * either end of one, and whether a node is removed from the list after its
- * turn, where a later turn could ask about an edge that an earlier turn asked
- * about.
+ * The settings of a One to Many Dyad Census prompt: the node types at each end
+ * of its edges, which way the edges point when its edge type is directed, and
+ * whether each pair is asked about once or twice when a pair can come up
+ * twice.
  */
 const oneToManyRows = (
   stageType: string | undefined,
   prompt: Record<string, unknown>,
-  stageNodeTypes: readonly string[],
   codebook: EdgeRulesCodebook,
   intl: IntlShape,
 ): ReactNode[][] => {
+  if (stageType !== 'OneToManyDyadCensus') return [];
+  const focalTypes = stringsOf(prompt.focalTypes);
+  const listedTypes = stringsOf(prompt.listedTypes);
   const edgeType = prompt.createEdge;
-  if (stageType !== 'OneToManyDyadCensus' || typeof edgeType !== 'string') {
-    return [];
-  }
-  const focalRole: FocalRole =
-    prompt.focalRole === 'target' ? 'target' : 'source';
-  const focalTypes = (stringsOf(prompt.focalTypes) ?? stageNodeTypes).filter(
-    (type) => stageNodeTypes.includes(type),
-  );
-  const asksDirection =
-    isDirectedEdgeType(codebook, edgeType) &&
-    focalTypes.some((type) =>
-      focalRoleIsAChoice(codebook, edgeType, type, stageNodeTypes),
-    );
-  const asksRemoval = oneToManyAsksAboutAnEdgeTwice(
-    codebook,
-    edgeType,
-    focalTypes,
-    stageNodeTypes,
-    focalRole,
-  );
+  const directed =
+    typeof edgeType === 'string' && isDirectedEdgeType(codebook, edgeType);
+  const repeatsPairs =
+    typeof edgeType === 'string' &&
+    oneToManyRepeatsPairs(codebook, edgeType, focalTypes, listedTypes);
   return [
-    ...(asksDirection
+    ...(focalTypes.length > 0
       ? [
           [
-            intl.formatMessage(extraMessages.edgesCreated),
+            intl.formatMessage(extraMessages.focalTypes),
+            nodeTypeBadges('focal-types', focalTypes),
+          ],
+        ]
+      : []),
+    ...(listedTypes.length > 0
+      ? [
+          [
+            intl.formatMessage(extraMessages.listedTypes),
+            nodeTypeBadges('listed-types', listedTypes),
+          ],
+        ]
+      : []),
+    ...(directed
+      ? [
+          [
+            intl.formatMessage(extraMessages.edgeDirection),
             intl.formatMessage(
-              focalRole === 'target'
+              prompt.focalRole === 'target'
                 ? extraMessages.edgesToFocal
                 : extraMessages.edgesFromFocal,
             ),
           ],
         ]
       : []),
-    ...(asksRemoval
+    ...(repeatsPairs
       ? [
           [
             intl.formatMessage(removeAfterConsiderationMessages.fieldLabel),
@@ -503,6 +519,78 @@ const oneToManyRows = (
           ],
         ]
       : []),
+  ];
+};
+
+const PAIR_ICON = 'size-4 shrink-0 rtl:-scale-x-100';
+
+const DyadCensusPair = ({
+  pair,
+  codebook,
+}: {
+  pair: DrawnPair;
+  codebook: CurrentProtocol['codebook'];
+}) => {
+  const intl = useAppIntl();
+  const nodeTypeName = (type: string) => codebook.node?.[type]?.name ?? type;
+  const questions =
+    pair.questions === 'bothDirections'
+      ? intl.formatMessage(extraMessages.dyadPairBothDirections)
+      : pair.questions === 'once'
+        ? intl.formatMessage(extraMessages.dyadPairOnce)
+        : intl.formatMessage(extraMessages.dyadPairOneDirection, {
+            source: nodeTypeName(pair.start),
+            target: nodeTypeName(pair.end),
+          });
+  return (
+    <li>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <EntityBadge entity="node" type={pair.start} tiny link />
+        {pair.arrows === 'both' && (
+          <ArrowLeftRight aria-hidden className={PAIR_ICON} />
+        )}
+        {pair.arrows === 'end' && (
+          <ArrowRight aria-hidden className={PAIR_ICON} />
+        )}
+        {pair.arrows === 'none' && <Minus aria-hidden className={PAIR_ICON} />}
+        <EntityBadge entity="node" type={pair.end} tiny link />
+        <small>{questions}</small>
+      </span>
+    </li>
+  );
+};
+
+/**
+ * The pairs of node types that a Dyad Census prompt asks about, each with the
+ * number of questions that the participant answers about each pair of nodes.
+ * Pairs that the edge type's allowed connections exclude are left out.
+ */
+const dyadCensusRows = (
+  stageType: string | undefined,
+  prompt: Record<string, unknown>,
+  stageNodeTypes: readonly string[],
+  codebook: CurrentProtocol['codebook'],
+  intl: IntlShape,
+): ReactNode[][] => {
+  const edgeType = prompt.createEdge;
+  if (stageType !== 'DyadCensus' || typeof edgeType !== 'string') return [];
+  const asked = getCensusTypePairs(codebook, edgeType, stageNodeTypes).filter(
+    ({ questions }) => questions !== 'none',
+  );
+  if (asked.length === 0) return [];
+  return [
+    [
+      intl.formatMessage(extraMessages.dyadCensusPairs),
+      <UnorderedList key="dyad-census-pairs">
+        {asked.map((pair) => (
+          <DyadCensusPair
+            key={`${pair.first}-${pair.second}`}
+            pair={drawnPair(pair)}
+            codebook={codebook}
+          />
+        ))}
+      </UnorderedList>,
+    ],
   ];
 };
 
@@ -561,7 +649,7 @@ type PromptProps = {
   text: LocalizedString;
   /** The type of the stage the prompt belongs to. */
   stageType?: string;
-  /** The node types of the stage the prompt belongs to. */
+  /** The node types of the stage that the prompt belongs to. */
   stageNodeTypes?: readonly string[];
   additionalAttributes?: Array<{
     variable: string;
@@ -594,8 +682,8 @@ const Prompt = ({
     ],
     ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
-    ...focalTypeRows(stageType, prompt, intl),
-    ...oneToManyRows(stageType, prompt, stageNodeTypes, codebook, intl),
+    ...dyadCensusRows(stageType, prompt, stageNodeTypes, codebook, intl),
+    ...oneToManyRows(stageType, prompt, codebook, intl),
     ...highlightRows(prompt.highlight, intl),
   ];
 

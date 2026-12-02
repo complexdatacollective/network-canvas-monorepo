@@ -6,7 +6,7 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { testId, testTypeId } from '../../testing/testId.ts';
 import {
   heldByDraft,
-  stagesLeftWithUnworkableFocalTypes,
+  stagesLeftWithUnworkableOneToManyTypes,
   stagesWithDraft,
 } from '../edgeTypeStages.ts';
 
@@ -25,6 +25,8 @@ const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
       id: testId(`${id}/prompt`),
       text: { 'en-US': 'Who does this person know?' },
       createEdge: EDGE,
+      focalTypes: [PERSON],
+      listedTypes: [PERSON],
       ...prompt,
     },
   ],
@@ -89,7 +91,7 @@ describe('what a stage draft of any shape binds an edge type to', () => {
   });
 });
 
-describe('the stages that an edge type change leaves with an unworkable focal node type', () => {
+describe('the stages that an edge type change leaves with an unworkable focal or listed node type', () => {
   const PLACE = testTypeId('place');
   const stage = asStage({
     ...census(UNDER_EDIT),
@@ -100,12 +102,14 @@ describe('the stages that an edge type change leaves with an unworkable focal no
         text: { 'en-US': 'Who visits this place?' },
         createEdge: EDGE,
         focalTypes: [PLACE],
+        listedTypes: [PERSON],
       },
       {
         id: testId('people-prompt'),
         text: { 'en-US': 'Who does this person know?' },
         createEdge: EDGE,
         focalTypes: [PERSON],
+        listedTypes: [PERSON],
       },
     ],
   });
@@ -113,7 +117,7 @@ describe('the stages that an edge type change leaves with an unworkable focal no
     endpointRules: [{ sourceType, targetType }],
   });
   const leftUnworkable = (stored: SectionDoc, document: SectionDoc) =>
-    stagesLeftWithUnworkableFocalTypes(
+    stagesLeftWithUnworkableOneToManyTypes(
       [stage],
       {
         node: {},
@@ -130,6 +134,44 @@ describe('the stages that an edge type change leaves with an unworkable focal no
     expect(leftUnworkable(rules(PERSON, PERSON), rules(PLACE, PLACE))).toEqual([
       UNDER_EDIT,
     ]);
+  });
+
+  it('names a stage when the change leaves a listed node type with no focal node type', () => {
+    const peopleAndPlaces = asStage({
+      ...census(OTHER),
+      subject: { entity: 'node', types: [PERSON, PLACE] },
+      prompts: [
+        {
+          id: testId('people-and-places-prompt'),
+          text: { 'en-US': 'Who and where does this person know?' },
+          createEdge: EDGE,
+          focalTypes: [PERSON],
+          listedTypes: [PERSON, PLACE],
+        },
+      ],
+    });
+    const peopleKnowPeople = { sourceType: PERSON, targetType: PERSON };
+    // Each person still lists people, but places are never listed.
+    expect(
+      stagesLeftWithUnworkableOneToManyTypes(
+        [peopleAndPlaces],
+        {
+          node: {},
+          edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
+        },
+        EDGE,
+        {
+          stored: {
+            endpointRules: [
+              peopleKnowPeople,
+              { sourceType: PERSON, targetType: PLACE },
+            ],
+          },
+          document: { endpointRules: [peopleKnowPeople] },
+        },
+        ({ id }) => id,
+      ),
+    ).toEqual([OTHER]);
   });
 
   it('does not name a stage whose broken prompt stays as broken as it was', () => {

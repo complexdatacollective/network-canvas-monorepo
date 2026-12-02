@@ -101,6 +101,8 @@ const prompt = (
   id: testId(id),
   text: { en: 'Who do they know?' },
   createEdge: EDGE_TYPE,
+  focalTypes: [NODE_TYPE],
+  listedTypes: [NODE_TYPE],
   ...(removeAfterConsideration ? { removeAfterConsideration } : {}),
   ...(sorted ? { bucketSortOrder: byName } : {}),
 });

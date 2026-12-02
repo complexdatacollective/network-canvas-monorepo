@@ -763,11 +763,13 @@ const sociogramSortRulesGainNodeType = (protocol: unknown) => {
 };
 
 /**
- * A schema 9 One-to-Many Dyad Census can sort several node types, so each
- * bucket and bin sort rule about an attribute names the stage's one node
- * type. Reads the schema 8 `subject.type`.
+ * A schema 9 One-to-Many Dyad Census prompt names its focal and its listed
+ * node types, and can sort several node types. Each prompt's focal and
+ * listed node types are the stage's one node type, and each bucket and bin
+ * sort rule about an attribute names that type. Reads the schema 8
+ * `subject.type`.
  */
-const oneToManySortRulesGainNodeType = (protocol: unknown) => {
+const oneToManyPromptsGainNodeTypes = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
   if (!Array.isArray(stages)) return;
   for (const stage of stages) {
@@ -776,6 +778,8 @@ const oneToManySortRulesGainNodeType = (protocol: unknown) => {
     if (typeof nodeType !== 'string' || !Array.isArray(stage.prompts)) continue;
     for (const prompt of stage.prompts) {
       if (!isRecord(prompt)) continue;
+      prompt.focalTypes = [nodeType];
+      prompt.listedTypes = [nodeType];
       for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
         const rules = prompt[key];
         if (!Array.isArray(rules)) continue;
@@ -1439,7 +1443,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
-  oneToManySortRulesGainNodeType(migrated);
+  oneToManyPromptsGainNodeTypes(migrated);
   oneToManyRemovalMovesToPrompts(migrated);
   // After the legend labels are added and repaired.
   narrativeHighlightEntries(migrated);

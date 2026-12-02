@@ -1350,8 +1350,13 @@ export const compile = (
             text: prompt(s.id, i, p.text),
             createEdge: ek,
           };
-          if (type === 'OneToManyDyadCensus')
+          if (type === 'OneToManyDyadCensus') {
+            // The stage has one node type, so it is both the focal type and
+            // the type listed.
+            out.focalTypes = [nodeKey.get(s.nodeTypeId)];
+            out.listedTypes = [nodeKey.get(s.nodeTypeId)];
             out.removeAfterConsideration = true;
+          }
           if (type === 'TieStrengthCensus')
             Object.assign(out, {
               edgeVariable: key(

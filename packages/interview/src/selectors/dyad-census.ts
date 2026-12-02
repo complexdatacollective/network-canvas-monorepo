@@ -1,10 +1,9 @@
 import {
   edgeTypeAllowsEndpoints,
-  edgeTypeAllowsFocalPair,
   type FocalRole,
-  focalTurnsAskAboutSameEdge,
+  getListedNodeTypes,
   isDirectedEdgeType,
-  resolveFocalRole,
+  oneToManyRepeatsPairs,
 } from '@codaco/protocol-validation/edge-type-rules';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
@@ -46,60 +45,11 @@ export const getCensusSteps = (
 /** What decides who a One-to-Many Dyad Census prompt asks about. */
 type OneToManyPrompt = {
   createEdge: string;
-  focalTypes?: readonly string[];
+  focalTypes: readonly string[];
+  listedTypes: readonly string[];
   focalRole?: 'target';
   removeAfterConsideration?: boolean;
 };
-
-/**
- * Whether a node of `nodeType` takes a turn as the focal node of `prompt`:
- * it is of one of the prompt's focal types, and every node type is focal on a
- * prompt that names none.
- */
-const isFocalNodeType = (prompt: OneToManyPrompt, nodeType: string): boolean =>
-  prompt.focalTypes === undefined || prompt.focalTypes.includes(nodeType);
-
-/**
- * The end of each edge that a focal node of `focalType` is on, on a stage of
- * `nodeTypes`: see `resolveFocalRole`. Undefined when the edge type gives such
- * a node nobody to be asked about.
- */
-const getFocalRole = (
-  codebook: EdgeRulesCodebook,
-  prompt: OneToManyPrompt,
-  focalType: string,
-  nodeTypes: readonly string[],
-): FocalRole | undefined =>
-  resolveFocalRole(
-    codebook,
-    prompt.createEdge,
-    focalType,
-    nodeTypes,
-    prompt.focalRole === 'target' ? 'target' : 'source',
-  );
-
-/**
- * The nodes of `candidates` that `focal` is asked about on `prompt`: those
- * the edge type allows it to connect to, with `focal` at the `focalRole` end.
- */
-const listedFor = (
-  codebook: EdgeRulesCodebook,
-  prompt: OneToManyPrompt,
-  focal: NcNode,
-  focalRole: FocalRole,
-  candidates: readonly NcNode[],
-): NcNode[] =>
-  candidates.filter(
-    (node) =>
-      node[entityPrimaryKeyProperty] !== focal[entityPrimaryKeyProperty] &&
-      edgeTypeAllowsFocalPair(
-        codebook,
-        prompt.createEdge,
-        focal.type,
-        node.type,
-        focalRole,
-      ),
-  );
 
 /**
  * One turn of a One-to-Many Dyad Census prompt: its focal node, the end of
@@ -112,61 +62,67 @@ export type OneToManyTurn = Readonly<{
 }>;
 
 /**
- * The turns of `prompt` among `nodes`, on a stage whose node types are
- * `stageNodeTypes`: one for each node of its focal types that has somebody to
- * be asked about. The turns follow `turnOrder`, which defaults to `nodes`;
- * each turn lists its nodes in the order of `nodes`. Each focal node type is at the end of
- * the edge that `resolveFocalRole` gives it among the stage's node types, so
- * that the interview asks what the stage editor describes.
+ * The turns of `prompt` among `nodes`: one for each node of the prompt's focal
+ * types that has somebody to be asked about. The turns follow `turnOrder`,
+ * which defaults to `nodes`; each turn lists its nodes in the order of
+ * `nodes`. Every focal node is at the end of the edge that the prompt's
+ * `focalRole` names, and is listed the nodes of the prompt's listed types
+ * that the edge type allows at the other end.
  *
- * When the prompt has `removeAfterConsideration`, a node that has taken its
- * turn is not listed on a later turn that would ask about the same edge again
- * (see `focalTurnsAskAboutSameEdge`), so a focal node whose only partners
- * took their turns before it gets no turn. On a directed edge type, a later
- * turn at the same end of the edge asks about the other direction, so the
- * node stays listed. Nodes that never take a turn are never removed. Whether
- * the result is empty does not depend on `turnOrder`, because the
- * first focal node that has a partner has lost none of its partners.
+ * When the prompt repeats pairs (see `oneToManyRepeatsPairs`) and has
+ * `removeAfterConsideration`, a node that has taken its turn is not listed on
+ * a later turn whose focal node its own turn listed, so a focal node whose
+ * only partners took their turns before it gets no turn. Nodes that never take a turn are never removed. Whether the
+ * result is empty does not depend on `turnOrder`, because the first focal node
+ * that has a partner has lost none of its partners.
  */
 export const getOneToManyTurns = (
   codebook: EdgeRulesCodebook,
   prompt: OneToManyPrompt,
-  stageNodeTypes: readonly string[],
   nodes: readonly NcNode[],
   turnOrder: readonly NcNode[] = nodes,
 ): OneToManyTurn[] => {
-  const roleByType = new Map(
-    stageNodeTypes.map((type) => [
-      type,
-      isFocalNodeType(prompt, type)
-        ? getFocalRole(codebook, prompt, type, stageNodeTypes)
-        : undefined,
+  const { createEdge, focalTypes, listedTypes } = prompt;
+  const focalRole: FocalRole =
+    prompt.focalRole === 'target' && isDirectedEdgeType(codebook, createEdge)
+      ? 'target'
+      : 'source';
+  const listedTypesByFocalType = new Map(
+    focalTypes.map((focalType) => [
+      focalType,
+      getListedNodeTypes(
+        codebook,
+        createEdge,
+        focalType,
+        listedTypes,
+        focalRole,
+      ),
     ]),
   );
+  const removesConsidered =
+    prompt.removeAfterConsideration === true &&
+    oneToManyRepeatsPairs(codebook, createEdge, focalTypes, listedTypes);
   const turns: OneToManyTurn[] = [];
-  // The end of the edge that each node that has taken a turn was on.
-  const tookTurnAs = new Map<string, FocalRole>();
+  const considered = new Set<string>();
+  // A node that has had its turn asked about the focal node only if its own
+  // turn listed the focal node's type.
+  const askedAlready = (node: NcNode, focal: NcNode) =>
+    removesConsidered &&
+    considered.has(node[entityPrimaryKeyProperty]) &&
+    (listedTypesByFocalType.get(node.type)?.includes(focal.type) ?? false);
   for (const focal of turnOrder) {
-    const focalRole = roleByType.get(focal.type);
-    if (focalRole === undefined) continue;
-    const listed = listedFor(codebook, prompt, focal, focalRole, nodes).filter(
-      (node) => {
-        if (prompt.removeAfterConsideration !== true) return true;
-        const listedRole = tookTurnAs.get(node[entityPrimaryKeyProperty]);
-        return (
-          listedRole === undefined ||
-          !focalTurnsAskAboutSameEdge(
-            codebook,
-            prompt.createEdge,
-            focalRole,
-            listedRole,
-          )
-        );
-      },
+    const listedForType = listedTypesByFocalType.get(focal.type);
+    if (listedForType === undefined) continue;
+    const focalId = focal[entityPrimaryKeyProperty];
+    const listed = nodes.filter(
+      (node) =>
+        node[entityPrimaryKeyProperty] !== focalId &&
+        listedForType.includes(node.type) &&
+        !askedAlready(node, focal),
     );
     if (listed.length === 0) continue;
     turns.push({ focal, focalRole, listed });
-    tookTurnAs.set(focal[entityPrimaryKeyProperty], focalRole);
+    considered.add(focalId);
   }
   return turns;
 };

@@ -1231,7 +1231,8 @@
             "en": "Tap each clinic or health care provider that {focal_label} has visited."
           },
           "createEdge": "157d8e4a-f48c-4b80-afe8-d2a3a498f782",
-          "focalTypes": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
+          "focalTypes": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"],
+          "listedTypes": ["14a93cae-06c6-4d40-9c19-66c9ac434d34"]
         }
       ]
     },

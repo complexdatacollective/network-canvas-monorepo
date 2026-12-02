@@ -136,8 +136,32 @@ export type EntityTypePickerFieldProps = CreateFormFieldProps<
      * it too, as the editor describes it, before it is saved.
      */
     offerType?: OfferType;
+    /** A line shown under the chip of each type that is offered. */
+    describeType?: DescribeType;
+    /**
+     * Shows the types that `offerType` does not offer in a group of their
+     * own, where they cannot be picked, each with the reason and a button that
+     * opens its editor. Without it, a type that is not offered is not shown.
+     */
+    unofferedTypes?: UnofferedTypesWording;
   }
 >;
+
+type DescribeType = (
+  typeId: string,
+  codebook: EdgeRulesCodebook,
+) => string | undefined;
+
+type UnofferedTypesWording = Readonly<{
+  /** What the group of types that cannot be picked is called. */
+  title: string;
+  /** Why one type cannot be picked here. */
+  reason: (typeId: string, codebook: EdgeRulesCodebook) => string;
+  /** What the button that opens a type's editor says. */
+  editLabel: string;
+  /** The button's accessible name, which names the type. */
+  editName: (typeLabel: string) => string;
+}>;
 
 const asNodeColor = (color: ColorReference): NodeColorSequence =>
   NodeColors.find((candidate) => candidate === color) ?? 'node-color-seq-1';
@@ -450,6 +474,7 @@ function EntityOption({
   checked,
   disabled,
   readOnly,
+  description,
   onSelect,
 }: Readonly<{
   option: RuleEntityTypeOption;
@@ -461,8 +486,12 @@ function EntityOption({
   checked: boolean;
   disabled: boolean;
   readOnly: boolean;
+  /** Shown under the chip, and read as the option's description. */
+  description?: string;
   onSelect: () => void;
 }>) {
+  const descriptionId = useId();
+  const describedBy = description === undefined ? undefined : descriptionId;
   const change = () => {
     if (disabled || readOnly) return;
     onSelect();
@@ -474,7 +503,15 @@ function EntityOption({
     // the chip to be the visible control.
     <label
       className={cx(
-        'inline-flex cursor-pointer rounded-full',
+        'inline-flex cursor-pointer',
+        description === undefined
+          ? 'rounded-full'
+          : cx(
+              'max-w-72 flex-col gap-2 rounded',
+              entityType === 'node'
+                ? 'items-center text-center'
+                : 'items-start',
+            ),
         (disabled || readOnly) && 'cursor-default',
         disabled && 'opacity-50',
         readOnly && 'opacity-70',
@@ -486,6 +523,7 @@ function EntityOption({
           className="peer sr-only"
           value={option.value}
           aria-label={option.label}
+          aria-describedby={describedBy}
           checked={checked}
           disabled={disabled}
           aria-disabled={readOnly || undefined}
@@ -502,6 +540,7 @@ function EntityOption({
           // or an edge, and what a screen reader recovers from its layers is
           // not something this option's name should depend on.
           aria-label={option.label}
+          aria-describedby={describedBy}
           checked={checked}
           disabled={disabled}
           aria-disabled={readOnly || undefined}
@@ -526,6 +565,11 @@ function EntityOption({
           />
         )}
       </span>
+      {description !== undefined && (
+        <span id={descriptionId} className="px-2 text-sm text-current/70">
+          {description}
+        </span>
+      )}
     </label>
   );
 }
@@ -702,6 +746,117 @@ function EntityTypeCodebookControls({
   );
 }
 
+/** The `description` of an option, when `describe` gives it one. */
+const describedOption = (
+  describe: DescribeType | undefined,
+  typeId: string,
+  codebook: EdgeRulesCodebook,
+): { description?: string } => {
+  const description = describe?.(typeId, codebook);
+  return description === undefined ? {} : { description };
+};
+
+/**
+ * The types of the codebook that a picker does not offer, with the reason for
+ * each and a button that opens its editor, so that the researcher can see
+ * what would make one of them usable and change it. A type that the change
+ * makes usable moves into the picker, because the picker reads the codebook
+ * as it is.
+ */
+function UnofferedEntityTypes({
+  entityType,
+  options,
+  wording,
+  codebook,
+  editable,
+  readOnly,
+}: Readonly<{
+  entityType: RuleEntityTarget;
+  options: readonly RuleEntityTypeOption[];
+  wording: UnofferedTypesWording;
+  codebook: EdgeRulesCodebook;
+  editable: boolean;
+  readOnly: boolean;
+}>) {
+  const titleId = useId();
+  const { session, openSession, closeSession, onSessionExited } =
+    useDialogSession<CodebookEntityEditorSession>();
+  const editTriggers = useRef(new Map<string, HTMLButtonElement>());
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <p id={titleId} className="m-0 text-sm font-semibold">
+        {wording.title}
+      </p>
+      <ul
+        aria-labelledby={titleId}
+        className="m-0 flex list-none flex-col gap-3 p-0"
+      >
+        {options.map((option) => (
+          <li
+            key={option.value}
+            className="flex flex-row flex-wrap items-center gap-x-4 gap-y-2"
+          >
+            <span className="opacity-60">
+              {entityType === 'edge' ? (
+                <EdgeChip
+                  label={option.label}
+                  color={option.color}
+                  selected={false}
+                />
+              ) : (
+                <Node
+                  label={option.label}
+                  color={asNodeColor(option.color)}
+                  shape={option.shape}
+                  size="sm"
+                  presentational
+                />
+              )}
+            </span>
+            <span className="min-w-0 grow basis-48 text-sm">
+              {wording.reason(option.value, codebook)}
+            </span>
+            {editable && (
+              <Button
+                ref={(element) => {
+                  if (element === null) {
+                    editTriggers.current.delete(option.value);
+                  } else editTriggers.current.set(option.value, element);
+                }}
+                type="button"
+                size="sm"
+                color="default"
+                icon={<Pencil aria-hidden="true" />}
+                aria-label={wording.editName(option.label)}
+                onClick={() =>
+                  openSession({
+                    key: uuid(),
+                    entity: entityType,
+                    typeId: option.value,
+                    mode: 'edit',
+                  })
+                }
+              >
+                {wording.editLabel}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {session !== null && (
+        <CodebookEntityEditorDialog
+          session={session}
+          onClose={closeSession}
+          onExitComplete={onSessionExited}
+          finalFocus={() => editTriggers.current.get(session.typeId) ?? null}
+          readOnly={readOnly}
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * Picks one node or edge type from the protocol's codebook.
  *
@@ -735,6 +890,8 @@ export default function EntityTypePickerField({
   blockChangeReason,
   allowCodebookEditing = true,
   offerType,
+  describeType,
+  unofferedTypes,
   disabled = false,
   'readOnly': readOnlyProp = false,
   className,
@@ -885,6 +1042,17 @@ export default function EntityTypePickerField({
     [codebook, definedOptions, offerType, value],
   );
 
+  const unofferedOptions = useMemo(
+    () =>
+      offerType === undefined || unofferedTypes === undefined
+        ? []
+        : definedOptions.filter(
+            (option) =>
+              option.value !== value && !offerType(option.value, codebook),
+          ),
+    [codebook, definedOptions, offerType, unofferedTypes, value],
+  );
+
   const isMissing =
     value !== undefined &&
     value !== '' &&
@@ -951,6 +1119,7 @@ export default function EntityTypePickerField({
                 // so it cannot be chosen again once it has been replaced.
                 disabled={disabled || (isMissing && value === option.value)}
                 readOnly={readOnly}
+                {...describedOption(describeType, option.value, codebook)}
                 onSelect={() => void select(option.value)}
               />
             ))}
@@ -961,6 +1130,16 @@ export default function EntityTypePickerField({
         <p className="text-destructive-ink text-sm">
           {intl.formatMessage(messages.missingType)}
         </p>
+      )}
+      {unofferedTypes !== undefined && unofferedOptions.length > 0 && (
+        <UnofferedEntityTypes
+          entityType={entityType}
+          options={unofferedOptions}
+          wording={unofferedTypes}
+          codebook={codebook}
+          editable={allowCodebookEditing && !disabled && !readOnly}
+          readOnly={readOnly}
+        />
       )}
       {allowCodebookEditing && (
         <EntityTypeCodebookControls
@@ -978,10 +1157,38 @@ export default function EntityTypePickerField({
           disabled={disabled}
           readOnly={readOnly}
           select={select}
-          {...(offerType === undefined ? {} : { offerType })}
+          // A picker that lists the types it does not offer shows a new one
+          // there, with the reason, so making one is not refused.
+          {...(offerType === undefined || unofferedTypes !== undefined
+            ? {}
+            : { offerType })}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * One node type drawn as its chip, for a place that shows a type without
+ * offering it as a choice. Nothing for a type that the codebook does not have.
+ */
+export function NodeTypeChip({
+  typeId,
+  size = 'sm',
+}: Readonly<{ typeId: string; size?: 'xs' | 'sm' }>) {
+  const summaries = useEntityTypes('node');
+  const summary = summaries.find((candidate) => candidate.id === typeId);
+  const shapeSvgs = useNodeShapeSvgs(shapeAssetIds(summary?.customShapes));
+  if (summary === undefined) return null;
+  const option = typeOption(summary, 'node', shapeSvgs);
+  return (
+    <Node
+      label={option.label}
+      color={asNodeColor(option.color)}
+      shape={option.shape}
+      size={size}
+      presentational
+    />
   );
 }
 
@@ -1059,6 +1266,7 @@ function NodeTypesPicker({
   refuseRemoval,
   blockChangeReason,
   offerType,
+  unavailableReason,
   allowCreate = true,
   disabled,
   readOnly: readOnlyProp,
@@ -1072,6 +1280,8 @@ function NodeTypesPicker({
   types: readonly string[];
   /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
   offerType?: OfferType;
+  /** See `NodeTypeListPickerFieldProps`. */
+  unavailableReason?: (typeId: string) => string | undefined;
   /** Whether a new node type can be made here. */
   allowCreate?: boolean;
   onChange: (types: readonly string[]) => void;
@@ -1242,6 +1452,7 @@ function NodeTypesPicker({
           <div className="flex flex-row flex-wrap justify-start gap-3">
             {options.map((option) => {
               const checked = types.includes(option.value);
+              const reason = unavailableReason?.(option.value);
               return (
                 <EntityOption
                   key={option.value}
@@ -1249,8 +1460,10 @@ function NodeTypesPicker({
                   entityType="node"
                   multiple
                   checked={checked}
-                  disabled={disabled}
+                  // A ticked type stays free to untick, whatever its reason.
+                  disabled={disabled || (reason !== undefined && !checked)}
                   readOnly={readOnly}
+                  {...(reason === undefined ? {} : { description: reason })}
                   onSelect={() =>
                     void (checked ? remove(option.value) : add(option.value))
                   }
@@ -1382,6 +1595,11 @@ export type NodeTypeListPickerFieldProps = CreateFormFieldProps<
   {
     /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
     offerType?: OfferType;
+    /**
+     * Why a type that is offered cannot be ticked, shown under it, or
+     * `undefined` while it can be.
+     */
+    unavailableReason?: (typeId: string) => string | undefined;
   }
 >;
 
@@ -1395,6 +1613,7 @@ export function NodeTypeListPickerField({
   value,
   onChange,
   offerType,
+  unavailableReason,
   ...props
 }: NodeTypeListPickerFieldProps) {
   return (
@@ -1406,6 +1625,7 @@ export function NodeTypeListPickerField({
       onBlur={props.onBlur}
       onFocus={props.onFocus}
       {...(offerType === undefined ? {} : { offerType })}
+      {...(unavailableReason === undefined ? {} : { unavailableReason })}
       allowCreate={false}
       disabled={props.disabled ?? false}
       readOnly={props.readOnly ?? false}

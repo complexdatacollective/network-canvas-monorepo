@@ -186,6 +186,8 @@
             "es": "Toca a todas las personas que considerarían a esta persona un amigo"
           },
           "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
@@ -210,6 +212,8 @@
             "es": "Toca a todas las personas que trabajan con esta persona."
           },
           "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "removeAfterConsideration": true
         },
         {
@@ -218,6 +222,8 @@
             "en": "Tap on all the people who go to {focal_label} for advice."
           },
           "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "focalRole": "target"
         }
       ]

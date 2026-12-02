@@ -1,79 +1,180 @@
-import { resolveFocalRole } from '../../utils/edgeTypeRules.ts';
+import {
+  edgeTypeAllowsFocalPair,
+  type FocalRole,
+  getListedNodeTypes,
+  isDirectedEdgeType,
+} from '../../utils/edgeTypeRules.ts';
 
-type EdgeRulesCodebook = Parameters<typeof resolveFocalRole>[0] & {
+type EdgeRulesCodebook = Parameters<typeof getListedNodeTypes>[0];
+
+type NamedEdgeRulesCodebook = EdgeRulesCodebook & {
   node?: Readonly<Record<string, { name?: string } | undefined>>;
 };
 
-type FocalTypeIssue = { path: (string | number)[]; message: string };
+type OneToManyTypeIssue = { path: (string | number)[]; message: string };
 
 /**
- * The problems with the focal node types of a One-to-Many Dyad Census prompt:
- * each must be one of the stage's node types, named once, and each must have
- * a node type of the stage to be asked about at one end of the edge type or
- * the other. Absent `focalTypes` makes every node type of the stage focal.
+ * The focal and the listed node types of a One-to-Many Dyad Census prompt
+ * creating `edgeType` that have nothing at the other end: each focal type
+ * that the edge type connects to none of `listedTypes`, and each listed type
+ * that it connects to none of `focalTypes`, with every focal node at the
+ * `focalRole` end. A type that is not one of the stage's `nodeTypes` is left
+ * out on both sides, and each type is named once, in the order of its list.
  */
-export const findFocalTypeProblems = ({
+export const findOneToManyTypesWithoutPartner = ({
+  codebook,
+  edgeType,
+  nodeTypes,
+  focalTypes,
+  listedTypes,
+  focalRole,
+}: {
+  codebook: EdgeRulesCodebook;
+  edgeType: string;
+  nodeTypes: readonly string[];
+  focalTypes: readonly string[];
+  listedTypes: readonly string[];
+  focalRole: FocalRole;
+}): { focal: string[]; listed: string[] } => {
+  const onStage = (types: readonly string[]) => [
+    ...new Set(types.filter((type) => nodeTypes.includes(type))),
+  ];
+  const focal = onStage(focalTypes);
+  const listed = onStage(listedTypes);
+  return {
+    focal: focal.filter(
+      (focalType) =>
+        getListedNodeTypes(codebook, edgeType, focalType, listed, focalRole)
+          .length === 0,
+    ),
+    listed: listed.filter(
+      (listedType) =>
+        !focal.some((focalType) =>
+          edgeTypeAllowsFocalPair(
+            codebook,
+            edgeType,
+            focalType,
+            listedType,
+            focalRole,
+          ),
+        ),
+    ),
+  };
+};
+
+const SIDES = [
+  { side: 'focal', key: 'focalTypes', label: 'Focal', list: 'focal' },
+  { side: 'listed', key: 'listedTypes', label: 'Listed', list: 'listed' },
+] as const;
+
+/**
+ * The problems with the node types of a One-to-Many Dyad Census prompt: each
+ * focal and each listed type must be one of the stage's node types and
+ * appear once in its list. When `judgeConnections` is set, each focal type
+ * must also have a listed type that the edge type connects it to, and each
+ * listed type a focal type, with every focal node at the `focalRole` end.
+ */
+export const findOneToManyTypeProblems = ({
   codebook,
   edgeType,
   edgeTypeName,
   nodeTypes,
   focalTypes,
+  listedTypes,
+  focalRole,
   judgeConnections,
   promptPath,
 }: {
-  codebook: EdgeRulesCodebook;
+  codebook: NamedEdgeRulesCodebook;
   edgeType: string;
   edgeTypeName: string;
   nodeTypes: readonly string[];
-  focalTypes: readonly string[] | undefined;
+  focalTypes: readonly string[];
+  listedTypes: readonly string[];
+  focalRole: FocalRole;
   judgeConnections: boolean;
   promptPath: readonly (string | number)[];
-}): FocalTypeIssue[] => {
+}): OneToManyTypeIssue[] => {
   const nodeTypeNames = codebook.node ?? {};
   const nameOf = (type: string) =>
     Object.hasOwn(nodeTypeNames, type)
       ? (nodeTypeNames[type]?.name ?? type)
       : type;
+  const typesOf = { focal: focalTypes, listed: listedTypes };
 
-  const entries = (focalTypes ?? nodeTypes).map((type, index) => ({
-    type,
-    path:
-      focalTypes === undefined
-        ? [...promptPath, 'createEdge']
-        : [...promptPath, 'focalTypes', index],
-  }));
-  const seen = new Set<string>();
-  return entries.flatMap(({ type, path }): FocalTypeIssue[] => {
-    const repeated = seen.has(type);
-    seen.add(type);
-    const name = nameOf(type);
-    if (!nodeTypes.includes(type)) {
-      return [
-        {
-          path,
-          message: `Focal node type "${name}" is not one of the node types shown on this stage. Remove it from the focal node types, or add it to the stage.`,
-        },
-      ];
-    }
-    if (repeated) {
-      return [
-        {
-          path,
-          message: `Focal node type "${name}" appears more than once in the focal node types. Remove the repeated entry.`,
-        },
-      ];
-    }
-    if (
-      !judgeConnections ||
-      resolveFocalRole(codebook, edgeType, type, nodeTypes) !== undefined
-    ) {
-      return [];
-    }
-    return [
-      {
-        path,
-        message: `Edge type "${edgeTypeName}" cannot connect a node of type "${name}" to a node of any type shown on this stage, so nodes of type "${name}" would have no nodes to be asked about. Remove "${name}" from the focal node types, or change the allowed connections of edge type "${edgeTypeName}".`,
-      },
-    ];
+  const listIssues = SIDES.flatMap(({ side, key, label, list }) => {
+    const seen = new Set<string>();
+    return typesOf[side].flatMap((type, index): OneToManyTypeIssue[] => {
+      const repeated = seen.has(type);
+      seen.add(type);
+      const path = [...promptPath, key, index];
+      const name = nameOf(type);
+      if (!nodeTypes.includes(type)) {
+        return [
+          {
+            path,
+            message: `${label} node type "${name}" is not one of the node types shown on this stage. Remove it from the ${list} node types, or add it to the stage.`,
+          },
+        ];
+      }
+      return repeated
+        ? [
+            {
+              path,
+              message: `${label} node type "${name}" appears more than once in the ${list} node types. Remove the repeated entry.`,
+            },
+          ]
+        : [];
+    });
   });
+
+  const onStage = (type: string) => nodeTypes.includes(type);
+  // With no type of the stage on one side, the issues above already explain
+  // why the other side has nothing to be connected to.
+  if (
+    !judgeConnections ||
+    !focalTypes.some(onStage) ||
+    !listedTypes.some(onStage)
+  ) {
+    return listIssues;
+  }
+
+  const directed = isDirectedEdgeType(codebook, edgeType);
+  const withoutPartner = findOneToManyTypesWithoutPartner({
+    codebook,
+    edgeType,
+    nodeTypes,
+    focalTypes,
+    listedTypes,
+    focalRole,
+  });
+  // How the edge type fails to join a node of `type` on `side` to a node of
+  // any type on the other side.
+  const refusal = (side: 'focal' | 'listed', type: string) => {
+    const others =
+      side === 'focal' ? 'the listed node types' : 'the focal node types';
+    const name = nameOf(type);
+    if (!directed) {
+      return `cannot connect a node of type "${name}" to a node of any of ${others}`;
+    }
+    const isSource = (side === 'focal') === (focalRole === 'source');
+    return isSource
+      ? `does not allow an edge from a node of type "${name}" to a node of any of ${others}`
+      : `does not allow an edge to a node of type "${name}" from a node of any of ${others}`;
+  };
+  const connectionIssues = SIDES.flatMap(({ side, key, list }) =>
+    withoutPartner[side].map((type): OneToManyTypeIssue => {
+      const name = nameOf(type);
+      const otherList = side === 'focal' ? 'listed' : 'focal';
+      const consequence =
+        side === 'focal'
+          ? `nodes of type "${name}" would have no nodes to be asked about`
+          : `nodes of type "${name}" would never be listed`;
+      return {
+        path: [...promptPath, key, typesOf[side].indexOf(type)],
+        message: `Edge type "${edgeTypeName}" ${refusal(side, type)}, so ${consequence}. Remove "${name}" from the ${list} node types, add to the ${otherList} node types a node type that it can be connected to, or change the allowed connections of edge type "${edgeTypeName}".`,
+      };
+    }),
+  );
+  return [...listIssues, ...connectionIssues];
 };

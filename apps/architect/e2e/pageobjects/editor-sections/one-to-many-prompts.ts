@@ -2,49 +2,60 @@ import { expect, type Locator } from '@playwright/test';
 
 // The fields that only a One-to-Many Dyad Census prompt has
 // (`@codaco/protocol-builder`'s `OneToManyDyadCensusPromptsSection.tsx`),
-// inside the prompt's row dialog. "Focal node types" is a group of tick boxes,
-// one for each of the stage's node types, and is shown only on a stage with
-// several node types. "Edges created on this prompt" is a radio group shown
-// only for a directed edge type that lets a focal node type be at either end
-// of an edge. As in the subject picker, each tick box and radio is `sr-only`
-// inside the `<label>` that the researcher clicks. "Nodes that have already
-// been the focal node" is a yes/no field shown only when a later turn could
-// ask about an edge that an earlier turn asked about; its two answers are
-// cards with the radio role, clicked directly.
+// inside the prompt's row dialog. "Which end of each edge is the focal node?"
+// is a radio group shown only for a directed edge type. "Focal node types"
+// and "Listed node types" are groups of tick boxes, one for each of the
+// stage's node types, shown only on a stage with several node types; a type
+// that cannot be used at that end is disabled. As in the subject picker, each
+// tick box and radio is `sr-only` inside the `<label>` that the researcher
+// clicks. "Repeated pairs" is a yes/no field shown only when a pair of nodes
+// can come up twice; its two answers are cards with the radio role, clicked
+// directly.
 
-export const focalNodeTypes = (dialog: Locator): Locator =>
-  dialog.getByRole('group', { name: 'Focal node types', exact: true });
+type End = 'focal' | 'listed';
 
-export const edgeDirection = (dialog: Locator): Locator =>
+const END_LABELS: Record<End, string> = {
+  focal: 'Focal node types',
+  listed: 'Listed node types',
+};
+
+export const nodeTypesAt = (dialog: Locator, end: End): Locator =>
+  dialog.getByRole('group', { name: END_LABELS[end], exact: true });
+
+export const focalRoleSetting = (dialog: Locator): Locator =>
   dialog.getByRole('radiogroup', {
-    name: 'Edges created on this prompt',
+    name: 'Which end of each edge is the focal node?',
     exact: true,
   });
 
-const DIRECTION_LABELS = {
-  fromFocal: 'From the focal node to the listed nodes',
-  toFocal: 'From the listed nodes to the focal node',
+const ROLE_LABELS = {
+  source: 'The source',
+  target: 'The target',
 } as const;
 
-export const directionChoice = (
+export const focalRoleChoice = (
   dialog: Locator,
-  direction: keyof typeof DIRECTION_LABELS,
+  role: keyof typeof ROLE_LABELS,
 ): Locator =>
-  edgeDirection(dialog).getByRole('radio', {
-    name: DIRECTION_LABELS[direction],
+  focalRoleSetting(dialog).getByRole('radio', {
+    name: ROLE_LABELS[role],
     exact: true,
   });
 
-/** Ticks exactly the named node types as the prompt's focal node types. */
-export async function setFocalNodeTypes(
+/**
+ * Ticks exactly the named node types at one end of the prompt's edges. A
+ * disabled tick box is left alone; naming one fails the check below.
+ */
+export async function setNodeTypesAt(
   dialog: Locator,
+  end: End,
   names: readonly string[],
 ): Promise<void> {
-  const boxes = focalNodeTypes(dialog).getByRole('checkbox');
+  const boxes = nodeTypesAt(dialog, end).getByRole('checkbox');
   for (const box of await boxes.all()) {
     const name = (await box.getAttribute('aria-label')) ?? '';
     const wanted = names.includes(name);
-    if ((await box.isChecked()) !== wanted) {
+    if ((await box.isChecked()) !== wanted && (await box.isEnabled())) {
       await box.locator('xpath=ancestor::label[1]').click();
     }
     if (wanted) await expect(box).toBeChecked();
@@ -52,40 +63,38 @@ export async function setFocalNodeTypes(
   }
 }
 
-export async function chooseEdgeDirection(
+export async function chooseFocalRole(
   dialog: Locator,
-  direction: keyof typeof DIRECTION_LABELS,
+  role: keyof typeof ROLE_LABELS,
 ): Promise<void> {
-  const choice = directionChoice(dialog, direction);
+  const choice = focalRoleChoice(dialog, role);
   await choice.locator('xpath=ancestor::label[1]').click();
   await expect(choice).toBeChecked();
 }
 
-export const removalSetting = (dialog: Locator): Locator =>
-  dialog.getByRole('radiogroup', {
-    name: 'Nodes that have already been the focal node',
-    exact: true,
-  });
+export const repeatedPairsSetting = (dialog: Locator): Locator =>
+  dialog.getByRole('radiogroup', { name: 'Repeated pairs', exact: true });
 
-const REMOVAL_LABELS = {
-  remove: 'Remove them from the list',
-  keep: 'Keep them in the list',
+const REPEATED_PAIRS_LABELS = {
+  once: 'Ask about each pair once. A node that has been shown is no longer listed.',
+  twice:
+    'Ask about each pair twice. The answers that the participant gave earlier are already selected.',
 } as const;
 
-export const removalChoice = (
+export const repeatedPairsChoice = (
   dialog: Locator,
-  choice: keyof typeof REMOVAL_LABELS,
+  choice: keyof typeof REPEATED_PAIRS_LABELS,
 ): Locator =>
-  removalSetting(dialog).getByRole('radio', {
-    name: REMOVAL_LABELS[choice],
+  repeatedPairsSetting(dialog).getByRole('radio', {
+    name: REPEATED_PAIRS_LABELS[choice],
     exact: true,
   });
 
-export async function chooseRemoval(
+export async function chooseRepeatedPairs(
   dialog: Locator,
-  choice: keyof typeof REMOVAL_LABELS,
+  choice: keyof typeof REPEATED_PAIRS_LABELS,
 ): Promise<void> {
-  const option = removalChoice(dialog, choice);
+  const option = repeatedPairsChoice(dialog, choice);
   await option.click();
   await expect(option).toHaveAttribute('aria-checked', 'true');
 }

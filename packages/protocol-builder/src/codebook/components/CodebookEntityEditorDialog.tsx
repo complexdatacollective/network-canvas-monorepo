@@ -28,7 +28,7 @@ import {
 import {
   heldByDraft,
   pedigreeUsesEdgeType,
-  stagesLeftWithUnworkableFocalTypes,
+  stagesLeftWithUnworkableOneToManyTypes,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
   stagesWithDraft,
@@ -337,7 +337,7 @@ function EntityEditorDialog({
           stages: withoutWork,
         });
       }
-      const unworkable = stagesLeftWithUnworkableFocalTypes(
+      const unworkable = stagesLeftWithUnworkableOneToManyTypes(
         judgedStages(),
         codebook,
         typeId,
@@ -346,7 +346,7 @@ function EntityEditorDialog({
       );
       if (unworkable.length > 0) {
         return refusedWrite({
-          kind: 'endpointRulesLeaveFocalTypesUnworkable',
+          kind: 'endpointRulesLeaveOneToManyTypesUnworkable',
           stages: unworkable,
         });
       }

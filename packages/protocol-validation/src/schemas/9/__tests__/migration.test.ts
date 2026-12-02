@@ -3133,7 +3133,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
     expect(map?.prompts[1]).not.toHaveProperty('sortOrder');
   });
 
-  it("One-to-Many bucket and bin sort rules about an attribute gain the stage's node type", () => {
+  it("One-to-Many prompts name the stage's node type as focal and listed, and their sort rules about an attribute gain it", () => {
     const migrated = migrateReadable(
       schema8({
         node: {
@@ -3194,6 +3194,8 @@ describe('Migrating layouts from schema 8 to 9', () => {
     expect(second).not.toHaveProperty('binSortOrder');
     for (const prompt of census?.prompts ?? []) {
       expect(prompt).not.toHaveProperty('focalRole');
+      expect(prompt.focalTypes).toEqual(['person']);
+      expect(prompt.listedTypes).toEqual(['person']);
     }
   });
 

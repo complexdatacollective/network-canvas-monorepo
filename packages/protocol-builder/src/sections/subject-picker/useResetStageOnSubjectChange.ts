@@ -193,8 +193,8 @@ export function useResetStageOnSubjectChange(): void {
     // A stage that keeps one of the types it showed and gains or loses others
     // still describes the types it keeps: only what is about a removed type
     // goes, a Narrative preset stops grouping once the stage shows several
-    // types, and a One-to-Many Dyad Census prompt keeps the focal node types
-    // it had.
+    // types, and a One-to-Many Dyad Census prompt keeps the focal and listed
+    // node types that it had.
     const before = draftSubjectNodeTypes(previous);
     const after = draftSubjectNodeTypes(subject);
     if (
@@ -210,7 +210,6 @@ export function useResetStageOnSubjectChange(): void {
             stageAnswerAt(storeApi.getState(), committedFields, 'prompts'),
             removed,
             after,
-            identity.type === 'OneToManyDyadCensus' ? before : undefined,
           ),
         },
         {

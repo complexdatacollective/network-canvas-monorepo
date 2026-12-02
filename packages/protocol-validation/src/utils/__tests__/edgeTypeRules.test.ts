@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  censusQuestionCount,
   edgeTypeAllowsAnyPair,
   edgeTypeAllowsEndpoints,
   edgeTypeAllowsFocalPair,
+  getCensusPairQuestions,
+  getCensusTypePairs,
   getEligibleOrderedPairs,
   getEndpointRules,
-  focalRoleIsAChoice,
-  focalTurnsAskAboutSameEdge,
+  getFocalNodeTypes,
   getListedNodeTypes,
   isDirectedEdgeType,
-  oneToManyAsksAboutAnEdgeTwice,
-  resolveFocalRole,
+  oneToManyRepeatsPairs,
   validateNetworkAgainstEndpointRules,
 } from '../edgeTypeRules.ts';
 
@@ -385,70 +386,125 @@ describe('the focal node of a One-to-Many census', () => {
     ).toEqual(['person']);
   });
 
-  it('infers the role of each focal type from the edge type rules', () => {
-    // advice goes from person to org only: a person is the source of its
-    // edges and an org the target, whatever the prompt prefers.
-    expect(resolveFocalRole(codebook, 'advice', 'person', types)).toBe(
-      'source',
+  it('finds the node types that can be focal in a role', () => {
+    expect(getFocalNodeTypes(codebook, 'knows', types, 'source')).toEqual([
+      'person',
+      'org',
+    ]);
+    expect(getFocalNodeTypes(codebook, 'worksAt', types, 'target')).toEqual([
+      'person',
+      'org',
+    ]);
+    expect(getFocalNodeTypes(codebook, 'worksAt', ['org'], 'source')).toEqual(
+      [],
     );
+    // advice goes from a person to an org only.
+    expect(getFocalNodeTypes(codebook, 'advice', types, 'source')).toEqual([
+      'person',
+    ]);
+    expect(getFocalNodeTypes(codebook, 'advice', types, 'target')).toEqual([
+      'org',
+    ]);
     expect(
-      resolveFocalRole(codebook, 'advice', 'person', types, 'target'),
-    ).toBe('source');
-    expect(resolveFocalRole(codebook, 'advice', 'org', types)).toBe('target');
-    expect(focalRoleIsAChoice(codebook, 'advice', 'person', types)).toBe(false);
+      getFocalNodeTypes(codebook, 'supervises', ['org', 'person'], 'target'),
+    ).toEqual(['person']);
   });
 
-  it('takes the preferred role when a focal type works in both', () => {
-    expect(resolveFocalRole(codebook, 'follows', 'org', types)).toBe('source');
-    expect(resolveFocalRole(codebook, 'follows', 'org', types, 'target')).toBe(
-      'target',
-    );
-    expect(focalRoleIsAChoice(codebook, 'follows', 'org', types)).toBe(true);
-  });
-
-  it('calls the focal node the source on an undirected type', () => {
-    expect(resolveFocalRole(codebook, 'worksAt', 'org', types, 'target')).toBe(
-      'source',
-    );
-    expect(focalRoleIsAChoice(codebook, 'worksAt', 'org', types)).toBe(false);
-  });
-
-  it('gives no role to a focal type with nothing to be asked about', () => {
-    expect(resolveFocalRole(codebook, 'supervises', 'org', types)).toBe(
-      undefined,
-    );
-    expect(resolveFocalRole(codebook, 'worksAt', 'org', ['org'])).toBe(
-      undefined,
-    );
-  });
-
-  it('asks about the same edge on two turns at opposite ends of a directed type', () => {
+  it('repeats a pair only on an undirected type that lists a focal type for a listed type', () => {
     expect(
-      focalTurnsAskAboutSameEdge(codebook, 'advice', 'source', 'target'),
+      oneToManyRepeatsPairs(codebook, 'knows', ['person'], ['person']),
     ).toBe(true);
+    expect(oneToManyRepeatsPairs(codebook, 'knows', ['person'], ['org'])).toBe(
+      false,
+    );
+    expect(oneToManyRepeatsPairs(codebook, 'worksAt', types, types)).toBe(true);
+    // A person lists only orgs, which never take a turn.
     expect(
-      focalTurnsAskAboutSameEdge(codebook, 'supervises', 'source', 'source'),
+      oneToManyRepeatsPairs(codebook, 'worksAt', ['person'], ['org', 'person']),
     ).toBe(false);
+    // An org lists people, but no org is listed on a person's turn.
     expect(
-      focalTurnsAskAboutSameEdge(codebook, 'knows', 'source', 'source'),
-    ).toBe(true);
+      oneToManyRepeatsPairs(codebook, 'worksAt', ['person', 'org'], ['person']),
+    ).toBe(false);
   });
 
-  it('finds the prompts that can ask about an edge twice', () => {
+  it('never repeats a pair on a directed type', () => {
+    expect(oneToManyRepeatsPairs(codebook, 'follows', types, types)).toBe(
+      false,
+    );
     expect(
-      oneToManyAsksAboutAnEdgeTwice(codebook, 'advice', undefined, types),
-    ).toBe(true);
-    expect(
-      oneToManyAsksAboutAnEdgeTwice(codebook, 'advice', ['person'], types),
+      oneToManyRepeatsPairs(codebook, 'supervises', ['person'], ['person']),
     ).toBe(false);
+  });
+});
+
+/**
+ * The eight kinds of Dyad Census prompt: undirected or directed, with or
+ * without allowed connections, on a stage with one node type or several.
+ */
+describe('the questions a Dyad Census asks about a pair of node types', () => {
+  const both = ['person', 'org'];
+
+  it('asks once about each pair on an undirected type without rules', () => {
+    expect(getCensusTypePairs(codebook, 'knows', ['person'])).toEqual([
+      { first: 'person', second: 'person', questions: 'once' },
+    ]);
+    expect(getCensusTypePairs(codebook, 'knows', both)).toEqual([
+      { first: 'person', second: 'person', questions: 'once' },
+      { first: 'person', second: 'org', questions: 'once' },
+      { first: 'org', second: 'org', questions: 'once' },
+    ]);
+  });
+
+  it('asks only about the pairs that the rules of an undirected type allow', () => {
+    expect(getCensusTypePairs(codebook, 'worksAt', ['person'])).toEqual([
+      { first: 'person', second: 'person', questions: 'none' },
+    ]);
+    expect(getCensusTypePairs(codebook, 'worksAt', both)).toEqual([
+      { first: 'person', second: 'person', questions: 'none' },
+      { first: 'person', second: 'org', questions: 'once' },
+      { first: 'org', second: 'org', questions: 'none' },
+    ]);
+    // An undirected rule allows either order.
+    expect(getCensusPairQuestions(codebook, 'worksAt', 'org', 'person')).toBe(
+      'once',
+    );
+  });
+
+  it('asks in both directions on a directed type without rules', () => {
+    expect(getCensusTypePairs(codebook, 'follows', ['person'])).toEqual([
+      { first: 'person', second: 'person', questions: 'bothDirections' },
+    ]);
     expect(
-      oneToManyAsksAboutAnEdgeTwice(codebook, 'supervises', undefined, types),
-    ).toBe(false);
-    expect(
-      oneToManyAsksAboutAnEdgeTwice(codebook, 'worksAt', ['org'], types),
-    ).toBe(false);
-    expect(
-      oneToManyAsksAboutAnEdgeTwice(codebook, 'knows', ['org'], types),
-    ).toBe(true);
+      getCensusTypePairs(codebook, 'follows', both).map(
+        ({ questions }) => questions,
+      ),
+    ).toEqual(['bothDirections', 'bothDirections', 'bothDirections']);
+  });
+
+  it('asks only in the directions that the rules of a directed type allow', () => {
+    // A rule from a type to itself allows both directions of a pair.
+    expect(getCensusTypePairs(codebook, 'supervises', ['person'])).toEqual([
+      { first: 'person', second: 'person', questions: 'bothDirections' },
+    ]);
+    expect(getCensusTypePairs(codebook, 'advice', ['person'])).toEqual([
+      { first: 'person', second: 'person', questions: 'none' },
+    ]);
+    expect(getCensusTypePairs(codebook, 'advice', both)).toEqual([
+      { first: 'person', second: 'person', questions: 'none' },
+      { first: 'person', second: 'org', questions: 'firstToSecond' },
+      { first: 'org', second: 'org', questions: 'none' },
+    ]);
+    expect(getCensusPairQuestions(codebook, 'advice', 'org', 'person')).toBe(
+      'secondToFirst',
+    );
+  });
+
+  it('counts the questions about one pair of nodes', () => {
+    expect(censusQuestionCount('none')).toBe(0);
+    expect(censusQuestionCount('once')).toBe(1);
+    expect(censusQuestionCount('firstToSecond')).toBe(1);
+    expect(censusQuestionCount('secondToFirst')).toBe(1);
+    expect(censusQuestionCount('bothDirections')).toBe(2);
   });
 });

@@ -28,6 +28,8 @@ const censusOnSpare = (prompt: Record<string, unknown> = {}) => ({
         id: testId('prompt-spare'),
         text: { 'en-US': 'Who does this person know?' },
         createEdge: SPARE,
+        focalTypes: [PERSON],
+        listedTypes: [PERSON],
         ...prompt,
       },
     ],
@@ -258,7 +260,7 @@ describe('an edge type made from a stage’s edge picker', () => {
       (definition) => definition.name === name,
     );
 
-  it('is made when its connections leave the stage nothing to connect, and the prompt says so', async () => {
+  it('is made when its connections leave the stage nothing to connect, and saving the prompt says so', async () => {
     const harness = renderStageEditor({
       stage: censusOnSpare(),
       sections: <OneToManyDyadCensusPromptsSection />,
@@ -271,8 +273,12 @@ describe('an edge type made from a stage’s edge picker', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(createdNamed(harness, 'Workmate')).toHaveLength(1);
     expect(
+      await screen.findByRole('radio', { name: /Workmate/ }),
+    ).toBeChecked();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
       await screen.findByText(
-        /^The edge type Workmate cannot connect two nodes of type person\./,
+        /^The edge type Workmate cannot connect any two of the node types on this stage\./,
       ),
     ).toBeInTheDocument();
   });

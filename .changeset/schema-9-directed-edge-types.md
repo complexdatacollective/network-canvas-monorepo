@@ -33,17 +33,20 @@ layouts, and stages that show several node types.
   `order` of node types sorts nodes by their node type. On these stages and
   on the bin stages, a rule about a categorical or ordinal attribute can give
   an `order` of the attribute's values instead of a direction.
-- A One-to-Many Dyad Census prompt on a stage with several node types lists
-  its `focalTypes`, the node types whose nodes take turns as the focal node.
-  On a directed type, each focal type is at the end of the edge that the
-  allowed connections permit, and `focalRole: 'target'` applies only to a
-  focal type that could be at either end. `resolveFocalRole`,
-  `focalRoleIsAChoice` and `oneToManyAsksAboutAnEdgeTwice` in
-  `@codaco/protocol-validation/edge-type-rules` answer these questions.
-  Validation reports a prompt whose edge type cannot connect a focal type to
-  any node type on the stage, at either end of an edge.
-  `findStagesWithUnworkableFocalTypes` finds the stages that a change to an
-  edge type would leave with such a prompt.
+- A One-to-Many Dyad Census prompt names its connection explicitly.
+  `focalTypes` lists the node types whose nodes take turns as the focal node,
+  and `listedTypes` lists the node types that the participant selects from;
+  each list has at least one of the stage's node types. On a directed type,
+  `focalRole: 'target'` makes every focal node the target of the edges that
+  the prompt asks about, and without it every focal node is the source. An
+  undirected type has no ends, so the setting changes nothing there.
+  `getFocalNodeTypes` and `oneToManyRepeatsPairs` in
+  `@codaco/protocol-validation/edge-type-rules` answer which node types can be
+  focal and whether the prompt can ask about the same pair twice, which is
+  the only case where `removeAfterConsideration` matters. Validation reports
+  a focal or listed type that the edge type does not connect to any type on
+  the other list. `findUnworkableOneToManyTypes` finds the stages that a
+  change to an edge type would leave with such a prompt.
 - The setting that removes a node from the list after its turn as the focal
   node moves from the One-to-Many Dyad Census stage's
   `behaviours.removeAfterConsideration` to each prompt's

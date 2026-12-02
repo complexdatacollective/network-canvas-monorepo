@@ -1215,6 +1215,8 @@
             "en": "Tap **everyone else who knows {focal_label}**, as far as you are aware."
           },
           "createEdge": "f6ec9722-15d9-5b94-a240-8464ac326315",
+          "focalTypes": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"],
+          "listedTypes": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"],
           "removeAfterConsideration": true
         }
       ]

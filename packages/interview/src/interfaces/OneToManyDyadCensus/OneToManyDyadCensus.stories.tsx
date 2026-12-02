@@ -186,6 +186,8 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
       ? {
           text: 'Which of these places does this person visit?',
           createEdge: edge.id,
+          focalTypes: [person.id],
+          listedTypes: [place.id],
         }
       : {
           text: 'Who looks up to this person?',
@@ -241,8 +243,9 @@ export const Directed: Story = {
 };
 
 /**
- * People and places, where only a person may visit a place: each person is
- * asked about the places only, and a place is never the focal node.
+ * People and places, where only a person may visit a place: the prompt makes
+ * people the focal nodes and lists places, so each person is asked about the
+ * places only.
  */
 export const SeveralNodeTypes: Story = {
   render: () => (

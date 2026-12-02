@@ -175,40 +175,28 @@ const fitRow = (
 const isString = (value: unknown): value is string => typeof value === 'string';
 
 /**
- * The focal node types of a One-to-Many Dyad Census prompt once the node
- * types in `removed` are no longer shown and the stage shows `after`, or
- * `undefined` for a prompt that names none. A removed type goes, and the list
- * goes when the stage is left showing one type, because the editor stores
- * focal types only on a stage that shows several. A list left empty stays, so
- * that the prompt shows an error rather than making every type focal.
- *
- * `focalTypesBefore` is given for a One-to-Many Dyad Census stage: the types
- * it showed before. A prompt that names no focal types made each of them
- * focal, so when a type is added it is given those types, which keeps the
- * added type from becoming focal.
+ * Sort rules once the node types in `removed` are no longer among the types
+ * that they sort and the types left are `after` (see `fitRow`), or
+ * `undefined` when nothing changes.
  */
-const fitFocalTypes = (
-  focalTypes: FieldValue | undefined,
+export const fitSortRulesToNodeTypes = (
+  rows: unknown,
   removed: readonly string[],
-  after: readonly string[] | undefined,
-  focalTypesBefore: readonly string[] | undefined,
-): FieldValue | undefined => {
-  if (after !== undefined && after.length <= 1) return undefined;
-  if (Array.isArray(focalTypes)) {
-    const kept = focalTypes.filter(
-      (type) => !isString(type) || !removed.includes(type),
-    );
-    return kept.length === focalTypes.length ? focalTypes : kept;
-  }
-  if (
-    focalTypesBefore === undefined ||
-    after === undefined ||
-    after.every((type) => focalTypesBefore.includes(type))
-  ) {
-    return focalTypes;
-  }
-  return focalTypesBefore.filter((type) => after.includes(type));
+  after: readonly string[],
+): Record<string, FieldValue>[] | undefined => {
+  if (!Array.isArray(rows)) return undefined;
+  const kept = rows
+    .flatMap((row) => fitRow(row, removed, after))
+    .filter(isRecord);
+  return isEqual(kept, rows) ? undefined : kept;
 };
+
+/** The keys of a One-to-Many Dyad Census prompt that list node types. */
+type OneToManyTypeKey = 'focalTypes' | 'listedTypes';
+const ONE_TO_MANY_TYPE_KEYS: readonly OneToManyTypeKey[] = [
+  'focalTypes',
+  'listedTypes',
+];
 
 /**
  * A stage's prompts once the node types in `removed` are no longer shown and
@@ -217,8 +205,9 @@ const fitFocalTypes = (
  * by node type (see `fitRow`). A type that is added is not put into such a
  * rule, because a type that the rule does not list sorts after the types that
  * it lists. A list left empty goes, because absence is how the schema spells
- * "none". The focal node types of a One-to-Many Dyad Census prompt are
- * fitted by `fitFocalTypes`, which `focalTypesBefore` is passed to.
+ * "none". A removed type is also taken out of the focal and the listed node
+ * types of a One-to-Many Dyad Census prompt, and an added type is not put
+ * into them.
  *
  * `undefined` when nothing in the prompts changes, so a caller writes nothing.
  */
@@ -226,7 +215,6 @@ export function fitPromptsToNodeTypes(
   prompts: unknown,
   removed: readonly string[],
   after?: readonly string[],
-  focalTypesBefore?: readonly string[],
 ): Record<string, FieldValue>[] | undefined {
   if (!Array.isArray(prompts)) return undefined;
   const records = prompts.filter(isRecord);
@@ -249,16 +237,15 @@ export function fitPromptsToNodeTypes(
       if (kept.length === 0) delete next[key];
       else next[key] = kept;
     }
-    const focalTypes = fitFocalTypes(
-      prompt.focalTypes,
-      removed,
-      after,
-      focalTypesBefore,
-    );
-    if (!isEqual(focalTypes, prompt.focalTypes)) {
+    for (const key of ONE_TO_MANY_TYPE_KEYS) {
+      const types = prompt[key];
+      if (!Array.isArray(types)) continue;
+      const kept = types.filter(
+        (type) => !isString(type) || !removed.includes(type),
+      );
+      if (kept.length === types.length) continue;
       changed = true;
-      if (focalTypes === undefined) delete next.focalTypes;
-      else next.focalTypes = focalTypes;
+      next[key] = kept;
     }
     return next;
   });
@@ -333,54 +320,71 @@ export const promptsDescribeNodeType = (
   type: string,
 ): boolean => fitPromptsToNodeTypes(prompts, [type]) !== undefined;
 
-/** Whether a prompt names `type` as one of its focal node types. */
-export const promptsNameFocalType = (prompts: unknown, type: string): boolean =>
+/**
+ * Whether a prompt names `type` as one of its focal or its listed node types.
+ */
+export const promptsNameOneToManyType = (
+  prompts: unknown,
+  type: string,
+): boolean =>
   Array.isArray(prompts) &&
   prompts.some(
     (prompt) =>
       isRecord(prompt) &&
-      Array.isArray(prompt.focalTypes) &&
-      prompt.focalTypes.includes(type),
+      ONE_TO_MANY_TYPE_KEYS.some((key) => {
+        const types = prompt[key];
+        return Array.isArray(types) && types.includes(type);
+      }),
   );
 
 /**
- * Whether a focal node of `focalType` on a One-to-Many Dyad Census prompt
- * creating `edgeType` has a node type of `types` to be asked about, at either
- * end of the edge.
+ * The focal and the listed node types of a One-to-Many Dyad Census prompt
+ * that its edge type leaves with nothing at the other end.
  */
-type FocalTypeIsAskedAbout = (
-  edgeType: string,
-  focalType: string,
-  types: readonly string[],
-) => boolean;
+type OneToManyTypesWithoutPartner = (
+  prompt: Readonly<{
+    edgeType: string;
+    focalTypes: readonly string[];
+    listedTypes: readonly string[];
+    focalRole: 'source' | 'target';
+  }>,
+) => Readonly<{ focal: readonly string[]; listed: readonly string[] }>;
 
 /**
  * Whether removing `type` from a One-to-Many Dyad Census stage leaves
- * `prompt`, which creates `edgeType`, with no focal node types, or with a
- * focal node type that had a node type to be asked about before the removal
- * and has none after it. A prompt that names no focal types makes every type
- * of the stage focal.
+ * `prompt`, which creates `edgeType`, with no focal or no listed node types,
+ * or with a focal or listed node type that could be connected to a type at
+ * the other end before the removal and cannot after it.
  */
-const removalBreaksFocalTypes = (
+const removalBreaksOneToManyTypes = (
   prompt: Record<string, FieldValue>,
   edgeType: string,
   type: string,
-  remaining: readonly string[],
-  isAskedAbout: FocalTypeIsAskedAbout,
+  withoutPartner: OneToManyTypesWithoutPartner,
 ): boolean => {
-  const before = [...remaining, type];
-  const focalTypes = Array.isArray(prompt.focalTypes)
-    ? prompt.focalTypes.filter(isString)
-    : before;
-  const focalTypesLeft = focalTypes.filter((focal) => focal !== type);
+  const typesAt = (key: OneToManyTypeKey) => {
+    const types = prompt[key];
+    return Array.isArray(types) ? types.filter(isString) : [];
+  };
+  const before: Parameters<OneToManyTypesWithoutPartner>[0] = {
+    edgeType,
+    focalTypes: typesAt('focalTypes'),
+    listedTypes: typesAt('listedTypes'),
+    focalRole: prompt.focalRole === 'target' ? 'target' : 'source',
+  };
+  const after = {
+    ...before,
+    focalTypes: before.focalTypes.filter((focal) => focal !== type),
+    listedTypes: before.listedTypes.filter((listed) => listed !== type),
+  };
+  if (after.focalTypes.length === 0 || after.listedTypes.length === 0) {
+    return true;
+  }
+  const broken = withoutPartner(before);
+  const left = withoutPartner(after);
   return (
-    focalTypesLeft.length === 0 ||
-    focalTypesLeft.some(
-      (focal) =>
-        remaining.includes(focal) &&
-        isAskedAbout(edgeType, focal, before) &&
-        !isAskedAbout(edgeType, focal, remaining),
-    )
+    left.focal.some((focal) => !broken.focal.includes(focal)) ||
+    left.listed.some((listed) => !broken.listed.includes(listed))
   );
 };
 
@@ -389,9 +393,9 @@ const removalBreaksFocalTypes = (
  * do their task: a prompt that highlights only that type, and a prompt that
  * connects nodes, or a census prompt, whose edge type cannot join any pair of
  * the `remaining` types. On a One-to-Many Dyad Census stage, for which
- * `focalTypeIsAskedAbout` is given, also a prompt that would be left with no
- * focal node types, or with a focal node type that has nobody to be asked
- * about (see `removalBreaksFocalTypes`).
+ * `oneToManyTypesWithoutPartner` is given, also a prompt that would be left
+ * with no focal or no listed node types, or with a type that has nothing to
+ * be connected to (see `removalBreaksOneToManyTypes`).
  * Pruning cannot repair any of these, so the removal is refused until the
  * researcher changes those prompts.
  */
@@ -403,7 +407,7 @@ export function promptsNeedingNodeType(
     edgeType: string,
     types: readonly string[],
   ) => boolean,
-  focalTypeIsAskedAbout?: FocalTypeIsAskedAbout,
+  oneToManyTypesWithoutPartner?: OneToManyTypesWithoutPartner,
 ): Readonly<{ highlight: number[]; connect: number[]; focal: number[] }> {
   const highlight: number[] = [];
   const connect: number[] = [];
@@ -427,13 +431,12 @@ export function promptsNeedingNodeType(
     if (!edgeTypeAllowsAnyPair(create, remaining)) {
       connect.push(index + 1);
     } else if (
-      focalTypeIsAskedAbout !== undefined &&
-      removalBreaksFocalTypes(
+      oneToManyTypesWithoutPartner !== undefined &&
+      removalBreaksOneToManyTypes(
         prompt,
         create,
         type,
-        remaining,
-        focalTypeIsAskedAbout,
+        oneToManyTypesWithoutPartner,
       )
     ) {
       focal.push(index + 1);
