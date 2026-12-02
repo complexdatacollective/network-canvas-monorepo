@@ -29,8 +29,8 @@
   - text: Family members are now described with words like mother, father, sister and brother.
   - navigation:
     - button "Text size"
-    - progressbar "Progress indicator": x
     - button "Previous Step"
     - button "Next Step"
+    - progressbar "Progress indicator": x
     - status
   - region "Interview notifications"

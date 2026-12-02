@@ -3,9 +3,9 @@
   - status: "Information: Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
   - navigation:
     - button "Text size"
-    - button "Passphrase": 🔑
-    - progressbar "Progress indicator": x
+    - button "Passphrase"
     - button "Previous Step"
     - button "Next Step"
+    - progressbar "Progress indicator": x
     - status
   - region "Interview notifications"
