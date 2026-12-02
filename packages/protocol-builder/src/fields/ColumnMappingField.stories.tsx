@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { contrastRatio } from '@codaco/fresco-ui/storybook-support/colorContrast';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
@@ -277,6 +278,42 @@ export const AttributesThatCannotStoreTheValues: Story = {
     await expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(
       Math.max(attribute.getBoundingClientRect().width, 320) + 1,
     );
+    // It starts at the control's start, also when it is wider than the
+    // control.
+    const surface = popup.parentElement;
+    if (surface === null) throw new Error('No popup around the list.');
+    await expect(
+      Math.abs(
+        surface.getBoundingClientRect().left -
+          attribute.getBoundingClientRect().left,
+      ),
+    ).toBeLessThan(1);
+
+    // An attribute that cannot be chosen is dimmed, but the reason beside it
+    // is not: it is the only thing that says why.
+    const opacityUpTo = (element: Element) => {
+      let opacity = 1;
+      for (
+        let node: Element | null = element;
+        node !== null && node !== surface;
+        node = node.parentElement
+      ) {
+        opacity *= Number(getComputedStyle(node).opacity);
+      }
+      return opacity;
+    };
+    const reason = within(flagged).getByText(
+      'Some values in this column are not true or false.',
+    );
+    await expect(opacityUpTo(reason)).toBe(1);
+    await expect(
+      contrastRatio(
+        getComputedStyle(reason).color,
+        getComputedStyle(surface).backgroundColor,
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+    const pill = within(flagged).getByText('flagged');
+    await expect(opacityUpTo(pill)).toBeLessThanOrEqual(0.5);
     await userEvent.keyboard('{Escape}');
   },
 };

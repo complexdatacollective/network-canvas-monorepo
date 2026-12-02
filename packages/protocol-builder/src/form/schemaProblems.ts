@@ -5,6 +5,9 @@ import type {
   MessageDescriptor,
   MessageErrorValues,
 } from '@codaco/app-i18n/messages';
+import type { LocaleTag } from '@codaco/protocol-validation';
+
+import { problemInLanguage } from '../localization/problemLanguage.ts';
 
 /**
  * Every code the protocol schema's validator can put on an issue.
@@ -32,6 +35,13 @@ export type SchemaProblem = Readonly<{
   message: string;
   /** The draft holds nothing at this path, so the fault is that it is missing. */
   absent: boolean;
+  /**
+   * The language whose wording has the problem, in a protocol with more than
+   * one: each language can have wording of its own, or a form of its own, so
+   * the sentence names the language and is marked as about it
+   * (`problemInLanguage`).
+   */
+  language?: Readonly<{ locale: LocaleTag; name: string }>;
 }>;
 
 /**
@@ -274,9 +284,17 @@ function problemSentence(
   fieldLabel: MessageErrorValues[string],
 ): string {
   const copy = COPY_BY_CODE.get(problem.code);
-  if (copy?.kind === 'theValidatorsOwn') return problem.message;
-  const sentence = problem.absent
-    ? stageMessages.nothingThere
-    : (copy?.sentence ?? stageMessages.unrecognised);
-  return createMessageError(sentence, { fieldLabel });
+  const sentence =
+    copy?.kind === 'theValidatorsOwn'
+      ? problem.message
+      : createMessageError(
+          problem.absent
+            ? stageMessages.nothingThere
+            : (copy?.sentence ?? stageMessages.unrecognised),
+          { fieldLabel },
+        );
+  const { language } = problem;
+  return language === undefined
+    ? sentence
+    : problemInLanguage(sentence, language.locale, language.name);
 }

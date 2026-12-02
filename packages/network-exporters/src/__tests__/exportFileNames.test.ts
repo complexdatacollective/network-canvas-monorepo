@@ -19,6 +19,7 @@ import { exportPipeline } from '../pipeline';
 import { InterviewRepository } from '../services/InterviewRepository';
 import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -115,7 +116,12 @@ const repositories = Layer.mergeAll(
   Layer.succeed(ProtocolRepository, {
     getProtocols: () =>
       Effect.succeed({
-        'protocol-1': { hash: 'protocol-1', name: 'Protocol', codebook },
+        'protocol-1': {
+          hash: 'protocol-1',
+          name: 'Protocol',
+          codebook,
+          ...currentProtocolWording,
+        },
       }),
   }),
 );

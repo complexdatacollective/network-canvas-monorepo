@@ -26,6 +26,7 @@ import {
 import { SyntheticDataConstraintError } from './generateNetwork/constraints/error.ts';
 import { analyseFeasibility } from './generateNetwork/constraints/feasibility.ts';
 import { reachableStagesForFeasibility } from './generateNetwork/constraints/reachableStages.ts';
+import { edgeVariablesAskedWhenShown } from './generateNetwork/constraints/stageWrites.ts';
 import type { EntityConstraints } from './generateNetwork/constraints/types.ts';
 import { UniqueRegistry } from './generateNetwork/constraints/uniqueRegistry.ts';
 import { isContentStage } from './generateNetwork/contentStages.ts';
@@ -227,6 +228,10 @@ export function generateNetwork(
       node: constraintsByType(renderedCodebook.node),
       edge: constraintsByType(renderedCodebook.edge),
     },
+    // From the stages that feasibility read, so the edges' draw and the
+    // feasibility count agree about which variables a new edge is given. A
+    // stage that feasibility left out is one that no route reaches.
+    edgeVariablesAskedWhenShown: edgeVariablesAskedWhenShown(feasibilityStages),
   };
 
   // Before the first stage runs, so a value a later prompt fixes is out of the

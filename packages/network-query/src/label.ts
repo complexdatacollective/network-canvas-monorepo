@@ -95,8 +95,12 @@ export const evaluateNodeLabel = ({
   connectivity?: ConnectivityIndex;
   readAttribute?: (role: 'node', variableId: string) => AttributeReading;
   nodeNumber?: number;
-  /** Today's date, for a Label that shows it. */
-  now?: Date;
+  /**
+   * Today's date, for a Label that shows it: an instant, shown as the date
+   * it is in the reader's time zone, or a calendar date (`2025-01-02`),
+   * shown as that day wherever it is read.
+   */
+  now?: Date | string;
 }>): NodeLabelReading => {
   const id = node[entityPrimaryKeyProperty];
   const sources: TextSources = {

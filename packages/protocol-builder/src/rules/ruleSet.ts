@@ -6,6 +6,10 @@ import {
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import type { Codebook } from '@codaco/protocol-validation';
 
+import {
+  type DataFileRowAttributes,
+  unmappedRuleProblem,
+} from './dataFileRuleAttributes.ts';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
 import {
@@ -91,11 +95,12 @@ export const ruleSetTargets = (
  * Whether a rule set of this kind may compare an encrypted attribute's
  * answers. Every set may check whether one is answered.
  *
- * Only an external-data panel may compare them. Its rules read the
- * researcher's own rows, which are never encrypted; every other set reads
- * interview answers, and rules are checked without the participant's
- * passphrase. The protocol schema draws the line in the same place
- * (`readsInterview`).
+ * None may. A set that reads interview answers is checked without the
+ * participant's passphrase. An external-data panel reads the rows of a data
+ * file, and no column of a file can be mapped to an encrypted attribute
+ * (protocol-validation's `findColumnMappingProblems`), so its rows never carry
+ * one. The protocol schema refuses the comparison in every rule set
+ * (`validateFilterRules`).
  */
 const RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES: Readonly<
   Record<RuleSetVariant, boolean>
@@ -103,7 +108,7 @@ const RULE_SET_ALLOWS_ENCRYPTED_ATTRIBUTES: Readonly<
   filter: false,
   query: false,
   interviewNetworkPanel: false,
-  externalDataPanel: true,
+  externalDataPanel: false,
 });
 
 export const ruleSetAllowsEncryptedAttributes = (
@@ -116,6 +121,13 @@ type RuleSetReading = Readonly<{
   allowEncryptedAttributes?: boolean;
   /** See `DescribeRuleInput`'s `functions`: a condition's. */
   functions?: FunctionRuleReading;
+  /**
+   * The attributes that the rows of a data file carry, for a set that reads
+   * those rows (a side panel's filter over a data file). A rule about any
+   * other attribute of the file's node type is reported
+   * (`unmappedRuleProblem`).
+   */
+  dataFileRows?: DataFileRowAttributes;
 }>;
 
 /**
@@ -373,6 +385,7 @@ export const ruleSetIssues = (
     intl = englishIntl,
     allowEncryptedAttributes = false,
     functions,
+    dataFileRows,
   }: RuleSetReading = {},
 ): RuleSetIssue[] => {
   const rules = ruleSetRules(value);
@@ -390,11 +403,25 @@ export const ruleSetIssues = (
       intl,
       ...(functions !== undefined && { functions }),
     });
-    return problems.map((problem) => ({
-      position: index + 1,
-      message: problem.message,
-      summary: ruleProblemSummary(problem),
-    }));
+    const unmapped = unmappedRuleProblem(rule, dataFileRows, codebook, intl);
+    return [
+      ...problems.map((problem) => ({
+        position: index + 1,
+        message: problem.message,
+        summary: ruleProblemSummary(problem),
+      })),
+      // Like `targetNotOffered`: the rule is exactly as it was written, and
+      // cannot match where it sits.
+      ...(unmapped === undefined
+        ? []
+        : [
+            {
+              position: index + 1,
+              message: unmapped,
+              summary: 'unusable' as const,
+            },
+          ]),
+    ];
   });
 };
 
@@ -412,6 +439,7 @@ export const ruleSetValidationMessage = (
     intl = englishIntl,
     allowEncryptedAttributes = false,
     functions,
+    dataFileRows,
   }: RuleSetReading = {},
 ): string | undefined => {
   const shape = ruleSetProblem(value, intl);
@@ -421,6 +449,7 @@ export const ruleSetValidationMessage = (
     intl,
     allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
+    ...(dataFileRows !== undefined && { dataFileRows }),
   });
   const first = issues[0];
   if (first === undefined) return undefined;

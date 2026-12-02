@@ -1,9 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
+import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {
   fixtureVariableId,
   loadFixtureStage,
@@ -376,14 +378,64 @@ describe('a problem in the form in another language', () => {
   });
 
   it('switches the editor to that language when the problem is chosen in the list of problems', async () => {
+    // As the list of problems does: it goes to the refusal of the form's
+    // fields that it reads off the form, focusing what answers for it once
+    // the language that the refusal is about is drawn.
+    let arrived = false;
+    function ProblemRow() {
+      const refusal = useFormStore(
+        (state) => state.errors.fieldErrors['form.fields']?.[0],
+      );
+      const goToProblem = useGoToProblem();
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            goToProblem(refusal, () => {
+              arrived = true;
+            })
+          }
+        >
+          Go to the problem
+        </button>
+      );
+    }
+    const harness = renderStageEditor({
+      stage: { ...FIXTURE, fields: { ...FIXTURE.fields, form } },
+      sections: <FormDocumentSection subject="node" />,
+      localization: BILINGUAL,
+      header: () => <ProblemRow />,
+    });
+    await harness.opened();
+    expect(await harness.submit()).toBeNull();
+    await waitFor(() => expect(editingLanguage()).toHaveTextContent(/español/));
+    await editIn(harness, /English/);
+    expect(await screen.findByText(NAMED)).toBeInTheDocument();
+    expect(arrived).toBe(false);
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Go to the problem' }),
+    );
+
+    await waitFor(() => expect(editingLanguage()).toHaveTextContent(/español/));
+    expect(arrived).toBe(true);
+    const spanish = await formEditor();
+    await waitFor(() =>
+      expect(blockFor(spanish, SPANISH_ONLY_FIELD)).toHaveAttribute(
+        'data-selected',
+      ),
+    );
+  });
+
+  it('does not switch the language when what names the form’s fields takes focus', async () => {
     const { harness } = await openForm(form);
     expect(await harness.submit()).toBeNull();
     await waitFor(() => expect(editingLanguage()).toHaveTextContent(/español/));
     await editIn(harness, /English/);
     expect(await screen.findByText(NAMED)).toBeInTheDocument();
 
-    // As the list of problems does: focus goes to what answers for the
-    // form's fields.
+    // Focusing what names the form's fields is no longer what switches the
+    // language: the refusal says which language it is about.
     const seam = document.querySelector<HTMLElement>(
       '[data-field-path="form.fields"]',
     );
@@ -391,14 +443,7 @@ describe('a problem in the form in another language', () => {
       seam?.setAttribute('tabindex', '-1');
       seam?.focus();
     });
-
-    await waitFor(() => expect(editingLanguage()).toHaveTextContent(/español/));
-    const spanish = await formEditor();
-    await waitFor(() =>
-      expect(blockFor(spanish, SPANISH_ONLY_FIELD)).toHaveAttribute(
-        'data-selected',
-      ),
-    );
+    expect(editingLanguage()).not.toHaveTextContent(/español/);
   });
 });
 

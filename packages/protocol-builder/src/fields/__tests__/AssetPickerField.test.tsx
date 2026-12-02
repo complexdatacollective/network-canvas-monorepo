@@ -683,6 +683,69 @@ describe('AssetPickerField', () => {
     expect(await screen.findByText('No resource selected.')).toBeVisible();
   });
 
+  /**
+   * A field inside something that has its own Delete, such as the settings of
+   * an image in a text, offers no second way to take the resource away.
+   */
+  describe('a field that does not remove its own resource', () => {
+    function lockedImageField() {
+      return (
+        <Field
+          component={AssetPickerField}
+          name="backgroundImage"
+          label="Background image"
+          kind="image"
+          canRemove={false}
+        />
+      );
+    }
+
+    it('offers no discard for a file imported in this edit', async () => {
+      const user = userEvent.setup();
+      const { fieldValue } = renderResourceEditor({
+        children: lockedImageField(),
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Select an image' }),
+      );
+      await user.upload(
+        await screen.findByLabelText('Choose a file from your computer'),
+        new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
+      );
+      await waitFor(() =>
+        expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
+      );
+
+      // The card of the imported file is up, so the absence below is the
+      // card's own.
+      expect(await screen.findByText('Imported, not yet saved')).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Discard this resource' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Change the image' }),
+      ).toBeEnabled();
+    });
+
+    it('offers no removal for a resource the protocol no longer holds', async () => {
+      renderResourceEditor({
+        fields: withBackgroundImage('image-1'),
+        children: lockedImageField(),
+      });
+
+      expect(await screen.findByText('no such resource')).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Remove this resource' }),
+      ).toBeNull();
+      expect(
+        screen.queryByText(
+          'This field still refers to that resource. Removing it clears the reference; it does not delete anything.',
+        ),
+      ).toBeNull();
+    });
+  });
+
   it('offers no way to let go of a resource while somebody else holds the stage', async () => {
     renderResourceEditor({
       readOnly: true,

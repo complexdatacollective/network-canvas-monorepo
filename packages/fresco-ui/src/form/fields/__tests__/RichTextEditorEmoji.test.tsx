@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { JSONContent } from '@tiptap/react';
 import { useState } from 'react';
@@ -176,6 +182,37 @@ describe('emoji suggested as a name is typed in a RichTextEditorField', () => {
       expect(second.startsWith(editor.textContent ?? '-')).toBe(true),
     );
     expect(editor.textContent).not.toContain(':roc');
+  });
+
+  // The list follows the caret as the text scrolls, so it can move under a
+  // pointer that stays still; the browser then says the pointer entered the
+  // emoji under it, and may send a move with no movement.
+  it('highlights the emoji the pointer is moved over, not one the list moves under the pointer', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    render(<Host />);
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
+
+    await user.click(editor);
+    await user.keyboard(':roc');
+    const list = await suggestionsShown();
+    const options = within(list).getAllByRole('option');
+    const [first, , third] = options;
+    if (first === undefined || third === undefined) {
+      throw new Error('Too few suggestions');
+    }
+    expect(first).toHaveAttribute('aria-selected', 'true');
+
+    // The list moves under the pointer.
+    fireEvent.mouseEnter(third);
+    fireEvent.mouseMove(third, { movementX: 0, movementY: 0 });
+    expect(first).toHaveAttribute('aria-selected', 'true');
+    expect(third).toHaveAttribute('aria-selected', 'false');
+
+    // The pointer moves.
+    fireEvent.mouseMove(third, { movementX: 3, movementY: 1 });
+    await waitFor(() => expect(third).toHaveAttribute('aria-selected', 'true'));
+    expect(first).toHaveAttribute('aria-selected', 'false');
+    expect(editor).toHaveFocus();
   });
 
   it('takes the one clicked, without the caret leaving the text', async () => {

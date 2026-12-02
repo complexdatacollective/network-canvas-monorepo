@@ -5,7 +5,9 @@ import {
   collectLocalizedStringsFromSchema,
   dynamicValueReferencesIn,
   enclosingProtocolObjects,
+  findColumnMappingProblems,
   findDynamicValueProblems,
+  type LocaleTag,
   type LocalizationDeclaration,
   stageSchema,
   textPlaceOf,
@@ -26,14 +28,46 @@ type StageProblems = Readonly<{
   whole: string[];
 }>;
 
+/**
+ * `issues`, with each problem in the wording of one language marked with
+ * that language (`SchemaProblem.language`): every problem at a path that
+ * ends in a language of a protocol that has more than one, whatever found
+ * it (the protocol's rules, the schema, or the editor's own check of the
+ * rules of logic). Each language can have its own wording, or a form of its
+ * own with logic of its own, so a problem with the wording in one language
+ * is not a problem with what the editor shows in another: the sentence that
+ * states it names the language, and leads to it (`useGoToProblem`).
+ */
+function withProblemLanguages(
+  issues: readonly SectionValidationIssue[],
+  localization: LocalizationDeclaration | undefined,
+  languageName: ((locale: LocaleTag) => string) | undefined,
+): SectionValidationIssue[] {
+  if (
+    languageName === undefined ||
+    localization === undefined ||
+    localization.locales.length < 2
+  ) {
+    return [...issues];
+  }
+  return issues.map((issue) => {
+    const locale = issue.path.at(-1);
+    return typeof locale === 'string' && localization.locales.includes(locale)
+      ? { ...issue, language: { locale, name: languageName(locale) } }
+      : issue;
+  });
+}
+
 const pathOf = (path: readonly PropertyKey[]): (string | number)[] =>
   path.map((part) => (typeof part === 'symbol' ? String(part) : part));
 
 /**
- * What the protocol's own checks ask of the values a stage's text shows,
- * which the stage's schema cannot: that each value is bound and can be shown
- * there. A stage saved without asking would leave the protocol invalid until
- * it is next checked whole.
+ * What the protocol's own checks ask of a stage, which the stage's schema
+ * cannot because they need the codebook: that each value the stage's text
+ * shows is bound and can be shown there, and that its column mappings, and
+ * everything that reads the rows of a data file, agree with the codebook
+ * (`findColumnMappingProblems`). A stage saved without asking would leave the
+ * protocol invalid until it is next checked whole.
  */
 function protocolRuleProblems(
   document: SectionDoc,
@@ -75,6 +109,9 @@ function protocolRuleProblems(
     sections.push({ path, code: 'custom', message: problem, absent: false });
   };
   for (const problem of findDynamicValueProblems(stageAsProtocol, hits)) {
+    report(problem.path, problem.message);
+  }
+  for (const problem of findColumnMappingProblems(stageAsProtocol)) {
     report(problem.path, problem.message);
   }
   return { sections, whole };
@@ -215,19 +252,32 @@ export function stageProblems(
   {
     localization,
     codebook,
+    languageName,
   }: Readonly<{
     localization: LocalizationDeclaration | undefined;
     codebook: Readonly<Codebook>;
+    /**
+     * The name of a language, for a problem in the wording of one language
+     * (`withProblemLanguages`).
+     */
+    languageName?: (locale: LocaleTag) => string;
   }>,
 ): StageProblems {
   const document = stageDocument(identity, fields);
   const rules = protocolRuleProblems(document, { codebook, localization });
   const schema = schemaProblems(document, { fields });
   return {
-    sections: withEnclosingObjects(document, [
-      ...rules.sections,
-      ...withConditionProblemsAtTheirText(document, schema.sections),
-    ]),
+    sections: withEnclosingObjects(
+      document,
+      withProblemLanguages(
+        [
+          ...rules.sections,
+          ...withConditionProblemsAtTheirText(document, schema.sections),
+        ],
+        localization,
+        languageName,
+      ),
+    ),
     whole: [...rules.whole, ...schema.whole],
   };
 }

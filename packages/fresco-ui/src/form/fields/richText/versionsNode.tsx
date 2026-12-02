@@ -57,6 +57,7 @@ import { emojiMenuItems, loadEmoji } from './emojiMenu';
 import type { RichTextEmojiMenuItem } from './EmojiMenuList';
 import { emojiSuggestionsShowing } from './emojiSuggestionState';
 import { contentInSchema, readableContent } from './fitToSchema';
+import { placeOverCaret, useFollowCaret } from './followCaret';
 import { redrawWithInlineValues } from './inlineValueNode';
 import { takeBackInsertion } from './insertionTakeBack';
 import {
@@ -65,6 +66,7 @@ import {
   type RichTextInsertState,
   type RichTextInsertTools,
 } from './insertTools';
+import { useCaretHandBack } from './useCaretHandBack';
 import {
   InlineLogicPillContent,
   inlineLogicPillClasses,
@@ -1596,11 +1598,8 @@ const isContentList = (
   content: JSONContent | readonly JSONContent[],
 ): content is readonly JSONContent[] => Array.isArray(content);
 
-/** Where a typed `{` sits in a Show field, and where it is drawn. */
-type ShowFieldTrigger = Readonly<{
-  position: number;
-  anchor: Readonly<{ left: number; top: number; height: number }>;
-}>;
+/** Where a typed `{` sits in a Show field. */
+type ShowFieldTrigger = Readonly<{ editor: Editor; position: number }>;
 
 /**
  * One version of an element in `'settings'` mode, written in the consumer's
@@ -1632,24 +1631,27 @@ export function RichTextVersionField({
   const [emojiItems, setEmojiItems] = useState<
     readonly RichTextEmojiMenuItem[]
   >([]);
+  // Where `{` was typed, for the insert tools to open beside, kept there as
+  // the Show field's text scrolls.
   const anchorRef = useRef<HTMLSpanElement>(null);
+  useFollowCaret(anchorRef, triggered, placeOverCaret);
   const placeholderText = placeholder ?? support?.placeholder ?? '';
   const placeholderRef = useRef(placeholderText);
   useLayoutEffect(() => {
     placeholderRef.current = placeholderText;
   });
   const offersTrigger = insertTools !== undefined;
-  const onTrigger = useCallback((typedIn: Editor, position: number) => {
-    const coords = typedIn.view.coordsAtPos(position);
-    setTriggered({
-      position,
-      anchor: {
-        left: coords.left,
-        top: coords.top,
-        height: coords.bottom - coords.top,
-      },
-    });
-  }, []);
+  // Where the keyboard goes as a menu over the Show field closes, as in the
+  // field's toolbar: back to this text once something is put in, or after
+  // `{` was typed here; otherwise to the menu's button.
+  const { setCaretReturnsTo, handCaretBack } = useCaretHandBack();
+  const onTrigger = useCallback(
+    (typedIn: Editor, position: number) => {
+      setTriggered({ editor: typedIn, position });
+      setCaretReturnsTo(typedIn);
+    },
+    [setCaretReturnsTo],
+  );
   const extensions = useMemo(
     () =>
       support?.createExtensions({
@@ -1714,6 +1716,7 @@ export function RichTextVersionField({
           : { from: selection.from, to: selection.to };
       into.chain().focus().insertContentAt(range, content).run();
       setTriggered(null);
+      setCaretReturnsTo(into);
     };
     return {
       insertInlineValue: (id) =>
@@ -1744,18 +1747,7 @@ export function RichTextVersionField({
         const into = latestOwn.current;
         if (into !== null && !into.isDestroyed) into.view.focus();
       },
-      returnFocus: () => {
-        const into = latestOwn.current;
-        if (into === null || into.isDestroyed) return true;
-        const active = into.view.dom.ownerDocument.activeElement;
-        if (active instanceof Node && into.view.dom.contains(active)) {
-          return false;
-        }
-        queueMicrotask(() => {
-          if (!into.isDestroyed) into.view.focus();
-        });
-        return false;
-      },
+      returnFocus: () => handCaretBack(latestOwn.current),
     };
   });
 
@@ -1810,6 +1802,9 @@ export function RichTextVersionField({
                 void loadEmoji().then((loaded) =>
                   setEmojiItems(emojiMenuItems(loaded)),
                 );
+                // Opened from its button, the menu hands nothing back unless
+                // an emoji is picked from it.
+                setCaretReturnsTo(null);
               }
               setEmojiOpen(open);
             }}
@@ -1875,11 +1870,6 @@ export function RichTextVersionField({
             ref={anchorRef}
             aria-hidden
             className="pointer-events-none fixed w-0"
-            style={{
-              left: triggered.anchor.left,
-              top: triggered.anchor.top,
-              height: triggered.anchor.height,
-            }}
           />
         )}
       </div>

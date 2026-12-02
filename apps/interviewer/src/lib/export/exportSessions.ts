@@ -69,15 +69,15 @@ async function fetchExportInputs(
  * the codebook alone.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
-  const exported: ProtocolExportInput = {
+  const identity = {
     hash: protocol.hash,
     name: protocol.name,
     codebook: exportedCodebook(protocol),
   };
-  if (isSchema8Protocol(protocol)) return exported;
+  if (isSchema8Protocol(protocol)) return { ...identity, schemaVersion: 8 };
   const { localization, interfaceText } = protocol.protocol;
   return {
-    ...exported,
+    ...identity,
     localization,
     ...(interfaceText !== undefined && { interfaceText }),
     suppliedWording: SUPPLIED_WORDING,

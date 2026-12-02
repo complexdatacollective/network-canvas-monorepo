@@ -156,7 +156,15 @@ export const anonymisationMessages = defineMessages({
     defaultMessage:
       '{ruleCount, plural, one {"{attributeName}" cannot be encrypted while a rule in {stageNames} compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {"{attributeName}" cannot be encrypted while # rules in {stageNames} compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}',
     description:
-      'Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, "the name is Alice") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel listing people from the interview — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages holding those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview.',
+      'Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, "the name is Alice") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages holding those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview.',
+  },
+
+  attributeMappedFromDataFile: {
+    id: 'protocolBuilder.anonymisation.attributeMappedFromDataFile',
+    defaultMessage:
+      '"{attributeName}" cannot be encrypted while a column of a data file in {stageNames} is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.',
+    description:
+      'Shown in the encrypted-attributes section when a researcher ticks an attribute to which a column of a data file is mapped, and the tick is refused. A data file is a file of people that a roster stage or a side panel lists; each of its columns can be mapped to an attribute in that stage’s settings. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that map a column to it, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview.',
   },
 
   attributeUsedByTypeRule: {

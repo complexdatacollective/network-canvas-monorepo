@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useEffect,
@@ -21,15 +22,27 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import AssetPickerField from '../AssetPickerField.tsx';
 import { takeChosenResource } from '../chosenResource.ts';
 import { ResourceRefusal } from '../ResourceRefusal.tsx';
+import type { AssetBlockFileField } from './AssetBlockSettings.tsx';
 import { createAssetBlockView, type KnownAsset } from './AssetBlockView.tsx';
 
 const useStageAsset = (assetId: string): KnownAsset | undefined =>
   assetBlockFile(useProtocolContext().assets, assetId);
 
+/**
+ * The resource picker that every stage setting chooses a file with, without
+ * its own ways to remove the file. The block's Delete is the one way to take
+ * a file out of the text: a second, which discards a file imported in this
+ * edit as it goes, would put two destructive buttons side by side that differ
+ * only in what they keep. Discarding would also be wrong here, because undo
+ * can put the block back, and the block would then name a file that is gone.
+ */
+function StageAssetBlockFileField(props: ComponentProps<AssetBlockFileField>) {
+  return <AssetPickerField {...props} canRemove={false} />;
+}
+
 /** A block in a stage editor, drawn from the resources of the open edit. */
 const StageAssetBlockView = createAssetBlockView({
-  // The resource picker that every stage setting chooses a file with.
-  FileField: AssetPickerField,
+  FileField: StageAssetBlockFileField,
   useAsset: useStageAsset,
   Preview: ({ assetId, kind, name, className }) => (
     <ResourcePreview

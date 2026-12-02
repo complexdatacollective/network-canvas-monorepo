@@ -20,6 +20,7 @@ import {
   type Functions,
   type NodeDefinition,
   type Stage,
+  stageMapsColumnTo,
   type Variable,
   VariableTypes,
 } from '@codaco/protocol-validation';
@@ -61,25 +62,23 @@ type NodeTypeView = Readonly<{
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const INTERVIEW_NETWORK = 'existing';
-
 /**
- * The rules in one stage that read interview answers: its own filter, each
- * filter of a narrative's presets, its skip logic, any side panel over the
- * interview's own network, and the rules of its conditions, which its text's
- * logic chooses by. These are the rule sets the protocol schema refuses a
- * comparison on an encrypted attribute in — rules are checked without the
- * participant's passphrase. A panel over an imported file reads the
- * researcher's own rows, which are never encrypted.
+ * The rules in one stage: its own filter, each filter of a narrative's
+ * presets, its skip logic, the filter of each side panel, and the rules of its
+ * conditions, which its text's logic chooses by. The protocol schema refuses a
+ * comparison on an encrypted attribute in every one of them. Rules are
+ * checked without the participant's passphrase, and the rows of a panel's
+ * data file never carry an encrypted attribute, because no column can be
+ * mapped to one.
  */
-const rulesReadingInterview = (stage: Readonly<Stage>) => [
+const stageRules = (stage: Readonly<Stage>) => [
   ...('filter' in stage ? (stage.filter?.rules ?? []) : []),
   ...(stage.type === 'Narrative' ? stage.presets : []).flatMap(
     (preset) => preset.filter?.rules ?? [],
   ),
   ...(stage.skipLogic?.filter.rules ?? []),
-  ...('panels' in stage ? (stage.panels ?? []) : []).flatMap((panel) =>
-    panel.dataSource === INTERVIEW_NETWORK ? (panel.filter?.rules ?? []) : [],
+  ...('panels' in stage ? (stage.panels ?? []) : []).flatMap(
+    (panel) => panel.filter?.rules ?? [],
   ),
   ...Object.values(stage.conditions ?? {}).flatMap(
     (condition) => condition.rules,
@@ -155,7 +154,7 @@ const stagesWithComparisonsOn = (
   stages.flatMap((stage) => {
     const functions = stage.functions ?? {};
     const variablesFor = typeVariablesFor(stage, typeId, variables);
-    const ruleCount = rulesReadingInterview(stage).filter((rule) =>
+    const ruleCount = stageRules(stage).filter((rule) =>
       comparesAttribute(rule, functions, variablesFor, typeId, variableId),
     ).length;
     return ruleCount === 0 ? [] : [{ stage, ruleCount }];
@@ -605,6 +604,32 @@ export default function EncryptedAttributesSection() {
             ),
             // Said as a notice, as a read-only refusal is: nothing is wrong
             // with the protocol, and the tick is fine once the rule is gone.
+            held: true,
+          });
+          continue;
+        }
+        // A data file is stored in the protocol without encryption, so the
+        // schema refuses a column mapped to an encrypted attribute
+        // (`stageMapsColumnTo` reads the mappings as the schema does).
+        const mapping = protocolContext.orderedStages.filter((stage) =>
+          stageMapsColumnTo(stage, view.typeId, value),
+        );
+        if (mapping.length > 0) {
+          setFailure({
+            message: createMessageError(
+              anonymisationMessages.attributeMappedFromDataFile,
+              {
+                attributeName: label,
+                stageNames: {
+                  list: mapping.map((stage) => ({
+                    messageError: createMessageError(
+                      stageNameMessages.quotedName,
+                      { stageName: localize(stage.label).text },
+                    ),
+                  })),
+                },
+              },
+            ),
             held: true,
           });
           continue;

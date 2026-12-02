@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FlattenedErrors } from '../store/types';
-import { focusFirstError, resolveFieldErrorTarget } from './focusFirstError';
+import {
+  firstErrorFieldName,
+  focusFirstError,
+  resolveFieldErrorTarget,
+} from './focusFirstError';
 
 const errors: FlattenedErrors = {
   formErrors: [],
@@ -704,5 +708,44 @@ describe('resolveFieldErrorTarget', () => {
     expect(resolveFieldErrorTarget('dob', dialog)).toBe(
       dialogField.querySelector('#dialog'),
     );
+  });
+});
+
+describe('firstErrorFieldName', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('names the field that focusFirstError focuses, and focuses nothing', () => {
+    // A control-less container first, then a field with a control, which is
+    // the one a refused submission focuses.
+    const { field: alert } = setup('alert', undefined, { focusable: false });
+    const { input } = setup('dob');
+    const both: FlattenedErrors = {
+      formErrors: [],
+      fieldErrors: { alert: ['Contradiction'], dob: ['Required'] },
+    };
+
+    expect(firstErrorFieldName(both)).toBe('dob');
+    expect(document.activeElement).toBe(document.body);
+    expect(alert).not.toHaveAttribute('tabindex');
+
+    focusFirstError(both);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('names a control-less field when no errored field has a control', () => {
+    setup('alert', undefined, { focusable: false });
+
+    expect(
+      firstErrorFieldName({
+        formErrors: [],
+        fieldErrors: { alert: ['Contradiction'] },
+      }),
+    ).toBe('alert');
+  });
+
+  it('names nothing when no errored field is in the DOM', () => {
+    expect(firstErrorFieldName(errors)).toBeUndefined();
   });
 });

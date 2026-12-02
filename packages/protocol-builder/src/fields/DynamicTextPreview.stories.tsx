@@ -74,3 +74,54 @@ export const ShowingAValue: Story = {
     await expect(shown).toHaveTextContent(/^Welcome\. Today is .+\.$/);
   },
 };
+
+const CONDITION = 'condition_6f1c2a4e_0b3d_4c5e_9f7a_1d2e3f4a5b6c';
+
+/**
+ * Inline logic in a row drawn on a coloured card, as a list of prompts or
+ * fields draws its rows: the pill, its logic mark and the slash between its
+ * versions are drawn in the colour of the text on the card, as the attribute
+ * pills there are. In the logic block's own colour they were all but
+ * invisible on a purple card.
+ */
+export const InlineLogicOnACard: Story = {
+  args: {
+    children: (
+      <div
+        data-testid="card"
+        className="bg-primary text-primary-contrast publish-colors rounded p-4"
+      >
+        <DynamicTextPreview
+          value={{
+            en: `{${CONDITION}, select, true {You named this person.} other {This person has no name.}}`,
+          }}
+        />
+      </div>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const card = await canvas.findByTestId('card');
+    const pill = await waitFor(() => {
+      const found = card.querySelector<HTMLElement>(
+        '[data-inline-logic-summary]',
+      );
+      if (found === null) throw new Error('No pill of inline logic yet.');
+      return found;
+    });
+    await expect(pill).toHaveTextContent(
+      'You named this person./This person has no name.',
+    );
+
+    const textColour = getComputedStyle(card).color;
+    const mark = pill.querySelector('svg');
+    const separator = pill.querySelector('[aria-hidden="true"]:not(svg)');
+    await expect(mark).not.toBeNull();
+    await expect(separator).toHaveTextContent('/');
+    // The mark is drawn in the card's text colour, not the logic block's
+    // blue. The slash and the pill's edge are the same colour, faded.
+    await expect(getComputedStyle(mark as Element).color).toBe(textColour);
+  },
+};

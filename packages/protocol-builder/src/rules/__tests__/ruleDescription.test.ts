@@ -201,15 +201,15 @@ describe('describeRule', () => {
   });
 
   /**
-   * `EXISTS`/`NOT_EXISTS` against an attribute asks whether it has been
-   * answered, in skip logic and filters as in conditions, and Architect reads
-   * either as "Person where Age" / "Person without Age". The operator IS
-   * the word that introduces the attribute here, so writing the connector as
-   * well and then repeating the operator after the name produced "Person where
-   * Age where".
+   * `EXISTS`/`NOT_EXISTS` against an attribute asks whether it has an answer,
+   * in skip logic and filters as in conditions. The editor offers both for
+   * every attribute, so the sentence names the comparison after the same
+   * subject as every other attribute rule: "Person where Age has an answer".
+   * Ending at the attribute ("Person where Age") read as a rule that had not
+   * been finished.
    */
   describe('a rule about whether an attribute was answered', () => {
-    it('reads an alter rule the way Architect does', () => {
+    it('names the comparison after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-13',
@@ -219,13 +219,12 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person where Age');
-      expect(description.attributePresence).toBe(true);
-      expect(description.columns).toBe(false);
+      expect(description.text).toBe('Person where Age has an answer');
+      expect(description.columns).toBe(true);
       expect(description.problems).toEqual([]);
     });
 
-    it('reads its negative the way Architect does', () => {
+    it('names its negative after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-14',
@@ -235,8 +234,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person without Age');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe('Person where Age has no answer');
     });
 
     it('addresses the same rule about the ego in the ego voice', () => {
@@ -249,8 +247,9 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Participant has EgoName');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe(
+        'Participant has EgoName that has an answer',
+      );
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -271,7 +270,7 @@ describe('describeRule', () => {
       });
 
       expect(description.operand).toBeUndefined();
-      expect(description.text).toBe('Person where Age');
+      expect(description.text).toBe('Person where Age has an answer');
     });
 
     it('does not report the operator the schema still accepts as invalid', () => {

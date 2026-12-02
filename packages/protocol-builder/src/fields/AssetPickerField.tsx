@@ -159,6 +159,15 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      * a popup, which would otherwise stand over the browser it opened.
      */
     onBrowserOpenChange?: (open: boolean) => void;
+    /**
+     * Whether the field offers its own ways to let go of its resource:
+     * discarding a file imported in this edit, and removing a reference to
+     * one that cannot be found. Off where the field stands inside something
+     * that has its own Delete, such as the settings of an image in a text, so
+     * that there is one way to take it away rather than two that differ in
+     * what they keep.
+     */
+    canRemove?: boolean;
   }
 >;
 
@@ -183,6 +192,7 @@ export default function AssetPickerField({
   canUseExisting = false,
   canvasBackgroundPreview = false,
   onBrowserOpenChange,
+  canRemove = true,
   disabled = false,
   readOnly = false,
   className,
@@ -429,7 +439,8 @@ export default function AssetPickerField({
           {/* The reference outlives the resource, so the way off it has to
               outlive the resource too: the card below describes a resource
               there is none of here, and it is not drawn at all. */}
-          {selectedId !== undefined &&
+          {canRemove &&
+            selectedId !== undefined &&
             inspection === undefined &&
             failure !== undefined && (
               <div className="flex flex-col items-start gap-2">
@@ -459,7 +470,7 @@ export default function AssetPickerField({
             <ResourceCard
               inspection={inspection}
               previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
-              {...(descriptor.status === 'staged'
+              {...(canRemove && descriptor.status === 'staged'
                 ? {
                     actions: (
                       <Button
@@ -485,7 +496,7 @@ export default function AssetPickerField({
                   take a resource another field is discarding — and letting go
                   of a resource this field never had is not a way out of
                   anything. */}
-              {selectedId !== undefined && (
+              {canRemove && selectedId !== undefined && (
                 <Button
                   type="button"
                   color="destructive"

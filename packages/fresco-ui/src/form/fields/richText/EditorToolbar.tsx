@@ -353,12 +353,12 @@ export function EditorToolbar({
       */}
       <Toolbar.Root className="bg-surface-1 text-surface-1-contrast publish-colors order-1 w-full self-stretch border-b border-current/10 px-6 py-2">
         {/*
-          The toolbar is one line of controls that wraps, a control at a time,
-          where the field is narrower than they are together: the field clips
-          what overflows it, so a toolbar kept to one line would put its last
-          controls out of reach. A group breaks across lines like any other
-          part of the line, so no line is left short by a group that would not
-          fit whole.
+          The toolbar is one line of controls that wraps where the field is
+          narrower than they are together: the field clips what overflows it,
+          so a toolbar kept to one line would put its last controls out of
+          reach. A group that does not fit whole at the end of a line begins
+          the next line, so its controls stay together; only a group wider
+          than the bar wraps a control at a time (see `placeToolbarRules`).
 
           The controls sit next to each other. Before each group is a space
           with a rule in it, which separates the group from the one before.

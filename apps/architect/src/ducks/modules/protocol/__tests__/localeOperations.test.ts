@@ -45,7 +45,7 @@ import {
   movedLocale,
   setTranslation,
   setTranslations,
-  textKeptAfterRemoval,
+  localeRemoval,
   withoutLocale,
 } from '../localeOperations';
 
@@ -772,16 +772,77 @@ describe('removeLocale', () => {
       const texts = collectLocalizedStrings({ ...protocol, stages: [open] });
       expect(
         getLocaleRemovalImpact(texts, 'es', undefined, () =>
-          textKeptAfterRemoval(protocol, 'es', { index: 0, stage: open }),
+          localeRemoval(protocol, 'es', { index: 0, stage: open }),
         ).strandedStrings.map(({ path }) => path),
       ).toEqual([['stages', 0, 'form', 'fields', 0, 'prompt']]);
+    });
+
+    it('names the field that it removes, which only the Spanish form places', () => {
+      const texts = collectLocalizedStrings(protocol);
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es'),
+        ).removedFields,
+      ).toEqual([
+        { form: ['stages', 0, 'form'], fieldId: AGE_FIELD, variable: AGE },
+      ]);
+      // Without the protocol, what the removal deletes cannot be read.
+      expect(getLocaleRemovalImpact(texts, 'es').removedFields).toEqual([]);
+    });
+
+    it('removes no field that the open stage editor places in another language too', () => {
+      const [stage] = protocol.stages;
+      if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+      const open = {
+        ...stage,
+        form: {
+          ...stage.form,
+          content: {
+            ...stage.form.content,
+            en: [NAME_FIELD, AGE_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+          },
+        },
+      };
+      const texts = [
+        ...collectLocalizedStrings(protocol),
+        ...collectLocalizedStrings({ ...protocol, stages: [open] }),
+      ];
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es', { index: 0, stage: open }),
+        ).removedFields,
+      ).toEqual([]);
+    });
+
+    it('does not work out the removal when every language places the same fields', () => {
+      const [stage] = protocol.stages;
+      if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+      const same = {
+        ...stage,
+        form: {
+          content: {
+            en: [AGE_FIELD, NAME_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+            es: stage.form.content.es,
+          },
+          fields: stage.form.fields.map((field) => ({
+            ...field,
+            prompt: { en: 'A question', ...field.prompt },
+          })),
+        },
+      };
+      const texts = collectLocalizedStrings({ ...protocol, stages: [same] });
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () => {
+          throw new Error('The removal is not worked out.');
+        }).removedFields,
+      ).toEqual([]);
     });
 
     it('strands no text, as the Languages page counts it', () => {
       const texts = collectLocalizedStrings(protocol);
       expect(
         getLocaleRemovalImpact(texts, 'es', undefined, () =>
-          textKeptAfterRemoval(protocol, 'es'),
+          localeRemoval(protocol, 'es'),
         ).strandedStrings,
       ).toEqual([]);
       // Read without the protocol, the question has no other translation.

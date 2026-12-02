@@ -41,15 +41,18 @@ The question and the hint are written in the field itself. They can be bold or i
 
 ### The settings of a field
 
-To select a field, click its outline or its input control. From the keyboard, press Escape while the cursor is in its question or hint. The settings of a selected field open beside it:
+To open the settings of a field, select the field, and then choose its settings button or press Enter. To select a field, click its input control. From the keyboard, press Escape while the cursor is in its question or hint. The settings button is beside the field's attribute, at the top of the field. It also appears while the pointer is over the field, so you can choose it without selecting the field first. The settings contain:
 
 - **Attribute**: the attribute to which the answers are saved.
 - **Input control**: how the participant answers the question. The list contains the input controls for the attribute's type, which was chosen when the attribute was created.
 - **Options**: the answers that the participant can choose from, for an attribute that has them. **Edit options** opens a dialog in which you change them. For an input control that has settings of its own, such as the labels at the ends of a scale, the button reads **Edit control settings**.
 - **Validation**: the attribute's [validation rules](/en/design-protocols/key-concepts/field-validation).
 - **Show validation hints**, which shows participants, before they answer, the rules that their answer must follow, for example "Must choose at least 1 option."
+- **Interactive preview**, in which you can try the field as a participant would. Choose **Check response** to test an answer against the field's current validation rules.
 - A note saying that the input control, options and validation are part of the attribute, so changes made here apply to every form that uses it. The note also names any other stage that uses the attribute.
 - **Delete field**, which removes the field from the form.
+
+![The settings of a field in the form editor: the attribute to which its answers are saved, its input control and its validation rules.](/assets/img/key-concepts/forms/field.png)
 
 Changes to the attribute are saved with the stage, when you save it.
 
@@ -101,11 +104,9 @@ Once you set a variable type (by choosing its input type when first used), you c
 
 </TipBox>
 
-</AppOnly>
-
 After setting the input control, set any variable-specific options and configure the [validation options](/en/design-protocols/key-concepts/field-validation) you require. Validation helps ensure data quality by enforcing rules like required fields, format constraints, and value ranges. You can also enable **Show validation hints** for the field, which automatically displays hints derived from the field's validation rules, helping participants understand the input requirements without you having to write them out by hand.
 
-![](/assets/img/key-concepts/forms/field.png)
+</AppOnly>
 
 ## Considerations
 

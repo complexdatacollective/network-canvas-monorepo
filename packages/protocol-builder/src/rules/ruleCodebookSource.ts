@@ -13,6 +13,7 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import type { FunctionRuleReading } from './ruleDescription.ts';
 
 const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
@@ -79,6 +80,24 @@ export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
 
 export function useOffersParticipantRules(): boolean {
   return useContext(ParticipantRulesContext);
+}
+
+const DataFileRowAttributesContext = createContext<
+  DataFileRowAttributes | undefined
+>(undefined);
+
+/**
+ * Tells the rule editors beneath it that their rules read the rows of a data
+ * file, and which attributes those rows carry: the filter of a side panel
+ * that lists a data file. The attribute lists show the others as not
+ * available, giving the reason, and a rule about one is reported on its row
+ * and refused by the rule set's validation (`unmappedRuleProblem`).
+ */
+export const DataFileRowAttributesProvider =
+  DataFileRowAttributesContext.Provider;
+
+export function useDataFileRowAttributes(): DataFileRowAttributes | undefined {
+  return useContext(DataFileRowAttributesContext);
 }
 
 const FunctionRulesContext = createContext<FunctionRuleSource | undefined>(

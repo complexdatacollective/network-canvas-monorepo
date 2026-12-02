@@ -49,6 +49,7 @@ import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { useHasProtocolBuilderHost } from '../state/context.ts';
 import { useLatest } from '../state/useLatest.ts';
+import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
 import { formAnswerGroups, useFormAnswerScope } from './formAnswerScope.ts';
 import type { RuleOperatorOption, RuleOperatorSubject } from './operators.ts';
 import {
@@ -86,6 +87,7 @@ import {
 import {
   FunctionRulesProvider,
   functionRuleReadingOf,
+  useDataFileRowAttributes,
   useFunctionRules,
   useHasGivenRuleCodebook,
   useOffersEdgeCountRules,
@@ -1723,6 +1725,7 @@ function RuleEditorFields({
   const offersCounts = useOffersEdgeCountRules();
   const offersParticipant = useOffersParticipantRules();
   const functionRules = useFunctionRules();
+  const dataFileRows = useDataFileRowAttributes();
   const intl = useAppIntl();
   const localize = useLocalizedText();
   const values = useFormValue(RULE_CASCADE);
@@ -1743,7 +1746,15 @@ function RuleEditorFields({
       target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
     const variableType = ruleVariableType(variables, attributeId);
     return {
-      variableOptions: ruleVariableOptions(variables, intl),
+      // An attribute that the rows of a data file do not carry is listed as
+      // not available, with the reason, where the rules read those rows.
+      variableOptions: withUnmappedAttributesUnavailable(
+        ruleVariableOptions(variables, intl),
+        dataFileRows,
+        target,
+        entityTypeId,
+        intl,
+      ),
       operatorSubject: ruleOperatorSubject(variables, attributeId, {
         allowEncryptedAttributes,
       }),
@@ -1759,6 +1770,7 @@ function RuleEditorFields({
     allowEncryptedAttributes,
     attributeId,
     codebook,
+    dataFileRows,
     entityTypeId,
     intl,
     localize,

@@ -224,6 +224,8 @@ function sameIssues(
         issue.message === other.message &&
         issue.code === other.code &&
         issue.absent === other.absent &&
+        issue.language?.locale === other.language?.locale &&
+        issue.language?.name === other.language?.name &&
         samePath(issue.path, other.path) &&
         issue.object?.id === other.object?.id &&
         samePath(issue.object?.path ?? [], other.object?.path ?? [])

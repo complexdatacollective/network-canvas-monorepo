@@ -10,12 +10,14 @@ import {
   type RichTextAssetBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import {
   DESCRIPTION_HINTS,
   FILE_LABELS,
   messages,
   REMOVE_LABELS,
+  SIZE_HINTS,
 } from './assetBlockMessages.ts';
 import type { KnownAsset } from './AssetBlockView.tsx';
 
@@ -41,7 +43,8 @@ export type AssetBlockFileField = ComponentType<
  * description, whether a recording plays by itself and repeats, the file
  * (chosen with the resource picker that every stage setting uses), and
  * Delete. A picture's size is set by dragging the handle on its corner
- * (`resizeHandle`).
+ * (`resizeHandle`), which is drawn only while the block is selected, so the
+ * settings of an image or video say how its size is changed.
  *
  * The fields are spaced by their own margins, as every list of fields is.
  */
@@ -127,6 +130,17 @@ export function AssetBlockSettings({
             returnToText();
           }}
         />
+      )}
+      {(kind === 'image' || kind === 'video') && (
+        // Spaced as the fields above it are.
+        <Paragraph
+          intent="smallText"
+          emphasis="muted"
+          margin="none"
+          className="not-last:mb-8"
+        >
+          {intl.formatMessage(SIZE_HINTS[kind])}
+        </Paragraph>
       )}
       {/* The last of them, which takes the block away. */}
       <div className="flex justify-end">

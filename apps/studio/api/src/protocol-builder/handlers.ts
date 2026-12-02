@@ -178,9 +178,13 @@ const inspectWithCommittedKey = (
         if (outcome.data.descriptor.kind === 'network') {
           const columns = yield* staged.committedColumns(document, resourceId);
           if (columns === undefined) return outcome;
+          // A file whose columns cannot be read is a failed inspection, never
+          // a network without columns: the editor reads that as a file that
+          // is still being read, and would refuse a save until it remounted.
+          if (columns.status === 'failed') return columns;
           const inspected: ResourceOutcome<Inspection> = {
             status: 'ok',
-            data: { ...outcome.data, columns },
+            data: { ...outcome.data, columns: columns.data },
           };
           return inspected;
         }

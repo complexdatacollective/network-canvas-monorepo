@@ -339,7 +339,7 @@ export const authorsValuesFromField = async (
     }),
   );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Options and settings of contact_setting',
+    name: 'Options for contact_setting',
   });
   await addOption(harness, 'Somewhere else', 'elsewhere');
   await harness.user.click(
@@ -348,7 +348,7 @@ export const authorsValuesFromField = async (
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', {
-        name: 'Options and settings of contact_setting',
+        name: 'Options for contact_setting',
       }),
     ).toBeNull(),
   );
@@ -418,7 +418,7 @@ export const authorsDateSettingsFromField = async (
     }),
   );
   const dialog = await screen.findByRole('dialog', {
-    name: 'Options and settings of met_on',
+    name: 'Control settings for met_on',
   });
   await harness.user.selectOptions(
     within(dialog).getByRole('combobox', { name: 'Date resolution' }),
@@ -429,7 +429,7 @@ export const authorsDateSettingsFromField = async (
   );
   await waitFor(() =>
     expect(
-      screen.queryByRole('dialog', { name: 'Options and settings of met_on' }),
+      screen.queryByRole('dialog', { name: 'Control settings for met_on' }),
     ).toBeNull(),
   );
 

@@ -39,11 +39,17 @@ const RANK = testId('rank');
 const AGE = testId('age');
 const AGE_AGAIN = testId('age-again');
 const NEVER_ASKED = testId('never-asked');
+const LAYOUT = testId('layout');
 
 const EGO_A = testId('ego-a');
 const EGO_B = testId('ego-b');
 const EGO_SHOW_B = testId('ego-show-b');
 const EGO_NEVER_ASKED = testId('ego-never-asked');
+
+const KNOWS = 'knows';
+const EDGE_NUMBER = testId('edge-number');
+const EDGE_CLOSE = testId('edge-close');
+const EDGE_NOTE = testId('edge-note');
 
 const en = (text: string): LocalizedString => ({ en: text });
 
@@ -58,7 +64,7 @@ const formField = (variable: string) => ({
 
 /** A logic block that shows `content` only when a Boolean value is true. */
 const whenTrue = (
-  role: 'ego' | 'node',
+  role: 'ego' | 'node' | 'edge',
   variableId: string,
   content: ContentNodes,
 ): ContentNodes[number] => ({
@@ -130,6 +136,23 @@ const codebook = (
               }
             : {}),
           [NEVER_ASKED]: { name: 'never_asked', type: 'boolean' },
+          [LAYOUT]: { name: 'layout', type: 'layout' },
+        },
+      },
+    },
+    edge: {
+      [KNOWS]: {
+        color: 'edge-color-seq-1',
+        variables: {
+          // Unique, with one value for every edge.
+          [EDGE_NUMBER]: {
+            name: 'edge_number',
+            type: 'number',
+            validation: { unique: true, minValue: 1, maxValue: 1 },
+          },
+          [EDGE_CLOSE]: { name: 'edge_close', type: 'boolean' },
+          // No form asks it, so every edge is given it when it is created.
+          [EDGE_NOTE]: { name: 'edge_note', type: 'text' },
         },
       },
     },
@@ -175,8 +198,77 @@ const egoForm = (content: ContentNodes, variables: string[]): Stage =>
     form: form(content, variables),
   }) as unknown as Stage;
 
+const dyadCensus = {
+  id: testId('dyad-census'),
+  label: en('Who knows whom'),
+  type: 'DyadCensus',
+  subject: { entity: 'node', type: PERSON },
+  prompts: [
+    {
+      id: testId('dyad-census-prompt'),
+      text: en('Do they know each other?'),
+      createEdge: KNOWS,
+    },
+  ],
+} as unknown as Stage;
+
+const alterEdgeForm = (
+  content: ContentNodes,
+  variables: string[],
+  id = 'alter-edge-form',
+): Stage =>
+  ({
+    id: testId(id),
+    label: en('About each relationship'),
+    type: 'AlterEdgeForm',
+    subject: { entity: 'edge', type: KNOWS },
+    form: form(content, variables),
+  }) as unknown as Stage;
+
+/**
+ * A Network Composer that creates three people and joins every pair of them
+ * with an edge whose form asks `variables`: three edges. Its form has no logic
+ * blocks, so it asks each field of every edge that it creates.
+ */
+const networkComposer = (variables: string[]): Stage =>
+  ({
+    id: testId('network-composer'),
+    label: en('Your network'),
+    type: 'NetworkComposer',
+    subject: { entity: 'node', type: PERSON },
+    quickAdd: NAME,
+    layoutVariable: LAYOUT,
+    background: { circles: true },
+    edges: [
+      {
+        id: testId('network-composer-edge'),
+        subject: { entity: 'edge', type: KNOWS },
+        label: en('Knows'),
+        form: { fields: variables.map(formField) },
+      },
+    ],
+  }) as unknown as Stage;
+
+/** Three people, every pair of whom the Dyad Census joins: three edges. */
+const threeEdges = (...later: Stage[]): Stage[] => [
+  nameGenerator('name-generator', [field(NAME)], [NAME], 3),
+  dyadCensus,
+  ...later,
+];
+
 const run = (stages: Stage[], book: Codebook, seed = 1): NcNetwork =>
-  generateNetwork({ ...ENGLISH_FORMS, codebook: book, stages, seed }).network;
+  generateNetwork({
+    ...ENGLISH_FORMS,
+    codebook: book,
+    stages,
+    seed,
+    config: {
+      censusEdgeProbability: { min: 1, max: 1 },
+      // A Network Composer creates three people and joins every pair of them.
+      nodeCount: { min: 3, max: 3 },
+      networkComposerEdgeProbability: { min: 1, max: 1 },
+    },
+  }).network;
 
 /** The network, or the conflicts that refused it. */
 const attempt = (stages: Stage[], book: Codebook, seed: number) => {
@@ -190,6 +282,9 @@ const attempt = (stages: Stage[], book: Codebook, seed: number) => {
 
 const attributesOf = (network: NcNetwork) =>
   network.nodes.map((node) => node[entityAttributesProperty]);
+
+const edgeAttributesOf = (network: NcNetwork) =>
+  network.edges.map((edge) => edge[entityAttributesProperty]);
 
 /** A Name generator form that asks Age only when `never_asked` is true. */
 const neverShowsAge = (people: number) =>
@@ -300,6 +395,29 @@ describe('a field that logic never shows', () => {
       const ego = run([stage], codebook(1), seed).ego[entityAttributesProperty];
       expect(ego[EGO_A]).toBe(1);
       expect(ego).not.toHaveProperty(EGO_B);
+    }
+  });
+
+  it('neither refuses nor draws a unique answer on an alter edge form', () => {
+    // Three edges, and one value of Edge number between them: Edge number is
+    // shown only when an ego value that no form asks is true, so it is never
+    // shown, and no edge is given it, neither when the edge is created nor by
+    // the form. (Every edge is given an edge variable that no form asks when
+    // it is created, so such a variable could show the block.)
+    const stages = threeEdges(
+      alterEdgeForm(
+        [whenTrue('ego', EGO_NEVER_ASKED, [field(EDGE_NUMBER)])],
+        [EDGE_NUMBER],
+      ),
+    );
+    for (const seed of SEEDS) {
+      const edges = edgeAttributesOf(run(stages, codebook(1), seed));
+      expect(edges).toHaveLength(3);
+      for (const attributes of edges) {
+        expect(attributes).not.toHaveProperty(EDGE_NUMBER);
+        // A variable that no form asks is still given when the edge is made.
+        expect(attributes[EDGE_NOTE]).toBeTypeOf('string');
+      }
     }
   });
 });
@@ -439,6 +557,151 @@ describe('a field that logic shows for some entities', () => {
     expect(outcomes.some((outcome) => outcome.network !== undefined)).toBe(
       true,
     );
+  });
+});
+
+describe('a field of an alter edge form that logic shows for some edges', () => {
+  it('is answered only where it is shown, and fails the draw, naming it, when no value is left', () => {
+    // Three edges, one value of Edge number, and Edge number is shown only
+    // for edges whose Close answer is true: generation succeeds unless two
+    // or more edges are close.
+    const stages = threeEdges(
+      alterEdgeForm(
+        [field(EDGE_CLOSE), whenTrue('edge', EDGE_CLOSE, [field(EDGE_NUMBER)])],
+        [EDGE_CLOSE, EDGE_NUMBER],
+      ),
+    );
+    const outcomes = SEEDS.map((seed) => attempt(stages, codebook(1), seed));
+
+    for (const outcome of outcomes) {
+      if (outcome.network === undefined) {
+        expect(outcome.conflicts).toMatchObject([
+          { reasonCode: 'drawExhausted', variableNames: ['edge_number'] },
+        ]);
+        continue;
+      }
+      const edges = edgeAttributesOf(outcome.network);
+      expect(edges).toHaveLength(3);
+      for (const attributes of edges) {
+        if (attributes[EDGE_CLOSE] === true) {
+          expect(attributes[EDGE_NUMBER]).toBe(1);
+        } else {
+          expect(attributes).not.toHaveProperty(EDGE_NUMBER);
+        }
+      }
+    }
+    // Both kinds of outcome are reached, so neither branch above is vacuous.
+    expect(
+      outcomes.some(
+        (outcome) =>
+          outcome.network !== undefined &&
+          edgeAttributesOf(outcome.network).some(
+            (attributes) => attributes[EDGE_NUMBER] === 1,
+          ),
+      ),
+    ).toBe(true);
+    expect(outcomes.some((outcome) => outcome.network === undefined)).toBe(
+      true,
+    );
+  });
+});
+
+describe('an edge variable that a form asks inside a logic block, and another stage asks of every edge', () => {
+  // Three edges and one value of Edge number: the protocol is refused before
+  // anything is drawn, because the other stage asks it of every edge.
+  const hidesEdgeNumber = alterEdgeForm(
+    [whenTrue('ego', EGO_NEVER_ASKED, [field(EDGE_NUMBER)])],
+    [EDGE_NUMBER],
+    'hides-edge-number',
+  );
+
+  it('is counted when another form always shows it', () => {
+    const stages = threeEdges(
+      hidesEdgeNumber,
+      alterEdgeForm([field(EDGE_NUMBER)], [EDGE_NUMBER], 'asks-edge-number'),
+    );
+    expect(attempt(stages, codebook(1), 1)).toMatchObject({
+      conflicts: [
+        {
+          reasonCode: 'insufficientUniqueValues',
+          variableNames: ['edge_number'],
+        },
+      ],
+    });
+  });
+
+  it('is counted when a Tie Strength Census answers it', () => {
+    const tieStrengthCensus = {
+      id: testId('tie-strength-census'),
+      label: en('How close are they?'),
+      type: 'TieStrengthCensus',
+      subject: { entity: 'node', type: PERSON },
+      prompts: [
+        {
+          id: testId('tie-strength-census-prompt'),
+          text: en('How close are they?'),
+          createEdge: KNOWS,
+          edgeVariable: EDGE_NUMBER,
+        },
+      ],
+    } as unknown as Stage;
+    expect(
+      attempt(threeEdges(hidesEdgeNumber, tieStrengthCensus), codebook(1), 1),
+    ).toMatchObject({
+      conflicts: [
+        {
+          reasonCode: 'insufficientUniqueValues',
+          variableNames: ['edge_number'],
+        },
+      ],
+    });
+  });
+
+  it('is counted when a Network Composer edge form asks it', () => {
+    expect(
+      attempt(
+        [networkComposer([EDGE_NUMBER]), hidesEdgeNumber],
+        codebook(1),
+        1,
+      ),
+    ).toMatchObject({
+      conflicts: [
+        {
+          reasonCode: 'insufficientUniqueValues',
+          variableNames: ['edge_number'],
+        },
+      ],
+    });
+  });
+
+  it('is given to every edge that a Network Composer creates when its edge form asks it', () => {
+    // An Alter Edge Form asks Edge close and Edge number only in a block that
+    // is never shown, while the composer's edge form asks Edge close of every
+    // edge that the composer creates. The Alter Edge Form comes first, so it
+    // never sees the composer's edges and cannot clear an answer that it
+    // hides: each of those edges keeps the Edge close that it was given when
+    // it was created, and none is given Edge number.
+    const stages = [
+      alterEdgeForm(
+        [
+          whenTrue('ego', EGO_NEVER_ASKED, [
+            field(EDGE_CLOSE),
+            field(EDGE_NUMBER),
+          ]),
+        ],
+        [EDGE_CLOSE, EDGE_NUMBER],
+        'hides-edge-close',
+      ),
+      networkComposer([EDGE_CLOSE]),
+    ];
+    for (const seed of SEEDS) {
+      const edges = edgeAttributesOf(run(stages, codebook(1), seed));
+      expect(edges).toHaveLength(3);
+      for (const attributes of edges) {
+        expect(attributes[EDGE_CLOSE]).toBeTypeOf('boolean');
+        expect(attributes).not.toHaveProperty(EDGE_NUMBER);
+      }
+    }
   });
 });
 

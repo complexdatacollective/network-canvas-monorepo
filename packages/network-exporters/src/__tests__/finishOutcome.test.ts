@@ -12,6 +12,7 @@ import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -108,7 +109,12 @@ describe('an export of sessions that ended in different ways', () => {
     const run = await runRecordedExport(
       options,
       sessions.map(({ id, finishOutcome }) => interview(id, finishOutcome)),
-      { hash: 'protocol-1', name: 'Outcome', codebook },
+      {
+        hash: 'protocol-1',
+        name: 'Outcome',
+        codebook,
+        ...currentProtocolWording,
+      },
     );
     files = run.files;
     warnings = run.result.warnings;

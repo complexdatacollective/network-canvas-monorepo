@@ -272,6 +272,7 @@ describe('discardAnswers', () => {
         ]),
         edge: new Map(),
       },
+      edgeVariablesAskedWhenShown: new Map(),
     };
   };
 

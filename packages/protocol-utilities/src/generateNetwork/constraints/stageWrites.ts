@@ -1,5 +1,6 @@
 /**
- * What each stage writes onto nodes, and when those nodes enter the network.
+ * What each stage writes onto nodes, and when those nodes enter the network,
+ * and which edge variables an edge is given when it is created.
  *
  * Synthetic generation follows interview order: a creating stage fills only
  * what it collects, and later stages may write their own variables onto the
@@ -10,6 +11,7 @@
 import type { Stage } from '@codaco/protocol-validation';
 
 import { askedFieldsOf, readAskedForm } from '../formAnswers.ts';
+import { getSubjectType } from '../subject.ts';
 
 const CROSS_VARIABLE_RULES = [
   'sameAs',
@@ -212,6 +214,66 @@ export function nodeVariablesDrawnOnCreation(
     nodeVariablesWrittenOnCreation(stage, prompt),
     creationFormFields(stage)?.whenShown,
   );
+}
+
+/** Adds `variables` to the set of `type` in `byType`. */
+function addForType(
+  byType: Map<string, Set<string>>,
+  type: string,
+  variables: Iterable<string>,
+): void {
+  const forType = byType.get(type) ?? new Set<string>();
+  for (const variable of variables) forType.add(variable);
+  byType.set(type, forType);
+}
+
+/**
+ * The variables of each edge type that an edge is not given when it is
+ * created, because every form that asks them asks them inside a logic block:
+ * an Alter Edge Form answers such a field only when the block shows it
+ * (`answerForm`). Every other variable of an edge type is drawn on each edge
+ * when the edge is created, as before forms had logic blocks: one that no
+ * form asks, one that a form always shows (a Network Composer edge form
+ * has no logic blocks, so it always shows each of its fields), and one that
+ * a Tie Strength Census prompt answers on every edge that it creates.
+ *
+ * Read by both the draw (`createEdgesForPairs`) and the feasibility count, so
+ * neither counts a value that the other does not draw.
+ */
+export function edgeVariablesAskedWhenShown(
+  stages: readonly Stage[],
+): Map<string, Set<string>> {
+  const whenShown = new Map<string, Set<string>>();
+  const drawn = new Map<string, Set<string>>();
+
+  for (const stage of stages) {
+    if (stage.type === 'AlterEdgeForm') {
+      const type = getSubjectType(stage.subject, 'edge');
+      if (type === undefined) continue;
+      const asked = askedFieldsOf(readAskedForm(stage.form));
+      addForType(whenShown, type, asked.whenShown);
+      addForType(drawn, type, asked.always);
+    } else if (stage.type === 'TieStrengthCensus') {
+      for (const prompt of stage.prompts) {
+        if (prompt.createEdge && prompt.edgeVariable) {
+          addForType(drawn, prompt.createEdge, [prompt.edgeVariable]);
+        }
+      }
+    } else if (stage.type === 'NetworkComposer') {
+      for (const edge of stage.edges ?? []) {
+        addForType(
+          drawn,
+          edge.subject.type,
+          askedFieldsOf(readAskedForm(edge.form)).always,
+        );
+      }
+    }
+  }
+
+  for (const [type, variables] of whenShown) {
+    for (const variable of drawn.get(type) ?? []) variables.delete(variable);
+  }
+  return whenShown;
 }
 
 /** Variables a stage writes onto nodes that existed before it ran. */

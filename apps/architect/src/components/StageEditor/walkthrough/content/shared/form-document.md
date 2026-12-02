@@ -25,7 +25,7 @@ Read more about [forms](https://documentation.networkcanvas.com/design-protocols
 <!-- section: form-fields -->
 <!-- field: form.content -->
 
-Select a field to open its settings. There you can choose its **Attribute** and the **Input control** that the participant answers with, change its options and validation, and switch on **Show validation hints**. **Delete field** removes the field from the form.
+To open the settings of a field, select the field, and then choose its settings button or press Enter. In the settings, you can choose its **Attribute** and the **Input control** that the participant answers with, change its options and validation, and switch on **Show validation hints**. **Delete field** removes the field from the form.
 
 The input control, options and validation are part of the attribute, so a change to them applies to every form that uses the attribute.
 

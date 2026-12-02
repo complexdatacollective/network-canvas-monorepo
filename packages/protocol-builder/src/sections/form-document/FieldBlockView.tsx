@@ -13,6 +13,7 @@ import {
   BlockTab,
   type RichTextFieldBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { isEventFromOwnSubtree } from '@codaco/fresco-ui/PortalContainer';
 import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { InterviewI18nProvider, ProtocolFieldControl } from '@codaco/interview';
@@ -206,14 +207,22 @@ function FieldControlPreview({
 }
 
 /**
- * Whether a click at `target` in a block is the block's own: outside its
- * question and hint, and outside a control drawn in it.
+ * Whether a click reached the block as its own: made inside the block, and
+ * outside its question and hint and outside a control drawn in it. A click
+ * in the field's settings, or in a dialog opened from them, is not inside the
+ * block, although React passes it through the block: selecting the field
+ * then would take focus from the dialog to the form behind it.
  */
-const isBlockClick = (target: EventTarget): boolean =>
-  !(
-    target instanceof Element &&
-    target.closest('[data-field-text], button, a, input') !== null
+const isBlockClick = (event: MouseEvent<HTMLDivElement>): boolean => {
+  const { target } = event;
+  return (
+    isEventFromOwnSubtree(event) &&
+    !(
+      target instanceof Element &&
+      target.closest('[data-field-text], button, a, input') !== null
+    )
   );
+};
 
 /**
  * A field of a form in a stage editor, drawn as the participant meets it:
@@ -279,7 +288,7 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
   // control) selects the field, as a click on a file's block does. A field
   // without an attribute opens its attribute list instead.
   const selectFromClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!editable || !isBlockClick(event.target)) return;
+    if (!editable || !isBlockClick(event)) return;
     if (needsAttribute) openPicker();
     else select();
   };
@@ -359,7 +368,7 @@ export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
 
   const entry = environment.fields.find((field) => field.id === fieldId);
   const selectFromClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!editable || !isBlockClick(event.target)) return;
+    if (!editable || !isBlockClick(event)) return;
     if (indeterminate) openPicker();
     else select();
   };

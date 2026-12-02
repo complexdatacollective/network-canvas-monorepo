@@ -13,7 +13,7 @@ A node type gets its Label when it is created, and a protocol upgraded from sche
 
 A new node type uses the default label. It needs no setting up, and it never needs updating. The default label shows:
 
-1. the node's name, if it has one. This is the answer to the first of the node's text attributes whose name contains "name", in capital or lower-case letters, that has an answer. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
+1. the node's name, if it has one. This is the answer to the first of the node's text attributes that has an answer and whose name contains "name". Capital and lower-case letters count as the same. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
 2. otherwise, the answer to a text attribute whose name contains "label", found in the same way;
 3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. When a node is deleted, the nodes after it are numbered again. A card in a roster that has not been added yet uses its position in the roster's list.
 
@@ -84,7 +84,7 @@ Participants see only the finished label. It is shown wherever the node is drawn
 
 A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage draws its own labels on its family tree. The names that it saves for relatives that the participant leaves unnamed are shown by the Label like any other name.
 
-The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted". A Label that shows **Today's date** shows the date of the interview, not the date of the export.
+The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted". A Label that shows **Today's date** shows the date on which the interview finished, in UTC, not the date of the export.
 
 ## Translating the Label
 

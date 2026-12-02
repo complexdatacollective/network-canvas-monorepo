@@ -679,14 +679,16 @@ const resizeAndWait = (frame: HTMLElement, toolbar: Element, width: number) =>
   });
 
 /**
- * Where the field is narrower than its toolbar, the toolbar wraps a control
- * at a time, the insert tools (Attribute, Field, Logic block) included. Each
- * line starts at the bar's edge with a control, not cut off and not with a
- * rule; a rule is drawn only between two controls of a line; and a line is
- * full, so the control that starts the next one would not have fitted at
- * its end.
+ * Where the field is narrower than its toolbar, the toolbar wraps, and keeps
+ * each group together: a group that does not fit whole at the end of a line
+ * begins the next one, so the insert tools (Attribute, Field, Logic block)
+ * stay side by side. Only a group wider than the bar wraps a control at a
+ * time. Each line starts at the bar's edge with a control, not cut off and
+ * not with a rule; a rule is drawn only between two controls of a line; and
+ * a line is full, so what starts the next one (a whole group, or the next
+ * control of a group wider than the bar) would not have fitted at its end.
  */
-export const ToolbarWrapsAControlAtATime: Story = {
+export const ToolbarKeepsGroupsTogether: Story = {
   render: () => (
     <div data-testid="frame" className="w-[56rem]">
       <FormEditor initial={aboutYou} width="w-full" />
@@ -700,8 +702,15 @@ export const ToolbarWrapsAControlAtATime: Story = {
     const clip = toolbar.firstElementChild;
     if (!(clip instanceof HTMLElement)) throw new Error('No toolbar line');
 
+    const widthOf = (controls: readonly DrawnControl[]) =>
+      controls.reduce((sum, c) => sum + (c.right - c.left), 0);
     let wrapped = 0;
-    let insertToolsSplit = 0;
+    // Widths where a group begins a line although its first control would
+    // have fitted at the end of the line before: a toolbar that wrapped a
+    // control at a time would have split the group there.
+    let movedWhole = 0;
+    // Widths where a group wider than the bar wraps inside itself.
+    let wideGroupWrapped = 0;
     for (let width = 896; width >= 320; width -= 8) {
       await resizeAndWait(frame, toolbar, width);
       const shown: DOMRect = clip.getBoundingClientRect();
@@ -752,10 +761,32 @@ export const ToolbarWrapsAControlAtATime: Story = {
         if (line === undefined) lines.push([control]);
         else line.push(control);
       }
+      // The groups, in order: each starts with the control after a rule.
+      const groups: DrawnControl[][] = [];
+      for (const control of controls) {
+        const current = groups.at(-1);
+        if (control.space > 0 || current === undefined) groups.push([control]);
+        else current.push(control);
+      }
+      const barWidth = end - start;
+      const lineIndexOf = (control: DrawnControl) =>
+        lines.findIndex((line) => line.includes(control));
+      const groupOf = (control: DrawnControl) =>
+        groups.find((group) => group.includes(control)) ?? [control];
       if (lines.length > 1) wrapped += 1;
-      const lineOf = (name: string) =>
-        lines.findIndex((line) => line.some((c) => c.name === name));
-      if (lineOf('Attribute') !== lineOf('Field')) insertToolsSplit += 1;
+
+      for (const group of groups) {
+        const across = new Set(group.map(lineIndexOf));
+        const names = group.map((c) => c.name).join(', ');
+        if (widthOf(group) <= barWidth + 0.5) {
+          await expect(
+            across.size,
+            `at ${width}px: ${names} kept together`,
+          ).toBe(1);
+        } else if (across.size > 1) {
+          wideGroupWrapped += 1;
+        }
+      }
 
       for (const [index, line] of lines.entries()) {
         const at = `at ${width}px, line ${index + 1}: ${line.map((c) => c.name).join(', ')}`;
@@ -777,17 +808,35 @@ export const ToolbarWrapsAControlAtATime: Story = {
         }
         const next = lines[index + 1]?.[0];
         if (next !== undefined) {
+          const group = groupOf(next);
+          const startsGroup = group[0] === next;
+          const whole = widthOf(group);
+          // What had to fit: the whole group it starts, unless that group is
+          // wider than the bar, when the control alone.
+          const needed =
+            startsGroup && whole <= barWidth + 0.5
+              ? whole
+              : next.right - next.left;
           await expect(
-            last.right + next.space + (next.right - next.left),
+            last.right + next.space + needed,
             `${at}: ${next.name} would have fitted`,
           ).toBeGreaterThan(end);
+          if (
+            startsGroup &&
+            needed > next.right - next.left &&
+            last.right + next.space + (next.right - next.left) <= end + 0.5
+          ) {
+            movedWhole += 1;
+          }
         }
       }
     }
-    // The widths tried include ones where the toolbar wraps, and ones where
-    // the insert tools are on two lines.
+    // The widths tried include ones where the toolbar wraps, ones where a
+    // group moves to the next line whole, and ones where a group is wider
+    // than the bar.
     await expect(wrapped).toBeGreaterThan(10);
-    await expect(insertToolsSplit).toBeGreaterThan(0);
+    await expect(movedWhole).toBeGreaterThan(0);
+    await expect(wideGroupWrapped).toBeGreaterThan(0);
   },
 };
 

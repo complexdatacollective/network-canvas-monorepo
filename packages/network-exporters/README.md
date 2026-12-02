@@ -133,6 +133,36 @@ document, and every `<data>` element uses the allocated ID. If the same external
 attribute appears on more than one entity kind, GraphML emits one `for="all"`
 key rather than conflicting node and edge keys.
 
+#### Node labels
+
+Each node is written with a `label` (`<data key="label">`). For a protocol of
+the current schema, the label is the node type's Label, in the protocol's
+default language, as the participant would see it during the interview:
+
+- The default Label usually shows the node's name. The wording of the default
+  Label is supplied by Network Canvas, so the host must pass
+  `suppliedWording` (`SUPPLIED_WORDING` from
+  `@codaco/interview/supplied-wording`), together with the protocol's
+  `localization` and `interfaceText`. The protocol can reword the default Label
+  in `interfaceText`.
+- A Label that shows an encrypted answer is written as `Encrypted`.
+- A Label that comes out blank has no `label`.
+- Today's date in a Label is the date on which the interview finished (or
+  started, if it has not finished), in UTC. The export input contains only the
+  time at which the interview finished, not the participant's time zone, so for
+  an interview that finished near midnight the date can differ from the date
+  that the participant saw.
+
+If a node type uses the default Label and neither the protocol nor
+`suppliedWording` provides its wording, the nodes of that type have no `label`,
+and the export reports a `node-label-unworded` warning that names the node
+type. TypeScript requires `localization` and `suppliedWording` for a protocol
+of the current schema, so this happens only to a host written in JavaScript,
+or to one that casts its input to the type.
+
+A schema 8 protocol has no Labels. Pass it with `schemaVersion: 8`, and its
+nodes are labelled from the codebook alone, as they were before schema 9.
+
 ### How an interview ended
 
 Each interview is exported with the outcome of the finish stage it ended at,
@@ -219,6 +249,7 @@ The repository returns sessions referencing protocols **by hash**. There is no `
 
 ```ts
 import { Effect, Layer } from 'effect';
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
@@ -238,12 +269,22 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
           hash: row.hash,
           name: row.name,
           codebook: row.codebook,
+          // GraphML labels each node with its type's Label, which needs the
+          // protocol's languages and wording, and the wording supplied by
+          // Network Canvas for the default Label (see "Node labels").
+          localization: row.localization,
+          ...(row.interfaceText !== null && {
+            interfaceText: row.interfaceText,
+          }),
+          suppliedWording: SUPPLIED_WORDING,
         };
       }
       return map;
     }),
 });
 ```
+
+A schema 8 protocol is passed as `{ hash, name, codebook, schemaVersion: 8 }`.
 
 The pipeline calls `getProtocols` once per run with the deduplicated hash set extracted from the session list. Hashes the host doesn't return are treated as missing — sessions referencing them are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
 

@@ -196,6 +196,7 @@ describe('runExport via the export worker', () => {
       hash: 'hash-8',
       name: 'Schema 8 Protocol',
       codebook: schema8Codebook,
+      schemaVersion: 8,
     });
 
     worker.reply({ type: 'error', message: 'stop', stack: 'Error: stop' });

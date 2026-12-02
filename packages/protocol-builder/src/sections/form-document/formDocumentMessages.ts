@@ -155,9 +155,15 @@ export const formDocumentMessages = defineMessages({
   },
   optionsDialogTitle: {
     id: 'protocolBuilder.formDocument.optionsDialogTitle',
-    defaultMessage: 'Options and settings of {attribute}',
+    defaultMessage: 'Options for {attribute}',
     description:
-      'Title of the dialog for changing the options and the settings of the input control of an attribute. attribute is the attribute’s name, which is not translated.',
+      'Title of the dialog, opened by the "Edit options" button in the settings of a field, for changing the options that the participant can choose from. attribute is the attribute’s name, which is not translated.',
+  },
+  controlSettingsDialogTitle: {
+    id: 'protocolBuilder.formDocument.controlSettingsDialogTitle',
+    defaultMessage: 'Control settings for {attribute}',
+    description:
+      'Title of the dialog, opened by the "Edit control settings" button in the settings of a field, for changing the settings of the attribute’s input control, such as the labels at the ends of a scale. attribute is the attribute’s name, which is not translated.',
   },
   validationHintsLabel: {
     id: 'protocolBuilder.formDocument.validationHintsLabel',

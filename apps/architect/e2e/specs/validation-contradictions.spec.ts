@@ -254,7 +254,7 @@ test('the option editor rejects canonically equivalent labels', async ({
   );
   await settings.getByRole('button', { name: 'Edit options' }).click();
   const optionsDialog = architectPage.getByRole('dialog', {
-    name: 'Options and settings of mood',
+    name: 'Options for mood',
   });
   const values = optionsDialog.getByRole('region', {
     name: 'Choice values',

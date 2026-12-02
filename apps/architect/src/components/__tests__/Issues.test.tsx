@@ -17,7 +17,16 @@ import FormStoreProvider, {
   FormStoreContext,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
-import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
+import { problemInLanguage } from '@codaco/protocol-builder/localization/problemLanguage';
+import {
+  ProtocolLocalizationProvider,
+  useEditingLanguage,
+} from '@codaco/protocol-builder/localization/ProtocolLocalization';
+import type {
+  StageProblemsStore,
+  StageSection,
+  StageSectionsStore,
+} from '@codaco/protocol-builder/stage-editor-contract';
 
 import { useIssuesToolbarControl } from '../Issues';
 
@@ -592,5 +601,151 @@ describe('<Issues /> focus', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  /**
+   * A problem with the wording in one language leads to that language: the
+   * row switches the editor to it before it focuses the control, so the
+   * control shows the wording that has the problem.
+   */
+  describe('a problem with the wording in another language', () => {
+    const SPANISH_PROBLEM = problemInLanguage(
+      'This wording refers to an attribute that no longer exists.',
+      'es',
+      'Spanish',
+    );
+
+    /** The language every localized field is editing. */
+    const EditingLanguageProbe = () => (
+      <output data-testid="editing-language">
+        {useEditingLanguage().locale}
+      </output>
+    );
+
+    const sectionsStore = (
+      sections: readonly StageSection[],
+    ): StageSectionsStore => ({
+      subscribe: () => () => undefined,
+      getSnapshot: () => sections,
+      getServerSnapshot: () => sections,
+    });
+
+    function LocalizedIssuesHarness({
+      sections = [],
+    }: {
+      sections?: readonly StageSection[];
+    }) {
+      const { control } = useIssuesToolbarControl(
+        problemsStore(),
+        sectionsStore(sections),
+      );
+      return control ? (
+        <SegmentedToolbar aria-label="Stage editor actions">
+          {control}
+        </SegmentedToolbar>
+      ) : null;
+    }
+
+    const renderInEnglishAndSpanish = (children: ReactNode) =>
+      renderStageForm({
+        children: (
+          <ProtocolLocalizationProvider
+            localization={{ defaultLocale: 'en', locales: ['en', 'es'] }}
+          >
+            <EditingLanguageProbe />
+            {children}
+          </ProtocolLocalizationProvider>
+        ),
+      });
+
+    it('switches the editing language to the language of a field’s problem, then focuses the field', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <Field name="content" label="Content" component={InputField} />
+          <LocalizedIssuesHarness />
+        </>,
+      );
+      act(() => {
+        view
+          .getStoreApi()
+          .getState()
+          .setErrors({
+            formErrors: [],
+            fieldErrors: { content: [SPANISH_PROBLEM] },
+          });
+        view.reportRefusedSubmit();
+      });
+
+      const [row] = await screen.findAllByTestId('issue');
+      expect(row).toHaveTextContent(
+        'Content - This wording refers to an attribute that no longer exists. The problem is in the Spanish wording.',
+      );
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('en');
+
+      fireEvent.click(within(row as HTMLElement).getByRole('link'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('es');
+      expect(screen.getByRole('textbox', { name: 'Content' })).toHaveFocus();
+    });
+
+    it('lists a section’s problem that no field states, and leads to the section in its language', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <section id="section-form" tabIndex={-1} aria-label="Form" />
+          <LocalizedIssuesHarness
+            sections={[
+              {
+                id: 'section-form',
+                sectionKey: 'form-fields',
+                title: 'Form',
+                status: 'error',
+                problems: [SPANISH_PROBLEM],
+              },
+            ]}
+          />
+        </>,
+      );
+      act(() => view.reportRefusedSubmit());
+
+      const rows = await screen.findAllByTestId('issue');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toHaveTextContent(
+        'Form - This wording refers to an attribute that no longer exists. The problem is in the Spanish wording.',
+      );
+
+      fireEvent.click(within(rows[0] as HTMLElement).getByRole('button'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('es');
+      expect(screen.getByRole('region', { name: 'Form' })).toHaveFocus();
+    });
+
+    it('keeps the editing language for a problem in the language being edited', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <Field name="content" label="Content" component={InputField} />
+          <LocalizedIssuesHarness />
+        </>,
+      );
+      act(() => {
+        view
+          .getStoreApi()
+          .getState()
+          .setErrors({
+            formErrors: [],
+            fieldErrors: {
+              content: [
+                problemInLanguage('Something is wrong.', 'en', 'English'),
+              ],
+            },
+          });
+        view.reportRefusedSubmit();
+      });
+
+      const [row] = await screen.findAllByTestId('issue');
+      fireEvent.click(within(row as HTMLElement).getByRole('link'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('en');
+      expect(screen.getByRole('textbox', { name: 'Content' })).toHaveFocus();
+    });
   });
 });

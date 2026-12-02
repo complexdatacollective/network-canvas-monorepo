@@ -110,8 +110,14 @@ export const SelectedImage: Story = {
         'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.',
       ),
     ).toBeVisible();
-    // Its size is set by dragging its corner, and nowhere in its settings;
-    // where it sits across the page is not something Markdown can say.
+    // Its size is set by dragging its corner, which the settings say, and
+    // not with a control of their own; where it sits across the page is not
+    // something Markdown can say.
+    await expect(
+      settings.getByText(
+        'To change the size of the image, drag the handle at its bottom corner.',
+      ),
+    ).toBeVisible();
     await expect(
       settings.queryByRole('group', { name: 'Display size' }),
     ).toBeNull();
@@ -430,7 +436,7 @@ const SIZE_PIXELS = { medium: 384, large: 540 } as const;
  * A square picture in a frame that its page scrolls in, placed as `layout`
  * says: where its settings fit beside their button is what the stories that
  * use it are about. The settings of a picture are 628 pixels wide and about
- * 390 tall, and stand 10 pixels from their button, which is 40 pixels square,
+ * 450 tall, and stand 10 pixels from their button, which is 40 pixels square,
  * inside the picture's top end corner. Under or over the button, their end
  * is at the end of the picture, where their arrow, which points at the
  * button's middle, keeps them; beside it, their top is 10 pixels below the
@@ -551,18 +557,18 @@ export const SettingsAboveTheButton: Story = {
  * Where they would come to the corner below the button and do not fit
  * above it, they open at the end of the line: the right, in text that reads
  * left to right. Beside the button they end above the corner of a picture
- * 450 pixels tall, which they would come to below it.
+ * 520 pixels tall, which they would come to below it.
  */
 export const SettingsAtTheEndOfTheLine: Story = {
   tags: ONE_DIRECTION,
   render: placedIn({
     frame: { wide: 1200, tall: 900 },
     above: 80,
-    left: 40,
+    left: 20,
     size: 'large',
-    wide: 450,
+    wide: 520,
   }),
-  play: opensOn('right', 'small'),
+  play: opensOn('right', 'medium'),
 };
 
 /** With no room at the end of the line either, they open at its start. */

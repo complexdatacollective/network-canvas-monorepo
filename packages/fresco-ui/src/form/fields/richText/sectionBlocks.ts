@@ -390,24 +390,58 @@ const isWrittenIn = (target: EventTarget | null, container: Node): boolean => {
 };
 
 /**
+ * Whether Mod is the Command key, as it is on Apple's platforms, where
+ * ProseMirror reads it as Meta. Elsewhere it is Control.
+ */
+export const modIsCommand = (): boolean =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+
+/** Mod, as `aria-keyshortcuts` names it. */
+const modKeyName = (): 'Meta' | 'Control' =>
+  modIsCommand() ? 'Meta' : 'Control';
+
+/**
+ * Mod-Shift-F, which puts in a field, as `aria-keyshortcuts` names it: on
+ * the editor, and on a button that does the same.
+ */
+export const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
+
+/**
  * The keys that work on the document's blocks, as `aria-keyshortcuts` names
  * them, since the handle and the frames that do the same with the pointer
  * are hidden from assistive technology: Escape selects the block the caret
  * is in, Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move it, and Mod-Shift-F
- * puts in a field where the document has fields. Mod is Meta on Apple's
- * platforms and Control elsewhere, as ProseMirror reads it.
+ * puts in a field where the document has fields. The editor also describes
+ * them in words (see `RichTextEditor`).
  */
 const blockKeyShortcuts = (state: EditorState): string => {
-  const mod =
-    typeof navigator !== 'undefined' &&
-    /Mac|iP(hone|[oa]d)/.test(navigator.platform)
-      ? 'Meta'
-      : 'Control';
+  const mod = modKeyName();
   return [
     'Escape',
     `${mod}+Shift+ArrowUp`,
     `${mod}+Shift+ArrowDown`,
-    ...(state.schema.nodes.fieldBlock === undefined ? [] : [`${mod}+Shift+F`]),
+    ...(state.schema.nodes.fieldBlock === undefined
+      ? []
+      : [insertFieldKeyShortcut()]),
+  ].join(' ');
+};
+
+/**
+ * The keys that work on the document's blocks, described in words for a
+ * screen reader (which reads them with the editor's description), in
+ * English, as text that only a screen reader reads always is: the sentences
+ * that `blockKeyShortcuts` names the keys of, with Tab and Enter, which reach
+ * and open a selected block's settings. `fields` says whether the document
+ * has fields, which Mod-Shift-F puts in.
+ */
+export const blockKeyDescription = (fields: boolean): string => {
+  const mod = modIsCommand() ? 'Command' : 'Control';
+  return [
+    'Press Escape to select the block that you are in.',
+    'If the block has settings, press Tab to reach them, or Enter to open them.',
+    `Press ${mod}+Shift+Up Arrow or ${mod}+Shift+Down Arrow to move the block.`,
+    ...(fields ? [`Press ${mod}+Shift+F to add a field.`] : []),
   ].join(' ');
 };
 
@@ -471,10 +505,14 @@ export const DocumentBlocks = Extension.create({
         key: new PluginKey('documentBlocks'),
         props: {
           // The keys that select, move and put in blocks, named for
-          // assistive technology, as the handle is hidden from it.
-          attributes: (state) => ({
-            'aria-keyshortcuts': blockKeyShortcuts(state),
-          }),
+          // assistive technology, as the handle is hidden from it. They are
+          // named only where they work: a read-only or disabled editor
+          // moves and puts in nothing (as Tiptap's own `tabindex` is given
+          // only to an editable editor).
+          attributes: (state): Record<string, string> =>
+            this.editor.isEditable
+              ? { 'aria-keyshortcuts': blockKeyShortcuts(state) }
+              : {},
           handleDOMEvents: {
             // ProseMirror lets the browser drag a selected node from any
             // press inside it, which would carry the whole block (a logic

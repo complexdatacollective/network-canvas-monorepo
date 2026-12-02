@@ -1,4 +1,4 @@
-import { type FocusEvent, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -18,7 +18,11 @@ import {
   asLocalizedString,
   localeDirection,
 } from '../localization/localizedText.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import { problemLanguageValues } from '../localization/problemLanguage.ts';
+import {
+  useEditingLanguage,
+  useProblemArrival,
+} from '../localization/ProtocolLocalization.tsx';
 import { useDynamicValueSite } from '../localization/useDynamicValueSite.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
@@ -94,7 +98,7 @@ export function FormDocumentField({
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
   const { name: languageName } = useLanguageNaming();
-  const { localization, editingLocale, setLocale } = useEditingLanguage();
+  const { localization, editingLocale } = useEditingLanguage();
   const content = useMemo(() => asLocalizedString(value) ?? {}, [value]);
 
   const variables = useMemo(
@@ -125,8 +129,9 @@ export function FormDocumentField({
   // what names them (`seam`), so the list of problems names that field and a
   // refused save takes the researcher to it. A field that only another
   // language's document places is answered for beside the refusal, which
-  // names its language, and going there switches the editor to that
-  // language and selects the field.
+  // names its language and is marked as about it: going to the problem
+  // switches the editor to that language (`useGoToProblem`), and the field
+  // is selected once its block is drawn there.
   const fieldsIssue = useMemo(
     () =>
       target.kind === 'field' ? { fieldId: target.fieldId, seam } : undefined,
@@ -135,12 +140,14 @@ export function FormDocumentField({
 
   // The field to select once the document of its language is drawn.
   const [reveal, setReveal] = useState<string | undefined>(undefined);
-  const goToProblem = (event: FocusEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || target.kind !== 'elsewhere')
-      return;
-    setReveal(target.fieldId);
-    setLocale(target.locale);
-  };
+  useProblemArrival((refusal) => {
+    if (
+      target.kind === 'elsewhere' &&
+      formFields.errors?.includes(refusal) === true
+    ) {
+      setReveal(target.fieldId);
+    }
+  });
 
   // Focus that leaves the form for the rest of the page finishes the fields
   // being put in, and the form's fields are judged, as any field is when the
@@ -244,12 +251,7 @@ export function FormDocumentField({
           </LocalizedStringField>
         )}
       </StageAssetBlocks>
-      <div
-        {...(target.kind === 'elsewhere' && {
-          ...seam,
-          onFocus: goToProblem,
-        })}
-      >
+      <div {...(target.kind === 'elsewhere' && seam)}>
         {target.kind === 'elsewhere' && (
           // Read by the list of problems, which names the form in that
           // language before the problem.
@@ -274,7 +276,8 @@ export function FormDocumentField({
 /**
  * The rule for the form's documents: each language's document places at
  * least one field. The editing language's is said plainly; the others are
- * named.
+ * named, and the refusal is marked as about the first of them
+ * (`problemLanguageValues`).
  */
 export function useFormContentValidation() {
   const intl = useAppIntl();
@@ -299,10 +302,13 @@ export function useFormContentValidation() {
           if (editing === undefined || empty.includes(editing)) {
             return createMessageError(messages.noFields);
           }
+          // Marked as about the first of them, so that the list of
+          // problems leads to that language's form.
           return createMessageError(messages.noFieldsInLanguages, {
             languages: format.formatList(empty.map(nameOf), {
               type: 'conjunction',
             }),
+            ...(empty[0] !== undefined && problemLanguageValues(empty[0])),
           });
         },
       ]),

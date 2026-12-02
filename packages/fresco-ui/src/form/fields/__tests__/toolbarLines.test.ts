@@ -53,12 +53,44 @@ describe('placeToolbarRules', () => {
     ).toEqual(['lineEnd', 'between']);
   });
 
-  it('wraps the controls of a group one at a time, not as one piece', () => {
-    // A group of three: its first control fits after the rule on the first
-    // line, the other two do not.
+  it('moves a group that does not fit whole at the end of a line to the next line', () => {
+    // A group of three: its first control would fit after the rule on the
+    // first line, but the group (90) fits only on a line of its own.
     expect(
       placeToolbarRules(
         [rule, control(50), rule, control(30), control(30), control(30)],
+        100,
+        12,
+      ),
+    ).toEqual(['lineEnd', 'lineEnd']);
+    // The stage editor's toolbar at 1440: Undo to Emoji take 560 of 740, and
+    // the insert group (Attribute 124, Logic 75, Logic block 119) begins the
+    // next line rather than leaving Logic block alone there.
+    expect(
+      placeToolbarRules(
+        [rule, control(560), rule, control(124), control(75), control(119)],
+        740,
+        12,
+      ),
+    ).toEqual(['lineEnd', 'lineEnd']);
+  });
+
+  it('keeps a group on the line where it fits whole after its rule', () => {
+    expect(
+      placeToolbarRules(
+        [rule, control(50), rule, control(30), control(30), control(30)],
+        152,
+        12,
+      ),
+    ).toEqual(['lineEnd', 'between']);
+  });
+
+  it('wraps a group wider than the bar a control at a time, starting where its first control fits', () => {
+    // The second group (150) is wider than the bar (100), so it starts after
+    // the first group and wraps inside itself.
+    expect(
+      placeToolbarRules(
+        [rule, control(40), rule, control(40), control(40), control(70)],
         100,
         12,
       ),

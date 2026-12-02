@@ -24,6 +24,18 @@ type ProtocolTextChange = Pick<
 >;
 
 /**
+ * The calendar date, in UTC, of an ISO instant (`2025-01-02` for
+ * `2025-01-02T03:00:00.000Z`); undefined for anything that is not one.
+ */
+const utcCalendarDate = (instant: string | undefined): string | undefined => {
+  if (instant === undefined) return undefined;
+  const date = new Date(instant);
+  return Number.isNaN(date.getTime())
+    ? undefined
+    : date.toISOString().slice(0, 10);
+};
+
+/**
  * Generator function to supply XML content in chunks to both string and stream producers
  * @param {*} network
  * @param {*} protocol its codebook, and what its nodes' labels are read in
@@ -73,27 +85,41 @@ async function graphMLGenerator(
     });
   }
 
-  // A Label's Today's date is the date of the interview, as the participant
-  // saw it: the day it finished, or the day it started if it has not.
+  // A Label's Today's date is the date of the interview: the day it
+  // finished, or the day it started if it has not. The session records only
+  // the instant, not the participant's time zone, so it is the date in UTC,
+  // which every host that runs the export writes the same.
   const interviewTime =
     network.sessionVariables[sessionFinishTimeProperty] ??
     network.sessionVariables[sessionStartTimeProperty];
-  const interviewDate =
-    interviewTime === undefined ? undefined : new Date(interviewTime);
+  const interviewDate = utcCalendarDate(interviewTime);
+  const unworded = new Set<string>();
   const generateDataElements = getDataElementGenerator(
     codebook,
     exportOptions,
     keyIds,
-    nodeLabeller(protocol, {
-      nodes: network.nodes,
-      edges: network.edges,
-      ...(interviewDate !== undefined &&
-        !Number.isNaN(interviewDate.getTime()) && { interviewDate }),
-    }),
+    nodeLabeller(
+      protocol,
+      {
+        nodes: network.nodes,
+        edges: network.edges,
+        ...(interviewDate !== undefined && { interviewDate }),
+      },
+      (nodeTypeName) => unworded.add(nodeTypeName),
+    ),
   );
   graphElement.appendChild(generateDataElements(network.ego));
   graphElement.appendChild(generateDataElements(network.nodes));
   graphElement.appendChild(generateDataElements(network.edges));
+
+  // Without wording for the default Label, its nodes have no label.
+  for (const nodeTypeName of unworded) {
+    reportWarning({
+      kind: 'node-label-unworded',
+      protocolName: protocolNameText,
+      nodeTypeName,
+    });
+  }
 
   // Characters XML 1.0 cannot hold would make the whole file unreadable. A
   // change to what a participant or researcher entered is reported per

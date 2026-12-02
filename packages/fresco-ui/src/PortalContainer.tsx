@@ -12,6 +12,17 @@ import {
 const PortalContainerContext = createContext<HTMLElement | null>(null);
 
 /**
+ * Whether an event was raised inside the element whose handler it reached.
+ *
+ * A popup drawn on the portal layer is outside its opener in the document,
+ * but React still sends its events through the opener's React ancestors. An
+ * element that reacts to a click or a key press inside itself must ignore
+ * the events from a popup or a dialog that it opened, or a click in that
+ * dialog would also count as a click on the element.
+ */
+export { isEventFromOwnSubtree } from './collection/isEventFromOwnSubtree';
+
+/**
  * Gives the popups below it one layer to be portalled into, above the page.
  *
  * - `isolate` (isolation: isolate) makes the layer a stacking context of its

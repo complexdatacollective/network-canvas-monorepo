@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
+  insertFieldKeyShortcut,
   type RichTextAssetBlocks,
   type RichTextCommands,
   type RichTextFieldBlocks,
@@ -55,7 +56,8 @@ import { fieldTextFor, type FormFieldDraft } from './formDocumentValue.ts';
 
 /**
  * The Field button of the editor's toolbar, which puts in a field without an
- * attribute and opens the attribute list beside the button.
+ * attribute and opens the attribute list beside the button. Its key is the
+ * editor's Mod-Shift-F.
  */
 function FieldToolbarButton({
   insert,
@@ -70,6 +72,8 @@ function FieldToolbarButton({
       className={toolbarLabelledButtonStyles}
       disabled={!insert.canInsertSections}
       onClick={(event) => onInsert(insert.commands, event.currentTarget)}
+      // Mod-Shift-F, in the editor, does what the button does.
+      aria-keyshortcuts={insertFieldKeyShortcut()}
       data-insert-field=""
     >
       <TextCursorInput aria-hidden />

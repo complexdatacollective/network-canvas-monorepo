@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import { createMessageError } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  type MessageDescriptor,
+  type MessageErrorValues,
+} from '@codaco/app-i18n/messages';
 import { useField } from '@codaco/fresco-ui/form/hooks/useField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import type {
@@ -10,6 +14,7 @@ import type {
 } from '@codaco/protocol-validation';
 
 import type { StageFormStoreApi } from '../../form/stageEditorContext.ts';
+import { problemLanguageValues } from '../../localization/problemLanguage.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import type { FormAttributeRules } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
@@ -24,10 +29,6 @@ import {
 
 /** Where the form's fields are kept in the stage. */
 const FORM_FIELDS_PATH = 'form.fields';
-
-const ATTRIBUTE_REQUIRED = createMessageError(messages.attributeRequired);
-const QUESTION_REQUIRED = createMessageError(messages.questionRequired);
-const ATTRIBUTE_TAKEN = createMessageError(messages.attributeTaken);
 
 const NO_FIELDS: ReadonlySet<string> = new Set();
 
@@ -68,43 +69,47 @@ type RefusalContext = Readonly<{
  * The refusal for `found`. A field in the document of the language being
  * edited is refused in plain words beside it; one that only another
  * language's document places is refused naming that language and the
- * field.
+ * field, and marked as about that language (`problemLanguageValues`), so
+ * that going to the problem shows that language first (`useGoToProblem`).
  */
 const refusalFor = (found: FormFieldProblemAt, context: RefusalContext) => {
   const elsewhere = found.locale !== context.editingLocale;
+  const refusal = (
+    descriptor: MessageDescriptor,
+    values: MessageErrorValues = {},
+  ) =>
+    createMessageError(descriptor, {
+      ...values,
+      ...(elsewhere && problemLanguageValues(found.locale)),
+    });
   const field = context.fields.find((entry) => entry.id === found.fieldId);
   const language = context.languageName(found.locale);
   switch (found.problem) {
     case 'attribute': {
-      if (!elsewhere) return ATTRIBUTE_REQUIRED;
+      if (!elsewhere) return refusal(messages.attributeRequired);
       const question = field?.prompt?.[found.locale];
       return question === undefined || question === ''
-        ? createMessageError(messages.attributeRequiredElsewhereUnnamed, {
-            language,
-          })
-        : createMessageError(messages.attributeRequiredElsewhere, {
-            question,
-            language,
-          });
+        ? refusal(messages.attributeRequiredElsewhereUnnamed, { language })
+        : refusal(messages.attributeRequiredElsewhere, { question, language });
     }
     case 'question': {
       const attribute =
         field === undefined ? undefined : context.variables[field.variable];
       return !elsewhere || attribute === undefined
-        ? QUESTION_REQUIRED
-        : createMessageError(messages.questionRequiredElsewhere, {
+        ? refusal(messages.questionRequired)
+        : refusal(messages.questionRequiredElsewhere, {
             attribute: attribute.name,
             language,
           });
     }
     case 'taken':
-      return ATTRIBUTE_TAKEN;
+      return refusal(messages.attributeTaken);
     case 'reserved':
       break;
   }
   return context.rules.reservedRefusal === undefined
     ? undefined
-    : createMessageError(context.rules.reservedRefusal);
+    : refusal(context.rules.reservedRefusal);
 };
 
 /**

@@ -107,9 +107,13 @@
     "defaultMessage": "These limits cover the whole stage",
     "description": "Warning heading shown when the stage asks several questions, because the cap is counted across all of them rather than per question. A stage is one step of an interview."
   },
+  "protocolBuilder.anonymisation.attributeMappedFromDataFile": {
+    "defaultMessage": "\"{attributeName}\" cannot be encrypted while a column of a data file in {stageNames} is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute to which a column of a data file is mapped, and the tick is refused. A data file is a file of people that a roster stage or a side panel lists; each of its columns can be mapped to an attribute in that stage’s settings. attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that map a column to it, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
+  },
   "protocolBuilder.anonymisation.attributeUsedByRule": {
     "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in {stageNames} compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in {stageNames} compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel listing people from the interview — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages holding those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages holding those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
   },
   "protocolBuilder.anonymisation.attributeUsedByTypeRule": {
     "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the Label or dynamic attributes of the \"{typeName}\" node type compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in the Label or dynamic attributes of the \"{typeName}\" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
@@ -247,6 +251,10 @@
     "defaultMessage": "Image",
     "description": "Label of the control, in the settings of an image placed in the text of a page, that shows which image file it is and lets another be chosen in its place."
   },
+  "protocolBuilder.assetBlock.imageSizeHint": {
+    "defaultMessage": "To change the size of the image, drag the handle at its bottom corner.",
+    "description": "Guidance in the settings of an image placed in the text of a page. While the image is selected, a small round handle is drawn at one of its bottom corners; dragging it makes the image larger or smaller."
+  },
   "protocolBuilder.assetBlock.loop": {
     "defaultMessage": "Repeat when it ends",
     "description": "Label of a checkbox in the settings of an audio recording or video placed in the text of a page participants read. When ticked, the recording starts again from the beginning each time it finishes."
@@ -270,6 +278,10 @@
   "protocolBuilder.assetBlock.videoFileLabel": {
     "defaultMessage": "Video",
     "description": "Label of the control, in the settings of a video placed in the text of a page, that shows which video file it is and lets another be chosen in its place."
+  },
+  "protocolBuilder.assetBlock.videoSizeHint": {
+    "defaultMessage": "To change the size of the video, drag the handle at its bottom corner.",
+    "description": "Guidance in the settings of a video placed in the text of a page. While the video is selected, a small round handle is drawn at one of its bottom corners; dragging it makes the video larger or smaller."
   },
   "protocolBuilder.assignAttributes.addButton": {
     "defaultMessage": "Add new attribute to assign",
@@ -1699,6 +1711,14 @@
     "defaultMessage": "\"{file}\" could not be read. Choose it again.",
     "description": "Shown when the file or stored image the researcher chose as a custom node shape could not be read. file is the name of the file or image."
   },
+  "protocolBuilder.dataFileRules.attributeNotMapped": {
+    "defaultMessage": "No column of the data file is mapped to this attribute, so this panel cannot be filtered by it.",
+    "description": "Why an attribute cannot be chosen for a filter rule of a side panel that lists the people in a data file. Each column of the file is mapped to an attribute in the same dialog, and the people in the panel have only the attributes that a column is mapped to. Shown in the list of attributes, and under the attribute control when a stored rule names one."
+  },
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": {
+    "defaultMessage": "No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.",
+    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule cannot match anyone. Columns are mapped to attributes in the same dialog."
+  },
   "protocolBuilder.dialogForm.discardConfirm": {
     "defaultMessage": "Discard changes",
     "description": "Button that closes an editing dialog and throws away the unsaved work in it."
@@ -2403,6 +2423,10 @@
     "defaultMessage": "Type the text of the form, or add a field…",
     "description": "Placeholder shown in the empty editor of a form. The ellipsis is one character."
   },
+  "protocolBuilder.formDocument.controlSettingsDialogTitle": {
+    "defaultMessage": "Control settings for {attribute}",
+    "description": "Title of the dialog, opened by the \"Edit control settings\" button in the settings of a field, for changing the settings of the attribute’s input control, such as the labels at the ends of a scale. attribute is the attribute’s name, which is not translated."
+  },
   "protocolBuilder.formDocument.controlSettingsLabel": {
     "defaultMessage": "Control settings",
     "description": "Heading in the settings of a field whose attribute has no options, above the button that opens the settings of its input control, such as the earliest and latest dates of a date picker."
@@ -2524,8 +2548,8 @@
     "description": "Explains the Number type of attribute, in the list of types."
   },
   "protocolBuilder.formDocument.optionsDialogTitle": {
-    "defaultMessage": "Options and settings of {attribute}",
-    "description": "Title of the dialog for changing the options and the settings of the input control of an attribute. attribute is the attribute’s name, which is not translated."
+    "defaultMessage": "Options for {attribute}",
+    "description": "Title of the dialog, opened by the \"Edit options\" button in the settings of a field, for changing the options that the participant can choose from. attribute is the attribute’s name, which is not translated."
   },
   "protocolBuilder.formDocument.optionsHint": {
     "defaultMessage": "The participant can choose from these options.",
@@ -5732,8 +5756,8 @@
     "description": "Heading of the section where a researcher builds a page of text and media that a participant reads instead of doing a task."
   },
   "protocolBuilder.pageContent.toolbarHint": {
-    "defaultMessage": "Use the toolbar to format the text, and to insert attributes, logic blocks, images, audio and video. A logic block contains content that is shown only in some cases.",
-    "description": "Guidance under the label of the text editor where a researcher writes a page a participant reads. The toolbar is the row of buttons above the text. An attribute is a value that the interview fills in, such as the participant’s name; a logic block is content shown only when its rules are met, or only for some answers."
+    "defaultMessage": "Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video. Logic and logic blocks contain content that is shown only in some cases.",
+    "description": "Guidance under the label of the text editor where a researcher writes a page a participant reads. The toolbar is the row of buttons above the text. An attribute is a value that the interview fills in, such as the participant’s name; logic is wording within a sentence that changes when its rules are met, or with the answer; a logic block is content shown only when its rules are met, or only for some answers."
   },
   "protocolBuilder.pedigree.completenessClearConfirm": {
     "defaultMessage": "Remove the requirement",
@@ -7043,6 +7067,10 @@
     "defaultMessage": "Answer that two twins are identical.",
     "description": "Hint under the setting holding the identical answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
   },
+  "protocolBuilder.problemLanguage.problemInLanguage": {
+    "defaultMessage": "{problem} The problem is in the {language} wording.",
+    "description": "A problem that stops a stage from being saved, followed by the language whose wording has the problem. problem is a whole sentence that describes the problem, such as \"This wording refers to an attribute that no longer exists.\"; language is the name of a language, such as \"Spanish\"."
+  },
   "protocolBuilder.promptAttribute.lockedOptions": {
     "defaultMessage": "These values are set by the interface that uses this attribute, so they cannot be changed here.",
     "description": "Shown above the read-only list of an attribute’s values, when another interface both writes the attribute and depends on its exact values so a researcher may not edit them."
@@ -7696,8 +7724,8 @@
     "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
   "protocolBuilder.ruleDescription.alterExists": {
-    "defaultMessage": "where",
-    "description": "Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person where Age\". Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
+    "defaultMessage": "has an answer",
+    "description": "Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: \"Person where Age has an answer\"."
   },
   "protocolBuilder.ruleDescription.alterGreaterThan": {
     "defaultMessage": "is greater than",
@@ -7724,8 +7752,8 @@
     "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
   "protocolBuilder.ruleDescription.alterNotExists": {
-    "defaultMessage": "without",
-    "description": "Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person without Age\". Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
+    "defaultMessage": "has no answer",
+    "description": "Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: \"Person where Age has no answer\"."
   },
   "protocolBuilder.ruleDescription.alterOptionsEquals": {
     "defaultMessage": "has selected options equal to",
@@ -7840,8 +7868,8 @@
     "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoExists": {
-    "defaultMessage": "has",
-    "description": "Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person where Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "defaultMessage": "that has an answer",
+    "description": "Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Participant has Age that has an answer\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoGreaterThan": {
     "defaultMessage": "that is greater than",
@@ -7872,8 +7900,8 @@
     "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoNotExists": {
-    "defaultMessage": "without",
-    "description": "Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person without Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "defaultMessage": "that has no answer",
+    "description": "Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: \"Participant has Age that has no answer\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsEquals": {
     "defaultMessage": "that has selected options equal to",
@@ -8010,14 +8038,6 @@
   "protocolBuilder.ruleDescription.problemUnusableOption": {
     "defaultMessage": "This rule compares its attribute against {describedAs}, which cannot be one of that attribute’s choices. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. \"a true/false value\"."
-  },
-  "protocolBuilder.ruleDescription.sentenceAttributePresence": {
-    "defaultMessage": "{entity} {operator} {attribute}",
-    "description": "A whole rule sentence for a rule that asks only whether an attribute was answered at all, where the operator introduces the attribute: \"Person where Age\", \"Person without Age\". entity and attribute are the researcher’s own codebook names and are not translated; operator is the phrase for the comparison."
-  },
-  "protocolBuilder.ruleDescription.sentenceAttributePresenceUnknownEntity": {
-    "defaultMessage": "{operator} {attribute}",
-    "description": "The same sentence as sentenceAttributePresence, for a broken rule that never said what it is about, so there is no entity to name. attribute is the researcher’s own codebook name; operator is the phrase for the comparison."
   },
   "protocolBuilder.ruleDescription.subjectAlterAttribute": {
     "defaultMessage": "{entity} where {attribute}",

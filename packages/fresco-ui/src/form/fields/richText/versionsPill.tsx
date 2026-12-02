@@ -61,14 +61,22 @@ export const VersionsPillContent = ({
 /**
  * The look of the pill that inline logic is drawn as, wherever it is drawn
  * (in an editor, or in a read-only summary of text): a logic block drawn
- * among words, in the logic block's colours and the type of the text around
+ * among words, in the logic block's colour and the type of the text around
  * it, wrapping like that text, with no padding above or below, so the line
  * keeps its baseline and its height.
+ *
+ * The pill, its mark (`InlineLogicPillMark`) and its separator
+ * (`InlineLogicPillSeparator`) are drawn in `--inline-logic-tone`, which is
+ * the logic block's colour (`info`) unless an ancestor sets it. A place that
+ * draws text on a coloured surface, such as a list card, where `info` would
+ * not be legible, sets `[--inline-logic-tone:currentColor]`, so that the
+ * pill follows the colour of the text on that surface, as the attribute
+ * pills there do.
  */
 export const inlineLogicPillLookClasses = (className?: string) =>
   cx(
     'mx-0.5 rounded-xs border-[1.5px] box-decoration-clone px-1.5 py-0',
-    'border-info/50 bg-info/10',
+    'border-(--inline-logic-tone,var(--color-info))/50 bg-(--inline-logic-tone,var(--color-info))/10',
     className,
   );
 
@@ -101,12 +109,15 @@ export const LogicIcon = ({ className }: { className?: string }) => (
 
 /** The logic mark at the start of an inline logic pill. */
 export const InlineLogicPillMark = () => (
-  <LogicIcon className="text-info me-1 inline-block size-[0.9em] align-[-0.1em]" />
+  <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--inline-logic-tone,var(--color-info))" />
 );
 
 /** The slash between two versions in an inline logic pill. */
 export const InlineLogicPillSeparator = () => (
-  <span aria-hidden className="text-info/70 mx-1 font-normal">
+  <span
+    aria-hidden
+    className="mx-1 font-normal text-(--inline-logic-tone,var(--color-info))/70"
+  >
     /
   </span>
 );

@@ -452,6 +452,38 @@ describe('the Show fields of inline logic', () => {
     expect(toolbar.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
+  it('open the emoji menu from their toolbar, keep it open, and put the emoji picked into the version', async () => {
+    const view = renderHost();
+    const settings = await open(view);
+    const show = settings.getByRole('textbox', { name: 'Show for other' });
+    const field = show.closest('[data-version-field]');
+    if (!(field instanceof HTMLElement)) throw new Error('no Show field');
+    const button = within(field).getByRole('button', { name: 'Insert emoji' });
+
+    await view.user.click(show);
+    await view.user.click(button);
+    const search = await screen.findByRole('combobox', { name: 'Search' });
+    // The menu keeps the keyboard: opening it does not hand the caret back
+    // to the Show field, which would close it at once.
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(search).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+
+    await view.user.type(search, 'hospital');
+    await view.user.click(await screen.findByRole('option', { name: /🏥/ }));
+
+    await waitFor(() =>
+      expect(
+        versionsIn(view.onChange.mock.lastCall?.[0])?.attrs?.versions[2]
+          ?.content?.[0]?.text,
+      ).toContain('🏥'),
+    );
+    // Picked, the emoji hands the caret back to the version it went into.
+    await waitFor(() => expect(show).toHaveFocus());
+  });
+
   it('write each version into the element in the field’s text', async () => {
     const view = renderHost();
     const settings = await open(view);

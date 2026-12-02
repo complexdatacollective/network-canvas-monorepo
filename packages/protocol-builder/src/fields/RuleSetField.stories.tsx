@@ -209,6 +209,44 @@ export const TheRulesAStageHolds: Story = {
 };
 
 /**
+ * A rule's attribute pill on the list is drawn at the pill's own `sm` size,
+ * the same height as the value beside it. Nothing around the sentence shrinks
+ * it: an ancestor that scaled the pill down made the attribute the smallest
+ * thing in the sentence.
+ */
+export const RulePillsAtTheirOwnSize: Story = {
+  args: { seedEdit: holdingSkipLogic([OLDER_THAN_65]) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await canvas.findByRole('button', { name: /^Edit rule:/ });
+    const pill = canvasElement.querySelector<HTMLElement>(
+      '[data-rule-part="attribute"] .variable-pill',
+    );
+    if (pill === null) {
+      throw new Error('The rule has no attribute pill');
+    }
+    await expect(pill).toHaveAttribute('data-variable-pill-size', 'sm');
+
+    // `currentCSSZoom` is the zoom the pill is drawn at, its ancestors'
+    // included; the computed `zoom` is the pill's own.
+    await expect(getComputedStyle(pill).zoom).toBe('1');
+    await expect(pill.currentCSSZoom).toBe(1);
+
+    // `sm` is 1.625rem tall (`h-6.5`). The drawn height is read once the
+    // list has finished laying itself out: a row that has just arrived is
+    // still being scaled into place.
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    await waitFor(() =>
+      expect(pill.getBoundingClientRect().height).toBeCloseTo(1.625 * rem, 1),
+    );
+  },
+};
+
+/**
  * Writing a rule: what it is about, which type, whether it asks about that
  * type's presence or one of its attributes, and the comparison. The dialog is
  * where a rule is assembled, and the list is where it is read back.

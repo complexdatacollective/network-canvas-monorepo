@@ -105,3 +105,48 @@ describe('the attribute in a rule sentence', () => {
     );
   });
 });
+
+/**
+ * A rule that asks only whether an attribute has an answer reads as a whole
+ * sentence in the list, with its comparison after the attribute, as in every
+ * other attribute rule. It used to end at the attribute ("Person where Age"),
+ * which read as a rule that had not been finished.
+ */
+describe('a rule about whether an attribute has an answer', () => {
+  const presencePreview = (operator: 'EXISTS' | 'NOT_EXISTS') =>
+    render(
+      <RulePreview
+        description={describeRule({
+          rule: {
+            id: 'rule-1',
+            type: 'node',
+            options: { type: PERSON, attribute: AGE, operator },
+          },
+          codebook: testCodebook,
+          intl: enIntl,
+        })}
+      />,
+    );
+
+  it.each([
+    ['EXISTS', 'has an answer'],
+    ['NOT_EXISTS', 'has no answer'],
+  ] as const)(
+    'names the %s comparison after the attribute',
+    (operator, words) => {
+      const { container } = presencePreview(operator);
+      const subject = container.querySelector('[data-rule-part="subject"]');
+      const comparison = container.querySelector('[data-rule-part="operator"]');
+
+      // The attribute is in the subject, and the comparison follows it.
+      expect(subject?.querySelector('[data-rule-part="attribute"]')).toBe(
+        attributePart(),
+      );
+      expect(comparison).toHaveTextContent(words);
+      expect(
+        attributePart().compareDocumentPosition(comparison as Node) &
+          globalThis.Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+});

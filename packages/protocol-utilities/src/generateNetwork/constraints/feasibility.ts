@@ -41,6 +41,7 @@ import {
   propagateComparatorBounds,
 } from './groupConstraints.ts';
 import { solvableComponents, solveComponent } from './solver.ts';
+import { edgeVariablesAskedWhenShown } from './stageWrites.ts';
 import {
   COMPARISON_RULES,
   type ConstrainedVariable,
@@ -1383,8 +1384,10 @@ export function analyseFeasibility(
     });
   }
 
+  const edgeAskedWhenShown = edgeVariablesAskedWhenShown(stages);
   for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
     if (carriesNothing('edge', type, counts.edge.has(type))) continue;
+    const askedWhenShown = edgeAskedWhenShown.get(type);
 
     scopes.push({
       entity: 'edge',
@@ -1394,10 +1397,17 @@ export function analyseFeasibility(
         : {}),
       variables: definition.variables,
       // Both binning stages take a node subject, so no edge variable is
-      // bin-assigned, and every edge a stage creates is given the type's whole
-      // attribute set.
+      // bin-assigned.
       unvalidated: NO_UNVALIDATED_VARIABLES,
-      worstCaseCountFor: () => counts.edge.get(type) ?? 0,
+      // Every edge a stage creates is given the type's variables, except the
+      // ones that forms ask only inside a logic block
+      // (`edgeVariablesAskedWhenShown`). Such a field may never be shown, so
+      // no edge is counted for it: when it is shown and its rules leave it no
+      // value, the draw fails and names it (`answerForm`).
+      worstCaseCountFor: (variableIds) =>
+        variableIds.some((id) => askedWhenShown?.has(id) !== true)
+          ? (counts.edge.get(type) ?? 0)
+          : 0,
       // No PROMPT writes a value onto an edge the draw did not choose:
       // `additionalAttributes` belongs to a name-generator prompt, whose subject
       // is always a node, and a census prompt's `edgeVariable` names an edge

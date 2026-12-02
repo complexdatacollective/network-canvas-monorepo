@@ -57,6 +57,7 @@
     "./localization/localizedTextNames": "./src/localization/localizedTextNames.ts",
     "./localization/textShape": "./src/localization/textShape.ts",
     "./localization/ProtocolLocalization": "./src/localization/ProtocolLocalization.tsx",
+    "./localization/problemLanguage": "./src/localization/problemLanguage.ts",
     "./naming/useStageName": "./src/naming/useStageName.ts",
     "./ProtocolBuilder": "./src/ProtocolBuilder.tsx",
     "./resources/components/resourceKinds": "./src/resources/components/resourceKinds.ts",

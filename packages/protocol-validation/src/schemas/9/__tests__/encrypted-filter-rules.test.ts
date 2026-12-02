@@ -128,9 +128,10 @@ describe('Schema 9 rules on encrypted attributes', () => {
     expect(issuesOf(protocolWithRulesOn('age', true))).toEqual([]);
   });
 
-  // An external-data panel's rules read the researcher's own plaintext rows,
-  // not the interview's stored answers.
-  it('accepts a rule on an encrypted attribute in an external-data panel', () => {
+  // No column of a data file can be mapped to an encrypted attribute, so the
+  // rows of an external-data panel never carry one: a comparison there could
+  // never match, and the attribute is not mapped either.
+  it('refuses a rule comparing an encrypted attribute in an external-data panel', () => {
     const protocol = protocolWithRulesOn('name', true);
     const [nameGenerator, sociogram] = protocol.stages;
 
@@ -162,7 +163,14 @@ describe('Schema 9 rules on encrypted attributes', () => {
           { ...sociogram, filter: undefined },
         ],
       }),
-    ).toEqual([]);
+    ).toEqual([
+      {
+        path: 'stages.0.panels.0.filter.rules.0.options.attribute',
+        message:
+          'The panel filter has a rule about the attribute "Name", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.',
+      },
+      refusal('stages.0.panels.0.filter.rules.0.options.operator'),
+    ]);
   });
 
   it('accepts a rule that only asks whether the type exists', () => {

@@ -64,6 +64,20 @@ export const messages = defineMessages({
     description:
       'Guidance under the control that shows which file an image, audio recording or video placed in the text of a page is, and lets another be chosen in its place. "Here" is this place in the text. "The description and other settings" are this image, recording or video\'s own settings (its description, its size and, for a recording, its playback); they stay as they are when a different file is chosen.',
   },
+  imageSizeHint: {
+    id: 'protocolBuilder.assetBlock.imageSizeHint',
+    defaultMessage:
+      'To change the size of the image, drag the handle at its bottom corner.',
+    description:
+      'Guidance in the settings of an image placed in the text of a page. While the image is selected, a small round handle is drawn at one of its bottom corners; dragging it makes the image larger or smaller.',
+  },
+  videoSizeHint: {
+    id: 'protocolBuilder.assetBlock.videoSizeHint',
+    defaultMessage:
+      'To change the size of the video, drag the handle at its bottom corner.',
+    description:
+      'Guidance in the settings of a video placed in the text of a page. While the video is selected, a small round handle is drawn at one of its bottom corners; dragging it makes the video larger or smaller.',
+  },
   sizeFull: {
     id: 'protocolBuilder.contentBlock.sizeFull',
     defaultMessage: 'Full size',
@@ -136,6 +150,15 @@ export const FILE_LABELS = {
   image: messages.imageFileLabel,
   audio: messages.audioFileLabel,
   video: messages.videoFileLabel,
+} as const;
+
+/**
+ * How the size of a block is changed, for the kinds of file that are drawn
+ * with a size. Audio has none.
+ */
+export const SIZE_HINTS = {
+  image: messages.imageSizeHint,
+  video: messages.videoSizeHint,
 } as const;
 
 /** The name of each size a picture can be drawn at: a block's, or its own. */

@@ -529,3 +529,28 @@ export const Groups: Story = {
     ).not.toBeNull();
   },
 };
+
+/** The popup that the list of a picker is drawn in. */
+const openList = async (canvasElement: HTMLElement) => {
+  await openPopup(canvasElement);
+  const list = await screen.findByRole('listbox');
+  const popup = list.closest<HTMLElement>('[data-attribute-picker-popup]');
+  if (popup === null) throw new Error('The list is not in its popup.');
+  return popup;
+};
+
+/**
+ * The list opens at the start of the select box and is as wide as it, so the
+ * reasons for the attributes that cannot be used wrap within it.
+ */
+export const ListAsWideAsTheSelectBox: Story = {
+  play: async ({ canvasElement }) => {
+    const box = (await trigger(canvasElement)).getBoundingClientRect();
+    const popup = await openList(canvasElement);
+    await waitFor(() => {
+      const rect = popup.getBoundingClientRect();
+      expect(Math.abs(rect.width - box.width)).toBeLessThan(1);
+      expect(Math.abs(rect.left - box.left)).toBeLessThan(1);
+    });
+  },
+};

@@ -454,13 +454,13 @@ describe('Migrating rules on encrypted attributes from schema 8 to 9', () => {
     expect(nameGenerator).not.toHaveProperty('skipLogic');
     expect(withoutIds(nameGenerator)).toMatchObject(
       objectWithoutIds({
-        panels: [
-          { filter: { join: 'AND', rules: [ageRule] } },
-          // The external file's rows are not encrypted, so its rule still works.
-          { filter: { rules: [nameRule] } },
-        ],
+        panels: [{ filter: { join: 'AND', rules: [ageRule] } }, {}],
       }),
     );
+    // The external file's rows were not encrypted, but no column of the file
+    // can be stored in an encrypted attribute, so `mapDataFileColumns`
+    // removes its rule too.
+    expect(nameGenerator).not.toHaveProperty(['panels', 1, 'filter']);
     expect(sociogram).not.toHaveProperty('filter');
   });
 

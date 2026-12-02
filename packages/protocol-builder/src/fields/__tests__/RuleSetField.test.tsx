@@ -377,12 +377,12 @@ describe('rule list identity', () => {
   });
 });
 
-describe('a stored rule about whether an attribute was answered', () => {
+describe('a rule about whether an attribute has an answer', () => {
   /**
-   * The editor no longer offers these operators against an attribute, but
-   * protocols authored before it stopped still hold them and have to read
-   * correctly. Architect renders them "Person where Age" / "Person without
-   * Age": the operator introduces the attribute rather than following it.
+   * The editor offers these operators against every attribute. The rule
+   * reads with the same subject as every other attribute rule, followed by
+   * its comparison: ending at the attribute ("Person where Age") read as a
+   * rule that had not been finished.
    */
   const attributePresenceRule = (operator: string): RuleDraft => ({
     id: 'rule-a',
@@ -390,18 +390,18 @@ describe('a stored rule about whether an attribute was answered', () => {
     options: { type: PERSON, attribute: AGE, operator },
   });
 
-  it('reads it as one phrase rather than repeating the operator', () => {
+  it('names the comparison after the attribute', () => {
     renderEditor(ruleSections({ rules: [attributePresenceRule('EXISTS')] }));
 
-    expect(ruleRowSentence()).toBe('Person where Age');
+    expect(ruleRowSentence()).toBe('Person where Age has an answer');
   });
 
-  it('reads its negative the same way', () => {
+  it('names its negative the same way', () => {
     renderEditor(
       ruleSections({ rules: [attributePresenceRule('NOT_EXISTS')] }),
     );
 
-    expect(ruleRowSentence()).toBe('Person without Age');
+    expect(ruleRowSentence()).toBe('Person where Age has no answer');
   });
 });
 

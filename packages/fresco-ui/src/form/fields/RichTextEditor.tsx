@@ -146,6 +146,11 @@ import {
   type RichTextFieldBlockText,
 } from './richText/fieldBlockNode';
 import { documentInSchema } from './richText/fitToSchema';
+import {
+  placeListAtCaret,
+  placeOverCaret,
+  useFollowCaret,
+} from './richText/followCaret';
 import { GapCaret } from './richText/gapCaret';
 import {
   createInlineValueNode,
@@ -174,8 +179,13 @@ import {
   oneLineContentOf,
   oneLineDocumentOf,
 } from './richText/oneLine';
-import { DocumentBlocks, SECTION_GROUP } from './richText/sectionBlocks';
+import {
+  blockKeyDescription,
+  DocumentBlocks,
+  SECTION_GROUP,
+} from './richText/sectionBlocks';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
+import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
   activateOnceDrawn,
   hasVersionRowBeside,
@@ -294,6 +304,7 @@ export {
   toolbarButtonStyles,
   toolbarLabelledButtonStyles,
 } from './richText/EditorToolbar';
+export { insertFieldKeyShortcut } from './richText/sectionBlocks';
 export type {
   RichTextAssetBlockAttributes,
   RichTextAssetBlockContent,
@@ -1578,7 +1589,6 @@ export default function RichTextEditorField({
     position: number;
     /** What was typed, which an insertion replaces. */
     typed: string;
-    anchor: { left: number; top: number; height: number };
   } | null>(null);
   // Whether the emoji menu is open.
   const [openMenu, setOpenMenu] = useState<'emoji' | null>(null);
@@ -1595,7 +1605,6 @@ export default function RichTextEditorField({
     editor: Editor;
     from: number;
     typed: string;
-    anchor: { left: number; top: number; height: number };
     index: number;
   } | null>(null);
   const suggestions = useMemo(
@@ -1658,16 +1667,10 @@ export default function RichTextEditorField({
         return;
       }
       askForEmoji();
-      const coords = typedIn.view.coordsAtPos(found.from);
       setTypedEmoji((current) => ({
         editor: typedIn,
         from: found.from,
         typed: found.typed,
-        anchor: {
-          left: coords.left,
-          top: coords.top,
-          height: coords.bottom - coords.top,
-        },
         // What is typed next narrows the list, so its first is the best.
         index: current?.typed === found.typed ? current.index : 0,
       }));
@@ -1681,7 +1684,7 @@ export default function RichTextEditorField({
   // opened from the toolbar and nothing has been picked. Set afresh whenever
   // the menu is asked to open — including an open that lands in the same
   // render as a pick's close, and so never shows the menu as closed.
-  const [caretReturnsTo, setCaretReturnsTo] = useState<Editor | null>(null);
+  const { setCaretReturnsTo, handCaretBack } = useCaretHandBack();
   // Typed, the trigger asks the insert tools for a value at the caret.
   // Read apart, so that drawing them does not read as a change to the props.
   const renderInsertTools = insertTools?.render;
@@ -1689,16 +1692,10 @@ export default function RichTextEditorField({
   const triggerCharacter = insertTools === undefined ? '' : INSERT_TRIGGER;
   const onTrigger = useCallback(
     (typedIn: Editor, position: number) => {
-      const coords = typedIn.view.coordsAtPos(position);
       setTriggered({
         editor: typedIn,
         position,
         typed: triggerCharacter,
-        anchor: {
-          left: coords.left,
-          top: coords.top,
-          height: coords.bottom - coords.top,
-        },
       });
       setCaretReturnsTo(typedIn);
     },
@@ -1804,6 +1801,15 @@ export default function RichTextEditorField({
   // submits. Read by a hook below, so it is worked out before the early
   // return rather than beside the toolbar that shows it.
   const isDisabled = Boolean(disabled) || Boolean(readOnly);
+  // The handle and the frames are hidden from assistive technology, so the
+  // editor describes the keys that do what they do (`blockKeyDescription`),
+  // after what the caller's own description says.
+  const describesBlockKeys = showsBlockFrames && !isDisabled;
+  const blockKeysId = `${editorId}-block-keys`;
+  const describedBy =
+    [ariaDescribedBy, describesBlockKeys ? blockKeysId : undefined]
+      .filter((given) => given !== undefined && given !== '')
+      .join(' ') || undefined;
 
   const inputState = getInputState({
     disabled,
@@ -1826,8 +1832,8 @@ export default function RichTextEditorField({
       attributes['aria-label'] = ariaLabel ?? editorName;
     }
 
-    if (ariaDescribedBy) {
-      attributes['aria-describedby'] = ariaDescribedBy;
+    if (describedBy) {
+      attributes['aria-describedby'] = describedBy;
     }
 
     if (ariaInvalid || inputState === 'invalid') {
@@ -1864,7 +1870,7 @@ export default function RichTextEditorField({
     return attributes;
   }, [
     knownDirection,
-    ariaDescribedBy,
+    describedBy,
     ariaInvalid,
     ariaLabel,
     ariaLabelledBy,
@@ -2003,7 +2009,19 @@ export default function RichTextEditorField({
       emptyVersionText,
     ],
   );
+  // Where the trigger was typed, for the insert tools to open beside, and
+  // the emoji suggested for a name being typed, under it: each kept beside
+  // its place in the text as the text scrolls.
   const caretAnchorRef = useRef<HTMLSpanElement>(null);
+  useFollowCaret(caretAnchorRef, triggered, placeOverCaret);
+  const emojiSuggestionsRef = useRef<HTMLElement>(null);
+  useFollowCaret(
+    emojiSuggestionsRef,
+    typedEmoji === null
+      ? null
+      : { editor: typedEmoji.editor, position: typedEmoji.from },
+    placeListAtCaret,
+  );
   // What each value is called, for the preview a folded set of versions
   // shows of what it holds.
   const inlineValueText = inlineValuesProp?.text;
@@ -2458,38 +2476,6 @@ export default function RichTextEditorField({
     setOpenMenu(null);
     insert(item.content);
   };
-  // Where the keyboard goes as a menu over the text closes, for the menu's
-  // `finalFocus`: to the text an item from it was just put into, or else the
-  // text the insert trigger was typed in. False once that is done, true to
-  // leave focus to the menu.
-  const handCaretBack = () => {
-    // Focus already back in this text stays where it is: a click into the
-    // line that closed the menu, or into a version of the value just
-    // inserted, put the caret there, and moving it would send what is typed
-    // next somewhere else.
-    const root = editor?.isDestroyed ? null : editor;
-    const active = root?.view.dom.ownerDocument.activeElement;
-    if (
-      root != null &&
-      active instanceof Node &&
-      root.view.dom.contains(active)
-    ) {
-      return false;
-    }
-    const into = caretReturnsTo;
-    if (into === null || into.isDestroyed) return true;
-    // Through the editor, rather than by naming its element for Base UI to
-    // focus: focused that way, the browser puts the caret at the start of the
-    // text, and ProseMirror moves it back only if it notices within 200 ms
-    // and the text was not clicked just before, so what was typed next could
-    // go in at the start. The editor puts its own caret back as it takes
-    // focus. A microtask later, as Base UI would have moved focus.
-    queueMicrotask(() => {
-      if (!into.isDestroyed) into.view.focus();
-    });
-    return false;
-  };
-
   // The commands the consumer is given (`commandsRef`, and the insert tools'
   // `commands`): one object for the field's life, whose commands act through
   // what was last drawn, on the field's own editor as it is when they run
@@ -2584,7 +2570,7 @@ export default function RichTextEditorField({
         // the next frame.
         target.commands.focus();
       },
-      returnFocus: handCaretBack,
+      returnFocus: () => handCaretBack(editor),
     };
   });
   const [commands] = useState((): RichTextCommands => ({
@@ -2752,7 +2738,7 @@ export default function RichTextEditorField({
       anchor={triggered === null ? undefined : caretAnchorRef}
       // Closed by a pick, the menu hands the caret to the text the item went
       // into.
-      finalFocus={handCaretBack}
+      finalFocus={() => handCaretBack(editor)}
       onPick={insertItem}
     />
   );
@@ -3153,18 +3139,15 @@ export default function RichTextEditorField({
           ref={caretAnchorRef}
           aria-hidden
           className="pointer-events-none fixed w-0"
-          style={{
-            left: triggered.anchor.left,
-            top: triggered.anchor.top,
-            height: triggered.anchor.height,
-          }}
         />
       )}
       {typedEmoji !== null && suggestions.length > 0 && !isDisabled && (
-        // Beside the caret, under the name being typed, while the keyboard
-        // stays in the text: the arrow keys move through the list, Enter or
-        // Tab takes the one highlighted, and Escape puts it away.
+        // Beside the caret, under the name being typed (or above it, where
+        // the window has no room below), while the keyboard stays in the
+        // text: the arrow keys move through the list, Enter or Tab takes the
+        // one highlighted, and Escape puts it away.
         <Surface
+          ref={emojiSuggestionsRef}
           floating
           noContainer
           spacing="xs"
@@ -3176,10 +3159,6 @@ export default function RichTextEditorField({
           aria-label="Emoji suggestions"
           data-emoji-suggestions=""
           className="fixed z-3000 flex w-max max-w-72 flex-col"
-          style={{
-            left: typedEmoji.anchor.left,
-            top: typedEmoji.anchor.top + typedEmoji.anchor.height + 4,
-          }}
         >
           {suggestions.map((suggestion, index) => (
             <div
@@ -3197,7 +3176,16 @@ export default function RichTextEditorField({
                 event.preventDefault();
                 pickEmoji(suggestion);
               }}
-              onMouseEnter={() => setTypedEmoji({ ...typedEmoji, index })}
+              // Highlighted where the pointer is moved, not where the list
+              // passes under a pointer that stays still: the list follows
+              // the caret as the text scrolls, and the browser tells the
+              // emoji it passes under that the pointer entered them.
+              onMouseMove={(event) => {
+                if (event.movementX === 0 && event.movementY === 0) return;
+                if (index !== typedEmoji.index) {
+                  setTypedEmoji({ ...typedEmoji, index });
+                }
+              }}
             >
               <span aria-hidden>{suggestion.emoji}</span>
               <span dir="ltr" className="text-match-parent">
@@ -3222,6 +3210,13 @@ export default function RichTextEditorField({
             ? ''
             : `${highlighted.emoji} ${highlighted.names[0] ?? ''}`}
         </span>
+      )}
+      {describesBlockKeys && (
+        // What the editor's description says of its blocks' keys. Read only
+        // by a screen reader, so in English.
+        <p id={blockKeysId} lang="en" className="sr-only">
+          {blockKeyDescription(offersFieldBlocks)}
+        </p>
       )}
       <EditorToolbar groups={toolbarGroups} unavailable={isDisabled} />
     </div>

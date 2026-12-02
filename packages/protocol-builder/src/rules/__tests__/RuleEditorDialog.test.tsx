@@ -26,10 +26,13 @@ import {
   attributeTrigger,
   chooseAttributeById,
   offeredAttributes,
+  unavailableReason,
 } from '../../testing/attributePicker.ts';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
+import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
 import {
+  DataFileRowAttributesProvider,
   EdgeCountRulesProvider,
   ParticipantRulesProvider,
   RuleCodebookProvider,
@@ -1011,24 +1014,28 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
 function renderRuleSetOf(
   variant: RuleSetVariant,
   rules?: readonly RuleDraft[],
+  /** The attributes that the rows of a data file carry, where they are read. */
+  dataFileRows?: DataFileRowAttributes,
 ) {
   render(
     <RuleEditorHost sections={ruleSections(rules)}>
       <BuilderSection sectionKey="form-fields" title="Rules">
-        {variant === 'query' ? (
-          <Field
-            name={RULE_SET_FIELD}
-            label="Rules"
-            component={QueryRuleSetField}
-          />
-        ) : (
-          <Field
-            name={RULE_SET_FIELD}
-            label="Rules"
-            component={FilterRuleSetField}
-            variant={variant}
-          />
-        )}
+        <DataFileRowAttributesProvider value={dataFileRows}>
+          {variant === 'query' ? (
+            <Field
+              name={RULE_SET_FIELD}
+              label="Rules"
+              component={QueryRuleSetField}
+            />
+          ) : (
+            <Field
+              name={RULE_SET_FIELD}
+              label="Rules"
+              component={FilterRuleSetField}
+              variant={variant}
+            />
+          )}
+        </DataFileRowAttributesProvider>
       </BuilderSection>
     </RuleEditorHost>,
   );
@@ -1043,11 +1050,11 @@ const ENCRYPTED_OPERATOR_HINT =
 /**
  * An encrypted answer is stored as ciphertext only the participant's
  * passphrase opens, and rules are checked without it. The protocol schema
- * refuses a rule comparing one wherever the rule reads interview answers, and
- * accepts one in a panel over an imported file, whose rows nothing encrypts.
- * Whether it was answered survives encryption, so every rule set may ask that —
- * and the editor offers the attribute everywhere, with only the operators the
- * schema accepts for it there.
+ * refuses a rule comparing one in every rule set: a panel over an imported
+ * file reads rows that never carry one, since no column of the file can be
+ * mapped to an encrypted attribute. Whether it was answered survives
+ * encryption, so every rule set may ask that — and the editor offers the
+ * attribute everywhere, with only the operators the schema accepts for it.
  */
 describe('an encrypted attribute', () => {
   const ADD_LABELS: Readonly<Record<RuleSetVariant, string>> = {
@@ -1093,40 +1100,18 @@ describe('an encrypted attribute', () => {
     ).toContain(SECRET);
   });
 
-  it.each<RuleSetVariant>(['query', 'filter', 'interviewNetworkPanel'])(
-    'can only be asked whether it is answered where a rule reads interview answers: %s',
-    async (variant) => {
-      const user = userEvent.setup();
-      renderRuleSetOf(variant);
-      await chooseAttributeById(
-        user,
-        await startNodeRule(user, variant),
-        SECRET,
-      );
-
-      expect(await offeredOperators()).toEqual(['EXISTS', 'NOT_EXISTS']);
-      expect(screen.getByText(ENCRYPTED_OPERATOR_HINT)).toBeInTheDocument();
-    },
-  );
-
-  it('is compared like any text attribute in a panel over an imported file', async () => {
+  it.each<RuleSetVariant>([
+    'query',
+    'filter',
+    'interviewNetworkPanel',
+    'externalDataPanel',
+  ])('can only be asked whether it is answered: %s', async (variant) => {
     const user = userEvent.setup();
-    renderRuleSetOf('externalDataPanel');
-    await chooseAttributeById(
-      user,
-      await startNodeRule(user, 'externalDataPanel'),
-      SECRET,
-    );
+    renderRuleSetOf(variant);
+    await chooseAttributeById(user, await startNodeRule(user, variant), SECRET);
 
-    expect(await offeredOperators()).toEqual([
-      'EXISTS',
-      'NOT_EXISTS',
-      'EXACTLY',
-      'NOT',
-      'CONTAINS',
-      'DOES_NOT_CONTAIN',
-    ]);
-    expect(screen.queryByText(ENCRYPTED_OPERATOR_HINT)).toBeNull();
+    expect(await offeredOperators()).toEqual(['EXISTS', 'NOT_EXISTS']);
+    expect(screen.getByText(ENCRYPTED_OPERATOR_HINT)).toBeInTheDocument();
   });
 
   it('saves a rule asking whether it is answered', async () => {
@@ -1196,16 +1181,74 @@ describe('an encrypted attribute', () => {
     expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
   });
 
-  it('is accepted on a rule in a panel over an imported file', async () => {
-    const user = userEvent.setup();
+  it('marks a stored comparison in a panel over an imported file too', () => {
     renderRuleSetOf('externalDataPanel', [storedRule]);
 
-    expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
+    expect(screen.getByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+  });
+});
 
-    await openExistingRule(user);
-    const attribute = await waitFor(() => attributeField('Node attribute'));
-    expect(within(attribute).getByText('Secret')).toBeInTheDocument();
-    expect(screen.queryByText(/encrypted/)).toBeNull();
+/**
+ * A side panel that lists a data file filters the file's rows, and the rows
+ * carry only the attributes that a column of the file is mapped to. A rule
+ * about any other attribute never matches, so the editor lists those
+ * attributes as not available and marks a stored rule about one, as the
+ * protocol schema refuses it (`findColumnMappingProblems`).
+ */
+describe('an attribute that no column of the data file is mapped to', () => {
+  const ROWS: DataFileRowAttributes = {
+    nodeType: PERSON,
+    attributes: new Set([NOTE]),
+  };
+  const NOT_MAPPED =
+    'No column of the data file is mapped to this attribute, so this panel cannot be filtered by it.';
+  const ROW_PROBLEM =
+    'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.';
+  const ageRule: RuleDraft = {
+    id: testId('rule-age'),
+    type: 'node',
+    options: {
+      type: PERSON,
+      attribute: AGE,
+      operator: 'GREATER_THAN',
+      value: 30,
+    },
+  };
+
+  const startNodeRule = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(
+      screen.getByRole('button', { name: 'Add new filter rule' }),
+    );
+    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: 'Person' }));
+    await user.click(await screen.findByRole('option', { name: /Attribute/ }));
+    return waitFor(() => attributeField('Node attribute'));
+  };
+
+  it('is listed as not available, giving the reason', async () => {
+    const user = userEvent.setup();
+    renderRuleSetOf('externalDataPanel', undefined, ROWS);
+    const field = await startNodeRule(user);
+
+    expect(await offeredAttributes(user, field)).toEqual([NOTE]);
+    expect(await unavailableReason(user, field, AGE)).toBe(NOT_MAPPED);
+  });
+
+  it('marks a stored rule about one, and the rule set refuses it', () => {
+    renderRuleSetOf('externalDataPanel', [ageRule], ROWS);
+
+    expect(screen.getByText(ROW_PROBLEM)).toBeInTheDocument();
+  });
+
+  it('is not judged for a rule set that reads no data file', () => {
+    renderRuleSetOf('externalDataPanel', [ageRule]);
+
+    expect(screen.queryByText(ROW_PROBLEM)).toBeNull();
   });
 });
 

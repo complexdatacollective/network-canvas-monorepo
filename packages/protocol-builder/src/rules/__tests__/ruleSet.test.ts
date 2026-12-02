@@ -460,22 +460,22 @@ describe('a rule on an encrypted attribute', () => {
       },
     );
 
-  it.each<RuleSetVariant>(['query', 'filter', 'interviewNetworkPanel'])(
-    'is reported where the rule reads interview answers: %s',
-    (variant) => {
-      expect(readAs(variant)).toEqual([
-        {
-          position: 1,
-          summary: 'unusable',
-          message:
-            'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
-        },
-      ]);
-    },
-  );
-
-  it('is accepted in a panel over an imported file', () => {
-    expect(readAs('externalDataPanel')).toEqual([]);
+  // A panel over an imported file is no exception: no column of the file can
+  // be mapped to an encrypted attribute, so its rows never carry one.
+  it.each<RuleSetVariant>([
+    'query',
+    'filter',
+    'interviewNetworkPanel',
+    'externalDataPanel',
+  ])('is reported in every rule set: %s', (variant) => {
+    expect(readAs(variant)).toEqual([
+      {
+        position: 1,
+        summary: 'unusable',
+        message:
+          'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+      },
+    ]);
   });
 
   it.each<RuleSetVariant>([
@@ -737,5 +737,70 @@ describe('ruleSetValidationMessage', () => {
         targets,
       ),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * A side panel that lists a data file filters the file's rows, which carry
+ * only the attributes that a column is mapped to. A rule about any other
+ * attribute of the file's node type never matches, so the set refuses it, as
+ * the protocol schema does.
+ */
+describe('a rule set that reads the rows of a data file', () => {
+  const ruleOn = (id: string, attribute: string, type = PERSON) => ({
+    id,
+    type: 'node',
+    options: { type, attribute, operator: 'EXISTS' },
+  });
+  const dataFileRows = { nodeType: PERSON, attributes: new Set([NOTE]) };
+  const filter = ruleSetTargets('externalDataPanel');
+
+  it('refuses a rule about an attribute that no column is mapped to', () => {
+    const value = {
+      join: 'AND',
+      rules: [ruleOn('a', NOTE), ruleOn('b', AGE)],
+    };
+
+    expect(ruleSetIssues(value, codebook, filter, { dataFileRows })).toEqual([
+      {
+        position: 2,
+        summary: 'unusable',
+        message:
+          'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.',
+      },
+    ]);
+    expect(
+      ruleSetValidationMessage(value, codebook, filter, { dataFileRows }),
+    ).toBe(
+      'Rule 2 cannot be used as it stands. Open it to fix it, or delete it.',
+    );
+  });
+
+  it('accepts the same rule where the set reads no data file', () => {
+    expect(
+      ruleSetIssues({ rules: [ruleOn('b', AGE)] }, codebook, filter),
+    ).toEqual([]);
+  });
+
+  it('leaves a deleted attribute to its own problem, and does not judge a rule without an attribute', () => {
+    const missing = testVariableId('missing');
+    expect(
+      ruleSetIssues(
+        {
+          join: 'AND',
+          rules: [
+            ruleOn('a', missing),
+            {
+              id: 'b',
+              type: 'node',
+              options: { type: PERSON, operator: 'EXISTS' },
+            },
+          ],
+        },
+        codebook,
+        filter,
+        { dataFileRows },
+      ).map(({ position, summary }) => ({ position, summary })),
+    ).toEqual([{ position: 1, summary: 'codebook' }]);
   });
 });

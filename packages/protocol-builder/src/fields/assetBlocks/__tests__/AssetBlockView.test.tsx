@@ -65,6 +65,11 @@ const FileField = ({
     <button type="button" onClick={() => onBrowserOpenChange?.(false)}>
       Stop browsing
     </button>
+    {/* The picker's card plays a video file with the player's controls. */}
+    {kind === 'video' && (
+      // oxlint-disable-next-line jsx-a11y/media-has-caption -- a stand-in with no file
+      <video data-testid="file-field-video" controls />
+    )}
   </div>
 );
 
@@ -266,6 +271,15 @@ describe('the settings of a block', () => {
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
     });
+
+    it('says how its size is changed, as the handle has no words of its own', () => {
+      setup({ kind: 'image' });
+      expect(
+        screen.getByText(
+          'To change the size of the image, drag the handle at its bottom corner.',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('for a video', () => {
@@ -280,6 +294,15 @@ describe('the settings of a block', () => {
       expect(screen.queryByRole('group', { name: 'Display size' })).toBeNull();
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
     });
+
+    it('says how its size is changed', () => {
+      setup({ kind: 'video' });
+      expect(
+        screen.getByText(
+          'To change the size of the video, drag the handle at its bottom corner.',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('for audio', () => {
@@ -290,6 +313,8 @@ describe('the settings of a block', () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Display size' })).toBeNull();
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
+      // Audio is drawn with no size, so nothing says how to change one.
+      expect(screen.queryByText(/To change the size/)).toBeNull();
     });
   });
 
@@ -381,6 +406,16 @@ describe('the settings of a block', () => {
       await user.click(screen.getByRole('button', { name: 'Stop browsing' }));
       expect(fileField('Image')).toBeNull();
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    // The settings are drawn on the portal layer, outside the block, but
+    // React passes their clicks through the block. A click on a video in
+    // them is not one on the block's video, and still plays or pauses it.
+    it('leave a click on a video in them to that video', () => {
+      setup({ kind: 'video', withFileField: true });
+      const video = screen.getByTestId('file-field-video');
+      // Above the player's controls along the bottom of the video.
+      expect(fireEvent.click(video, { clientY: -100 })).toBe(true);
     });
 
     it('offers no way to replace the file where the page has none', () => {

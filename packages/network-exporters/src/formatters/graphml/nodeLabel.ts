@@ -6,26 +6,35 @@ import {
   type ValueFormat,
 } from '@codaco/network-query';
 import {
+  type Codebook,
   defaultNodeLabelMessage,
+  type InterfaceText,
   inlineMarkdownText,
+  isDefaultNodeLabel,
   type LocaleTag,
   type LocalizationDeclaration,
   type LocalizedString,
   resolveLocalizedString,
+  type SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
-import type { EdgeWithResequencedID, ProtocolExportInput } from '../../input';
+import type { EdgeWithResequencedID } from '../../input';
 import { interviewEdge } from '../../session/resequenceIds';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getOwn } from '../../utils/general';
 import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 
-/** What of a protocol a node's GraphML label is read from. */
-export type LabelledProtocol = Pick<
-  ProtocolExportInput,
-  'codebook' | 'localization' | 'interfaceText' | 'suppliedWording'
->;
+/**
+ * What of a protocol a node's GraphML label is read from: its codebook, and
+ * for a current protocol its languages and wording (`ProtocolExportInput`).
+ */
+export type LabelledProtocol = Readonly<{
+  codebook: Codebook;
+  localization?: LocalizationDeclaration;
+  interfaceText?: InterfaceText;
+  suppliedWording?: SuppliedWordingCatalogues;
+}>;
 
 /** The languages of a protocol whose export input names none. */
 const ENGLISH_ONLY: LocalizationDeclaration = {
@@ -149,6 +158,10 @@ const formattersFor = (
  * Label, which only a schema 8 codebook lacks, is labelled as it was before
  * schema 9 (`schema8NodeLabel`), because a schema 8 interview is exported as
  * it was collected.
+ *
+ * A node whose type uses the default Label, read where neither the protocol
+ * nor Network Canvas's wording (`suppliedWording`) words it, has no label,
+ * and its type's name is passed to `reportUnworded`.
  */
 export const nodeLabeller = (
   protocol: LabelledProtocol,
@@ -156,15 +169,19 @@ export const nodeLabeller = (
     nodes: readonly NcNode[];
     edges: readonly EdgeWithResequencedID[];
     /**
-     * The date of the interview, which a Label's Today's date shows (as
-     * the participant saw it), never the date of the export.
+     * The date of the interview, which a Label's Today's date shows, as a
+     * calendar date (`2025-01-02`), so that it is the same wherever the
+     * export runs. Never the date of the export.
      */
-    interviewDate?: Date;
+    interviewDate?: string;
   }>,
+  reportUnworded: (nodeTypeName: string) => void = () => undefined,
 ): ((node: NcNode) => string | undefined) => {
   const localization = protocol.localization ?? ENGLISH_ONLY;
   const locale = localization.defaultLocale;
   const formatters = formattersFor(protocol, localization, locale);
+  const defaultLabelUnworded =
+    formatters.defaultNodeLabel(locale) === undefined;
   const index = createNetworkIndex(network.nodes);
   const connectivity = buildConnectivityIndex(
     network.nodes,
@@ -176,6 +193,9 @@ export const nodeLabeller = (
     const definition = getOwn(codebook.node, node.type);
     if (definition?.label === undefined) {
       return schema8NodeLabel(definition, node);
+    }
+    if (defaultLabelUnworded && isDefaultNodeLabel(definition)) {
+      reportUnworded(definition.name);
     }
     const { variables } = definition;
     const reading = evaluateNodeLabel({

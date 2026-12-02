@@ -8,6 +8,7 @@ import type { Protocol } from '../../index.ts';
 import {
   ColumnMappingSchema,
   findColumnMappingProblems,
+  stageMapsColumnTo,
 } from '../common/data-file-columns.ts';
 import { panelSchema } from '../common/panels.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
@@ -71,6 +72,15 @@ const panel = (overrides: Stage = {}): Stage => ({
 });
 
 const protocolWith = (stages: Stage[]) => ({ codebook, stages });
+
+// The parts of the complete protocol's panels and variables that the
+// whole-protocol test reads or replaces.
+type FixturePanel = {
+  dataSource: string;
+  columnMapping?: { variable: string }[];
+  filter?: unknown;
+};
+type FixtureVariable = { name: string; type: string; encrypted?: boolean };
 
 const asProtocol = (stages: Stage[]) =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fragment with only what the reference collector reads
@@ -348,6 +358,170 @@ describe('findColumnMappingProblems', () => {
         path: ['stages', 0, 'searchOptions', 'matchProperties', 0],
         message: `Participants can search the roster by ${unmapped}`,
       },
+    ]);
+  });
+
+  // The rows of a side panel's data file carry only the mapped attributes, so
+  // a filter rule about any other attribute never matches a row.
+  describe('a side panel that lists a data file', () => {
+    const rule = (id: string, attribute: string, type = 'person') => ({
+      id: testId(id),
+      type: 'node',
+      options: { type, attribute, operator: 'GREATER_THAN', value: 30 },
+    });
+    const filteredPanel = (rules: unknown[]) =>
+      panel({
+        columnMapping: [{ column: 'Name', variable: NAME }],
+        filter: { join: 'AND', rules },
+      });
+
+    it('refuses a filter rule about an attribute that no column is mapped to', () => {
+      expect(
+        findColumnMappingProblems(
+          protocolWith([
+            nameGenerator([filteredPanel([rule('r1', NAME), rule('r2', AGE)])]),
+          ]),
+        ),
+      ).toEqual([
+        {
+          path: [
+            'stages',
+            0,
+            'panels',
+            0,
+            'filter',
+            'rules',
+            1,
+            'options',
+            'attribute',
+          ],
+          message:
+            'The panel filter has a rule about the attribute "age", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.',
+        },
+      ]);
+    });
+
+    it('accepts the rule once a column is mapped to the attribute', () => {
+      expect(
+        findColumnMappingProblems(
+          protocolWith([
+            nameGenerator([
+              panel({
+                columnMapping: [
+                  { column: 'Name', variable: NAME },
+                  { column: 'Age', variable: AGE },
+                ],
+                filter: { join: 'AND', rules: [rule('r1', AGE)] },
+              }),
+            ]),
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it('leaves a rule about an attribute that does not exist, a type-level rule and a panel over the interview network to other checks', () => {
+      expect(
+        findColumnMappingProblems(
+          protocolWith([
+            nameGenerator([
+              filteredPanel([
+                rule('r1', 'missing-id'),
+                {
+                  id: testId('r2'),
+                  type: 'node',
+                  options: { type: 'person', operator: 'EXISTS' },
+                },
+              ]),
+              panel({
+                id: testId('panel2'),
+                dataSource: 'existing',
+                filter: { join: 'AND', rules: [rule('r3', AGE)] },
+              }),
+            ]),
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it('is reported when the whole protocol is validated', () => {
+      const protocol = withTestIds(completeProtocol());
+      const stageIndex = protocol.stages.findIndex(
+        (stage) =>
+          'panels' in stage &&
+          (stage.panels ?? []).some((each) => each.dataSource !== 'existing'),
+      );
+      const stage = protocol.stages[stageIndex];
+      if (stage === undefined || !('panels' in stage) || !stage.panels) {
+        throw new Error('The complete protocol has no data-file panel.');
+      }
+      const panels: FixturePanel[] = stage.panels;
+      const panelIndex = panels.findIndex(
+        (each) => each.dataSource !== 'existing',
+      );
+      const target = panels[panelIndex];
+      const nodeType = 'subject' in stage ? stage.subject?.type : undefined;
+      const nodeTypes: Record<
+        string,
+        { variables?: Record<string, FixtureVariable> }
+      > = protocol.codebook.node ?? {};
+      const variables =
+        nodeType === undefined ? {} : (nodeTypes[nodeType]?.variables ?? {});
+      const mapped = new Set(
+        (target?.columnMapping ?? []).map(({ variable }) => variable),
+      );
+      const unmapped = Object.entries(variables).find(
+        ([id, variable]) =>
+          !mapped.has(id) &&
+          variable.type === 'text' &&
+          variable.encrypted !== true,
+      );
+      if (target === undefined || nodeType === undefined || !unmapped) {
+        throw new Error(
+          'The complete protocol has no unmapped text attribute to filter by.',
+        );
+      }
+      target.filter = {
+        rules: [
+          {
+            id: testId('unmapped-rule'),
+            type: 'node',
+            options: {
+              type: nodeType,
+              attribute: unmapped[0],
+              operator: 'EXACTLY',
+              value: 'Ada',
+            },
+          },
+        ],
+      };
+
+      const result = ProtocolSchemaV9.safeParse(protocol);
+      expect(messages(result)).toEqual([
+        {
+          path: `stages.${stageIndex}.panels.${panelIndex}.filter.rules.0.options.attribute`,
+          message: `The panel filter has a rule about the attribute "${unmapped[1].name}", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.`,
+        },
+      ]);
+    });
+  });
+
+  it('says which stages map a column to an attribute (stageMapsColumnTo)', () => {
+    const stages = [
+      roster(),
+      nameGenerator([
+        panel({ columnMapping: [{ column: 'Nickname', variable: UNMAPPED }] }),
+      ]),
+    ];
+    expect(
+      stages.map((stage) => [
+        stageMapsColumnTo(stage, 'person', NAME),
+        stageMapsColumnTo(stage, 'person', UNMAPPED),
+        stageMapsColumnTo(stage, 'person', SECRET),
+        stageMapsColumnTo(stage, 'place', NAME),
+      ]),
+    ).toEqual([
+      [true, false, false, false],
+      [false, true, false, false],
     ]);
   });
 

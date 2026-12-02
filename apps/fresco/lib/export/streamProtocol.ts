@@ -66,6 +66,11 @@ const exportStreamEventSchema = z.discriminatedUnion('type', [
             column: z.string(),
             renamedTo: z.string(),
           }),
+          z.object({
+            kind: z.literal('node-label-unworded'),
+            protocolName: z.string(),
+            nodeTypeName: z.string(),
+          }),
         ]),
       ),
     ),

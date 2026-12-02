@@ -69,6 +69,12 @@ export const InPlace: Story = {
         'Type a name in the search box to create a new attribute.',
       ),
     ).toBeVisible();
+    // Drawn in place, the list keeps the 20rem floor of every attribute list.
+    const list = search.closest<HTMLElement>('[data-attribute-picker-popup]');
+    await expect(list).not.toBeNull();
+    if (list !== null) {
+      await expect(getComputedStyle(list).minWidth).toBe('320px');
+    }
 
     await userEvent.click(search);
     await userEvent.type(search, 'gend');

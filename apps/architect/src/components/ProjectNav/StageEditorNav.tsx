@@ -17,7 +17,10 @@ import {
   type ToolbarButtonProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
-import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
+import type {
+  StageProblemsStore,
+  StageSectionsStore,
+} from '@codaco/protocol-builder/stage-editor-contract';
 import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
@@ -137,6 +140,8 @@ export type StageEditorToolbarProps = Readonly<{
   readOnly: boolean;
   /** The refusals no section answers for, for the issues panel. */
   problems: StageProblemsStore;
+  /** The stage's sections, whose problems the issues panel lists too. */
+  sections: StageSectionsStore;
   onCancel: () => void;
   onPreview: () => void;
   previewLabel: string;
@@ -162,6 +167,7 @@ export const StageEditorToolbar = ({
   formId,
   readOnly,
   problems,
+  sections,
   onCancel,
   onPreview,
   previewLabel,
@@ -171,8 +177,10 @@ export const StageEditorToolbar = ({
   walkthrough,
 }: StageEditorToolbarProps) => {
   const intl = useAppIntl();
-  const { control: issuesControl, openIssues } =
-    useIssuesToolbarControl(problems);
+  const { control: issuesControl, openIssues } = useIssuesToolbarControl(
+    problems,
+    sections,
+  );
   const [location] = useLocation();
   const [previewOptionsOpen, setPreviewOptionsOpen] = useState(false);
   const isSubmitting = useFormStore((state) => state.isSubmitting);

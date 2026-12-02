@@ -28,7 +28,10 @@ import type {
   FieldValue,
   FormSubmitHandler,
 } from '@codaco/fresco-ui/form/store/types';
-import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
+import {
+  firstErrorFieldName,
+  focusFirstError,
+} from '@codaco/fresco-ui/form/utils/focusFirstError';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   collectProtocolObjectIdsFromSchema,
@@ -42,7 +45,11 @@ import {
 } from '@codaco/studio-sync/apply';
 
 import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
+import {
+  useEditingLanguage,
+  useGoToProblem,
+} from '../localization/ProtocolLocalization.tsx';
 import {
   useConditionsRegistration,
   useFunctionsRegistration,
@@ -298,6 +305,8 @@ function StageEditorFormBody({
     access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
+  const { name: languageName } = useLanguageNaming();
+  const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
   const { codebook } = protocol;
   // Read by the shared words a save writes, which a host also reads from a
@@ -523,6 +532,7 @@ function StageEditorFormBody({
       const { sections: stageIssues, whole } = stageProblems(identity, fields, {
         localization,
         codebook,
+        languageName,
       });
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
@@ -635,6 +645,7 @@ function StageEditorFormBody({
       discardDraft,
       identity,
       intl,
+      languageName,
       latestProtocol,
       localization,
       outline,
@@ -670,24 +681,36 @@ function StageEditorFormBody({
       // stage's NAME is drawn outside this element and is still ours.
       //
       // A refusal the schema anchored at a path has no field error of its
-      // own, so the first field that answers for one takes focus instead.
-      const fieldName = outline
+      // own, so the first field that answers for one takes focus instead,
+      // with the sentence that states it.
+      const claimed = outline
         .getSnapshot()
-        .flatMap((section) => section.issues)[0]?.fieldName;
+        .flatMap((section) => section.issues)[0];
       const answering =
-        Object.keys(errors.fieldErrors).length === 0 && fieldName !== undefined
-          ? { formErrors: [], fieldErrors: { [fieldName]: [] } }
+        Object.keys(errors.fieldErrors).length === 0 && claimed !== undefined
+          ? {
+              formErrors: [],
+              fieldErrors: { [claimed.fieldName]: [claimed.sentence] },
+            }
           : errors;
-      focusFirstError(answering, formRef.current, fieldScope);
-      // A refusal about one row of a list goes to that row. Where the row is
-      // not on screen, focus stays where the refusal left it.
       const objectId = refusedObjectId.current;
       refusedObjectId.current = undefined;
-      const row =
-        objectId === undefined
-          ? undefined
-          : findProtocolObjectRow(formRef.current, objectId);
-      if (row !== undefined) focusProtocolObjectRow(row);
+      // The refusal of the field that takes focus. One about the wording in
+      // another language is shown in that language first, as a row of the
+      // list of problems is (`useGoToProblem`).
+      const first = firstErrorFieldName(answering, formRef.current, fieldScope);
+      const refusal =
+        first === undefined ? undefined : answering.fieldErrors[first]?.[0];
+      goToProblem(refusal, () => {
+        focusFirstError(answering, formRef.current, fieldScope);
+        // A refusal about one row of a list goes to that row. Where the row
+        // is not on screen, focus stays where the refusal left it.
+        const row =
+          objectId === undefined
+            ? undefined
+            : findProtocolObjectRow(formRef.current, objectId);
+        if (row !== undefined) focusProtocolObjectRow(row);
+      });
     },
   });
 

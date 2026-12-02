@@ -635,6 +635,7 @@ export {
   type ColumnMapping,
   ColumnMappingSchema,
   findColumnMappingProblems,
+  stageMapsColumnTo,
 } from './schemas/9/common/data-file-columns.ts';
 export {
   columnCanBeStoredIn,

@@ -222,18 +222,15 @@ export default function RulePreview({
   const { entity, attribute, operator, operand, columns } = description;
   const isSummary = variant === 'summary';
   const isEgo = description.target === 'ego';
-  // A rule about whether the attribute has been answered at all reads
-  // "Person without Age": its operator introduces the attribute rather than
-  // following it, so the attribute takes the place the operand would have had
-  // and no connector is written before it.
-  const { attributePresence } = description;
 
   // The connecting word and the two things it connects are ONE message, with
   // the entity and the attribute passed in as the markup they are: a node
   // glyph beside its type name, and the attribute's own chip. Written as
-  // markup with the word between them, a translator could not move it.
+  // markup with the word between them, a translator could not move it. A
+  // rule about whether the attribute has an answer reads the same way, with
+  // its comparison after the attribute: "Person where Age has an answer".
   const subject =
-    attribute !== undefined && !attributePresence ? (
+    attribute !== undefined ? (
       intl.formatMessage(
         entity === undefined
           ? isEgo
@@ -254,9 +251,7 @@ export default function RulePreview({
     );
   const predicate = <span data-rule-part="operator">{operator.text}</span>;
   const value =
-    attributePresence && attribute !== undefined ? (
-      <RuleAttribute attribute={attribute} />
-    ) : operand === undefined ? null : (
+    operand === undefined ? null : (
       <RuleOperand operand={operand} plain={isSummary} />
     );
 
@@ -286,11 +281,13 @@ export default function RulePreview({
   }
 
   return (
-    <span
-      id={id}
-      className="block w-full min-w-0 leading-[2.5] text-wrap [&_.variable-pill]:zoom-[0.8]"
-    >
-      {value === null ? (
+    <span id={id} className="block w-full min-w-0 leading-[2.5] text-wrap">
+      {/*
+        A rule about a type alone ("Person exists") is one short phrase, kept
+        on one line. A rule about an attribute wraps between its subject and
+        its comparison, as a three-part rule does.
+      */}
+      {value === null && attribute === undefined ? (
         <span data-rule-part="subject" className="inline whitespace-nowrap">
           {subject} {predicate}
         </span>

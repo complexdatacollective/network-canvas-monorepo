@@ -1262,7 +1262,11 @@ describe('SlidesForm moving on from a complete form', () => {
       return found as HTMLFormElement;
     });
     expect(screen.getByTestId('slide-header')).toHaveTextContent('person-1');
-    expect(screen.getByTestId('slide-header')).toBeVisible();
+    // The person enters from opacity 0, and a skipped animation still takes
+    // a frame to reach its end.
+    await waitFor(() =>
+      expect(screen.getByTestId('slide-header')).toBeVisible(),
+    );
     expect(slideForm).not.toBeVisible();
     await waitFor(() => expect(slideForm.closest('[inert]')).toBeNull());
 

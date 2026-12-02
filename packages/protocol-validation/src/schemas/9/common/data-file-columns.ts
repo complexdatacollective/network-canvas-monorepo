@@ -133,6 +133,78 @@ const nameOf = (
 };
 
 /**
+ * One column mapping of a stage: the stage's own, which a roster stage has, or
+ * that of one of its side panels that lists a data file.
+ */
+type DataFileColumnMapping = Readonly<{
+  /** Where the mapping is, counted from the stage. */
+  path: Path;
+  /**
+   * The node type whose attributes the columns are stored in: the stage's
+   * subject, or `undefined` when the stage has none.
+   */
+  nodeType: string | undefined;
+  entries: readonly ColumnMappingEntry[];
+  /** The side panel whose mapping this is, or `undefined` for the stage's own. */
+  panel?: Readonly<{ index: number; value: Record<string, unknown> }>;
+}>;
+
+/**
+ * Every column mapping of a stage, each with the node type that its columns
+ * are stored in. Both the protocol schema and an editor that changes an
+ * attribute read the mappings through this, so they agree about which
+ * attributes a data file's columns are stored in.
+ *
+ * Reads the stage defensively, so a stage that fails its schema still gives
+ * the mappings that it has.
+ */
+const stageColumnMappings = (stage: unknown): DataFileColumnMapping[] => {
+  if (!isRecord(stage)) return [];
+  const subject = stage.subject;
+  const nodeType =
+    isRecord(subject) &&
+    subject.entity === 'node' &&
+    typeof subject.type === 'string'
+      ? subject.type
+      : undefined;
+  const mappings: DataFileColumnMapping[] = [];
+  if (Array.isArray(stage.columnMapping)) {
+    mappings.push({
+      path: ['columnMapping'],
+      nodeType,
+      entries: entriesOf(stage.columnMapping),
+    });
+  }
+  if (Array.isArray(stage.panels)) {
+    stage.panels.forEach((panel: unknown, index) => {
+      if (!isRecord(panel) || !Array.isArray(panel.columnMapping)) return;
+      mappings.push({
+        path: ['panels', index, 'columnMapping'],
+        nodeType,
+        entries: entriesOf(panel.columnMapping),
+        panel: { index, value: panel },
+      });
+    });
+  }
+  return mappings;
+};
+
+/**
+ * Whether a column of a data file that `stage` reads is stored in the
+ * attribute `variableId` of the node type `nodeType`.
+ */
+export const stageMapsColumnTo = (
+  stage: unknown,
+  nodeType: string,
+  variableId: string,
+): boolean =>
+  stageColumnMappings(stage).some(
+    (mapping) =>
+      mapping.nodeType === nodeType &&
+      mapping.entries.some(({ variable }) => variable === variableId),
+  );
+
+/**
  * A data file is stored in the protocol as it was imported, unencrypted, so
  * none of its columns can be stored in an encrypted attribute.
  *
@@ -155,6 +227,47 @@ const findEncryptedTargets = (
         ]
       : [],
   );
+
+/**
+ * The rules of a side panel's filter that name an attribute of the stage's
+ * node type to which no column of the panel's data file is mapped. The
+ * panel's rows carry only the mapped attributes, so such a rule never
+ * matches a row.
+ *
+ * A rule that names an attribute that does not exist is left to reference
+ * validation, and a rule about another entity type to the schema.
+ */
+const findUnmappedFilterRules = (
+  panel: Record<string, unknown>,
+  mapping: readonly ColumnMappingEntry[],
+  nodeType: string | undefined,
+  variables: Record<string, unknown> | undefined,
+  path: Path,
+): ColumnMappingProblem[] => {
+  const filter = panel.filter;
+  const rules = isRecord(filter) ? filter.rules : undefined;
+  if (nodeType === undefined || !Array.isArray(rules)) return [];
+  const mapped = new Set(mapping.map(({ variable }) => variable));
+  return rules.flatMap((rule: unknown, index): ColumnMappingProblem[] => {
+    if (!isRecord(rule) || rule.type !== 'node') return [];
+    const options = rule.options;
+    if (!isRecord(options) || options.type !== nodeType) return [];
+    const { attribute } = options;
+    if (
+      typeof attribute !== 'string' ||
+      ownRecord(variables, attribute) === undefined ||
+      mapped.has(attribute)
+    ) {
+      return [];
+    }
+    return [
+      {
+        path: [...path, 'filter', 'rules', index, 'options', 'attribute'],
+        message: `The panel filter has a rule about the attribute "${nameOf(variables, attribute)}", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.`,
+      },
+    ];
+  });
+};
 
 /** How each roster setting that names an attribute is described. */
 const ROSTER_SETTING_DESCRIPTIONS = {
@@ -229,10 +342,12 @@ const rosterSettingVariables = (
 
 /**
  * What is wrong with the column mappings of a protocol, as far as it needs the
- * codebook to tell: a column mapped to an encrypted attribute, and, on a roster
- * stage, a card, sort or search setting that names an attribute that no
- * column is mapped to. Such an attribute is never stored on the roster's
- * nodes, so the setting would have nothing to show.
+ * codebook to tell: a column mapped to an encrypted attribute, and a setting
+ * that reads the rows of a data file but names an attribute that no column is
+ * mapped to: on a roster stage, a card, sort or search setting, and on a side
+ * panel that lists a data file, a rule of its filter. Such an attribute is
+ * never stored on the rows, so the setting would have nothing to show and the
+ * rule would never match.
  *
  * A roster without a mapping is refused by its schema, so its settings are
  * not checked here as well. A setting that names an attribute that does not
@@ -252,20 +367,33 @@ export const findColumnMappingProblems = (
     const variables = variablesOfStageSubject(protocol.codebook, stage);
     const stagePath: Path = ['stages', stageIndex];
 
-    if (Array.isArray(stage.columnMapping)) {
-      const mapping = entriesOf(stage.columnMapping);
+    for (const { path, nodeType, entries, panel } of stageColumnMappings(
+      stage,
+    )) {
       problems.push(
-        ...findEncryptedTargets(mapping, variables, [
-          ...stagePath,
-          'columnMapping',
-        ]),
+        ...findEncryptedTargets(entries, variables, [...stagePath, ...path]),
       );
 
+      if (panel !== undefined) {
+        problems.push(
+          ...findUnmappedFilterRules(
+            panel.value,
+            entries,
+            nodeType,
+            variables,
+            [...stagePath, 'panels', panel.index],
+          ),
+        );
+        continue;
+      }
+
       if (stage.type === 'NameGeneratorRoster') {
-        const mapped = new Set(mapping.map(({ variable }) => variable));
-        for (const { setting, variable, path } of rosterSettingVariables(
-          stage,
-        )) {
+        const mapped = new Set(entries.map(({ variable }) => variable));
+        for (const {
+          setting,
+          variable,
+          path: settingPath,
+        } of rosterSettingVariables(stage)) {
           // A value that is not an attribute (one that does not exist, or the
           // nomination order) is left to reference validation.
           if (
@@ -275,25 +403,11 @@ export const findColumnMappingProblems = (
             continue;
           }
           problems.push({
-            path: [...stagePath, ...path],
+            path: [...stagePath, ...settingPath],
             message: `${ROSTER_SETTING_DESCRIPTIONS[setting]} the attribute "${nameOf(variables, variable)}", but no column of the data file is mapped to it. Map a column to this attribute, or choose another attribute.`,
           });
         }
       }
-    }
-
-    if (Array.isArray(stage.panels)) {
-      stage.panels.forEach((panel: unknown, panelIndex) => {
-        if (!isRecord(panel) || !Array.isArray(panel.columnMapping)) return;
-        problems.push(
-          ...findEncryptedTargets(entriesOf(panel.columnMapping), variables, [
-            ...stagePath,
-            'panels',
-            panelIndex,
-            'columnMapping',
-          ]),
-        );
-      });
     }
   });
 

@@ -18,7 +18,10 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Spinner from '@codaco/fresco-ui/Spinner';
-import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
+import {
+  dropdownItemVariants,
+  popupWidthVariants,
+} from '@codaco/fresco-ui/styles/controlVariants';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { fuzzyMatchScore } from '@codaco/fresco-ui/utils/fuzzyMatch';
 import type { VariableType } from '@codaco/protocol-validation';
@@ -1120,7 +1123,10 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                 ? (ariaLabel ?? 'Attributes')
                 : undefined
             }
-            className="flex min-h-0 w-full min-w-80 flex-col"
+            className={cx(
+              'flex min-h-0 flex-col',
+              popupWidthVariants({ width: 'fill' }),
+            )}
           >
             {content}
           </div>
@@ -1153,7 +1159,10 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                       spacing="none"
                       shadow="lg"
                       noContainer
-                      className="flex max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-80 flex-col"
+                      className={cx(
+                        'flex max-h-(--available-height) flex-col',
+                        popupWidthVariants({ width: 'trigger' }),
+                      )}
                     />
                   }
                 >

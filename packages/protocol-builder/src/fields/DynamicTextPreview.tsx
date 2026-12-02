@@ -21,15 +21,21 @@ function StageMessage({
 }: Readonly<{ message: string; markdown: boolean; locale: LocaleTag }>) {
   const site = useStageDynamicValues();
   return (
-    <DynamicMessageSummary
-      message={message}
-      markdown={markdown}
-      // A row's preview is of a prompt or a label: text on one line, drawn
-      // as a label, as the preview draws it without values.
-      multiline={false}
-      locale={locale}
-      site={site}
-    />
+    // A preview is drawn on the surface of a row's card, which is often
+    // coloured: each pill of inline logic follows the colour of the text on
+    // it, as the attribute pills do, rather than the logic block's colour,
+    // which is not legible on every card.
+    <span className="contents [--inline-logic-tone:currentColor]">
+      <DynamicMessageSummary
+        message={message}
+        markdown={markdown}
+        // A row's preview is of a prompt or a label: text on one line, drawn
+        // as a label, as the preview draws it without values.
+        multiline={false}
+        locale={locale}
+        site={site}
+      />
+    </span>
   );
 }
 

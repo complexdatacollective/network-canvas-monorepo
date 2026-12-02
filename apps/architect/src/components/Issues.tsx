@@ -18,7 +18,13 @@ import {
   ToolbarButton,
   ToolbarPopover,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
+import { focusStageSection } from '@codaco/protocol-builder/form/stageSections';
+import { useGoToProblem } from '@codaco/protocol-builder/localization/ProtocolLocalization';
+import type {
+  StageProblemsStore,
+  StageSection,
+  StageSectionsStore,
+} from '@codaco/protocol-builder/stage-editor-contract';
 
 import {
   flattenIssues,
@@ -90,6 +96,15 @@ const createTargetsReader = () => {
   };
 };
 
+const NO_SECTION_LIST: readonly StageSection[] = [];
+
+/** For a host that lists no sections. */
+const NO_SECTIONS: StageSectionsStore = {
+  subscribe: () => () => undefined,
+  getSnapshot: () => NO_SECTION_LIST,
+  getServerSnapshot: () => NO_SECTION_LIST,
+};
+
 // The page offers nothing to subscribe to; see `getTargets` for when it is read.
 const subscribeToNothing = () => () => undefined;
 
@@ -101,6 +116,13 @@ export function useIssuesToolbarControl(
    * them, and to no section, so the list beside the form does not either.
    */
   problems: StageProblemsStore,
+  /**
+   * The stage's sections, for the problems that a section answers for but
+   * that no field of it states beside itself: the protocol's checks of the
+   * stage's text, a reference to a resource that the protocol does not have.
+   * Listed with the rest, so that every refusal has a row that leads to it.
+   */
+  sections: StageSectionsStore = NO_SECTIONS,
 ): UseIssuesToolbarControlResult {
   const intl = useAppIntl();
   // The stage form's field errors are already flat and keyed by field name.
@@ -117,25 +139,46 @@ export function useIssuesToolbarControl(
     problems.getSnapshot,
     problems.getServerSnapshot,
   );
+  const sectionSnapshot = useSyncExternalStore(
+    sections.subscribe,
+    sections.getSnapshot,
+    sections.getServerSnapshot,
+  );
   const flatIssues = useMemo(
     () =>
       [
-        ...flattenIssues(fieldErrors),
+        ...flattenIssues(fieldErrors).map((issue) => ({
+          ...issue,
+          section: undefined,
+        })),
+        // Named by their section, and leading to it: no field states them.
+        ...sectionSnapshot.flatMap((section) =>
+          section.problems.map((problem, index) => ({
+            id: `section:${section.id}#${index}`,
+            issue: problem,
+            field: undefined,
+            section: { id: section.id, title: section.title },
+          })),
+        ),
         // No field of their own: `field` is what a row is resolved and named
         // by, and nothing on screen is what these are about.
         ...stageProblems.map((problem, index) => ({
           id: `stage#${index}`,
           issue: problem,
           field: undefined,
+          section: undefined,
         })),
         // Decoded here rather than where they were raised, so a refusal
         // already on screen follows a change of language. One that was never
         // encoded is already in the reader's language and passes through.
       ].map((issue) => ({
         ...issue,
+        // Kept as it was raised: it says which language a problem with
+        // wording is in (see `handleClickIssue`).
+        refusal: issue.issue,
         issue: formatMessageError(issue.issue, intl) ?? issue.issue,
       })),
-    [fieldErrors, intl, stageProblems],
+    [fieldErrors, intl, sectionSnapshot, stageProblems],
   );
   const hasIssues = flatIssues.length > 0;
   const issueCount = flatIssues.length;
@@ -148,32 +191,58 @@ export function useIssuesToolbarControl(
   // left them on "Issues (2)" with the invalid field somewhere below, and —
   // once the panel auto-opens on a failed save — on whatever control
   // `focusFirstError` had already chosen, whichever issue they clicked.
-  const finalFocusRef = useRef<HTMLElement | null>(null);
+  // `false` leaves focus where a row put it: a section is focused as a
+  // region, and handing it back as the popover's final focus would send focus
+  // on to the first control inside it.
+  const finalFocusRef = useRef<HTMLElement | false | null>(null);
 
   const openIssues = useCallback(() => {
     if (hasIssues) setOpen(true);
   }, [hasIssues]);
 
-  const handleClickIssue = useCallback(
-    (e: React.MouseEvent<HTMLElement>, field: string) => {
-      e.preventDefault();
-      // The same resolution an invalid submit uses, so an issue row and a
-      // failed save agree about which control owns a field's error —
-      // including composite fields that name their own target and Base UI
-      // switches, which no plain selector reaches.
-      const control = resolveFieldErrorTarget(field);
-      const destination = control ?? resolveIssueTarget(field)?.element;
-      if (!destination) return;
+  const goToProblem = useGoToProblem();
 
-      finalFocusRef.current = control ?? null;
-      // Focus first, then scroll, as `focusFirstError` does: a control that
-      // scrolls its own internals into view on focus cannot then leave the
-      // page somewhere other than where this put it.
-      control?.focus({ preventScroll: true });
-      scrollTo(destination);
+  const handleClickIssue = useCallback(
+    (e: React.MouseEvent<HTMLElement>, field: string, refusal: string) => {
+      e.preventDefault();
+      // The same way a refused save goes to its problem: one with the
+      // wording in another language than the one being edited is shown in
+      // that language first, and the control below is then the one that has
+      // the problem.
+      let arrived = false;
+      const switched = goToProblem(refusal, () => {
+        // The same resolution an invalid submit uses, so an issue row and a
+        // failed save agree about which control owns a field's error —
+        // including composite fields that name their own target and Base UI
+        // switches, which no plain selector reaches.
+        const control = resolveFieldErrorTarget(field);
+        const destination = control ?? resolveIssueTarget(field)?.element;
+        if (!destination) return;
+        arrived = true;
+        finalFocusRef.current = control ?? null;
+        // Focus first, then scroll, as `focusFirstError` does: a control that
+        // scrolls its own internals into view on focus cannot then leave the
+        // page somewhere other than where this put it.
+        control?.focus({ preventScroll: true });
+        scrollTo(destination);
+      });
+      // Once the other language is drawn, focus is put where the problem
+      // is, and is not handed back to the toolbar.
+      if (switched) finalFocusRef.current = false;
+      if (switched || arrived) setOpen(false);
+    },
+    [goToProblem],
+  );
+
+  /** Leads to a section whose problem no field states, as its outline entry does. */
+  const handleClickSection = useCallback(
+    (e: React.MouseEvent<HTMLElement>, sectionId: string, refusal: string) => {
+      e.preventDefault();
+      finalFocusRef.current = false;
+      goToProblem(refusal, () => focusStageSection(sectionId));
       setOpen(false);
     },
-    [],
+    [goToProblem],
   );
 
   // A save that failed with issues opens the panel. Compared during render
@@ -270,20 +339,26 @@ export function useIssuesToolbarControl(
           </div>
           <hr className="my-0" />
           <ol className="m-0 list-none overflow-y-auto p-0 [counter-reset:issue]">
-            {map(flatIssues, ({ id, field, issue }) => {
+            {map(flatIssues, ({ id, field, section, issue, refusal }) => {
               // Row identity (`id`) and the field it is about are separate:
               // several rows can share one field, and the target below is
               // resolved once per field.
               const target = field === undefined ? null : targets[field];
-              // The frame below names a field, and there is none to name.
+              // The frame below names a field or a section, and a refusal
+              // about the stage as a whole has neither.
+              const named =
+                section?.title ??
+                (field === undefined
+                  ? undefined
+                  : // The name on screen, and the store's own key only when
+                    // the field is nowhere to be found — at which point the
+                    // key is all there is to tell one row from another.
+                    (target?.label ?? field));
               const detail =
-                field === undefined
+                named === undefined
                   ? issue
                   : intl.formatMessage(messages.issueDetail, {
-                      // The name on screen, and the store's own key only when
-                      // the field is nowhere to be found — at which point the
-                      // key is all there is to tell one row from another.
-                      field: target?.label ?? field,
+                      field: named,
                       issue,
                       fieldLabel: (children) => <span>{children}</span>,
                     });
@@ -306,16 +381,26 @@ export function useIssuesToolbarControl(
                     and it went nowhere when taken. A refusal about no field
                     at all takes that last shape too: nowhere to send anybody.
                   */}
-                  {field === undefined ||
-                  target === null ||
-                  target === undefined ? (
+                  {section !== undefined ? (
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleClickSection(e, section.id, refusal)
+                      }
+                      className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                    >
+                      {detail}
+                    </button>
+                  ) : field === undefined ||
+                    target === null ||
+                    target === undefined ? (
                     <span className="block w-full px-5 py-2.5 before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]">
                       {detail}
                     </span>
                   ) : target.anchorId === undefined ? (
                     <button
                       type="button"
-                      onClick={(e) => handleClickIssue(e, field)}
+                      onClick={(e) => handleClickIssue(e, field, refusal)}
                       className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
                     >
                       {detail}
@@ -323,7 +408,7 @@ export function useIssuesToolbarControl(
                   ) : (
                     <a
                       href={`#${target.anchorId}`}
-                      onClick={(e) => handleClickIssue(e, field)}
+                      onClick={(e) => handleClickIssue(e, field, refusal)}
                       className="block w-full px-5 py-2.5 no-underline before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
                     >
                       {detail}
@@ -339,6 +424,7 @@ export function useIssuesToolbarControl(
   }, [
     flatIssues,
     handleClickIssue,
+    handleClickSection,
     hasIssues,
     isOpen,
     issueCount,

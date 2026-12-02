@@ -1511,6 +1511,10 @@
     "defaultMessage": "{count, plural, one {# other} other {# others}}",
     "description": "Last item of the list of chosen languages when the rest do not fit, as in \"English, Spanish and 4 others\". The list joins it with \"and\". count is how many chosen languages are not named."
   },
+  "architect.localization.languageActions.quotedAttribute": {
+    "defaultMessage": "“{attribute}”",
+    "description": "The name of an attribute in quotation marks, in the list of attributes whose fields removing a language deletes. attribute is the name of the attribute."
+  },
   "architect.localization.languageActions.removeConfirm": {
     "defaultMessage": "Remove language",
     "description": "Confirm button that removes a language from a protocol."
@@ -1519,9 +1523,17 @@
     "defaultMessage": "{count, plural, =0 {There are no {language} translations yet, so nothing will be deleted.} one {The # translation written in {language} will be deleted.} other {All # translations written in {language} will be deleted.}} Participants will no longer be able to choose this language.",
     "description": "Confirmation before a language is removed. count is how many translations are deleted; language is the language name."
   },
+  "architect.localization.languageActions.removeDescriptionWithFields": {
+    "defaultMessage": "{count, plural, one {The # translation written in {language} will be deleted.} other {All # translations written in {language} will be deleted.}} {removedFields} Participants will no longer be able to choose this language.",
+    "description": "Confirmation before a language is removed when some form fields are only in the forms in that language. count is how many translations are deleted; language is the language name; removedFields is one or more whole sentences, one for each stage, that name the fields that will be removed (see removedFieldsOnStage)."
+  },
   "architect.localization.languageActions.removeTitle": {
     "defaultMessage": "Remove {language}?",
     "description": "Title of the confirmation before a language is removed from a protocol."
+  },
+  "architect.localization.languageActions.removedFieldsOnStage": {
+    "defaultMessage": "{fieldCount, plural, one {The field that collects {attributes} on the “{stage}” stage is only in the {language} form, so it will be removed.} other {The fields that collect {attributes} on the “{stage}” stage are only in the {language} form, so they will be removed.}}",
+    "description": "One sentence in the confirmation before a language is removed, for one stage whose form has fields that are only in the form in that language. fieldCount is how many of the stage’s fields are removed; attributes is a list of the names of the attributes that those fields collect, each in quotation marks, such as “age” and “gender”; stage is the name of the stage; language is the language name."
   },
   "architect.localization.languageActions.searchLanguages": {
     "defaultMessage": "Search languages or type a language code",

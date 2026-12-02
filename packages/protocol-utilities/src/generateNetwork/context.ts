@@ -51,6 +51,13 @@ export type GenerationContext = {
     node: Map<string, EntityConstraints>;
     edge: Map<string, EntityConstraints>;
   };
+  /**
+   * The variables of each edge type that an edge is not given when it is
+   * created, because the forms that ask them ask them only inside a logic
+   * block (`edgeVariablesAskedWhenShown`). An edge type without an entry is
+   * given every variable.
+   */
+  edgeVariablesAskedWhenShown: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 /**

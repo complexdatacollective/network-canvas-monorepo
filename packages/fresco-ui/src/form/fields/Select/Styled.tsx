@@ -12,7 +12,10 @@ import {
   presentationalTextProps,
   presentationalTextValue,
 } from '../../../PresentationalText';
-import { dropdownItemVariants } from '../../../styles/controlVariants';
+import {
+  dropdownItemVariants,
+  selectPopupVariants,
+} from '../../../styles/controlVariants';
 import { cx, type VariantProps } from '../../../utils/cva';
 import type { FieldValueProps, InjectedFieldProps } from '../../Field/types';
 import { useFormFeedback } from '../../FormFeedbackListener';
@@ -41,6 +44,8 @@ function ColorDot({ color }: Readonly<{ color: string }>) {
   return (
     <span
       aria-hidden
+      // Dimmed with the label when the option cannot be chosen.
+      data-option-name
       className="size-3 shrink-0 rounded-full"
       style={{ backgroundColor: color }}
     />
@@ -103,6 +108,12 @@ function SelectField(props: SelectProps) {
   // so anything else shows the placeholder.
   const selectedValue =
     typeof value === 'string' || typeof value === 'number' ? value : null;
+
+  // Descriptions wrap within the trigger's width rather than setting the
+  // list's width.
+  const hasDescriptions = options.some(
+    (option) => option.description !== undefined,
+  );
 
   return (
     <Select.Root
@@ -189,14 +200,15 @@ function SelectField(props: SelectProps) {
           On the layer popovers are drawn on (`z-3000`), so a select inside a
           popover opens its list over it, as a combobox does.
         */}
-        <Select.Positioner className="z-3000" alignItemWithTrigger={false}>
+        <Select.Positioner
+          className="z-3000"
+          alignItemWithTrigger={false}
+          align="start"
+        >
           <Select.Popup
-            className={cx(
-              'elevation-high rounded-sm border-2 border-transparent',
-              'bg-surface-popover text-surface-popover-contrast',
-              'max-h-96 max-w-(--available-width) overflow-auto',
-              'w-max min-w-[min(var(--anchor-width),var(--available-width))]',
-            )}
+            className={selectPopupVariants({
+              width: hasDescriptions ? 'trigger' : 'content',
+            })}
           >
             <Select.List className="p-1">
               {options.map((option, index) => (
@@ -204,7 +216,9 @@ function SelectField(props: SelectProps) {
                   key={option.value}
                   value={option.value}
                   disabled={option.disabled}
-                  className={dropdownItemVariants()}
+                  // A disabled option dims its label alone: its description
+                  // says why it cannot be chosen, and stays readable.
+                  className={dropdownItemVariants({ disabledDims: 'name' })}
                   {...(option.description !== undefined && {
                     'aria-describedby': `${descriptionId}-${index}`,
                   })}
@@ -221,6 +235,7 @@ function SelectField(props: SelectProps) {
                         option.description !== undefined &&
                           'font-heading font-bold',
                       )}
+                      data-option-name
                       {...presentationalTextProps(option.label)}
                     >
                       {presentationalTextValue(option.label)}

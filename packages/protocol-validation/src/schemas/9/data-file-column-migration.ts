@@ -211,6 +211,81 @@ const dropUnmappedSettings = (
   }
 };
 
+/**
+ * The attributes of the node type `type` that the node rules of a side
+ * panel's filter name, each with the id that the rule names it by.
+ */
+const filterRuleAttributes = (
+  panel: Record<string, unknown>,
+  type: string,
+  definition: Record<string, unknown>,
+): { rule: unknown; attribute: string; name: string | undefined }[] => {
+  const { filter } = panel;
+  if (!isRecord(filter) || !Array.isArray(filter.rules)) return [];
+  const variables = isRecord(definition.variables) ? definition.variables : {};
+  return filter.rules.flatMap((rule: unknown) => {
+    if (!isRecord(rule) || rule.type !== 'node' || !isRecord(rule.options)) {
+      return [];
+    }
+    const { options } = rule;
+    if (options.type !== type || typeof options.attribute !== 'string') {
+      return [];
+    }
+    const variable = Object.hasOwn(variables, options.attribute)
+      ? variables[options.attribute]
+      : undefined;
+    const name =
+      isRecord(variable) && typeof variable.name === 'string'
+        ? variable.name
+        : undefined;
+    return [{ rule, attribute: options.attribute, name }];
+  });
+};
+
+/**
+ * The columns that a side panel's filter rules name. Under schema 8 a row of
+ * the panel's file kept every column, under its heading, and a rule about an
+ * attribute read the column whose heading is the attribute's name. Each such
+ * column is mapped, even when the file does not have it, so that the rule
+ * still reads the attribute.
+ */
+const filterRuleColumns = (
+  panel: Record<string, unknown>,
+  type: string,
+  definition: Record<string, unknown>,
+): string[] =>
+  filterRuleAttributes(panel, type, definition).flatMap(({ name }) =>
+    name === undefined ? [] : [name],
+  );
+
+/**
+ * Removes from a side panel's filter each rule about an attribute of the
+ * node type that no column is mapped to: one that is encrypted, or whose name
+ * cannot be the heading of a column. The panel's rows do not have that
+ * attribute, so the rule could never match. A filter left with no rules is
+ * removed. A rule about an attribute that the codebook does not have is left
+ * for validation to report.
+ */
+const dropUnmappedFilterRules = (
+  panel: Record<string, unknown>,
+  type: string,
+  definition: Record<string, unknown>,
+  mapped: ReadonlySet<string>,
+) => {
+  const { filter } = panel;
+  if (!isRecord(filter) || !Array.isArray(filter.rules)) return;
+  const unmapped = new Set(
+    filterRuleAttributes(panel, type, definition).flatMap(
+      ({ rule, attribute, name }) =>
+        name !== undefined && !mapped.has(attribute) ? [rule] : [],
+    ),
+  );
+  if (unmapped.size === 0) return;
+  const kept = filter.rules.filter((rule: unknown) => !unmapped.has(rule));
+  filter.rules = kept;
+  if (kept.length === 0) Reflect.deleteProperty(panel, 'filter');
+};
+
 /** The node type definition a stage's subject names, if there is one. */
 const subjectNodeType = (
   codebook: unknown,
@@ -336,6 +411,15 @@ const mapColumns = (
  * setting still names an attribute. A setting item whose column cannot be
  * mapped (`dropUnmappedSettings`) is removed.
  *
+ * A side panel's filter rules are about attributes, and in schema 8 each read
+ * the column whose heading is the attribute's name (`filterRuleColumns`). That
+ * column is mapped in the same way, even when a file that could be read does
+ * not have it: its rows then have no value for the attribute, as they had
+ * none under schema 8, so the rule matches the same rows. Architect marks such
+ * a column as not in the data file, and the migration note says so. A rule
+ * about an attribute that no column can be stored in (`dropUnmappedFilterRules`)
+ * is removed.
+ *
  * `dataFileColumns` gives the columns of each file by asset id, each with the
  * type inferred from its values (`collectDataFileColumns`). Where a file's
  * columns are not given (the host could not read the file), only the columns
@@ -395,12 +479,20 @@ export const mapDataFileColumns = (
         continue;
       }
       const supplied = suppliedColumns(dataFileColumns, panel.dataSource);
-      panel.columnMapping = mapColumns(
+      const named = filterRuleColumns(panel, type, definition);
+      const mapping = mapColumns(
         panel.dataSource,
         type,
         definition,
-        [...(supplied?.keys() ?? [])],
+        unique([...(supplied?.keys() ?? []), ...named]),
         (column) => supplied?.get(column) ?? TEXT,
+      );
+      panel.columnMapping = mapping;
+      dropUnmappedFilterRules(
+        panel,
+        type,
+        definition,
+        new Set(mapping.map(({ variable }) => variable)),
       );
     }
   }

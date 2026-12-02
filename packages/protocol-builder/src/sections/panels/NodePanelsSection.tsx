@@ -55,11 +55,13 @@ import type {
   ResourceDescriptor,
   ResourceKind,
 } from '../../resources/types.ts';
+import type { DataFileRowAttributes } from '../../rules/dataFileRuleAttributes.ts';
 import {
   type RowFilterClearWords,
   useRowFilterCapability,
   useRowFilterValidation,
 } from '../../rules/rowFilter.ts';
+import { DataFileRowAttributesProvider } from '../../rules/ruleCodebookSource.ts';
 import {
   isRuleSetValue,
   ruleSetRules,
@@ -82,6 +84,9 @@ import { useStageSubject } from '../useStageSubject.ts';
 
 /** Where every name generator that offers side panels keeps them. */
 const PANELS = 'panels';
+
+/** Where a panel keeps the attribute that each column of its file is stored in. */
+const COLUMN_MAPPING = 'columnMapping';
 
 /**
  * The value a panel holds when it lists the people the interview itself has
@@ -422,6 +427,33 @@ const panelRuleSetVariant = (dataSource: string): PanelRuleSetVariant =>
     : 'externalDataPanel';
 
 /**
+ * The attributes that the rows of a panel's data file carry: those of the
+ * stage's node type `nodeType` that a column is mapped to. A panel's filter
+ * reads those rows, so its rules may be about these attributes only
+ * (`DataFileRowAttributesProvider`).
+ *
+ * `undefined` for a panel over the interview's own network, while the stage
+ * has no node type, and while the panel has no mapping yet: the automatic
+ * mapping writes one once the file has been read
+ * (`useMaintainedColumnMapping`), and nothing is judged before then.
+ */
+const panelDataFileRows = (
+  dataSource: string,
+  mapping: unknown,
+  nodeType: string | undefined,
+): DataFileRowAttributes | undefined => {
+  const entries = readColumnMapping(mapping);
+  return dataSource === INTERVIEW_NETWORK ||
+    nodeType === undefined ||
+    entries === undefined
+    ? undefined
+    : {
+        nodeType,
+        attributes: new Set(entries.map(({ variable }) => variable)),
+      };
+};
+
+/**
  * What one resource a panel may name is, wherever the editor holds it.
  *
  * Both places a resource this panel may legally name exists are consulted. A
@@ -647,7 +679,11 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
   // may offer and hold. Read from the LIVE source: switching to an imported
   // file changes what the rules can ask about the moment it is switched.
   const panelVariant = panelRuleSetVariant(dataSource);
-  const filterValidation = useRowFilterValidation(panelVariant);
+  const dataFileRows = usePanelDataFileRows(
+    dataSource,
+    useRowValue(COLUMN_MAPPING) ?? item.columnMapping,
+  );
+  const filterValidation = useRowFilterValidation(panelVariant, dataFileRows);
   const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item.filter,
     PANEL_FILTER_CLEAR_WORDS,
@@ -711,22 +747,34 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
         defaultOpen={hasRules}
         onOpenChange={requestFilterOpenChange}
       >
-        <Field<typeof FilterRuleSetField>
-          name="filter"
-          component={FilterRuleSetField}
-          label={intl.formatMessage(nodePanelsMessages.filterRulesLabel)}
-          hint={intl.formatMessage(nodePanelsMessages.filterRulesHint)}
-          variant={panelVariant}
-          initialValue={isRuleSetValue(item.filter) ? item.filter : undefined}
-          {...filterValidation}
-        />
+        <DataFileRowAttributesProvider value={dataFileRows}>
+          <Field<typeof FilterRuleSetField>
+            name="filter"
+            component={FilterRuleSetField}
+            label={intl.formatMessage(nodePanelsMessages.filterRulesLabel)}
+            hint={intl.formatMessage(nodePanelsMessages.filterRulesHint)}
+            variant={panelVariant}
+            initialValue={isRuleSetValue(item.filter) ? item.filter : undefined}
+            {...filterValidation}
+          />
+        </DataFileRowAttributesProvider>
       </Section>
     </>
   );
 }
 
-/** Where a panel keeps the attribute that each column of its file is stored in. */
-const COLUMN_MAPPING = 'columnMapping';
+/** `panelDataFileRows` for the panel whose dialog is open. */
+function usePanelDataFileRows(
+  dataSource: string,
+  mapping: unknown,
+): DataFileRowAttributes | undefined {
+  const subject = useStageSubject('node');
+  const nodeType = subject?.entity === 'node' ? subject.type : undefined;
+  return useMemo(
+    () => panelDataFileRows(dataSource, mapping, nodeType),
+    [dataSource, mapping, nodeType],
+  );
+}
 
 /**
  * The `beforeSave` of a side-panel row: a panel that lists the interview's

@@ -12,7 +12,10 @@ import { comboboxTriggerVariants } from '@codaco/fresco-ui/form/fields/Combobox/
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import { getInputState } from '@codaco/fresco-ui/form/utils/getInputState';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
-import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
+import {
+  dropdownItemVariants,
+  selectPopupVariants,
+} from '@codaco/fresco-ui/styles/controlVariants';
 import {
   Table,
   TableBody,
@@ -21,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from '@codaco/fresco-ui/Table';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   columnCanBeStoredIn,
   type Variable,
@@ -913,15 +915,13 @@ function ColumnAttributeSelect({
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal container={portalContainer ?? undefined}>
-        <Select.Positioner className="z-3000" alignItemWithTrigger={false}>
-          <Select.Popup
-            className={cx(
-              'elevation-high rounded-sm border-2 border-transparent',
-              'bg-surface-popover text-surface-popover-contrast',
-              'max-h-96 overflow-auto',
-              'w-(--anchor-width) max-w-(--available-width) min-w-80',
-            )}
-          >
+        <Select.Positioner
+          className="z-3000"
+          alignItemWithTrigger={false}
+          align="start"
+        >
+          {/* Reasons and descriptions wrap within the trigger's width. */}
+          <Select.Popup className={selectPopupVariants({ width: 'trigger' })}>
             <Select.List className="p-1">
               <Select.Item value={UNMAPPED} className={dropdownItemVariants()}>
                 <Ban aria-hidden className="h-[1.2em] w-[1.2em] shrink-0" />
@@ -991,12 +991,16 @@ function ColumnAttributeSelect({
                         key={id}
                         value={id}
                         disabled={reason !== undefined}
-                        className={dropdownItemVariants()}
+                        // Only the attribute is dimmed: the reason beside it
+                        // stays readable.
+                        className={dropdownItemVariants({
+                          disabledDims: 'name',
+                        })}
                         {...(reason === undefined
                           ? {}
                           : { 'aria-describedby': reasonId })}
                       >
-                        <Select.ItemText className="shrink-0">
+                        <Select.ItemText className="shrink-0" data-option-name>
                           <VariablePill
                             name={attribute.name}
                             kind={attribute.type}

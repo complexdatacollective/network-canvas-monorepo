@@ -476,6 +476,111 @@ describe('mapDataFileColumns', () => {
     ]);
   });
 
+  // Under schema 8 a panel's rows kept every column under its heading, and a
+  // filter rule about an attribute read the column named after it.
+  describe('a side panel whose filter names attributes', () => {
+    const rule = (attribute: string, operator = 'EXACTLY') => ({
+      id: `rule-${attribute}`,
+      type: 'node',
+      options: { type: 'person', attribute, operator, value: 'Ada' },
+    });
+    const filtered = (variables: Record<string, unknown>, rules: unknown[]) => {
+      const protocol = protocolWith(variables);
+      const [panel] = panels(protocol) as Record<string, unknown>[];
+      if (panel === undefined) throw new Error('No panel');
+      panel.filter = { join: 'AND', rules };
+      return protocol;
+    };
+
+    it('maps the column that each rule reads, even when the file is not given', () => {
+      const protocol = filtered(
+        {
+          name: { name: 'Name', type: 'text' },
+          age: { name: 'Age', type: 'number' },
+        },
+        [rule('name'), rule('age')],
+      );
+      mapDataFileColumns(protocol, {});
+      expect(panels(protocol)).toEqual([
+        {
+          dataSource: 'file',
+          columnMapping: [
+            { column: 'Name', variable: 'name' },
+            { column: 'Age', variable: 'age' },
+          ],
+          filter: { join: 'AND', rules: [rule('name'), rule('age')] },
+        },
+        { dataSource: 'existing' },
+      ]);
+    });
+
+    // As a roster setting does: the rows have no value for the attribute,
+    // as they had none under schema 8, so the rule matches the same rows.
+    it('maps the column that a rule reads when a file that can be read does not have it', () => {
+      const protocol = filtered(
+        {
+          name: { name: 'Name', type: 'text' },
+          age: { name: 'Age', type: 'number' },
+        },
+        [rule('age', 'NOT_EXISTS')],
+      );
+      mapDataFileColumns(protocol, { file: textColumns('Name') });
+      expect(panels(protocol)).toEqual([
+        {
+          dataSource: 'file',
+          columnMapping: [
+            { column: 'Name', variable: 'name' },
+            { column: 'Age', variable: 'age' },
+          ],
+          filter: { join: 'AND', rules: [rule('age', 'NOT_EXISTS')] },
+        },
+        { dataSource: 'existing' },
+      ]);
+    });
+
+    it('removes a rule about an attribute that no column can be stored in, and a filter left with none', () => {
+      const protocol = filtered(
+        {
+          secret: { name: 'Secret', type: 'text', encrypted: true },
+          plain: { name: 'Plain', type: 'text' },
+        },
+        [rule('secret', 'EXISTS'), rule('plain')],
+      );
+      mapDataFileColumns(protocol, { file: textColumns('Plain') });
+      expect(panels(protocol)).toEqual([
+        {
+          dataSource: 'file',
+          columnMapping: [{ column: 'Plain', variable: 'plain' }],
+          filter: { join: 'AND', rules: [rule('plain')] },
+        },
+        { dataSource: 'existing' },
+      ]);
+
+      const only = filtered(
+        { secret: { name: 'Secret', type: 'text', encrypted: true } },
+        [rule('secret', 'EXISTS')],
+      );
+      mapDataFileColumns(only, {});
+      expect(panels(only)).toEqual([
+        { dataSource: 'file', columnMapping: [] },
+        { dataSource: 'existing' },
+      ]);
+    });
+
+    it('leaves a rule about an attribute that the codebook does not have for validation to report', () => {
+      const protocol = filtered({}, [rule('missing')]);
+      mapDataFileColumns(protocol, {});
+      expect(panels(protocol)).toEqual([
+        {
+          dataSource: 'file',
+          columnMapping: [],
+          filter: { join: 'AND', rules: [rule('missing')] },
+        },
+        { dataSource: 'existing' },
+      ]);
+    });
+  });
+
   it('maps nothing on a stage whose node type the codebook does not have', () => {
     const protocol = protocolWith({});
     const stage = recordAt(protocol, ['stages', 0]);

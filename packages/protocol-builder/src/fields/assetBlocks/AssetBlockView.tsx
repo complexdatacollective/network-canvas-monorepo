@@ -15,6 +15,7 @@ import {
   type RichTextAssetBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import { isEventFromOwnSubtree } from '@codaco/fresco-ui/PortalContainer';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { BlockSettingsPopover, directionAt } from '../BlockSettingsPopover.tsx';
@@ -207,10 +208,17 @@ export const createAssetBlockView = ({
         {...(drawn === undefined && blockBoxProps(false))}
         // A click on a video's picture selects the block (as it is pressed)
         // and does not also start or stop the video, which only the
-        // player's controls along its bottom do.
+        // player's controls along its bottom do. A video in the block's
+        // settings, or in a dialog opened from them, is not the block's.
         onClickCapture={(event) => {
           const { target } = event;
-          if (!editable || !(target instanceof HTMLVideoElement)) return;
+          if (
+            !editable ||
+            !isEventFromOwnSubtree(event) ||
+            !(target instanceof HTMLVideoElement)
+          ) {
+            return;
+          }
           const { bottom } = target.getBoundingClientRect();
           if (event.clientY < bottom - PLAYER_CONTROLS_HEIGHT) {
             event.preventDefault();

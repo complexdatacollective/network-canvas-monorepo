@@ -2419,6 +2419,9 @@ export class SyntheticInterview {
           ]),
         ),
       },
+      // This context draws the values that the builder is asked for, and
+      // creates no edges of its own.
+      edgeVariablesAskedWhenShown: new Map(),
     };
   }
 

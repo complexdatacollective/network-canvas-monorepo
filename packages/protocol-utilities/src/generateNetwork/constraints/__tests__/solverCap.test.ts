@@ -100,6 +100,7 @@ describe('solver search budget exhaustion', () => {
       formLocalization: ENGLISH_FORMS.localization,
       uniqueRegistry: new UniqueRegistry(),
       entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
+      edgeVariablesAskedWhenShown: new Map(),
     };
 
     const spy = vi.spyOn(ctx.valueGen, 'randomInt');

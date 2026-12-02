@@ -25,7 +25,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
-import { parameterShapeFor } from '../../codebook/variableParameters.ts';
 import {
   buildVariableUsageIndex,
   variableRoleKey,
@@ -47,13 +46,16 @@ import {
   resolveTranslation,
 } from '../../localization/localizedText.ts';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
-import { controlsForType, isOptionType } from '../collectableTypes.ts';
+import { controlsForType } from '../collectableTypes.ts';
 import {
   FieldTrial,
   fieldPreviewMessages,
 } from '../form-fields/FieldPreviewPane.tsx';
 import { controlOf, fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
-import { FieldOptionsDialog } from './FieldOptionsDialog.tsx';
+import {
+  FieldOptionsDialog,
+  fieldOptionsDialogContents,
+} from './FieldOptionsDialog.tsx';
 import {
   FIELD_PICKER_UNAVAILABLE_DISPLAY,
   fieldAttributeGroup,
@@ -224,30 +226,24 @@ export function FieldSettingsPopover({
     value,
     label: intl.formatMessage(label),
   }));
+  // The options or the control settings that the field's dialog edits,
+  // named as the dialog names them.
+  const dialogContents = fieldOptionsDialogContents(variable, component);
   const options: unknown = Reflect.get(variable, 'options');
-  const optionLabels = Array.isArray(options)
-    ? options.flatMap((option) =>
-        isRecord(option)
-          ? [
-              resolveTranslation(
-                option.label,
-                environment.localization,
-                environment.locale,
-              ).text,
-            ]
-          : [],
-      )
-    : [];
-  // An attribute with a list of answers (a categorical or ordinal one, or a
-  // Boolean one, whose dialog edits the labels of its two answers) has
-  // options; a date or a number has only the settings of its control.
-  const hasOptions =
-    optionLabels.length > 0 ||
-    isOptionType(variable.type) ||
-    variable.type === 'boolean';
-  const hasSettings =
-    component !== undefined &&
-    parameterShapeFor(variable.type, component) !== null;
+  const optionLabels =
+    dialogContents === 'options' && Array.isArray(options)
+      ? options.flatMap((option) =>
+          isRecord(option)
+            ? [
+                resolveTranslation(
+                  option.label,
+                  environment.localization,
+                  environment.locale,
+                ).text,
+              ]
+            : [],
+        )
+      : [];
   const typeLabel = variableTypeLabel(variable.type);
 
   // The field as the participant answers it, to try in the settings: its
@@ -419,13 +415,13 @@ export function FieldSettingsPopover({
                 }}
               />
             )}
-            {(hasOptions || hasSettings) && (
+            {dialogContents !== undefined && (
               <div className="mb-8 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <h3 className="font-heading text-base font-bold">
                       {intl.formatMessage(
-                        hasOptions
+                        dialogContents === 'options'
                           ? messages.optionsLabel
                           : messages.controlSettingsLabel,
                       )}
@@ -443,7 +439,7 @@ export function FieldSettingsPopover({
                     onClick={() => setOptionsOpen(true)}
                   >
                     {intl.formatMessage(
-                      hasOptions
+                      dialogContents === 'options'
                         ? messages.editOptions
                         : messages.editControlSettings,
                     )}

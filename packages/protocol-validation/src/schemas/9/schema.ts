@@ -121,9 +121,10 @@ type IssueReporter = (issue: {
  * data file, which has no participant to test. `egoRuleRefusal` is the
  * message for an ego rule there, when it is not a stage filter's.
  *
- * `readsInterview` is false for an external-data panel, whose rules read the
- * researcher's own rows. Those rows are never encrypted, so a rule there may
- * compare an encrypted attribute's values.
+ * No rule set may compare an encrypted attribute's answers. A side panel that
+ * lists the rows of a data file is no exception: no column of the file can be
+ * mapped to an encrypted attribute (`findColumnMappingProblems`), so its rows
+ * never carry one.
  */
 const validateFilterRules = (
   rules: FilterRule[],
@@ -132,11 +133,9 @@ const validateFilterRules = (
   addIssue: IssueReporter,
   {
     allowEgoRules,
-    readsInterview,
     egoRuleRefusal = 'Ego rules are not valid inside a stage node/edge filter; use a node or edge rule.',
   }: {
     allowEgoRules: boolean;
-    readsInterview: boolean;
     egoRuleRefusal?: string;
   },
 ) => {
@@ -192,10 +191,9 @@ const validateFilterRules = (
     // what it skips or lists. Whether it was answered at all survives
     // encryption: an answer is encrypted into another string, and an
     // unanswered attribute is stored as no value.
-    const variable =
-      readsInterview && hasAttribute
-        ? getFilterRuleVariable(rule, codebook)
-        : undefined;
+    const variable = hasAttribute
+      ? getFilterRuleVariable(rule, codebook)
+      : undefined;
     if (
       variable?.encrypted &&
       !TypeLevelOperators.safeParse(rule.options.operator).success
@@ -508,7 +506,7 @@ const validateConditions = (
             ...issue,
             path: [...rulePath, ...issue.path.slice(rulePath.length)],
           }),
-        { allowEgoRules, readsInterview: true },
+        { allowEgoRules },
       );
     });
   }
@@ -1879,7 +1877,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         protocol.codebook,
         ['stages', stageIndex, 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: false, readsInterview: true },
+        { allowEgoRules: false },
       );
     }
 
@@ -1893,7 +1891,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             protocol.codebook,
             ['stages', stageIndex, 'presets', presetIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-            { allowEgoRules: false, readsInterview: true },
+            { allowEgoRules: false },
           );
         }
       });
@@ -1907,7 +1905,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         protocol.codebook,
         ['stages', stageIndex, 'skipLogic', 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: true, readsInterview: true },
+        { allowEgoRules: true },
       );
     }
 
@@ -1918,15 +1916,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     if ('panels' in stage && stage.panels) {
       stage.panels.forEach((panel, panelIndex) => {
         if (panel.filter?.rules) {
-          const readsInterview = panel.dataSource === 'existing';
           validateFilterRules(
             panel.filter.rules,
             protocol.codebook,
             ['stages', stageIndex, 'panels', panelIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
             {
-              allowEgoRules: readsInterview,
-              readsInterview,
+              allowEgoRules: panel.dataSource === 'existing',
               egoRuleRefusal:
                 'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
             },

@@ -1420,6 +1420,52 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
   });
 
+  // A roster whose columns cannot be read is a failed inspection that the
+  // editor may ask again about, never a network without columns, which the
+  // editor reads as a file that is still being read.
+  it('refuses an inspection of a staged roster whose bytes cannot be read now, as one to try again', async () => {
+    const edit = 'edit-roster-unreadable';
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: edit,
+        requestId: 'roster-unreadable',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Neighbours'),
+          source: Redacted.make('neighbours.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+
+    setStoreUnreachable(true);
+    let inspected;
+    try {
+      inspected = await call(
+        ADA,
+        host.rpc('ResourcesInspect', {
+          protocolId,
+          editId: edit,
+          resourceId: staged.data.descriptor.id,
+        }),
+      );
+    } finally {
+      setStoreUnreachable(false);
+    }
+    expect(inspected).toMatchObject({
+      status: 'failed',
+      failure: { reason: 'unavailable', retryable: true },
+    });
+    await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
+  });
+
   it('answers an inspection of a committed roster with its columns in the order of the file', async () => {
     const stage = await createStage(ADA, 'Commits a roster');
     const staged = await call(

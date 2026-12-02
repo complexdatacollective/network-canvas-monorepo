@@ -418,7 +418,7 @@ describe('GraphML columns the export renames', () => {
     const warnings: ExportWarning[] = [];
     const xml = await graphMLGenerator(
       prepareSession(session),
-      { codebook },
+      { codebook, suppliedWording },
       exportOptions(false),
       (warning) => warnings.push(warning),
     );

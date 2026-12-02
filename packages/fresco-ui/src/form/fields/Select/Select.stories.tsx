@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
+import { contrastRatio } from '../../../storybook-support/colorContrast';
 import Heading from '../../../typography/Heading';
 import Paragraph from '../../../typography/Paragraph';
 import { UnorderedList } from '../../../typography/UnorderedList';
@@ -698,6 +699,123 @@ export const OptionsWithDescriptions: Story = {
         ).toBeLessThan(700);
       }
     }
+  },
+};
+
+const unavailableReason = 'No number attribute can be used here.';
+
+const wrappingOptions: (SelectOption & { label: string })[] = [
+  {
+    value: 'branch',
+    label: 'If … else',
+    description:
+      'One version of the content when the rules that you set are met, and another version otherwise.',
+  },
+  {
+    value: 'count',
+    label: 'Content for singular or plural numbers',
+    description: unavailableReason,
+    disabled: true,
+  },
+];
+
+/** The opacity that an element and its ancestors, up to `until`, apply. */
+const opacityUpTo = (element: Element, until: Element) => {
+  let opacity = 1;
+  for (
+    let node: Element | null = element;
+    node !== null && node !== until;
+    node = node.parentElement
+  ) {
+    opacity *= Number(getComputedStyle(node).opacity);
+  }
+  return opacity;
+};
+
+/**
+ * A list whose options have descriptions keeps to its trigger's width, and is
+ * never narrower than 20rem, so a long description wraps instead of widening
+ * the list past the trigger. The list starts at the trigger's start, also
+ * when it is wider than a narrow trigger. An option that cannot be chosen
+ * dims its label alone: its description says why, and stays readable.
+ */
+export const DescriptionsWrapWithinTheTrigger: Story = {
+  render: () => (
+    <div className="ms-24 flex flex-col gap-4">
+      <div className="w-96">
+        <StyledSelectField
+          aria-label="Logic"
+          name="logic"
+          options={wrappingOptions}
+          value="branch"
+          onChange={() => undefined}
+        />
+      </div>
+      <div className="w-40">
+        <StyledSelectField
+          aria-label="Narrow logic"
+          name="narrow-logic"
+          options={wrappingOptions}
+          value="branch"
+          onChange={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    const trigger = canvas.getByRole('combobox', { name: 'Logic' });
+    await userEvent.click(trigger);
+    const listbox = await screen.findByRole('listbox');
+    const popup = listbox.parentElement;
+    if (popup === null) throw new Error('No popup around the list.');
+
+    const triggerBox = trigger.getBoundingClientRect();
+    const popupBox = popup.getBoundingClientRect();
+    await expect(Math.abs(popupBox.width - triggerBox.width)).toBeLessThan(1);
+    await expect(Math.abs(popupBox.left - triggerBox.left)).toBeLessThan(1);
+
+    const [wrapping] = wrappingOptions;
+    if (wrapping?.description === undefined) throw new Error('No sentence.');
+    const sentence = within(listbox).getByText(wrapping.description);
+    await expect(sentence.getBoundingClientRect().height).toBeGreaterThan(
+      1.5 * parseFloat(getComputedStyle(sentence).lineHeight),
+    );
+
+    const unavailable = within(listbox).getByRole('option', {
+      name: 'Content for singular or plural numbers',
+    });
+    await expect(unavailable).toHaveAttribute('data-disabled');
+    const label = within(unavailable).getByText(
+      'Content for singular or plural numbers',
+    );
+    await expect(opacityUpTo(label, popup)).toBeLessThanOrEqual(0.5);
+    const reason = within(unavailable).getByText(unavailableReason);
+    await expect(opacityUpTo(reason, popup)).toBe(1);
+    await expect(
+      contrastRatio(
+        getComputedStyle(reason).color,
+        getComputedStyle(popup).backgroundColor,
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    const narrowTrigger = canvas.getByRole('combobox', {
+      name: 'Narrow logic',
+    });
+    await userEvent.click(narrowTrigger);
+    const narrowPopup = (await screen.findByRole('listbox')).parentElement;
+    if (narrowPopup === null) throw new Error('No popup around the list.');
+    const narrowTriggerBox = narrowTrigger.getBoundingClientRect();
+    const narrowPopupBox = narrowPopup.getBoundingClientRect();
+    await expect(narrowPopupBox.width).toBeGreaterThan(
+      narrowTriggerBox.width + 1,
+    );
+    await expect(
+      Math.abs(narrowPopupBox.left - narrowTriggerBox.left),
+    ).toBeLessThan(1);
   },
 };
 

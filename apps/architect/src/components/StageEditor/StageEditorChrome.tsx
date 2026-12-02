@@ -131,6 +131,8 @@ type StageEditorActionsProps = Readonly<{
   readOnly: boolean;
   /** The refusals no section of the editor answers for. */
   problems: StageProblemsStore;
+  /** The sections of the stage on screen, as the editor publishes them. */
+  sections: StageSectionsStore;
   /** The stage being edited, or `null` while one is being created. */
   stageId: string | null;
   /** Where a stage being created will land in the stage order. */
@@ -140,8 +142,6 @@ type StageEditorActionsProps = Readonly<{
 
 type StageEditorChromeProps = StageEditorActionsProps &
   Readonly<{
-    /** The sections of the stage on screen, as the editor publishes them. */
-    sections: StageSectionsStore;
     /** The route's left column, which the section list is portalled into. */
     outlineHost: HTMLElement | null;
   }>;
@@ -174,6 +174,7 @@ export default function StageEditorChrome({
         formId={formId}
         readOnly={readOnly}
         problems={problems}
+        sections={sections}
         stageId={stageId}
         {...(insertAtIndex === undefined ? {} : { insertAtIndex })}
         onCancel={onCancel}
@@ -258,6 +259,7 @@ function StageEditorActions({
   formId,
   readOnly,
   problems,
+  sections,
   stageId,
   insertAtIndex,
   onCancel,
@@ -422,6 +424,7 @@ function StageEditorActions({
         formId={formId}
         readOnly={readOnly}
         problems={problems}
+        sections={sections}
         onCancel={onCancel}
         onPreview={handlePreview}
         previewLabel={

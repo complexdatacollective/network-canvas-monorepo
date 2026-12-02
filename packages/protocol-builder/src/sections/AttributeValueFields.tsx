@@ -143,6 +143,14 @@ export type AttributeValueFieldsProps = Readonly<{
    */
   inventedName?: string;
   revealWhenChosenIn?: string;
+  /**
+   * The section's heading, where the surface around it names the answers.
+   * The form editor's field settings call them "Options", so the dialog that
+   * their "Edit options" button opens uses the same name. Defaults to "Choice
+   * values" for a list of choices and "Boolean values" for a Boolean
+   * attribute's two answers.
+   */
+  heading?: string;
 }>;
 
 /**
@@ -173,8 +181,13 @@ export default function AttributeValueFields({
   invented,
   inventedName,
   revealWhenChosenIn,
+  heading,
 }: AttributeValueFieldsProps) {
   const intl = useAppIntl();
+  const choiceHeading =
+    heading ?? intl.formatMessage(variableValuesMessages.optionsLegend);
+  const answersHeading =
+    heading ?? intl.formatMessage(variableValuesMessages.answersLegend);
   const { readOnly } = useStageEditorForm();
   const protocolContext = useProtocolContext();
 
@@ -272,13 +285,13 @@ export default function AttributeValueFields({
       return (
         <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
           <Section
-            title={intl.formatMessage(variableValuesMessages.optionsLegend)}
+            title={choiceHeading}
             description={intl.formatMessage(variableValuesMessages.optionsHint)}
           >
             <Field<typeof Options>
               name={optionsField}
               component={Options}
-              label={intl.formatMessage(variableValuesMessages.optionsLegend)}
+              label={choiceHeading}
               labelHidden
               addButtonLabel={intl.formatMessage(
                 variableValuesMessages.addOption,
@@ -294,13 +307,13 @@ export default function AttributeValueFields({
     return inventedShape === 'boolean' ? (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="boolean">
         <Section
-          title={intl.formatMessage(variableValuesMessages.answersLegend)}
+          title={answersHeading}
           description={intl.formatMessage(variableValuesMessages.answersHint)}
         >
           <Field<typeof BooleanAnswersField>
             name={optionsField}
             component={BooleanAnswersField}
-            label={intl.formatMessage(variableValuesMessages.answersLegend)}
+            label={answersHeading}
             labelHidden
             readOnly={readOnly}
           />
@@ -328,7 +341,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
         <Section
-          title={intl.formatMessage(variableValuesMessages.optionsLegend)}
+          title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
           <LockedOptions
@@ -343,7 +356,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
         <Section
-          title={intl.formatMessage(variableValuesMessages.optionsLegend)}
+          title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
           <LockedOptions options={locked} />
@@ -358,7 +371,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
         <Section
-          title={intl.formatMessage(variableValuesMessages.optionsLegend)}
+          title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
           <Field<typeof Options>
@@ -368,7 +381,7 @@ export default function AttributeValueFields({
             // The section above carries the visible heading, so the control's own
             // name is said only to a screen reader — which still needs one, and
             // read aloud it would otherwise repeat the heading immediately above.
-            label={intl.formatMessage(variableValuesMessages.optionsLegend)}
+            label={choiceHeading}
             labelHidden
             addButtonLabel={intl.formatMessage(
               variableValuesMessages.addOption,
@@ -391,7 +404,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="heldBoolean">
         <Section
-          title={intl.formatMessage(variableValuesMessages.answersLegend)}
+          title={answersHeading}
           description={intl.formatMessage(variableValuesMessages.answersHint)}
         >
           <LockedOptions
@@ -408,14 +421,14 @@ export default function AttributeValueFields({
   return (
     <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="boolean">
       <Section
-        title={intl.formatMessage(variableValuesMessages.answersLegend)}
+        title={answersHeading}
         description={intl.formatMessage(variableValuesMessages.answersHint)}
       >
         <Field<typeof BooleanAnswersField>
           key={variableId}
           name={optionsField}
           component={BooleanAnswersField}
-          label={intl.formatMessage(variableValuesMessages.answersLegend)}
+          label={answersHeading}
           labelHidden
           initialValue={isOptionList(heldOptions) ? heldOptions : undefined}
           readOnly={readOnly}

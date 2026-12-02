@@ -5,13 +5,54 @@ import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
 import type { InMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
-import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
 
 const nodeSection = (typeId: string) =>
   sectionId({ kind: 'codebookNode', typeId });
+
+/**
+ * The fixture's roster stores the "name" column of its data file in the
+ * person type's name attribute, and an attribute that a column is mapped to
+ * cannot be encrypted: a data file is stored in the protocol without
+ * encryption. The tests that encrypt name are about other reasons it may or
+ * may not be encrypted, so they open on a roster that stores only "age".
+ * `inner` is the adapter that the rest of the test would have used.
+ */
+export const withNameUnmapped =
+  (
+    inner: (host: InMemoryHost) => ProtocolBuilderAdapter = (host) =>
+      host.adapter,
+  ) =>
+  (host: InMemoryHost): ProtocolBuilderAdapter => {
+    const age = fixtureVariableId(
+      { entity: 'node', typeName: 'person' },
+      'age',
+    );
+    const section = sectionId({
+      kind: 'stage',
+      stageId: fixtureStageId('name-generator-roster-1'),
+    });
+    const document = host.store.read(section).document;
+    const searchOptions = document.searchOptions;
+    host.store.applyAsCollaborator(section, {
+      ...document,
+      columnMapping: [{ column: 'age', variable: age }],
+      searchOptions: {
+        ...(typeof searchOptions === 'object' && searchOptions !== null
+          ? searchOptions
+          : {}),
+        matchProperties: [age],
+      },
+    });
+    return inner(host);
+  };
 
 /** The checkbox for one attribute of one type, named by its own group. */
 export const attributeCheckbox = (typeName: string, attribute: string) =>

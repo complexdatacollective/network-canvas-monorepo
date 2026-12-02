@@ -17,9 +17,11 @@ import { shapeAssetIds } from '../codebook/customShapes.ts';
 import NodeShapeSvgs from '../codebook/NodeShapeSvgs.tsx';
 import { rowTemplate } from '../form/rowDialog.tsx';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import { unmappedRuleProblem } from './dataFileRuleAttributes.ts';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
 import {
+  useDataFileRowAttributes,
   functionRuleReadingOf,
   useFunctionRules,
 } from './ruleCodebookSource.ts';
@@ -106,6 +108,7 @@ function RuleListItem({
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
   const functionRules = useFunctionRules();
+  const dataFileRows = useDataFileRowAttributes();
   const functions = useMemo(
     () =>
       functionRules === undefined
@@ -145,6 +148,16 @@ function RuleListItem({
     ],
   );
 
+  // A rule that reads the rows of a data file and is about an attribute that
+  // they do not carry. The rule set's validation refuses the same rule
+  // (`ruleSetIssues`' `dataFileRows`).
+  const unmappedProblem = unmappedRuleProblem(
+    rule,
+    dataFileRows,
+    codebook,
+    intl,
+  );
+
   // The rule as a sentence, with everything wrong with it under it.
   const sentence = (
     <>
@@ -165,6 +178,14 @@ function RuleListItem({
           {problem.message}
         </p>
       ))}
+      {unmappedProblem !== undefined && (
+        <p
+          className="text-destructive-ink text-sm"
+          data-rule-problem="unmappedAttribute"
+        >
+          {unmappedProblem}
+        </p>
+      )}
     </>
   );
 

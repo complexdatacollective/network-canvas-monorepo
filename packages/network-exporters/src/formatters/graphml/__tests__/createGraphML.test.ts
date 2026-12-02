@@ -226,8 +226,8 @@ describe('buildGraphML', () => {
     }
   });
 
-  // A Label's Today's date shows the date on which the participant saw it,
-  // which an export made later must not change.
+  // A Label's Today's date shows the date of the interview (in UTC), which
+  // an export made later must not change.
   it("writes a Label's Today's date as the date of the interview, not of the export", async () => {
     const processedNetworks = processMockNetworks([mockNetwork]);
     const protocolNetwork = processedNetworks['protocol-uid-1']?.[0];

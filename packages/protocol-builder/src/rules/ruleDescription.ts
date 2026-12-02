@@ -215,23 +215,10 @@ export type RuleDescription = Readonly<{
   /** Absent when the operator takes no operand. */
   operand: RuleDescriptionOperand | undefined;
   /**
-   * Whether this rule asks only whether the attribute has been answered at
-   * all.
-   *
-   * Such a rule reads "Person where Age", "Person without Age": the operator
-   * takes the place of the word that would otherwise introduce the attribute,
-   * and nothing follows it. Said here rather than worked out again by every
-   * reader, so the sentence a host prints and the one the editor shows cannot
-   * disagree — assembling it from the connector AND the operator is what
-   * produced "Person where Age where".
-   *
-   * Today's editor does not offer these operators against an attribute;
-   * protocols authored before it did still hold them.
-   */
-  attributePresence: boolean;
-  /**
-   * Whether the sentence has three separable parts. A presence rule reads as
-   * one unbroken phrase and has nothing to put in a third column.
+   * Whether the sentence has separable parts: a subject that names an
+   * attribute, a comparison, and the value it compares against, if the
+   * comparison takes one. A rule about a type alone ("Person exists") reads
+   * as one unbroken phrase.
    */
   columns: boolean;
   /** The whole sentence as plain text. */
@@ -352,15 +339,15 @@ export type DescribeRuleInput = Readonly<{
 const ALTER_OPERATOR_TEXT = defineMessages({
   EXISTS: {
     id: 'protocolBuilder.ruleDescription.alterExists',
-    defaultMessage: 'where',
+    defaultMessage: 'has an answer',
     description:
-      'Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person where Age". Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: "Person where Age has an answer".',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.ruleDescription.alterNotExists',
-    defaultMessage: 'without',
+    defaultMessage: 'has no answer',
     description:
-      'Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person without Age". Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: "Person where Age has no answer".',
   },
   EXACTLY: {
     id: 'protocolBuilder.ruleDescription.alterExactly',
@@ -452,15 +439,15 @@ const ALTER_OPERATOR_TEXT = defineMessages({
 const EGO_OPERATOR_TEXT = defineMessages({
   EXISTS: {
     id: 'protocolBuilder.ruleDescription.egoExists',
-    defaultMessage: 'has',
+    defaultMessage: 'that has an answer',
     description:
-      'Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person where Age". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has an answer". English uses a relative clause here where the alter voice does not.',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.ruleDescription.egoNotExists',
-    defaultMessage: 'without',
+    defaultMessage: 'that has no answer',
     description:
-      'Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person without Age". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has no answer". English uses a relative clause here where the alter voice does not.',
   },
   EXACTLY: {
     id: 'protocolBuilder.ruleDescription.egoExactly',
@@ -864,7 +851,6 @@ const describeFunctionRule = (
     attribute: undefined,
     operator: Object.freeze({ id: operatorId, text }),
     operand,
-    attributePresence: false,
     columns: false,
     text: [text, ...items.map(String)].filter((part) => part !== '').join(' '),
     problems: Object.freeze(problems),
@@ -1012,7 +998,6 @@ const describeParticipantRule = (
     attribute: undefined,
     operator: Object.freeze({ id: undefined, text }),
     operand: undefined,
-    attributePresence: false,
     columns: false,
     text,
     problems: Object.freeze(problems),
@@ -1049,7 +1034,6 @@ export function describeRule({
       attribute: undefined,
       operator: Object.freeze({ id: undefined, text: '' }),
       operand: undefined,
-      attributePresence: false,
       columns: false,
       text: '',
       problems: Object.freeze([
@@ -1163,7 +1147,6 @@ export function describeRule({
       attribute: undefined,
       operator: Object.freeze({ id: comparison, text }),
       operand: undefined,
-      attributePresence: false,
       columns: false,
       text,
       problems: Object.freeze(problems),
@@ -1428,8 +1411,7 @@ export function describeRule({
     });
   }
 
-  const attributePresence = attribute !== undefined && isExistenceOperator;
-  const columns = attribute !== undefined && operand !== undefined;
+  const columns = attribute !== undefined;
 
   return Object.freeze({
     target,
@@ -1437,19 +1419,8 @@ export function describeRule({
     attribute,
     operator,
     operand,
-    attributePresence,
     columns,
-    text: sentence(
-      {
-        entity,
-        attribute,
-        operator,
-        operand,
-        isEgo,
-        attributePresence,
-      },
-      intl,
-    ),
+    text: sentence({ entity, attribute, operator, operand, isEgo }, intl),
     problems: Object.freeze(problems),
   });
 }
@@ -1536,10 +1507,9 @@ function operatorText(
  *
  * Inside each part nothing is glued together. The subject names the entity and
  * the attribute inside one message, so a translator moves the connecting word
- * ("where", "has") rather than having it concatenated on; the comparison is a
- * whole operator phrase; and a rule whose operator introduces the attribute
- * instead of following it — "Person without Age" — is one message of its own,
- * because adding a connector as well produced "Person where Age where".
+ * ("where", "has") rather than having it concatenated on; and the comparison
+ * is a whole operator phrase, including for a rule that asks only whether the
+ * attribute has an answer: "Person where Age has an answer".
  */
 function sentence(
   parts: Readonly<{
@@ -1548,26 +1518,11 @@ function sentence(
     operator: RuleDescriptionOperator;
     operand: RuleDescriptionOperand | undefined;
     isEgo: boolean;
-    attributePresence: boolean;
   }>,
   intl: IntlShape,
 ): string {
   const entity = parts.entity?.label ?? '';
   const attribute = parts.attribute?.label;
-
-  if (parts.attributePresence && attribute !== undefined) {
-    return entity === ''
-      ? intl.formatMessage(sentenceMessages.attributePresenceUnknownEntity, {
-          operator: parts.operator.text,
-          attribute,
-        })
-      : intl.formatMessage(sentenceMessages.attributePresence, {
-          entity,
-          operator: parts.operator.text,
-          attribute,
-        });
-  }
-
   const subject =
     attribute === undefined
       ? entity
@@ -1799,28 +1754,6 @@ const TARGET_NOT_OFFERED_MESSAGES = defineMessages({
       'Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
-
-/**
- * The shapes a whole rule sentence takes when the operator introduces the
- * attribute instead of following it.
- *
- * "Person where Age", "Ego has EgoName". The subject shapes the rest of the
- * sentence uses live in `ruleMessages.ts`, because the preview says them too.
- */
-const sentenceMessages = defineMessages({
-  attributePresence: {
-    id: 'protocolBuilder.ruleDescription.sentenceAttributePresence',
-    defaultMessage: '{entity} {operator} {attribute}',
-    description:
-      'A whole rule sentence for a rule that asks only whether an attribute was answered at all, where the operator introduces the attribute: "Person where Age", "Person without Age". entity and attribute are the researcher’s own codebook names and are not translated; operator is the phrase for the comparison.',
-  },
-  attributePresenceUnknownEntity: {
-    id: 'protocolBuilder.ruleDescription.sentenceAttributePresenceUnknownEntity',
-    defaultMessage: '{operator} {attribute}',
-    description:
-      'The same sentence as sentenceAttributePresence, for a broken rule that never said what it is about, so there is no entity to name. attribute is the researcher’s own codebook name; operator is the phrase for the comparison.',
-  },
-});
 
 /**
  * Why a date operand is reported, as a fact about the rule and nothing more.

@@ -1,8 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
+import { useFormContentValidation } from '../../../fields/FormDocumentField.tsx';
+import { problemLocaleOf } from '../../../localization/problemLanguage.ts';
+import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -72,6 +76,23 @@ describe('a form that has no field in one language', () => {
     expect(
       await screen.findByText('Add at least one field to the form in español.'),
     ).toBeInTheDocument();
+  });
+
+  it('is refused as a problem in that language, which the list of problems leads to', async () => {
+    const { result } = renderHook(() => useFormContentValidation(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ProtocolLocalizationProvider localization={BILINGUAL}>
+          {children}
+        </ProtocolLocalizationProvider>
+      ),
+    });
+
+    const { schema } = result.current.custom;
+    const rule = typeof schema === 'function' ? await schema({}) : schema;
+    const refusal = rule.safeParse(form.content).error?.issues[0]?.message;
+
+    expect(refusal).toBeDefined();
+    expect(problemLocaleOf(refusal ?? '')).toBe('es');
   });
 
   it('is refused in plain words while that language is edited', async () => {

@@ -77,6 +77,9 @@ export type ResourceOutcome<TData> =
   | { status: 'ok'; data: TData }
   | { status: 'failed'; failure: Failure };
 
+/** The columns that an inspection of a network data file carries. */
+type Columns = NonNullable<Inspection['columns']>;
+
 /** A discard has nothing to answer with, so its success is the status alone. */
 type DiscardOutcome = { status: 'ok' } | { status: 'failed'; failure: Failure };
 
@@ -106,6 +109,9 @@ const NO_BYTES = createMessageError(studioResourceFailureMessages.noCopy);
 const NOT_STAGED = createMessageError(studioResourceFailureMessages.importGone);
 const NOT_IN_PROTOCOL = createMessageError(
   studioResourceFailureMessages.notInProtocol,
+);
+const NOT_A_NETWORK = createMessageError(
+  resourceFailureMessages.rosterUnreadable,
 );
 
 const decodeKind = Schema.decodeUnknownOption(ResourceKindSchema);
@@ -469,12 +475,13 @@ export class StagedImports extends Context.Service<
      * The columns of a committed network data file
      * (`committedNetworkColumns`), read from the object store that this
      * service stages into, for an inspection of a resource that no edit
-     * names. Never fails: a file that cannot be read now has no columns.
+     * names. Never fails: a file that cannot be read now is answered with
+     * the failure that says why.
      */
     readonly committedColumns: (
       assets: SectionDoc,
       resourceId: string,
-    ) => Effect.Effect<Inspection['columns'] | undefined>;
+    ) => Effect.Effect<ResourceOutcome<Columns> | undefined>;
     /**
      * Drops everything a tab staged on the draft once its reconnection never
      * came, in every edit it had open. Never fails: what it leaves behind, the
@@ -506,33 +513,41 @@ export class StagedImports extends Context.Service<
 
       /**
        * The columns of a staged network data file, read from its staged
-       * bytes; `undefined` for any other resource, and for a file whose bytes
-       * cannot be read now, which the editor shows as a file that could not
-       * be read.
+       * bytes; `undefined` for any other resource. A file whose bytes cannot
+       * be read is answered with the failure that says why, as the editor's
+       * in-memory host answers it, so the editor shows a file that could not
+       * be read and can ask again.
        */
-      const stagedColumns = Effect.fnUntraced(function* (row: {
-        readonly descriptor: Descriptor;
-        readonly objectKey: StagingKey | undefined;
-        readonly contentType: string | null;
-      }) {
+      const stagedColumns = Effect.fnUntraced(function* (
+        row: {
+          readonly descriptor: Descriptor;
+          readonly objectKey: StagingKey | undefined;
+          readonly contentType: string | null;
+        },
+        resourceId: string,
+      ) {
         const { source } = row.descriptor;
-        if (
-          row.descriptor.kind !== 'network' ||
-          row.objectKey === undefined ||
-          source === undefined ||
-          !store.configured
-        ) {
-          return undefined;
+        if (row.descriptor.kind !== 'network') return undefined;
+        if (!store.configured) {
+          return failure('unsupported-kind', NO_STORE, resourceId);
+        }
+        if (row.objectKey === undefined || source === undefined) {
+          return failure('not-found', NO_BYTES, resourceId);
         }
         const read = yield* Effect.exit(store.getStaged(row.objectKey));
-        if (Exit.isFailure(read)) return undefined;
+        if (Exit.isFailure(read)) {
+          return failure('unavailable', UNREACHABLE, resourceId);
+        }
         const bytes = read.value;
-        if (Option.isNone(bytes)) return undefined;
+        if (Option.isNone(bytes)) {
+          return failure('not-found', NO_BYTES, resourceId);
+        }
         return yield* Effect.promise(() =>
           networkColumns(
             bytes.value,
             Redacted.value(source),
             row.contentType ?? FALLBACK_MEDIA_TYPE,
+            resourceId,
           ),
         );
       });
@@ -847,7 +862,8 @@ export class StagedImports extends Context.Service<
         inspect: Effect.fnUntraced(function* (edit, resourceId) {
           const [row] = yield* readRows(edit, [resourceId]);
           if (row === undefined) return undefined;
-          const columns = yield* stagedColumns(row);
+          const columns = yield* stagedColumns(row, resourceId);
+          if (columns?.status === 'failed') return columns;
           return {
             status: 'ok',
             data: {
@@ -855,7 +871,7 @@ export class StagedImports extends Context.Service<
               ...(row.secret === undefined
                 ? {}
                 : { value: row.secret(edit.session.cipher) }),
-              ...(columns === undefined ? {} : { columns }),
+              ...(columns === undefined ? {} : { columns: columns.data }),
             },
           };
         }),
@@ -974,9 +990,12 @@ export function committedInspection(
  * of a JSON network's nodes, in the order of the file and each with the type
  * inferred from its values. A stage maps these columns to attributes.
  *
- * `undefined` for any other resource, for a file that this host has no copy
- * of, and for one that cannot be read now. `committedInspection` answers
- * without them.
+ * `undefined` for any other resource, which `committedInspection` answers
+ * alone. A file whose columns cannot be read is answered with the failure
+ * that says why, as the editor's in-memory host answers it: `not-found` when
+ * this host has no copy of the bytes, `unavailable` (which the editor may ask
+ * again about) when the store cannot be reached, and `invalid-content` when
+ * the bytes are not a network that can be read.
  */
 export const committedNetworkColumns = Effect.fnUntraced(function* (
   assets: SectionDoc,
@@ -984,25 +1003,34 @@ export const committedNetworkColumns = Effect.fnUntraced(function* (
 ) {
   const store = yield* ObjectStore;
   const descriptor = committedDescriptor(assets, resourceId);
-  if (
-    descriptor?.kind !== 'network' ||
-    descriptor.source === undefined ||
-    !store.configured
-  ) {
-    return undefined;
+  if (descriptor?.kind !== 'network') return undefined;
+  if (!store.configured) {
+    return failure('unsupported-kind', NO_STORE, resourceId);
   }
-  const source = Redacted.value(descriptor.source);
-  const hash = hashOfSource(source);
-  if (hash === undefined) return undefined;
+  const source =
+    descriptor.source === undefined
+      ? undefined
+      : Redacted.value(descriptor.source);
+  const hash = source === undefined ? undefined : hashOfSource(source);
+  if (source === undefined || hash === undefined) {
+    return failure('not-found', NO_BYTES, resourceId);
+  }
   const stored = yield* Effect.exit(store.get(hash));
-  if (Exit.isFailure(stored) || Option.isNone(stored.value)) return undefined;
+  if (Exit.isFailure(stored)) {
+    return failure('unavailable', UNREACHABLE, resourceId);
+  }
+  if (Option.isNone(stored.value)) {
+    return failure('not-found', NO_BYTES, resourceId);
+  }
   const { body, mediaType } = stored.value.value;
   const bytes = yield* Effect.tryPromise(
     async () => new Uint8Array(await new Response(body).arrayBuffer()),
   ).pipe(Effect.option);
-  if (Option.isNone(bytes)) return undefined;
+  if (Option.isNone(bytes)) {
+    return failure('unavailable', UNREACHABLE, resourceId);
+  }
   return yield* Effect.promise(() =>
-    networkColumns(bytes.value, source, mediaType),
+    networkColumns(bytes.value, source, mediaType, resourceId),
   );
 });
 
@@ -1010,22 +1038,24 @@ export const committedNetworkColumns = Effect.fnUntraced(function* (
  * A network data file's columns as an inspection carries them, read with
  * protocol-validation's `readDataFileColumns`, the reader that the 8→9
  * migration uses. The kind of file is decided as a roster's is: by its
- * extension, and by its media type only when the name says nothing.
- * `undefined` for a file that cannot be read.
+ * extension, and by its media type only when the name says nothing. A file
+ * that cannot be read is refused as `invalid-content`, in the words that the
+ * editor uses for a roster that is not a readable network.
  */
 async function networkColumns(
   bytes: Uint8Array,
   source: string,
   contentType: string,
-): Promise<Inspection['columns'] | undefined> {
+  resourceId: string,
+): Promise<ResourceOutcome<Columns>> {
   try {
     const columns = await readDataFileColumns({
       content: new TextDecoder().decode(bytes),
       kind: isCsvRoster(source, contentType) ? 'csv' : 'json',
     });
-    return Redacted.make(columns);
+    return { status: 'ok', data: Redacted.make(columns) };
   } catch {
-    return undefined;
+    return failure('invalid-content', NOT_A_NETWORK, resourceId);
   }
 }
 

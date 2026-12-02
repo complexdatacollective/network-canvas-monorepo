@@ -78,7 +78,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, the attribute in its corner and the control that the participant answers with. Selecting a field opens its settings; the Field button (or Mod-Shift-F) adds a field and opens the list of attributes.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with. While the pointer is over a field, or the field is selected, a tab on its frame shows the attribute and a settings button, which opens the field’s settings. The Field button (or Mod-Shift-F) adds a field and opens the list of attributes.',
       },
     },
   },
@@ -270,6 +270,19 @@ export const InsertFieldWithKeyboard: Story = {
     await awaitPassiveEffects();
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
+    // The key is named on the editor and on the Field button, which does
+    // the same, and described in the editor's description.
+    await expect(editor).toHaveAttribute(
+      'aria-keyshortcuts',
+      expect.stringMatching(/ (Meta|Control)\+Shift\+F$/),
+    );
+    const key = editor.getAttribute('aria-keyshortcuts')?.split(' ').at(-1);
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Field' }),
+    ).toHaveAttribute('aria-keyshortcuts', key);
+    await expect(editor).toHaveAccessibleDescription(
+      /Press (Command|Control)\+Shift\+F to add a field\.$/,
+    );
     await caretInQuestion(editor, AGE_FIELD);
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));

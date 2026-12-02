@@ -397,6 +397,75 @@ describe('announcing a block moved from the keyboard', () => {
       'Escape Control+Shift+ArrowUp Control+Shift+ArrowDown',
     );
   });
+
+  it('describes the keys in words, in English, after what the caller describes', async () => {
+    const caller = document.createElement('p');
+    caller.id = 'content-hint';
+    caller.textContent = 'Write the form.';
+    document.body.append(caller);
+    try {
+      const view = renderSections({
+        'aria-describedby': 'content-hint',
+        'value': doc(paragraph(text('One'))),
+      });
+      const textbox = await view.textbox();
+      expect(textbox).toHaveAccessibleDescription(
+        'Write the form. Press Escape to select the block that you are in. ' +
+          'If the block has settings, press Tab to reach them, or Enter to open them. ' +
+          'Press Control+Shift+Up Arrow or Control+Shift+Down Arrow to move the block. ' +
+          'Press Control+Shift+F to add a field.',
+      );
+      const ids = textbox.getAttribute('aria-describedby')?.split(' ') ?? [];
+      const description = document.getElementById(ids[1] ?? '');
+      expect(description?.getAttribute('lang')).toBe('en');
+      // Outside the frames, which are hidden from assistive technology.
+      expect(description?.closest('[aria-hidden]')).toBeNull();
+    } finally {
+      caller.remove();
+    }
+  });
+
+  it('describes no key for a field where the document has no fields', async () => {
+    const view = renderSections({
+      fieldBlocks: null,
+      value: doc(paragraph(text('One'))),
+    });
+    expect(await view.textbox()).toHaveAccessibleDescription(
+      'Press Escape to select the block that you are in. ' +
+        'If the block has settings, press Tab to reach them, or Enter to open them. ' +
+        'Press Control+Shift+Up Arrow or Control+Shift+Down Arrow to move the block.',
+    );
+  });
+
+  it('describes no keys where the blocks cannot be changed', async () => {
+    const view = renderSections({
+      readOnly: true,
+      value: doc(paragraph(text('One'))),
+    });
+    const textbox = await view.textbox();
+    expect(textbox).not.toHaveAttribute('aria-describedby');
+    // Nor does it name keys that would do nothing there.
+    expect(textbox).toHaveAttribute('contenteditable', 'false');
+    expect(textbox).not.toHaveAttribute('aria-keyshortcuts');
+  });
+
+  it('names and describes the keys only while the blocks can be changed', async () => {
+    const view = renderSections({ value: doc(paragraph(text('One'))) });
+    const textbox = await view.textbox();
+    expect(textbox).toHaveAttribute('aria-keyshortcuts');
+    expect(textbox).toHaveAttribute('aria-describedby');
+
+    act(() => view.change({ disabled: true }));
+    expect(textbox).not.toHaveAttribute('aria-keyshortcuts');
+    expect(textbox).not.toHaveAttribute('aria-describedby');
+
+    act(() => view.change({ disabled: false }));
+    expect(textbox).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Escape Control+Shift+ArrowUp Control+Shift+ArrowDown Control+Shift+F',
+    );
+    expect(textbox).toHaveAttribute('aria-describedby');
+  });
 });
 
 describe('dragging a block by its handle', () => {

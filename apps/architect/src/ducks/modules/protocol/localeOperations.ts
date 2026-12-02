@@ -13,6 +13,7 @@ import {
   canonicalizeLocale,
   collectLocalizedStrings,
   type CurrentProtocol,
+  fieldIdsInDocument,
   findInterfaceOwnedOptionBindings,
   isBlankMessage,
   isBlankText,
@@ -290,6 +291,58 @@ export type LocaleRemovalImpact = {
   translationCount: number;
   /** Text that exists only in this language, and so blocks the removal. */
   strandedStrings: readonly LocalizedStringHit[];
+  /**
+   * The form fields that the removal deletes: those that only this
+   * language's form places. Removing the field stops the form from asking
+   * its question, so the researcher is told before the removal.
+   */
+  removedFields: readonly RemovedFormField[];
+};
+
+/** A form field that removing a language deletes with the language. */
+export type RemovedFormField = Readonly<{
+  /** Where the field's form sits in the protocol (`['stages', 2, 'form']`). */
+  form: readonly (string | number)[];
+  fieldId: string;
+  /** The attribute that the field collects, if it has one. */
+  variable: string | undefined;
+}>;
+
+/**
+ * What removing a language leaves of each owner of text, once the protocol
+ * and an open stage are stored as the stage editor saves them
+ * (`localeRemoval`).
+ */
+export type LocaleRemoval = Readonly<{
+  /**
+   * Whether the text at `path` stays: not the question or hint of a form
+   * field that the clean-up removes.
+   */
+  keeps: (path: readonly (string | number)[]) => boolean;
+  /** The fields of the form at `form` that the clean-up removes. */
+  removedFieldsOf: (
+    form: readonly (string | number)[],
+  ) => readonly RemovedFormField[];
+}>;
+
+const NO_REMOVED_FIELDS: readonly RemovedFormField[] = [];
+
+/**
+ * Whether the document in `locale` of the form text `hit` places a field
+ * that no other language's document places: the field goes with the
+ * language. Read from the documents alone, so that the protocol is stored
+ * without the language (`localeRemoval`) only when some form may lose a
+ * field.
+ */
+const mayLoseFields = (hit: LocalizedStringHit, locale: LocaleTag): boolean => {
+  const own = fieldIdsInDocument(hit.value[locale]);
+  if (own.length === 0) return false;
+  const others = new Set(
+    Object.entries(hit.value).flatMap(([other, message]) =>
+      other === locale ? [] : fieldIdsInDocument(message),
+    ),
+  );
+  return own.some((id) => !others.has(id));
 };
 
 /**
@@ -308,11 +361,11 @@ export type LocaleRemovalImpact = {
  * saved protocol holds at a place says nothing about an unsaved reading of
  * it.
  *
- * `kept` says which texts the removal leaves in the protocol, once it is
- * stored as the stage editor saves it (`textKeptAfterRemoval`): the question
- * of a field that only the removed language's form places goes with the
- * field, so it is not stranded. It is asked for only when some text would
- * be stranded.
+ * `removal` says what the removal leaves in the protocol, once it is stored
+ * as the stage editor saves it (`localeRemoval`): the question of a field
+ * that only the removed language's form places goes with the field, so it
+ * is not stranded, and the field is reported as removed. It is asked for
+ * only when some text would be stranded or some form may lose a field.
  */
 export const getLocaleRemovalImpact = (
   texts: readonly LocalizedStringHit[],
@@ -320,10 +373,11 @@ export const getLocaleRemovalImpact = (
   supplied: (
     path: LocalizedStringHit['path'],
   ) => LocalizedString | undefined = () => undefined,
-  kept?: () => (path: LocalizedStringHit['path']) => boolean,
+  removal?: () => LocaleRemoval,
 ): LocaleRemovalImpact => {
   const translated = new Set<string>();
   const stranded = new Map<string, LocalizedStringHit>();
+  const formsLosingFields = new Map<string, readonly (string | number)[]>();
   for (const hit of texts) {
     if (!Object.hasOwn(hit.value, locale)) continue;
     const place = JSON.stringify(hit.path);
@@ -335,16 +389,43 @@ export const getLocaleRemovalImpact = (
     ) {
       stranded.set(place, hit);
     }
+    if (hit.place.kind === 'formContent' && mayLoseFields(hit, locale)) {
+      formsLosingFields.set(JSON.stringify(hit.place.form), hit.place.form);
+    }
   }
-  // Read only when something would be stranded, which is rare: removing a
-  // language is worked out for every language the Languages page lists.
-  const isKept = stranded.size === 0 || kept === undefined ? undefined : kept();
+  // Read only when something would be stranded or a form may lose a field,
+  // which is rare: removing a language is worked out for every language the
+  // Languages page lists.
+  const after =
+    (stranded.size === 0 && formsLosingFields.size === 0) ||
+    removal === undefined
+      ? undefined
+      : removal();
   return {
     translationCount: translated.size,
     strandedStrings: [...stranded.values()].filter(
-      ({ path }) => isKept?.(path) ?? true,
+      ({ path }) => after?.keeps(path) ?? true,
     ),
+    removedFields:
+      after === undefined
+        ? NO_REMOVED_FIELDS
+        : [...formsLosingFields.values()].flatMap(after.removedFieldsOf),
   };
+};
+
+/** The ids of the fields of the form at `form` inside `owner`. */
+const fieldIdsAt = (
+  owner: unknown,
+  form: readonly (string | number)[],
+): ReadonlySet<string> => {
+  const fields = valueAtPath(owner, [...form, 'fields']);
+  return new Set(
+    Array.isArray(fields)
+      ? fields.flatMap((entry) =>
+          isRecord(entry) && typeof entry.id === 'string' ? [entry.id] : [],
+        )
+      : [],
+  );
 };
 
 /** Whether `owner` still has the form field of the text at `path`, relative to it. */
@@ -356,30 +437,52 @@ const ownerKeeps = (
   const place = textPlaceOf(path, 'owner');
   if (place.kind !== 'formFieldText') return true;
   const id = valueAtPath(before, [...place.form, 'fields', place.index, 'id']);
-  const fields = valueAtPath(after, [...place.form, 'fields']);
-  return (
-    typeof id !== 'string' ||
-    (Array.isArray(fields) &&
-      fields.some((entry) => isRecord(entry) && entry.id === id))
+  return typeof id !== 'string' || fieldIdsAt(after, place.form).has(id);
+};
+
+/**
+ * The fields of the form at `form` (relative to its owner) that `before`
+ * has and `after` does not.
+ */
+const fieldsRemovedFrom = (
+  before: unknown,
+  after: unknown,
+  form: readonly (string | number)[],
+  formInProtocol: readonly (string | number)[],
+): readonly RemovedFormField[] => {
+  const kept = fieldIdsAt(after, form);
+  const fields = valueAtPath(before, [...form, 'fields']);
+  if (!Array.isArray(fields)) return NO_REMOVED_FIELDS;
+  return fields.flatMap((entry): RemovedFormField[] =>
+    isRecord(entry) && typeof entry.id === 'string' && !kept.has(entry.id)
+      ? [
+          {
+            form: formInProtocol,
+            fieldId: entry.id,
+            variable:
+              typeof entry.variable === 'string' ? entry.variable : undefined,
+          },
+        ]
+      : [],
   );
 };
 
 /**
- * Which texts removing `locale` leaves in `protocol`, once it is stored as
- * the stage editor saves it (`removedLocale`): not the question or hint of a
- * form field that the clean-up removes. The paths of the stored protocol
- * cannot say so, as removing a field moves the fields after it, so each
- * text's field is looked for by its id.
+ * What removing `locale` leaves in `protocol`, once it is stored as the
+ * stage editor saves it (`removedLocale`): which texts stay, and which form
+ * fields the clean-up removes. The paths of the stored protocol cannot say
+ * so, as removing a field moves the fields after it, so each field is looked
+ * for by its id.
  *
  * `openStage` is a stage open in an editor, at its index in the protocol:
- * its texts are judged as that editor's save would store it once the
- * language is removed, since that save, not the removal, writes it.
+ * it is judged as that editor's save would store it once the language is
+ * removed, since that save, not the removal, writes it.
  */
-export const textKeptAfterRemoval = (
+export const localeRemoval = (
   protocol: CurrentProtocol,
   locale: LocaleTag,
   openStage?: Readonly<{ index: number; stage: unknown }>,
-): ((path: readonly (string | number)[]) => boolean) => {
+): LocaleRemoval => {
   const removed = removedLocale(protocol, locale);
   const after = removed.localization;
   const [openBefore] =
@@ -393,19 +496,35 @@ export const textKeptAfterRemoval = (
     openBefore === undefined
       ? undefined
       : withoutUnusedTextDefinitions(openBefore, after);
-  return (path) => {
+  /** The owner of `path` before and after the removal, and `path` inside it. */
+  const ownerAround = (path: readonly (string | number)[]) => {
     const owner = ownerOfTextPath(path);
-    if (owner === undefined) return true;
+    if (owner === undefined) return undefined;
     const within = path.slice(owner.length);
     return openStage !== undefined &&
       openAfter !== undefined &&
       isEqual(owner, ['stages', openStage.index])
-      ? ownerKeeps(openStage.stage, openAfter, within)
-      : ownerKeeps(
-          valueAtPath(protocol, owner),
-          valueAtPath(removed, owner),
+      ? { before: openStage.stage, after: openAfter, within }
+      : {
+          before: valueAtPath(protocol, owner),
+          after: valueAtPath(removed, owner),
           within,
-        );
+        };
+  };
+  return {
+    keeps: (path) => {
+      const around = ownerAround(path);
+      return (
+        around === undefined ||
+        ownerKeeps(around.before, around.after, around.within)
+      );
+    },
+    removedFieldsOf: (form) => {
+      const around = ownerAround(form);
+      return around === undefined
+        ? NO_REMOVED_FIELDS
+        : fieldsRemovedFrom(around.before, around.after, around.within, form);
+    },
   };
 };
 
@@ -456,7 +575,7 @@ export const removeLocale = (
     collectLocalizedStrings(protocol),
     locale,
     suppliedWordingIn(protocol),
-    () => textKeptAfterRemoval(protocol, locale),
+    () => localeRemoval(protocol, locale),
   );
   if (impact.strandedStrings.length > 0) return fail('would-empty');
   return { ok: true, protocol: removedLocale(protocol, locale) };

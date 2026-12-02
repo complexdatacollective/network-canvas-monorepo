@@ -69,6 +69,7 @@ function contextSeeded(seed: number): GenerationContext {
     formLocalization: ENGLISH_FORMS.localization,
     uniqueRegistry: new UniqueRegistry(),
     entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
+    edgeVariablesAskedWhenShown: new Map(),
   };
 }
 

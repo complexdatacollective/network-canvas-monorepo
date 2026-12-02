@@ -1,4 +1,7 @@
-import type { SuppliedWordingCatalogues } from '@codaco/protocol-validation';
+import type {
+  LocalizationDeclaration,
+  SuppliedWordingCatalogues,
+} from '@codaco/protocol-validation';
 
 /**
  * Network Canvas's wording of the default Label (the node's name, else its
@@ -14,4 +17,18 @@ export const suppliedWording: SuppliedWordingCatalogues = {
     'interview.runtime.defaultNodeLabel':
       '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
   },
+};
+
+const ENGLISH: LocalizationDeclaration = {
+  defaultLocale: 'en',
+  locales: ['en'],
+};
+
+/**
+ * What a host passes the export of an English-only protocol of the current
+ * schema besides its codebook: its languages and Network Canvas's wording.
+ */
+export const currentProtocolWording = {
+  localization: ENGLISH,
+  suppliedWording,
 };
