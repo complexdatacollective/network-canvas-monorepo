@@ -9,8 +9,9 @@
  *   (rowsToNetwork), so edits made in REDCap after the interview are
  *   exported, and REDCap's de-identification has already been applied by
  *   the server;
- * - "file": the network file saved when the interview finished (nc_network),
- *   exactly as the interview recorded it; full export rights only.
+ * - "file": the network file (nc_network), exactly as the interview recorded
+ *   it when it finished, or at its last save for an interview in progress;
+ *   full export rights only.
  */
 import { unzipSync } from 'fflate';
 
@@ -475,7 +476,7 @@ function main() {
         'label',
         { class: 'form-check-label', for: 'nc-source-file' },
         h('b', {}, 'Network file'),
-        ' — the network exactly as the interview recorded it when it finished. Changes made in REDCap afterwards are not included.',
+        ' — the network exactly as the interview recorded it when it finished (or when it was last saved, for an interview in progress). Changes made in REDCap afterwards are not included.',
         ctx.networkFileAllowed
           ? ''
           : ' (Needs full export rights on every instrument listed above.)',

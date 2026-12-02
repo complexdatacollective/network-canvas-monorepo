@@ -27,8 +27,8 @@ REDCap page (survey page or data entry form)
  ├─ NetworkCanvasModule.php  adds the interview to the instrument that hosts it
  ├─ host.js                  the bridge between the page and the module's PHP actions
  └─ <iframe> app/index.html  the interview (host/): loads the protocol and the saved
-                             progress, runs @codaco/interview's Shell, saves progress
-                             as the participant works, and writes the records at the end
+                             interview, runs @codaco/interview's Shell, and saves the
+                             interview into the record at the end of each stage
 Project menu
  ├─ Network Canvas Architect (pages/architect.php + architect/)
  └─ Network Canvas export    (pages/export.php + app/export.js)
@@ -39,6 +39,46 @@ affect each other. Every request carries REDCap's signed context, so the
 record is chosen by REDCap and never by the browser. The module's PHP checks
 the user's rights and the record, and writes only to the module's own `nc_*`
 instruments.
+
+### Saving an unfinished interview
+
+An unfinished interview is saved into the record, in the same way as the pages
+of a multi-page survey. Each save writes the whole interview with the same code
+that writes the finished interview: the ego fields, an instance of an
+`nc_node_*` or `nc_edge_*` instrument for each node and edge, and the session
+in the network file (`nc_network`), from which the interview resumes.
+`nc_status` is 1 ("In progress") until the interview finishes. Because the
+answers are in the record, REDCap's own features apply to them: deleting the
+record, user rights, data access groups, exports and locking.
+
+The interview is saved:
+
+- at the end of each stage in which the participant changed something;
+- when the page is closed or hidden, when the participant leaves the
+  interview, and when the interview finishes;
+- after one minute without changes, if anything has not been saved yet (for
+  example, answers on a stage that the participant has stopped working on).
+
+Between saves, the browser keeps an encrypted copy of every change. If the
+participant returns in the same browser, changes that did not reach REDCap
+are saved then.
+
+The network file also contains a revision number. A window or device that was
+opened before another one saved the interview cannot save over the newer
+answers: its next save is refused, and it asks the participant to reload the
+page.
+
+Each save stores a new network file. While the interview is in progress, the
+file that a save replaces is marked for deletion: REDCap's file version
+history shows it as deleted, and REDCap deletes it from the server 30 days
+later. The file of a finished interview is kept. Each save also adds entries
+to the record's audit log (REDCap's Logging page): one for the record's own
+fields, one for each instance that changed (two for a new instance), and one
+when REDCap recalculates calculated fields.
+
+Earlier versions of the module saved an unfinished interview in the module's
+log rather than in the record. Such an interview still resumes, and its next
+save moves it into the record and removes the log entry.
 
 ## Structure
 
@@ -105,13 +145,10 @@ REDCap is at http://localhost:8090/redcap/, and Mailpit, which receives every
 email that REDCap sends, is at http://localhost:8091/. Both listen on
 127.0.0.1 only.
 
-The module also uses two External Module hooks that have been proposed to
-REDCap but are not part of it (`redcap_module_records_deleted` and
-`redcap_module_draft_mode_changed`). They are optional. Without them, the
-module removes the saved progress of a deleted record later (at the end of
-the request that deleted it, or the next time that an interview of the project
-loads). It also finds out about Draft Mode changes only when Architect is open
-and next checks the project's status.
+The module also uses an External Module hook that has been proposed to REDCap
+but is not part of it (`redcap_module_draft_mode_changed`). It is optional.
+Without it, the module finds out about Draft Mode changes only when Architect
+is open and next checks the project's status.
 
 ## Building and installing the module
 
@@ -162,7 +199,16 @@ outside the repository, because they contain API tokens.
 
 - Online only. A save larger than about 60 KB cannot be sent while the page
   closes; the encrypted copy in the browser covers it only if the participant
-  returns in the same browser.
+  returns in the same browser. A save sends the session and the record's
+  fields, so this limit is reached sooner than the size of the session
+  suggests.
+- A save that REDCap refuses (for example, because the record is locked) is
+  not reported to the participant until the interview finishes.
+- A protocol file in an earlier schema than the interview's is migrated each
+  time that the interview loads, and the migration gives the protocol's
+  objects new IDs each time. Such an interview cannot resume, and starts
+  again. Protocols published by Architect in REDCap are in the current schema
+  and are not affected.
 - The wording that the module adds to the interview (for example, "Save and
   return later") is in English only.
 - Architect does not support longitudinal projects (events) yet. The
@@ -171,8 +217,6 @@ outside the repository, because they contain API tokens.
 - The module checks which fields and which record are written, but it trusts
   the values that the interview sends (REDCap still validates them by field
   type).
-- REDCap has no hook for deleted records, so the module cleans up after
-  deletions later (see above).
 
 ## Contributing
 

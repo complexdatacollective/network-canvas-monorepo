@@ -21,7 +21,7 @@ function call(action, payload) {
   return jsmo.ajax(action, payload).then(unwrap);
 }
 
-// Progress saves do not use jsmo.ajax(): its fetch cannot be given
+// Save points do not use jsmo.ajax(): its fetch cannot be given
 // `keepalive`, so a save started while the tab closes dies with the page.
 // This builds the same request (endpoint, signed context, CSRF token) as the
 // framework's jsmo.ajax() and sends it with fetch, with `keepalive` when the
@@ -128,34 +128,53 @@ window.NC_REDCAP_HOST = {
   loadPreviousWave: function () {
     return call('previous-wave', null);
   },
+  // A save point: the whole interview, written into the record as the
+  // finish writes it, with nc_status 1 (in progress).
   saveProgress: function (req) {
     var t = performance.now();
     var payload = {
-      progress: JSON.stringify(req.progress),
+      snapshot: JSON.stringify(req.progress.snapshot),
+      rows: JSON.stringify(req.rows),
+      step: req.progress.step,
+      protocolHash: req.progress.protocolHash,
+      protocolLabel: req.protocolLabel,
+      warnings: req.warnings,
       revision: req.revision,
       writer: req.writer,
       seq: req.seq,
       unloading: req.unloading,
     };
-    timings.lastProgressBytes = payload.progress.length;
-    timings.maxProgressBytes = Math.max(
-      timings.maxProgressBytes || 0,
-      payload.progress.length,
-    );
+    var bytes = payload.snapshot.length + payload.rows.length;
+    timings.lastProgressBytes = bytes;
+    timings.maxProgressBytes = Math.max(timings.maxProgressBytes || 0, bytes);
     if (req.unloading)
       timings.unloadingSaves = (timings.unloadingSaves || 0) + 1;
-    return post('save-progress', payload, req.unloading).then(function (res) {
-      if (res.conflict) {
-        timings.conflicts = (timings.conflicts || 0) + 1;
-        return { conflict: true, revision: res.revision };
-      }
-      if (res.hostValues) hostValues = res.hostValues;
-      timings.lastProgressSaveMs = Math.round(performance.now() - t);
-      timings.lastProgressServerMs = res.ms;
-      timings.progressSaves = (timings.progressSaves || 0) + 1;
-      timings.revision = res.revision;
-      return { revision: res.revision, ignored: !!res.ignored };
-    });
+    timings.savesInFlight = (timings.savesInFlight || 0) + 1;
+    function settled() {
+      timings.savesInFlight -= 1;
+    }
+    return post('save-progress', payload, req.unloading).then(
+      function (res) {
+        settled();
+        if (res.conflict) {
+          timings.conflicts = (timings.conflicts || 0) + 1;
+          return { conflict: true, revision: res.revision };
+        }
+        if (res.hostValues) hostValues = res.hostValues;
+        timings.lastProgressSaveMs = Math.round(performance.now() - t);
+        timings.lastProgressServerMs = res.ms;
+        timings.progressSaves = (timings.progressSaves || 0) + 1;
+        timings.revision = res.revision;
+        if (res.ignored) timings.ignoredSaves = (timings.ignoredSaves || 0) + 1;
+        return { revision: res.revision, ignored: !!res.ignored };
+      },
+      function (error) {
+        settled();
+        timings.saveErrors = (timings.saveErrors || 0) + 1;
+        timings.lastSaveError = String((error && error.message) || error);
+        throw error;
+      },
+    );
   },
   finish: function (req) {
     var t = performance.now();
@@ -165,6 +184,8 @@ window.NC_REDCAP_HOST = {
       finish: req.finish,
       protocolLabel: req.protocolLabel,
       warnings: req.warnings,
+      step: req.step,
+      protocolHash: req.protocolHash,
       revision: req.revision,
       writer: req.writer,
       seq: req.seq,

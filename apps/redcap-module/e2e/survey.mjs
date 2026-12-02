@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 
 import { driveSnaaps } from './drive.mjs';
+import { saveNow } from './lib.mjs';
 
 const [state, shots] = process.argv.slice(2);
 const stopIdx = process.argv.indexOf('--stop-at');
@@ -59,13 +60,8 @@ const result = await driveSnaaps(frame, page, {
 });
 out.result = result;
 if (result === 'stopped') {
-  // Let the debounced progress write land, then leave.
-  await page.waitForFunction(
-    () => (window.NC_TIMINGS.progressSaves ?? 0) > 0,
-    null,
-    { timeout: 15000 },
-  );
-  await page.waitForTimeout(2500); // the 1.5 s debounce window plus the write
+  // Save the interview into the record (as when the page closes), then leave.
+  await saveNow(page);
   out.timings = await page.evaluate(() => window.NC_TIMINGS);
   out.stoppedOn = stopAt;
   out.resumeUrl = page.url();

@@ -19,9 +19,13 @@ require_once __DIR__ . '/SecretTrait.php';
  * instrument, only for the record REDCap's trusted context names, and only
  * fields that exist in the project's metadata.
  *
- * Progress (the unfinished session) is not record data: it is one module log
- * entry per record, replaced on every save, with a revision number so that a
- * second window or device that has not seen the latest save is refused.
+ * An unfinished interview is saved into the record like the pages of a
+ * multi-page survey: at the end of each stage (and when the page closes, or
+ * after a minute without changes), the interview's fields and the session in
+ * the network file (nc_network) are written with the same code as the finish,
+ * and nc_status stays 1 ("In progress") until the interview finishes. The
+ * network file also contains a revision number, so that a second window or
+ * device that has not seen the latest save is refused.
  */
 class NetworkCanvasModule extends AbstractExternalModule
 {
@@ -44,7 +48,13 @@ class NetworkCanvasModule extends AbstractExternalModule
         'runtimeVersion' => 'nc_runtime_version',
     ];
     const TEMP_RECORD_PREFIX = 'external-modules-temporary-record-id';
-    const PROGRESS_LOG = 'nc-progress';
+    /**
+     * Earlier versions of the module kept the unfinished session in a module
+     * log entry with this message. Such an entry is read only to resume an
+     * interview that was saved that way (see legacyProgress), and the next
+     * save moves it into the record.
+     */
+    const LEGACY_PROGRESS_LOG = 'nc-progress';
 
     /* ------------------------------------------------------------- hooks */
 
@@ -83,49 +93,6 @@ class NetworkCanvasModule extends AbstractExternalModule
     {
         if (!is_string($instrument) || !str_starts_with($instrument, 'nc_')) return;
         $this->updateSummary((int)$project_id, (string)$record, $this->interviewEvent($project_id, $event_id));
-    }
-
-    /**
-     * Proposed hook (not in REDCap yet; see redcap_module_records_deleted in
-     * the External Module framework's hooks.md): REDCap has deleted these
-     * records, from one arm ($arm) or from every arm ($arm null). Their
-     * saved progress (the participant's answers) is removed at once, by
-     * every route: the record home page, the Bulk Record Delete page and its
-     * background deletion, "Erase all data", moving to production with the
-     * records deleted, the API and REDCap::deleteRecord.
-     */
-    public function redcap_module_records_deleted($project_id, $records, $arm)
-    {
-        if (!$project_id || !is_array($records) || !$records) return;
-        try {
-            $this->purgeProgress((int)$project_id, array_map('strval', $records), ['via' => 'hook', 'arm' => $arm === null ? 'all' : (string)$arm]);
-        } catch (\Throwable $e) {
-            // Never break REDCap's deletion; the fallbacks below try again.
-        }
-    }
-
-    /**
-     * Fallback for REDCap versions without redcap_module_records_deleted.
-     * A request that can delete records (deleting a record, "Erase all
-     * data", moving to production with the data deleted) removes the
-     * progress entries that no longer belong to a record once the request
-     * has finished. `load` does the same, which covers deletions made
-     * through the API or by REDCap's background deletion. With the hook,
-     * these find nothing left to remove.
-     */
-    public function redcap_every_page_before_render($project_id)
-    {
-        if (!$project_id || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
-        $where = (defined('PAGE') ? PAGE : '') . ' ' . ($_GET['route'] ?? '');
-        if (!preg_match('/delete|erase|change_project_status/i', $where)) return;
-        $pid = (int)$project_id;
-        register_shutdown_function(function () use ($pid) {
-            try {
-                $this->purgeProgress($pid, null, ['via' => 'page']);
-            } catch (\Throwable $e) {
-                // Never let a clean-up break REDCap's own page.
-            }
-        });
     }
 
     /**
@@ -254,7 +221,11 @@ HTML;
         return $eventId;
     }
 
-    /** Progress entries carry their event only in a longitudinal project. */
+    /**
+     * The event as the browser's encrypted copy (journalKey) and the log
+     * entries of earlier versions of the module name it: only in a
+     * longitudinal project.
+     */
     private function progressEvent($pid, $event)
     {
         return (new \Project($pid))->longitudinal ? (string)$event : null;
@@ -428,13 +399,13 @@ HTML;
             case 'previous-wave':
                 return $this->previousWave($project_id, $record, $event, $t0);
             case 'save-progress':
-                $res = $this->saveProgress($project_id, $record, $event, $mode, $user_id, $payload, $t0);
+                $res = $this->saveInterview($project_id, $record, $event, $host, $mode, $user_id, $payload, false, $t0);
                 if ($mode === 'survey' && !empty($res['ok']) && empty($res['ignored'])) {
                     $res['surveyResponse'] = $this->markResponseStarted($project_id, $record, $host, $event_id, $repeat_instance, $response_id);
                 }
                 return $res;
             case 'finish':
-                return $this->finish($project_id, $record, $event, $host, $mode, $user_id, $payload, $t0);
+                return $this->saveInterview($project_id, $record, $event, $host, $mode, $user_id, $payload, true, $t0);
         }
         return ['error' => 'Unknown action'];
     }
@@ -521,19 +492,6 @@ HTML;
 
     /* ---------------------------------------------------------- progress */
 
-    /** The record's stored progress entry, or null. */
-    private function progressEntry($pid, $record, $event = null)
-    {
-        $ev = $this->progressEvent($pid, $event);
-        $q = $this->queryLogs(
-            'select log_id, revision, writer, seq, session_id, progress where project_id = ? and message = ? and record = ?'
-            . ($ev === null ? '' : ' and nc_event = ?') . ' order by log_id desc',
-            array_merge([$pid, self::PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
-        );
-        $row = $q->fetch_assoc();
-        return $row ?: null;
-    }
-
     private function journalKey($pid, $record, $event = null)
     {
         // A per-record key for the browser's encrypted write-ahead copy. Only a
@@ -545,28 +503,114 @@ HTML;
         return base64_encode(hash_hmac('sha256', $id, $GLOBALS['salt'] . '|' . $this->PREFIX, true));
     }
 
+    /**
+     * The interview as the record stores it: the module's host fields, the
+     * session in the network file (nc_network), and the revision, writer and
+     * change number of the save that wrote the file. The session is returned
+     * only when it is the session that the record names. An interview saved
+     * by an earlier version of the module may have its session in a module
+     * log entry instead (legacyProgress); `legacy` is then that entry's ID.
+     *
+     * The session is decoded into PHP objects, not arrays, so that an empty
+     * object ({}, such as an edge's attributes) is still {} when it is sent
+     * to the browser.
+     *
+     * @return array{host: array, progress: object|array|null, revision: int, writer: ?string, seq: int, legacy: ?int, error?: string}
+     */
+    private function storedInterview($pid, $record, $event)
+    {
+        $host = $this->getHostValues($pid, $record, $event);
+        $out = ['host' => $host, 'progress' => null, 'revision' => 0, 'writer' => null, 'seq' => 0, 'legacy' => null];
+        $sessionId = (string)($host['nc_session_id'] ?? '');
+        $docId = (string)($host['nc_network'] ?? '');
+        if ($docId !== '') {
+            $file = ctype_digit($docId) ? \REDCap::getFile((int)$docId) : false;
+            $data = is_array($file) ? json_decode((string)$file[2]) : null;
+            if (!is_object($data)) {
+                $out['error'] = 'The saved interview (the network file in nc_network) could not be read.';
+                return $out;
+            }
+            if (isset($data->progress) && is_object($data->progress)) {
+                $p = $data->progress;
+                $out['revision'] = (int)($p->revision ?? 0);
+                $out['writer'] = isset($p->writer) ? (string)$p->writer : null;
+                $out['seq'] = (int)($p->seq ?? 0);
+                if ($sessionId !== '' && isset($data->session->id) && (string)$data->session->id === $sessionId) {
+                    $out['progress'] = [
+                        'version' => 2,
+                        'protocolHash' => (string)($p->protocolHash ?? ''),
+                        'step' => (int)($p->step ?? 0),
+                        'snapshot' => $data->session,
+                    ];
+                }
+                return $out;
+            }
+            // A network file written at the finish by an earlier version of
+            // the module has no `progress`: its session may still be in the log.
+        }
+        $legacy = $this->legacyProgress($pid, $record, $event, $sessionId);
+        if ($legacy) {
+            $out['progress'] = $legacy['progress'];
+            $out['revision'] = $legacy['revision'];
+            $out['writer'] = $legacy['writer'];
+            $out['seq'] = $legacy['seq'];
+            $out['legacy'] = $legacy['logId'];
+        }
+        return $out;
+    }
+
+    /**
+     * An interview saved by an earlier version of the module, which kept the
+     * unfinished session in a module log entry rather than in the record. It
+     * is used only to resume such an interview: the next save writes the
+     * interview into the record and removes the entry
+     * (removeLegacyProgress). Null when there is no entry for the session
+     * that the record names.
+     */
+    private function legacyProgress($pid, $record, $event, $sessionId)
+    {
+        if ($sessionId === '') return null;
+        $ev = $this->progressEvent($pid, $event);
+        $q = $this->queryLogs(
+            'select log_id, revision, writer, seq, session_id, progress where project_id = ? and message = ? and record = ?'
+            . ($ev === null ? '' : ' and nc_event = ?') . ' order by log_id desc',
+            array_merge([$pid, self::LEGACY_PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
+        );
+        $row = $q->fetch_assoc();
+        if (!$row || (string)$row['session_id'] !== $sessionId) return null;
+        $progress = json_decode((string)$row['progress']);
+        if (!is_object($progress) || !isset($progress->snapshot)) return null;
+        return [
+            'progress' => $progress,
+            'revision' => (int)$row['revision'],
+            'writer' => (string)$row['writer'],
+            'seq' => (int)$row['seq'],
+            'logId' => (int)$row['log_id'],
+        ];
+    }
+
+    /** Removes the record's (and event's) log entries left by an earlier version of the module. */
+    private function removeLegacyProgress($pid, $record, $event)
+    {
+        $ev = $this->progressEvent($pid, $event);
+        $this->removeLogs(
+            'project_id = ? and message = ? and record = ?' . ($ev === null ? '' : ' and nc_event = ?'),
+            array_merge([$pid, self::LEGACY_PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
+        );
+    }
+
     private function load($pid, $record, $event, $t0)
     {
-        // Lazy clean-up of entries left by records deleted where no hook runs
-        // (REDCap without redcap_module_records_deleted).
-        $this->purgeProgress($pid, null, ['via' => 'load']);
-        $host = $this->getHostValues($pid, $record, $event);
-        $entry = $this->progressEntry($pid, $record, $event);
-        $progress = null;
-        // Progress belongs to the session the record names. A record that was
-        // deleted and created again (same ID) has no session ID, so a left-over
-        // entry is ignored.
-        if ($entry && $entry['session_id'] !== '' && $entry['session_id'] === ($host['nc_session_id'] ?? '')) {
-            $progress = json_decode($entry['progress'], true);
-        }
+        $stored = $this->storedInterview($pid, $record, $event);
+        if (isset($stored['error'])) return ['error' => $stored['error']];
         return [
-            'status' => $host['nc_status'] ?? '0',
-            'progress' => $progress,
-            'revision' => $entry ? (int)$entry['revision'] : 0,
-            'writer' => $entry ? $entry['writer'] : null,
-            'seq' => $entry ? (int)$entry['seq'] : 0,
+            'status' => $stored['host']['nc_status'] ?? '0',
+            'progress' => $stored['progress'],
+            'revision' => $stored['revision'],
+            'writer' => $stored['writer'],
+            'seq' => $stored['seq'],
             'journalKey' => $this->journalKey($pid, $record, $event),
-            'hostValues' => $host,
+            'hostValues' => $stored['host'],
             // Longitudinal only: which wave this is, and the latest earlier
             // wave with a finished interview (null otherwise).
             'wave' => $this->waveInfo($pid, $record, $event),
@@ -580,14 +624,12 @@ HTML;
      * window must have seen the latest revision; otherwise it was opened before
      * someone else saved, and its writes are refused.
      *
-     * @return array{0: string, 1: array|null} 'accept' | 'ignore' | 'conflict', and the current entry
+     * @return string 'accept' | 'ignore' | 'conflict'
      */
-    private function checkWriter($pid, $record, $writer, $seq, $base, $event = null)
+    private function checkWriter($stored, $writer, $seq, $base)
     {
-        $cur = $this->progressEntry($pid, $record, $event);
-        $revision = $cur ? (int)$cur['revision'] : 0;
-        if ($cur && $cur['writer'] === $writer) return [$seq > (int)$cur['seq'] ? 'accept' : 'ignore', $cur];
-        return [$base === $revision ? 'accept' : 'conflict', $cur];
+        if ($stored['writer'] !== null && $stored['writer'] === $writer) return $seq > $stored['seq'] ? 'accept' : 'ignore';
+        return $base === $stored['revision'] ? 'accept' : 'conflict';
     }
 
     private function withLock($pid, $record, $fn, $event = null)
@@ -603,195 +645,86 @@ HTML;
     }
 
     /**
-     * Removes the progress entries (which contain the participant's answers)
-     * of records that no longer exist, and of records whose interview
-     * session is not the entry's (a record deleted and created again with the
-     * same ID). Each record is checked again under its progress lock, so an
-     * entry that a save is writing at the same moment is never removed.
-     * $only limits the check to those records (the records that REDCap has
-     * just deleted); $context says what asked for it (via: hook, page or
-     * load), for the module's log.
-     *
-     * @return string[] records whose entries were removed
+     * A save point (at the end of a stage, when the page closes, or after a
+     * minute without changes) or the finish. Both write the whole interview
+     * into the record (writeInterview); they differ only in nc_status and the
+     * finish fields.
      */
-    private function purgeProgress($pid, $only = null, $context = ['via' => 'load'])
+    private function saveInterview($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $t0)
     {
-        $pid = (int)$pid;
-        $q = $this->queryLogs('select record, session_id where project_id = ? and message = ?', [$pid, self::PROGRESS_LOG]);
-        $entries = [];
-        while ($r = $q->fetch_assoc()) $entries[(string)$r['record']][] = (string)$r['session_id'];
-        if ($only !== null) $entries = array_intersect_key($entries, array_flip(array_map('strval', $only)));
-        if (!$entries) return [];
-        $Proj = new \Project($pid);
-        if ($Proj->longitudinal) return $this->purgeProgressByEvent($pid, $Proj, $only, $context);
-        $table = \REDCap::getDataTable($pid);
-        $sessions = function ($records) use ($pid, $Proj, $table) {
-            $marks = implode(',', array_fill(0, count($records), '?'));
-            $exists = [];
-            $q = $this->query("select distinct record from $table where project_id = ? and field_name = ? and record in ($marks)", array_merge([$pid, $Proj->table_pk], $records));
-            while ($r = $q->fetch_assoc()) $exists[(string)$r['record']] = '';
-            $q = $this->query("select record, value from $table where project_id = ? and field_name = ? and record in ($marks)", array_merge([$pid, self::HOST_FIELDS['sessionId']], $records));
-            while ($r = $q->fetch_assoc()) if (isset($exists[(string)$r['record']])) $exists[(string)$r['record']] = (string)$r['value'];
-            return $exists;
-        };
-        $stale = function ($records) use ($entries, $sessions) {
-            $current = $sessions($records);
-            return array_values(array_filter($records, fn($rec) => !isset($current[$rec])
-                || array_filter($entries[$rec], fn($s) => $s === '' || $s !== $current[$rec])));
-        };
-        $removed = [];
-        foreach ($stale(array_map('strval', array_keys($entries))) as $record) {
-            $this->withLock($pid, $record, function () use ($pid, $record, $sessions, &$removed) {
-                $current = $sessions([$record])[$record] ?? null;
-                if ($current === null) {
-                    $this->removeLogs('project_id = ? and message = ? and record = ?', [$pid, self::PROGRESS_LOG, $record]);
-                } else {
-                    $this->removeLogs('project_id = ? and message = ? and record = ? and (session_id is null or session_id <> ?)', [$pid, self::PROGRESS_LOG, $record, $current]);
-                }
-                $removed[] = $record;
-                return null;
-            });
-        }
-        if ($removed) $this->log('Network Canvas progress removed', ['project_id' => $pid, 'records' => count($removed)] + $context);
-        return $removed;
-    }
-
-    /**
-     * purgeProgress() for a longitudinal project: each event (wave) of a
-     * record has its own interview session, so an entry is kept only while
-     * its record exists and its session is the session that the record names
-     * in the entry's event.
-     */
-    private function purgeProgressByEvent($pid, $Proj, $only = null, $context = ['via' => 'load'])
-    {
-        $q = $this->queryLogs('select record, nc_event, session_id where project_id = ? and message = ?', [$pid, self::PROGRESS_LOG]);
-        $entries = [];
-        $wanted = $only === null ? null : array_flip(array_map('strval', $only));
-        while ($r = $q->fetch_assoc()) {
-            if ($wanted !== null && !isset($wanted[(string)$r['record']])) continue;
-            $entries[(string)$r['record'] . '|' . (string)$r['nc_event']] = [(string)$r['record'], (string)$r['nc_event']];
-        }
-        $table = \REDCap::getDataTable($pid);
-        $session = function ($record, $event) use ($pid, $Proj, $table) {
-            $exists = $this->query("select 1 from $table where project_id = ? and record = ? and field_name = ? limit 1", [$pid, $record, $Proj->table_pk])->fetch_assoc();
-            if (!$exists) return null;
-            $row = $this->query("select value from $table where project_id = ? and record = ? and event_id = ? and field_name = ? limit 1", [$pid, $record, (int)$event, self::HOST_FIELDS['sessionId']])->fetch_assoc();
-            return (string)($row['value'] ?? '');
-        };
-        $removed = [];
-        foreach ($entries as [$record, $event]) {
-            $this->withLock($pid, $record, function () use ($pid, $record, $event, $session, &$removed) {
-                $current = $session($record, $event);
-                $n = $current === null
-                    ? $this->removeLogs('project_id = ? and message = ? and record = ? and nc_event = ?', [$pid, self::PROGRESS_LOG, $record, $event])
-                    : $this->removeLogs('project_id = ? and message = ? and record = ? and nc_event = ? and (session_id is null or session_id = \'\' or session_id <> ?)', [$pid, self::PROGRESS_LOG, $record, $event, $current]);
-                if ($n) $removed[] = "$record|$event";
-                return null;
-            }, $event);
-        }
-        if ($removed) $this->log('Network Canvas progress removed', ['project_id' => (int)$pid, 'records' => count($removed)] + $context);
-        return $removed;
-    }
-
-    private function saveProgress($pid, $record, $event, $mode, $user_id, $payload, $t0)
-    {
-        $json = $payload['progress'] ?? '';
-        $progress = json_decode($json, true);
-        if (!is_array($progress) || !isset($progress['snapshot']['id'])) return ['error' => 'Bad progress payload.'];
         $writer = (string)($payload['writer'] ?? '');
         $seq = (int)($payload['seq'] ?? 0);
         $base = (int)($payload['revision'] ?? -1);
-        if (!preg_match('/^[0-9a-f-]{36}$/', $writer) || $seq < 1) return ['error' => 'Bad progress payload.'];
-        $sessionId = (string)$progress['snapshot']['id'];
+        if (!preg_match('/^[0-9a-f-]{36}$/', $writer) || $seq < 1) return ['error' => 'Bad save payload.'];
 
-        return $this->withLock($pid, $record, function () use ($pid, $record, $event, $mode, $user_id, $payload, $json, $progress, $writer, $seq, $base, $sessionId, $t0) {
-            [$verdict, $cur] = $this->checkWriter($pid, $record, $writer, $seq, $base, $event);
+        return $this->withLock($pid, $record, function () use ($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $writer, $seq, $base, $t0) {
+            $stored = $this->storedInterview($pid, $record, $event);
+            if (isset($stored['error'])) return ['error' => $stored['error']];
+            $verdict = $this->checkWriter($stored, $writer, $seq, $base);
             if ($verdict === 'conflict') {
-                $this->log('Network Canvas progress refused', ['record' => $record, 'writer' => $writer, 'base' => $base, 'current' => (int)$cur['revision']]);
-                return ['conflict' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
+                $this->log('Network Canvas save refused', ['record' => $record, 'writer' => $writer, 'base' => $base, 'current' => $stored['revision']]);
+                return ['conflict' => true, 'revision' => $stored['revision'], 'ms' => $this->ms($t0)];
             }
-            if ($verdict === 'ignore') return ['ok' => true, 'ignored' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
-            $revision = ($cur ? (int)$cur['revision'] : 0) + 1;
-            $ev = $this->progressEvent($pid, $event);
-            $logId = $this->log(self::PROGRESS_LOG, ($ev === null ? [] : ['nc_event' => $ev]) + [
-                'record' => $record,
+            // A finish always carries the newest state of its window, so only
+            // a window that lost to another writer is refused.
+            if ($verdict === 'ignore' && !$finished) return ['ok' => true, 'ignored' => true, 'revision' => $stored['revision'], 'ms' => $this->ms($t0)];
+            $revision = $stored['revision'] + 1;
+            $res = $this->writeInterview($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $stored, [
                 'revision' => $revision,
                 'writer' => $writer,
                 'seq' => $seq,
-                'session_id' => $sessionId,
-                'unloading' => empty($payload['unloading']) ? 0 : 1,
-                'progress' => $json,
-            ]);
-            $this->removeLogs('project_id = ? and message = ? and record = ? and log_id < ?' . ($ev === null ? '' : ' and nc_event = ?'),
-                array_merge([$pid, self::PROGRESS_LOG, (string)$record, $logId], $ev === null ? [] : [$ev]));
-
-            // Record data changes only when it changes (first save, a new
-            // session, a new module version), so the audit log is not filled
-            // with one entry per progress save.
-            $hostNow = $this->getHostValues($pid, $record, $event);
-            $want = $this->hostValues([
-                'status' => '1',
-                'sessionId' => $sessionId,
-                'mode' => $mode === 'survey' ? 'self' : 'coproduced',
-                'interviewer' => $mode === 'survey' ? '' : (string)$user_id,
-                'started' => $this->localTime($progress['snapshot']['startTime'] ?? null),
-                'moduleVersion' => $this->VERSION,
-                'runtimeVersion' => $this->runtimeVersion(),
-            ]);
-            $changed = array_filter($want, fn($v, $k) => ($hostNow[$k] ?? '') !== $v, ARRAY_FILTER_USE_BOTH);
-            if ($changed) {
-                $res = $this->save($pid, [[\REDCap::getRecordIdField() => (string)$record] + $changed], $event);
-                if (!empty($res['errors'])) return ['error' => 'saveData failed', 'detail' => $res['errors']];
-            }
-            return [
-                'ok' => true,
-                'revision' => $revision,
-                'recordUpdated' => array_keys($changed),
-                'hostValues' => array_merge($hostNow, $want),
-                'bytes' => strlen($json),
-                'ms' => $this->ms($t0),
-            ];
+                'step' => (int)($payload['step'] ?? 0),
+                'protocolHash' => (string)($payload['protocolHash'] ?? ''),
+                'unloading' => !empty($payload['unloading']),
+            ], $t0);
+            if (empty($res['ok'])) return $res;
+            // The interview is now in the record: an entry left by an earlier
+            // version of the module is no longer needed.
+            if ($stored['legacy'] !== null) $this->removeLegacyProgress($pid, $record, $event);
+            return $res + ['revision' => $revision];
         }, $event);
     }
 
-    /* ------------------------------------------------------------ finish */
-
-    private function finish($pid, $record, $event, $host, $mode, $user_id, $payload, $t0)
-    {
-        $writer = (string)($payload['writer'] ?? '');
-        $seq = (int)($payload['seq'] ?? 0);
-        $base = (int)($payload['revision'] ?? -1);
-        return $this->withLock($pid, $record, function () use ($pid, $record, $event, $host, $mode, $user_id, $payload, $writer, $seq, $base, $t0) {
-            [$verdict, $cur] = $this->checkWriter($pid, $record, $writer, $seq, $base, $event);
-            // A finish always carries the newest state of its window, so only a
-            // window that lost to another writer is refused.
-            if ($verdict === 'conflict') return ['conflict' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
-            return $this->finishLocked($pid, $record, $event, $host, $mode, $user_id, $payload, $t0);
-        }, $event);
-    }
-
-    private function finishLocked($pid, $record, $event, $host, $mode, $user_id, $payload, $t0)
+    /**
+     * Writes the whole interview into the record: the storage design's rows
+     * (ego fields, and the nc_node_* and nc_edge_* instances), the session in
+     * a new network file (nc_network), and the module's host fields. Called
+     * with the record's lock held.
+     *
+     * @param array $stored what the record contained before (storedInterview)
+     * @param array $progress the network file's `progress`: revision, writer, seq, step, protocolHash
+     */
+    private function writeInterview($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $stored, $progress, $t0)
     {
         $timings = [];
         $snapshot = json_decode($payload['snapshot'] ?? 'null', true);
         $rows = json_decode($payload['rows'] ?? 'null', true);
-        $finish = $payload['finish'] ?? [];
-        if (!is_array($snapshot) || !is_array($rows)) return ['error' => 'Bad finish payload.'];
+        $finish = $finished ? ($payload['finish'] ?? []) : null;
+        if (!is_array($snapshot) || !isset($snapshot['id']) || !is_array($rows)) return ['error' => 'Bad save payload.'];
 
-        // 1. Validate the design's rows against the project's metadata.
+        // 1. Nothing is changed in a locked record (REDCap::saveData would
+        //    refuse the values, but the instances in step 4 would already be
+        //    deleted).
         $Proj = new \Project($pid);
         $pk = $Proj->table_pk;
+        $locked = $this->lockedReason($Proj, $record, $event, $host);
+        if ($locked) return ['error' => $locked, 'locked' => true];
+
+        // 2. Validate the design's rows against the project's metadata.
         [$rows, $problems, $instances] = $this->validateRows($Proj, $record, $host, $rows, $event);
         if ($problems) return ['error' => 'The data dictionary does not match the protocol.', 'problems' => array_slice($problems, 0, 20)];
         [$rows, $fitNotes] = $this->fitValidation($Proj, $rows);
         $timings['validate'] = $this->ms($t0);
 
-        // 2. The full network first, so nothing is lost if a later step fails.
+        // 3. The full network first, so nothing is lost if a later step fails.
+        //    `progress` lets the interview resume from this file, and lets the
+        //    next save check that its window has seen this one.
         $network = [
             'format' => 'network-canvas-session/1',
             'protocol' => $payload['protocolLabel'] ?? '',
             'moduleVersion' => $this->VERSION,
             'runtimeVersion' => $this->runtimeVersion(),
+            'progress' => $progress,
             'finish' => $finish,
             'session' => '__NC_SESSION__',
         ];
@@ -800,48 +733,144 @@ HTML;
         // an edge's attributes) into [], which the exporter refuses.
         $networkJson = str_replace('"__NC_SESSION__"', (string)$payload['snapshot'], json_encode($network));
         $networkDoc = $this->storeJson($pid, $networkJson, $Proj->longitudinal ? "nc-network-$record-" . $Proj->getUniqueEventNames($event) . '.json' : "nc-network-$record.json");
+        if (!$networkDoc) return ['error' => 'The network file could not be stored.'];
         $timings['networkFile'] = $this->ms($t0);
 
-        // 3. Remove repeat instances left over from an earlier, larger save.
+        // 4. Remove repeat instances left over from an earlier, larger save
+        //    (people who were removed from the interview since then).
         $deleted = $this->deleteExtraInstances($Proj, $record, $instances, $event);
         $timings['deleteExtra'] = $this->ms($t0);
 
-        // 4. One saveData call: the design's rows, with the module's own host
-        //    fields merged into the record's non-repeating row.
+        // 5. One saveData call: the design's rows, with the module's own host
+        //    fields merged into the record's non-repeating row, which comes
+        //    first.
         $hostRow = [$pk => (string)$record] + $this->hostValues([
-            'status' => '2',
-            'sessionId' => (string)($snapshot['id'] ?? ''),
+            'status' => $finished ? '2' : '1',
+            'sessionId' => (string)$snapshot['id'],
             'mode' => $mode === 'survey' ? 'self' : 'coproduced',
             'interviewer' => $mode === 'survey' ? '' : (string)$user_id,
             'started' => $this->localTime($snapshot['startTime'] ?? null),
-            'finished' => $this->localTime($snapshot['finishTime'] ?? null) ?: date('Y-m-d H:i:s'),
-            'outcome' => (string)($finish['outcome'] ?? ''),
+            'finished' => $finished ? ($this->localTime($snapshot['finishTime'] ?? null) ?: date('Y-m-d H:i:s')) : '',
+            'outcome' => $finished ? (string)($finish['outcome'] ?? '') : '',
             'protocol' => (string)($payload['protocolLabel'] ?? ''),
             'network' => (string)$networkDoc,
             'moduleVersion' => $this->VERSION,
             'runtimeVersion' => $this->runtimeVersion(),
         ]);
-        if ($mode === 'data-entry') $hostRow["{$host}_complete"] = '2';
-        $merged = false;
-        foreach ($rows as &$r) {
-            if (!isset($r['redcap_repeat_instrument'])) { $r = array_merge($r, $hostRow); $merged = true; break; }
+        if ($finished && $mode === 'data-entry') $hostRow["{$host}_complete"] = '2';
+        $first = $hostRow;
+        foreach ($rows as $i => $r) {
+            if (isset($r['redcap_repeat_instrument'])) continue;
+            $first = array_merge($r, $hostRow);
+            unset($rows[$i]);
+            break;
         }
-        unset($r);
-        if (!$merged) array_unshift($rows, $hostRow);
+        $first += $this->calcDependencies($Proj, $event, $first);
+        array_unshift($rows, $first);
+        $rows = array_values($rows);
         $res = $this->save($pid, $rows, $event);
         $timings['saveData'] = $this->ms($t0);
-        if (!empty($res['errors'])) return ['error' => 'saveData failed', 'detail' => $res['errors'], 'timings' => $timings];
-        if ($fitNotes) {
-            \REDCap::logEvent('Network Canvas: values changed to match field validation', implode("\n", $fitNotes), null, (string)$record, $event, $pid);
+        if (!empty($res['errors'])) {
+            $this->discardFile($pid, $networkDoc);
+            return ['error' => 'saveData failed', 'detail' => $res['errors'], 'timings' => $timings];
         }
 
-        $this->log('Network Canvas interview finished', [
-            'record' => $record, 'mode' => $mode, 'rows' => count($rows), 'deleted_instances' => count($deleted),
-            'ms' => $timings['saveData'],
-        ]);
+        // 6. The network file that this save replaced. A file written while
+        //    the interview was in progress is only a working copy, like a
+        //    page of a survey that has not been submitted, so it is marked
+        //    for deletion (REDCap removes it from the server 30 days later).
+        //    A finished interview's file is kept in REDCap's file version
+        //    history.
+        $previousDoc = (string)($stored['host']['nc_network'] ?? '');
+        if ($previousDoc !== '' && $previousDoc !== (string)$networkDoc && ($stored['host']['nc_status'] ?? '') !== '2') {
+            $this->discardFile($pid, $previousDoc);
+        }
+
+        if ($finished) {
+            if ($fitNotes) {
+                \REDCap::logEvent('Network Canvas: values changed to match field validation', implode("\n", $fitNotes), null, (string)$record, $event, $pid);
+            }
+            $this->log('Network Canvas interview finished', [
+                'record' => $record, 'mode' => $mode, 'rows' => count($rows), 'deleted_instances' => count($deleted),
+                'ms' => $timings['saveData'],
+            ]);
+        }
         $values = [];
         foreach ($hostRow as $k => $v) if ($k !== $pk) $values[$k] = $v;
-        return ['ok' => true, 'rows' => count($rows), 'deleted' => $deleted, 'hostValues' => $values, 'timings' => $timings, 'warnings' => array_merge((array)($payload['warnings'] ?? []), $fitNotes)];
+        return [
+            'ok' => true,
+            'rows' => count($rows),
+            'deleted' => $deleted,
+            'hostValues' => $values,
+            'bytes' => strlen($networkJson),
+            'timings' => $timings,
+            'ms' => $this->ms($t0),
+            'warnings' => array_merge((array)($payload['warnings'] ?? []), $fitNotes),
+        ];
+    }
+
+    /**
+     * Why the interview cannot be saved into this record now: the whole
+     * record is locked, or the host instrument or an `nc_` instrument is
+     * locked in this event. Null when nothing is locked.
+     */
+    private function lockedReason($Proj, $record, $event, $host)
+    {
+        $pid = (int)$Proj->project_id;
+        $armId = (int)($Proj->eventInfo[$event]['arm_id'] ?? 0);
+        if ($armId && $this->query('select 1 from redcap_locking_records where project_id = ? and record = ? and arm_id = ? limit 1', [$pid, (string)$record, $armId])->fetch_assoc()) {
+            return 'This record is locked, so the interview cannot be saved.';
+        }
+        $row = $this->query(
+            "select form_name from redcap_locking_data where project_id = ? and record = ? and event_id = ? and (form_name = ? or form_name like 'nc\\_%') limit 1",
+            [$pid, (string)$record, (int)$event, (string)$host]
+        )->fetch_assoc();
+        if ($row) return 'The "' . $row['form_name'] . '" instrument of this record is locked, so the interview cannot be saved.';
+        return null;
+    }
+
+    /**
+     * REDCap::saveData recalculates only the calculated fields that depend
+     * on a field in the first row of the data (REDCap 17.3; reported to
+     * REDCap). The first row is the record's non-repeating row, so a
+     * calculation that uses only fields of repeating nc_ instruments (the
+     * people and relationships) would not be recalculated. Each such field is
+     * named in the first row with a blank value: a repeating instrument's
+     * field has no value in the non-repeating row, so the blank changes
+     * nothing.
+     *
+     * @return array<string,string> fields to add to the first row
+     */
+    private function calcDependencies($Proj, $event, $first)
+    {
+        $used = [];
+        foreach ($Proj->metadata as $m) {
+            $misc = (string)($m['misc'] ?? '');
+            if ($m['element_type'] !== 'calc' && !preg_match('/@CALC(TEXT|DATE)/', $misc)) continue;
+            preg_match_all('/\[([a-z][a-z0-9_]*)(?:\([^)]*\))?(?::[a-z-]+)?\]/', (string)$m['element_enum'] . ' ' . $misc, $mm);
+            foreach ($mm[1] as $f) $used[$f] = true;
+        }
+        $add = [];
+        foreach (array_keys($used) as $f) {
+            $meta = $Proj->metadata[$f] ?? null;
+            if (!$meta || !str_starts_with((string)$meta['form_name'], 'nc_') || !$Proj->isRepeatingForm($event, $meta['form_name'])) continue;
+            if ($Proj->longitudinal && !in_array($meta['form_name'], $Proj->eventsForms[$event] ?? [], true)) continue;
+            $key = $f;
+            if ($meta['element_type'] === 'checkbox') {
+                $codes = array_keys(parseEnum($meta['element_enum']));
+                if (!$codes) continue;
+                $key = $f . '___' . \Project::getExtendedCheckboxCodeFormatted($codes[0]);
+            }
+            if (!array_key_exists($key, $first)) $add[$key] = '';
+        }
+        return $add;
+    }
+
+    /** Marks a stored file for deletion (REDCap deletes it from the server 30 days later). */
+    private function discardFile($pid, $docId)
+    {
+        if (!ctype_digit((string)$docId)) return;
+        $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
     }
 
     /**

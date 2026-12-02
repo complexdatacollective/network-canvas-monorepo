@@ -122,7 +122,7 @@ async function connect(root, from, to) {
 }
 
 /**
- * @param {{ stopWhen?: (text: string) => boolean, log?: (s: string) => void, shot?: (name: string) => Promise<void> }} opts
+ * @param {{ stopWhen?: (text: string) => boolean, onScreen?: (text: string) => Promise<void>, log?: (s: string) => void, shot?: (name: string) => Promise<void> }} opts
  * @returns {Promise<'finished' | 'stopped'>}
  */
 export async function driveSnaaps(root, page, opts = {}) {
@@ -138,6 +138,8 @@ export async function driveSnaaps(root, page, opts = {}) {
   for (let guard = 0; guard < 80; guard++) {
     const text = await screenText(root);
     const key = text.slice(0, 80);
+    // Called on every screen, before it is changed (for checks between screens).
+    await opts.onScreen?.(text);
     if (opts.stopWhen?.(text)) return 'stopped';
 
     if (/You have reached the end of the interview/.test(text)) {

@@ -6,7 +6,6 @@ import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type CompletedAction,
-  createDebouncedSyncHandler,
   type FinishHandler,
   type InterviewPayload,
   type SessionSnapshot,
@@ -30,7 +29,12 @@ import {
 } from './adapter';
 import { openJournal } from './journal';
 import { prepareProtocol, preparePayload } from './prepareProtocol';
-import { chooseCopy, type JournalDecision, ProgressSync } from './progressSync';
+import {
+  chooseCopy,
+  type JournalDecision,
+  ProgressSync,
+  SavePoints,
+} from './progressSync';
 import { buildPlan, type RedcapPlan } from './redcap/perTypeInstruments';
 import {
   isPreviousWaveAsset,
@@ -64,9 +68,11 @@ type Loaded = {
 declare global {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- global augmentation needs an interface
   interface Window {
-    /** Test hooks: the page's save state and the resume decision. */
+    /** Test hooks: the page's save state, the resume decision, and a save. */
     NC_SYNC?: ProgressSync;
     NC_RESUME?: { decision: string; runtimeVersion: string };
+    /** Saves the interview into the record now, as at a save point. */
+    NC_SAVE_NOW?: () => Promise<void>;
   }
 }
 
@@ -179,7 +185,18 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
   );
   if (decision.use === 'server' && decision.reason !== 'no-local-copy')
     journal?.clear();
-  const sync = new ProgressSync(adapter, journal, server.revision);
+  const protocolLabel = `${name} (${protocol.hash.slice(0, 12)})`;
+  // A save point writes the same rows as the finish.
+  const sync = new ProgressSync(adapter, journal, server.revision, {
+    protocolLabel,
+    rowsFor: (snapshot) =>
+      storageDesign.records(mappable, snapshot.network, {
+        hostInstrument: adapter.hostInstrument,
+        recordIdField: adapter.recordIdField,
+        record: adapter.record,
+        names,
+      }),
+  });
 
   let session: SessionSnapshot;
   let step = 0;
@@ -231,7 +248,7 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
     mappable,
     names,
     step,
-    protocolLabel: `${name} (${protocol.hash.slice(0, 12)})`,
+    protocolLabel,
     sync,
     decision,
     wave,
@@ -250,20 +267,7 @@ export default function App() {
   const snapshotRef = useRef<SessionSnapshot | null>(null);
   const ownerRef = useRef<AssetUrlOwner | null>(null);
   const loadedRef = useRef<Loaded | null>(null);
-
-  const progressNow = useCallback(
-    (snapshot: SessionSnapshot): Progress | null => {
-      const l = loadedRef.current;
-      if (!l) return null;
-      return {
-        version: 2,
-        protocolHash: l.payload.protocol.hash,
-        step: stepRef.current,
-        snapshot,
-      };
-    },
-    [],
-  );
+  const pointsRef = useRef<SavePoints | null>(null);
 
   useEffect(() => {
     const start = async () => {
@@ -273,7 +277,22 @@ export default function App() {
         snapshotRef.current = l.payload.session;
         stepRef.current = l.step;
         l.sync.onConflict = () => setConflict(true);
+        const hash = l.payload.protocol.hash;
+        const progressOf = (
+          snapshot: SessionSnapshot,
+          at: number,
+        ): Progress => ({ version: 2, protocolHash: hash, step: at, snapshot });
+        // Changes that this browser kept but REDCap never received are not
+        // in the record yet.
+        const points = new SavePoints(
+          l.sync,
+          progressOf,
+          { snapshot: l.payload.session, step: l.step },
+          { savedInRecord: l.decision.use === 'server' },
+        );
+        pointsRef.current = points;
         window.NC_SYNC = l.sync;
+        window.NC_SAVE_NOW = () => points.save(false);
         window.NC_RESUME = {
           decision: `${l.decision.use}:${l.decision.reason}`,
           runtimeVersion: __INTERVIEW_VERSION__,
@@ -281,63 +300,32 @@ export default function App() {
         setStep(l.step);
         setLoaded(l);
         if (l.decision.use === 'journal') {
-          // Changes this browser kept but the server never confirmed: save
+          // Changes this browser kept but the record does not have: save
           // them now, before anything else can happen.
-          const progress = progressNow(l.payload.session);
-          if (progress) {
-            l.sync.record(progress);
-            await l.sync.send(progress, false);
-          }
+          l.sync.record(progressOf(l.payload.session, l.step));
+          await points.save(false);
         }
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : String(e));
       }
     };
     void start();
-  }, [adapter, progressNow]);
+  }, [adapter]);
 
-  // One rate-limited writer for both kinds of change: a session change
-  // (onSync) and a step change, which is not part of the session but is
-  // needed to resume where the participant was.
-  const write = useMemo(
-    () =>
-      createDebouncedSyncHandler(
-        async (_id, snapshot, { unloading }) => {
-          const l = loadedRef.current;
-          const progress = progressNow(snapshot);
-          if (!l || !progress) return;
-          await l.sync.send(progress, unloading);
-        },
-        { waitMs: 1500 },
-      ),
-    [progressNow],
-  );
+  // Every change goes to the write-ahead copy at once; the record is written
+  // at the save points (SavePoints in progressSync.ts).
+  const onSync = useCallback<SyncHandler>(async (_id, snapshot, options) => {
+    snapshotRef.current = snapshot;
+    await pointsRef.current?.change(snapshot, options);
+  }, []);
 
-  const onSync = useCallback<SyncHandler>(
-    (id, snapshot, options) => {
-      snapshotRef.current = snapshot;
-      const progress = progressNow(snapshot);
-      // Every change goes to the write-ahead copy at once; the server write
-      // is rate-limited.
-      if (progress && !options.unloading)
-        loadedRef.current?.sync.record(progress);
-      return write(id, snapshot, options);
-    },
-    [write, progressNow],
-  );
-
-  const onStepChange = useCallback<StepChangeHandler>(
-    (next) => {
-      stepRef.current = next;
-      setStep(next);
-      const snapshot = snapshotRef.current;
-      if (!snapshot) return;
-      const progress = progressNow(snapshot);
-      if (progress) loadedRef.current?.sync.record(progress);
-      void write(snapshot.id, snapshot, { immediate: false, unloading: false });
-    },
-    [write, progressNow],
-  );
+  // The step is not part of the session, but is needed to resume where the
+  // participant was.
+  const onStepChange = useCallback<StepChangeHandler>((next) => {
+    stepRef.current = next;
+    setStep(next);
+    pointsRef.current?.stepChanged(next);
+  }, []);
 
   const onRequestAsset = useCallback(async (assetId: string) => {
     // Longitudinal: the previous-wave roster is made here for this record,
@@ -376,6 +364,7 @@ export default function App() {
       if (!l || !snapshot) throw new Error('Nothing to save');
       if (l.sync.conflict)
         throw new Error('This interview was saved from another window.');
+      pointsRef.current?.stop();
       const { rows, counts, warnings } = storageDesign.records(
         l.mappable,
         snapshot.network,
@@ -389,6 +378,8 @@ export default function App() {
       const res = await adapter.finish({
         ...l.sync.state(),
         sessionId: snapshot.id,
+        step: stepRef.current,
+        protocolHash: l.payload.protocol.hash,
         finish,
         snapshot,
         rows,

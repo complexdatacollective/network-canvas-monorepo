@@ -166,6 +166,17 @@ export async function interviewFrame(page, { timeout = 60000 } = {}) {
   return frame;
 }
 
+/**
+ * Saves the interview into the record now, as at a save point (the end of a
+ * stage), and waits until REDCap has it. The interview saves only at save
+ * points, so a script that checks the record after a change calls this.
+ */
+export async function saveNow(page) {
+  await page.evaluate(() =>
+    document.getElementById('nc-frame').contentWindow.NC_SAVE_NOW(),
+  );
+}
+
 export async function screenText(frame) {
   return (await frame.locator('main').first().innerText()).replace(/\s+/g, ' ');
 }
@@ -206,30 +217,102 @@ export function sql(query) {
   }
 }
 
-/** The module's stored progress entries for a record (normally exactly one). */
-export function progressEntries(pid, recordId) {
+const quoteSql = (v) => `'${String(v).replace(/[\\']/g, '')}'`;
+
+/**
+ * Log entries in which an earlier version of the module kept an unfinished
+ * interview (message "nc-progress"); the current version only reads them to
+ * resume such an interview, and removes them at its first save.
+ */
+export function legacyProgressEntries(pid, recordId) {
   const rows = sql(
     `select l.log_id, max(case when p.name='revision' then p.value end), max(case when p.name='writer' then p.value end), ` +
-      `max(case when p.name='seq' then p.value end), max(case when p.name='unloading' then p.value end), ` +
-      `max(case when p.name='progress' then length(p.value) end), l.timestamp ` +
+      `max(case when p.name='seq' then p.value end), max(case when p.name='progress' then length(p.value) end) ` +
       `from redcap_external_modules_log l join redcap_external_modules_log_parameters p on p.log_id = l.log_id ` +
-      `where l.project_id = ${Number(pid)} and l.record = '${String(recordId).replace(/'/g, '')}' and l.message = 'nc-progress' group by l.log_id order by l.log_id`,
+      `where l.project_id = ${Number(pid)} and l.record = ${quoteSql(recordId)} and l.message = 'nc-progress' group by l.log_id order by l.log_id`,
   );
   return rows
     ? rows.split('\n').map((r) => {
-        const [logId, revision, writer, seq, unloading, bytes, timestamp] =
-          r.split('\t');
+        const [logId, revision, writer, seq, bytes] = r.split('\t');
         return {
           logId: Number(logId),
           revision: Number(revision),
           writer,
           seq: Number(seq),
-          unloading: unloading === '1',
           bytes: Number(bytes),
-          timestamp,
         };
       })
     : [];
+}
+
+/**
+ * The module's log entries for a record (any message), and the size of
+ * their parameters: what the module keeps outside the record.
+ */
+export function moduleLogEntries(pid, recordId) {
+  const [count, bytes] = sql(
+    `select count(distinct l.log_id), coalesce(sum(length(p.value)), 0) from redcap_external_modules_log l ` +
+      `left join redcap_external_modules_log_parameters p on p.log_id = l.log_id ` +
+      `where l.project_id = ${Number(pid)} and l.record = ${quoteSql(recordId)}`,
+  ).split('\t');
+  return { count: Number(count), bytes: Number(bytes) };
+}
+
+/**
+ * The network files (nc-network-*.json) that REDCap stores for a project, or
+ * for one record: all of them, and those not marked for deletion.
+ */
+export function storedFiles(pid, recordId = null) {
+  const id = String(recordId);
+  const names =
+    recordId === null
+      ? `doc_name like 'nc-network-%'`
+      : `(doc_name = ${quoteSql(`nc-network-${id}.json`)} or doc_name like ${quoteSql(`nc-network-${id}-%`)})`;
+  const [total, live] = sql(
+    `select count(*), coalesce(sum(delete_date is null), 0) from redcap_edocs_metadata where project_id = ${Number(pid)} and ${names}`,
+  ).split('\t');
+  return { total: Number(total), live: Number(live) };
+}
+
+/** The record's network file (nc_network), parsed; null when it has none. */
+export async function networkFile(project, recordId, event = null) {
+  const res = await api(project, {
+    content: 'file',
+    action: 'export',
+    record: recordId,
+    field: 'nc_network',
+    ...(event ? { event } : {}),
+  });
+  return res && typeof res === 'object' && !res.error ? res : null;
+}
+
+/**
+ * What the record contains of the interview, by event: nc_status, the
+ * network file's document ID, the number of instances of each repeating
+ * nc_ instrument, the number of nc_ fields with a value in the
+ * non-repeating row, and any calculated fields named calc_* (test projects).
+ */
+export async function recordSummary(project, recordId) {
+  const rows = await record(project, recordId);
+  const out = {};
+  for (const row of rows) {
+    const ev = row.redcap_event_name ?? '-';
+    out[ev] ??= { status: '', network: '', instances: {}, filled: 0 };
+    const e = out[ev];
+    if (row.redcap_repeat_instrument) {
+      e.instances[row.redcap_repeat_instrument] =
+        (e.instances[row.redcap_repeat_instrument] ?? 0) + 1;
+      continue;
+    }
+    e.status = row.nc_status ?? '';
+    e.network = row.nc_network ?? '';
+    const calcs = Object.entries(row).filter(([k]) => k.startsWith('calc_'));
+    if (calcs.length) e.calcs = Object.fromEntries(calcs);
+    e.filled = Object.entries(row).filter(
+      ([k, v]) => k.startsWith('nc_') && v !== '' && !k.endsWith('_complete'),
+    ).length;
+  }
+  return out;
 }
 
 /** REDCap audit-log (redcap_log_event*) entries for a record. */
@@ -239,7 +322,7 @@ export function auditCount(pid, recordId) {
   );
   return Number(
     sql(
-      `select count(*) from ${table} where project_id = ${Number(pid)} and pk = '${String(recordId).replace(/'/g, '')}'`,
+      `select count(*) from ${table} where project_id = ${Number(pid)} and pk = ${quoteSql(recordId)}`,
     ),
   );
 }

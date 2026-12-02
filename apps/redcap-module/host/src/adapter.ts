@@ -3,7 +3,10 @@ import type { SessionFinish, SessionSnapshot } from '@codaco/interview';
 import type { ProtocolPayload } from './prepareProtocol';
 import type { RecordRow } from './redcap/dictionary';
 
-/** What the module stores as the record's progress (one module log entry). */
+/**
+ * An unfinished interview: the session and the step to resume at. The module
+ * stores it in the record's network file (nc_network).
+ */
 export type Progress = {
   version: 2;
   protocolHash: string;
@@ -48,8 +51,15 @@ export type WaveInfo = {
   } | null;
 };
 
+/**
+ * A save point: the whole interview, written into the record as the finish
+ * writes it (the session, and the storage design's rows).
+ */
 export type SaveRequest = WriterState & {
   progress: Progress;
+  rows: RecordRow[];
+  warnings: string[];
+  protocolLabel: string;
   unloading: boolean;
 };
 export type SaveResult =
@@ -58,6 +68,8 @@ export type SaveResult =
 
 export type FinishRequest = WriterState & {
   sessionId: string;
+  step: number;
+  protocolHash: string;
   finish: SessionFinish;
   snapshot: SessionSnapshot;
   rows: RecordRow[];
