@@ -168,8 +168,9 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
     focalTypes: [person],
     listedTypes: [person],
   });
-  // The repeated pairs setting is saved only while the dialog shows it.
-  expect(stage.prompts[0]).not.toHaveProperty('removeAfterConsideration');
+  // A directed type never asks about a pair twice, so the dialog hides the
+  // repeated pairs setting, but the prompt keeps the value that it had.
+  expect(stage.prompts[0]).toHaveProperty('removeAfterConsideration', true);
 });
 
 // On a stage with two node types, a prompt names its focal and its listed
@@ -307,7 +308,7 @@ test('saves the focal and listed node types of prompts on a stage with two node 
     focalTypes: [person, familyMember],
     listedTypes: [person],
   });
-  expect(stage.prompts[1]).not.toHaveProperty('removeAfterConsideration');
+  expect(stage.prompts[1]).toHaveProperty('removeAfterConsideration', true);
   expect(stage.prompts[2]).toMatchObject({
     createEdge: knows,
     focalTypes: [person, familyMember],
