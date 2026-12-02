@@ -99,6 +99,14 @@ means:
   whether a One-to-Many Dyad Census prompt asks about the same edge on the
   turns of both of its nodes, so that its `removeAfterConsideration` setting
   changes something. This happens only on an undirected edge type
+- `getCensusPairQuestions(codebook, edgeType, firstType, secondType)`, for
+  the questions that a Dyad Census or Tie Strength Census asks about a pair of
+  nodes of the two types: none, one in either direction, or one for each
+  direction
+- `getCensusTypePairs(codebook, edgeType, nodeTypes)`, for those questions
+  about every pair of `nodeTypes`, including each type paired with itself
+- `censusQuestionCount(questions)`, for the number of questions that a result
+  of `getCensusPairQuestions` stands for
 - `getEligibleOrderedPairs(codebook, edgeType, nodes)`
 - `validateNetworkAgainstEndpointRules(network, codebook)`
 - `collapseUndirectedEndpointRules(rules)`

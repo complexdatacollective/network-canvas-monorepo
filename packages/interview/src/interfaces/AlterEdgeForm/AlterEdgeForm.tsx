@@ -73,7 +73,12 @@ function EdgeHeader({ item }: { item: NcEdge }) {
           <div
             className={cx(
               edgeColorMap[edgeColor],
-              'mx-[-1.5rem] flex h-2 w-32 items-center justify-end bg-(--edge-color)',
+              'ms-[-1.5rem] flex h-2 items-center justify-end bg-(--edge-color)',
+              // The nodes stay 5rem apart. A directed line ends 2px inside
+              // the base of its 2rem arrowhead, which ends at the second node.
+              directed
+                ? 'me-[calc(2rem-2px)] w-[calc(4.5rem+2px)]'
+                : 'me-[-1.5rem] w-32',
             )}
           >
             {directed && (

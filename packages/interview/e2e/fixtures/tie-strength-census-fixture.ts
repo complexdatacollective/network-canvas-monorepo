@@ -78,9 +78,9 @@ export class TieStrengthCensusFixture {
       .not.toEqual(previousLabels);
   }
 
-  /** The Pair connector div carrying the edge-color class (Pair.tsx:84-93). */
+  /** The line between the pair's two nodes, which carries the edge color. */
   get connector(): Locator {
-    return this.page.locator('div[class*="mx-\\[-1\\.5rem\\]"]');
+    return this.page.locator('[data-pair-edge]');
   }
 
   /** True once the connector's showEdge animation has committed (Pair.tsx:39-42,92). */

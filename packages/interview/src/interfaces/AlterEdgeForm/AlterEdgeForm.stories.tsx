@@ -13,6 +13,7 @@ import {
   type ArrowheadPair,
   arrowGeometry,
   expectArrowPointsAtTarget,
+  expectLineStopsAtArrowBase,
 } from '../../components/pairArrowheadGeometry';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
@@ -368,6 +369,7 @@ export const Directed: Story = {
       slideHeader(canvasElement).getByText('From Sam to Alex'),
     ).toHaveAttribute('lang', 'en');
     await expectArrowPointsAtTarget(() => headerPair(canvasElement));
+    await expectLineStopsAtArrowBase(() => headerPair(canvasElement));
 
     await nextConnection(canvasElement);
     await waitFor(() =>

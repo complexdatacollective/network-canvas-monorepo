@@ -119,7 +119,7 @@ export class DyadCensusFixture {
 
   /** The animated edge connector between the two pair nodes. */
   get connector(): Locator {
-    return this.page.locator('div[class*="mx-[-1.5rem]"]').first();
+    return this.page.locator('[data-pair-edge]').first();
   }
 
   /** Pip dots shown only when the stage has more than one prompt. */
