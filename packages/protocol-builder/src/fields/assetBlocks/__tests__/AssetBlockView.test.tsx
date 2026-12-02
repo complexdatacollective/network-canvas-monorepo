@@ -19,8 +19,6 @@ const attributes = assetBlockAttributes;
 
 const IMAGE_DESCRIPTION_HINT =
   'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.';
-const FILE_HINT =
-  'The file shown here. Choosing another keeps the description and other settings.';
 
 /**
  * A stand-in for the resource picker: a field's control that says which file
@@ -145,10 +143,8 @@ const setup = ({
       </div>
     );
   const { rerender } = render(drawn(viewProps));
-  const button =
-    found === undefined
-      ? screen.queryByRole('button', { name: 'Block settings' })
-      : settingsButton(found.kind);
+  // A file that cannot be shown has no settings.
+  const button = found === undefined ? null : settingsButton(found.kind);
   if (openSettings && button !== null) {
     act(() => {
       fireEvent.click(button);
@@ -167,10 +163,12 @@ const setup = ({
 };
 
 const description = () => screen.queryByRole('textbox');
-// Named for what it deletes ("Delete image"), or "Delete" for a file that
-// the page cannot show.
+// In the block's tab, named for what it deletes ("Delete image"), or
+// "Delete block" for a file that the page cannot show.
 const deleteButton = () =>
-  screen.queryByRole('button', { name: /^Delete( image| audio| video)?$/ });
+  screen.queryByRole('button', {
+    name: /^Delete (image|audio|video|block)$/,
+  });
 const fileField = (name: string) => screen.queryByRole('group', { name });
 
 describe('the settings button of a block', () => {
@@ -208,12 +206,52 @@ describe('the settings button of a block', () => {
   });
 });
 
+describe('the delete button of a block', () => {
+  it.each([
+    ['image', 'Delete image'],
+    ['audio', 'Delete audio'],
+    ['video', 'Delete video'],
+  ] as const)(
+    'stands in the tab of the %s, after its settings button, named for what it deletes',
+    (kind, name) => {
+      setup({ kind, openSettings: false });
+      const tab = settingsButton(kind)?.closest('[data-block-tab]');
+      expect(
+        [...(tab?.querySelectorAll('button') ?? [])].map((button) =>
+          button.getAttribute('aria-label'),
+        ),
+      ).toEqual([SETTINGS_NAMES[kind], name]);
+      // Enter on the selected block opens the settings, not this.
+      expect(deleteButton()).not.toHaveAttribute('data-block-action');
+    },
+  );
+
+  it('deletes the block, and nothing else', async () => {
+    const { user, remove, update } = setup({ openSettings: false });
+    await user.click(screen.getByRole('button', { name: 'Delete image' }));
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('is not shown where the tab is not', () => {
+    setup({ selected: false, openSettings: false });
+    expect(deleteButton()).toBeNull();
+  });
+});
+
 describe('the settings of a block', () => {
   it('are not open until their button is pressed, however the block is selected', () => {
     setup({ openSettings: false });
     expect(description()).toBeNull();
-    expect(deleteButton()).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('do not delete the block: its tab does', () => {
+    setup();
+    expect(
+      screen.getByRole('dialog', { name: 'Image settings' }),
+    ).not.toContainElement(deleteButton());
+    expect(deleteButton()?.closest('[data-block-tab]')).not.toBeNull();
   });
 
   it('open from their button, and select the block as they do', () => {
@@ -227,7 +265,6 @@ describe('the settings of a block', () => {
       fireEvent.click(settingsButton() as HTMLElement);
     });
     expect(description()).toBeInTheDocument();
-    expect(deleteButton()).toBeInTheDocument();
     expect(settingsButton()).toHaveAttribute('aria-expanded', 'true');
     // Selected, with focus left for the settings to take: not put back in
     // the text, which would take it from them.
@@ -271,15 +308,6 @@ describe('the settings of a block', () => {
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
     });
-
-    it('says how its size is changed, as the handle has no words of its own', () => {
-      setup({ kind: 'image' });
-      expect(
-        screen.getByText(
-          'To change the size of the image, drag the handle at its bottom corner.',
-        ),
-      ).toBeInTheDocument();
-    });
   });
 
   describe('for a video', () => {
@@ -294,15 +322,6 @@ describe('the settings of a block', () => {
       expect(screen.queryByRole('group', { name: 'Display size' })).toBeNull();
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
     });
-
-    it('says how its size is changed', () => {
-      setup({ kind: 'video' });
-      expect(
-        screen.getByText(
-          'To change the size of the video, drag the handle at its bottom corner.',
-        ),
-      ).toBeInTheDocument();
-    });
   });
 
   describe('for audio', () => {
@@ -313,8 +332,6 @@ describe('the settings of a block', () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole('group', { name: 'Display size' })).toBeNull();
       expect(screen.queryByRole('group', { name: 'Alignment' })).toBeNull();
-      // Audio is drawn with no size, so nothing says how to change one.
-      expect(screen.queryByText(/To change the size/)).toBeNull();
     });
   });
 
@@ -350,17 +367,9 @@ describe('the settings of a block', () => {
       ).toBeChecked();
     });
 
-    it('removes the block', async () => {
-      const { user, remove, update } = setup();
-      await user.click(screen.getByRole('button', { name: 'Delete image' }));
-      expect(remove).toHaveBeenCalledTimes(1);
-      expect(update).not.toHaveBeenCalled();
-    });
-
     it('offers the file as a field of its own, named for its kind', () => {
       setup({ kind: 'video', withFileField: true });
       const field = fileField('Video');
-      expect(field).toHaveAccessibleDescription(FILE_HINT);
       expect(field).toHaveAttribute('data-kind', 'video');
       expect(field).toHaveAttribute('data-value', 'a1');
       expect(
@@ -424,7 +433,6 @@ describe('the settings of a block', () => {
       expect(
         screen.queryByRole('button', { name: 'Change the image' }),
       ).toBeNull();
-      expect(deleteButton()).toBeInTheDocument();
     });
 
     it('offers no file field for a file it cannot show', () => {
@@ -482,17 +490,14 @@ describe('the drawing of a block', () => {
   it('offers only removal for a file it cannot show', () => {
     setup({ known: null });
     expect(description()).toBeNull();
-    expect(deleteButton()).toHaveAccessibleName('Delete');
-    expect(
-      screen.getByRole('dialog', { name: 'Block settings' }),
-    ).toContainElement(deleteButton());
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(
       screen
         .getAllByRole('button')
         .map(
           (button) => button.getAttribute('aria-label') ?? button.textContent,
         ),
-    ).toEqual(['Block settings', 'Delete']);
+    ).toEqual(['Delete block']);
   });
 });
 

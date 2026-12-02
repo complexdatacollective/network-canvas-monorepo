@@ -32,6 +32,20 @@ export type IntrinsicDynamicValue = keyof typeof INTRINSIC_DYNAMIC_VALUES;
 const isIntrinsic = (path: string): path is IntrinsicDynamicValue =>
   Object.hasOwn(INTRINSIC_DYNAMIC_VALUES, path);
 
+// A contextual value's name: one camelCase word, as Network Canvas's
+// catalogs name the arguments of their wording (`count`, `isYou`).
+const CONTEXTUAL_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/**
+ * Whether `name` can name a contextual value (see `contextual-values.ts`):
+ * one camelCase word that is not the name of an interview attribute. Every
+ * other kind of name contains an underscore (`ego_<id>`, `node_label`,
+ * `condition_<id>`, `function_<id>`, `<role>_dynamic_<id>`), so no other
+ * name is one.
+ */
+export const isContextualName = (name: string): boolean =>
+  CONTEXTUAL_NAME.test(name) && !isIntrinsic(name);
+
 /**
  * Whose value it is: the participant (`ego`), the one entity a form or
  * interface is on (`node`, `edge`), the two nodes a Dyad Census asks about
@@ -148,6 +162,10 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
 /**
  * What one name in a message stands for:
  * - `intrinsic`, a value the interview knows (`now`);
+ * - `contextual`, a value that Network Canvas supplies where a piece of
+ *   built-in wording is shown, named by the argument name that its catalogs
+ *   use (`count`, `isYou`; see `contextual-values.ts`). Whether text at a
+ *   site may use it is the site's binding's to say;
  * - `label`, the label the interview shows on a node (`node_label`);
  * - `condition`, whether one of the conditions declared beside the text is
  *   met (`condition_<id>`);
@@ -161,6 +179,7 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
  */
 export type ParsedDynamicValuePath =
   | Readonly<{ kind: 'intrinsic'; name: IntrinsicDynamicValue }>
+  | Readonly<{ kind: 'contextual'; name: string }>
   | Readonly<{ kind: 'label'; role: LabelledDynamicValueRole }>
   | Readonly<{ kind: 'condition'; conditionId: string }>
   | Readonly<{ kind: 'function'; id: string }>
@@ -179,6 +198,7 @@ export type ParsedDynamicValuePath =
 const nameOf = (value: ParsedDynamicValuePath): string => {
   switch (value.kind) {
     case 'intrinsic':
+    case 'contextual':
       return value.name;
     case 'label':
       return `${value.role}_${LABEL_WORD}`;
@@ -224,7 +244,8 @@ const asDynamicValueName = (name: string) => name as DynamicValueName;
  * - a condition: `condition_<condition id>`;
  * - a use of a function: `function_<function id>`;
  * - today's date and the interview attributes: `now`, `protocolName`,
- *   `interviewLanguage`, `interviewId`.
+ *   `interviewLanguage`, `interviewId`;
+ * - a contextual value: its argument name, as `count`.
  */
 export const dynamicValueNameFor = (
   value: ParsedDynamicValuePath,
@@ -238,6 +259,7 @@ export const parseDynamicValueName = (
   name: string,
 ): ParsedDynamicValuePath | undefined => {
   if (isIntrinsic(name)) return { kind: 'intrinsic', name };
+  if (isContextualName(name)) return { kind: 'contextual', name };
   const separator = name.indexOf('_');
   if (separator <= 0) return undefined;
   const head = name.slice(0, separator);

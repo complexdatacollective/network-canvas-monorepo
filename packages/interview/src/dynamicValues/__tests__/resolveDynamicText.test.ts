@@ -167,18 +167,30 @@ describe('resolveDynamicText', () => {
     }
   });
 
-  it('gives no warning for interface wording that is only scanned for values', () => {
+  it('gives no warning for built-in wording that is only scanned for values', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      // Interface wording has arguments of its own, such as `count`; scanning
-      // a stage for values reads it, and must neither warn nor need Vite's
-      // environment, which hosts such as Fresco do not have.
+      // Built-in wording shows contextual values, such as `count`, which the
+      // place that shows it supplies; scanning a stage for values reads it,
+      // and must neither warn nor need Vite's environment, which hosts such
+      // as Fresco do not have.
       expect(
         showsDynamicValues({
           minNodesNotice: '{count, plural, one {# more} other {# more}}',
         }),
-      ).toBe(false);
+      ).toBe(true);
       expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('warns of a contextual value that the place showing the wording does not supply', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(resolve('Add {forgottenValue} more', {})?.text).toBe('Add  more');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]?.[0]).toContain('"forgottenValue"');
     } finally {
       warn.mockRestore();
     }
@@ -212,14 +224,21 @@ describe('showsDynamicValues', () => {
     );
   });
 
-  it('finds none in text without values, or with only other arguments', () => {
+  it('finds none in text without values', () => {
     expect(
       showsDynamicValues({
         prompts: [{ text: { en: "Hello '{'there'}'" } }],
-        wording: { you: { en: '{isYou, select, true {You} other {{name}}}' } },
         count: 3,
       }),
     ).toBe(false);
+  });
+
+  it('finds the contextual values of built-in wording', () => {
+    expect(
+      showsDynamicValues({
+        wording: { you: { en: '{isYou, select, true {You} other {{name}}}' } },
+      }),
+    ).toBe(true);
   });
 });
 

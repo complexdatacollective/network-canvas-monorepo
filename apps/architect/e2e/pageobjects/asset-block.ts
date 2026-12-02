@@ -60,6 +60,20 @@ export class AssetBlocks {
   }
 
   /**
+   * The button in the tab of `block`, after its settings button, that
+   * deletes the block.
+   */
+  deleteButton(
+    block: Locator,
+    kind: 'Image' | 'Video' | 'Audio' = 'Image',
+  ): Locator {
+    return block.getByRole('button', {
+      name: `Delete ${kind.toLowerCase()}`,
+      exact: true,
+    });
+  }
+
+  /**
    * Selects `block` with a click on its file, opens its settings from the
    * button in its tab, and answers with them.
    */

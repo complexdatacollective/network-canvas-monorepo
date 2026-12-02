@@ -5,7 +5,7 @@ import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
-import type { MessageArguments } from '../../localization/messageArguments.ts';
+import type { ContextualBinding } from './contextual-values.ts';
 import { isDefaultNodeLabel } from './dynamic-attributes.ts';
 import {
   BUTTONS_INTERFACE_TEXT,
@@ -29,8 +29,8 @@ import {
 import {
   heldTranslations,
   type LocalizedString,
-  localizedMessage,
   localizedString,
+  type LocalizedTextShape,
   nonBlankText,
 } from './localized-string.ts';
 import { placesByTapping } from './stage-wording/bins.ts';
@@ -584,15 +584,22 @@ type GroupName = keyof typeof INTERFACE_TEXT_GROUPS;
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keys of the `as const` INTERFACE_TEXT_GROUPS table, so exactly GroupName
 const GROUP_NAMES = Object.keys(INTERFACE_TEXT_GROUPS) as GroupName[];
 
+/**
+ * The schema of one interface text: its shape (one plain line unless the
+ * entry says otherwise), at the `interfaceText` site, with the contextual
+ * values of its wording.
+ */
 const entrySchema = (entry: InterfaceTextEntry) =>
-  entry.arguments === undefined
-    ? localizedString(
-        nonBlankText(),
-        entry.shape ?? { format: 'plain', lines: 'single' },
-      )
-    : localizedMessage(nonBlankText(), {
-        arguments: entry.arguments,
-      });
+  localizedString(
+    nonBlankText(),
+    entry.shape ?? { format: 'plain', lines: 'single' },
+    {
+      dynamicValues: 'interfaceText',
+      ...(entry.contextualValues === undefined
+        ? {}
+        : { contextualValues: entry.contextualValues }),
+    },
+  );
 
 /**
  * A group whose entries are each optional: the interview shows Network
@@ -641,15 +648,31 @@ export type InterfaceText = Readonly<
 const isGroupName = (group: string): group is GroupName =>
   Object.hasOwn(INTERFACE_TEXT_GROUPS, group);
 
-/** The arguments one interface text may use, when it takes any. */
-export const interfaceTextArguments = (
+/**
+ * The contextual values that Network Canvas supplies where one interface text
+ * is shown (see `contextual-values.ts`), when it supplies any.
+ */
+export const interfaceTextContextualValues = (
   group: string,
   key: string,
-): MessageArguments | undefined => {
+): ContextualBinding | undefined => {
   if (!isGroupName(group)) return undefined;
   const entries: Readonly<Record<string, InterfaceTextEntry | undefined>> =
     INTERFACE_TEXT_GROUPS[group].entries;
-  return entries[key]?.arguments;
+  return entries[key]?.contextualValues;
+};
+
+/**
+ * What one interface text may contain (see `LocalizedTextShape`): one plain
+ * line, unless its entry says otherwise.
+ */
+export const interfaceTextShape = (
+  group: string,
+  key: string,
+): LocalizedTextShape => {
+  const entries: Readonly<Record<string, InterfaceTextEntry | undefined>> =
+    isGroupName(group) ? INTERFACE_TEXT_GROUPS[group].entries : {};
+  return entries[key]?.shape ?? { format: 'plain', lines: 'single' };
 };
 
 /**

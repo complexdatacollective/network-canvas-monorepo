@@ -77,16 +77,19 @@ describe('DynamicMessageSummary', () => {
 
   it('shows a choice that is not inline logic as the pill of the value it is on, never its versions', () => {
     const { getByTestId } = renderSummary(
-      'You have {n, plural, one {**#** friend} other {**#** friends}}.',
+      // A name that is no value at all: a choice on one is not logic.
+      'You have {not_a_value, plural, one {**#** friend} other {**#** friends}}.',
       true,
     );
     const summary = getByTestId('summary');
 
-    expect(summary).toHaveTextContent(/^You have n\.$/);
+    expect(summary).toHaveTextContent(/^You have not_a_value\.$/);
     expect(
       summary.querySelectorAll('data[data-variable-pill-size]'),
     ).toHaveLength(1);
-    expect(summary.querySelector('data[value="n"]')).toHaveTextContent('n');
+    expect(
+      summary.querySelector('data[value="not_a_value"]'),
+    ).toHaveTextContent('not_a_value');
     expect(summary.textContent).not.toContain('friend');
   });
 

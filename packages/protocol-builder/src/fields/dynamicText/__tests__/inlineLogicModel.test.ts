@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+
 import type { DynamicValueChoice } from '../../../localization/dynamicValueCatalog.ts';
 import {
   conditionVersionKey,
@@ -16,6 +18,18 @@ import { numberChoices } from '../logicOptions.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
+
+/** An attribute of the node, which the interview may not know. */
+const MOOD = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: '33333333-3333-4333-8333-333333333333',
+});
+const AGE = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: '44444444-4444-4444-8444-444444444444',
+});
 
 const labels: InlineLogicLabels = {
   logicLabel: (meta) => `Logic ${meta.kind}`,
@@ -41,7 +55,7 @@ describe('the settings of inline logic', () => {
     const state: LogicBlockState = {
       option: 'answers',
       conditionVersions: [],
-      value: 'mood',
+      value: MOOD,
       answerKeys: ['happy', 'sad'],
     };
     const { meta, keys } = inlineLogicOf(state, 'en');
@@ -49,11 +63,32 @@ describe('the settings of inline logic', () => {
     expect(inlineLogicStateOf(meta, keys)).toEqual(state);
   });
 
+  /**
+   * Built-in wording's contextual attributes are always supplied where it is
+   * shown, so logic on one has no version for when it is not known.
+   */
+  it('gives logic on a contextual attribute no version for when it is not known', () => {
+    const answers: LogicBlockState = {
+      option: 'answers',
+      conditionVersions: [],
+      value: 'isYou',
+      answerKeys: ['true'],
+    };
+    expect(inlineLogicOf(answers, 'en').keys).toEqual(['true', 'otherwise']);
+    const number: LogicBlockState = {
+      option: 'number',
+      conditionVersions: [],
+      value: 'count',
+      answerKeys: [],
+    };
+    expect(inlineLogicOf(number, 'en').keys).toEqual(['one', 'other']);
+  });
+
   it('gives a number a version for each plural form of the language being edited', () => {
     const state: LogicBlockState = {
       option: 'number',
       conditionVersions: [],
-      value: 'age',
+      value: AGE,
       answerKeys: [],
     };
     expect(inlineLogicOf(state, 'en').keys).toEqual([

@@ -3,11 +3,9 @@ import {
   cleanup,
   fireEvent,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Editor, type TiptapEditorHTMLElement } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
 import {
   Fragment,
   type Mark,
@@ -18,7 +16,6 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { insertAtCaret } from '../richText/allowedHere';
 import {
   assetBlockInsertion,
@@ -96,7 +93,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const draw = () =>
   renderSections({
     value: FORM,
-    versions: { mode: 'rows' },
+    versions: { onActivate: () => undefined },
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,
@@ -110,16 +107,6 @@ type View = ReturnType<typeof draw>;
 
 /** The editor drawn, and the one the caret is in (a version's, or the same). */
 type Context = Readonly<{ view: View; main: Editor; target: Editor }>;
-
-const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
-  'editor' in element && element.editor instanceof Editor;
-
-const editorOf = (element: HTMLElement): Editor => {
-  if (!hasEditor(element) || element.editor === undefined) {
-    throw new Error('not a rich text editor');
-  }
-  return element.editor;
-};
 
 const setSelection = (
   editor: Editor,
@@ -159,27 +146,6 @@ const selectFirst = (name: string) => (editor: Editor) => {
   setSelection(editor, (into) =>
     NodeSelection.create(into.state.doc, position),
   );
-};
-
-/** Opens the set of versions and puts the caret in its first version. */
-const intoVersionLine = async (offset: number): Promise<Editor> => {
-  const user = withSafeTypingIntoRichText(userEvent.setup());
-  const pill = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>('[data-versions-pill]');
-    if (found === null) throw new Error('No pill');
-    return found;
-  });
-  await user.click(pill);
-  const box = await screen.findByRole('textbox', { name: 'If known' });
-  await user.click(box);
-  const version = editorOf(box);
-  setSelection(version, (into) =>
-    TextSelection.create(into.state.doc, 1 + offset),
-  );
-  await act(async () => {
-    await Promise.resolve();
-  });
-  return version;
 };
 
 const CONTROLS = [
@@ -284,22 +250,6 @@ const POSITIONS: readonly Position[] = [
     place: onMain(caretIn('Shown', 2)),
     lineStart: caretIn('Shown', 0),
     expected: all(true),
-  },
-  {
-    where: 'in a version’s line',
-    kind: 'text',
-    place: () => intoVersionLine(2),
-    lineStart: (version) =>
-      setSelection(version, (into) => TextSelection.create(into.state.doc, 1)),
-    // One line: words, marks, a link, values and versions within it.
-    expected: {
-      ...all(false),
-      bold: true,
-      italic: true,
-      link: true,
-      attribute: true,
-      versions: true,
-    },
   },
   {
     where: 'on a selected field',

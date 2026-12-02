@@ -118,7 +118,15 @@ describe('an inline value', () => {
 
     press(editor, 'Enter');
 
-    expect(onActivate).toHaveBeenCalledWith('name', expect.any(HTMLElement));
+    expect(onActivate).toHaveBeenCalledWith(
+      'name',
+      expect.any(HTMLElement),
+      // How its data is read and changed, for a value with settings of its own.
+      expect.objectContaining({
+        data: expect.any(Function),
+        update: expect.any(Function),
+      }),
+    );
     expect(json(editor)).toEqual(line(text('Hi '), value('name')));
   });
 

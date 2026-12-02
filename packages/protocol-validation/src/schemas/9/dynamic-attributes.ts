@@ -4,7 +4,7 @@ import { CodebookNameSchema } from '@codaco/shared-consts';
 
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import { parseDynamicValueName } from './dynamic-value-names.ts';
-import { functionInputName, FunctionUseSchema } from './functions.ts';
+import { functionInputs, FunctionUseSchema } from './functions.ts';
 import {
   heldTranslations,
   localizedString,
@@ -206,14 +206,14 @@ const definitionKeyOf = (
 };
 
 /**
- * The name of the value that the owner's use of a function `name` names
- * reads (First letters' and Initials' parameter), or undefined when `name`
- * names none of the owner's functions, or one that reads none.
+ * The names of the values that the owner's use of a function `name` names
+ * reads through its parameters, or none when `name` names none of the
+ * owner's functions.
  */
-const functionInputOf = (
+const functionInputsOf = (
   name: string,
   owner: DynamicAttributeOwner,
-): string | undefined => {
+): readonly string[] => {
   const parsed = parseDynamicValueName(name);
   const { functions } = owner;
   if (
@@ -221,15 +221,15 @@ const functionInputOf = (
     !isRecord(functions) ||
     !Object.hasOwn(functions, parsed.id)
   ) {
-    return undefined;
+    return [];
   }
   const use = FunctionUseSchema.safeParse(functions[parsed.id]);
-  return use.success ? functionInputName(use.data) : undefined;
+  return use.success ? functionInputs(use.data).map((input) => input.name) : [];
 };
 
 /**
  * The keys of the owner's definitions that `names` name, in order, directly
- * or as the parameter of the owner's functions they name, through any
+ * or as a parameter of the owner's functions they name, through any
  * number of functions.
  */
 export const definitionKeysIn = (
@@ -245,8 +245,7 @@ export const definitionKeysIn = (
     seen.add(name);
     const key = definitionKeyOf(name, owner);
     if (key !== undefined) keys.push(key);
-    const input = functionInputOf(name, owner);
-    if (input !== undefined) pending.push(input);
+    pending.push(...functionInputsOf(name, owner));
   }
   return keys;
 };

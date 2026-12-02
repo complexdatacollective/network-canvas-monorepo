@@ -108,14 +108,14 @@ describe('copying between editors (one language’s document to another’s)', (
     });
     const english = renderSections({
       value: form,
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const html = copyAll(await english.editor());
     cleanup();
 
     const spanish = renderSections({
       value: doc(paragraph()),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await spanish.editor();
     act(() => {
@@ -147,8 +147,18 @@ describe('copying between editors (one language’s document to another’s)', (
         .filter((node) => node.type === 'fieldBlock')
         .map((node) => node.attrs),
     ).toEqual([
-      { fieldId: 'f1', variable: 'first_name', showValidationHints: false },
-      { fieldId: 'new-1', variable: '', showValidationHints: false },
+      {
+        fieldId: 'f1',
+        variable: 'first_name',
+        showValidationHints: false,
+        component: '',
+      },
+      {
+        fieldId: 'new-1',
+        variable: '',
+        showValidationHints: false,
+        component: '',
+      },
     ]);
   });
 

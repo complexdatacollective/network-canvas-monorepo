@@ -67,11 +67,13 @@ describe('the form section', () => {
           functions: {
             [initials]: {
               function: 'initials',
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: fixtureVariableId('ego', 'ego_name'),
-              }),
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'ego',
+                  variableId: fixtureVariableId('ego', 'ego_name'),
+                }),
+              },
             },
           },
         },

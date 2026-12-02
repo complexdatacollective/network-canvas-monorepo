@@ -146,10 +146,18 @@ const collectOneLine = (
       node.type === INLINE_VALUE_NODE &&
       Object.hasOwn(schema.nodes, INLINE_VALUE_NODE)
     ) {
+      // Kept whole, its consumer's data included: a function pill's
+      // parameters live there, and a flattened copy without them is not the
+      // same value (the value sync would then replace the pill with one that
+      // has no parameters).
       const marks = marksInSchema(node.marks, schema);
+      const data: unknown = node.attrs?.data;
       addAtom(run, {
         type: INLINE_VALUE_NODE,
-        attrs: { id: node.attrs?.id },
+        attrs:
+          data === undefined
+            ? { id: node.attrs?.id }
+            : { id: node.attrs?.id, data },
         ...(marks !== undefined && marks.length > 0 && { marks }),
       });
       continue;

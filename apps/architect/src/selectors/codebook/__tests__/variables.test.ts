@@ -206,11 +206,13 @@ describe('getIsUsed', () => {
       functions: {
         [testVariableId('function')]: {
           function: 'initials',
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: variable5,
-          }),
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: variable5,
+            }),
+          },
         },
       },
     });
@@ -244,7 +246,10 @@ describe('getIsUsed', () => {
         stateWithPerson({
           label: { en: `{${shown(variable1)}}` },
           functions: {
-            [INITIALS]: { function: 'initials', value: shown(variable2) },
+            [INITIALS]: {
+              function: 'initials',
+              from: { value: shown(variable2) },
+            },
           },
           dynamicAttributes: {
             [testVariableId('initials attribute')]: {

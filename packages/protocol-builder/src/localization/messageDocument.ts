@@ -4,7 +4,6 @@ import type {
   RichTextVersion,
   RichTextVersionsAttributes,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import {
   assetBlocksInMarkdown,
   type ContentLogic,
@@ -18,9 +17,8 @@ import {
   logicSwitchNodes,
   MISSING_CASE,
   type MessageNode,
-  type MessageSwitch,
   messageStructure,
-  type MessageVersion,
+  parseDynamicValueName,
   type PluralCategory,
   printContentDocument,
   printMessageStructure,
@@ -51,22 +49,6 @@ export type MessageDocumentFormat = Readonly<{
 }>;
 
 /**
- * What the editor calls a switch of wording supplied by Network Canvas and
- * each of its versions, which it lists in rows (see
- * `MessageDocumentOptions.versions`). A switch inside a line of the text that
- * a researcher writes is inline logic instead (see `InlineLogicLabels`).
- */
-export type MessageDocumentLabels = Readonly<{
-  switchLabel: (node: MessageSwitch) => string;
-  /**
-   * What a switch's folded pill says: the name of the value it is on, as the
-   * interface's words or, for a name someone wrote, in its own direction.
-   */
-  switchSummary: (node: MessageSwitch) => PresentationalText;
-  versionLabel: (node: MessageSwitch, key: string) => string;
-}>;
-
-/**
  * A field of a form as its block shows it: the attribute it collects, whether
  * it shows validation hints, and its question and hint in the language being
  * edited, each one line of markdown as a message (`prompt`, `hint`). Read
@@ -76,6 +58,11 @@ export type MessageDocumentLabels = Readonly<{
 export type FieldText = Readonly<{
   variable: string;
   showValidationHints: boolean;
+  /**
+   * The input control chosen for a field that has no attribute yet; absent
+   * when none is chosen.
+   */
+  component?: string;
   /** The question; absent when it is empty. */
   prompt?: string;
   /** The hint; absent when it is empty. */
@@ -93,13 +80,6 @@ export type InlineLogicLabels = Readonly<{
 }>;
 
 type MessageDocumentOptions = Readonly<{
-  /**
-   * How the switches of wording supplied by Network Canvas are shown, as
-   * lines with a version for each case. Without it, the text is researcher
-   * text: a switch inside a line is inline logic (`readInlineLogic`), and a
-   * switch that is not is refused (`inlineChoice`).
-   */
-  versions?: MessageDocumentLabels;
   /** What researcher text calls its inline logic (`InlineLogicLabels`). */
   inlineLogic?: InlineLogicLabels;
   /** The field each field block names, for the text of a form. */
@@ -110,6 +90,12 @@ type MessageDocumentOptions = Readonly<{
    * blocks have none (fresco-ui's `RichTextFieldBlocks.text`).
    */
   fieldBlockText?: 'editable' | 'none';
+  /**
+   * The data of the value `name`'s pill, if it has some: for a function,
+   * its use and the uses nested in its parameters (`FunctionPillData`),
+   * which the pill's slots edit.
+   */
+  inlineValueData?: (name: string) => unknown;
 }>;
 
 /**
@@ -137,15 +123,6 @@ export class MessageDocumentProblem extends Error {
   }
 }
 
-/**
- * The editor holds `#`, the number a plural of supplied wording is on, as a
- * value named for that plural's value, so the pill can say whose number it is.
- */
-export const countTokenId = (argument: string): string => `#${argument}`;
-
-const countArgumentOf = (tokenId: string): string | undefined =>
-  tokenId.startsWith('#') ? tokenId.slice(1) : undefined;
-
 /** The editor's node for a value shown in a line (fresco-ui's). */
 const INLINE_VALUE = 'inlineValue';
 const FIELD_BLOCK = 'fieldBlock';
@@ -154,10 +131,13 @@ const FIELD_HINT = 'fieldHint';
 const LOGIC_BLOCK = 'logicBlock';
 const LOGIC_BRANCH = 'logicBranch';
 
-const inlineValue = (id: string): RichTextContent => ({
-  type: INLINE_VALUE,
-  attrs: { id },
-});
+const inlineValue = (id: string, reading: Reading): RichTextContent => {
+  const data = reading.options.inlineValueData?.(id);
+  return {
+    type: INLINE_VALUE,
+    attrs: data === undefined ? { id } : { id, data },
+  };
+};
 
 // ---------------------------------------------------------------------------
 // Logic blocks as the editor holds them
@@ -251,18 +231,40 @@ export const conditionBranches = (
   { key: OTHERWISE_VERSION, meta: null },
 ];
 
-/** The branches of an `answers` block giving a branch to each of `caseKeys`. */
-export const answerBranches = (caseKeys: readonly string[]): LogicBranch[] => [
-  { key: MISSING_VERSION, meta: null },
+/**
+ * Whether new logic on the value `value` has a version for when it is not
+ * known: logic on a contextual value has none, because the place that shows
+ * the built-in wording always supplies the value.
+ */
+const hasMissingVersion = (value: string): boolean =>
+  parseDynamicValueName(value)?.kind !== 'contextual';
+
+/** The "If not known" branch of new logic on `value`, where it has one. */
+const missingBranches = (value: string): LogicBranch[] =>
+  hasMissingVersion(value) ? [{ key: MISSING_VERSION, meta: null }] : [];
+
+/**
+ * The branches of an `answers` block on `value` giving a branch to each of
+ * `caseKeys`.
+ */
+export const answerBranches = (
+  value: string,
+  caseKeys: readonly string[],
+): LogicBranch[] => [
+  ...missingBranches(value),
   ...caseKeys.map((key) => ({ key, meta: null })),
   { key: OTHERWISE_VERSION, meta: null },
 ];
 
-/** The branches of a `number` block: one per plural category, `other` last. */
+/**
+ * The branches of a `number` block on `value`: one per plural category,
+ * `other` last.
+ */
 export const numberBranches = (
+  value: string,
   categories: readonly PluralCategory[],
 ): LogicBranch[] => [
-  { key: MISSING_VERSION, meta: null },
+  ...missingBranches(value),
   ...categories
     .filter((category) => category !== 'other')
     .map((key) => ({ key, meta: null })),
@@ -288,6 +290,15 @@ export const metaOfLogic = (logic: ContentLogic): LogicBlockMeta => {
 };
 
 /** Each branch of `logic`, with the content it shows. */
+/**
+ * The "If not known" branch, which logic on a contextual value does not have:
+ * the place that shows the wording always knows the value.
+ */
+const missingBranch = (content: ContentNodes | undefined) =>
+  content === undefined
+    ? []
+    : [{ key: MISSING_VERSION, meta: null, content } as const];
+
 export const branchesOfLogic = (
   logic: ContentLogic,
 ): readonly (LogicBranch & Readonly<{ content: ContentNodes }>)[] => {
@@ -303,7 +314,7 @@ export const branchesOfLogic = (
   }
   if (logic.kind === 'answers') {
     return [
-      { key: MISSING_VERSION, meta: null, content: logic.missing },
+      ...missingBranch(logic.missing),
       ...logic.versions.map(({ caseKey, content }) => ({
         key: caseKey,
         meta: null,
@@ -313,7 +324,7 @@ export const branchesOfLogic = (
     ];
   }
   return [
-    { key: MISSING_VERSION, meta: null, content: logic.missing },
+    ...missingBranch(logic.missing),
     ...logic.counted.versions.map(({ category, content }) => ({
       key: category,
       meta: null,
@@ -336,6 +347,9 @@ const logicOfBranches = (
 ): ContentLogic => {
   const contentOf = (key: string): ContentNodes =>
     branches.find((branch) => branch.key === key)?.content ?? [];
+  const missing = branches.some((branch) => branch.key === MISSING_VERSION)
+    ? { missing: contentOf(MISSING_VERSION) }
+    : {};
   switch (meta.kind) {
     case 'conditions':
       return {
@@ -352,7 +366,7 @@ const logicOfBranches = (
       return {
         kind: 'answers',
         value: meta.value,
-        missing: contentOf(MISSING_VERSION),
+        ...missing,
         versions: branches
           .filter(
             ({ key }) =>
@@ -368,7 +382,7 @@ const logicOfBranches = (
       return {
         kind: 'number',
         value: meta.value,
-        missing: contentOf(MISSING_VERSION),
+        ...missing,
         counted: {
           versions: branches.flatMap(({ key, content }) =>
             isPluralCategory(key) && key !== 'other'
@@ -425,7 +439,8 @@ export const inlineLogicMetaOf = (
  * which the editor shows them: each condition version, then `otherwise`;
  * each answer (`caseKeys`), then the version for no answer, then any other
  * answer; each plural category (`caseKeys`, without `other`), then `other`,
- * then the version for no number. The version for no answer comes after
+ * then the version for no number. Logic on a contextual value has no version
+ * for no answer or no number (`hasMissingVersion`). The version for no answer comes after
  * those for answers, as the participant most often sees an answer.
  */
 export const inlineLogicKeys = (
@@ -441,13 +456,17 @@ export const inlineLogicKeys = (
         OTHERWISE_VERSION,
       ];
     case 'answers':
-      return [...caseKeys, MISSING_VERSION, OTHERWISE_VERSION];
+      return [
+        ...caseKeys,
+        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
+        OTHERWISE_VERSION,
+      ];
     case 'number':
     default:
       return [
         ...caseKeys.filter((key) => key !== 'other'),
         'other',
-        MISSING_VERSION,
+        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
       ];
   }
 };
@@ -488,7 +507,9 @@ export const inlineLogicVersions = <T>(
             key: caseKey,
             content,
           })),
-          { key: MISSING_VERSION, content: logic.missing },
+          ...(logic.missing === undefined
+            ? []
+            : [{ key: MISSING_VERSION, content: logic.missing }]),
           { key: OTHERWISE_VERSION, content: logic.other },
         ],
       };
@@ -502,7 +523,9 @@ export const inlineLogicVersions = <T>(
             content,
           })),
           { key: 'other', content: logic.counted.other },
-          { key: MISSING_VERSION, content: logic.missing },
+          ...(logic.missing === undefined
+            ? []
+            : [{ key: MISSING_VERSION, content: logic.missing }]),
         ],
       };
   }
@@ -536,6 +559,9 @@ const inlineLogicOfVersions = <T>(
 ): Logic<T> => {
   const contentOf = (key: string): T =>
     versions.find((version) => version.key === key)?.content ?? empty;
+  const missing = versions.some((version) => version.key === MISSING_VERSION)
+    ? { missing: contentOf(MISSING_VERSION) }
+    : {};
   switch (meta.kind) {
     case 'conditions':
       return {
@@ -550,7 +576,7 @@ const inlineLogicOfVersions = <T>(
       return {
         kind: 'answers',
         value: meta.value,
-        missing: contentOf(MISSING_VERSION),
+        ...missing,
         versions: versions
           .filter(
             ({ key }) =>
@@ -566,7 +592,7 @@ const inlineLogicOfVersions = <T>(
       return {
         kind: 'number',
         value: meta.value,
-        missing: contentOf(MISSING_VERSION),
+        ...missing,
         counted: {
           versions: versions.flatMap(({ key, content }) =>
             isPluralCategory(key) && key !== 'other'
@@ -589,39 +615,8 @@ const inlineLogicNodes = (
 ): MessageNode[] => logicSwitchNodes(logic, (content) => content);
 
 // ---------------------------------------------------------------------------
-// Supplied wording's versions (switches inside a line)
+// Versions elements
 // ---------------------------------------------------------------------------
-
-/**
- * A switch's versions in the order the editor shows them: what the text reads
- * when the value is known (or for each answer) first, and the version for
- * when it is not known last.
- */
-const inShownOrder = <Version extends Readonly<{ key: string }>>(
-  versions: readonly Version[],
-): Version[] => [
-  ...versions.filter(({ key }) => key !== MISSING_CASE),
-  ...versions.filter(({ key }) => key === MISSING_CASE),
-];
-
-/**
- * A switch's versions in the order the message records them: the version for
- * when the value is not known first, so opening and editing a text never
- * reorders what it already says.
- */
-const inRecordedOrder = <Version extends Readonly<{ key: string }>>(
-  versions: readonly Version[],
-): Version[] => [
-  ...versions.filter(({ key }) => key === MISSING_CASE),
-  ...versions.filter(({ key }) => key !== MISSING_CASE),
-];
-
-/** What a versions element records about the switch it stands for. */
-type SwitchMeta = Readonly<{
-  argument: string;
-  type: MessageSwitch['type'];
-  offset?: number;
-}>;
 
 /**
  * Whether one entry of a versions element's `versions` is a version. The
@@ -638,14 +633,6 @@ const isRichTextVersion = (value: unknown): value is RichTextVersion =>
   'content' in value &&
   Array.isArray(value.content) &&
   value.content.every((node) => typeof node === 'object' && node !== null);
-
-export const isSwitchMeta = (value: unknown): value is SwitchMeta =>
-  typeof value === 'object' &&
-  value !== null &&
-  'argument' in value &&
-  typeof value.argument === 'string' &&
-  'type' in value &&
-  (value.type === 'select' || value.type === 'plural');
 
 // ---------------------------------------------------------------------------
 // Markers: values held in place while the words around them are markdown
@@ -769,15 +756,10 @@ type Reading = Readonly<{
 type Level = { text: string; pieces: RichTextContent[] };
 
 /**
- * One level of a message as text with a marker for each value (and, in
- * supplied wording, each switch), and the nodes the markers stand for.
- * `plural` names the plural whose version the level is directly in.
+ * One level of a message as text with a marker for each value and each
+ * piece of inline logic, and the nodes the markers stand for.
  */
-const levelOf = (
-  nodes: readonly MessageNode[],
-  plural: string | undefined,
-  reading: Reading,
-): Level => {
+const levelOf = (nodes: readonly MessageNode[], reading: Reading): Level => {
   const pieces: RichTextContent[] = [];
   let text = '';
   for (const node of nodes) {
@@ -785,49 +767,22 @@ const levelOf = (
       text += node.text;
       continue;
     }
+    if (node.kind === 'count') {
+      // `#` is a plural's number only inside one: a switch is read as inline
+      // logic below, which reads its own `#`, and a number logic block reads
+      // its `#` as the value it is on (`readContentDocument`).
+      text += '#';
+      continue;
+    }
     text += markerFor(pieces.length);
     if (node.kind === 'argument') {
-      pieces.push(inlineValue(node.name));
+      pieces.push(inlineValue(node.name, reading));
       continue;
     }
-    if (node.kind === 'count') {
-      // The number a plural of supplied wording shows. In a number logic
-      // block's version, `#` is read as the value the block is on
-      // (`readContentDocument`), so it never reaches here.
-      pieces.push(inlineValue(countTokenId(plural ?? '')));
-      continue;
-    }
-    const labels = reading.options.versions;
-    if (labels === undefined) {
-      // Researcher text: a switch inside a line is inline logic.
-      const logic = readInlineLogic(node);
-      if (logic === undefined) throw new MessageDocumentProblem('inlineChoice');
-      pieces.push(inlineLogicElement(logic, reading));
-      continue;
-    }
-    const inner = node.type === 'plural' ? node.argument : plural;
-    const versions: RichTextVersion[] = inShownOrder(node.versions).map(
-      (version) => {
-        const nested = levelOf(version.nodes, inner, reading);
-        return {
-          key: version.key,
-          label: labels.versionLabel(node, version.key),
-          content: versionLine(nested, reading.format),
-        };
-      },
-    );
-    const meta: SwitchMeta = {
-      argument: node.argument,
-      type: node.type,
-      ...(node.offset !== undefined && { offset: node.offset }),
-    };
-    const attrs: RichTextVersionsAttributes = {
-      label: labels.switchLabel(node),
-      summary: labels.switchSummary(node),
-      versions,
-      meta,
-    };
-    pieces.push({ type: 'versions', attrs });
+    // A switch inside a line is inline logic.
+    const logic = readInlineLogic(node);
+    if (logic === undefined) throw new MessageDocumentProblem('inlineChoice');
+    pieces.push(inlineLogicElement(logic, reading));
   }
   return { text, pieces };
 };
@@ -847,7 +802,7 @@ const inlineLevelOf = (nodes: InlineContent, reading: Reading): Level => {
         break;
       case 'argument':
         text += markerFor(pieces.length);
-        pieces.push(inlineValue(node.name));
+        pieces.push(inlineValue(node.name, reading));
         break;
       case 'inlineLogic':
         text += markerFor(pieces.length);
@@ -924,7 +879,7 @@ const lineDocumentOf = (
   nodes: readonly MessageNode[],
   reading: Reading,
 ): RichTextContent => {
-  const top = levelOf(nodes, undefined, reading);
+  const top = levelOf(nodes, reading);
   if (!reading.format.markdown) {
     return restoreMarkers(PLAIN_LINE(top.text), top.pieces);
   }
@@ -955,6 +910,9 @@ const fieldLineOf = (
         ...(reading.options.inlineLogic !== undefined && {
           inlineLogic: reading.options.inlineLogic,
         }),
+        ...(reading.options.inlineValueData !== undefined && {
+          inlineValueData: reading.options.inlineValueData,
+        }),
       },
     }).content?.[0]?.content ?? [];
   return line.length > 0 ? line : undefined;
@@ -967,6 +925,8 @@ const fieldBlockOf = (fieldId: string, reading: Reading): RichTextContent => {
     fieldId,
     variable: field?.variable ?? '',
     showValidationHints: field?.showValidationHints ?? false,
+    ...(field?.component !== undefined &&
+      field.component !== '' && { component: field.component }),
   };
   if (reading.options.fieldBlockText === 'none') {
     return { type: FIELD_BLOCK, attrs };
@@ -991,7 +951,7 @@ const markdownBlocksOf = (
   nodes: readonly MessageNode[],
   reading: Reading,
 ): RichTextContent[] => {
-  const level = levelOf(nodes, undefined, reading);
+  const level = levelOf(nodes, reading);
   if (reading.format.assetBlocks === true && misplacesFile(level.text)) {
     throw new MessageDocumentProblem('misplacedFile');
   }
@@ -1040,9 +1000,9 @@ const logicBlockOf = (
 
 /**
  * The editor's document for a message: its text read as markdown or plain
- * text, each value an `inlineValue`, each switch a versions element whose
- * versions are lines of their own (a switch of supplied wording with
- * `options.versions`; otherwise inline logic, `InlineLogicMeta`), and, in
+ * text, each value an `inlineValue`, each switch inside a line a versions
+ * element of inline logic (`InlineLogicMeta`) whose versions are lines of
+ * their own, and, in
  * markdown of several lines, each logic block a `logicBlock` and each field of a form a
  * `fieldBlock` (with its question and hint from `options.fieldText`, unless
  * `options.fieldBlockText` is `'none'`).
@@ -1076,15 +1036,6 @@ export const messageToDocument = (
   }
   return lineDocumentOf(structure.nodes, reading);
 };
-
-/** The inline content of a one-line message, as the editor holds it. */
-export const inlineContent = (
-  nodes: readonly MessageNode[],
-  format: MessageDocumentFormat,
-  options: MessageDocumentOptions = {},
-): RichTextContent[] =>
-  lineDocumentOf(nodes, { format: { ...format, singleLine: true }, options })
-    .content?.[0]?.content ?? [];
 
 // ---------------------------------------------------------------------------
 // Writing: document → message
@@ -1146,77 +1097,36 @@ const lineDocument = (line: readonly RichTextContent[]): RichTextContent => ({
   ],
 });
 
-/**
- * `pluralArgument` names the plural whose version the piece sits directly
- * in. ICU reads `#` as that plural's number only there: at the top level, or
- * inside a select (even one within a plural), `#` is literal text. A count
- * pill pasted anywhere else keeps its value as an ordinary value.
- */
+/** The message nodes of a value's pill or a piece of inline logic. */
 const pieceNodes = (
   piece: RichTextContent,
   format: MessageDocumentFormat,
-  pluralArgument: string | undefined,
 ): MessageNode[] => {
   const attrs = piece.attrs ?? {};
   if (piece.type === INLINE_VALUE) {
     const id = typeof attrs.id === 'string' ? attrs.id : '';
-    const countArgument = countArgumentOf(id);
-    if (countArgument === undefined) return [{ kind: 'argument', name: id }];
-    return [
-      countArgument === pluralArgument
-        ? { kind: 'count' }
-        : { kind: 'argument', name: countArgument },
-    ];
+    return [{ kind: 'argument', name: id }];
   }
-  const meta: unknown = attrs.meta;
-  if (!Array.isArray(attrs.versions)) return [];
-  const given = attrs.versions.filter(isRichTextVersion);
-  if (!isSwitchMeta(meta)) {
-    const logic = inlineLogicMetaOf(meta);
-    if (logic === undefined) return [];
-    // A version of inline logic is written outside any plural, so its
-    // number is written as the value the logic is on, as in a logic block.
-    return inlineLogicNodes(
-      inlineLogicOfVersions(
-        logic,
-        given.map((version) => ({
-          key: version.key,
-          content: messageNodesOf(
-            lineDocument(version.content),
-            format,
-            true,
-            undefined,
-          ),
-        })),
-        [],
-      ),
-    );
-  }
-  const versions = inRecordedOrder(given).map((version): MessageVersion => ({
-    key: version.key,
-    nodes: messageNodesOf(
-      lineDocument(version.content),
-      format,
-      true,
-      meta.type === 'plural' ? meta.argument : undefined,
+  const logic = inlineLogicMetaOf(attrs.meta);
+  if (logic === undefined || !Array.isArray(attrs.versions)) return [];
+  // A version of inline logic is written outside any plural, so its number
+  // is written as the value the logic is on, as in a logic block.
+  return inlineLogicNodes(
+    inlineLogicOfVersions(
+      logic,
+      attrs.versions.filter(isRichTextVersion).map((version) => ({
+        key: version.key,
+        content: messageNodesOf(lineDocument(version.content), format, true),
+      })),
+      [],
     ),
-  }));
-  return [
-    {
-      kind: 'switch',
-      argument: meta.argument,
-      type: meta.type,
-      ...(meta.offset !== undefined && { offset: meta.offset }),
-      versions,
-    },
-  ];
+  );
 };
 
 const messageNodesOf = (
   document: RichTextContent,
   format: MessageDocumentFormat,
   isVersion: boolean,
-  pluralArgument: string | undefined,
 ): MessageNode[] => {
   const pieces: RichTextContent[] = [];
   const marked = withMarkers(document, pieces);
@@ -1241,7 +1151,7 @@ const messageNodesOf = (
     }
     const piece = pieces[Number(match[1])];
     if (piece !== undefined) {
-      nodes.push(...pieceNodes(piece, format, pluralArgument));
+      nodes.push(...pieceNodes(piece, format));
     }
     at = match.index + match[0].length;
   }
@@ -1269,7 +1179,6 @@ const fieldLineMessage = (
     lineDocument(content ?? []),
     MARKDOWN_LINE,
     false,
-    undefined,
   );
   return isBlankStructure(nodes) ? undefined : printMessageStructure(nodes);
 };
@@ -1287,6 +1196,8 @@ const fieldTextOf = (block: RichTextContent): [string, FieldText] => {
     {
       variable: typeof attrs.variable === 'string' ? attrs.variable : '',
       showValidationHints: attrs.showValidationHints === true,
+      ...(typeof attrs.component === 'string' &&
+        attrs.component !== '' && { component: attrs.component }),
       ...(prompt !== undefined && { prompt }),
       ...(hintMessage !== undefined && { hint: hintMessage }),
     },
@@ -1307,14 +1218,12 @@ const contentOfBlocks = (
   let run: RichTextContent[] = [];
   const endRun = () => {
     if (run.length === 0) return;
-    // A run is written outside any plural, so a value is never written as
-    // `#`: in a branch of a number block, the number is written as the value
-    // the block is on, which reads the same in every branch.
+    // In a branch of a number block, the number is written as the value the
+    // block is on, which reads the same in every branch.
     const written = messageNodesOf(
       { type: 'doc', content: run },
       writing.format,
       false,
-      undefined,
     );
     if (!isBlankStructure(written))
       nodes.push({ kind: 'markdown', nodes: written });
@@ -1362,12 +1271,12 @@ const contentLogicOf = (
 /**
  * The message nodes the editor's document of one line is: its text as
  * markdown or plain text, each value an argument, and each versions element
- * a switch (of supplied wording, or inline logic in its one shape).
+ * inline logic in its one shape.
  */
-export const documentToMessageNodes = (
+const documentToMessageNodes = (
   document: RichTextContent,
   format: MessageDocumentFormat,
-): MessageNode[] => messageNodesOf(document, format, false, undefined);
+): MessageNode[] => messageNodesOf(document, format, false);
 
 /**
  * The message the editor's document is, or undefined for a document that says
@@ -1426,27 +1335,5 @@ export const fieldBlockNodeOf = (
   } catch (error) {
     if (error instanceof MessageDocumentProblem) return undefined;
     throw error;
-  }
-};
-
-/**
- * The editor's document for the stored text of the field `name`. Validation
- * refuses a protocol containing text the editor cannot show, so one that
- * reaches an editor is a fault, and this throws.
- */
-export const openMessageDocument = (
-  name: string,
-  message: string,
-  format: MessageDocumentFormat,
-  options: MessageDocumentOptions = {},
-): RichTextContent => {
-  try {
-    return messageToDocument(message, format, options);
-  } catch (error) {
-    throw error instanceof MessageDocumentProblem
-      ? new Error(`The text of "${name}" cannot be opened for editing.`, {
-          cause: error,
-        })
-      : error;
   }
 };

@@ -53,12 +53,6 @@ export const validationSectionMessages = defineMessages({
     description:
       'Heading of the nested section holding the rules an answer to one attribute has to satisfy. An attribute is one field the protocol records about a network member or about the participant.',
   },
-  sectionDescription: {
-    id: 'protocolBuilder.variableValidation.sectionDescription',
-    defaultMessage: 'Enable to add validation rules to the attribute.',
-    description:
-      'Description under the heading of the nested validation section, saying what switching it on does. Shown beside a switch, so it is written as an instruction about the switch.',
-  },
   rulesLabel: {
     id: 'protocolBuilder.variableValidation.rulesLabel',
     defaultMessage: 'Validation rules',

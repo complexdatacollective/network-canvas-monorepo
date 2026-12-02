@@ -30,14 +30,15 @@ const useStageAsset = (assetId: string): KnownAsset | undefined =>
 
 /**
  * The resource picker that every stage setting chooses a file with, without
- * its own ways to remove the file. The block's Delete is the one way to take
+ * its own ways to remove the file, and without a second picture of the file,
+ * which the settings stand beside. The block's Delete is the one way to take
  * a file out of the text: a second, which discards a file imported in this
  * edit as it goes, would put two destructive buttons side by side that differ
  * only in what they keep. Discarding would also be wrong here, because undo
  * can put the block back, and the block would then name a file that is gone.
  */
 function StageAssetBlockFileField(props: ComponentProps<AssetBlockFileField>) {
-  return <AssetPickerField {...props} canRemove={false} />;
+  return <AssetPickerField {...props} canRemove={false} showPreview={false} />;
 }
 
 /** A block in a stage editor, drawn from the resources of the open edit. */

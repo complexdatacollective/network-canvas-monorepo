@@ -263,11 +263,13 @@ describe('SyntheticInterview', () => {
         functions: {
           [INITIALS]: {
             function: 'initials',
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'node',
-              variableId: nameVariable!,
-            }),
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: nameVariable!,
+              }),
+            },
           },
         },
       });

@@ -371,7 +371,9 @@ export const blockKeyDescription = (fields: boolean): string => {
  *   act on it too.
  * - Tab on a selected block moves to the first control of its tab, where it
  *   has one (`BlockTab`); Enter presses the tab's action, which opens the
- *   block's settings.
+ *   block's settings, or, in a tab with no action (a file that cannot be
+ *   shown has no settings), moves to its first control as Tab does. Either
+ *   way Enter on a block with a tab never changes the text.
  * - Text typed or pasted over a selected block goes below it (see
  *   `ContentAtCaret`).
  * - A click on a section's frame, or on what its view draws that is not
@@ -404,8 +406,13 @@ export const DocumentBlocks = Extension.create({
         const selected = selectedBlockOf(editor.state);
         if (selected === null || !editor.isEditable) return false;
         const action = tabActionOf(editor.view, selected);
-        if (action === null) return false;
-        action.click();
+        if (action !== null) {
+          action.click();
+          return true;
+        }
+        const control = tabControlOf(editor.view, selected);
+        if (control === null) return false;
+        control.focus();
         return true;
       },
     };

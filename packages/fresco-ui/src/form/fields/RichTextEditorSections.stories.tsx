@@ -66,6 +66,7 @@ function StoryFieldView({
   selected,
   hovered,
   active,
+  remove,
 }: RichTextFieldBlockViewProps) {
   const indeterminate = attributes.variable === '';
   const [open, setOpen] = useState(false);
@@ -88,9 +89,10 @@ function StoryFieldView({
               render={<BlockSettingsButton name="Field settings" />}
             />
             <PopoverContent align="end" aria-label="Field settings">
-              <BlockDeleteButton>Delete field</BlockDeleteButton>
+              Settings
             </PopoverContent>
           </Popover>
+          <BlockDeleteButton name="Delete field" onClick={remove} />
         </BlockTab>
       )}
       <div className="min-w-0">{content}</div>
@@ -271,7 +273,7 @@ const fieldBlock = (
   hint = '',
 ): JSONContent => ({
   type: 'fieldBlock',
-  attrs: { fieldId, variable, showValidationHints: false },
+  attrs: { fieldId, variable, showValidationHints: false, component: '' },
   content: [
     { type: 'fieldLabel', content: [{ type: 'text', text: label }] },
     hint === ''

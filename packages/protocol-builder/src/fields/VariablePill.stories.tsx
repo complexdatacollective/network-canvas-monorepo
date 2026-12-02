@@ -8,8 +8,10 @@ import {
   dynamicAttributePillName,
   VariableKindMark,
   VariablePill,
+  variablePillFrameSpec,
   type VariablePillKind,
   type VariablePillSize,
+  variablePillSpec,
 } from './VariablePill.tsx';
 
 const EVERY_KIND: readonly VariablePillKind[] = [
@@ -24,7 +26,6 @@ const EVERY_KIND: readonly VariablePillKind[] = [
   'text',
   'dynamic',
   'function',
-  'placeholder',
 ];
 
 const SIZES: readonly VariablePillSize[] = ['lg', 'md', 'sm', 'inline'];
@@ -77,10 +78,8 @@ export const EveryKind: Story = {
       // a missing asset decodes to a zero-width image.
       const background = getComputedStyle(root).backgroundColor;
       await expect(background).not.toBe('rgba(0, 0, 0, 0)');
-      // A function has the accent of the pill that asks for an attribute
-      // (the approved design of function pills); each kind of value has its
-      // own.
-      if (kind !== 'placeholder') backgrounds.add(background);
+      // Each kind has an accent of its own.
+      backgrounds.add(background);
 
       const icon = root.querySelector('img');
       if (!icon) throw new Error(`The ${kind} pill rendered no mark.`);
@@ -89,7 +88,7 @@ export const EveryKind: Story = {
       icons.add(icon.currentSrc || icon.src);
     }
 
-    await expect(backgrounds.size).toBe(EVERY_KIND.length - 1);
+    await expect(backgrounds.size).toBe(EVERY_KIND.length);
     await expect(icons.size).toBe(EVERY_KIND.length);
   },
 };
@@ -314,5 +313,126 @@ export const InlineKeepsTheLineHeight: Story = {
       lineMarker.remove();
       nameMarker.remove();
     }
+  },
+};
+
+/** A DOM specification as `variablePillSpec` gives one, with its hole. */
+type PillSpec = readonly [
+  string,
+  Readonly<Record<string, string>>,
+  ...unknown[],
+];
+
+/**
+ * Draws a pill's DOM specification as the rich text editor does, putting
+ * `inHole` in its content hole (`0`).
+ */
+const drawSpec = (spec: PillSpec, inHole: readonly (Node | string)[] = []) => {
+  const [tag, attributes, ...children] = spec;
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value);
+  }
+  for (const child of children) {
+    if (child === 0) element.append(...inHole);
+    else if (typeof child === 'string') element.append(child);
+    else element.append(drawSpec(child as PillSpec, inHole));
+  }
+  return element;
+};
+
+/**
+ * A function's pill as the editor draws it, with a value chosen for its
+ * parameter: the pill of the value inside the function's pill.
+ */
+function NestedPillLine() {
+  return (
+    <Paragraph
+      className="whitespace-nowrap"
+      data-line="nested"
+      ref={(line) => {
+        if (line === null || line.childElementCount > 0) return;
+        const chip = drawSpec(
+          variablePillSpec({
+            name: 'relationship_to_ego',
+            kind: 'text',
+            size: 'inline',
+          }),
+        );
+        const frame = drawSpec(
+          variablePillFrameSpec({ kind: 'function', size: 'inline' }),
+          ['Find attribute (', chip, ')'],
+        );
+        line.append('An attribute: ', frame);
+      }}
+    />
+  );
+}
+
+/**
+ * A pill inside another pill's line, such as the value chosen for a
+ * function's parameter, takes no more height than its name: the function's
+ * pill is as tall as a pill without one, and the line keeps its height.
+ */
+export const InlineInsideAnInlinePill: Story = {
+  render: () => (
+    <div className="flex max-w-2xl flex-col gap-2 p-4">
+      <NestedPillLine />
+      <Paragraph className="whitespace-nowrap" data-line="pill">
+        Plain attribute: <VariablePill name="name" kind="text" size="inline" />
+      </Paragraph>
+      <Paragraph className="whitespace-nowrap" data-line="plain">
+        No value
+      </Paragraph>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const line = (name: string) => {
+      const found = canvasElement.querySelector<HTMLElement>(
+        `[data-line="${name}"]`,
+      );
+      if (!found) throw new Error(`No ${name} line rendered.`);
+      return found;
+    };
+    const nested = line('nested');
+    const pill = line('pill');
+    const plain = line('plain');
+    const outer = nested.querySelector(':scope > data');
+    const single = pill.querySelector('data');
+    const inner = outer?.querySelector('data');
+    if (!outer || !single || !inner) throw new Error('No pills rendered.');
+
+    await expect(nested.getBoundingClientRect().height).toBeCloseTo(
+      plain.getBoundingClientRect().height,
+      1,
+    );
+    // Within a quarter of a pixel: the browser rounds the ascent and descent
+    // of the smaller font of the pill inside, which can leave its line a
+    // sixteenth of a pixel taller. A pill whose padding counted would be two
+    // or three pixels taller.
+    await expect(
+      Math.abs(
+        outer.getBoundingClientRect().height -
+          single.getBoundingClientRect().height,
+      ),
+    ).toBeLessThan(0.25);
+    // The inner pill's name rests on the baseline of the outer pill's words.
+    const marker = () => {
+      const element = document.createElement('span');
+      element.style.cssText = 'display:inline-block;width:0;height:0';
+      return element;
+    };
+    const outerMarker = marker();
+    outer
+      .querySelector('[dir="auto"], span > span:last-child')
+      ?.prepend(outerMarker);
+    const innerMarker = marker();
+    inner.querySelector('[dir="auto"]')?.prepend(innerMarker);
+    await expect(innerMarker.getBoundingClientRect().bottom).toBeCloseTo(
+      outerMarker.getBoundingClientRect().bottom,
+      0,
+    );
+    outerMarker.remove();
+    innerMarker.remove();
   },
 };

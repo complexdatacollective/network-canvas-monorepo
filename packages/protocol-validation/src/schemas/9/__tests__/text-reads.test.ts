@@ -75,7 +75,7 @@ describe('textReads', () => {
 
   it('reads a researcher’s Label through its dynamic attributes and the values its functions take', () => {
     const functions: Functions = {
-      [INITIALS]: { function: 'initials', value: dynamic(TITLE) },
+      [INITIALS]: { function: 'initials', from: { value: dynamic(TITLE) } },
     };
     const codebook = codebookWith({
       label: { en: `{${dynamic(PRONOUN)}}` },
@@ -103,6 +103,59 @@ describe('textReads', () => {
     expect(reads.every((read) => read.functions === functions)).toBe(true);
   });
 
+  it('reads every value that a function’s parameters read, at any depth', () => {
+    const EGO_TEXT = testVariableId('ego-text');
+    const egoText = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'ego',
+      variableId: EGO_TEXT,
+    });
+    const SEARCH = testId('search');
+    const COUNTED = testId('counted');
+    const ages = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: AGE,
+    });
+    const functions: Functions = {
+      [INITIALS]: {
+        function: 'firstLetters',
+        from: { value: functionName(SEARCH) },
+        count: { value: functionName(COUNTED) },
+      },
+      [SEARCH]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { value: egoText },
+      },
+      [COUNTED]: {
+        function: 'firstLetters',
+        from: { value: nickname },
+        count: { value: ages },
+      },
+    };
+    expect(
+      namesOf(
+        textReads(
+          [
+            {
+              name: functionName(INITIALS),
+              place: { kind: 'stage', functions },
+            },
+          ],
+          {},
+        ),
+      ),
+    ).toEqual([
+      functionName(INITIALS),
+      functionName(SEARCH),
+      functionName(COUNTED),
+      egoText,
+      nickname,
+      ages,
+    ]);
+  });
+
   it('reads each name once, so a definition that shows itself ends', () => {
     const codebook = codebookWith({
       label: { en: `{${dynamic(TITLE)}}` },
@@ -120,7 +173,11 @@ describe('textReads', () => {
 
   it('follows a condition to the functions that its rules compare, and on to their own', () => {
     const functions: Functions = {
-      [AGE_OF]: { function: 'findAttribute', about: 'node', search: 'age' },
+      [AGE_OF]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'age' },
+      },
       [ORDER]: { function: 'nodeNumber', about: 'node' },
     };
     const reads = textReads(

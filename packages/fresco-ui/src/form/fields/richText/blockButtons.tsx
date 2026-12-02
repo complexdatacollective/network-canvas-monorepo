@@ -3,7 +3,7 @@
 import { Settings2, Trash2 } from 'lucide-react';
 import { type ComponentProps, forwardRef } from 'react';
 
-import { Button, type ButtonProps, IconButton } from '../../../Button';
+import { IconButton } from '../../../Button';
 import { blockActionProps } from './blockFrames';
 
 type BlockSettingsButtonProps = Omit<
@@ -53,26 +53,39 @@ export const BlockSettingsButton = forwardRef<
 });
 
 type BlockDeleteButtonProps = Omit<
-  ButtonProps,
-  'icon' | 'iconPosition' | 'size' | 'variant' | 'color'
->;
+  ComponentProps<typeof IconButton>,
+  'icon' | 'size' | 'variant' | 'color' | 'aria-label' | 'children'
+> & {
+  /**
+   * The name of the button: what it deletes, such as "Delete field". Read
+   * only by a screen reader, so plain English.
+   */
+  name: string;
+};
 
 /**
- * The button that deletes a block: the same for every block. A small filled
- * button in the destructive colour, with a bin and a label that names what
- * it deletes ("Delete field"). It belongs at the end of the block's settings,
- * as their last control.
+ * The button that deletes a block: the same for every block. A small round
+ * icon button with a bin, in the destructive colour, beside the block's
+ * settings button (`BlockSettingsButton`): in its tab (`BlockTab`), or in its
+ * own header (a logic block). It comes after the settings button, so that
+ * Enter on the selected block still opens the settings, and Tab reaches it
+ * after them.
+ *
+ * It deletes at once, as one edit of the text that undo reverses. A block
+ * whose deletion takes content with it asks first (a logic block).
  */
 export const BlockDeleteButton = forwardRef<
   HTMLButtonElement,
   BlockDeleteButtonProps
->(function BlockDeleteButton({ type = 'button', ...props }, ref) {
+>(function BlockDeleteButton({ name, ...props }, ref) {
   return (
-    <Button
+    <IconButton
       ref={ref}
-      type={type}
       size="sm"
+      variant="text"
       color="destructive"
+      aria-label={name}
+      lang="en"
       icon={<Trash2 aria-hidden />}
       data-block-button="delete"
       {...props}

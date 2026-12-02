@@ -420,17 +420,17 @@ describe('ContentDocument', () => {
     ).toBeVisible();
   });
 
-  // A side panel's or a dialog's title is the panel's top heading. The
-  // researcher's headings are drawn below it, and no larger than a title.
-  it('draws the headings below the title of the container it is in', () => {
+  // A side panel's or a dialog's title is the container's top heading. The
+  // researcher's text is drawn as written there too: the editor, not the
+  // renderer, keeps its headings below that title.
+  it('draws the headings as written in a container with a title of its own', () => {
     renderDocument('# Your family\n\n## Health', {}, { under: 'h2' });
     const family = screen.getByRole('heading', { name: 'Your family' });
     const health = screen.getByRole('heading', { name: 'Health' });
-    expect(family.tagName).toBe('H3');
-    expect(health.tagName).toBe('H4');
-    expect(family).toHaveClass('text-lg');
-    expect(health).toHaveClass('text-lg');
-    expect(health).not.toHaveClass('text-2xl');
+    expect(family.tagName).toBe('H1');
+    expect(health.tagName).toBe('H2');
+    expect(family).toHaveClass('text-3xl');
+    expect(health).toHaveClass('text-2xl');
   });
 
   it('has no status message for a document without logic', () => {

@@ -4,8 +4,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
+  type ContextualBinding,
   type DynamicValueSite,
   escapeMessageText,
+  interfaceTextValueContext,
   type LocalizedString,
   type LocalizedTextShape,
   type MessageNode,
@@ -22,6 +24,7 @@ import { textFieldPropsFor } from '../localization/textShape.ts';
 import { useDynamicValueSite } from '../localization/useDynamicValueSite.ts';
 import { StageAssetBlocks } from './assetBlocks/StageAssetBlocks.tsx';
 import { DynamicMessageEditor } from './dynamicText/DynamicMessageEditor.tsx';
+import { EditorOwnerContext } from './dynamicText/editorEnvironment.ts';
 import type { DynamicMessageSite } from './dynamicText/messageSite.ts';
 import { namingFor } from './dynamicText/valueNaming.ts';
 
@@ -102,6 +105,13 @@ type DynamicTextFieldProps = CreateFormFieldProps<
     /** Where the text sits, which decides what it can show. */
     'dynamicValues': DynamicValueSite;
     /**
+     * For built-in wording: the contextual values that Network Canvas
+     * supplies where it is shown, as its field declares them (see
+     * `contextual-values.ts`), which its Attribute menu offers and some of
+     * which it must show.
+     */
+    'contextualValues'?: ContextualBinding;
+    /**
      * Where the text sits in the row a dialog edits, for a form field's
      * caption (such as `['prompt']`): which fields come before it decides
      * which answers it can show.
@@ -124,6 +134,11 @@ type DynamicTextFieldProps = CreateFormFieldProps<
  * a question is about, their Labels and dynamic attributes, and today's
  * date. What it can show depends on where it sits (`dynamicValues`), by the
  * same rules the protocol is validated by.
+ *
+ * Built-in wording can also show the contextual values of its binding
+ * (`contextualValues`). Interface text (the `interfaceText` site) belongs to
+ * no stage: it shows only those and the interview attributes, and its logic
+ * chooses by them alone, so it writes no conditions or functions.
  */
 export default function DynamicTextField({
   id,
@@ -133,6 +148,7 @@ export default function DynamicTextField({
   disabled,
   readOnly,
   'dynamicValues': siteKind,
+  contextualValues,
   fieldPath,
   shape = PLAIN_LINE,
   placeholder,
@@ -143,15 +159,27 @@ export default function DynamicTextField({
   'aria-invalid': ariaInvalid,
   'aria-required': ariaRequired,
 }: DynamicTextFieldProps) {
-  const siteState = useDynamicValueSite(siteKind, fieldPath);
-  const site: DynamicMessageSite = {
-    context: siteState.context,
-    conditions: siteState.conditions,
-  };
+  const interfaceText = siteKind === 'interfaceText';
+  // Interface text is not the stage's: the stage's site is read only so that
+  // every field calls the same hooks.
+  const siteState = useDynamicValueSite(
+    interfaceText ? 'stageText' : siteKind,
+    fieldPath,
+  );
+  const site: DynamicMessageSite = interfaceText
+    ? { context: interfaceTextValueContext(contextualValues) }
+    : {
+        context:
+          contextualValues === undefined
+            ? siteState.context
+            : { ...siteState.context, contextual: contextualValues },
+        conditions: siteState.conditions,
+      };
   const {
     markdown,
     singleLine,
     assetBlocks: holdsAssetBlocks,
+    topHeadingLevel,
   } = textFieldPropsFor(shape);
   const { editingLocale } = useEditingLanguage();
 
@@ -163,28 +191,38 @@ export default function DynamicTextField({
           onChange={onChange}
           hideUntranslatedNote={hideUntranslatedNote}
         >
-          {(translation) => (
-            <DynamicMessageEditor
-              id={id}
-              name={name}
-              ariaDescribedBy={ariaDescribedBy}
-              ariaLabelledBy={ariaLabelledBy}
-              ariaInvalid={ariaInvalid}
-              ariaRequired={ariaRequired === true}
-              placeholder={placeholder}
-              autoFocus={autoFocus}
-              disabled={disabled}
-              readOnly={readOnly === true || translation.readOnly}
-              markdown={markdown}
-              singleLine={singleLine}
-              {...(assetBlocks !== undefined && { assetBlocks })}
-              message={translation.message}
-              onMessageChange={translation.onMessageChange}
-              locale={editingLocale}
-              site={site}
-              showsProblems={siteState.codebookRead}
-            />
-          )}
+          {(translation) => {
+            const editor = (
+              <DynamicMessageEditor
+                id={id}
+                name={name}
+                ariaDescribedBy={ariaDescribedBy}
+                ariaLabelledBy={ariaLabelledBy}
+                ariaInvalid={ariaInvalid}
+                ariaRequired={ariaRequired === true}
+                placeholder={placeholder}
+                autoFocus={autoFocus}
+                disabled={disabled}
+                readOnly={readOnly === true || translation.readOnly}
+                markdown={markdown}
+                singleLine={singleLine}
+                {...(topHeadingLevel !== undefined && { topHeadingLevel })}
+                {...(assetBlocks !== undefined && { assetBlocks })}
+                message={translation.message}
+                onMessageChange={translation.onMessageChange}
+                locale={editingLocale}
+                site={site}
+                showsProblems={siteState.codebookRead}
+              />
+            );
+            // No stage owns interface text, so the stage's conditions and
+            // functions are not its own.
+            return interfaceText ? (
+              <EditorOwnerContext value={null}>{editor}</EditorOwnerContext>
+            ) : (
+              editor
+            );
+          }}
         </LocalizedStringField>
       )}
     </StageAssetBlocks>

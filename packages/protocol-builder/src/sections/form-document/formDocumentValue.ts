@@ -19,6 +19,12 @@ export type FormFieldDraft = Readonly<{
   prompt?: LocalizedString;
   hint?: LocalizedString;
   showValidationHints?: true;
+  /**
+   * The input control chosen for the field before its attribute: present
+   * only while `variable` is `''`. Never saved: the stage leaves it out
+   * (`stageDocument`), and a field without an attribute cannot be saved.
+   */
+  component?: string;
 }>;
 
 const asTranslations = (value: unknown): LocalizedString | undefined => {
@@ -40,15 +46,20 @@ export const formFieldDraftsOf = (value: unknown): FormFieldDraft[] =>
         if (!isRecord(entry) || typeof entry.id !== 'string') return [];
         const prompt = asTranslations(entry.prompt);
         const hint = asTranslations(entry.hint);
+        const variable =
+          typeof entry.variable === 'string' ? entry.variable : '';
         return [
           {
             id: entry.id,
-            variable: typeof entry.variable === 'string' ? entry.variable : '',
+            variable,
             ...(prompt !== undefined && { prompt }),
             ...(hint !== undefined && { hint }),
             ...(entry.showValidationHints === true && {
               showValidationHints: true,
             }),
+            ...(variable === '' &&
+              typeof entry.component === 'string' &&
+              entry.component !== '' && { component: entry.component }),
           },
         ];
       })
@@ -68,6 +79,8 @@ export const fieldTextFor =
     return {
       variable: entry.variable,
       showValidationHints: entry.showValidationHints === true,
+      ...(entry.variable === '' &&
+        entry.component !== undefined && { component: entry.component }),
       ...(prompt !== undefined && prompt !== '' && { prompt }),
       ...(hint !== undefined && hint !== '' && { hint }),
     };
@@ -102,9 +115,9 @@ const withText = (
  * field blocks it now holds (`fieldTexts`, as `documentToMessage` collects
  * them).
  *
- * Every block writes its field: the attribute, whether it shows validation
- * hints (shared by every language, as the field is), and its question and
- * hint in `locale`. Every other field is kept as it is, with its question
+ * Every block writes its field: the attribute (or, while it has none, the
+ * input control chosen for it), whether it shows validation hints (shared by
+ * every language, as the field is), and its question and hint in `locale`. Every other field is kept as it is, with its question
  * and hint in every language, so that a field which comes back (Undo, a
  * paste, the attribute chosen again) comes back whole; a save leaves out
  * what the form no longer uses (`withoutUnusedTextDefinitions` in
@@ -120,7 +133,11 @@ export const fieldsAfterEdit = (
   fieldTexts: ReadonlyMap<string, FieldText>,
 ): FormFieldDraft[] => {
   const written = (entry: FormFieldDraft, text: FieldText): FormFieldDraft => {
-    const { showValidationHints: _hints, ...rest } = withText(
+    const {
+      showValidationHints: _hints,
+      component: _component,
+      ...rest
+    } = withText(
       withText(
         { ...entry, variable: text.variable },
         'prompt',
@@ -129,9 +146,17 @@ export const fieldsAfterEdit = (
       'hint',
       withTranslation(entry.hint, locale, text.hint),
     );
-    return text.showValidationHints
-      ? { ...rest, showValidationHints: true }
-      : rest;
+    const component =
+      text.variable === '' &&
+      text.component !== undefined &&
+      text.component !== ''
+        ? text.component
+        : undefined;
+    return {
+      ...rest,
+      ...(text.showValidationHints && { showValidationHints: true }),
+      ...(component !== undefined && { component }),
+    };
   };
   const kept = fields.map((entry) => {
     const text = fieldTexts.get(entry.id);

@@ -1,23 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type {
-  Codebook,
-  DynamicValueRole,
-  DynamicValueSiteContext,
+import {
+  type Codebook,
+  type ContextualBinding,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
+  interfaceTextValueContext,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { dynamicValueChoices } from '../../../localization/dynamicValueCatalog.ts';
 import { enIntl } from '../../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
-import type { FunctionSettingsSource } from '../editorEnvironment.ts';
+import type { FunctionParameterSource } from '../editorEnvironment.ts';
 import {
   entityGroups,
   functionRowValue,
-  opensFunctionSettings,
+  opensFunctionParameters,
   parseFunctionRow,
 } from '../entityGroups.ts';
-import { textValueChoices } from '../FunctionPopover.tsx';
 import { entitiesInContext } from '../useEditorEnvironment.ts';
 import { namingFor } from '../valueNaming.ts';
 
@@ -41,21 +42,25 @@ const CODEBOOK: Codebook = {
 };
 
 /** Text on a form about a Person node, which can show the participant's. */
+const sourceAtContext = (
+  roles: readonly DynamicValueRole[] = ['node', 'ego'],
+): DynamicValueSiteContext => ({
+  roles: new Set(roles),
+  entityTypeOf: (role) => (role === 'ego' ? undefined : PERSON),
+  variablesFor: (role) =>
+    role === 'ego'
+      ? EGO_VARIABLES
+      : role === 'edge'
+        ? undefined
+        : NODE_VARIABLES,
+  dynamicAttributesFor: (role) =>
+    role === 'node' ? { [NICKNAME]: { name: 'Nickname' } } : undefined,
+});
+
 const sourceAt = (
   roles: readonly DynamicValueRole[] = ['node', 'ego'],
-): FunctionSettingsSource => {
-  const context: DynamicValueSiteContext = {
-    roles: new Set(roles),
-    entityTypeOf: (role) => (role === 'ego' ? undefined : PERSON),
-    variablesFor: (role) =>
-      role === 'ego'
-        ? EGO_VARIABLES
-        : role === 'edge'
-          ? undefined
-          : NODE_VARIABLES,
-    dynamicAttributesFor: (role) =>
-      role === 'node' ? { [NICKNAME]: { name: 'Nickname' } } : undefined,
-  };
+): FunctionParameterSource => {
+  const context = sourceAtContext(roles);
   return {
     naming: namingFor(enIntl, { context }),
     choices: dynamicValueChoices(context),
@@ -311,8 +316,146 @@ describe('the groups of the Insert attribute menu', () => {
       expect.objectContaining({ label: 'Initials (attribute)' }),
     ]);
     expect(
-      textValueChoices(source, 'edgeFrom').map((option) => option.value),
+      entityGroups(enIntl, source, {
+        values: true,
+        functions: false,
+        accepts: { type: 'text', role: 'edgeFrom', refusesEncrypted: false },
+      }).flatMap((group) => group.options.map((option) => option.value)),
     ).toEqual(['edgeFrom_label']);
+  });
+});
+
+/**
+ * Built-in wording's own source: what its place shows (`context`) and its
+ * binding (`contextual`), as `DynamicTextField` gives the editor.
+ */
+const wordingSource = (
+  context: DynamicValueSiteContext,
+): FunctionParameterSource => ({
+  naming: namingFor(enIntl, { context }),
+  choices: dynamicValueChoices(context),
+  entities: entitiesInContext(context),
+  codebook: CODEBOOK,
+  readsDynamicAttributes: true,
+});
+
+describe('the groups of the Insert attribute menu in built-in wording', () => {
+  // A name generator's notice: the stage's node type and the smallest
+  // number of nodes that it asks for.
+  const NOTICE = {
+    count: { value: 'minimumNodes', required: [{}] },
+    subject: { value: 'nodeType' },
+  } as const satisfies ContextualBinding;
+
+  it('lists its contextual attributes first, then what the stage can show', () => {
+    const context: DynamicValueSiteContext = {
+      ...sourceAtContext(['ego']),
+      contextual: NOTICE,
+    };
+    const groups = outline(
+      entityGroups(enIntl, wordingSource(context), {
+        values: true,
+        functions: false,
+      }),
+    );
+    expect(groups[0]).toEqual({
+      id: 'contextual',
+      entity: undefined,
+      label: 'Contextual attributes',
+      options: ['Minimum number of nodes', 'Node type'],
+      action: undefined,
+    });
+    expect(groups.map((group) => group.id)).toEqual([
+      'contextual',
+      'ego-attributes',
+      'interview',
+      'functions',
+    ]);
+    // The groups of the old menu for built-in wording are gone.
+    expect(groups.map((group) => group.label)).not.toContain('Placeholders');
+    expect(groups.map((group) => group.label)).not.toContain(
+      'Choices and numbers',
+    );
+  });
+
+  it('lists a Boolean contextual attribute, which only Logic can use', () => {
+    const context: DynamicValueSiteContext = {
+      ...interfaceTextValueContext({
+        isYou: { value: 'personIsParticipant' },
+        name: { value: 'personName' },
+      }),
+    };
+    const [contextual] = entityGroups(enIntl, wordingSource(context), {
+      values: true,
+      functions: false,
+    });
+    const isYou = contextual?.options.find(
+      (option) => option.label === 'The person is the participant',
+    );
+    expect(isYou?.unavailableReason).toBe(
+      'Use Logic to show different wording for each case',
+    );
+    expect(
+      contextual?.options.find((option) => option.label === 'Person’s name')
+        ?.unavailableReason,
+    ).toBeUndefined();
+  });
+
+  it('offers interface text its contextual attributes and the interview’s, and nothing of a stage', () => {
+    const context = interfaceTextValueContext({
+      max: { value: 'maximumCharacters' },
+    });
+    expect(
+      entityGroups(enIntl, wordingSource(context), {
+        values: true,
+        functions: false,
+      }).map((group) => group.id),
+    ).toEqual(['contextual', 'interview', 'functions']);
+  });
+});
+
+describe('the values that a parameter of a function can read', () => {
+  const listed = (groups: ReturnType<typeof entityGroups>) =>
+    groups.flatMap((group) => group.options.map((option) => option.label));
+
+  it('are the values and functions of the type that it accepts, with no row that creates anything', () => {
+    const groups = entityGroups(enIntl, sourceAt(), {
+      values: true,
+      functions: true,
+      accepts: { type: 'number', refusesEncrypted: true },
+    });
+    expect(listed(groups)).toEqual([
+      'Age',
+      'Node number',
+      'Number of nodes (node type)',
+    ]);
+    expect(groups.some((group) => group.action !== undefined)).toBe(false);
+  });
+
+  it('are, for a subject parameter, those of its own entity alone', () => {
+    const groups = entityGroups(enIntl, sourceAt(), {
+      values: true,
+      functions: true,
+      accepts: { type: 'text', role: 'ego', refusesEncrypted: false },
+    });
+    expect(groups.every((group) => group.entity?.label === 'Participant')).toBe(
+      true,
+    );
+    expect(listed(groups)).toContain('Name');
+  });
+
+  it('leave out Labels and dynamic attributes where they cannot be read, as in a rule', () => {
+    const groups = entityGroups(
+      enIntl,
+      { ...sourceAt(), readsDynamicAttributes: false },
+      {
+        values: true,
+        functions: false,
+        accepts: { type: 'text', refusesEncrypted: false },
+      },
+    );
+    expect(listed(groups)).not.toContain('Label');
+    expect(listed(groups)).not.toContain('Nickname');
   });
 });
 
@@ -327,14 +470,14 @@ describe('a row that chooses a function', () => {
     expect(parseFunctionRow('node_label')).toBeUndefined();
   });
 
-  it('opens the function’s settings first, unless it has none', () => {
+  it('opens the function’s parameters first, unless it has none', () => {
     const row = (value: string) => ({ value, label: '' });
     expect(
-      opensFunctionSettings(row(functionRowValue('initials', 'node'))),
+      opensFunctionParameters(row(functionRowValue('initials', 'node'))),
     ).toBe(true);
     expect(
-      opensFunctionSettings(row(functionRowValue('nodeNumber', 'node'))),
+      opensFunctionParameters(row(functionRowValue('nodeNumber', 'node'))),
     ).toBe(false);
-    expect(opensFunctionSettings(row('now'))).toBe(false);
+    expect(opensFunctionParameters(row('now'))).toBe(false);
   });
 });

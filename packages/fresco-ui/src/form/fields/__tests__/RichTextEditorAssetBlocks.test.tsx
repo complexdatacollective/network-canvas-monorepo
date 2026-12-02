@@ -534,6 +534,42 @@ describe('controls a view draws over the page', () => {
   });
 });
 
+/**
+ * A view whose tab has a control but no action, as a file that cannot be
+ * shown has only its delete button.
+ */
+function ViewWithoutAction({ selected, active }: RichTextAssetBlockViewProps) {
+  return (
+    <div data-testid="view">
+      {selected && active && (
+        <BlockTab selected>
+          <button type="button">Delete block</button>
+        </BlockTab>
+      )}
+    </div>
+  );
+}
+
+describe('a tab with no action', () => {
+  it('takes Enter on the selected block to its first control, and starts no paragraph', async () => {
+    const field = renderField({
+      autoFocus: true,
+      assetBlocks: { View: ViewWithoutAction },
+      value: doc(block({ assetId: 'gone' })),
+    });
+    const editor = await field.editor();
+    await waitFor(() => {
+      expect(editor).toHaveFocus();
+    });
+    const remove = await screen.findByRole('button', { name: 'Delete block' });
+
+    await field.user.keyboard('{Enter}');
+
+    expect(remove).toHaveFocus();
+    expect(field.onChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('the resize handle', () => {
   // Nothing but a block, so the field opens with it selected.
   const openOnBlock = async (attrs: Record<string, unknown> = {}) => {

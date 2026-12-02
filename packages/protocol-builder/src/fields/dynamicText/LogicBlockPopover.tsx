@@ -1,12 +1,8 @@
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import {
-  BlockDeleteButton,
-  type RichTextLogicBlockFieldScope,
-} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { RichTextLogicBlockFieldScope } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { formAnswerScopeOf } from '../../rules/formAnswerScope.ts';
@@ -32,13 +28,6 @@ export const logicBlockMessages = defineMessages({
     description:
       'Button that deletes a logic block from the text, with all of its content.',
   },
-  formAnswersCleared: {
-    id: 'protocolBuilder.logicBlock.formAnswersCleared',
-    defaultMessage:
-      'When the participant submits the form, the answers to any fields in versions that are not shown are cleared.',
-    description:
-      'Note in the settings of a logic block in a form. A version is one of the alternative contents of the logic block, of which the participant is shown one.',
-  },
   removeTitle: {
     id: 'protocolBuilder.logicBlock.removeTitle',
     defaultMessage: 'Delete logic block?',
@@ -60,7 +49,7 @@ export const logicBlockMessages = defineMessages({
  * versions with content does. Resolves to whether it was deleted.
  * `onAsking` is told while the question is open.
  */
-const useLogicBlockRemoval = (
+export const useLogicBlockRemoval = (
   remove: () => void,
   branchesWithContent: () => readonly string[],
   onAsking?: (asking: boolean) => void,
@@ -93,7 +82,6 @@ type LogicBlockSettingsProps = Readonly<{
     meta: unknown,
     branches: readonly Readonly<{ key: string; meta: unknown }>[],
   ) => void;
-  remove: () => void;
   /** The keys of the block's versions that show something (fresco-ui's). */
   branchesWithContent: () => readonly string[];
   /** Where the document's fields are, seen from the block (fresco-ui's). */
@@ -104,8 +92,6 @@ type LogicBlockSettingsProps = Readonly<{
    * keyboard.
    */
   onAsking: (asking: boolean) => void;
-  /** Closes the settings, once the block they belong to is deleted. */
-  onClose: () => void;
   /** Whether the block was put in as the settings opened. */
   justPutIn?: boolean;
 }>;
@@ -113,29 +99,21 @@ type LogicBlockSettingsProps = Readonly<{
 /**
  * The settings of a logic block, drawn in the popover attached to the
  * settings button in its header (`BlockSettingsPopover`): its logic and rules
- * (`LogicSettingsControls`), and Delete logic block. Each change is made at
- * once, as an edit of the text that undo reverses; a change that removes
- * versions with content, and deleting a block with content, ask first.
+ * (`LogicSettingsControls`). Each change is made at once, as an edit of the
+ * text that undo reverses; a change that removes versions with content asks
+ * first. The block is deleted from its header, not from here.
  */
 export function LogicBlockSettings({
   state,
   update,
-  remove,
   branchesWithContent,
   fieldScope,
   onAsking,
-  onClose,
   justPutIn = false,
 }: LogicBlockSettingsProps) {
-  const intl = useAppIntl();
-  const removeBlock = useLogicBlockRemoval(
-    remove,
-    branchesWithContent,
-    onAsking,
-  );
   const confirmDrop = useVersionDropConfirmation('content', onAsking);
   const environment = useDynamicTextEnvironment();
-  const { changesLogic, locale } = environment;
+  const { locale } = environment;
 
   const apply = async (
     next: LogicBlockState,
@@ -169,24 +147,6 @@ export function LogicBlockSettings({
         apply={(next, written) => void apply(next, written)}
         {...(formScope !== undefined && { formScope })}
       />
-      {environment.isForm && (
-        <Alert variant="info">
-          <AlertDescription>
-            {intl.formatMessage(logicBlockMessages.formAnswersCleared)}
-          </AlertDescription>
-        </Alert>
-      )}
-      {changesLogic && (
-        <div className="flex justify-end">
-          <BlockDeleteButton
-            onClick={async () => {
-              if (await removeBlock()) onClose();
-            }}
-          >
-            {intl.formatMessage(logicBlockMessages.remove)}
-          </BlockDeleteButton>
-        </div>
-      )}
     </div>
   );
 }

@@ -23,7 +23,7 @@ const DEFINITIONS = {
   functions: {
     [INITIALS]: {
       function: 'initials',
-      value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+      from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
     },
     [UNUSED]: { function: 'nodeNumber', about: 'node' },
   },

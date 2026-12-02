@@ -2548,7 +2548,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const pairArgs = (a: string, b: string) => {
     const [first, second] = isYou(b) ? [b, a] : [a, b];
     return {
-      firstIsYou: isYou(first) ? 'true' : 'false',
+      firstIsYou: isYou(first),
       first: displayName(first),
       second: displayName(second),
     };
@@ -2635,7 +2635,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
                 names: listOfNames(cutOff),
               })
             : piped(wording.disconnectStandIn, {
-                childIsYou: family.byId.get(childId)?.isEgo ? 'true' : 'false',
+                childIsYou: family.byId.get(childId)?.isEgo === true,
                 child: displayName(childId),
                 standIn: displayName(standInId),
               }),
@@ -2769,7 +2769,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         reportRefusedStandIn(await keepStandInRule());
       });
       setAnnouncement(
-        args.firstIsYou === 'true'
+        args.firstIsYou
           ? `The connection between you and ${args.second} was removed.`
           : `The connection between ${args.first} and ${args.second} was removed.`,
       );
@@ -2804,7 +2804,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       title: showPiped(piped(wording.removeConfirmTitle, { name })),
       description: showPiped(
         piped(wording.removeConfirmDescription, {
-          hasOthers: cutOffIds.length === 0 ? 'false' : 'true',
+          hasOthers: cutOffIds.length !== 0,
           count: cutOffIds.length,
           names: listOfNames(cutOffIds),
         }),
@@ -2867,7 +2867,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     return showPiped(
       piped(wording.panelTitle, {
         relation: mode.kind === 'edit' ? 'edit' : mode.relation,
-        isYou: subject.isEgo ? 'true' : 'false',
+        isYou: subject.isEgo,
         name: displayName(subject.id),
       }),
     );

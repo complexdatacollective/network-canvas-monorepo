@@ -7,7 +7,7 @@ import {
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
-  type FunctionUse,
+  type Functions,
   type LocaleTag,
 } from '@codaco/protocol-validation';
 
@@ -35,7 +35,7 @@ import {
   type TextOwner,
   type WithheldEntity,
 } from './editorEnvironment.ts';
-import { functionsOf, functionUseAddition } from './functionCatalog.ts';
+import { functionsOf } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor, type ValueNaming } from './valueNaming.ts';
 
@@ -216,8 +216,11 @@ export function useEditorEnvironment({
     readsDynamicAttributes: false,
     functions: functionsOf(definitions.functions),
     ...(writeDefinitions !== undefined && {
-      add: (id: string, use: FunctionUse) => {
-        writeDefinitions(functionUseAddition(use, id).add);
+      add: (uses: Functions) => {
+        writeDefinitions((current) => ({
+          ...current,
+          functions: { ...current.functions, ...uses },
+        }));
       },
     }),
   };

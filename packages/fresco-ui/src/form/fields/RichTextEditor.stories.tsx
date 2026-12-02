@@ -11,7 +11,6 @@ import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
-import { cx } from '../../utils/cva';
 import Field from '../Field/Field';
 import Form from '../Form';
 import SubmitButton from '../SubmitButton';
@@ -26,6 +25,8 @@ import type {
   RichTextInsertTools,
 } from './richText/insertTools';
 import RichTextEditorField, {
+  type InlineValueMenuRequest,
+  type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
   ToolbarButton,
@@ -924,22 +925,6 @@ const offeredValues = inlineValuesFor(
   },
 );
 
-const nameVersions: JSONContent = {
-  type: 'versions',
-  attrs: {
-    label: 'Whether Name is known',
-    summary: 'Name',
-    versions: [
-      {
-        key: 'other',
-        label: 'When Name is known',
-        content: [{ type: 'inlineValue', attrs: { id: 'name' } }],
-      },
-      { key: 'missing', label: 'When Name is missing', content: [] },
-    ],
-  },
-};
-
 const INSERT_LABEL = 'Insert a value';
 
 type OfferedValue = Readonly<{
@@ -949,7 +934,11 @@ type OfferedValue = Readonly<{
 }>;
 
 const OFFERED: readonly OfferedValue[] = [
-  { id: 'name', label: 'Name', content: nameVersions },
+  {
+    id: 'name',
+    label: 'Name',
+    content: { type: 'inlineValue', attrs: { id: 'name' } },
+  },
   {
     id: 'age',
     label: 'Age',
@@ -1051,19 +1040,10 @@ const valueMenu: RichTextInsertTools = {
   render: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
 };
 
-function EditorWithValue({
-  initial,
-  narrow = false,
-}: {
-  initial: JSONContent | undefined;
-  /** A field narrower than 32rem, such as a cell of a table. */
-  narrow?: boolean;
-}) {
+function EditorWithValue({ initial }: { initial: JSONContent | undefined }) {
   const [value, setValue] = useState(initial);
   return (
-    <div
-      className={cx('flex flex-col gap-4', narrow ? 'w-[26rem]' : 'w-[560px]')}
-    >
+    <div className="flex w-[560px] flex-col gap-4">
       <RichTextEditorField
         id="versions-editor"
         name="versions-editor"
@@ -1071,7 +1051,6 @@ function EditorWithValue({
         singleLine
         toolbarOptions={{ headings: false, lists: false }}
         inlineValues={offeredValues}
-        versions
         insertTools={valueMenu}
         changeMode="input"
         value={value}
@@ -1083,305 +1062,6 @@ function EditorWithValue({
     </div>
   );
 }
-
-const valueOf = (canvasElement: HTMLElement): JSONContent =>
-  JSON.parse(
-    within(canvasElement).getByTestId('value').textContent || 'null',
-  ) as JSONContent;
-
-/**
- * A consumer offers things to insert through insert tools of its own in the
- * toolbar, here a searchable menu that also opens where `{` is typed. The
- * tools insert whatever content the consumer gives them
- * (`commands.insertContent`): here a placeholder, or **versions** of a piece of
- * text, which read differently in different cases. Each version is written
- * in place in an editor of its own, and the versions are one element of the
- * line.
- *
- * ```tsx
- * <RichTextEditorField
- *   inlineValues={{ spec, text, version, written: [{ id: 'name', text: '{name}' }] }}
- *   versions
- *   insertTools={{
- *     label: 'Insert a value',
- *     render: (insert) => <ValueMenu insert={insert} />,
- *   }}
- *   value={value}
- *   onChange={setValue}
- * />
- * ```
- */
-export const WithVersionsAndInsertTools: Story = {
-  render: () => (
-    <EditorWithValue
-      initial={{
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'Tell us about ' }],
-          },
-        ],
-      }}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const editor = await canvas.findByRole('textbox', { name: 'Question' });
-    await userEvent.click(editor);
-
-    // Inserted from the toolbar, by searching and choosing.
-    await userEvent.click(canvas.getByRole('button', { name: 'Value' }));
-    const search = await body.findByRole('combobox', { name: 'Search' });
-    await userEvent.type(search, 'nam');
-    await userEvent.keyboard('{Enter}');
-
-    // Just inserted, the versions are open for writing, in the pill's
-    // place, one to a row in the order given; the caret is back in the line.
-    const missing = await canvas.findByRole('textbox', {
-      name: 'When Name is missing',
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
-    const group = canvas.getByRole('group', { name: 'Whether Name is known' });
-    const pill = group.querySelector('[data-versions-pill]');
-    await expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await expect(pill).not.toBeVisible();
-    const known = canvas.getByRole('textbox', { name: 'When Name is known' });
-    await expect(known.getBoundingClientRect().top).toBeLessThan(
-      missing.getBoundingClientRect().top,
-    );
-    // An empty version says it shows nothing; the hint is not its text.
-    await expect(missing.querySelector('p')).toHaveAttribute(
-      'data-placeholder',
-      'Shows nothing',
-    );
-    await expect(missing.textContent).toBe('');
-
-    // Undo takes the insertion back, and redo brings it again.
-    await userEvent.keyboard(withMod('z'));
-    await waitFor(() =>
-      expect(
-        canvas.queryByRole('group', { name: 'Whether Name is known' }),
-      ).toBeNull(),
-    );
-    await userEvent.keyboard(withMod('{Shift>}z{/Shift}'));
-    const restored = await canvas.findByRole('group', {
-      name: 'Whether Name is known',
-    });
-    // Redone, it is open again if the redo selected it; its pill opens it if not.
-    const restoredPill = restored.querySelector<HTMLElement>(
-      '[data-versions-pill]',
-    );
-    if (restoredPill !== null && !restoredPill.hidden) {
-      await userEvent.click(restoredPill);
-    }
-    await canvas.findByRole('textbox', { name: 'When Name is missing' });
-    // Each version is as tall as its line of words, not as the field's own
-    // text area: an empty one included.
-    const lineHeight =
-      Number.parseFloat(getComputedStyle(editor).fontSize) * 2.5;
-    for (const name of ['When Name is missing', 'When Name is known']) {
-      await expect(
-        canvas.getByRole('textbox', { name }).getBoundingClientRect().height,
-      ).toBeLessThan(lineHeight);
-    }
-    // A version is written in place.
-    await userEvent.click(
-      canvas.getByRole('textbox', { name: 'When Name is missing' }),
-    );
-    await userEvent.keyboard('this person');
-    await waitFor(() =>
-      expect(JSON.stringify(valueOf(canvasElement))).toContain('this person'),
-    );
-
-    // Escape leaves the version with the versions selected and folded to
-    // their pill; Backspace then removes them whole, and undo brings them
-    // back.
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(editor).toHaveFocus());
-    await expect(canvas.getByRole('button', { name: /^Name/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    // Apart from the edits before it, so undo takes back only the removal.
-    // The history groups edits made within 500 ms of each other, and nothing
-    // on the page reports that window closing, so this waits it out.
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await userEvent.keyboard('{Backspace}');
-    await waitFor(() =>
-      expect(
-        canvas.queryByRole('group', { name: 'Whether Name is known' }),
-      ).toBeNull(),
-    );
-    await userEvent.keyboard(withMod('z'));
-    await expect(
-      await canvas.findByRole('group', { name: 'Whether Name is known' }),
-    ).toBeInTheDocument();
-  },
-};
-
-/**
- * A field whose whole text is one set of versions, such as a message that is
- * a plural or a choice and nothing more: the versions are listed open, one
- * labelled row each, with no pill to open and nothing that folds when the
- * field is left. Words typed beside them make the text a sentence with
- * versions in it, which folds to a pill as before.
- *
- * ```tsx
- * <RichTextEditorField versions … />
- * ```
- */
-export const WholeMessageVersionsOpen: Story = {
-  render: () => (
-    <EditorWithValue
-      initial={{
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [nameVersions] }],
-      }}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const editor = await canvas.findByRole('textbox', { name: 'Question' });
-
-    // Shown at rest, in the order given, with nothing to open.
-    const known = await canvas.findByRole('textbox', {
-      name: 'When Name is known',
-    });
-    const missing = canvas.getByRole('textbox', {
-      name: 'When Name is missing',
-    });
-    await expect(known).toBeVisible();
-    await expect(missing).toBeVisible();
-    await expect(known.getBoundingClientRect().top).toBeLessThan(
-      missing.getBoundingClientRect().top,
-    );
-    await expect(
-      canvasElement.querySelector('[data-versions-pill]'),
-    ).toBeNull();
-    const group = canvas.getByRole('group', { name: 'Whether Name is known' });
-    await expect(group.querySelector('[aria-expanded]')).toBeNull();
-
-    // Reached with Tab: the line (which shows the field's focus ring), then
-    // each row, which shows its own.
-    await userEvent.tab();
-    await waitFor(() => expect(editor).toHaveFocus());
-    const field = editor.parentElement?.parentElement;
-    if (!field) throw new Error('No field');
-    await waitFor(() =>
-      expect(getComputedStyle(field).outlineStyle).not.toBe('none'),
-    );
-    await userEvent.tab();
-    await waitFor(() => expect(known).toHaveFocus());
-    await userEvent.tab();
-    await waitFor(() => expect(missing).toHaveFocus());
-
-    // The arrow keys step between rows from a line's first or last place.
-    await userEvent.keyboard('{ArrowUp}');
-    await waitFor(() => expect(known).toHaveFocus());
-    await userEvent.keyboard('{ArrowDown}');
-    await waitFor(() => expect(missing).toHaveFocus());
-
-    // Escape hands the caret back to the line and hides nothing.
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(editor).toHaveFocus());
-    await expect(known).toBeVisible();
-    await expect(missing).toBeVisible();
-
-    // Leaving the field folds nothing either.
-    await userEvent.click(canvasElement.ownerDocument.body);
-    await expect(known).toBeVisible();
-    await expect(missing).toBeVisible();
-
-    // A version is written in place.
-    await userEvent.click(missing);
-    await userEvent.keyboard('this person');
-    await waitFor(() =>
-      expect(JSON.stringify(valueOf(canvasElement))).toContain('this person'),
-    );
-  },
-};
-
-/**
- * In a field narrower than 32rem, such as a cell of Architect's translation
- * table, each version's label sits above its line rather than beside it, so
- * that the line has the whole width of the field for its words and values,
- * and nothing passes the field's edge.
- */
-export const VersionsStackInANarrowField: Story = {
-  render: () => (
-    <EditorWithValue
-      narrow
-      initial={{
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [nameVersions] }],
-      }}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const editor = await canvas.findByRole('textbox', { name: 'Question' });
-    const known = await canvas.findByRole('textbox', {
-      name: 'When Name is known',
-    });
-    const group = canvas.getByRole('group', { name: 'Whether Name is known' });
-    const label = [...group.querySelectorAll('[aria-hidden]')].find(
-      (element) => element.textContent === 'When Name is known',
-    );
-    if (label === undefined) throw new Error('No label');
-    // The label is above its line, not beside it.
-    await waitFor(() =>
-      expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        known.getBoundingClientRect().top + 1,
-      ),
-    );
-    // Nothing passes the field's edge.
-    const edge = editor.getBoundingClientRect().right;
-    await expect(group.getBoundingClientRect().right).toBeLessThanOrEqual(
-      edge + 0.5,
-    );
-    for (const value of group.querySelectorAll('[data-inline-value]')) {
-      await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
-        edge + 0.5,
-      );
-    }
-  },
-};
-
-/**
- * The same versions in a sentence fold to a pill: only a text that is nothing
- * but the versions lists them open.
- */
-export const VersionsInASentenceStayFolded: Story = {
-  render: () => (
-    <EditorWithValue
-      initial={{
-        type: 'doc',
-        content: [
-          {
-            type: 'paragraph',
-            content: [{ type: 'text', text: 'Tell us about ' }, nameVersions],
-          },
-        ],
-      }}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const pill = await canvas.findByRole('button', { name: /^Name/ });
-    await expect(pill).toHaveAttribute('aria-expanded', 'false');
-    await expect(
-      canvas.queryByRole('textbox', { name: 'When Name is known' }),
-    ).toBeNull();
-
-    // Opened by its pill, as before.
-    await userEvent.click(pill);
-    await expect(
-      await canvas.findByRole('textbox', { name: 'When Name is known' }),
-    ).toBeVisible();
-  },
-};
 
 /**
  * Waits until the open value menu's search box holds focus, as someone
@@ -2045,7 +1725,6 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
         singleLine
         inlineValues={offeredValues}
         versions={{
-          mode: 'settings',
           onActivate: (_meta, element, _position, handle) =>
             setOpened({ element, handle }),
         }}
@@ -2064,7 +1743,7 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
 
 /**
  * Inline logic: a line of text that reads differently in different cases.
- * `versions={{ mode: 'settings', onActivate }}` draws each set of versions
+ * `versions={{ onActivate }}` draws each set of versions
  * as a pill that shows them ("Are you / Is this person"); clicking it, or
  * Enter or Space while it is selected, asks the consumer to open its
  * settings, where each version is written in a single-line Show field
@@ -2076,7 +1755,7 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
  * ```tsx
  * <RichTextEditorField
  *   singleLine
- *   versions={{ mode: 'settings', onActivate: (meta, element, position, handle) => open(...) }}
+ *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
  *   insertTools={{ label: 'Insert logic', render: ({ commands }) => (
  *     <ToolbarButton onClick={() => commands.insertVersions({ meta, versions, wrapSelection: true })}>Logic</ToolbarButton>
  *   ) }}
@@ -2185,50 +1864,360 @@ export const InlineLogic: Story = {
   },
 };
 
-function RowsLogicEditor() {
+/** The data of the story's value with slots: a word, and a colour. */
+type Shade = Readonly<{ word: string; colour?: string }>;
+
+const shadeOf = (data: unknown): Shade => {
+  if (!isRecord(data)) return { word: '' };
+  const word = typeof data.word === 'string' ? data.word : '';
+  return typeof data.colour === 'string'
+    ? { word, colour: data.colour }
+    : { word };
+};
+
+const COLOURS = ['red', 'green', 'blue'] as const;
+
+/**
+ * A value with slots, as a function's pill draws its parameters: a word
+ * typed into the pill, and a colour chosen from a menu at the slot. Left
+ * without a word, a value just put in is taken back.
+ */
+function ValueWithSlots() {
   const [value, setValue] = useState<JSONContent | undefined>({
     type: 'doc',
     content: [
       {
         type: 'paragraph',
-        content: [{ type: 'text', text: 'Thank you for your time.' }],
+        content: [
+          { type: 'text', text: 'Shade ' },
+          {
+            type: 'inlineValue',
+            attrs: { id: 'shade', data: { word: 'sky', colour: 'blue' } },
+          },
+        ],
       },
     ],
   });
+  const [menu, setMenu] = useState<InlineValueMenuRequest | null>(null);
+  const slots: RichTextInlineValueSlots = {
+    frame: () => [
+      'span',
+      {
+        class:
+          'inline-flex items-baseline rounded-full border border-current/30 px-2',
+      },
+      0,
+    ],
+    parts: () => ['Shade (', { slot: 'word' }, ', ', { slot: 'colour' }, ')'],
+    slots: (_id, data) => {
+      const { word, colour } = shadeOf(data);
+      return [
+        {
+          key: 'word',
+          label: 'Word, Shade',
+          entry: { kind: 'text', value: word, placeholder: 'word' },
+          menu: false,
+          ...(word === '' && { problem: 'Enter a word.' }),
+        },
+        {
+          key: 'colour',
+          label:
+            colour === undefined
+              ? 'Colour, Shade. Press Enter or Alt+Down Arrow to choose it.'
+              : `Colour, Shade: ${colour}. Press Enter or Alt+Down Arrow to change it, or Delete to clear it.`,
+          entry: {
+            kind: 'chip',
+            display: colour === undefined ? null : ['span', {}, colour],
+            placeholder: 'colour',
+          },
+          menu: true,
+          menuLabel: 'Choose a colour for Shade',
+        },
+      ];
+    },
+    typed: (_id, data, key, typed) =>
+      key === 'word' ? { ...shadeOf(data), word: typed } : data,
+    cleared: (_id, data, key) =>
+      key === 'colour' ? { word: shadeOf(data).word } : data,
+    openMenu: setMenu,
+    leaving: (_id, data) =>
+      shadeOf(data).word === ''
+        ? { outcome: 'takeBack', announcement: 'Shade was removed.' }
+        : { outcome: 'keep' },
+    description: 'Press Enter to edit its parameters.',
+  };
   return (
-    <div className="w-[560px]">
+    <div className="flex w-[32rem] flex-col">
       <RichTextEditorField
-        id="rows-logic"
-        name="rows-logic"
-        aria-label="Message"
+        id="slots"
+        name="slots"
+        aria-label="Text with a value with slots"
         singleLine
-        versions
-        insertTools={logicTool}
         changeMode="input"
+        inlineValues={inlineValuesFor({ shade: 'Shade' }, { slots })}
         value={value}
         onChange={setValue}
       />
+      {menu !== null && (
+        <Popover
+          open
+          onOpenChange={(next) => {
+            if (next) return;
+            setMenu(null);
+            menu.dismiss();
+          }}
+        >
+          <PopoverContent
+            anchor={menu.anchor}
+            side="bottom"
+            align="start"
+            spacing="xs"
+            aria-label="Choose a colour"
+            finalFocus={false}
+          >
+            <div role="listbox" aria-label="Colours">
+              {COLOURS.map((colour) => (
+                <div
+                  key={colour}
+                  role="option"
+                  aria-selected={false}
+                  tabIndex={0}
+                  className="cursor-pointer px-3 py-1"
+                  onClick={() => {
+                    setMenu(null);
+                    menu.choose({ ...shadeOf(menu.data), colour });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    setMenu(null);
+                    menu.choose({ ...shadeOf(menu.data), colour });
+                  }}
+                >
+                  {colour}
+                </div>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+      <pre data-testid="slots value" className="mt-4 text-xs">
+        {JSON.stringify(value)}
+      </pre>
     </div>
   );
 }
 
 /**
- * The same tool in a field whose versions are rows (`versions`, as wording
- * that Network Canvas supplies and the translation table use): the versions
- * put in by `insertVersions` open in place, one labelled row each.
+ * A value whose parameters are slots inside its pill: Tab moves between
+ * them, Alt+Down Arrow opens a chip's menu, and Undo undoes what was typed
+ * in a slot with the rest of the text.
  */
-export const InsertVersionsAsRows: Story = {
-  render: () => <RowsLogicEditor />,
+export const InlineValueWithSlots: StoryObj<typeof ValueWithSlots> = {
+  render: () => <ValueWithSlots />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const editor = await canvas.findByRole('textbox', { name: 'Message' });
-    await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic' }));
+    const body = within(canvasElement.ownerDocument.body);
+    const word = await canvas.findByRole('textbox', { name: 'Word, Shade' });
+    await userEvent.click(word);
+    await userEvent.keyboard('{End}er');
+    await waitFor(() =>
+      expect(canvas.getByTestId('slots value')).toHaveTextContent(
+        '"word":"skyer"',
+      ),
+    );
+    await userEvent.keyboard(withMod('z'));
+    await waitFor(() =>
+      expect(canvas.getByTestId('slots value')).toHaveTextContent(
+        '"word":"sky"',
+      ),
+    );
+    await expect(word).toHaveFocus();
 
-    const first = await canvas.findByRole('textbox', { name: 'If' });
-    await expect(first).toHaveTextContent('Thank you for your time.');
-    await expect(
-      canvas.getByRole('textbox', { name: 'Otherwise' }),
-    ).toBeVisible();
+    await userEvent.keyboard('{Tab}');
+    const colour = canvas.getByRole('button', { name: /^Colour, Shade: blue/ });
+    await expect(colour).toHaveFocus();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    await userEvent.click(await body.findByRole('option', { name: 'red' }));
+    await waitFor(() =>
+      expect(canvas.getByTestId('slots value')).toHaveTextContent(
+        '"colour":"red"',
+      ),
+    );
+  },
+};
+
+// Drawn as `inlineValuesFor` draws a value without slots, as a function's
+// pill is: a line of its own (`leading-none`) in a smaller font, so that a
+// slot taller than that line would make the pill taller than a value without
+// slots.
+const PILL_CLASSES =
+  'inline-flex items-baseline rounded-full border border-current/30 px-2 text-[0.9em] leading-none';
+
+const sizedShade = (word: string, colour?: string): JSONContent => ({
+  type: 'inlineValue',
+  attrs: {
+    id: 'shade',
+    data: colour === undefined ? { word } : { word, colour },
+  },
+});
+
+/**
+ * Lines that hold a value with slots, a value without them, and no value, at
+ * the editor's size and in a one-line field.
+ */
+function ValuesWithSlotsInLines({ singleLine }: { singleLine: boolean }) {
+  const line = (...content: JSONContent[]): JSONContent => ({
+    type: 'paragraph',
+    content,
+  });
+  const lines = [
+    line({ type: 'text', text: 'Typed ' }, sizedShade('sky')),
+    line({ type: 'text', text: 'Chosen ' }, sizedShade('sky', 'blue')),
+    line(
+      { type: 'text', text: 'Plain ' },
+      { type: 'inlineValue', attrs: { id: 'name' } },
+    ),
+    line({ type: 'text', text: 'No value' }),
+  ];
+  const slots: RichTextInlineValueSlots = {
+    frame: (id) =>
+      id === 'shade' ? ['span', { class: PILL_CLASSES }, 0] : undefined,
+    parts: () => ['Shade (', { slot: 'word' }, ', ', { slot: 'colour' }, ')'],
+    slots: (_id, data) => {
+      const { word, colour } = shadeOf(data);
+      return [
+        {
+          key: 'word',
+          label: 'Word, Shade',
+          entry: { kind: 'text', value: word, placeholder: 'word' },
+          menu: true,
+          menuLabel: 'Choose a value for Word, Shade',
+        },
+        {
+          key: 'colour',
+          label: 'Colour, Shade',
+          entry: {
+            kind: 'chip',
+            display: colour === undefined ? null : ['span', {}, colour],
+            placeholder: 'colour',
+          },
+          menu: true,
+          menuLabel: 'Choose a colour for Shade',
+        },
+      ];
+    },
+    typed: (_id, data, key, typed) =>
+      key === 'word' ? { ...shadeOf(data), word: typed } : data,
+    cleared: (_id, data) => ({ word: shadeOf(data).word }),
+    openMenu: () => undefined,
+    leaving: () => ({ outcome: 'keep' }),
+    description: 'Press Enter to edit its parameters.',
+  };
+  return (
+    <div className="flex w-[32rem] flex-col gap-4">
+      {(singleLine ? lines : [undefined]).map((each, index) => (
+        <div key={index} data-sized-editor="">
+          <RichTextEditorField
+            id={`sized-${index}`}
+            name={`sized-${index}`}
+            aria-label={`Lines ${index}`}
+            singleLine={singleLine}
+            changeMode="input"
+            inlineValues={inlineValuesFor(
+              { shade: 'Shade', name: 'name' },
+              { slots },
+            )}
+            value={{
+              type: 'doc',
+              content: each === undefined ? lines : [each],
+            }}
+            onChange={() => undefined}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The baseline of the line `element` is in, read where it is drawn. */
+const baselineIn = (element: Element) => {
+  const marker = document.createElement('span');
+  marker.style.cssText = 'display:inline-block;width:0;height:0';
+  element.prepend(marker);
+  const at = marker.getBoundingClientRect().bottom;
+  marker.remove();
+  return at;
+};
+
+/** What each line is drawn as, read in one go before anything redraws it. */
+const measureLines = (canvasElement: HTMLElement) =>
+  Array.from(canvasElement.querySelectorAll<HTMLElement>('.ProseMirror p')).map(
+    (paragraph) => {
+      const value = paragraph.querySelector('[data-inline-value] > span');
+      const chip = value?.querySelector(
+        '[data-inline-slot-control][role="button"] > span',
+      );
+      // Read before a marker is put in: ProseMirror draws the line again
+      // once it sees one.
+      const height = paragraph.getBoundingClientRect().height;
+      const box = value?.getBoundingClientRect();
+      const line = baselineIn(paragraph);
+      return {
+        height,
+        value:
+          box === undefined
+            ? undefined
+            : { height: box.height, top: box.top - line },
+        chip:
+          chip === null || chip === undefined
+            ? undefined
+            : baselineIn(chip) - line,
+      };
+    },
+  );
+
+const assertLinesKeepTheirHeight = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await waitFor(() =>
+    expect(
+      canvas.getAllByRole('textbox', { name: 'Word, Shade' }),
+    ).toHaveLength(2),
+  );
+  const [typed, chosen, plain, none] = measureLines(canvasElement);
+  if (!typed || !chosen || !plain?.value || !none) {
+    throw new Error('The four lines are not drawn.');
+  }
+  for (const slotted of [typed, chosen]) {
+    // The line is as tall as a line without a value, and the value is as
+    // tall as a value without slots, as high above the baseline.
+    await expect(slotted.height).toBeCloseTo(none.height, 1);
+    await expect(slotted.value?.height).toBeCloseTo(plain.value.height, 1);
+    await expect(slotted.value?.top).toBeCloseTo(plain.value.top, 1);
+  }
+  // A chosen value rests on the baseline of the words around it.
+  await expect(chosen.chip).toBeCloseTo(0, 0);
+};
+
+/**
+ * A value with slots keeps the height of the line and the baseline of the
+ * words around it, whatever its slots contain (an input, a chip, a menu
+ * button), as a value without slots does.
+ */
+export const InlineValueWithSlotsKeepsTheLine: StoryObj<
+  typeof ValuesWithSlotsInLines
+> = {
+  render: () => <ValuesWithSlotsInLines singleLine={false} />,
+  play: async ({ canvasElement }) => {
+    await assertLinesKeepTheirHeight(canvasElement);
+  },
+};
+
+/** The same, in one-line fields, such as a field's question. */
+export const InlineValueWithSlotsKeepsTheLineInOneLineFields: StoryObj<
+  typeof ValuesWithSlotsInLines
+> = {
+  render: () => <ValuesWithSlotsInLines singleLine />,
+  play: async ({ canvasElement }) => {
+    await assertLinesKeepTheirHeight(canvasElement);
   },
 };

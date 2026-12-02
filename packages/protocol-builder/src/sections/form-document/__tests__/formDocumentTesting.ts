@@ -104,6 +104,12 @@ export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>
     name: 'Field settings',
   });
 
+/** The delete button in the tab of the field `fieldId`, once it shows. */
+export const deleteButtonOf = (editor: HTMLElement, fieldId: string) =>
+  within(blockFor(editor, fieldId)).findByRole('button', {
+    name: 'Delete field',
+  });
+
 /**
  * Opens a field's settings the way the keyboard does: Escape from its
  * question selects the field, and Enter on it presses the settings button in
@@ -217,4 +223,35 @@ export const chooseIn = async (
     expect(label?.contains(anchor)).toBe(true);
   });
   return fieldId;
+};
+
+/**
+ * The button over the input control of the field `fieldId`, which opens its
+ * list of input controls.
+ */
+export const controlTriggerOf = (
+  editor: HTMLElement,
+  fieldId: string,
+): HTMLElement => {
+  const trigger = blockFor(editor, fieldId).querySelector<HTMLElement>(
+    '[data-field-control-trigger]',
+  );
+  if (trigger === null) {
+    throw new Error(`The field "${fieldId}" has no input control to choose.`);
+  }
+  return trigger;
+};
+
+/** The list of input controls, once it is open. */
+export const controlMenu = async () =>
+  within(await screen.findByRole('menu', { name: 'Input control' }));
+
+/** Opens the list of input controls of `fieldId` by clicking its control. */
+export const openControlMenu = async (
+  harness: Harness,
+  editor: HTMLElement,
+  fieldId: string,
+) => {
+  await harness.user.click(controlTriggerOf(editor, fieldId));
+  return controlMenu();
 };

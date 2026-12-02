@@ -201,7 +201,6 @@
   "interview.stageWording.nameGeneratorQuickAdd.addNamePlaceholder": "輸入名字後按 Enter",
   "interview.stageWording.nameGeneratorRoster.allAddedNotice": "此清單中已沒有可新增的內容。",
   "interview.stageWording.nameGeneratorRoster.panelTitle": "可新增的項目",
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": "未命名 {count}",
   "interview.stageWording.narrative.attributesHeading": "屬性",
   "interview.stageWording.narrative.groupsHeading": "群組",
   "interview.stageWording.narrative.linksHeading": "關係",

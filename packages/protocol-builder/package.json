@@ -38,7 +38,6 @@
     "./fields/dynamicText/WordingPopover": "./src/fields/dynamicText/WordingPopover.tsx",
     "./fields/dynamicText/editorEnvironment": "./src/fields/dynamicText/editorEnvironment.ts",
     "./fields/dynamicText/messageSite": "./src/fields/dynamicText/messageSite.ts",
-    "./fields/LocalizedMessageField": "./src/fields/LocalizedMessageField.tsx",
     "./fields/RichTextField": "./src/fields/RichTextField.tsx",
     "./fields/StageNameField": "./src/fields/StageNameField.tsx",
     "./fields/VariablePill": "./src/fields/VariablePill.tsx",

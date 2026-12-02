@@ -111,13 +111,6 @@ const EDITOR_SITES: Readonly<Record<string, readonly EditorSite[]>> = {
   'editors/family-pedigree/sections/PedigreePromptSection.tsx': [
     { kind: 'prompt', schema: familyPedigreeStage, path: ['prompt'] },
   ],
-  'editors/family-pedigree/sections/participantWordingSettings.ts': [
-    {
-      kind: 'stageText',
-      schema: familyPedigreeStage,
-      path: ['wording', 'you'],
-    },
-  ],
   'editors/geospatial/sections/GeospatialPromptFields.tsx': [
     {
       kind: 'prompt',

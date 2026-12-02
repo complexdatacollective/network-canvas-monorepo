@@ -206,7 +206,7 @@ export const InADialog: Story = {
       'Type identity',
       'Node appearance',
       'Map attribute to shape',
-      'Label',
+      'Custom label',
       'Dynamic attributes',
     ]);
 
@@ -493,46 +493,39 @@ export const AddingAShape: Story = {
   },
 };
 
-/** The Label section of the node type editor. */
-const labelSection = (canvasElement: HTMLElement) => {
-  const section = canvasElement.querySelector('[data-label-section]');
-  if (!(section instanceof HTMLElement)) {
-    throw new Error('expected the Label section');
-  }
-  return within(section);
-};
+/** The "Custom label" section of the node type editor. */
+const labelSection = (canvasElement: HTMLElement) =>
+  within(within(canvasElement).getByRole('region', { name: 'Custom label' }));
 
 /**
- * The default label: the section is collapsed and summarises it. Expanded,
- * it shows the default's wording and says what it does.
+ * The default label: the section is switched off and its description says
+ * what the default label shows. Switched on, it shows the default's wording
+ * and says what it does.
  */
 export const DefaultLabel: Story = {
   play: async ({ canvasElement }) => {
     const section = labelSection(canvasElement);
-    await expect(section.getByText('Default label')).toBeVisible();
+    const toggle = section.getByRole('switch', { name: 'Custom label' });
+    await expect(toggle).not.toBeChecked();
     await expect(
-      section.getByText(
-        'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
-      ),
+      section.getByText(/nodes of this type show the default label/),
     ).toBeVisible();
     await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
 
-    await userEvent.click(section.getByRole('button', { name: 'Label' }));
+    await userEvent.click(toggle);
     await expect(
       await section.findByRole('textbox', { name: 'Label' }),
     ).toHaveTextContent('Node');
-    await expect(
-      section.getByText(/This is the default label\./),
-    ).toBeVisible();
-    await expect(
-      section.getByRole('button', { name: 'Use the default label' }),
-    ).toBeDisabled();
+    // Visible once the section has finished opening.
+    await waitFor(() =>
+      expect(section.getByText(/This is the default label\./)).toBeVisible(),
+    );
   },
 };
 
 /**
- * A label of the type's own: the section starts expanded, and “Use the
- * default label” asks before it replaces it.
+ * A label of the type's own: the section starts switched on, and switching
+ * it off asks before the default label replaces the type's own.
  */
 export const CustomLabel: Story = {
   render: () => (
@@ -540,14 +533,13 @@ export const CustomLabel: Story = {
   ),
   play: async ({ canvasElement }) => {
     const section = labelSection(canvasElement);
-    await expect(section.queryByText('Default label')).not.toBeInTheDocument();
+    const toggle = section.getByRole('switch', { name: 'Custom label' });
+    await expect(toggle).toBeChecked();
     await expect(
       await section.findByRole('textbox', { name: 'Label' }),
     ).toHaveTextContent('Somebody');
 
-    await userEvent.click(
-      section.getByRole('button', { name: 'Use the default label' }),
-    );
+    await userEvent.click(toggle);
     const question = within(
       await screen.findByRole('dialog', { name: 'Use the default label?' }),
     );
@@ -559,9 +551,8 @@ export const CustomLabel: Story = {
     await userEvent.click(
       question.getByRole('button', { name: 'Use the default label' }),
     );
-    await waitFor(() =>
-      expect(section.getByText('Default label')).toBeVisible(),
-    );
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
   },
 };
 

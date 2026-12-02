@@ -1,25 +1,11 @@
-import { useMemo } from 'react';
+import type { LocalizedString } from '@codaco/protocol-validation';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
-import Field from '@codaco/fresco-ui/form/Field/Field';
-import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
-import {
-  type LocalizedString,
-  type MessageArguments,
-  PEDIGREE_PERSON_ARGUMENTS,
-  PEDIGREE_WORDING_ARGUMENTS,
-} from '@codaco/protocol-validation';
-
-import LocalizedMessageField, {
-  localizedMessageValidation,
-} from '../../../fields/LocalizedMessageField.tsx';
-import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
-import { REQUIRED } from '../../../form/requiredField.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import {
   useStageHasAnyValue,
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
+import { WordingRow } from '../../../form/WordingRow.tsx';
 import StageWordingSection from '../../../sections/supplied-wording/StageWordingSection.tsx';
 import {
   startingWording,
@@ -52,7 +38,6 @@ const COMPLETENESS_FIELDS = [COMPLETENESS_PATH];
  * protocol's languages.
  */
 export default function ParticipantWordingSection() {
-  const intl = useAppIntl();
   const { committedFields } = useStageEditorForm();
   const supplied = useSuppliedStageWording('FamilyPedigree');
   const framing = useStageValue('framing');
@@ -63,20 +48,6 @@ export default function ParticipantWordingSection() {
     asksGenderIdentity: genderIdentity !== undefined,
     checksCompleteness,
   };
-
-  const validations = useMemo(
-    () =>
-      new Map<MessageArguments, CustomFieldValidation>(
-        [
-          ...Object.values(PEDIGREE_WORDING_ARGUMENTS),
-          PEDIGREE_PERSON_ARGUMENTS,
-        ].map((declaration) => [
-          declaration,
-          localizedMessageValidation(declaration, intl),
-        ]),
-      ),
-    [intl],
-  );
 
   const groups = PARTICIPANT_WORDING_GROUPS.filter(
     (group) => group.gate === undefined || shown[group.gate],
@@ -97,7 +68,6 @@ export default function ParticipantWordingSection() {
             shown={shown}
             committedFields={committedFields}
             supplied={supplied}
-            validations={validations}
           />
         ))}
     </StageWordingSection>
@@ -108,51 +78,31 @@ type GroupFieldsProps = Readonly<{
   shown: Readonly<Record<WordingGate, boolean>>;
   committedFields: Parameters<typeof startingWording>[0];
   supplied: ReadonlyMap<string, LocalizedString>;
-  validations: ReadonlyMap<MessageArguments, CustomFieldValidation>;
 }>;
 
-/** The fields of one group: each of its settings the stage shows. */
+/**
+ * The fields of one group: each of its settings the stage shows, each edited
+ * as the stage's other text is (see `WordingRow`).
+ */
 function WordingGroupFields({
   group,
   shown,
   committedFields,
   supplied,
-  validations,
 }: GroupFieldsProps & Readonly<{ group: WordingGroup }>) {
-  const intl = useAppIntl();
   return group.settings
     .filter((setting) => setting.gate === undefined || shown[setting.gate])
     .map((setting) => {
-      const name = settingPath(group, setting);
-      const label = intl.formatMessage(setting.label);
-      const hint =
-        setting.hint === undefined
-          ? undefined
-          : intl.formatMessage(setting.hint);
-      const initialValue = startingWording(committedFields, name, supplied);
-      return setting.arguments === undefined ? (
-        <Field<typeof LocalizedInputField>
-          key={name}
-          name={name}
-          component={LocalizedInputField}
-          label={label}
-          hint={hint}
-          wraps={setting.wraps}
-          dynamicValues={setting.dynamicValues}
-          initialValue={initialValue}
-          required={REQUIRED}
-        />
-      ) : (
-        <Field<typeof LocalizedMessageField>
-          key={name}
-          name={name}
-          component={LocalizedMessageField}
-          label={label}
-          hint={hint}
-          arguments={setting.arguments}
-          initialValue={initialValue}
-          required={REQUIRED}
-          custom={validations.get(setting.arguments)}
+      const path = settingPath(group, setting);
+      return (
+        <WordingRow
+          key={path}
+          setting={{
+            path,
+            label: setting.label,
+            ...(setting.hint !== undefined && { hint: setting.hint }),
+          }}
+          initialValue={startingWording(committedFields, path, supplied)}
         />
       );
     });

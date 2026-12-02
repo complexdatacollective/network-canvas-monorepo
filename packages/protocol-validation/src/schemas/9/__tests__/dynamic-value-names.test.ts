@@ -87,9 +87,18 @@ describe('the names text uses for values', () => {
     expect(dynamicValueReferencesIn(message)).toHaveLength(every.length);
   });
 
+  // One camelCase word names a contextual value: which ones a text may use
+  // is its binding's to say (see `contextual-values.ts`).
+  it.each(['someone', 'ego', 'count', 'isYou', 'condition', 'label'])(
+    'reads %s as the name of a contextual value',
+    (name) => {
+      expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
+    },
+  );
+
   it.each([
-    'someone',
-    'ego',
+    'Count',
+    'has_name',
     'ego_',
     '_label',
     'stranger_label',

@@ -608,7 +608,8 @@ const readForText = (
 
 /**
  * The result of the function `id` of `sources` where text shows it, taking
- * the value that First letters and Initials change as text shows it.
+ * the text that its result is made from as text shows it, and each number
+ * and search as it is.
  */
 const functionForText = (
   id: string,
@@ -628,9 +629,13 @@ const functionForText = (
     ...context,
     resolving: new Set([...context.resolving, key]),
   };
-  return functionResult(use, sources, (input) => {
+  return functionResult(use, sources, (input, as) => {
     const read = readForText(input, locale, sources, formatters, inner);
-    if (read.missing || isLocked(read)) return read;
+    // Only the text that a result is made from is read as text shows it. A
+    // number is read as it is: the text that shows it ("1,000") is not a
+    // number. A search is read as it is, as logic reads it, so that text and
+    // logic find the same attribute.
+    if (read.missing || isLocked(read) || as !== 'text') return read;
     return { ...read, value: formatDynamicValue(read, formatters) };
   });
 };
@@ -659,6 +664,29 @@ export const encryptionOf = (
   return showsEncrypted ? { waitingFor: [...waitingFor] } : undefined;
 };
 
+const listFormats = new Map<string, Intl.ListFormat>();
+
+/**
+ * `items` as the list `locale` writes ("Ava, Ben and Cal"), with each item a
+ * value part named `name` and the words that join them text.
+ */
+const listPartsOf = (
+  name: string,
+  items: readonly string[],
+  locale: string,
+): DynamicTextPart[] => {
+  let lists = listFormats.get(locale);
+  if (lists === undefined) {
+    lists = new Intl.ListFormat(locale, { type: 'conjunction', style: 'long' });
+    listFormats.set(locale, lists);
+  }
+  return lists
+    .formatToParts(items)
+    .map((item) =>
+      item.type === 'element' ? { name, text: item.value } : item.value,
+    );
+};
+
 /**
  * The parts of `message`, written in `locale`, as the values here read it
  * (see `resolveTextParts`). A message that shows no values is its words,
@@ -673,10 +701,23 @@ const resolveParts = (
 ): DynamicTextPart[] => {
   const { options } = context;
   const references = message.includes('{') ? referencesIn(message) : [];
+  // A contextual value that the place showing the text does not supply is
+  // a forgotten value: it reads as missing, as a name that stands for
+  // nothing does.
   const unknown = references.flatMap(({ name, parsed }) =>
-    parsed === undefined ? [name] : [],
+    parsed === undefined ||
+    (parsed.kind === 'contextual' &&
+      (sources.contextual === undefined ||
+        !Object.hasOwn(sources.contextual, name)))
+      ? [name]
+      : [],
   );
   if (unknown.length > 0) options.onUnknownNames?.(message, unknown);
+  const lists = new Set(
+    references.flatMap(({ name, parsed }) =>
+      parsed?.kind === 'contextual' ? [name] : [],
+    ),
+  );
 
   const wordings = new Map<string, WordingPart | undefined>();
   const resolved = new Map<string, DynamicValueReading>();
@@ -733,6 +774,16 @@ const resolveParts = (
       // Validation shows a value only where it is present; one that is
       // missing anyway (a role not on screen) shows nothing.
       if (value === undefined || value.missing) return [];
+      // A contextual list (the names of several people) is joined as the
+      // language joins a list, each item a value of its own and the words
+      // between them words.
+      if (lists.has(part.argument) && Array.isArray(value.value)) {
+        return listPartsOf(
+          part.argument,
+          value.value.map(String),
+          formatters.format.locale,
+        );
+      }
       const { encrypted } = value;
       return [
         {

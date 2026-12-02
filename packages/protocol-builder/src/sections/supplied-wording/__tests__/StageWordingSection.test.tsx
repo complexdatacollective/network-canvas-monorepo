@@ -11,6 +11,9 @@ import { fixtureStageId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { sharedWording } from '../sharedWording.tsx';
 
+/** The words of a rich text field, exactly. */
+const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';
+
 const FIXTURE_LANGUAGE = 'en-US';
 const SETTINGS = sectionId({ kind: 'settings' });
 const COMPOSER_STAGE = sectionId({
@@ -108,8 +111,10 @@ describe('a stage whose only built-in wording is shared', () => {
     );
 
     expect(
-      await screen.findByRole('textbox', { name: 'Name box placeholder' }),
-    ).toHaveValue(SUPPLIED_HINT);
+      wordsOf(
+        await screen.findByRole('textbox', { name: 'Name box placeholder' }),
+      ),
+    ).toBe(SUPPLIED_HINT);
     expect(
       screen.queryByRole('button', { name: 'Specific to this stage' }),
     ).not.toBeInTheDocument();

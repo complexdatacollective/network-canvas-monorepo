@@ -1,16 +1,25 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import {
-  createFunctionId,
+  FUNCTION_DEFINITIONS,
   FUNCTION_KINDS,
-  FUNCTION_RESULT_TYPES,
+  type FunctionDefinition,
   type FunctionKind,
+  type FunctionParameterDefinition,
   type Functions,
   type FunctionUse,
   FunctionUseSchema,
+  type FunctionValueType,
 } from '@codaco/protocol-validation';
+import {
+  functionMessages,
+  functionWithParametersMessage,
+} from '@codaco/protocol-validation/messages';
 import { isRecord } from '@codaco/shared-consts';
 
-import type { TextDefinitions } from './editorEnvironment.ts';
+import type {
+  FunctionParameterDraft,
+  FunctionUseDraft,
+} from './functionPill.ts';
 
 /**
  * The functions that the editor offers: the schema's list
@@ -24,56 +33,37 @@ export type CatalogFunction = FunctionKind | typeof TODAY;
 
 /**
  * What a function is read on, which decides where the Insert attribute menu
- * lists it:
+ * lists it, derived from its definition (`FUNCTION_DEFINITIONS`):
  * - `node`: a node in context, which the use names as its `about` (Find
  *   attribute, Node number), listed in that node's group;
- * - `value`: a value of an entity in context, which the use names as its
- *   `value` (First letters, Initials), listed in that entity's group;
+ * - `value`: a value of an entity in context, which its `subject` parameter
+ *   reads (First letters, Initials), listed in that entity's group;
  * - `none`: nothing in context (Number of nodes, Today's date), listed in the
  *   Functions group.
  */
 export type FunctionReading = 'node' | 'value' | 'none';
 
-/** A setting of a function, in the order in which its settings are shown. */
-export type FunctionParameter = 'search' | 'value' | 'count' | 'nodeType';
-
-export type FunctionCatalogEntry = Readonly<{
-  reads: FunctionReading;
-  parameters: readonly FunctionParameter[];
-  /** What the function gives: text, a number or a date. */
-  result: 'text' | 'number' | 'datetime';
-}>;
-
-export const FUNCTION_CATALOG: Readonly<
-  Record<CatalogFunction, FunctionCatalogEntry>
-> = {
-  findAttribute: {
-    reads: 'node',
-    parameters: ['search'],
-    result: FUNCTION_RESULT_TYPES.findAttribute,
-  },
-  nodeNumber: {
-    reads: 'node',
-    parameters: [],
-    result: FUNCTION_RESULT_TYPES.nodeNumber,
-  },
-  numberOfNodes: {
-    reads: 'none',
-    parameters: ['nodeType'],
-    result: FUNCTION_RESULT_TYPES.numberOfNodes,
-  },
-  firstLetters: {
-    reads: 'value',
-    parameters: ['value', 'count'],
-    result: FUNCTION_RESULT_TYPES.firstLetters,
-  },
-  initials: {
-    reads: 'value',
-    parameters: ['value'],
-    result: FUNCTION_RESULT_TYPES.initials,
-  },
-  [TODAY]: { reads: 'none', parameters: [], result: 'datetime' },
+/** What a function is read on (`FunctionReading`). */
+export const functionReading = (kind: CatalogFunction): FunctionReading => {
+  if (kind === TODAY) return 'none';
+  const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
+  if (definition.about) return 'node';
+  return definition.parameters.some(({ effect }) => effect === 'subject')
+    ? 'value'
+    : 'none';
 };
+
+/** The parameters of a function, in order; Today's date has none. */
+export const functionParameters = (
+  kind: CatalogFunction,
+): readonly FunctionParameterDefinition[] =>
+  kind === TODAY ? [] : FUNCTION_DEFINITIONS[kind].parameters;
+
+/** What a function gives: text, a number, or (Today's date) a date. */
+export const functionResult = (
+  kind: CatalogFunction,
+): FunctionValueType | 'datetime' =>
+  kind === TODAY ? 'datetime' : FUNCTION_DEFINITIONS[kind].result;
 
 /**
  * The functions read on an entity, in the order in which an entity's group
@@ -101,38 +91,8 @@ const catalogFunctions: ReadonlySet<string> = new Set<string>([
 export const isCatalogFunction = (value: unknown): value is CatalogFunction =>
   typeof value === 'string' && catalogFunctions.has(value);
 
-export const functionNameMessages = defineMessages({
-  findAttribute: {
-    id: 'protocolBuilder.functions.findAttribute',
-    defaultMessage: 'Find attribute',
-    description:
-      'Name of a function that a researcher can insert into text that a participant reads. It shows the answer to the first of a node’s text attributes whose name contains some text that the researcher chooses, such as “name”. A function is a calculation that Network Canvas provides.',
-  },
-  nodeNumber: {
-    id: 'protocolBuilder.functions.nodeNumber',
-    defaultMessage: 'Node number',
-    description:
-      'Name of a function that a researcher can insert into text that a participant reads: the position of a node among the nodes of its type, in the order in which they were added (1, 2, 3…). A node is one entity in the network, which may not be a person.',
-  },
-  numberOfNodes: {
-    id: 'protocolBuilder.functions.numberOfNodes',
-    defaultMessage: 'Number of nodes',
-    description:
-      'Name of a function that a researcher can insert into text that a participant reads: how many nodes of one type the network contains.',
-  },
-  firstLetters: {
-    id: 'protocolBuilder.functions.firstLetters',
-    defaultMessage: 'First letters',
-    description:
-      'Name of a function that a researcher can insert into text that a participant reads: the first few letters of the answer to an attribute.',
-  },
-  initials: {
-    id: 'protocolBuilder.functions.initials',
-    defaultMessage: 'Initials',
-    description:
-      'Name of a function that a researcher can insert into text that a participant reads: the first letter of each word of the answer to an attribute.',
-  },
-  [TODAY]: {
+export const todayMessages = defineMessages({
+  name: {
     id: 'protocolBuilder.dynamicText.today',
     defaultMessage: 'Today’s date',
     description:
@@ -140,123 +100,144 @@ export const functionNameMessages = defineMessages({
   },
 });
 
-/**
- * How the Insert attribute menu lists a function that has settings, before
- * they are chosen: its name, with the names of its settings in brackets.
- */
-const menuLabelMessages = defineMessages({
-  findAttribute: {
-    id: 'protocolBuilder.functions.findAttributeMenu',
-    defaultMessage: 'Find attribute (text to look for)',
-    description:
-      'An entry in the list of what a researcher can insert into text: the function Find attribute, with the name of its one setting, the text that it looks for in the names of the node’s attributes, in brackets.',
-  },
-  numberOfNodes: {
-    id: 'protocolBuilder.functions.numberOfNodesMenu',
-    defaultMessage: 'Number of nodes (node type)',
-    description:
-      'An entry in the list of what a researcher can insert into text: the function Number of nodes, with the name of its one setting, the node type whose nodes it counts, in brackets.',
-  },
-  firstLetters: {
-    id: 'protocolBuilder.functions.firstLettersMenu',
-    defaultMessage: 'First letters (attribute, how many)',
-    description:
-      'An entry in the list of what a researcher can insert into text: the function First letters, with the names of its two settings, the attribute whose answer it shortens and how many letters it keeps, in brackets.',
-  },
-  initials: {
-    id: 'protocolBuilder.functions.initialsMenu',
-    defaultMessage: 'Initials (attribute)',
-    description:
-      'An entry in the list of what a researcher can insert into text: the function Initials, with the name of its one setting, the attribute whose answer it takes the initials of, in brackets.',
-  },
-});
-
-/** How a pill names a use of a function, with its settings in brackets. */
-const useLabelMessages = defineMessages({
-  findAttribute: {
-    id: 'protocolBuilder.functions.findAttributeUse',
-    defaultMessage: 'Find attribute ({search})',
-    description:
-      'What the pill of the function Find attribute shows in a researcher’s text. search is the text that it looks for in the names of the node’s attributes, as the researcher typed it, such as “name”.',
-  },
-  numberOfNodes: {
-    id: 'protocolBuilder.functions.numberOfNodesUse',
-    defaultMessage: 'Number of nodes ({nodeType})',
-    description:
-      'What the pill of the function Number of nodes shows in a researcher’s text. nodeType is the name of the node type whose nodes it counts, such as “Person”.',
-  },
-  firstLetters: {
-    id: 'protocolBuilder.functions.firstLettersUse',
-    defaultMessage: 'First letters ({attribute}, {count, number})',
-    description:
-      'What the pill of the function First letters shows in a researcher’s text. attribute is the name of the attribute whose answer it shortens, such as “nickname”; count is how many letters it keeps.',
-  },
-  initials: {
-    id: 'protocolBuilder.functions.initialsUse',
-    defaultMessage: 'Initials ({attribute})',
-    description:
-      'What the pill of the function Initials shows in a researcher’s text. attribute is the name of the attribute whose answer it takes the initials of, such as “name”.',
-  },
-});
-
 /** The name of a function. */
 export const functionName = (intl: IntlShape, kind: CatalogFunction): string =>
-  intl.formatMessage(functionNameMessages[kind]);
+  intl.formatMessage(
+    kind === TODAY ? todayMessages.name : functionMessages[kind].name,
+  );
+
+/** The localized label and placeholder of a parameter of `kind`. */
+export const functionParameterMessages = (kind: FunctionKind, key: string) => {
+  const parameters: Readonly<
+    Record<
+      string,
+      (typeof functionMessages)['firstLetters']['parameters']['from']
+    >
+  > = functionMessages[kind].parameters;
+  return Object.hasOwn(parameters, key) ? parameters[key] : undefined;
+};
+
+// Marks the place of each parameter in a formatted name, so that the words
+// round them come from the translatable string and each parameter can be
+// drawn in its place.
+const MARK_START = '\uE000';
+const MARK_END = '\uE001';
+const MARKED = /\uE000(\d+)\uE001/u;
 
 /**
- * How the Insert attribute menu lists a function: with the names of its
- * settings in brackets, or its name alone where it has none.
+ * A function's name with its parameters in brackets, as the language of the
+ * interface writes them (`functionWithParametersMessage`), cut into the
+ * words and the places of the parameters, in order: each place is its
+ * index. A function with no parameters is its name alone.
+ */
+export const functionPieces = (
+  intl: IntlShape,
+  kind: CatalogFunction,
+  count = functionParameters(kind).length,
+): readonly (string | number)[] => {
+  const name = functionName(intl, kind);
+  if (count === 0) return [name];
+  const marks = Array.from(
+    { length: count },
+    (_, index) => `${MARK_START}${index}${MARK_END}`,
+  );
+  const text = intl.formatMessage(functionWithParametersMessage, {
+    function: name,
+    parameters: intl.formatList(marks, { type: 'unit', style: 'short' }),
+  });
+  const pieces: (string | number)[] = [];
+  let rest = text;
+  for (;;) {
+    const found = MARKED.exec(rest);
+    if (found === null) {
+      if (rest !== '') pieces.push(rest);
+      return pieces;
+    }
+    if (found.index > 0) pieces.push(rest.slice(0, found.index));
+    pieces.push(Number(found[1]));
+    rest = rest.slice(found.index + found[0].length);
+  }
+};
+
+/** Joins pieces (`functionPieces`), each place given by `fill`. */
+const joinPieces = (
+  pieces: readonly (string | number)[],
+  fill: (index: number) => string,
+): string =>
+  pieces
+    .map((piece) => (typeof piece === 'number' ? fill(piece) : piece))
+    .join('');
+
+/**
+ * How the Insert attribute menu lists a function: with the placeholders of
+ * its parameters in brackets ("First letters (attribute, how many)"), or
+ * its name alone where it has none.
  */
 export const functionMenuLabel = (
   intl: IntlShape,
   kind: CatalogFunction,
 ): string => {
-  switch (kind) {
-    case 'findAttribute':
-    case 'numberOfNodes':
-    case 'firstLetters':
-    case 'initials':
-      return intl.formatMessage(menuLabelMessages[kind]);
-    case 'nodeNumber':
-    case TODAY:
-    default:
-      return functionName(intl, kind);
-  }
+  if (kind === TODAY) return functionName(intl, kind);
+  const parameters = functionParameters(kind);
+  return joinPieces(functionPieces(intl, kind), (index) => {
+    const key = parameters[index]?.key ?? '';
+    const placeholder = functionParameterMessages(kind, key)?.placeholder;
+    return placeholder === undefined ? key : intl.formatMessage(placeholder);
+  });
 };
 
-/** How a use of a function is named, with its settings in brackets. */
-export const functionUseLabel = (
+/** What the values and node types that a function reads are called. */
+export type FunctionValueNames = Readonly<{
+  /** What a value that a parameter reads is called. */
+  valueName: (name: string) => string;
+  /** What a node type is called. */
+  nodeTypeName: (type: string) => string;
+}>;
+
+/**
+ * A parameter's value in words: its text, a regular expression between
+ * slashes, a number, a value's name, or a node type's name. Empty for a
+ * parameter without a value, which shows its placeholder instead.
+ */
+export const parameterValueText = (
   intl: IntlShape,
-  use: FunctionUse,
-  names: Readonly<{
-    /** What a value that a function reads is called. */
-    valueName: (name: string) => string;
-    /** What a node type is called. */
-    nodeTypeName: (type: string) => string;
-  }>,
+  value: FunctionParameterDraft | undefined,
+  names: FunctionValueNames,
 ): string => {
-  switch (use.function) {
-    case 'findAttribute':
-      return intl.formatMessage(useLabelMessages.findAttribute, {
-        search: use.search,
-      });
-    case 'numberOfNodes':
-      return intl.formatMessage(useLabelMessages.numberOfNodes, {
-        nodeType: names.nodeTypeName(use.nodeType),
-      });
-    case 'firstLetters':
-      return intl.formatMessage(useLabelMessages.firstLetters, {
-        attribute: names.valueName(use.value),
-        count: use.count,
-      });
-    case 'initials':
-      return intl.formatMessage(useLabelMessages.initials, {
-        attribute: names.valueName(use.value),
-      });
-    case 'nodeNumber':
-    default:
-      return functionName(intl, use.function);
-  }
+  if (value === undefined) return '';
+  if (typeof value === 'string') return names.nodeTypeName(value);
+  if ('text' in value) return value.text;
+  if ('pattern' in value) return `/${value.pattern}/`;
+  if ('number' in value) return intl.formatNumber(value.number);
+  return names.valueName(value.value);
+};
+
+/**
+ * A use of a function in words, with its parameters in brackets, as a pill
+ * that cannot be edited shows it: "Find attribute (name)", "Find attribute
+ * (/^name$/)", "First letters (nickname, 1)". A parameter without a value
+ * shows its placeholder.
+ */
+export const functionUseText = (
+  intl: IntlShape,
+  use: Pick<FunctionUseDraft, 'function' | 'parameters'>,
+  names: FunctionValueNames,
+): string => {
+  const parameters = functionParameters(use.function);
+  return joinPieces(functionPieces(intl, use.function), (index) => {
+    const parameter = parameters[index];
+    if (parameter === undefined) return '';
+    const value = Object.hasOwn(use.parameters, parameter.key)
+      ? use.parameters[parameter.key]
+      : undefined;
+    const text = parameterValueText(intl, value, names);
+    if (text !== '') return text;
+    const placeholder = functionParameterMessages(
+      use.function,
+      parameter.key,
+    )?.placeholder;
+    return placeholder === undefined ? '' : intl.formatMessage(placeholder);
+  });
 };
 
 /** A stored use of a function, read leniently: undefined if it is not one. */
@@ -275,27 +256,6 @@ export const functionsOf = (value: unknown): Functions =>
         }),
       )
     : {};
-
-/**
- * A new use of a function: its id (a new one unless `id` is given), and the
- * change that adds it to the owner's definitions. Each one that is put in is
- * its own use, even with the same settings as another, so that changing the
- * settings of one pill never changes another pill, or a rule that compares
- * it.
- */
-export const functionUseAddition = (
-  use: FunctionUse,
-  id: string = createFunctionId(),
-): Readonly<{
-  id: string;
-  add: (current: TextDefinitions) => TextDefinitions;
-}> => ({
-  id,
-  add: (current) => ({
-    ...current,
-    functions: { ...current.functions, [id]: use },
-  }),
-});
 
 const graphemes = (text: string, locale: string): string[] =>
   Array.from(

@@ -188,8 +188,10 @@ describe('dynamicValueChoices', () => {
         [NUMBER]: { function: 'nodeNumber', about: 'dyadTarget' },
         [LETTERS]: {
           function: 'firstLetters',
-          value: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
-          count: 2,
+          from: {
+            value: dynamicValueNameFor({ kind: 'function', id: NUMBER }),
+          },
+          count: { number: 2 },
         },
         [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
       },

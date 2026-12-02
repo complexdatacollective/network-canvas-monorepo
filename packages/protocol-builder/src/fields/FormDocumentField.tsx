@@ -23,6 +23,10 @@ import {
   useEditingLanguage,
   useProblemArrival,
 } from '../localization/ProtocolLocalization.tsx';
+import {
+  type MarkdownTextShape,
+  textFieldPropsFor,
+} from '../localization/textShape.ts';
 import { useDynamicValueSite } from '../localization/useDynamicValueSite.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
@@ -59,6 +63,12 @@ export type FormDocumentFieldProps = CreateFormFieldProps<
     'subject': CodebookSubject | undefined;
     'rules': FormAttributeRules;
     'placeholder'?: string;
+    /**
+     * What the form's text may contain, as the stage's schema declares it
+     * (`markdownTextShapeAt`): the editor offers only the levels of
+     * heading that it allows. Absent, it offers every level.
+     */
+    'shape'?: MarkdownTextShape;
   }
 >;
 
@@ -89,6 +99,7 @@ export function FormDocumentField({
   subject,
   rules,
   placeholder,
+  shape,
   'aria-describedby': ariaDescribedBy,
   'aria-labelledby': ariaLabelledBy,
   'aria-invalid': ariaInvalid,
@@ -165,6 +176,8 @@ export function FormDocumentField({
   const writes = useFieldCodebookWrites(subject);
 
   const editable = !(readOnly === true || disabled === true || stageReadOnly);
+  const topHeadingLevel =
+    shape === undefined ? undefined : textFieldPropsFor(shape).topHeadingLevel;
 
   const siteState = useDynamicValueSite('formField');
   const site = useMemo(
@@ -220,6 +233,7 @@ export function FormDocumentField({
                   site={site}
                   showsProblems={siteState.codebookRead}
                   {...(assetBlocks !== undefined && { assetBlocks })}
+                  {...(topHeadingLevel !== undefined && { topHeadingLevel })}
                   variables={variables ?? {}}
                   editing={{
                     kind: 'stage',

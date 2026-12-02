@@ -106,11 +106,13 @@ const protocolWithLogic = (() => {
         functions: {
           [INITIALS]: {
             function: 'initials',
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'ego',
-              variableId: 'name',
-            }),
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: 'name',
+              }),
+            },
           },
         },
         form: {
@@ -639,5 +641,78 @@ describe('a form translated from its English text’s logic', () => {
 
     expect(formCell('fr')).not.toHaveAttribute('aria-invalid', 'true');
     expect(formOf(store)?.content).not.toHaveProperty('fr');
+  });
+});
+
+/**
+ * The form above as a Name Generator's, which is shown in a dialog under its
+ * title.
+ */
+const nameGeneratorProtocol = (() => {
+  const [stage] = protocol.stages;
+  if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+  return {
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      node: {
+        person: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          label: 'default',
+          variables: protocol.codebook.ego?.variables,
+        },
+      },
+    },
+    stages: [
+      {
+        id: 'people',
+        type: 'NameGenerator',
+        label: { en: 'People', es: 'Personas' },
+        subject: { entity: 'node', type: 'person' },
+        prompts: [{ id: 'prompt', text: { en: 'Who?', es: '¿Quién?' } }],
+        form: {
+          ...stage.form,
+          title: { en: 'Add a person', es: 'Añadir a una persona' },
+        },
+      },
+    ],
+  } as unknown as CurrentProtocol;
+})();
+
+/** The styles that the open cell's Text style menu offers. */
+const offeredStyles = async (user: Rendered['user'], editor: HTMLElement) => {
+  await user.click(within(editor).getByText(/^Sus datos$/));
+  const cell = editor.closest('td');
+  if (cell === null) throw new Error('The editor is not in a cell.');
+  await user.click(within(cell).getByRole('button', { name: /^Text style: / }));
+  const styles = await screen.findAllByRole('menuitemradio');
+  return styles.map((style) => style.textContent);
+};
+
+describe('the headings that the text of a form offers in the translation table', () => {
+  it('are every level in a form shown as a page', async () => {
+    const { user } = renderTable();
+    const editor = await openFormText(user, 'Spanish');
+
+    expect(await offeredStyles(user, editor)).toEqual([
+      'Paragraph',
+      'Heading 1',
+      'Heading 2',
+      'Heading 3',
+      'Heading 4',
+    ]);
+  });
+
+  it('are Heading 3 and Heading 4 in a form shown under a title', async () => {
+    const { user } = renderTable(nameGeneratorProtocol);
+    const editor = await openFormText(user, 'Spanish');
+
+    expect(await offeredStyles(user, editor)).toEqual([
+      'Paragraph',
+      'Heading 3',
+      'Heading 4',
+    ]);
   });
 });

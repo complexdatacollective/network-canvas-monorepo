@@ -52,12 +52,21 @@ export const AddingAnElseIf: Story = {
     );
     await expect(settings.getByText('Rules')).toBeVisible();
 
+    // The actions among the rules are drawn as buttons, with a fill of their
+    // own, rather than as words in the column of fields.
+    const isButton = (name: string) =>
+      expect(
+        getComputedStyle(settings.getByRole('button', { name }))
+          .backgroundColor,
+      ).not.toBe('rgba(0, 0, 0, 0)');
+    await isButton('Add else if');
     await userEvent.click(
       settings.getByRole('button', { name: 'Add else if' }),
     );
     await expect(await settings.findByText('Rules for “If”')).toBeVisible();
     await expect(settings.getByText('Rules for “Else if” 1')).toBeVisible();
 
+    await isButton('Remove this case');
     await userEvent.click(
       settings.getByRole('button', { name: 'Remove this case' }),
     );

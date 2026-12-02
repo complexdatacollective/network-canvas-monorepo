@@ -13,11 +13,18 @@ import {
   createFunctionId,
   findAttributeCandidates,
   FUNCTION_KINDS,
+  FUNCTION_DEFINITIONS,
   FUNCTION_RESULT_TYPES,
-  functionInputName,
+  type FunctionDefinition,
+  functionInputs,
   type FunctionUse,
   FunctionUseSchema,
+  functionReadsDynamicAttribute,
+  type Functions,
+  functionUseSchemaOf,
   FunctionsSchema,
+  valueReadsFunction,
+  attributesReadByFunction,
 } from '../functions.ts';
 
 const NAME = dynamicValueNameFor({
@@ -32,11 +39,19 @@ const OTHER_FUNCTION = dynamicValueNameFor({
 
 /** One use of each function. */
 const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
-  findAttribute: { function: 'findAttribute', about: 'node', search: 'name' },
+  findAttribute: {
+    function: 'findAttribute',
+    about: 'node',
+    search: { text: 'name' },
+  },
   nodeNumber: { function: 'nodeNumber', about: 'dyadSource' },
   numberOfNodes: { function: 'numberOfNodes', nodeType: testTypeId('person') },
-  firstLetters: { function: 'firstLetters', value: NAME, count: 1 },
-  initials: { function: 'initials', value: OTHER_FUNCTION },
+  firstLetters: {
+    function: 'firstLetters',
+    from: { value: NAME },
+    count: { number: 1 },
+  },
+  initials: { function: 'initials', from: { value: OTHER_FUNCTION } },
 };
 
 describe('a use of a function', () => {
@@ -64,58 +79,147 @@ describe('a use of a function', () => {
     }
   });
 
+  const findAttribute = (search: unknown) =>
+    FunctionUseSchema.safeParse({
+      function: 'findAttribute',
+      about: 'node',
+      search,
+    });
+
   it.each([
-    ['blank', ' ', 'Find attribute needs some text to look for.'],
-    ['empty', '', 'Find attribute needs some text to look for.'],
+    [
+      'blank',
+      { text: ' ' },
+      'search.text',
+      'The "Find attribute" function needs some text in "Text to look for".',
+    ],
+    [
+      'empty',
+      { text: '' },
+      'search.text',
+      'The "Find attribute" function needs some text in "Text to look for".',
+    ],
     [
       'padded',
-      ' name',
-      'The text that Find attribute looks for cannot start or end with a space.',
+      { text: ' name' },
+      'search.text',
+      'In the "Find attribute" function, the text in "Text to look for" cannot start or end with a space.',
     ],
-  ])('refuses a search for text that is %s', (_case, search, message) => {
-    expect(
-      parseIssues(
-        FunctionUseSchema.safeParse({
-          function: 'findAttribute',
-          about: 'node',
-          search,
-        }),
-      ),
-    ).toEqual([{ path: 'search', code: 'custom', message }]);
+    [
+      'longer than 100 characters',
+      { text: 'a'.repeat(101) },
+      'search.text',
+      'In the "Find attribute" function, the text in "Text to look for" can be at most 100 characters long.',
+    ],
+    [
+      'an empty regular expression',
+      { pattern: '' },
+      'search.pattern',
+      'The "Find attribute" function needs a regular expression in "Text to look for".',
+    ],
+    [
+      'a regular expression longer than 100 characters',
+      { pattern: 'a'.repeat(101) },
+      'search.pattern',
+      'In the "Find attribute" function, the regular expression in "Text to look for" can be at most 100 characters long.',
+    ],
+    [
+      'a regular expression that does not compile',
+      { pattern: '(' },
+      'search.pattern',
+      'In the "Find attribute" function, the regular expression in "Text to look for" is not valid.',
+    ],
+    [
+      // Valid without the `u` flag, refused with it.
+      'a regular expression that only compiles without the Unicode flag',
+      { pattern: '\\-' },
+      'search.pattern',
+      'In the "Find attribute" function, the regular expression in "Text to look for" is not valid.',
+    ],
+  ])('refuses a search that is %s', (_case, search, path, message) => {
+    expect(parseIssues(findAttribute(search))).toEqual([
+      { path, code: 'custom', message },
+    ]);
   });
 
-  it('refuses a search longer than 100 characters', () => {
-    expect(
-      FunctionUseSchema.safeParse({
-        function: 'findAttribute',
-        about: 'node',
-        search: 'a'.repeat(100),
-      }).success,
-    ).toBe(true);
-    expect(
-      parseIssues(
-        FunctionUseSchema.safeParse({
-          function: 'findAttribute',
-          about: 'node',
-          search: 'a'.repeat(101),
-        }),
-      ),
-    ).toEqual([{ path: 'search', code: 'too_big' }]);
+  it('looks for text, a regular expression or a value, up to 100 characters', () => {
+    expect(findAttribute({ text: 'a'.repeat(100) }).success).toBe(true);
+    expect(findAttribute({ pattern: '^n' }).success).toBe(true);
+    expect(findAttribute({ pattern: 'a'.repeat(100) }).success).toBe(true);
+    expect(findAttribute({ value: NAME }).success).toBe(true);
   });
 
-  it('keeps between 1 and 100 whole characters with First letters', () => {
+  it('refuses a search of a kind that it does not take, or with two kinds', () => {
+    for (const search of [
+      'name',
+      { number: 1 },
+      { text: 'a', value: NAME },
+      { text: 'a', pattern: 'a' },
+    ]) {
+      expect(parseIssues(findAttribute(search))).toEqual([
+        { path: 'search', code: 'invalid_union' },
+      ]);
+    }
+    expect(findAttribute({ number: 1 }).error?.issues[0]?.message).toBe(
+      'The "Find attribute" function can only take text, a regular expression or the name of a value as "Text to look for".',
+    );
+    expect(
+      FunctionUseSchema.safeParse({ function: 'findAttribute', about: 'node' })
+        .error?.issues[0]?.message,
+    ).toBe('The "Find attribute" function needs "Text to look for".');
+  });
+
+  it('keeps a whole number of characters from 1 to 100 with First letters, or a number that a value gives', () => {
     const firstLetters = (count: unknown) =>
       FunctionUseSchema.safeParse({
         function: 'firstLetters',
-        value: NAME,
+        from: { value: NAME },
         count,
-      }).success;
-    expect(firstLetters(1)).toBe(true);
-    expect(firstLetters(100)).toBe(true);
-    expect(firstLetters(0)).toBe(false);
-    expect(firstLetters(101)).toBe(false);
-    expect(firstLetters(1.5)).toBe(false);
-    expect(firstLetters('2')).toBe(false);
+      });
+    expect(firstLetters({ number: 1 }).success).toBe(true);
+    expect(firstLetters({ number: 100 }).success).toBe(true);
+    expect(firstLetters({ value: NAME }).success).toBe(true);
+    expect(parseIssues(firstLetters({ number: 0 }))).toEqual([
+      {
+        path: 'count.number',
+        code: 'custom',
+        message:
+          'In the "First letters" function, "How many letters" must be from 1 to 100.',
+      },
+    ]);
+    expect(firstLetters({ number: 101 }).success).toBe(false);
+    expect(parseIssues(firstLetters({ number: 1.5 }))).toEqual([
+      {
+        path: 'count.number',
+        code: 'custom',
+        message:
+          'In the "First letters" function, "How many letters" must be a whole number.',
+      },
+    ]);
+    for (const count of [1, '2', { text: '1' }, { pattern: '1' }]) {
+      expect(firstLetters(count).success).toBe(false);
+    }
+  });
+
+  it('reads the answer that First letters and Initials change only from a value', () => {
+    for (const kind of ['firstLetters', 'initials'] as const) {
+      const parse = (from: unknown) =>
+        FunctionUseSchema.safeParse({
+          function: kind,
+          from,
+          ...(kind === 'firstLetters' && { count: { number: 1 } }),
+        });
+      expect(parse({ value: NAME }).success).toBe(true);
+      expect(parse({ text: 'x' }).success).toBe(false);
+      expect(parse(NAME).success).toBe(false);
+      expect(parseIssues(parse({ value: '' }))).toEqual([
+        {
+          path: 'from.value',
+          code: 'custom',
+          message: `The "${kind === 'initials' ? 'Initials' : 'First letters'}" function needs a value in "Attribute".`,
+        },
+      ]);
+    }
   });
 
   it('refuses a parameter that a function does not take, and an unknown function', () => {
@@ -124,10 +228,21 @@ describe('a use of a function', () => {
         FunctionUseSchema.safeParse({
           function: 'nodeNumber',
           about: 'node',
-          search: 'name',
+          search: { text: 'name' },
         }),
       ),
     ).toEqual([{ path: '', code: 'unrecognized_keys', keys: ['search'] }]);
+    expect(
+      parseIssues(
+        FunctionUseSchema.safeParse({
+          function: 'initials',
+          value: NAME,
+        }),
+      ),
+    ).toEqual([
+      { path: '', code: 'unrecognized_keys', keys: ['value'] },
+      { path: 'from', code: 'invalid_type' },
+    ]);
     expect(FunctionUseSchema.safeParse({ function: 'today' }).success).toBe(
       false,
     );
@@ -136,14 +251,45 @@ describe('a use of a function', () => {
     );
   });
 
+  it.each(FUNCTION_KINDS)(
+    'builds the schema of a use of %s from its definition',
+    (kind) => {
+      const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
+      const { shape } = functionUseSchemaOf(kind);
+      expect(Object.keys(shape)).toEqual([
+        'function',
+        ...(definition.about ? ['about'] : []),
+        ...definition.parameters.map(({ key }) => key),
+      ]);
+      const samples = {
+        text: { text: 'a' },
+        pattern: { pattern: 'a' },
+        number: { number: 1 },
+        value: { value: NAME },
+      } as const;
+      for (const parameter of definition.parameters) {
+        if (parameter.literals.includes('nodeType')) continue;
+        for (const [accepted, sample] of Object.entries(samples)) {
+          const takes =
+            accepted === 'value'
+              ? parameter.values !== undefined
+              : parameter.literals.some((literal) => literal === accepted);
+          expect(
+            FunctionUseSchema.safeParse({
+              ...USES[kind],
+              [parameter.key]: sample,
+            }).success,
+          ).toBe(takes);
+        }
+      }
+    },
+  );
+
   it('marks the node type of Number of nodes, so the walkers find it', () => {
-    const option = FunctionUseSchema.options.find(
-      (candidate) => candidate.shape.function.value === 'numberOfNodes',
-    );
-    const nodeType =
-      option !== undefined && 'nodeType' in option.shape
-        ? option.shape.nodeType
-        : undefined;
+    const { shape } = functionUseSchemaOf('numberOfNodes');
+    const nodeType = Object.entries(shape).find(
+      ([key]) => key === 'nodeType',
+    )?.[1];
     expect(
       nodeType === undefined
         ? undefined
@@ -151,12 +297,40 @@ describe('a use of a function', () => {
     ).toEqual({ entity: 'node' });
   });
 
-  it('names the value that First letters and Initials read, and none for the rest', () => {
-    expect(functionInputName(USES.firstLetters)).toBe(NAME);
-    expect(functionInputName(USES.initials)).toBe(OTHER_FUNCTION);
-    expect(functionInputName(USES.findAttribute)).toBeUndefined();
-    expect(functionInputName(USES.nodeNumber)).toBeUndefined();
-    expect(functionInputName(USES.numberOfNodes)).toBeUndefined();
+  it('lists the values that each use reads by name, with the effect of each parameter', () => {
+    expect(functionInputs(USES.firstLetters)).toEqual([
+      { key: 'from', name: NAME, effect: 'subject', values: 'text' },
+    ]);
+    expect(
+      functionInputs({
+        function: 'firstLetters',
+        from: { value: NAME },
+        count: { value: OTHER_FUNCTION },
+      }),
+    ).toEqual([
+      { key: 'from', name: NAME, effect: 'subject', values: 'text' },
+      {
+        key: 'count',
+        name: OTHER_FUNCTION,
+        effect: 'control',
+        values: 'number',
+      },
+    ]);
+    expect(functionInputs(USES.initials)).toEqual([
+      { key: 'from', name: OTHER_FUNCTION, effect: 'subject', values: 'text' },
+    ]);
+    expect(
+      functionInputs({
+        function: 'findAttribute',
+        about: 'node',
+        search: { value: NAME },
+      }),
+    ).toEqual([
+      { key: 'search', name: NAME, effect: 'control', values: 'text' },
+    ]);
+    expect(functionInputs(USES.findAttribute)).toEqual([]);
+    expect(functionInputs(USES.nodeNumber)).toEqual([]);
+    expect(functionInputs(USES.numberOfNodes)).toEqual([]);
   });
 
   it('gives text from a search or an answer, and a number from counting', () => {
@@ -300,7 +474,7 @@ describe('the attributes that Find attribute looks at', () => {
   } as const;
 
   it('puts the attribute whose name is exactly the text first, then the others in codebook order, and never one that is not text', () => {
-    expect(findAttributeCandidates('name', variables)).toEqual([
+    expect(findAttributeCandidates({ text: 'name' }, variables)).toEqual([
       NAME_ATTRIBUTE,
       FIRST_NAME,
       NICKNAME,
@@ -309,15 +483,219 @@ describe('the attributes that Find attribute looks at', () => {
   });
 
   it('ignores case and composes the names it compares', () => {
-    expect(findAttributeCandidates('NiCk', variables)).toEqual([NICKNAME]);
+    expect(findAttributeCandidates({ text: 'NiCk' }, variables)).toEqual([
+      NICKNAME,
+    ]);
     expect(
-      findAttributeCandidates('zoe\u0301', {
-        [NAME_ATTRIBUTE]: { name: 'Zo\u00e9', type: 'text' },
-      }),
+      findAttributeCandidates(
+        { text: 'zoe\u0301' },
+        {
+          [NAME_ATTRIBUTE]: { name: 'Zo\u00e9', type: 'text' },
+        },
+      ),
     ).toEqual([NAME_ATTRIBUTE]);
   });
 
   it('finds nothing when no text attribute contains the text', () => {
-    expect(findAttributeCandidates('zzz', variables)).toEqual([]);
+    expect(findAttributeCandidates({ text: 'zzz' }, variables)).toEqual([]);
+  });
+
+  it('finds the names that a regular expression matches, those matched whole first, ignoring case, and never an attribute that is not text', () => {
+    const FIRST = testVariableId('pattern-first');
+    const WHOLE = testVariableId('pattern-name');
+    const NICK = testVariableId('pattern-nickname');
+    const NUMBER = testVariableId('pattern-number');
+    const named = {
+      [FIRST]: { name: 'first name', type: 'text' },
+      [WHOLE]: { name: 'name', type: 'text' },
+      [NICK]: { name: 'nickname', type: 'text' },
+      [NUMBER]: { name: 'name', type: 'number' },
+    } as const;
+    expect(findAttributeCandidates({ pattern: 'name$' }, named)).toEqual([
+      WHOLE,
+      FIRST,
+      NICK,
+    ]);
+    expect(findAttributeCandidates({ pattern: 'NAME' }, named)).toEqual([
+      WHOLE,
+      FIRST,
+      NICK,
+    ]);
+    // One code point outside the Basic Multilingual Plane is one character
+    // only with the Unicode flag.
+    const EMOJI = testVariableId('pattern-emoji');
+    expect(
+      findAttributeCandidates(
+        { pattern: '^.$' },
+        { [EMOJI]: { name: '\u{1F600}', type: 'text' } },
+      ),
+    ).toEqual([EMOJI]);
+    expect(findAttributeCandidates({ pattern: '(' }, named)).toEqual([]);
+  });
+
+  it('works out the candidates once for each search and each codebook state', () => {
+    const first = findAttributeCandidates({ pattern: 'name' }, variables);
+    expect(findAttributeCandidates({ pattern: 'name' }, variables)).toBe(first);
+    expect(findAttributeCandidates({ text: 'name' }, variables)).not.toBe(
+      first,
+    );
+    expect(
+      findAttributeCandidates({ pattern: 'name' }, { ...variables }),
+    ).not.toBe(first);
+    expect(
+      findAttributeCandidates({ pattern: 'name' }, { ...variables }),
+    ).toEqual(first);
+  });
+});
+
+describe('what a use of a function reads', () => {
+  const TEXT_A = testVariableId('read-text-a');
+  const TEXT_B = testVariableId('read-text-b');
+  const AGE = testVariableId('read-age');
+  const EGO_TEXT = testVariableId('read-ego-text');
+  const nodeVariables = {
+    [TEXT_A]: { name: 'name', type: 'text' },
+    [TEXT_B]: { name: 'nickname', type: 'text' },
+    [AGE]: { name: 'age', type: 'number' },
+  } as const;
+  const egoVariables = { [EGO_TEXT]: { name: 'which', type: 'text' } } as const;
+  const variablesFor = (
+    role: string,
+  ): readonly Readonly<Record<string, { name: string; type: string }>>[] =>
+    role === 'node' ? [nodeVariables] : role === 'ego' ? [egoVariables] : [];
+  const SEARCH = testId('read-search');
+  const LETTERS = testId('read-letters');
+  const COUNTED = testId('read-counted');
+
+  it('reads every text attribute, not certainly, when the search is taken from an answer, and the answer itself certainly', () => {
+    const functions: Functions = {
+      [SEARCH]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'ego',
+            variableId: EGO_TEXT,
+          }),
+        },
+      },
+    };
+    expect(attributesReadByFunction(SEARCH, functions, variablesFor)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'node',
+          variableId: TEXT_A,
+          certain: false,
+        }),
+        expect.objectContaining({
+          role: 'node',
+          variableId: TEXT_B,
+          certain: false,
+        }),
+        expect.objectContaining({
+          role: 'ego',
+          variableId: EGO_TEXT,
+          certain: true,
+        }),
+      ]),
+    );
+    expect(
+      attributesReadByFunction(SEARCH, functions, variablesFor).map(
+        ({ variableId }) => variableId,
+      ),
+    ).not.toContain(AGE);
+  });
+
+  it('follows every parameter: the attribute that a count reads, and the functions that it reads', () => {
+    const functions: Functions = {
+      [LETTERS]: {
+        function: 'firstLetters',
+        from: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: TEXT_A,
+          }),
+        },
+        count: {
+          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
+        },
+      },
+      [COUNTED]: {
+        function: 'firstLetters',
+        from: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: TEXT_B,
+          }),
+        },
+        count: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: AGE,
+          }),
+        },
+      },
+    };
+    expect(
+      attributesReadByFunction(LETTERS, functions, variablesFor).map(
+        ({ variableId, certain }) => [variableId, certain],
+      ),
+    ).toEqual([
+      [TEXT_A, true],
+      [TEXT_B, true],
+      [AGE, true],
+    ]);
+  });
+
+  it('reads a Label or a dynamic attribute when only a count reads one', () => {
+    const functions: Functions = {
+      [LETTERS]: {
+        function: 'firstLetters',
+        from: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: TEXT_A,
+          }),
+        },
+        count: {
+          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
+        },
+      },
+      [COUNTED]: {
+        function: 'initials',
+        from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
+      },
+    };
+    expect(functionReadsDynamicAttribute(LETTERS, functions)).toBe(true);
+    expect(
+      functionReadsDynamicAttribute(LETTERS, {
+        ...functions,
+        [COUNTED]: { function: 'numberOfNodes', nodeType: testTypeId('p') },
+      }),
+    ).toBe(false);
+  });
+
+  it('finds a function among the values that a value reads, through every parameter and the text of definitions', () => {
+    const functions: Functions = {
+      [LETTERS]: {
+        function: 'firstLetters',
+        from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
+        count: { number: 1 },
+      },
+    };
+    const label = dynamicValueNameFor({ kind: 'label', role: 'node' });
+    const letters = dynamicValueNameFor({ kind: 'function', id: LETTERS });
+    expect(valueReadsFunction(letters, LETTERS, functions)).toBe(true);
+    expect(valueReadsFunction(label, LETTERS, functions)).toBe(false);
+    expect(
+      valueReadsFunction(label, LETTERS, functions, (name) =>
+        name === label ? [letters] : [],
+      ),
+    ).toBe(true);
   });
 });

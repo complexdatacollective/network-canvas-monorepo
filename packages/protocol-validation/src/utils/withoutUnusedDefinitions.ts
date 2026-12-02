@@ -29,10 +29,7 @@ import {
   dynamicAttributeValueNames,
 } from '../schemas/9/dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../schemas/9/dynamic-value-names.ts';
-import {
-  functionInputName,
-  FunctionUseSchema,
-} from '../schemas/9/functions.ts';
+import { functionInputs, FunctionUseSchema } from '../schemas/9/functions.ts';
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import { collectLocalizedStringsFromSchema } from './collectLocalizedStrings.ts';
 
@@ -248,8 +245,11 @@ const definitionUseOf = (
       functions.add(id);
       changed = true;
       const parsed = FunctionUseSchema.safeParse(use);
-      const input = parsed.success ? functionInputName(parsed.data) : undefined;
-      if (input !== undefined) names.add(input);
+      for (const { name } of parsed.success
+        ? functionInputs(parsed.data)
+        : []) {
+        names.add(name);
+      }
     }
   }
   return { conditions, functions };

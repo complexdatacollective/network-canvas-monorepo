@@ -153,7 +153,9 @@ const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
     case 'answers':
       return {
         ...logic,
-        missing: outline(logic.missing),
+        ...(logic.missing === undefined
+          ? {}
+          : { missing: outline(logic.missing) }),
         versions: logic.versions.map((version) => ({
           ...version,
           content: outline(version.content),
@@ -165,7 +167,9 @@ const outlineLogic = (logic: ContentLogic, locale: LocaleTag): ContentLogic => {
       const { counted } = logic;
       return {
         ...logic,
-        missing: outline(logic.missing),
+        ...(logic.missing === undefined
+          ? {}
+          : { missing: outline(logic.missing) }),
         counted: {
           versions: pluralCategoriesOf(locale)
             .filter((category) => category !== OTHER)

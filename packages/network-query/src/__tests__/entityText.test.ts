@@ -159,6 +159,25 @@ describe('resolveTextParts', () => {
     });
   });
 
+  it('reads a function’s count as a number, not as the text that shows it', () => {
+    const LETTERS = testId('letters by age');
+    const { text } = resolve(
+      `{${functionName(LETTERS)}}`,
+      { [NAME]: 'a'.repeat(150), [AGE]: 1000 },
+      'en',
+      {
+        functions: {
+          [LETTERS]: {
+            function: 'firstLetters',
+            from: { value: N.name },
+            count: { value: N.age },
+          },
+        },
+      },
+    );
+    expect(text).toBe('a'.repeat(100));
+  });
+
   it('shows 0 and false as values, not as missing', () => {
     expect(
       resolve(`{${N.age}, select, missing {?} other {Age {${N.age}}}}`, {
@@ -448,12 +467,12 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         functions: {
           [INITIALS_ID]: {
             function: 'initials',
-            value: attributeName(NICKNAME, 'node'),
+            from: { value: attributeName(NICKNAME, 'node') },
           },
           [NUMBER_ID]: { function: 'nodeNumber', about: 'node' },
           [LABEL_INITIALS_FN]: {
             function: 'initials',
-            value: labelName('node'),
+            from: { value: labelName('node') },
           },
         },
         conditions: {
@@ -637,7 +656,10 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
 
   it('tells a stage’s function from a node type’s function with the same id', () => {
     const [findName] = Object.entries(DEFAULT_NODE_LABEL.functions).find(
-      ([, use]) => use.function === 'findAttribute' && use.search === 'name',
+      ([, use]) =>
+        use.function === 'findAttribute' &&
+        'text' in use.search &&
+        use.search.text === 'name',
     ) ?? [testId('no such function')];
     const OLD = testTypeId('type without a Label');
     const NAMED = testVariableId('name of an old type');
@@ -659,8 +681,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         functions: {
           [findName]: {
             function: 'firstLetters',
-            value: labelName('node'),
-            count: 1,
+            from: { value: labelName('node') },
+            count: { number: 1 },
           },
         },
       }),
@@ -704,5 +726,82 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       });
     expect(read({ [NAMED]: 'Ada Lovelace' })).toBe('Ada Lovelace');
     expect(read({})).toBe('Node 2');
+  });
+});
+
+describe('resolveTextParts, with the contextual values of built-in wording', () => {
+  const withValues = (
+    message: string,
+    contextual: NonNullable<TextSources['contextual']>,
+    locale = 'en',
+  ) => resolve(message, {}, locale, { contextual });
+
+  it('chooses the version of a categorical value by its case, and `other` for any case it does not name', () => {
+    const message =
+      '{relation, select, parent {Add a parent} sibling {Add a sibling} other {Add someone}}';
+    expect(withValues(message, { relation: 'sibling' }).text).toBe(
+      'Add a sibling',
+    );
+    expect(withValues(message, { relation: 'cousin' }).text).toBe(
+      'Add someone',
+    );
+  });
+
+  it('chooses `other` for a Boolean that is false when the wording has no false version', () => {
+    const message =
+      '{isYou, select, true {Your parents} other {Their parents}}';
+    expect(withValues(message, { isYou: true }).text).toBe('Your parents');
+    expect(withValues(message, { isYou: false }).text).toBe('Their parents');
+    expect(
+      withValues(
+        '{isYou, select, true {Yours} false {Theirs} other {Unknown}}',
+        { isYou: false },
+      ).text,
+    ).toBe('Theirs');
+  });
+
+  it('chooses the version of a number by its plural category, and writes it as the language writes numbers', () => {
+    const message =
+      'Add {count, plural, one {# more person} other {# more people}}';
+    expect(withValues(message, { count: 1 }).text).toBe('Add 1 more person');
+    expect(withValues(message, { count: 1500 }).text).toBe(
+      'Add 1,500 more people',
+    );
+    expect(withValues('{count} left', { count: 1500 }, 'fr').text).toBe(
+      `${new Intl.NumberFormat('fr').format(1500)} left`,
+    );
+  });
+
+  it('shows a list as one value part for each item, with the words that join them', () => {
+    const { parts, text } = withValues('Remove {names}?', {
+      names: ['Ava', 'Ben', 'Cal'],
+    });
+    expect(text).toBe('Remove Ava, Ben, and Cal?');
+    expect(parts).toEqual([
+      'Remove ',
+      { name: 'names', text: 'Ava' },
+      ', ',
+      { name: 'names', text: 'Ben' },
+      ', and ',
+      { name: 'names', text: 'Cal' },
+      '?',
+    ]);
+  });
+
+  it('says which contextual value the place showing the wording does not supply', () => {
+    const onUnknownNames = vi.fn();
+    const message = 'Add {count} more {subject}';
+    expect(
+      textOf(
+        resolveTextParts(
+          message,
+          'en',
+          sources({}, { contextual: { count: 2 } }),
+          formattersIn(),
+          { onUnknownNames },
+        ),
+      ),
+    ).toBe('Add 2 more ');
+    expect(onUnknownNames).toHaveBeenCalledWith(message, ['subject']);
   });
 });

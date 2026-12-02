@@ -461,6 +461,8 @@ type CodebookEntityFieldsProps = Readonly<{
   draft: CodebookEntityDraft;
   /** The definition the editor was opened to (`CodebookDefinitionSectionProps`). */
   focus?: string;
+  /** The DOM id of a node type's Label section (`LabelSection`). */
+  labelSectionId?: string;
   /**
    * Changes the draft, given it as it is at the moment of the change, so
    * that changes made one after another before the next render all count.
@@ -482,6 +484,7 @@ function CodebookEntityFields({
   subject,
   draft,
   focus,
+  labelSectionId,
   onUpdate,
   errors = {},
   disabled = false,
@@ -668,7 +671,12 @@ function CodebookEntityFields({
               showErrors
             />
           </Section>
-          {LabelSection !== undefined && <LabelSection {...definitionProps} />}
+          {LabelSection !== undefined && (
+            <LabelSection
+              {...definitionProps}
+              {...(labelSectionId === undefined ? {} : { id: labelSectionId })}
+            />
+          )}
         </>
       )}
       {dynamicAttributes}
@@ -801,6 +809,7 @@ function EntityEditor({
   // The save lives in the dialog's footer, outside the `<form>` element, so it
   // names the form it submits rather than being inside it.
   const formDomId = useId();
+  const labelSectionId = useId();
   const [draft, setDraft] = useState<CodebookEntityDraft>(initialDraft);
   // The draft as it opened. `initialDraft` follows the live section on an
   // update, so a collaborator's change would otherwise read as unsaved work.
@@ -976,6 +985,7 @@ function EntityEditor({
         subject={subject}
         draft={draft}
         {...(focus === undefined ? {} : { focus })}
+        labelSectionId={labelSectionId}
         onUpdate={setDraft}
         errors={errors}
         disabled={interactionDisabled}
@@ -1038,15 +1048,16 @@ function EntityEditor({
           ? {}
           : { finalFocus: dialog.finalFocus })}
         // Opened to a node type's Label, the dialog starts in its editor
-        // (the Label section opens expanded for it). The one place that
+        // (the Label section starts switched on for it). The one place that
         // focus is put there: the dialog decides where focus starts, and an
         // editor that took focus itself would race it.
         {...(focus === LABEL_DEFINITION_KEY
           ? {
               initialFocus: () =>
-                formRef.current?.querySelector<HTMLElement>(
-                  '[data-label-section] [contenteditable="true"]',
-                ) ?? true,
+                document
+                  .getElementById(labelSectionId)
+                  ?.querySelector<HTMLElement>('[contenteditable="true"]') ??
+                true,
             }
           : {})}
         footer={actions}

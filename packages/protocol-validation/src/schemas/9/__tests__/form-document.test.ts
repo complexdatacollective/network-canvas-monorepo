@@ -405,7 +405,7 @@ describe('logic blocks that read a field through a function', () => {
   const ifResult = (met: string, otherwise = '') =>
     `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_RESULT })}, select, true {${met}} other {${otherwise}}}`;
   const initialsOfName = {
-    [FUNCTION]: { function: 'initials', value: egoValue('egoName') },
+    [FUNCTION]: { function: 'initials', from: { value: egoValue('egoName') } },
   };
 
   it('refuses a logic block whose rules compare a function of a field inside it', () => {
@@ -456,12 +456,12 @@ describe('logic blocks that read a field through a function', () => {
               functions: {
                 [FUNCTION]: {
                   function: 'initials',
-                  value: functionName(INNER),
+                  from: { value: functionName(INNER) },
                 },
                 [INNER]: {
                   function: 'firstLetters',
-                  value: egoValue('egoName'),
-                  count: 2,
+                  from: { value: egoValue('egoName') },
+                  count: { number: 2 },
                 },
               },
             },
@@ -551,7 +551,7 @@ describe('logic blocks that read a field through a function', () => {
               [FUNCTION]: {
                 function: 'findAttribute',
                 about: 'node',
-                search: 'Name',
+                search: { text: 'Name' },
               },
             },
           }),
@@ -575,13 +575,35 @@ describe('logic blocks that read a field through a function', () => {
               [FUNCTION]: {
                 function: 'findAttribute',
                 about: 'node',
-                search: 'Name',
+                search: { text: 'Name' },
               },
             },
           }),
         ),
       ),
     ).toEqual([]);
+  });
+
+  it('refuses a logic block whose rules compare Find attribute with a search taken from an answer when a text attribute is inside it', () => {
+    const withSearch = (search: unknown) =>
+      problemsOf(
+        protocolWith(
+          alterForm(`${field(AGE_FIELD)}\n\n${ifResult(field(NAME_FIELD))}`, {
+            conditions: hasResult,
+            functions: {
+              [FUNCTION]: { function: 'findAttribute', about: 'node', search },
+            },
+          }),
+        ),
+      );
+    // The answer decides which attribute it finds, so it may find any.
+    expect(withSearch({ value: 'protocolName' })).toEqual([
+      {
+        path: `${CONTENT}.en`,
+        message: FORM_DOCUMENT_PROBLEMS.logicReadsOwnField,
+      },
+    ]);
+    expect(withSearch({ text: 'nothing like it' })).toEqual([]);
   });
 });
 

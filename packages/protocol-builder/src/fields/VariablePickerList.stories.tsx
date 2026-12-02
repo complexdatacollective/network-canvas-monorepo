@@ -199,7 +199,7 @@ function EntityGroupsHarness() {
 /**
  * The Insert attribute menu's groups: an entity's heading, in the colour of
  * its type, above all of its groups, each group named with the entity; a
- * row that creates a dynamic attribute; and a function whose settings come
+ * row that creates a dynamic attribute; and a function whose parameters come
  * next, which is chosen without closing the list.
  */
 export const GroupedByEntity: Story = {
@@ -239,7 +239,7 @@ export const GroupedByEntity: Story = {
       ).toBe(name);
     }
 
-    // A function whose settings come next is chosen, and the list stays.
+    // A function whose parameters come next is chosen, and the list stays.
     await userEvent.click(
       canvas.getByRole('option', { name: /Find attribute/ }),
     );

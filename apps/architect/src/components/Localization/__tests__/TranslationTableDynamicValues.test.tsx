@@ -178,7 +178,7 @@ describe('TranslationTable: text that shows values', () => {
     expect(offered.some((label) => label.includes('first_name'))).toBe(true);
   });
 
-  it('puts in a function with its settings, kept with the cell for the stage', async () => {
+  it('puts in a function with its parameters, kept with the cell for the stage', async () => {
     const { user, form } = renderTable();
 
     await user.click(titleCell('French'));
@@ -188,11 +188,13 @@ describe('TranslationTable: text that shows values', () => {
     await waitFor(() => expect(editor).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Attribute' }));
     await user.click(await screen.findByRole('option', { name: /^Initials/ }));
+    // In the text at once, with the menu of its attribute open.
+    const values = await screen.findByRole('listbox', {
+      name: 'Choose a value',
+    });
     await user.click(
-      await screen.findByRole('combobox', { name: /attribute/i }),
+      await within(values).findByRole('option', { name: /first_name/ }),
     );
-    await user.click(await screen.findByRole('option', { name: /first_name/ }));
-    await user.click(await screen.findByRole('button', { name: 'Insert' }));
 
     const field = translationFieldName(['stages', 0, 'content'], 'fr');
     await waitFor(() =>
@@ -203,13 +205,73 @@ describe('TranslationTable: text that shows values', () => {
         ),
       ).toEqual([
         expect.objectContaining({
-          value: { function: 'initials', value: FIRST_NAME },
+          value: { function: 'initials', from: { value: FIRST_NAME } },
         }),
       ]),
     );
     expect(
       readCellValue(form().getState().getFieldState(field)?.value).text,
     ).toMatch(/\{function_/);
+  });
+});
+
+describe('TranslationTable: a function’s parameters', () => {
+  const LETTERS = testId('function/letters');
+  const letters = dynamicValueNameFor({ kind: 'function', id: LETTERS });
+  const withFunction = (): CurrentProtocol => {
+    const [stage] = protocol.stages;
+    return {
+      ...protocol,
+      stages: [
+        {
+          ...stage,
+          content: { en: `Hi {${letters}}`, fr: `Salut {${letters}}` },
+          functions: {
+            [LETTERS]: {
+              function: 'firstLetters',
+              from: { value: FIRST_NAME },
+              count: { number: 1 },
+            },
+          },
+        },
+      ],
+    } as CurrentProtocol;
+  };
+
+  it('are the same in every language: a change in one language’s cell changes the pill in the others', async () => {
+    const { user } = renderTable(withFunction());
+    expect(titleCell('English').closest('td')).toHaveTextContent(
+      'First letters (first_name, 1)',
+    );
+
+    await user.click(titleCell('French'));
+    const editor = await screen.findByRole('textbox', {
+      name: cellName('French'),
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+    const count = within(editor).getByRole('textbox', {
+      name: /^How many letters, First letters/,
+    });
+    act(() => count.focus());
+    // Said beside the parameter while it has the keyboard, and to a screen
+    // reader in the parameter's description.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-function-slot-bubble]'),
+      ).toHaveTextContent('The parameters are the same in every language.'),
+    );
+    expect(count).toHaveAccessibleDescription(
+      'The parameters are the same in every language.',
+    );
+    await user.clear(count);
+    await user.type(count, '2{Enter}');
+    await leaveCell(user);
+
+    await waitFor(() =>
+      expect(titleCell('English').closest('td')).toHaveTextContent(
+        'First letters (first_name, 2)',
+      ),
+    );
   });
 });
 

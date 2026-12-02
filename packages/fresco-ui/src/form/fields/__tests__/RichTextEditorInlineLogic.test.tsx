@@ -123,7 +123,7 @@ function Host({
         singleLine
         changeMode={changeMode}
         inlineValues={inlineValuesFor({ name: 'Name' })}
-        versions={{ mode: 'settings', onActivate: activate }}
+        versions={{ onActivate: activate }}
         commandsRef={commandsRef}
         value={current}
         onChange={(next) => {
@@ -324,7 +324,7 @@ describe('the values and versions an inline logic pill shows', () => {
       aria-label="Question"
       singleLine
       inlineValues={inlineValuesFor(labels)}
-      versions={{ mode: 'settings', onActivate: () => undefined }}
+      versions={{ onActivate: () => undefined }}
       value={initial}
       onChange={() => undefined}
     />
@@ -572,6 +572,42 @@ describe('the Show fields of inline logic', () => {
   });
 });
 
+describe('a version holding a mark that its field does not offer', () => {
+  // A single-line field offers no links, so a Show field's editor has no
+  // `link` mark. A version that contains one anyway (loaded from a message,
+  // or pasted from a multi-line field) must still show its words: an editor
+  // that cannot read a mark starts empty, and the next edit saves the blank.
+  const linked = doc(
+    paragraph(
+      logic([
+        {
+          key: 'other',
+          content: [
+            text('Read '),
+            {
+              type: 'text',
+              marks: [
+                { type: 'link', attrs: { href: 'https://example.com/' } },
+              ],
+              text: 'this site',
+            },
+          ],
+        },
+      ]),
+    ),
+  );
+
+  it('shows the words of the version in its Show field, without the link', async () => {
+    const view = renderHost(linked);
+    await view.user.click(
+      await screen.findByRole('button', { name: 'Logic: Read this site' }),
+    );
+    const show = await screen.findByRole('textbox', { name: 'Show for other' });
+    await waitFor(() => expect(show.textContent).toBe('Read this site'));
+    expect(show.querySelector('a')).toBe(null);
+  });
+});
+
 describe('the handle the settings are given', () => {
   it('changes the versions as one undoable edit, keeping the content of each kept key', async () => {
     const view = renderHost();
@@ -774,7 +810,7 @@ describe('insertVersions', () => {
   it('replaces a selection only as far as the end of its first line', async () => {
     const view = renderSections({
       value: doc(paragraph(text('Hello')), paragraph(text('World'))),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await view.editor();
     act(() => {
@@ -804,7 +840,7 @@ describe('insertVersions', () => {
         paragraph(text('Hello')),
         paragraph(text('World')),
       ),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await view.editor();
     act(() => {
@@ -832,7 +868,7 @@ describe('insertVersions', () => {
   it('goes into a field’s question and hint, each of which stays one line', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Are you here?', 'Say yes or no')),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await view.editor();
     const startOf = (part: 'fieldLabel' | 'fieldHint') => {
@@ -891,7 +927,7 @@ describe('insertVersions', () => {
           { type: 'fieldHint' },
         ],
       }),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await view.editor();
     expect(() => editor.state.doc.check()).not.toThrow();
@@ -905,7 +941,7 @@ describe('insertVersions', () => {
   it('goes on a new line below a selected block, as every inline insert goes, and says so to the insert tools', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Your name'), paragraph(text('Hello'))),
-      versions: { mode: 'settings' },
+      versions: { onActivate: () => undefined },
     });
     const editor = await view.editor();
     act(() => {
@@ -957,38 +993,6 @@ describe('insertVersions', () => {
         }) ?? null;
     });
     expect(element).toBeNull();
-  });
-
-  it('opens the new element in place in a field whose versions are rows', async () => {
-    const commandsRef = createRef<RichTextCommands>();
-    render(
-      <RichTextEditorField
-        id="rows"
-        name="rows"
-        aria-label="Rows"
-        singleLine
-        versions
-        changeMode="input"
-        value={doc(paragraph(text('Hello there')))}
-        commandsRef={commandsRef}
-      />,
-    );
-    const editor = editorOf(
-      await screen.findByRole('textbox', { name: 'Rows' }),
-    );
-    act(() => {
-      editor.commands.focus();
-      editor.commands.setTextSelection({ from: 7, to: 12 });
-      commandsRef.current?.insertVersions({
-        meta: META,
-        label: 'Depending on the name',
-        versions: VERSIONS,
-        wrapSelection: true,
-      });
-    });
-    expect(
-      await screen.findByRole('textbox', { name: 'If' }),
-    ).toHaveTextContent('there');
   });
 });
 

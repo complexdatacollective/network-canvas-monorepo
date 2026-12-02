@@ -36,7 +36,6 @@ const EXPECTED: ReadonlyArray<
   ['scalar', 'scalar-variable.svg', 'oklch(var(--kiwi))'],
   ['text', 'text-variable.svg', 'oklch(var(--cerulean-blue))'],
   ['dynamic', 'dynamic-variable.svg', 'oklch(var(--navy-taupe))'],
-  ['placeholder', 'placeholder-variable.svg', 'oklch(var(--sea-serpent))'],
 ];
 
 const ICON_FILES = [
@@ -229,7 +228,6 @@ describe('VariablePill', () => {
     ['an attribute', { name: 'age_at_interview', kind: 'number' }],
     ['a dynamic attribute', { name: 'their / her / his', kind: 'dynamic' }],
     ['a deleted attribute', { name: 'closeness', missing: true }],
-    ['a placeholder', { name: 'Name', kind: 'placeholder' }],
   ] as const)(
     'says the name of %s once, then its kind, to a screen reader',
     (_, props) => {
@@ -290,7 +288,7 @@ describe('VariablePill', () => {
       />,
     );
     expect(pillOf(container).querySelector('.sr-only')).toHaveTextContent(
-      /^\(function whose settings are no longer in the protocol\)$/,
+      /^\(function whose parameters are no longer in the protocol\)$/,
     );
   });
 

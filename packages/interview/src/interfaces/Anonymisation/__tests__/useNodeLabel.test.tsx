@@ -154,6 +154,46 @@ describe('useNodeLabel with the default Label', () => {
   });
 });
 
+describe('useNodeLabel with a Label whose function reads another function', () => {
+  it('follows a count that a nested Number of nodes gives as nodes are deleted', () => {
+    const LETTERS = testId('letters');
+    const COUNT = testId('count');
+    const label: Label = {
+      en: `{${dynamicValueNameFor({ kind: 'function', id: LETTERS })}}`,
+    };
+    const ada = person('a', { [NAME_VARIABLE]: 'Ada' });
+    const bob = person('b', { [NAME_VARIABLE]: 'Bob' });
+    const store = createEncryptionStore([ada, bob], undefined, plainVariables, {
+      personType: {
+        label,
+        functions: {
+          [LETTERS]: {
+            function: 'firstLetters',
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: NAME_VARIABLE,
+              }),
+            },
+            count: {
+              value: dynamicValueNameFor({ kind: 'function', id: COUNT }),
+            },
+          },
+          [COUNT]: { function: 'numberOfNodes', nodeType: NODE_TYPE },
+        },
+      },
+    });
+    const { result } = renderLabel(store, ada);
+    expect(result.current).toBe('Ad');
+
+    act(() => {
+      store.dispatch(deleteNode('b'));
+    });
+    expect(result.current).toBe('A');
+  });
+});
+
 describe('useNodeLabel with a Label that shows today’s date', () => {
   const label: Label = { en: 'Added {now}' };
   const node = person('a', {});
@@ -338,12 +378,14 @@ describe('useNodeLabel with encrypted labels', () => {
           [findName]: {
             function: 'findAttribute',
             about: 'node',
-            search: 'name',
+            search: { text: 'name' },
           },
           [firstLetter]: {
             function: 'firstLetters',
-            value: dynamicValueNameFor({ kind: 'function', id: findName }),
-            count: 1,
+            from: {
+              value: dynamicValueNameFor({ kind: 'function', id: findName }),
+            },
+            count: { number: 1 },
           },
         },
       },

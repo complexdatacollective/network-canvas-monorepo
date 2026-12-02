@@ -57,6 +57,7 @@ import ScaffoldingStep from './ScaffoldingStep';
 import SectionFrame from './SectionFrame';
 import SkipLogic from './SkipLogic';
 import StageWording from './StageWording';
+import { stageWordingSites } from './stageWordingSites';
 const messages = defineMessages({
   networkFiltering: {
     id: 'architect.protocolSummary.stage.stage.networkFiltering',
@@ -430,6 +431,9 @@ const StageContent = ({
         framing={framing ?? null}
         wording={pedigreeWording}
         nominationPrompts={nominationPrompts ?? null}
+        wordingSites={
+          type === 'FamilyPedigree' ? stageWordingSites(stage) : new Map()
+        }
       />
       {narrativePedigree && <NarrativePedigree {...narrativePedigree} />}
       <ScaffoldingStep scaffoldingStep={scaffoldingStep ?? null} />

@@ -230,8 +230,9 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
  * The attributes, among `variables` (the node type's), whose answers
  * `definition`'s Label may show: those its text names in any language,
  * directly, through the dynamic attributes and functions it shows, and
- * through the functions whose results those take; for Find attribute, every
- * text attribute it may find (`findAttributeCandidates`). For the default
+ * through every value that those functions' parameters read; for Find
+ * attribute, every text attribute it may find (`findAttributeCandidates`),
+ * or every text attribute when its search is taken from an answer. For the default
  * Label, the text attributes that Find attribute (name) and Find attribute
  * (label) can return. Each once, in order.
  */
@@ -250,9 +251,15 @@ export const attributesLabelMayShow = (
     if (parsed.kind !== 'function') continue;
     const use = readOwnProperty(functions, parsed.id);
     if (use?.function !== 'findAttribute' || use.about !== 'node') continue;
-    for (const id of findAttributeCandidates(use.search, variables)) {
-      shown.add(id);
-    }
+    const { search } = use;
+    // A search taken from an answer may find any text attribute.
+    const found =
+      'value' in search
+        ? Object.keys(variables).filter(
+            (id) => readOwnProperty(variables, id)?.type === 'text',
+          )
+        : findAttributeCandidates(search, variables);
+    for (const id of found) shown.add(id);
   }
   return [...shown];
 };

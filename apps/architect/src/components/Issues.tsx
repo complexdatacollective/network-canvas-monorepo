@@ -126,11 +126,13 @@ export function useIssuesToolbarControl(
 ): UseIssuesToolbarControlResult {
   const intl = useAppIntl();
   // The stage form's field errors are already flat and keyed by field name.
-  // The panel only surfaces them once a save has been ATTEMPTED, which the form
+  // The panel surfaces them once a save has been ATTEMPTED, which the form
   // itself records: `errorFocusRequest` ticks once per submission the form
   // refused, whether its own field validation refused it or the host's submit
   // answered with errors. A successful save clears the errors, so the control
-  // goes with them.
+  // goes with them. It is also shown while the editor reports what a save
+  // would be refused for before any save (a stage opened with a problem), so
+  // the problem that keeps the stage from being previewed is listed.
   const fieldErrors = useFormStore((state) => state.errors.fieldErrors);
   const errorFocusRequest = useFormStore((state) => state.errorFocusRequest);
   const submitFailed = errorFocusRequest > 0;
@@ -181,6 +183,11 @@ export function useIssuesToolbarControl(
     [fieldErrors, intl, sectionSnapshot, stageProblems],
   );
   const hasIssues = flatIssues.length > 0;
+  // What the editor reports before any save: the problems that no field
+  // states, which are what keep a stage from being previewed or saved.
+  const reported =
+    stageProblems.length > 0 ||
+    sectionSnapshot.some((section) => section.problems.length > 0);
   const issueCount = flatIssues.length;
 
   const [open, setOpen] = useState(false);
@@ -307,7 +314,7 @@ export function useIssuesToolbarControl(
   const targets = useSyncExternalStore(subscribeToNothing, getTargets);
 
   const control = useMemo<React.ReactNode>(() => {
-    if (!hasIssues || !submitFailed) return null;
+    if (!hasIssues || !(submitFailed || reported)) return null;
 
     return (
       <ToolbarPopover
@@ -428,6 +435,7 @@ export function useIssuesToolbarControl(
     hasIssues,
     isOpen,
     issueCount,
+    reported,
     submitFailed,
     targets,
     intl,

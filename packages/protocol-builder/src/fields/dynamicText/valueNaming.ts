@@ -10,6 +10,8 @@ import {
 } from '@codaco/fresco-ui/PresentationalText';
 import {
   type Codebook,
+  type ContextualBindingEntry,
+  CONTEXTUAL_VALUES,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   FALSE_CASE,
@@ -28,10 +30,11 @@ import {
   type VariablePillProps,
 } from '../VariablePill.tsx';
 import {
-  functionNameMessages,
-  functionUseLabel,
-  TODAY,
-} from './functionCatalog.ts';
+  contextualCaseLabel,
+  contextualValueName,
+} from './contextualValueNames.ts';
+import { functionUseText, todayMessages } from './functionCatalog.ts';
+import { draftOfUse } from './functionPill.ts';
 
 export const valueNamingMessages = defineMessages({
   protocolName: {
@@ -56,7 +59,7 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.deletedFunction',
     defaultMessage: 'Deleted function',
     description:
-      'Shown in place of a function in a piece of text that a participant reads, when the settings of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
+      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
   },
   firstNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadSourceValue',
@@ -165,19 +168,37 @@ export type ValueNaming = Readonly<{
   recordedLabel: (name: string) => PresentationalText;
   /**
    * What an answer of the attribute that `argument` names is called, by its
-   * case key: its option's label, "Yes" or "No", or a deleted option.
-   * Undefined for a key that chooses no option.
+   * case key: its option's label, "Yes" or "No", or a deleted option; or
+   * what a case of a contextual value is called. Undefined for a key that
+   * chooses no option.
    */
   answerLabel: (argument: string, key: string) => string | undefined;
+  /**
+   * What the version of logic on `argument` for any other answer is called,
+   * where the value says: for a Boolean contextual value, its `false` case
+   * (built-in wording gives `true` and any other value); for a categorical
+   * one, its `other` case. Undefined for any other value.
+   */
+  otherAnswerLabel: (argument: string) => string | undefined;
   /** The attribute a value name refers to, at this place or in the codebook. */
   variableOf: (name: string) => Record<string, unknown> | undefined;
   /** The pill the editor draws for a value name. */
   pillFor: (name: string) => VariablePillProps;
+  /**
+   * A value of one of two nodes (`role`), said of that node: "First node:
+   * nickname". A value of any other role is `value` as it is.
+   */
+  ofEntity: (
+    role: DynamicValueRole,
+    value: PresentationalText,
+  ) => PresentationalText;
+  /** What a node type is called: its name, or its key where it has none. */
+  nodeTypeName: (type: string) => string;
 }>;
 
 /** What each value that the interview knows is called. */
 const INTRINSIC_NAMES = {
-  now: functionNameMessages[TODAY],
+  now: todayMessages.name,
   protocolName: valueNamingMessages.protocolName,
   interviewLanguage: valueNamingMessages.interviewLanguage,
   interviewId: valueNamingMessages.interviewId,
@@ -242,11 +263,21 @@ export const namingFor = (
       ? functions[id]
       : undefined;
   };
+  // How the built-in wording that the text is binds a contextual value's
+  // name, where it binds it.
+  const contextualEntryOf = (
+    name: string,
+  ): ContextualBindingEntry | undefined => {
+    const binding = sources.context.contextual;
+    return binding !== undefined && Object.hasOwn(binding, name)
+      ? binding[name]
+      : undefined;
+  };
   const nodeTypeName = (type: string): string => {
     const definition = sources.codebook?.node?.[type];
     return typeof definition?.name === 'string' ? definition.name : type;
   };
-  // A use of a function, with its settings, said of the node that it is
+  // A use of a function, with its parameters, said of the node that it is
   // read on where that is one of two nodes. The values that it reads are
   // named as they are anywhere else, so each says whose it is.
   const functionLabel = (
@@ -258,7 +289,7 @@ export const namingFor = (
       return intl.formatMessage(valueNamingMessages.deletedFunction);
     }
     const within = new Set([...seen, id]);
-    const text = functionUseLabel(intl, use, {
+    const text = functionUseText(intl, draftOfUse(use), {
       valueName: (name) => {
         const parsed = parseDynamicValueName(name);
         return presentationalTextValue(
@@ -277,6 +308,14 @@ export const namingFor = (
     switch (parsed.kind) {
       case 'intrinsic':
         return intl.formatMessage(INTRINSIC_NAMES[parsed.name]);
+      // A contextual value that the wording does not bind is shown under
+      // the name that the text uses, which a researcher can still recognise.
+      case 'contextual': {
+        const entry = contextualEntryOf(parsed.name);
+        return entry === undefined
+          ? { text: parsed.name, dir: 'auto' }
+          : contextualValueName(intl, entry.value);
+      }
       case 'label':
         return labelOf(parsed.role);
       case 'condition':
@@ -308,6 +347,7 @@ export const namingFor = (
   const valueLabel = (choice: DynamicValueChoice): PresentationalText => {
     switch (choice.kind) {
       case 'intrinsic':
+      case 'contextual':
       case 'condition':
       case 'function':
         return recordedLabel(choice.name);
@@ -327,6 +367,10 @@ export const namingFor = (
     }
   };
   const answerLabel = (argument: string, key: string): string | undefined => {
+    const contextual = contextualEntryOf(argument);
+    if (contextual !== undefined) {
+      return contextualCaseLabel(intl, contextual.value, key);
+    }
     if (key === TRUE_CASE || key === FALSE_CASE) {
       const variable = variableOfParsed(parseDynamicValueName(argument));
       const options: unknown[] = Array.isArray(variable?.options)
@@ -357,6 +401,17 @@ export const namingFor = (
     }
     const text = optionLabelText(wordingText(option.label));
     return text !== '' ? text : String(option.value);
+  };
+  const otherAnswerLabel = (argument: string): string | undefined => {
+    const entry = contextualEntryOf(argument);
+    if (entry === undefined) return undefined;
+    const { type } = CONTEXTUAL_VALUES[entry.value];
+    if (type === 'boolean') {
+      return contextualCaseLabel(intl, entry.value, FALSE_CASE);
+    }
+    return type === 'categorical'
+      ? contextualCaseLabel(intl, entry.value, 'other')
+      : undefined;
   };
   const pillFor = (name: string): VariablePillProps => {
     const parsed = parseDynamicValueName(name);
@@ -398,6 +453,15 @@ export const namingFor = (
         return functionUseOf(parsed.id) === undefined
           ? { ...shown, kind: 'function', missing: true }
           : { ...shown, kind: 'function' };
+      case 'contextual': {
+        const entry = contextualEntryOf(parsed.name);
+        return entry === undefined
+          ? { ...shown, missing: true }
+          : {
+              ...shown,
+              kind: variablePillKindOf(CONTEXTUAL_VALUES[entry.value].type),
+            };
+      }
       case undefined:
       default:
         return { ...shown, missing: true };
@@ -407,7 +471,10 @@ export const namingFor = (
     valueLabel,
     recordedLabel,
     answerLabel,
+    otherAnswerLabel,
     variableOf: (name) => variableOfParsed(parseDynamicValueName(name)),
     pillFor,
+    ofEntity,
+    nodeTypeName,
   };
 };

@@ -74,7 +74,11 @@ export function TextStyleMenu({
 }: Readonly<{
   /** The levels of heading the field allows, besides a paragraph. */
   levels: readonly HeadingLevel[];
-  /** The line's heading level, or `undefined` for a paragraph. */
+  /**
+   * The line's heading level, or `undefined` for a paragraph. It may be a
+   * level that `levels` does not offer, in text written before the field's
+   * levels were limited or outside the editor.
+   */
   active: HeadingLevel | undefined;
   /** Nothing can be chosen: the list is closed, and its control disabled. */
   unavailable: boolean;
@@ -94,16 +98,17 @@ export function TextStyleMenu({
   // Whether the list is closing because a style was chosen.
   const picked = useRef(false);
 
+  const labelOf = (style: TextStyle) =>
+    style === 'paragraph'
+      ? intl.formatMessage(messages.textStyleParagraph)
+      : intl.formatMessage(messages.textStyleHeading, { level: style });
   const styles: readonly { value: TextStyle; label: string }[] = [
-    {
-      value: 'paragraph',
-      label: intl.formatMessage(messages.textStyleParagraph),
-    },
-    ...levels.map((level) => ({
-      value: level,
-      label: intl.formatMessage(messages.textStyleHeading, { level }),
-    })),
-  ];
+    'paragraph' as const,
+    ...levels,
+  ].map((value) => ({ value, label: labelOf(value) }));
+  // The line's style is named even when the field no longer offers it, such
+  // as a larger heading than the field allows, which validation reports: the
+  // control says what the line is, not what it could be made.
   const current: TextStyle = active ?? 'paragraph';
 
   return (
@@ -127,7 +132,7 @@ export function TextStyleMenu({
           {...labelLanguage}
           className="text-match-parent min-w-0 flex-1 truncate"
         >
-          {styles.find((style) => style.value === current)?.label}
+          {labelOf(current)}
         </span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>

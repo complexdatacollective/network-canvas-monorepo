@@ -12,7 +12,9 @@ import {
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name');
 const CATEGORY = testVariableId('category');
+const AGE = testVariableId('age');
 const INITIALS = testId('initials');
+const LETTERS = testId('letters');
 const PEOPLE = testId('people');
 const TITLE = testId('title');
 
@@ -37,6 +39,7 @@ const protocol = () => ({
         variables: {
           [NAME]: { name: 'Name', type: 'text', component: 'Text' },
           [CATEGORY]: { name: 'Category', type: 'text', component: 'Text' },
+          [AGE]: { name: 'Age', type: 'number', component: 'Number' },
         },
         label: {
           en: `{${nodeValue(CATEGORY)}, select, missing {{${nodeValue(NAME)}} ⭐} other {{${nodeValue(NAME)}}}}`,
@@ -46,7 +49,15 @@ const protocol = () => ({
           [TITLE]: { name: 'Title', text: { en: `Dr {${nodeValue(NAME)}}` } },
         },
         functions: {
-          [INITIALS]: { function: 'initials', value: nodeValue(NAME) },
+          [INITIALS]: {
+            function: 'initials',
+            from: { value: nodeValue(NAME) },
+          },
+          [LETTERS]: {
+            function: 'firstLetters',
+            from: { value: nodeValue(NAME) },
+            count: { value: nodeValue(AGE) },
+          },
         },
       },
     },
@@ -76,7 +87,9 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
         [`codebook.node.${PERSON}.label.en`, NAME],
         [`codebook.node.${PERSON}.label.fr`, NAME],
         [`codebook.node.${PERSON}.dynamicAttributes.${TITLE}.text.en`, NAME],
-        [`codebook.node.${PERSON}.functions.${INITIALS}.value`, NAME],
+        [`codebook.node.${PERSON}.functions.${INITIALS}.from.value`, NAME],
+        [`codebook.node.${PERSON}.functions.${LETTERS}.from.value`, NAME],
+        [`codebook.node.${PERSON}.functions.${LETTERS}.count.value`, AGE],
       ]),
     );
   });
@@ -101,7 +114,12 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
       [TITLE]: { name: 'Title', text: { en: `Dr {${name}}` } },
     });
     expect(person?.functions).toEqual({
-      [INITIALS]: { function: 'initials', value: name },
+      [INITIALS]: { function: 'initials', from: { value: name } },
+      [LETTERS]: {
+        function: 'firstLetters',
+        from: { value: name },
+        count: { value: nodeValue(renamedId(AGE)) },
+      },
     });
     expect(renamed.stages[0]?.functions).toEqual({
       [PEOPLE]: { function: 'numberOfNodes', nodeType: renamedId(PERSON) },

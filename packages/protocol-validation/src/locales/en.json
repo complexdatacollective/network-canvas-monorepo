@@ -91,6 +91,70 @@
     "defaultMessage": "This protocol could not be upgraded to the current version. Nothing has been changed on this device.",
     "description": "Researcher-facing explanation and recovery guidance for a protocol file import failure: upgradeStepFailed."
   },
+  "protocolValidation.functions.findAttribute.name": {
+    "defaultMessage": "Find attribute",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the answer to the first text attribute of a node whose name contains the text that it looks for."
+  },
+  "protocolValidation.functions.findAttribute.search.label": {
+    "defaultMessage": "Text to look for",
+    "description": "Label of a parameter of the Find attribute function: the text, the regular expression or the value that it looks for among the names of the attributes of a node."
+  },
+  "protocolValidation.functions.findAttribute.search.placeholder": {
+    "defaultMessage": "text to look for",
+    "description": "Placeholder shown in lower case in the empty parameter of the Find attribute function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.count.label": {
+    "defaultMessage": "How many letters",
+    "description": "Label of a parameter of the First letters function: how many letters of the answer it keeps."
+  },
+  "protocolValidation.functions.firstLetters.count.placeholder": {
+    "defaultMessage": "how many",
+    "description": "Placeholder shown in lower case in the empty number parameter of the First letters function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.from.label": {
+    "defaultMessage": "Attribute",
+    "description": "Label of a parameter of the First letters function: the attribute, or other value, whose answer it takes the first letters of."
+  },
+  "protocolValidation.functions.firstLetters.from.placeholder": {
+    "defaultMessage": "attribute",
+    "description": "Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.name": {
+    "defaultMessage": "First letters",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the first letters of an answer."
+  },
+  "protocolValidation.functions.initials.from.label": {
+    "defaultMessage": "Attribute",
+    "description": "Label of the parameter of the Initials function: the attribute, or other value, whose answer it takes the initials of."
+  },
+  "protocolValidation.functions.initials.from.placeholder": {
+    "defaultMessage": "attribute",
+    "description": "Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.initials.name": {
+    "defaultMessage": "Initials",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the first letter of each word of an answer."
+  },
+  "protocolValidation.functions.nodeNumber.name": {
+    "defaultMessage": "Node number",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the position of a node among the nodes of its type, in the order in which they were added."
+  },
+  "protocolValidation.functions.numberOfNodes.name": {
+    "defaultMessage": "Number of nodes",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows how many nodes of one type the network contains."
+  },
+  "protocolValidation.functions.numberOfNodes.nodeType.label": {
+    "defaultMessage": "Node type",
+    "description": "Label of the parameter of the Number of nodes function: the type of the nodes that it counts."
+  },
+  "protocolValidation.functions.numberOfNodes.nodeType.placeholder": {
+    "defaultMessage": "node type",
+    "description": "Placeholder shown in lower case in the empty parameter of the Number of nodes function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.withParameters": {
+    "defaultMessage": "{function} ({parameters})",
+    "description": "A function followed by its parameters in brackets, as in \"First letters (nickname, 1)\". function is the name of the function. parameters is the list of its parameters, or of their placeholders, already joined in the language of the interface."
+  },
   "protocolValidation.migrationNotes.schema5.interviewScript": {
     "defaultMessage": "Enable an 'Interview Script' section for each stage, where notes for the interviewer can be added.",
     "description": "One complete Markdown bullet in schema 5 migration approval guidance: interviewScript. Preserve code identifiers and literal English defaults written into protocol data. Braces in code examples are ICU-quoted literal text."

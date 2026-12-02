@@ -14,13 +14,8 @@ import {
   isUndeterminedLocale,
   type LocaleTag,
 } from '../../localization/localeTag.ts';
-import {
-  findMessageArgumentProblem,
-  findMissingPlacement,
-  type MessageArguments,
-  type MissingPlacement,
-} from '../../localization/messageArguments.ts';
 import { findMessageSyntaxProblem } from '../../localization/messageSyntax.ts';
+import type { ContextualBinding } from './contextual-values.ts';
 import type { DynamicValueSite } from './dynamic-values.ts';
 import { findFallbackLanguageProblem } from './fallback-language.ts';
 import { SUPPLIED_LANGUAGES } from './supplied-text.ts';
@@ -39,6 +34,12 @@ export type LocalizedStringFormat = 'plain' | 'markdown';
  * and never blocks (headings, lists, rules).
  */
 export type LocalizedTextLines = 'single' | 'multiple';
+
+/**
+ * A level of heading in markdown text: 1 for `#`, the largest, to 4 for
+ * `####`, the smallest that the editor makes.
+ */
+export type TextHeadingLevel = 1 | 2 | 3 | 4;
 
 /**
  * What a localized field may hold, declared once with the field: plain or
@@ -65,6 +66,14 @@ export type LocalizedTextShape = Readonly<{
    * its paragraphs (see `fieldBlock.ts`). Only for markdown of several lines.
    */
   fieldBlocks?: true;
+  /**
+   * The largest heading that the text may contain, for text shown under a
+   * title of its own, such as a form in a side panel or a dialog, whose title
+   * is an `h2`: with 3, the text may contain Heading 3 and Heading 4 only.
+   * Absent, it may contain every level. Only for markdown of several lines,
+   * which is the only text with headings.
+   */
+  topHeadingLevel?: TextHeadingLevel;
 }>;
 
 type LocalizedStringDescriptor = Readonly<{
@@ -74,16 +83,19 @@ type LocalizedStringDescriptor = Readonly<{
   assetBlocks?: true;
   /** The text may contain a form's fields (see `LocalizedTextShape`). */
   fieldBlocks?: true;
-  /**
-   * The arguments a localized message's translations may use (see
-   * `localizedMessage`); absent for text made only of literal text.
-   */
-  arguments?: MessageArguments;
+  /** The largest heading the text may contain (see `LocalizedTextShape`). */
+  topHeadingLevel?: TextHeadingLevel;
   /**
    * Where the text sits, for text that may show the stage's dynamic values
    * (see `DynamicValueSite`); absent for text that may not.
    */
   dynamicValues?: DynamicValueSite;
+  /**
+   * For built-in wording: the contextual values that Network Canvas supplies
+   * where it is shown, by the argument name the wording uses for each (see
+   * `contextual-values.ts`).
+   */
+  contextualValues?: ContextualBinding;
   /**
    * Text that may have no translation at all, even in a protocol leaving its
    * editor, because something else decides whether it needs one (the finish
@@ -267,12 +279,35 @@ const blocksAllowed = (
   return true;
 };
 
+// Only text of several lines can contain a heading, so a declaration that
+// limits the headings of any other text is a mistake in the schema, caught as
+// its module loads.
+const headingLimitOf = (
+  { format, lines }: LocalizedTextShape,
+  topHeadingLevel: TextHeadingLevel | undefined,
+): TextHeadingLevel | undefined => {
+  if (topHeadingLevel === undefined) return undefined;
+  if (format !== 'markdown' || lines !== 'multiple') {
+    throw new Error(
+      'Only markdown text of several lines can contain headings, so only its headings can be limited.',
+    );
+  }
+  return topHeadingLevel;
+};
+
 export const localizedString = (
   content: z.ZodString,
-  { format, lines, assetBlocks, fieldBlocks }: LocalizedTextShape,
+  {
+    format,
+    lines,
+    assetBlocks,
+    fieldBlocks,
+    topHeadingLevel: declaredTopHeadingLevel,
+  }: LocalizedTextShape,
   {
     mayBeEmpty = false,
     dynamicValues,
+    contextualValues,
   }: {
     /**
      * Allow a string with no translation at all. Only for text something
@@ -293,21 +328,43 @@ export const localizedString = (
      * stage and the codebook by the protocol (`findDynamicValueProblems`).
      */
     dynamicValues?: DynamicValueSite;
+    /**
+     * For built-in wording (see `built-in-wording.ts`): the contextual values
+     * that Network Canvas supplies where the wording is shown, by the
+     * argument name that its catalogs use for each, which the wording may
+     * show and choose its versions by, and some of which it must show. Only
+     * with `dynamicValues`, which says what else it can show.
+     */
+    contextualValues?: ContextualBinding;
   } = {},
-) =>
-  localizedTranslations(content, lines, (message) =>
+) => {
+  // A binding says what a site offers besides what it is, so text with one
+  // must say where it sits: a mistake in the schema, caught as its module
+  // loads.
+  if (contextualValues !== undefined && dynamicValues === undefined) {
+    throw new Error(
+      'Text with contextual values must say where it sits (dynamicValues).',
+    );
+  }
+  const topHeadingLevel = headingLimitOf(
+    { format, lines },
+    declaredTopHeadingLevel,
+  );
+  const shape = {
+    format,
+    lines,
+    fieldBlocks,
+    ...(topHeadingLevel === undefined ? {} : { topHeadingLevel }),
+  };
+  return localizedTranslations(content, lines, (message) =>
     dynamicValues === undefined
       ? (findMessageSyntaxProblem(message) ??
-        findContentDocumentTextProblem(message, { format, lines, fieldBlocks }))
+        findContentDocumentTextProblem(message, shape))
       : (findDynamicMessageSyntaxProblem(message) ??
         (format === 'markdown'
           ? findFormattedMessageProblem(message)
           : undefined) ??
-        findContentDocumentTextProblem(message, {
-          format,
-          lines,
-          fieldBlocks,
-        })),
+        findContentDocumentTextProblem(message, shape)),
   ).meta({
     [LOCALIZED_STRING]: {
       format,
@@ -318,75 +375,31 @@ export const localizedString = (
       ...(blocksAllowed({ format, lines }, fieldBlocks)
         ? { fieldBlocks: true }
         : {}),
+      ...(topHeadingLevel === undefined ? {} : { topHeadingLevel }),
       ...(dynamicValues === undefined ? {} : { dynamicValues }),
+      ...(contextualValues === undefined ? {} : { contextualValues }),
       ...(mayBeEmpty ? { mayBeEmpty: true } : {}),
     },
   });
-
-const describeMissingPlacement = (
-  { argument, when }: MissingPlacement,
-  declaration: MessageArguments,
-): string => {
-  const shown =
-    declaration[argument]?.kind === 'plural'
-      ? `the number "${argument}" (as "#")`
-      : `the attribute "{${argument}}"`;
-  const scenario = Object.entries(when)
-    .map(([name, key]) => `${name}: ${key}`)
-    .join(', ');
-  return scenario === ''
-    ? `This wording must include ${shown}.`
-    : `This wording must include ${shown} in the "${scenario}" scenario.`;
 };
 
 /**
- * A localized string whose translations may also use the arguments the
- * setting declares, for text Network Canvas words differently by who or how
- * many it is about: `{name}` shows a value, `select` picks a version by case
- * and `plural` by number (see `findMessageArgumentProblem`). Each language
- * chooses its own versions, so a language that needs no distinction writes
- * one phrase. A translation must show each argument where the declaration
- * requires it (see `findMissingPlacement`). Always plain and one line: the
- * interview shows values as text, which markdown could otherwise read as
- * formatting.
+ * Wording that Network Canvas supplies for a stage's setting (see
+ * `built-in-wording.ts`), which a stage may reword: one plain line at the
+ * stage's text site, which may show the participant's values, the interview
+ * attributes and the stage's conditions and functions, and the contextual
+ * values that `contextualValues` binds (see `contextual-values.ts`).
+ * Optional: a stage that omits it shows Network Canvas's wording.
  */
-export const localizedMessage = (
-  content: z.ZodString,
-  { arguments: declaration }: { arguments: MessageArguments },
-) => {
-  const plurals = Object.values(declaration).filter(
-    (argument) => argument.kind === 'plural',
-  );
-  // `#` names the innermost plural, which a variant cannot tell apart.
-  if (plurals.length > 1) {
-    throw new Error('A localized message can declare at most one plural.');
-  }
-  return localizedTranslations(content, 'single', (message) =>
-    findMessageArgumentProblem(message, declaration),
-  )
-    .superRefine((value, ctx) => {
-      for (const [locale, message] of Object.entries(value)) {
-        if (findMessageArgumentProblem(message, declaration) !== undefined) {
-          continue;
-        }
-        const missing = findMissingPlacement(message, declaration, locale);
-        if (missing !== undefined) {
-          ctx.addIssue({
-            code: 'custom',
-            message: describeMissingPlacement(missing, declaration),
-            path: [locale],
-          });
-        }
-      }
-    })
-    .meta({
-      [LOCALIZED_STRING]: {
-        format: 'plain',
-        lines: 'single',
-        arguments: declaration,
-      },
-    });
-};
+export const builtInStageWording = (contextualValues?: ContextualBinding) =>
+  localizedString(
+    nonBlankText(),
+    { format: 'plain', lines: 'single' },
+    {
+      dynamicValues: 'stageText',
+      ...(contextualValues === undefined ? {} : { contextualValues }),
+    },
+  ).optional();
 
 const isLocalizedStringDescriptor = (
   value: unknown,
@@ -397,16 +410,23 @@ const isLocalizedStringDescriptor = (
   (value.format === 'plain' || value.format === 'markdown') &&
   'lines' in value &&
   (value.lines === 'single' || value.lines === 'multiple') &&
-  (!('arguments' in value) ||
-    (typeof value.arguments === 'object' && value.arguments !== null)) &&
+  (!('contextualValues' in value) ||
+    (typeof value.contextualValues === 'object' &&
+      value.contextualValues !== null)) &&
   (!('dynamicValues' in value) ||
     value.dynamicValues === 'stageText' ||
     value.dynamicValues === 'prompt' ||
     value.dynamicValues === 'formField' ||
-    value.dynamicValues === 'codebookDefinition') &&
+    value.dynamicValues === 'codebookDefinition' ||
+    value.dynamicValues === 'interfaceText') &&
   (!('mayBeEmpty' in value) || value.mayBeEmpty === true) &&
   (!('assetBlocks' in value) || value.assetBlocks === true) &&
-  (!('fieldBlocks' in value) || value.fieldBlocks === true);
+  (!('fieldBlocks' in value) || value.fieldBlocks === true) &&
+  (!('topHeadingLevel' in value) ||
+    value.topHeadingLevel === 1 ||
+    value.topHeadingLevel === 2 ||
+    value.topHeadingLevel === 3 ||
+    value.topHeadingLevel === 4);
 
 export const getLocalizedStringDescriptor = (
   schema: z.ZodType,

@@ -700,11 +700,13 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
       comparing(
         {
           function: 'initials',
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'ego',
-            variableId: PARTNER_NAME,
-          }),
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'ego',
+              variableId: PARTNER_NAME,
+            }),
+          },
         },
         'EXISTS',
       ),
@@ -787,7 +789,11 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
     const stage = withLogic(
       alterEdgeForm([whenResult([field(WORKPLACE)])], [WORKPLACE]),
       comparing(
-        { function: 'findAttribute', about: 'edgeFrom', search: 'name' },
+        {
+          function: 'findAttribute',
+          about: 'edgeFrom',
+          search: { text: 'name' },
+        },
         'EXISTS',
       ),
     );

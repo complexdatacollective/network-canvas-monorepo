@@ -12,10 +12,7 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import {
-  hasVersionRowBeside,
-  type RichTextAssetBlocks,
-} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { RichTextAssetBlocks } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   markdownElementsFor,
@@ -41,10 +38,6 @@ import {
   WordingSlot,
   type WordingSource,
 } from '@codaco/protocol-builder/fields/dynamicText/WordingPopover';
-import {
-  LocalizedMessageVersions,
-  LocalizedMessageVersionsSummary,
-} from '@codaco/protocol-builder/fields/LocalizedMessageField';
 import RichTextField from '@codaco/protocol-builder/fields/RichTextField';
 import {
   localeDirection,
@@ -62,6 +55,7 @@ import {
 import {
   assetBlockFile,
   codebookDefinitionValueContext,
+  type ContextualBinding,
   DEFAULT_NODE_LABEL,
   DEFAULT_NODE_LABEL_INTERFACE_TEXT,
   defaultNodeLabelText,
@@ -71,11 +65,11 @@ import {
   rewriteDynamicValueReferences,
   type DynamicValueSite,
   dynamicValueContextFor,
+  interfaceTextValueContext,
   LABEL_DEFINITION_KEY,
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
-  type MessageArguments,
 } from '@codaco/protocol-validation';
 import { isRecord, lineBreaksAsSpaces } from '@codaco/shared-consts';
 import { LineInParagraph } from '~/components/LineInParagraph';
@@ -347,7 +341,6 @@ type FallbackProps = {
   singleLine?: boolean;
   locale: LocaleTag;
   localization: ProtocolLocalization;
-  messageArguments?: MessageArguments;
   /**
    * For text that shows values: where it sits, and whether its field holds
    * several lines (see `DynamicMessageSummary`).
@@ -475,7 +468,6 @@ const Fallback = ({
   format,
   locale,
   localization,
-  messageArguments,
   dynamic,
   starting,
   source,
@@ -538,12 +530,6 @@ const Fallback = ({
             assetBlocks={assetBlocks}
             fieldSummary={dynamic.fieldSummary}
             source={starting === undefined ? undefined : source}
-          />
-        ) : messageArguments !== undefined ? (
-          <LocalizedMessageVersionsSummary
-            message={drawn}
-            declaration={messageArguments}
-            locale={starting === undefined ? shown.lang : locale}
           />
         ) : format === 'markdown' ? (
           <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
@@ -856,9 +842,7 @@ const useEditedCell = ({
       return;
     }
     if (event.key === 'Escape') {
-      // In one version's line, Escape first folds the versions back into
-      // their pill; only Escape in the text around them puts the cell back.
-      if (!draft.revertible || editable.matches('[data-version]')) return;
+      if (!draft.revertible) return;
       event.preventDefault();
       event.stopPropagation();
       holdFocus();
@@ -879,13 +863,6 @@ const useEditedCell = ({
       (event.key === 'ArrowUp' && isAtEdge(editable, 'start')) ||
       (event.key === 'ArrowDown' && isAtEdge(editable, 'end'))
     ) {
-      // Versions listed open step between their own rows first.
-      if (
-        editable.matches('[data-version]') &&
-        hasVersionRowBeside(editable, event.key === 'ArrowUp' ? -1 : 1)
-      ) {
-        return;
-      }
       if (onMove(event.key === 'ArrowUp' ? -1 : 1)) {
         event.preventDefault();
         event.stopPropagation();
@@ -1149,7 +1126,7 @@ const RichTextCell = (props: TranslationCellProps) => {
   // The editor the text's field declares, as the stage editor offers it: a
   // one-line text gets bold and italics, a text of several lines the whole
   // toolbar, whatever its translations hold now.
-  const { singleLine, assetBlocks } = textFieldPropsFor(row);
+  const { singleLine, assetBlocks, topHeadingLevel } = textFieldPropsFor(row);
   const draft = useTranslationDraft({ row, locale });
   const value = rowValueWithCell(row, locale, draft.text);
   return (
@@ -1182,73 +1159,12 @@ const RichTextCell = (props: TranslationCellProps) => {
           value={draft.text}
           onChange={(markdown) => draft.change(markdown ?? '')}
           singleLine={singleLine}
+          {...(topHeadingLevel !== undefined && { topHeadingLevel })}
           assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
           // In this column's language, as the plain-text cell's box is.
           dir={localeDirection(locale)}
           className={CELL_EDITOR_CLASSES}
           autoFocus
-        />
-      )}
-    />
-  );
-};
-
-/**
- * A localized message: shown with its placeholders and versions as pills
- * until the cell has focus, then edited in the cell with the same editor as
- * in the stage editor.
- */
-const MessageCell = ({
-  messageArguments,
-  ...props
-}: TranslationCellProps & { messageArguments: MessageArguments }) => {
-  const { row, locale, localization, labelledBy } = props;
-  const draft = useTranslationDraft({ row, locale });
-  const { message, untranslated } = useCellLogic(
-    row,
-    locale,
-    localization,
-    draft.text,
-  );
-  const value = rowValueWithCell(row, locale, draft.text);
-  return (
-    <EditedCellFrame
-      {...props}
-      draft={draft}
-      // The text is one line, so Enter always moves on.
-      singleLine
-      untranslated={untranslated}
-      // An empty cell shows the wording that participants see, with its
-      // language: its versions are written out with their words, so a
-      // translation's empty versions would show only their headings.
-      fallback={{
-        value,
-        format: 'plain',
-        locale,
-        localization,
-        messageArguments,
-      }}
-      summaryClassName={PLAIN_TEXT_CLASSES}
-      summary={
-        <LocalizedMessageVersionsSummary
-          message={message}
-          declaration={messageArguments}
-          locale={locale}
-        />
-      }
-      renderEditor={({ id, describedBy, invalid }) => (
-        <LocalizedMessageVersions
-          id={id}
-          name={id}
-          message={message}
-          onMessageChange={(next) => draft.change(next ?? '')}
-          declaration={messageArguments}
-          locale={locale}
-          ariaLabelledBy={labelledBy}
-          ariaDescribedBy={describedBy}
-          ariaInvalid={invalid}
-          autoFocus
-          className={CELL_EDITOR_CLASSES}
         />
       )}
     />
@@ -1309,11 +1225,16 @@ const codebookWithDefinitions = (
  * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
  * editor writes them, which keeps the change, so that Escape there puts it
  * back; without it they are only read.
+ *
+ * Built-in wording can also show its contextual attributes (`contextual`),
+ * some of which it must show. Interface text belongs to no stage: it shows
+ * only those and the interview attributes, and has no owner.
  */
 const useDynamicSite = (
   path: TranslationRow['path'],
   site: DynamicValueSite,
   locale?: LocaleTag,
+  contextual?: ContextualBinding,
 ): Readonly<{ site: DynamicMessageSite; owner: EditorOwner | null }> => {
   const protocol = useAppSelector(getProtocol);
   const stablePath = useStablePath(path);
@@ -1323,11 +1244,16 @@ const useDynamicSite = (
   );
   const conditions = definitions?.conditions;
   const functions = definitions?.functions;
+  const interfaceText = site === 'interfaceText';
   const owner = useMemo(
-    () => cellEditorOwner(stablePath, conditions, functions),
-    [stablePath, conditions, functions],
+    () =>
+      interfaceText ? null : cellEditorOwner(stablePath, conditions, functions),
+    [interfaceText, stablePath, conditions, functions],
   );
   const messageSite = useMemo((): DynamicMessageSite => {
+    if (interfaceText) {
+      return { context: interfaceTextValueContext(contextual) };
+    }
     const [root, stageIndex, ...sitePath] = stablePath;
     const stage =
       root === 'stages' && typeof stageIndex === 'number'
@@ -1369,13 +1295,14 @@ const useDynamicSite = (
       isRecord(stage) && 'subject' in stage ? stage.subject : undefined;
     const drafted =
       isRecord(stage) && held !== undefined ? { ...stage, ...held } : stage;
+    const context = dynamicValueContextFor({
+      codebook,
+      stage: drafted,
+      sitePath,
+      site,
+    });
     return {
-      context: dynamicValueContextFor({
-        codebook,
-        stage: drafted,
-        sitePath,
-        site,
-      }),
+      context: contextual === undefined ? context : { ...context, contextual },
       conditions: {
         values: conditionValues,
         ...setConditions,
@@ -1389,7 +1316,15 @@ const useDynamicSite = (
         allowEgoRules: true,
       },
     };
-  }, [protocol, stablePath, site, conditions, functions]);
+  }, [
+    interfaceText,
+    contextual,
+    protocol,
+    stablePath,
+    site,
+    conditions,
+    functions,
+  ]);
   return { site: messageSite, owner };
 };
 
@@ -1526,6 +1461,9 @@ const FormContentCell = ({
   const { row, locale, localization, labelledBy } = props;
   const protocol = useAppSelector(getProtocol);
   const { site, owner } = useDynamicSite(row.path, 'formField', locale);
+  // The levels of heading that the form's declaration allows, as the stage
+  // editor offers them.
+  const { topHeadingLevel } = textFieldPropsFor(row);
   const fields = useFieldsInTable(formPath);
   const variables = useMemo(
     () => formVariables(protocol, fields),
@@ -1610,6 +1548,7 @@ const FormContentCell = ({
             site={site}
             showsProblems={false}
             assetBlocks={CELL_ASSET_BLOCKS}
+            {...(topHeadingLevel !== undefined && { topHeadingLevel })}
             variables={variables}
             editing={{ kind: 'translation' }}
           />
@@ -1745,6 +1684,7 @@ const DynamicCell = ({
     props.row.path,
     dynamicValues,
     props.locale,
+    props.row.contextualValues,
   );
   return (
     <DynamicTextCell
@@ -2185,7 +2125,7 @@ const NotUsedCell = ({
 
 /** One translation of one text: a cell of the translation table. */
 const TranslationCell = (props: TranslationCellProps) => {
-  const { arguments: messageArguments, dynamicValues, format } = props.row;
+  const { dynamicValues, format } = props.row;
   const used = useUsedInTable(props.row, props.locale);
   // A translation that is there is still shown, so that it can be cleared.
   if (!used && !Object.hasOwn(props.row.value, props.locale)) {
@@ -2200,9 +2140,6 @@ const TranslationCell = (props: TranslationCellProps) => {
   }
   if (dynamicValues !== undefined) {
     return <DynamicCell {...props} dynamicValues={dynamicValues} />;
-  }
-  if (messageArguments !== undefined) {
-    return <MessageCell {...props} messageArguments={messageArguments} />;
   }
   return format === 'markdown' ? (
     <RichTextCell {...props} />

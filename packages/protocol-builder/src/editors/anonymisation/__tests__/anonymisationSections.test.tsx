@@ -826,9 +826,15 @@ describe('the attributes a passphrase protects', () => {
           functions: {
             [FUNCTION]: {
               function: 'initials',
-              value: dynamicValueNameFor({ kind: 'function', id: INNER }),
+              from: {
+                value: dynamicValueNameFor({ kind: 'function', id: INNER }),
+              },
             },
-            [INNER]: { function: 'firstLetters', count: 2, value: nameValue },
+            [INNER]: {
+              function: 'firstLetters',
+              count: { number: 2 },
+              from: { value: nameValue },
+            },
           },
           conditions: comparingFunction,
         });
@@ -842,7 +848,7 @@ describe('the attributes a passphrase protects', () => {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
-              search: 'name',
+              search: { text: 'name' },
             },
           },
           conditions: comparingFunction,
@@ -854,7 +860,7 @@ describe('the attributes a passphrase protects', () => {
       it('encrypts it when the rule on a function only asks whether there is a result', async () => {
         const harness = await tickName({
           functions: {
-            [FUNCTION]: { function: 'initials', value: nameValue },
+            [FUNCTION]: { function: 'initials', from: { value: nameValue } },
           },
           conditions: {
             [CONDITION]: {
@@ -900,11 +906,13 @@ describe('the attributes a passphrase protects', () => {
           functions: {
             [FUNCTION]: {
               function: 'initials',
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'node',
-                variableId: NAME,
-              }),
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: NAME,
+                }),
+              },
             },
           },
           conditions: {

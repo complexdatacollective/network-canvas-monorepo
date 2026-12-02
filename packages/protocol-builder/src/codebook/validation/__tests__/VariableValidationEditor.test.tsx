@@ -229,6 +229,12 @@ describe('VariableValidationEditor', () => {
     ).toHaveAccessibleDescription(
       'No other attribute of this type exists to compare against.',
     );
+    // Said once for the group, not under each of its rules.
+    expect(
+      screen.getAllByText(
+        'No other attribute of this type exists to compare against.',
+      ),
+    ).toHaveLength(1);
   });
 
   /**
@@ -271,8 +277,8 @@ describe('VariableValidationEditor', () => {
    * (`Validations/Validations.tsx`'s `uniqueValueCount`), because the preview
    * then refuses to generate data for the stage.
    */
-  it('warns when too few answers exist for a unique rule', () => {
-    render(
+  it('warns when too few answers exist for a unique rule, while the rule is on', () => {
+    const { rerender } = render(
       <VariableValidationEditor
         entity="node"
         variableType="ordinal"
@@ -288,6 +294,30 @@ describe('VariableValidationEditor', () => {
           },
         }}
         value={{}}
+        onChange={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByRole('switch', { name: 'Unique value' }),
+    ).not.toHaveAccessibleDescription();
+
+    rerender(
+      <VariableValidationEditor
+        entity="node"
+        variableType="ordinal"
+        currentVariableId="rank"
+        allVariables={{
+          rank: {
+            name: 'Rank',
+            type: 'ordinal',
+            options: [
+              { label: 'First', value: 1 },
+              { label: 'Second', value: 2 },
+            ],
+          },
+        }}
+        value={{ unique: true }}
         onChange={() => undefined}
       />,
     );

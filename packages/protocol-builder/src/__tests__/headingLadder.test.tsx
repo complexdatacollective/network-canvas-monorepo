@@ -256,7 +256,7 @@ describe('an editor opened in a dialog', () => {
       'h3: Type identity',
       'h3: Node appearance',
       'h4: Map attribute to shape',
-      'h3: Label',
+      'h3: Custom label',
       'h3: Dynamic attributes',
     ]);
     await expectHeadingOrder(5);

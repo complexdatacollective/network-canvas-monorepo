@@ -92,6 +92,12 @@ export const attributeAvailabilityMessages = defineMessages({
     description:
       'Shown under an attribute in the list of a form field’s attribute control, when the attribute is a kind that no form control can ask for, such as one that records a position on a canvas or a map. typeName is the translated name of that kind, such as Layout or Location, as the codebook editor names it.',
   },
+  controlCollectsOnly: {
+    id: 'protocolBuilder.attributeUnavailable.controlCollectsOnly',
+    defaultMessage: '{control} collects only {typeName} attributes.',
+    description:
+      'Shown under an attribute that cannot be chosen in the attribute list of a form field, because the input control already chosen for the field collects another type of attribute. control is the name of the input control, such as Number Input. typeName is the name of the type that the control collects, such as Number, as the codebook editor names it.',
+  },
 });
 
 /** What one kind of attribute is called, in the reader's language. */

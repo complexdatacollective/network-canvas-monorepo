@@ -1518,7 +1518,7 @@ describe('a rule the codebook has moved out from under', () => {
           value: 3,
         },
       },
-      // A comparison of a function's result whose settings were deleted:
+      // A comparison of a function's result whose parameters were deleted:
       // read with `NO_FUNCTIONS`, where no function exists.
       missingFunction: {
         id: testId('rule-1'),

@@ -347,9 +347,15 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   const functions = {
     [USED_FUNCTION]: {
       function: 'initials',
-      value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+      from: {
+        value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+      },
     },
-    [INPUT_FUNCTION]: { function: 'findAttribute', about: 'node', search: 'x' },
+    [INPUT_FUNCTION]: {
+      function: 'findAttribute',
+      about: 'node',
+      search: { text: 'x' },
+    },
     [RULE_FUNCTION]: { function: 'nodeNumber', about: 'node' },
     [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
   };
@@ -377,6 +383,32 @@ describe('withoutUnusedTextDefinitions: functions', () => {
       { functions, conditions },
     );
     const { [UNUSED_FUNCTION]: _unused, ...kept } = functions;
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
+      ...stage,
+      functions: kept,
+    });
+  });
+
+  it('keeps a function that a count reads, and drops the one that it read before a change', () => {
+    const LETTERS = testId('function-letters');
+    const COUNTED = testId('function-counted');
+    const BEFORE = testId('function-before');
+    const counting = {
+      [LETTERS]: {
+        function: 'firstLetters',
+        from: {
+          value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+        },
+        count: {
+          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
+        },
+      },
+      [INPUT_FUNCTION]: functions[INPUT_FUNCTION],
+      [COUNTED]: { function: 'nodeNumber', about: 'node' },
+      [BEFORE]: { function: 'nodeNumber', about: 'node' },
+    };
+    const stage = egoForm({ en: showing(LETTERS) }, { functions: counting });
+    const { [BEFORE]: _before, ...kept } = counting;
     expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
       ...stage,
       functions: kept,

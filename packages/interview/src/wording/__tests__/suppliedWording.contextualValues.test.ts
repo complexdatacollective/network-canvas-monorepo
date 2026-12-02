@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import {
   collectLocalizedStringFields,
-  findMessageArgumentProblem,
-  findMissingPlacement,
+  findDynamicValueProblems,
+  type MessageNode,
+  messageStructure,
+  readInlineLogic,
   SUPPLIED_LANGUAGES,
   SUPPLIED_TEXTS,
 } from '@codaco/protocol-validation';
 
 import { suppliedInterfaceText, suppliedStageText } from '../suppliedWording';
 
-// What a text must show is its field's to declare, in the schema. The
-// interview's wording is held to the declaration like anyone's: each language's
-// catalogue, for each text, must be text the schema accepts in that field.
+// What a text may and must show is its field's to declare, in the schema: the
+// site it sits at and the contextual values its binding gives it. The
+// interview's wording is held to the declaration like anyone's: each
+// language's catalogue, for each text, must be text the schema accepts in
+// that field, and text that its site accepts, every value its binding
+// requires included.
 
 const setAt = (
   target: Record<string, unknown>,
@@ -84,7 +89,18 @@ const fieldsWordedIn = (locale: string) =>
     site: field.path.join('.'),
   }));
 
-describe('the arguments Network Canvas’s wording must show', () => {
+/** Every switch of a message, at any depth. */
+const switchesIn = (nodes: readonly MessageNode[]): MessageNode[] =>
+  nodes.flatMap((node) =>
+    node.kind === 'switch'
+      ? [
+          node,
+          ...node.versions.flatMap(({ nodes: inner }) => switchesIn(inner)),
+        ]
+      : [],
+  );
+
+describe('the contextual values Network Canvas’s wording must show', () => {
   it('reaches every text Network Canvas words, in the field the schema declares for it', () => {
     const sites = fieldsWordedIn('en').map(({ site }) => site);
     // Each stage type holds its settings once, and a setting two types share
@@ -103,38 +119,52 @@ describe('the arguments Network Canvas’s wording must show', () => {
     expect(sites).toContain(
       `stages.${STAGE_TYPES.indexOf('NarrativePedigree')}.conditionText.snapshotInheritance`,
     );
-    const withArguments = fieldsWordedIn('en').filter(
-      ({ arguments: declared }) => declared !== undefined,
+    const bound = fieldsWordedIn('en').filter(
+      ({ contextualValues }) => contextualValues !== undefined,
     );
-    expect(withArguments.length).toBeGreaterThan(60);
+    expect(bound.length).toBeGreaterThan(60);
+    // Every built-in wording field sits at a site, so that it is edited with
+    // the standard editor and resolved as any other text.
+    expect(
+      fieldsWordedIn('en').filter(
+        ({ dynamicValues }) => dynamicValues === undefined,
+      ),
+    ).toEqual([]);
   });
 
   it.each(WORDED_LANGUAGES)(
-    'is text the schema accepts in its field, showing every argument it must, in %s',
+    'is text the schema and its site accept, showing every value it must, in %s',
     (locale) => {
       const fields = fieldsWordedIn(locale);
       // A variant words only the texts the schema lists it for.
       expect(fields.length).toBeGreaterThan(0);
       if (SUPPLIED_LANGUAGES.includes(locale)) {
-        expect(fields).toHaveLength(SUPPLIED_TEXTS.length);
+        expect.soft(fields).toHaveLength(SUPPLIED_TEXTS.length);
       }
-      for (const { site, value, schema, arguments: declared } of fields) {
+      for (const { site, value, schema } of fields) {
         const message = value[locale];
         expect(message, site).toBeTypeOf('string');
         if (message === undefined) continue;
         expect(schema.safeParse(value).success, `${site}: ${message}`).toBe(
           true,
         );
-        if (declared === undefined) continue;
-        expect(
-          findMessageArgumentProblem(message, declared),
-          `${site}: ${message}`,
-        ).toBeUndefined();
-        expect(
-          findMissingPlacement(message, declared, locale),
-          `${site}: ${message}`,
-        ).toBeUndefined();
+        // Every choice is logic that the editor's Logic tool opens.
+        const structure = messageStructure(message);
+        const nodes = 'nodes' in structure ? structure.nodes : [];
+        for (const node of switchesIn(nodes)) {
+          if (node.kind !== 'switch') continue;
+          expect(readInlineLogic(node), `${site}: ${message}`).toBeDefined();
+        }
       }
+      // Each text's site, with its binding: the values it shows and chooses
+      // by, and those it must show.
+      const protocol = protocolWordedIn(locale);
+      expect(
+        findDynamicValueProblems(
+          { codebook: {}, stages: protocol.stages },
+          fieldsWordedIn(locale),
+        ),
+      ).toEqual([]);
     },
   );
 });

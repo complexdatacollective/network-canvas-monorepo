@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import Hint from '@codaco/fresco-ui/form/Hint';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -103,7 +104,7 @@ const messages = defineMessages({
     defaultMessage:
       'No other attribute of this type exists to compare against.',
     description:
-      'Shown beneath a comparison rule the researcher cannot switch on, because the type holds no other attribute of the same kind. "Attribute" is a codebook variable.',
+      'Shown once under the heading of the comparison rules, which the researcher cannot switch on, because the type has no other attribute of the same kind. "Attribute" is a codebook variable.',
   },
   everyComparableAttributeWouldMakeThis: {
     id: 'protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis',
@@ -513,11 +514,17 @@ export default function VariableValidationEditor({
     const hostReason = unavailableRules?.[ruleKey];
     if (hostReason !== undefined) return hostReason;
     if (isUnavailable) {
+      // With no other attribute of the type, the group says so once.
       return candidateIds.length === 0
-        ? intl.formatMessage(messages.noOtherAttributeOfThisType)
+        ? undefined
         : intl.formatMessage(messages.everyComparableAttributeWouldMakeThis);
     }
-    if (ruleKey === 'unique' && uniqueValueCount !== undefined) {
+    // About a rule that is on: switched off, it asks nothing of the values.
+    if (
+      ruleKey === 'unique' &&
+      uniqueValueCount !== undefined &&
+      holdsRule(value, ruleKey)
+    ) {
       return intl.formatMessage(messages.thisAttributeHasOnlyPossibleValues, {
         uniqueValueCount,
       });
@@ -550,9 +557,10 @@ export default function VariableValidationEditor({
   });
 
   return (
+    // The groups and their rows are spaced by their own margins.
     <div
       className={cx(
-        'flex w-full flex-col gap-5 [--rule-bg:oklch(var(--slate-blue))] [&_button]:m-0',
+        'w-full [--rule-bg:oklch(var(--slate-blue))] [&_button]:m-0',
         className,
       )}
       aria-describedby={fieldDescribedBy}
@@ -564,7 +572,9 @@ export default function VariableValidationEditor({
           disabled={readOnly}
           className={cx(
             variants(),
-            'relative my-4 flex w-full min-w-0 flex-col overflow-visible whitespace-normal',
+            // Apart enough for the next group's heading, which stands on its
+            // border.
+            'relative mt-4 mb-8 flex w-full min-w-0 flex-col overflow-visible whitespace-normal',
             // When last item, remove bottom margin to avoid double spacing
             // with whatever follows the editor.
             'last:mb-0',
@@ -578,39 +588,64 @@ export default function VariableValidationEditor({
           >
             <Heading level="label">{group.heading}</Heading>
           </legend>
-          <div className="flex w-full flex-col gap-4 pt-4">
-            {group.rules.map((rule) => {
-              const isOn = holdsRule(value, rule.value);
-              const isUnavailable =
-                !isOn &&
-                ((Object.hasOwn(unavailableRules ?? {}, rule.value) &&
-                  savedRules?.includes(rule.value) !== true) ||
-                  (isValidationWithListValue(rule.value) &&
-                    (legalTargets.get(rule.value)?.size ?? 0) === 0));
+          {group.id === 'comparisons' && candidateIds.length === 0 && (
+            <div className="pt-4">
+              <Hint id={`${editorId}-no-other-attribute`}>
+                {intl.formatMessage(messages.noOtherAttributeOfThisType)}
+              </Hint>
+            </div>
+          )}
+          {/* Requirements and limits side by side where the group is wide
+              enough for each rule's name to stay on one line; the names of
+              comparisons are too long for that. Each rule keeps its own
+              height, at the top of its row, and the last row has no margin
+              under it. */}
+          <div className="@container w-full pt-4">
+            <div
+              className={cx(
+                'grid w-full grid-cols-1 items-start gap-x-4 *:last:mb-0',
+                group.id !== 'comparisons' &&
+                  '@lg:grid-cols-2 @lg:*:nth-last-2:mb-0',
+              )}
+            >
+              {group.rules.map((rule) => {
+                const isOn = holdsRule(value, rule.value);
+                const isUnavailable =
+                  !isOn &&
+                  ((Object.hasOwn(unavailableRules ?? {}, rule.value) &&
+                    savedRules?.includes(rule.value) !== true) ||
+                    (isValidationWithListValue(rule.value) &&
+                      (legalTargets.get(rule.value)?.size ?? 0) === 0));
 
-              return (
-                <ValidationRule
-                  key={`${editorId}-${rule.value}`}
-                  ruleKey={rule.value}
-                  label={rule.label}
-                  isOn={isOn}
-                  isUnavailable={isUnavailable}
-                  {...(() => {
-                    const hint = hintFor(rule.value, isUnavailable);
-                    return hint === undefined ? {} : { hint };
-                  })()}
-                  text={textFor(rule.value)}
-                  issues={issuesFor(rule.value)}
-                  targetOptions={targetOptionsFor(rule.value)}
-                  onToggle={toggleRule}
-                  onTextChange={(ruleKey, text) =>
-                    setDrafts((current) => ({ ...current, [ruleKey]: text }))
-                  }
-                  onCommit={commitValue}
-                  onValueExit={handleValueExit}
-                />
-              );
-            })}
+                return (
+                  <ValidationRule
+                    key={`${editorId}-${rule.value}`}
+                    ruleKey={rule.value}
+                    label={rule.label}
+                    isOn={isOn}
+                    isUnavailable={isUnavailable}
+                    {...(() => {
+                      const hint = hintFor(rule.value, isUnavailable);
+                      return hint === undefined ? {} : { hint };
+                    })()}
+                    text={textFor(rule.value)}
+                    issues={issuesFor(rule.value)}
+                    targetOptions={targetOptionsFor(rule.value)}
+                    onToggle={toggleRule}
+                    onTextChange={(ruleKey, text) =>
+                      setDrafts((current) => ({ ...current, [ruleKey]: text }))
+                    }
+                    onCommit={commitValue}
+                    onValueExit={handleValueExit}
+                    {...(isUnavailable &&
+                      group.id === 'comparisons' &&
+                      candidateIds.length === 0 && {
+                        describedBy: `${editorId}-no-other-attribute`,
+                      })}
+                  />
+                );
+              })}
+            </div>
           </div>
         </fieldset>
       ))}

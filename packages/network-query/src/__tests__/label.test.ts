@@ -439,8 +439,8 @@ describe('labelPlan', () => {
             [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
             [LETTERS]: {
               function: 'firstLetters',
-              value: functionName(COUNT),
-              count: 1,
+              from: { value: functionName(COUNT) },
+              count: { number: 1 },
             },
           },
         },
@@ -480,12 +480,42 @@ describe('attributesLabelMayShow', () => {
           { en: `{${functionName(INITIALS)}}`, fr: `{${node.age}}` },
           {
             functions: {
-              [INITIALS]: { function: 'initials', value: node.alias },
+              [INITIALS]: { function: 'initials', from: { value: node.alias } },
             },
           },
         ),
         VARIABLES,
       ),
     ).toEqual([AGE, ALIAS]);
+  });
+
+  it('lists only the matches of a pattern, and every text attribute for a search taken from an answer, through a parameter', () => {
+    const FIND = testId('find');
+    const LETTERS = testId('letters');
+    // The Label shows First letters of Find attribute: it reaches Find
+    // attribute only through a parameter.
+    const labelFinding = (search: unknown) =>
+      customType(
+        { en: `{${functionName(LETTERS)}}` },
+        {
+          functions: {
+            [LETTERS]: {
+              function: 'firstLetters',
+              from: { value: functionName(FIND) },
+              count: { number: 2 },
+            },
+            [FIND]: { function: 'findAttribute', about: 'node', search },
+          },
+        },
+      );
+    expect(
+      attributesLabelMayShow(
+        labelFinding({ pattern: '^(alias|label)$' }),
+        VARIABLES,
+      ),
+    ).toEqual([ALIAS, LABEL]);
+    expect(
+      attributesLabelMayShow(labelFinding({ value: node.alias }), VARIABLES),
+    ).toEqual([ALIAS, LABEL, NAME]);
   });
 });

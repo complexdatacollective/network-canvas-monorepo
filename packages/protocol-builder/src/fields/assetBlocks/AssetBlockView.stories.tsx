@@ -110,22 +110,23 @@ export const SelectedImage: Story = {
         'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.',
       ),
     ).toBeVisible();
-    // Its size is set by dragging its corner, which the settings say, and
-    // not with a control of their own; where it sits across the page is not
-    // something Markdown can say.
-    await expect(
-      settings.getByText(
-        'To change the size of the image, drag the handle at its bottom corner.',
-      ),
-    ).toBeVisible();
+    // Its size is set by dragging its corner, not with a control of their
+    // own; where it sits across the page is not something Markdown can say.
     await expect(
       settings.queryByRole('group', { name: 'Display size' }),
     ).toBeNull();
     await expect(
       settings.queryByRole('group', { name: 'Alignment' }),
     ).toBeNull();
-    // Delete, marked with a bin.
-    const remove = settings.getByRole('button', { name: 'Delete image' });
+    // Delete is not among them: it is in the block's tab, beside the
+    // settings button, marked with a bin.
+    await expect(
+      settings.queryByRole('button', { name: 'Delete image' }),
+    ).toBeNull();
+    const remove = within(canvasElement).getByRole('button', {
+      name: 'Delete image',
+    });
+    await expect(remove.closest('[data-block-tab]')).not.toBeNull();
     await expect(remove.querySelector('svg')).toBeVisible();
     await userEvent.click(remove);
     await expect(args.remove).toHaveBeenCalled();
@@ -185,9 +186,11 @@ const DrawnView = createAssetBlockView({
   Preview: ({ name, className }) => (
     <img src={SQUARE} alt={name} className={className} />
   ),
-  // A stand-in for the card that shows the file, as tall as a short one.
+  // A stand-in for the card that shows the file: as tall as a card with a
+  // picture, so that the settings are as tall as the placements below were
+  // laid out for.
   FileField: () => (
-    <div className="bg-surface-1 h-16 rounded p-2">square.svg</div>
+    <div className="bg-surface-1 h-56 rounded p-2">square.svg</div>
   ),
 });
 
@@ -469,14 +472,15 @@ const placedIn = ({
 /**
  * The settings open on `side` of their button, with the whole of them inside
  * the frame, and leave the corner that resizes the picture uncovered, as far
- * from it as they stand from the button. The corner is what a pointer
- * pressed on its middle takes hold of: dragged up, it makes the picture
- * smaller.
+ * from it as they stand from the button. Where the corner is in the frame's
+ * view (`draggedTo` is the size that a drag from it gives), it is what a
+ * pointer pressed on its middle takes hold of: dragged up, it makes the
+ * picture smaller.
  */
 const opensOn =
   (
     side: 'bottom' | 'top' | 'right' | 'left',
-    draggedTo: 'small' | 'medium',
+    draggedTo: 'small' | 'medium' | null,
   ): Story['play'] =>
   async ({ canvasElement, args }) => {
     const settings = await openSettings(canvasElement, 'Image settings');
@@ -509,6 +513,7 @@ const opensOn =
         distanceBetween(box, corner.getBoundingClientRect()),
       ).toBeGreaterThanOrEqual(SETTINGS_OFFSET - 0.5);
     });
+    if (draggedTo === null) return;
     const { left, top, width, height } = corner.getBoundingClientRect();
     const middle = { clientX: left + width / 2, clientY: top + height / 2 };
     // What a pointer pressed there would press: the corner, not the settings.
@@ -554,28 +559,31 @@ export const SettingsAboveTheButton: Story = {
 };
 
 /**
- * Where they would come to the corner below the button and do not fit
- * above it, they open at the end of the line: the right, in text that reads
- * left to right. Beside the button they end above the corner of a picture
- * 520 pixels tall, which they would come to below it.
+ * Where they do not fit below the button (the frame ends first) or above
+ * it, they open at the end of the line: the right, in text that reads left
+ * to right. Beside the button they end above the corner of a picture 520
+ * pixels tall, which is below the frame's view.
  */
 export const SettingsAtTheEndOfTheLine: Story = {
   tags: ONE_DIRECTION,
   render: placedIn({
-    frame: { wide: 1200, tall: 900 },
+    frame: { wide: 1200, tall: 570 },
     above: 80,
     left: 20,
     size: 'large',
     wide: 520,
   }),
-  play: opensOn('right', 'medium'),
+  play: opensOn('right', null),
 };
 
-/** With no room at the end of the line either, they open at its start. */
+/**
+ * With no room below the button, above it or at the end of the line, they
+ * open at the start of the line.
+ */
 export const SettingsAtTheStartOfTheLine: Story = {
   tags: ONE_DIRECTION,
   render: placedIn({
-    frame: { wide: 1200, tall: 900 },
+    frame: { wide: 1200, tall: 560 },
     above: 80,
     left: 600,
     size: 'medium',
@@ -706,9 +714,6 @@ export const ReplacingThePicture: Story = {
       'Image settings',
     );
     const file = settings.getByRole('group', { name: 'Image' });
-    await expect(file).toHaveAccessibleDescription(
-      'The file shown here. Choosing another keeps the description and other settings.',
-    );
     // How tall its size holds the first picture to.
     const heldTo = block.querySelector('img')?.getBoundingClientRect().height;
     if (heldTo === undefined) throw new Error('No picture');
@@ -847,6 +852,15 @@ export const SettingsFromTheKeyboard: Story = {
     );
     await waitFor(() => expect(button).toHaveFocus());
 
+    // The button that deletes the block comes after the settings button,
+    // in the order of Tab.
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete image' }),
+    ).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(button).toHaveFocus();
+
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(
@@ -906,7 +920,7 @@ export const VideoSettings: Story = {
       settings.getByRole('group', { name: 'Video' }),
     ).toBeInTheDocument();
     await expect(
-      settings.getByRole('button', { name: 'Delete video' }),
+      within(block).getByRole('button', { name: 'Delete video' }),
     ).toBeInTheDocument();
   },
 };
@@ -1012,8 +1026,8 @@ const sizeOf = (image: Element): AssetBlockSize | null =>
  * dragged the picture grows and shrinks with the pointer and the size it
  * would take is named; let go, it takes the nearest size, drawn as wide as
  * the interview draws that size, and one undo takes it back. From the
- * keyboard, Tab reaches the handle after the settings button, and the arrow
- * keys move it a size at a time.
+ * keyboard, Tab reaches the handle after the settings and delete buttons,
+ * and the arrow keys move it a size at a time.
  */
 export const ResizedByDragging: Story = {
   tags: WHOLE_EDITOR,
@@ -1081,10 +1095,15 @@ export const ResizedByDragging: Story = {
     await userEvent.keyboard(withMod('z'));
     await waitFor(() => expect(sizeOf(image)).toBe('large'));
 
-    // From the keyboard: Tab reaches the settings button, then the handle.
+    // From the keyboard: Tab reaches the settings button, the delete
+    // button, then the handle.
     await userEvent.tab();
     await expect(
       within(block).getByRole('button', { name: 'Image settings' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete image' }),
     ).toHaveFocus();
     await userEvent.tab();
     await expect(handle).toHaveFocus();

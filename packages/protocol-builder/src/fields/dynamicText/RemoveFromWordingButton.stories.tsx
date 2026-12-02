@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The button beneath the settings that a pill in text opens: a node’s label, a dynamic attribute or a function. It takes the pill out of the text and deletes nothing else, so it is a plain button with an X rather than a destructive one.',
+          'The button at the foot of the popover that a pill in text opens: a node’s label, a dynamic attribute or a function. It takes the pill out of the text and deletes nothing else, so it is a plain button with an X rather than a destructive one.',
       },
     },
   },

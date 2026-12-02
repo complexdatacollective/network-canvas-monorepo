@@ -27,11 +27,7 @@ import { isVariableType } from '../rules/operators.ts';
  * said in words by whoever renders the pill (the picker describes each row
  * with it), or, where nothing else says it, by `describeKind`.
  */
-export type VariablePillKind =
-  | VariableType
-  | 'dynamic'
-  | 'function'
-  | 'placeholder';
+export type VariablePillKind = VariableType | 'dynamic' | 'function';
 
 /**
  * `inline` sits in a line of text and keeps its baseline; `sm` is for a field
@@ -44,7 +40,7 @@ export type VariablePillProps = Readonly<{
   /**
    * What the pill shows: the attribute's name (never translated), a dynamic
    * attribute's values ("their / her / his", see `dynamicAttributePillName`),
-   * a function with its settings ("First letters (nickname, 1)"), or the name
+   * a function with its parameters ("First letters (nickname, 1)"), or the name
    * of an interview value such as "Interview ID".
    */
   name: string;
@@ -79,8 +75,8 @@ export type VariablePillProps = Readonly<{
   describeKind?: boolean;
   /**
    * The language of the name, for a name in the interface's own words (an
-   * interview value such as "Today’s date", a placeholder of wording that
-   * Network Canvas supplies). Absent for a name someone wrote, such as an
+   * interview value such as "Today’s date", or a contextual attribute of
+   * wording that Network Canvas supplies). Absent for a name someone wrote, such as an
    * attribute's, which has no language the editor knows.
    */
   lang?: string;
@@ -120,8 +116,6 @@ const ICON_URLS = {
   text: new URL('./icons/text-variable.svg', import.meta.url).href,
   dynamic: new URL('./icons/dynamic-variable.svg', import.meta.url).href,
   function: FUNCTION_ICON_URL,
-  placeholder: new URL('./icons/placeholder-variable.svg', import.meta.url)
-    .href,
 } as const satisfies Record<VariablePillKind, string>;
 
 const DEFAULT_ICON_URL = new URL(
@@ -146,7 +140,6 @@ const ACCENT_CLASSES = {
   text: '[--variable-pill-accent:oklch(var(--cerulean-blue))]',
   dynamic: '[--variable-pill-accent:oklch(var(--navy-taupe))]',
   function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
-  placeholder: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
 } as const satisfies Record<VariablePillKind, string>;
 
 const NEUTRAL_ACCENT_CLASS = '[--variable-pill-accent:oklch(var(--charcoal))]';
@@ -179,7 +172,6 @@ const ENGLISH_KIND_NAMES = {
   location: 'Location',
   dynamic: 'Dynamic',
   function: 'Function',
-  placeholder: 'Placeholder',
 } as const satisfies Record<VariablePillKind, string>;
 
 /** The English name of a kind, for screen-reader text. */
@@ -196,13 +188,12 @@ const variablePillKindDescription = ({
   missing = false,
 }: Pick<VariablePillProps, 'kind' | 'missing'>): string | undefined => {
   if (missing && kind === 'function') {
-    return '(function whose settings are no longer in the protocol)';
+    return '(function whose parameters are no longer in the protocol)';
   }
   if (missing) return '(attribute is no longer in the codebook)';
   if (kind === undefined) return undefined;
   if (kind === 'dynamic') return '(dynamic attribute)';
   if (kind === 'function') return '(function)';
-  if (kind === 'placeholder') return '(value shown during the interview)';
   return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;
 };
 
@@ -269,6 +260,12 @@ export const variablePillClassNames = ({
       // In a line of text: no height of its own, line-height 1 and the
       // baseline of its name, so the line it sits in keeps its height.
       inline && 'items-baseline p-px align-baseline text-[0.86em] leading-none',
+      // Inside another pill's line (a value chosen for a function's
+      // parameter, or a function given as one), whose height is its name's
+      // alone: the padding of the root and of the name is taken back by
+      // margins as large, so the pill takes no more height than its name and
+      // the outer pill keeps the height of a pill without one.
+      inline && 'in-[.variable-pill]:-my-[calc(1px+0.12em)]',
       // A thin edge of the surface colour around a pill in a line of text:
       // unseen on the surfaces where text usually sits, it keeps the pill's
       // accent ring and mark apart from a coloured background of the same
@@ -462,6 +459,44 @@ export const variablePillSpec = (
             ` ${kindDescription}`,
           ] satisfies DomElement,
         ]),
+  ];
+};
+
+/**
+ * A pill whose name the rich text editor draws itself, as a DOM
+ * specification with a content hole (`0`) in the name's place: a function's
+ * pill, whose name contains the slots of its parameters. The name is not
+ * cut short, and the focus ring of a slot shows outside it.
+ */
+type VariablePillFrameSpec = readonly [
+  tag: string,
+  attributes: DomAttributes,
+  body: readonly [
+    tag: string,
+    attributes: DomAttributes,
+    mark: DomElement,
+    name: readonly [tag: string, attributes: DomAttributes, hole: 0],
+  ],
+];
+
+export const variablePillFrameSpec = (
+  props: Omit<VariablePillProps, 'name' | 'dashed'>,
+): VariablePillFrameSpec => {
+  const { kind } = props;
+  const classes = variablePillClassNames(props);
+  return [
+    'data',
+    { class: classes.root, ...rootAttributes({ ...props, name: '' }) },
+    [
+      'span',
+      { class: cx(classes.body, 'overflow-visible') },
+      [
+        'span',
+        { 'aria-hidden': 'true', 'class': classes.mark },
+        ['img', { class: classes.icon, src: iconUrlFor(kind), alt: '' }],
+      ],
+      ['span', { class: cx(classes.name, 'overflow-visible') }, 0],
+    ],
   ];
 };
 

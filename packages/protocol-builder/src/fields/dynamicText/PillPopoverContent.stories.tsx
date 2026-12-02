@@ -14,7 +14,7 @@ import {
 
 /**
  * A pill that opens a popover of `paragraphs` paragraphs under a heading, as
- * the settings of a Label, a dynamic attribute or a function do.
+ * the popovers of a Label, a dynamic attribute and a function do.
  */
 function PillWithPopover({ paragraphs }: Readonly<{ paragraphs: number }>) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);

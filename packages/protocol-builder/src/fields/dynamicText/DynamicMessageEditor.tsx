@@ -13,6 +13,7 @@ import RichTextEditorField, {
   type RichTextAssetBlocks,
   type RichTextCommands,
   type RichTextFieldBlocks,
+  type RichTextInlineValueHandle,
   type RichTextInlineValues,
   type RichTextInsertState,
   type RichTextVersion,
@@ -25,7 +26,9 @@ import {
   dynamicValueNamesIn,
   findSiteMessageProblem,
   type LocaleTag,
+  missingContextualValuesOf,
   parseDynamicValueName,
+  type TextHeadingLevel,
 } from '@codaco/protocol-validation';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
@@ -47,7 +50,6 @@ import {
 } from '../../localization/textShape.ts';
 import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
-import { variablePillSpec } from '../VariablePill.tsx';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
   type CodebookDefinitionSlot,
@@ -79,6 +81,7 @@ import {
 } from './LogicSettingsControls.tsx';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
+import { useFunctionPills } from './useFunctionPills.tsx';
 import { inlineLogicLabels } from './versionLabels.ts';
 
 // What a host that edits only wording (the translation table) gives the
@@ -138,6 +141,12 @@ type DynamicMessageEditorProps = Readonly<{
    * where an image written into it is read as its description.
    */
   assetBlocks?: RichTextAssetBlocks;
+  /**
+   * The largest heading that the text may contain, for text declared to be
+   * shown under a title (`textFieldPropsFor`): the toolbar offers no larger
+   * one. Absent, it offers every level.
+   */
+  topHeadingLevel?: TextHeadingLevel;
   /** For the text of a form: its fields, as blocks of the text. */
   fields?: DynamicMessageFields;
   message: string;
@@ -183,7 +192,7 @@ const INSERT_TOOLS_LABELS = {
 
 /**
  * Whether the pill of the value `valueName` opens a popover: a function's
- * settings, and the Label or a dynamic attribute where the codebook's
+ * parameters, and the Label or a dynamic attribute where the codebook's
  * editors provide them (`CodebookDefinitionSlot`). An attribute's opens none.
  */
 const opensPopover = (
@@ -202,6 +211,7 @@ const opensPopover = (
       return slot.DynamicAttributePopover !== undefined;
     case 'attribute':
     case 'condition':
+    case 'contextual':
     case undefined:
     default:
       return false;
@@ -217,6 +227,8 @@ type OpenValue = Readonly<{
   valueName: string;
   anchor: HTMLElement;
   placedIn: 'text' | Readonly<{ logic: RichTextVersionsHandle; key: string }>;
+  /** The pill, whose data a function's popover shows and changes. */
+  handle: RichTextInlineValueHandle;
 }>;
 /**
  * Inline logic that the Logic tool has just put in, and the words that it
@@ -235,9 +247,10 @@ const EMPTY_DOCUMENT: RichTextContent = {
 /**
  * One translation of text that a participant reads, with values that the
  * interview fills in. Values show as pills; the Attribute menu (the toolbar
- * button, or typing `{`) offers what this place can show, and a function's
- * pill (or, where the codebook's editors provide them, a Label's or a
- * dynamic attribute's) opens its settings. Inline logic (the Logic tool)
+ * button, or typing `{`) offers what this place can show. A function's
+ * parameters are written in the slots of its pill (`useFunctionPills`), or
+ * in the popover that its pill opens; a Label's or a dynamic attribute's
+ * pill opens its own, where the codebook's editors provide them. Inline logic (the Logic tool)
  * chooses the wording of part of a line by rules, an answer or a number; its
  * pill opens its settings (`InlineLogicPopover`). Text of several lines can
  * also contain logic blocks: content shown only in some cases.
@@ -260,6 +273,7 @@ export function DynamicMessageEditor({
   markdown,
   singleLine,
   assetBlocks,
+  topHeadingLevel,
   fields,
   message,
   onMessageChange,
@@ -319,39 +333,44 @@ export function DynamicMessageEditor({
     message === '' ? [] : dynamicValueNamesIn(message),
   ]);
 
+  const logicLabels = inlineLogicLabels({ intl, naming, locale });
+  useEffect(() => {
+    if (logicLabelsRef !== undefined) logicLabelsRef.current = logicLabels;
+  });
+
+  const functionPills = useFunctionPills({ environment, naming, commands });
+
   const inlineValues: RichTextInlineValues = {
-    spec: (valueName) =>
-      variablePillSpec({
-        ...naming.pillFor(valueName),
-        size: 'inline',
-        describeKind: true,
-      }),
-    text: (valueName) => naming.pillFor(valueName).name,
-    version: pillsKey,
+    spec: functionPills.spec,
+    text: functionPills.text,
+    // Pills are drawn with slots only while their parameters can be written.
+    version: `${pillsKey}:${functionPills.editable}`,
+    // Only what the text can show as words can be typed as `{name}`.
     written: choices
-      .filter((choice: DynamicValueChoice) => !isFlagChoice(choice))
+      .filter(
+        (choice: DynamicValueChoice) =>
+          !isFlagChoice(choice) && choice.unshowable !== 'chooses',
+      )
       .map((choice) => ({ id: choice.name, text: `{${choice.name}}` })),
-    onActivate: (valueName, anchor) => {
+    ...(functionPills.slots !== undefined && { slots: functionPills.slots }),
+    onActivate: (valueName, anchor, handle) => {
       if (!opensPopover(valueName, slot)) return;
       // A pill in a Show field is in a version of the open inline logic.
       const versionKey = anchor
         .closest('[data-version-field]')
         ?.getAttribute('data-version-field');
       if (versionKey === null || versionKey === undefined) {
-        setOpenValue({ valueName, anchor, placedIn: 'text' });
+        setOpenValue({ valueName, anchor, placedIn: 'text', handle });
       } else if (openLogic !== null) {
         setOpenValue({
           valueName,
           anchor,
           placedIn: { logic: openLogic, key: versionKey },
+          handle,
         });
       }
     },
   };
-  const logicLabels = inlineLogicLabels({ intl, naming, locale });
-  useEffect(() => {
-    if (logicLabelsRef !== undefined) logicLabelsRef.current = logicLabels;
-  });
 
   const opened = useMessageDocument({
     text: message,
@@ -362,6 +381,7 @@ export function DynamicMessageEditor({
     open: (text) =>
       messageToDocument(text, format, {
         inlineLogic: logicLabels,
+        inlineValueData: functionPills.inlineValueData,
         ...(fields !== undefined && {
           fieldText: fields.fieldText,
           fieldBlockText: fields.blocks.text ?? 'editable',
@@ -370,6 +390,7 @@ export function DynamicMessageEditor({
     write: (next) => {
       const written = documentToMessage(next, format);
       fields?.onFieldTextsChange?.(written.fieldTexts);
+      functionPills.write(next);
       return written.message;
     },
     // A condition that the text no longer uses stays with its owner until
@@ -379,10 +400,16 @@ export function DynamicMessageEditor({
     onWrite: onMessageChange,
   });
 
+  // While a slot has the keyboard, the uses of its pill are being written:
+  // the problem line does not report them.
+  const skip = functionPills.skipIn(opened.content);
+  const skipKey = JSON.stringify([...(skip ?? [])]);
   const problem = useMemo(() => {
     if (!showsProblems || message === '') return undefined;
-    return findSiteMessageProblem(message, context, locale);
-  }, [showsProblems, message, context, locale]);
+    return findSiteMessageProblem(message, context, locale, skip);
+    // `skipKey` stands for the set, which is new on every render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [showsProblems, message, context, locale, skipKey]);
 
   if (opened.problem !== undefined) {
     return (
@@ -490,10 +517,17 @@ export function DynamicMessageEditor({
     }
   };
 
+  // Built-in wording that must show a contextual attribute, in a version
+  // that leaves it out: the Attribute menu marks it (`AttributeMenu`).
+  const missing =
+    context.contextual === undefined || message === ''
+      ? []
+      : missingContextualValuesOf(message, context.contextual, locale);
+
   // Attribute, then Field, then the two kinds of logic side by side.
   const renderInsertTools = (insert: RichTextInsertState) => (
     <>
-      <AttributeMenu insert={insert} />
+      <AttributeMenu insert={insert} missing={missing} />
       {fields?.insertTool(insert)}
       <ToolbarButton
         className={toolbarLabelledButtonStyles}
@@ -523,7 +557,7 @@ export function DynamicMessageEditor({
     ];
 
   const toolbarOptions = markdown
-    ? richTextToolbarFor(singleLine)
+    ? richTextToolbarFor(singleLine, [], topHeadingLevel)
     : PLAIN_TEXT_TOOLBAR;
 
   return (
@@ -545,7 +579,6 @@ export function DynamicMessageEditor({
           toolbarOptions={toolbarOptions}
           inlineValues={inlineValues}
           versions={{
-            mode: 'settings',
             onActivate: (_meta, _element, _position, handle) => {
               if (puttingInLogic.current) {
                 puttingInLogic.current = false;
@@ -562,7 +595,13 @@ export function DynamicMessageEditor({
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
           {...(assetBlocks !== undefined && { assetBlocks })}
           value={opened.content ?? EMPTY_DOCUMENT}
-          onChange={opened.onDocumentChange}
+          onChange={(next) => {
+            opened.onDocumentChange(next);
+            // The text is changed first and the owner after it, as the field
+            // hands the editor its own document back only while it writes
+            // the message.
+            functionPills.flush();
+          }}
           className={className}
           commandsRef={commands}
         />
@@ -581,11 +620,21 @@ export function DynamicMessageEditor({
             justPutIn={putInLogic?.handle === openLogic}
           />
         )}
+        {functionPills.controlsFor(opened.content)}
         {openValue !== null && (
           <ValuePopover
             {...openValue}
             slot={slot}
-            onClose={() => setOpenValue(null)}
+            onClose={() => {
+              setOpenValue(null);
+              // A function's parameters that the popover left incomplete
+              // are taken back or put back, as when a slot is left.
+              if (
+                parseDynamicValueName(openValue.valueName)?.kind === 'function'
+              ) {
+                openValue.handle.leave();
+              }
+            }}
             {...(!readOnly &&
               disabled !== true && {
                 onRemove: () => removeOpenValue(openValue),
@@ -601,6 +650,7 @@ export function DynamicMessageEditor({
 function ValuePopover({
   valueName,
   anchor,
+  handle,
   slot,
   onClose,
   onRemove,
@@ -629,5 +679,7 @@ function ValuePopover({
   ) {
     return <slot.DynamicAttributePopover {...props} />;
   }
-  return opensPopover(valueName, slot) ? <FunctionPopover {...props} /> : null;
+  return opensPopover(valueName, slot) ? (
+    <FunctionPopover {...props} handle={handle} />
+  ) : null;
 }

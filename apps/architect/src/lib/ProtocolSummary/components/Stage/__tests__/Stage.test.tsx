@@ -305,7 +305,7 @@ describe('Protocol Summary edge labels participants see', () => {
 });
 
 describe('Protocol Summary stage wording that the interview fills in', () => {
-  it('prints a notice’s versions as the pill of the argument its setting declares, not as a value the stage binds', () => {
+  it('prints a notice’s contextual attribute as its pill, not as a value the stage shows', () => {
     render(
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
@@ -325,11 +325,11 @@ describe('Protocol Summary stage wording that the interview fills in', () => {
     );
 
     const row = screen.getByRole('row', { name: /Minimum not reached/ });
-    // The wording that fits the number folds to the number's pill, which the
-    // declaration names; read as a value the stage shows, it would print
-    // `count`.
-    const pill = row.querySelector('data[data-attribute-type="placeholder"]');
-    expect(pill).toHaveTextContent('Number');
+    // The number is the contextual attribute that the setting declares,
+    // named as the Attribute menu names it; read as a value the stage shows,
+    // it would print `count`.
+    const pill = row.querySelector('data[data-attribute-type="number"]');
+    expect(pill).toHaveTextContent('Minimum number of nodes');
     expect(within(row).queryByText('count')).not.toBeInTheDocument();
   });
 });

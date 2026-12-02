@@ -62,7 +62,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Attribute button of a text editor’s toolbar and the popover that it opens, with whatever list it is given inside: from the button, or where `{` is typed. The Attribute menu and the menu of a translatable string’s placeholders and wording both use it. Closed, it hands the caret back to where it was in the text.',
+          'The Attribute button of a text editor’s toolbar and the popover that it opens, with whatever list it is given inside: from the button, or where `{` is typed. The Attribute menu uses it. Closed, it hands the caret back to where it was in the text.',
       },
     },
   },

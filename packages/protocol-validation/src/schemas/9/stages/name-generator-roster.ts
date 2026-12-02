@@ -10,16 +10,16 @@ import {
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { RosterSortOrderSchema } from '../filters/index.ts';
 import {
-  localizedMessage,
+  builtInStageWording,
   localizedString,
   nonBlankText,
 } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
-import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
+import { NODE_TYPE_BINDING } from '../stage-wording/subject.ts';
 import { baseStageSchema } from './base.ts';
 import {
-  MAX_NODES_ARGUMENTS,
-  MIN_NODES_ARGUMENTS,
+  MAX_NODES_BINDING,
+  MIN_NODES_BINDING,
   nameGeneratorBehavioursSchema,
 } from './name-generator.ts';
 
@@ -39,15 +39,9 @@ const rosterAttributeReference = () =>
  * shows Network Canvas's wording.
  */
 const rosterWording = {
-  minNodesNotice: localizedMessage(nonBlankText(), {
-    arguments: MIN_NODES_ARGUMENTS,
-  }).optional(),
-  maxNodesNotice: localizedMessage(nonBlankText(), {
-    arguments: MAX_NODES_ARGUMENTS,
-  }).optional(),
-  allAddedNotice: localizedMessage(nonBlankText(), {
-    arguments: SUBJECT_ARGUMENTS,
-  }).optional(),
+  minNodesNotice: builtInStageWording(MIN_NODES_BINDING),
+  maxNodesNotice: builtInStageWording(MAX_NODES_BINDING),
+  allAddedNotice: builtInStageWording(NODE_TYPE_BINDING),
 };
 
 export const nameGeneratorRosterStage = withUniqueObjectIds(
@@ -60,13 +54,7 @@ export const nameGeneratorRosterStage = withUniqueObjectIds(
     columnMapping: ColumnMappingSchema,
     // The heading above the people the participant can add. The roster IS the
     // panel, so it is named for what it heads rather than as the stage's title.
-    panelTitle: localizedString(
-      nonBlankText(),
-      { format: 'plain', lines: 'single' },
-      {
-        dynamicValues: 'stageText',
-      },
-    ).optional(),
+    panelTitle: builtInStageWording(),
     cardOptions: z
       .strictObject({
         additionalProperties: z

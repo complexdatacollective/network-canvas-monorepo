@@ -81,24 +81,33 @@ export {
   type LocalizationDeclaration,
 } from './localization/localeTag.ts';
 export { isBlankMessage, isBlankText } from './localization/blankText.ts';
-// Localized messages whose translations may use the arguments their setting
-// declares, and the versions an editor shows each one as.
+// The plural categories a whole number selects in a language, which choose a
+// version of wording by a number of things.
 export {
-  composeMessage,
-  findMessageArgumentProblem,
-  findMissingPlacement,
-  missingPlacementsOf,
-  type MessageArgument,
-  type MessageArguments,
-  type MessagePart,
-  type MessageVariant,
-  messageVariants,
-  type MissingPlacement,
   isPluralCategory,
   type PluralCategory,
   pluralCategoriesOf,
   pluralCountExamples,
-} from './localization/messageArguments.ts';
+} from './localization/pluralCounts.ts';
+// The values Network Canvas supplies where built-in wording is shown, and how
+// each wording binds its argument names to them.
+export {
+  type BoundWording,
+  type ContextualBinding,
+  type ContextualBindingEntry,
+  contextualBinding,
+  CONTEXTUAL_VALUES,
+  type ContextualValueDefinition,
+  type ContextualValueId,
+  type ContextualValues,
+  type ContextualValuesOf,
+  type ContextualValueType,
+  EVERY_VERSION,
+  findMissingContextualValue,
+  type MissingContextualValue,
+  missingContextualValuesOf,
+  type RequiredPlacements,
+} from './schemas/9/contextual-values.ts';
 // Values from the interview that a stage's text shows (see
 // `schemas/9/dynamic-values.ts`): the one message checker and the versions a
 // message reads for given values.
@@ -113,6 +122,7 @@ export {
   dynamicValueNamesIn,
   messageShowsValues,
   findDynamicValueProblem,
+  type MessagePart,
   MISSING_CASE,
   pluralValueExamples,
 } from './localization/dynamicValueMessages.ts';
@@ -280,6 +290,7 @@ export {
   type LocalizedStringFormat,
   type LocalizedTextLines,
   type LocalizedTextShape,
+  type TextHeadingLevel,
 } from './schemas/9/localized-string.ts';
 // An Information page drawn as parts, joined into its one text: what the
 // 8 to 9 migration writes, and what a synthetic interview builds.
@@ -313,8 +324,10 @@ export {
   dynamicValueReferencesIn,
   dynamicValueRolesAt,
   dynamicValueStatus,
+  dynamicValueTypeOf,
   dynamicValueUnshowableReason,
   FALSE_CASE,
+  interfaceTextValueContext,
   INTRINSIC_DYNAMIC_VALUES,
   type IntrinsicDynamicValue,
   isAttributeDynamicValueRole,
@@ -364,18 +377,30 @@ export {
 export {
   attributesReadByFunction,
   createFunctionId,
+  type FindAttributeSearch,
   findAttributeCandidates,
+  FUNCTION_DEFINITIONS,
   FUNCTION_KINDS,
   FUNCTION_RESULT_TYPES,
+  type FunctionDefinition,
+  type FunctionInput,
+  functionInputs,
   type FunctionKind,
-  functionInputName,
   type FunctionNodeRole,
+  type FunctionParameterDefinition,
+  functionParameterDefinition,
+  type FunctionParameterLiteralKind,
+  type FunctionParameterProblem,
+  functionParameterProblem,
+  type FunctionParameterValue,
+  type FunctionValueType,
   FunctionNodeRoleSchema,
   type Functions,
   functionReadsDynamicAttribute,
   FunctionsSchema,
   type FunctionUse,
   FunctionUseSchema,
+  valueReadsFunction,
 } from './schemas/9/functions.ts';
 export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
 // The default Label: Network Canvas's wording for a node's Label, which
@@ -431,22 +456,22 @@ export {
   findSiteMessageProblem,
   stageDynamicValueContext,
 } from './schemas/9/dynamic-value-validation.ts';
-// What the Family Pedigree's localized messages may use, for an editor of
-// them.
+// The contextual values that the Family Pedigree's wording may show, for an
+// editor of them and for the interview, which supplies them.
 export {
   type CompleteFamilyPedigreeWording,
   type FamilyPedigreeWording,
   isCompleteFamilyPedigreeWording,
-  PEDIGREE_PERSON_ARGUMENTS,
-  PEDIGREE_WORDING_ARGUMENTS,
+  PEDIGREE_PERSON_BINDING,
+  PEDIGREE_WORDING_BINDINGS,
 } from './schemas/9/stages/family-pedigree.ts';
-// The arguments a name generator's limit notices may use, and those of the
-// other words a stage shows about its nodes, for an editor of them.
+// The contextual values a name generator's limit notices may show, and those
+// of the other words a stage shows about its nodes.
 export {
-  MAX_NODES_ARGUMENTS,
-  MIN_NODES_ARGUMENTS,
+  MAX_NODES_BINDING,
+  MIN_NODES_BINDING,
 } from './schemas/9/stages/name-generator.ts';
-export { SUBJECT_ARGUMENTS } from './schemas/9/stage-wording/subject.ts';
+export { NODE_TYPE_BINDING } from './schemas/9/stage-wording/subject.ts';
 // The Family Pedigree option labels Network Canvas supplies, written into a
 // protocol by Architect.
 export {
@@ -474,11 +499,10 @@ export {
   type StageNameWording,
   stageNameWordingFor,
 } from './schemas/9/stage-wording/stage-names.ts';
-// The arguments of the Narrative Pedigree's snapshot titles, which the stage
-// editor offers the same placeholders as the schema declares.
+// The contextual values of the Narrative Pedigree's snapshot titles.
 export {
-  SNAPSHOT_CONDITION_ARGUMENTS,
-  SNAPSHOT_INHERITANCE_ARGUMENTS,
+  SNAPSHOT_CONDITION_BINDING,
+  SNAPSHOT_INHERITANCE_BINDING,
 } from './schemas/9/stages/narrative-pedigree.ts';
 // The texts Network Canvas words, which the schema fixes: where a stage holds
 // each setting and whether it applies, and the interface text entries with
@@ -492,7 +516,8 @@ export {
 export {
   INTERFACE_TEXT_MESSAGES,
   type InterfaceText,
-  interfaceTextArguments,
+  interfaceTextContextualValues,
+  interfaceTextShape,
   type InterfaceTextUpdate,
   sharedStageInterfaceTextUsed,
   STAGE_TYPE_INTERFACE_TEXT,
@@ -583,6 +608,7 @@ export {
   collectLocalizedStringsFromSchema,
   localizedTextShapeAt,
   type LocalizedStringHit,
+  stageTextSiteAt,
 } from './utils/collectLocalizedStrings.ts';
 // The ids of the objects a researcher edits on their own (see
 // `schemas/9/protocol-object-id.ts`): their schema, how a new one is made, and

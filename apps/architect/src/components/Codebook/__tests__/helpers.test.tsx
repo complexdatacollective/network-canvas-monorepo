@@ -444,8 +444,8 @@ describe('Used In names the Label or dynamic attribute that uses an attribute', 
               functions: {
                 [FIRST_LETTER]: {
                   function: 'firstLetters',
-                  value: nodeAttribute(NICKNAME),
-                  count: 1,
+                  from: { value: nodeAttribute(NICKNAME) },
+                  count: { number: 1 },
                 },
               },
               dynamicAttributes: {

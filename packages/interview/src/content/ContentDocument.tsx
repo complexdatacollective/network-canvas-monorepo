@@ -9,7 +9,6 @@ import {
 } from 'react';
 
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
-import { useEnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import { logicInputsFor } from '@codaco/network-query';
 import {
   type LocalizedString,
@@ -122,9 +121,6 @@ export function ContentDocument({
 }: ContentDocumentProps) {
   const resolveSource = useResolveLocalizedSource();
   const sources = useDynamicValueSources();
-  // In a container with a title of its own (a dialog, a side panel), the
-  // text's headings sit below that title.
-  const headingsBelow = useEnclosingHeadingLevel();
   const { text, locale } = resolveSource(value);
   const { nodes } = readContentDocument(text);
   const hasLogic = useMemo(() => logicBlocksIn(nodes).length > 0, [nodes]);
@@ -163,7 +159,6 @@ export function ContentDocument({
           <LocalizedMarkdown
             key={`text:${block.key}`}
             value={block.value}
-            headingsBelow={headingsBelow}
             {...(allowedElements !== undefined && {
               allowedElements: [...allowedElements],
             })}

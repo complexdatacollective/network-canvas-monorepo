@@ -1,5 +1,5 @@
 import { Check, Eye, Loader2, Settings, X } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
@@ -16,6 +16,11 @@ import {
   ToolbarSeparator,
   type ToolbarButtonProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import type {
   StageProblemsStore,
@@ -50,6 +55,19 @@ const messages = defineMessages({
     defaultMessage: 'Preview',
     description:
       'Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here.',
+  },
+  previewNeedsFixes: {
+    id: 'architect.projectNav.stageEditorNav.previewNeedsFixes',
+    defaultMessage:
+      'Fix the problems listed under Issues before you preview this stage.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems.',
+  },
+  previewNeedsFinishing: {
+    id: 'architect.projectNav.stageEditorNav.previewNeedsFinishing',
+    defaultMessage: 'Finish this stage before you preview it.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage is not finished yet, for example because a required setting is empty. A stage is one step of an interview.',
   },
   previewSettings: {
     id: 'architect.projectNav.stageEditorNav.previewSettings',
@@ -132,6 +150,60 @@ const FinishedEditingControl = defineToolbarChild(
     );
   },
 );
+
+type PreviewControlProps = {
+  label: string;
+  isOpening: boolean;
+  /**
+   * Why the stage cannot be previewed now, or undefined while it can. Shown
+   * as the button's tooltip, and read as its description, so that a keyboard
+   * or screen-reader user who reaches the unavailable button hears it too.
+   */
+  unavailableReason: string | undefined;
+  onPreview: () => void;
+  ref?: ToolbarButtonProps['ref'];
+};
+
+/**
+ * The Preview button. While the stage cannot be previewed it stays in the
+ * toolbar's focus order (`aria-disabled`), and says why.
+ */
+const PreviewControl = defineToolbarChild(function PreviewControl({
+  label,
+  isOpening,
+  unavailableReason,
+  onPreview,
+  ref,
+}: PreviewControlProps) {
+  const reasonId = useId();
+  const button = (
+    <ToolbarButton
+      ref={ref}
+      className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
+      // The walkthrough's Preview step points at this button.
+      data-walkthrough-control="preview"
+      disabled={isOpening || unavailableReason !== undefined}
+      aria-describedby={unavailableReason === undefined ? undefined : reasonId}
+      icon={isOpening ? <Loader2 className="animate-spin" /> : <Eye />}
+      onClick={onPreview}
+    >
+      {label}
+      {/* The description only: a hidden element is left out of the name. */}
+      {unavailableReason !== undefined && (
+        <span hidden id={reasonId}>
+          {unavailableReason}
+        </span>
+      )}
+    </ToolbarButton>
+  );
+  if (unavailableReason === undefined) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={button} />
+      <TooltipContent>{unavailableReason}</TooltipContent>
+    </Tooltip>
+  );
+});
 
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
@@ -237,20 +309,27 @@ export const StageEditorToolbar = ({
           aria-label={'Preview actions'}
           className="gap-[0.16em]"
         >
-          <ToolbarButton
-            className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
-            // The walkthrough's Preview step points at this button.
-            data-walkthrough-control="preview"
-            disabled={isOpeningPreview || isStageInvalid}
-            icon={
-              isOpeningPreview ? <Loader2 className="animate-spin" /> : <Eye />
+          <PreviewControl
+            key="preview"
+            isOpening={isOpeningPreview}
+            label={
+              isOpeningPreview
+                ? previewLabel
+                : intl.formatMessage(messages.preview)
             }
-            onClick={onPreview}
-          >
-            {isOpeningPreview
-              ? previewLabel
-              : intl.formatMessage(messages.preview)}
-          </ToolbarButton>
+            // Why the stage cannot be previewed, which the researcher has to
+            // be told: the button gives no other sign of it.
+            unavailableReason={
+              isStageInvalid && !isOpeningPreview
+                ? intl.formatMessage(
+                    issuesControl
+                      ? messages.previewNeedsFixes
+                      : messages.previewNeedsFinishing,
+                  )
+                : undefined
+            }
+            onPreview={onPreview}
+          />
           <ToolbarPopover
             open={previewOptionsOpen}
             onOpenChange={setPreviewOptionsOpen}

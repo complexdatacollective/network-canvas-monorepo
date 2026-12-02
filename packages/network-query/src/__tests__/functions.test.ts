@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FunctionUse, Variable } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  type FunctionUse,
+  type Variable,
+} from '@codaco/protocol-validation';
 
 import { conditionReads } from '../conditions.ts';
+import { resolveTextParts } from '../entityText.ts';
 import { functionReads } from '../functions.ts';
 import { evaluateFunction } from '../logicInputs.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
 import type { LogicSources } from '../sources.ts';
 import {
   attributeName,
+  formattersIn,
   functionName,
   testId,
   testVariableId,
@@ -41,7 +47,7 @@ const node = (
 const find = (search: string): FunctionUse => ({
   function: 'findAttribute',
   about: 'node',
-  search,
+  search: { text: search },
 });
 
 const valueOf = (use: FunctionUse, sources: LogicSources) => {
@@ -158,8 +164,8 @@ describe('First letters and Initials', () => {
       valueOf(
         {
           function: 'firstLetters',
-          value: attributeName(NICKNAME, 'node'),
-          count: 2,
+          from: { value: attributeName(NICKNAME, 'node') },
+          count: { number: 2 },
         },
         sources,
       ),
@@ -169,7 +175,7 @@ describe('First letters and Initials', () => {
   it('takes the first character of each word', () => {
     expect(
       valueOf(
-        { function: 'initials', value: functionName(FIND) },
+        { function: 'initials', from: { value: functionName(FIND) } },
         node({ [NAME]: '  Ada   King\tLovelace ' }, { functions }),
       ),
     ).toBe('AKL');
@@ -178,7 +184,7 @@ describe('First letters and Initials', () => {
   it('has no answer where its input has none, and waits where the input is encrypted', () => {
     const initials: FunctionUse = {
       function: 'initials',
-      value: functionName(FIND),
+      from: { value: functionName(FIND) },
     };
     expect(evaluateFunction(initials, node({}, { functions })).missing).toBe(
       true,
@@ -210,11 +216,148 @@ describe('First letters and Initials', () => {
     const LOOP = testId('loop');
     const loop: FunctionUse = {
       function: 'initials',
-      value: functionName(LOOP),
+      from: { value: functionName(LOOP) },
     };
     expect(
       evaluateFunction(loop, node({}, { functions: { [LOOP]: loop } })).missing,
     ).toBe(true);
+  });
+});
+
+describe('parameters that read a value', () => {
+  const EGO_TEXT = testVariableId('ego text');
+  const EGO_NUMBER = testVariableId('ego number');
+  const egoVariables = {
+    [EGO_TEXT]: { name: 'which', type: 'text' },
+    [EGO_NUMBER]: { name: 'how many', type: 'number' },
+  } as Record<string, Variable>;
+  const withEgo = (
+    nodeAttributes: Record<string, unknown>,
+    egoAttributes: Record<string, unknown>,
+  ): LogicSources => ({
+    attributes: { node: nodeAttributes, ego: egoAttributes },
+    variablesFor: (role) =>
+      role === 'node' ? VARIABLES : role === 'ego' ? egoVariables : undefined,
+  });
+  const searchingFor: FunctionUse = {
+    function: 'findAttribute',
+    about: 'node',
+    search: { value: attributeName(EGO_TEXT, 'ego') },
+  };
+  const counting: FunctionUse = {
+    function: 'firstLetters',
+    from: { value: attributeName(NAME, 'node') },
+    count: { value: attributeName(EGO_NUMBER, 'ego') },
+  };
+
+  it('looks for the answer to a value as text, never as a regular expression', () => {
+    expect(
+      valueOf(
+        searchingFor,
+        withEgo(
+          { [NICKNAME]: 'Ada', [NAME]: 'Ada Lovelace' },
+          { [EGO_TEXT]: 'nickname' },
+        ),
+      ),
+    ).toBe('Ada');
+    // Blank: no search, so no answer.
+    expect(
+      valueOf(
+        searchingFor,
+        withEgo({ [NAME]: 'Ada Lovelace' }, { [EGO_TEXT]: ' ' }),
+      ),
+    ).toBeUndefined();
+    // "(" is not a valid expression, and is looked for as text.
+    const PAREN = testVariableId('paren');
+    const parenthesised: LogicSources = {
+      attributes: { node: { [PAREN]: 'found' }, ego: { [EGO_TEXT]: '(' } },
+      variablesFor: (role) =>
+        role === 'node'
+          ? ({ [PAREN]: { name: 'a(b', type: 'text' } } as Record<
+              string,
+              Variable
+            >)
+          : egoVariables,
+    };
+    expect(valueOf(searchingFor, parenthesised)).toBe('found');
+    // "." would match every name as an expression; as text it matches none.
+    expect(
+      valueOf(
+        searchingFor,
+        withEgo({ [NAME]: 'Ada Lovelace' }, { [EGO_TEXT]: '.' }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('looks for a regular expression, ignoring case', () => {
+    expect(
+      valueOf(
+        {
+          function: 'findAttribute',
+          about: 'node',
+          search: { pattern: '^sur|^nick' },
+        },
+        node({ [SURNAME]: 'Lovelace', [NICKNAME]: 'Ada' }),
+      ),
+    ).toBe('Lovelace');
+  });
+
+  it('looks for the answer as it is stored, so that text and logic find the same attribute', () => {
+    const GENDER = testVariableId('gender');
+    const ENGLISH_NAME = testVariableId('english name');
+    const id = testId('find by language');
+    const use: FunctionUse = {
+      function: 'findAttribute',
+      about: 'node',
+      search: {
+        value: dynamicValueNameFor({
+          kind: 'intrinsic',
+          name: 'interviewLanguage',
+        }),
+      },
+    };
+    const sources: LogicSources = {
+      attributes: { node: { [GENDER]: 'woman', [ENGLISH_NAME]: 'Ada' } },
+      intrinsics: { interviewLanguage: 'en' },
+      variablesFor: (role) =>
+        role === 'node'
+          ? ({
+              [GENDER]: { name: 'gender', type: 'text' },
+              [ENGLISH_NAME]: { name: 'english name', type: 'text' },
+            } as Record<string, Variable>)
+          : undefined,
+      functions: { [id]: use },
+    };
+    // "gender" contains "en"; "english name" contains "English", the name
+    // that text shows the language by, but that is not what is looked for.
+    expect(valueOf(use, sources)).toBe('woman');
+    expect(
+      resolveTextParts(
+        `{${functionName(id)}}`,
+        'en',
+        sources,
+        formattersIn('en'),
+      ),
+    ).toEqual([expect.objectContaining({ text: 'woman' })]);
+  });
+
+  it.each([
+    [2.7, 'Lo'],
+    [0, undefined],
+    [-3, undefined],
+    [500, 'Lovelace'],
+    [undefined, undefined],
+    ['3', undefined],
+  ])('keeps as many letters as a number value gives (%s)', (count, kept) => {
+    expect(
+      valueOf(
+        counting,
+        withEgo(
+          { [NAME]: 'Lovelace' },
+          count === undefined ? {} : { [EGO_NUMBER]: count },
+        ),
+      ),
+    ).toBe(kept);
   });
 });
 
@@ -227,8 +370,8 @@ describe('functionReads', () => {
     [COUNT]: { function: 'numberOfNodes', nodeType: 'person' },
     [LETTERS]: {
       function: 'firstLetters',
-      value: functionName(NUMBER),
-      count: 1,
+      from: { value: functionName(NUMBER) },
+      count: { number: 1 },
     },
   } as const;
 
@@ -245,6 +388,20 @@ describe('functionReads', () => {
       nodeOrder: false,
       counts: false,
     });
+  });
+
+  it('follows every parameter, so a count read through a function counts', () => {
+    const NESTED = testId('nested');
+    expect(
+      functionReads(NESTED, {
+        ...functions,
+        [NESTED]: {
+          function: 'firstLetters',
+          from: { value: functionName(LETTERS) },
+          count: { value: functionName(COUNT) },
+        },
+      }),
+    ).toEqual({ nodeOrder: true, counts: true });
   });
 
   it('says what a condition reads through its function rules', () => {

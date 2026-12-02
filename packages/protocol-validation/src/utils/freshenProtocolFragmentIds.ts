@@ -8,6 +8,10 @@ import {
   rewriteDynamicValueReferences,
 } from '../schemas/9/dynamic-values.ts';
 import {
+  FUNCTION_DEFINITIONS,
+  FUNCTION_KINDS,
+} from '../schemas/9/functions.ts';
+import {
   createProtocolObjectId,
   isProtocolObjectId,
   type ProtocolObjectId,
@@ -216,8 +220,18 @@ export const freshenProtocolFragmentIds = <T>(
     }
     const functions = valueAt(copy, [...owner, 'functions']);
     for (const use of isRecord(functions) ? Object.values(functions) : []) {
-      if (!isRecord(use) || typeof use.value !== 'string') continue;
-      use.value = renamedFunctionName(use.value, renames) ?? use.value;
+      if (!isRecord(use) || typeof use.function !== 'string') continue;
+      const kind = FUNCTION_KINDS.find((each) => each === use.function);
+      if (kind === undefined) continue;
+      // Every parameter stored as `{ value }` may name another use.
+      for (const { key } of FUNCTION_DEFINITIONS[kind].parameters) {
+        const parameter = use[key];
+        if (!isRecord(parameter) || typeof parameter.value !== 'string') {
+          continue;
+        }
+        parameter.value =
+          renamedFunctionName(parameter.value, renames) ?? parameter.value;
+      }
     }
   }
 

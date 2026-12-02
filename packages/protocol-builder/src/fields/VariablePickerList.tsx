@@ -122,6 +122,11 @@ export type VariablePickerListProps = Readonly<{
   'searchLabel'?: string;
   /** The attribute held now, which the list marks with a check. */
   'value'?: string;
+  /**
+   * What the search box starts with: the characters typed where the list
+   * was opened from (a chip in a function's pill).
+   */
+  'initialQuery'?: string;
   /** An attribute that can be chosen has been chosen. */
   'onSelect': (value: string) => void;
   /** See `VariablePickerField`'s prop of the same name. */
@@ -388,6 +393,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     searchPlaceholder,
     searchLabel,
     value,
+    initialQuery = '',
     onSelect,
     onCreateOption,
     nameScope,
@@ -412,7 +418,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const createTitleId = `${scopeId}-create-title`;
   const createDetailId = `${scopeId}-create-detail`;
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   /** The unavailable attribute whose reason is shown, if any. */
   const [revealed, setRevealed] = useState<string | undefined>(undefined);
   const [create, setCreate] = useState<CreateState>(undefined);
@@ -439,9 +445,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   );
 
   const sections = useMemo<readonly Section[]>(() => {
-    // An option matches by its own name, or by its entity's heading and its
-    // name together, so "node label" and "participant name" find what they
-    // name (design §21.2). Best match first; equal matches keep their order.
+    // An option matches by its own name, or by its entity's (or group's)
+    // heading and its name together, so "node label" and "participant name"
+    // find what they name (design §21.2). Best match first; equal matches keep their order.
     const filtered = (
       list: readonly VariablePickerOption[],
       ordered: boolean,
@@ -485,10 +491,12 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         id: group.id,
         label: group.label,
         ...(group.labelHidden === true && { labelHidden: true }),
+        // A group that belongs to no entity (Contextual attributes,
+        // Interview) is searched by its own heading in the same way.
         rows: filtered(
           group.options,
           group.ordered === true,
-          group.entity?.label,
+          group.entity?.label ?? group.label,
         ),
         ...(group.entity !== undefined && { entity: group.entity }),
         ...(group.action !== undefined &&

@@ -97,7 +97,13 @@ export const formDocumentMessages = defineMessages({
     id: 'protocolBuilder.formDocument.chooseAttribute',
     defaultMessage: 'Choose an attribute',
     description:
-      'Shown on a field of a form whose attribute has not been chosen yet. Choosing it opens the list of attributes.',
+      'Shown on a field of a form whose attribute has not been chosen yet. Choosing it opens the list of attributes, which offers only the attributes that the field’s input control can collect, when one has been chosen.',
+  },
+  chooseInputControl: {
+    id: 'protocolBuilder.formDocument.chooseInputControl',
+    defaultMessage: 'Choose an input control',
+    description:
+      'Shown over the empty control of a field of a form that has no attribute and no input control yet. Choosing it opens the list of input controls.',
   },
 
   attributeLabel: {
@@ -105,24 +111,6 @@ export const formDocumentMessages = defineMessages({
     defaultMessage: 'Attribute',
     description:
       'Label of the control in the settings of a field that chooses the attribute to which the answers are saved.',
-  },
-  attributeHint: {
-    id: 'protocolBuilder.formDocument.attributeHint',
-    defaultMessage: 'Answers to this field are saved to this attribute.',
-    description: 'Guidance under the Attribute control of a field.',
-  },
-  inputControlLabel: {
-    id: 'protocolBuilder.formDocument.inputControlLabel',
-    defaultMessage: 'Input control',
-    description:
-      'Label of the control in the settings of a field that chooses what the participant answers with, such as a text box, a slider or a set of buttons.',
-  },
-  inputControlHint: {
-    id: 'protocolBuilder.formDocument.inputControlHint',
-    defaultMessage:
-      'How the participant answers this question. The list contains only the input controls for {variableType} attributes, because the type of an attribute cannot be changed after it is created. For more about each input control, see the <link>documentation</link>.',
-    description:
-      'Guidance under the Input control of a field. variableType is the name of the attribute’s type, already translated (for example “Boolean” or “Text”). The link is a tag inside the sentence, so that a translator can move the link text with its clause; it opens the documentation page about input controls.',
   },
   optionsLabel: {
     id: 'protocolBuilder.formDocument.optionsLabel',
@@ -135,11 +123,6 @@ export const formDocumentMessages = defineMessages({
     defaultMessage: 'Control settings',
     description:
       'Heading in the settings of a field whose attribute has no options, above the button that opens the settings of its input control, such as the earliest and latest dates of a date picker.',
-  },
-  optionsHint: {
-    id: 'protocolBuilder.formDocument.optionsHint',
-    defaultMessage: 'The participant can choose from these options.',
-    description: 'Guidance under the Options heading of a field.',
   },
   editOptions: {
     id: 'protocolBuilder.formDocument.editOptions',
@@ -171,16 +154,10 @@ export const formDocumentMessages = defineMessages({
     description:
       'Label of the switch in the settings of a field that shows the participant the rules that their answer must follow.',
   },
-  validationHintsHint: {
-    id: 'protocolBuilder.formDocument.validationHintsHint',
-    defaultMessage:
-      'Shows the participant the rules that their answer must follow. The rules appear under the question.',
-    description: 'Guidance under the Show validation hints switch of a field.',
-  },
   sharedNote: {
     id: 'protocolBuilder.formDocument.sharedNote',
     defaultMessage:
-      'The input control, options and validation are part of the attribute {attribute}. Changes here apply to every form that uses it.',
+      'The input control, options and validation belong to the attribute {attribute}, so changes to them apply to every form that uses it.',
     description:
       'Note in the settings of a field. attribute is the attribute, shown as a pill with its name.',
   },
@@ -197,12 +174,6 @@ export const formDocumentMessages = defineMessages({
       'This field is also in the {languages} form. Its settings are the same in every language.',
     description:
       'Last sentence of the note in the settings of a field, when the forms of other languages also contain this field. languages is the names of those languages, as a list.',
-  },
-  deleteField: {
-    id: 'protocolBuilder.formDocument.deleteField',
-    defaultMessage: 'Delete field',
-    description:
-      'Button in the settings of a field that removes the field from the form.',
   },
   noFields: {
     id: 'protocolBuilder.formDocument.noFields',

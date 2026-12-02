@@ -14,11 +14,13 @@ import {
   formCannotCollectReason,
   markCrossClassUses,
   markListed,
+  typeNameOf,
 } from '../../codebook/attributeAvailability.ts';
 import {
   buildVariableRoleMap,
   type VariableRoleMap,
 } from '../../codebook/variableRoles.ts';
+import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
 import {
   entityGroupMessages,
   entityHeading,
@@ -31,7 +33,7 @@ import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
-import { isCollectableType } from '../collectableTypes.ts';
+import { controlLabel, isCollectableType } from '../collectableTypes.ts';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
 import { formDocumentMessages } from './formDocumentMessages.ts';
 import type { FormFieldDraft } from './formDocumentValue.ts';
@@ -43,13 +45,30 @@ import type { FormFieldDraft } from './formDocumentValue.ts';
  */
 export type FieldBlockHandle = Readonly<{
   update: (
-    changes: Partial<Readonly<{ fieldId: string; variable: string }>>,
+    changes: Partial<
+      Readonly<{ fieldId: string; variable: string; component: string }>
+    >,
   ) => void;
   remove: () => void;
   /** Selects the block, as a click on it does. */
   select: () => void;
-  /** Whether the block's question and hint are both empty. */
+  /**
+   * Whether the block has nothing to keep: its question and hint are both
+   * empty and no input control is chosen for it.
+   */
   isEmpty: () => boolean;
+  /** Whether the block has a question or a hint. */
+  hasText: () => boolean;
+  /**
+   * The input control chosen for the field while it has no attribute, or
+   * `''` while none is chosen.
+   */
+  control: () => string;
+  /**
+   * Opens the field's list of input controls with `message`: a refused
+   * write of the control chosen for the field before its attribute.
+   */
+  showControlRefusal: (message: string) => void;
   element: () => HTMLElement | null;
 }>;
 
@@ -132,6 +151,12 @@ export type FormDocumentEnvironment = Readonly<{
   openPicker: (target: FieldPickerTarget) => void;
   /** A field is being put in (see `FormDocumentStageEditing.onFieldStarted`). */
   startField: (fieldId: string) => void;
+  /**
+   * Shows a refused write of the input control chosen for the field
+   * `fieldId` before its attribute, in the list of input controls of the
+   * field's block as it is drawn now.
+   */
+  showControlRefusal: (fieldId: string, message: string) => void;
   /**
    * Makes the block `handle` the form's field `fieldId`, which collects
    * `variable`, with its question and hint in this language where the block
@@ -219,7 +244,8 @@ export const FIELD_PICKER_UNAVAILABLE_DISPLAY = 'grouped' as const;
  * another field of this language's document already collects (`taken`), one
  * that the interface around the form collects itself, and one that is set
  * without validation elsewhere. `held` is the field's own attribute, which is
- * never refused.
+ * never refused. `control` is the input control chosen for a field that has no
+ * attribute yet: only attributes of the type that it collects can be chosen.
  */
 export const fieldAttributeGroup = ({
   intl,
@@ -230,6 +256,7 @@ export const fieldAttributeGroup = ({
   rules,
   taken,
   held,
+  control,
 }: Readonly<{
   intl: IntlShape;
   subject: CodebookSubject | undefined;
@@ -240,6 +267,7 @@ export const fieldAttributeGroup = ({
   rules: FormAttributeRules;
   taken: Iterable<string>;
   held: string | undefined;
+  control?: string;
 }>): VariablePickerGroup => {
   // Headed as the Insert attribute menu heads the same attributes: the
   // entity, then "Attributes" (design §21.5).
@@ -248,10 +276,29 @@ export const fieldAttributeGroup = ({
   if (subject === undefined) {
     return { id: 'attributes', label, entity, options: [] };
   }
+  const controlType =
+    control === undefined || control === ''
+      ? undefined
+      : variableTypeForComponent(control);
+  const controlName = controlLabel(control);
+  const cannotCollect = formCannotCollectReason(intl);
   const pool = attributeChoices(
     variables,
-    isCollectableType,
-    formCannotCollectReason(intl),
+    (type) =>
+      isCollectableType(type) &&
+      (controlType === undefined || type === controlType),
+    (type) =>
+      !isCollectableType(type) ||
+      controlType === undefined ||
+      controlName === undefined
+        ? cannotCollect(type)
+        : intl.formatMessage(
+            attributeAvailabilityMessages.controlCollectsOnly,
+            {
+              control: intl.formatMessage(controlName),
+              typeName: typeNameOf(intl, controlType),
+            },
+          ),
   );
   const withoutReserved = markListed(
     pool,

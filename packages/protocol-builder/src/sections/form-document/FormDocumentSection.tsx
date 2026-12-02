@@ -13,6 +13,7 @@ import {
 } from '../../fields/FormDocumentField.tsx';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
+import type { MarkdownTextShape } from '../../localization/textShape.ts';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import type { SectionKey } from '../sectionKeys.ts';
 import { type SubjectEntity, useStageSubject } from '../useStageSubject.ts';
@@ -38,6 +39,14 @@ export type FormDocumentSectionProps = Readonly<{
    * researcher writes the heading too, at `form.title`.
    */
   hasTitle?: boolean;
+  /**
+   * What the form's text may contain, read from the stage's schema
+   * (`markdownTextShapeAt(stageSchema, ['form', 'content'])`), so that the
+   * editor offers what the schema accepts: a form shown under a title (a
+   * Family Pedigree's side panel, a Name Generator's dialog) offers only
+   * Heading 3 and Heading 4.
+   */
+  contentShape?: MarkdownTextShape;
   /**
    * Attributes that this stage's draft writes without validation elsewhere,
    * which a field may not collect. Supplying it at all makes it the whole
@@ -81,6 +90,7 @@ export default function FormDocumentSection({
   subject: subjectEntity,
   capability,
   hasTitle = false,
+  contentShape,
   draftUnvalidatedVariables,
   draftUnvalidatedReason,
   reservedVariables,
@@ -148,6 +158,7 @@ export default function FormDocumentSection({
         component={FormDocumentField}
         subject={subject}
         rules={rules}
+        {...(contentShape !== undefined && { shape: contentShape })}
         label={intl.formatMessage(messages.contentLabel)}
         // Drawn only below the Dialog title of a name generator. Elsewhere
         // the editor is all that the section contains, so its heading names

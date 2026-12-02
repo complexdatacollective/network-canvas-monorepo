@@ -10,6 +10,7 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import {
   assetBlockFileProps,
   blockBoxProps,
+  BlockDeleteButton,
   BlockTab,
   type RichTextAssetBlockKind,
   type RichTextAssetBlockViewProps,
@@ -62,11 +63,19 @@ const SETTINGS_NAMES = {
   video: 'Video settings',
 } as const;
 
+/** The name of the button that deletes a block, by the kind of its file. */
+const DELETE_NAMES = {
+  image: 'Delete image',
+  audio: 'Delete audio',
+  video: 'Delete video',
+} as const;
+
 /**
  * How a block is drawn in the text of a page being written: the file as the
  * participant will meet it, at the size and place it is given. While the
  * pointer is over the block, or the block is selected, its tab shows the
- * settings button, and the settings (`AssetBlockSettings`) open from it,
+ * settings button and the button that deletes the block; the settings
+ * (`AssetBlockSettings`) open from the settings button,
  * attached to it, never covering a player's controls or the handle that
  * resizes a picture. While the block is selected, the editor's resize handle
  * (`resizeHandle`) sits on the bottom corner of a picture, and while it is
@@ -161,31 +170,36 @@ export const createAssetBlockView = ({
         selected={selected && active}
         placement={asset?.kind === 'audio' ? 'beside' : 'inside'}
       >
-        <BlockSettingsPopover
-          name={
-            asset === undefined ? 'Block settings' : SETTINGS_NAMES[asset.kind]
-          }
-          open={settingsOpen}
-          onOpenChange={setOpen}
-          select={selectKeepingFocus}
-          keepOut={keepOut}
-          hidden={browsing || resizing !== undefined}
-        >
-          <AssetBlockSettings
-            asset={asset}
-            attributes={attributes}
-            direction={direction}
-            language={language}
-            update={update}
-            remove={remove}
-            returnToText={returnToText}
-            FileField={FileField}
-            onBrowserOpenChange={(next) => {
-              setBrowsing(next);
-              if (!next && !selected) setOpen(false);
-            }}
-          />
-        </BlockSettingsPopover>
+        {/* A file that cannot be shown has nothing to set: it is only deleted. */}
+        {asset !== undefined && (
+          <BlockSettingsPopover
+            name={SETTINGS_NAMES[asset.kind]}
+            open={settingsOpen}
+            onOpenChange={setOpen}
+            select={selectKeepingFocus}
+            keepOut={keepOut}
+            hidden={browsing || resizing !== undefined}
+          >
+            <AssetBlockSettings
+              asset={asset}
+              attributes={attributes}
+              direction={direction}
+              language={language}
+              update={update}
+              remove={remove}
+              returnToText={returnToText}
+              FileField={FileField}
+              onBrowserOpenChange={(next) => {
+                setBrowsing(next);
+                if (!next && !selected) setOpen(false);
+              }}
+            />
+          </BlockSettingsPopover>
+        )}
+        <BlockDeleteButton
+          name={asset === undefined ? 'Delete block' : DELETE_NAMES[asset.kind]}
+          onClick={remove}
+        />
       </BlockTab>
     );
 

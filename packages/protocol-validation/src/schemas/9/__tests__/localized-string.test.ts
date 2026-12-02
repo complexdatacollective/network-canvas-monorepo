@@ -11,7 +11,6 @@ import { VersionedProtocolSchema } from '../../index.ts';
 import {
   getLocalizedStringDescriptor,
   LocaleTagSchema,
-  localizedMessage,
   localizedString,
   ProtocolLocalizationSchema,
 } from '../localized-string.ts';
@@ -283,7 +282,11 @@ describe('line breaks', () => {
       format: 'markdown',
       lines: 'single',
     }),
-    'a message': localizedMessage(z.string(), { arguments: {} }),
+    'built-in wording': localizedString(
+      z.string(),
+      { format: 'plain', lines: 'single' },
+      { dynamicValues: 'interfaceText' },
+    ),
   };
   const severalLines = localizedString(z.string(), {
     format: 'markdown',

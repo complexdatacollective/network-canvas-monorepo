@@ -1,37 +1,23 @@
-import { Collapsible } from '@base-ui/react/collapsible';
-import { ChevronDown, RotateCcw } from 'lucide-react';
-import { createElement, type ReactNode, useId, useMemo, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { type ReactNode, useId, useMemo } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import Surface, { useSurfaceDepth } from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
-import {
-  EnclosingHeadingLevel,
-  headingTagBelow,
-  useEnclosingHeadingLevel,
-} from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
-import Heading from '@codaco/fresco-ui/typography/Heading';
+import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type Codebook,
-  codebookDefinitionValueContext,
   LABEL_DEFINITION_KEY,
 } from '@codaco/protocol-validation';
 
-import {
-  CodebookTextField,
-  codebookWithEntity,
-} from '../fields/dynamicText/CodebookTextField.tsx';
-import { DynamicMessageSummary } from '../fields/dynamicText/DynamicMessageSummary.tsx';
+import { CodebookTextField } from '../fields/dynamicText/CodebookTextField.tsx';
 import type { TextDefinitions } from '../fields/dynamicText/editorEnvironment.ts';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { defaultLabelMessages } from './components/DynamicAttributeList.tsx';
 import {
@@ -47,29 +33,16 @@ import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.labelSection.title',
-    defaultMessage: 'Label',
+    defaultMessage: 'Custom label',
     description:
-      'Heading of the section of the node type editor where the researcher sets the label that every node of the type shows, such as the person’s name.',
-  },
-  defaultBadge: {
-    id: 'protocolBuilder.labelSection.defaultBadge',
-    defaultMessage: 'Default label',
-    description:
-      'Badge beside the heading of a node type’s label while the node type uses the label that Network Canvas provides.',
+      'Title of the section of the node type editor where the researcher writes a label of their own for every node of the type, in place of the default label supplied by Network Canvas. The section is switched on and off: off, the node type uses the default label.',
   },
   description: {
     id: 'protocolBuilder.labelSection.description',
     defaultMessage:
-      'Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed. For more information, see the <docs>documentation article about node labels</docs>.',
+      'Every node of this type shows a label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. While this section is switched off, nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.',
     description:
-      'Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
-  },
-  defaultSummary: {
-    id: 'protocolBuilder.labelSection.defaultSummary',
-    defaultMessage:
-      'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
-    description:
-      'Summary of the default label, shown while the label section is collapsed. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language.',
+      'Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
   },
   logicHint: {
     id: 'protocolBuilder.labelSection.logicHint',
@@ -88,13 +61,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.labelSection.useDefault',
     defaultMessage: 'Use the default label',
     description:
-      'Button that replaces a node type’s own label with the label that Network Canvas provides. Disabled while the node type already uses it.',
+      'Button in the settings of a node type’s label, opened from a Label pill in the text of a stage, that replaces the node type’s own label with the label that Network Canvas provides. Disabled while the node type already uses it. Also the confirm button of the question asked before the replacement.',
   },
   confirmTitle: {
     id: 'protocolBuilder.labelSection.confirmTitle',
     defaultMessage: 'Use the default label?',
     description:
-      'Title of the question asked before a node type’s own label is replaced with the label that Network Canvas provides.',
+      'Title of the question asked before a node type’s own label is replaced with the label that Network Canvas provides, when the researcher switches off the “Custom label” section or selects “Use the default label”.',
   },
   confirmDescription: {
     id: 'protocolBuilder.labelSection.confirmDescription',
@@ -124,6 +97,35 @@ const typeNameOf = (draft: Readonly<Record<string, unknown>>): string =>
   typeof draft.name === 'string' ? draft.name : '';
 
 /**
+ * Asks whether to replace a node type's own Label with the default Label,
+ * saying what that replaces. Resolves to whether the researcher agreed. The
+ * one question asked by both "Use the default label" (`LabelPopover`) and
+ * switching off the "Custom label" section.
+ */
+function useConfirmDefaultLabel(): (
+  typeName: string,
+  onQuestionOpenChange?: (open: boolean) => void,
+) => Promise<boolean> {
+  const intl = useAppIntl();
+  const { confirm } = useDialog();
+  return async (typeName, onQuestionOpenChange) => {
+    onQuestionOpenChange?.(true);
+    const confirmed = await confirm({
+      title: intl.formatMessage(messages.confirmTitle),
+      description: intl.formatMessage(messages.confirmDescription, {
+        type: typeName,
+      }),
+      confirmLabel: intl.formatMessage(messages.restoreDefaultLabel),
+      cancelLabel: intl.formatMessage(commonMessages.cancel),
+      intent: 'warning',
+      onConfirm: () => undefined,
+    });
+    onQuestionOpenChange?.(false);
+    return confirmed === true;
+  };
+}
+
+/**
  * The button that makes a node type use the default Label again, after a
  * question that says what it replaces. Disabled while the default is used.
  */
@@ -142,20 +144,11 @@ export function UseDefaultLabelButton({
   onQuestionOpenChange?: (open: boolean) => void;
 }>) {
   const intl = useAppIntl();
-  const { confirm } = useDialog();
+  const confirmDefaultLabel = useConfirmDefaultLabel();
   const restoreDefault = async () => {
-    onQuestionOpenChange?.(true);
-    const confirmed = await confirm({
-      title: intl.formatMessage(messages.confirmTitle),
-      description: intl.formatMessage(messages.confirmDescription, {
-        type: typeName,
-      }),
-      confirmLabel: intl.formatMessage(messages.restoreDefaultLabel),
-      cancelLabel: intl.formatMessage(commonMessages.cancel),
-      onConfirm: () => undefined,
-    });
-    onQuestionOpenChange?.(false);
-    if (confirmed === true) onUseDefault();
+    if (await confirmDefaultLabel(typeName, onQuestionOpenChange)) {
+      onUseDefault();
+    }
   };
   return (
     <Button
@@ -229,12 +222,15 @@ export function NodeLabelTextField({
 }
 
 /**
- * The Label section of the node type editor: the label that every node of
- * the type shows. It starts collapsed while the type uses the default Label
- * (with a summary of what the default shows), and expanded when the Label is
- * the type's own, or when the editor was opened to it (`focus`); collapsing
- * it never changes the Label. "Use the default label" puts the default back,
- * after a question.
+ * The "Custom label" section of the node type editor: the label that every
+ * node of the type shows. It works as "Customize built-in wording" does.
+ * Switched off, the type uses the default Label, and the description says
+ * what the default shows. It starts on when the Label is the type's own, or
+ * when the editor was opened to it (`focus`). Switching it on stores
+ * nothing: the editor shows the default's wording, and the first change
+ * makes that wording the type's own. Switching it off while the type has a
+ * Label of its own asks first, then puts the default back; cancelling leaves
+ * the section on.
  */
 export default function LabelSection({
   subject,
@@ -242,157 +238,67 @@ export default function LabelSection({
   onDraftChange,
   disabled,
   focus,
+  id,
 }: CodebookDefinitionSectionProps) {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
-  const { editingLocale } = useEditingLanguage();
   const defaultWording = useDefaultNodeLabelWording();
+  const confirmDefaultLabel = useConfirmDefaultLabel();
   const editing = labelEditing(draft, defaultWording);
-  // Opened to the Label (from the codebook's list of dynamic attributes), it
-  // starts expanded, whichever Label the type uses; the editor's dialog
-  // starts with focus in it (`CodebookEntityEditor`).
-  const [open, setOpen] = useState(
-    () => !editing.isDefault || focus === LABEL_DEFINITION_KEY,
-  );
-  const titleId = useId();
-  const descriptionId = useId();
   const editorId = useId();
-  const panelId = useId();
-  const surfaceDepth = useSurfaceDepth();
-  const enclosingLevel = useEnclosingHeadingLevel();
-  const headingLevel = surfaceDepth === 0 ? 'h3' : 'h4';
-  const headingTag =
-    enclosingLevel === null ? headingLevel : headingTagBelow(enclosingLevel);
+  const editorNameId = useId();
 
   if (subject.entity !== 'node') return null;
-  const typeName = typeNameOf(draft);
 
-  const customText = editing.isDefault
-    ? undefined
-    : editing.text[editingLocale];
+  const switchOff = async () => {
+    if (editing.isDefault) return true;
+    if (!(await confirmDefaultLabel(typeNameOf(draft)))) return false;
+    onDraftChange((current) => withDefaultLabel(current));
+    return true;
+  };
 
   return (
-    <Collapsible.Root
-      open={open}
-      onOpenChange={setOpen}
-      className="mb-10 w-full last:mb-0"
+    <Section
+      title={intl.formatMessage(messages.title)}
+      description={intl.formatMessage(messages.description, descriptionTags)}
+      toggleable
+      // Opened to the Label (from the codebook's list of dynamic attributes),
+      // it starts on, whichever Label the type uses; the editor's dialog
+      // starts with focus in it (`CodebookEntityEditor`).
+      defaultOpen={!editing.isDefault || focus === LABEL_DEFINITION_KEY}
+      onOpenChange={(open) => (open ? true : switchOff())}
+      disabled={disabled}
+      {...(id === undefined ? {} : { id })}
     >
-      <Surface
-        as="section"
-        noContainer
-        spacing="none"
-        shadow="sm"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        className="w-full overflow-visible!"
-        data-label-section=""
-      >
-        <header className="flex items-start justify-between gap-6 px-8 py-6">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Heading
-                id={titleId}
-                level={headingLevel}
-                margin="none"
-                {...(headingTag === headingLevel
-                  ? {}
-                  : { render: createElement(headingTag) })}
-              >
-                {intl.formatMessage(messages.title)}
-              </Heading>
-              {editing.isDefault && (
-                <Badge tone="success" appearance="outline" size="sm">
-                  {intl.formatMessage(messages.defaultBadge)}
-                </Badge>
-              )}
-            </div>
-            <Paragraph
-              id={descriptionId}
-              emphasis="muted"
-              className="mt-2 mb-0!"
-            >
-              {intl.formatMessage(messages.description, descriptionTags)}
-            </Paragraph>
-            {!open && editing.isDefault && (
-              <Paragraph className="mt-2 mb-0!">
-                {intl.formatMessage(messages.defaultSummary)}
-              </Paragraph>
-            )}
-            {!open && customText !== undefined && (
-              <div className="mt-2">
-                <DynamicMessageSummary
-                  message={customText}
-                  markdown
-                  multiline={false}
-                  locale={editingLocale}
-                  site={{
-                    context: codebookDefinitionValueContext({
-                      codebook: codebookWithEntity(codebook, subject, draft),
-                      entity: 'node',
-                      type: subject.type,
-                    }),
-                  }}
-                />
-              </div>
-            )}
-          </div>
-          <Collapsible.Trigger
-            aria-controls={panelId}
-            // Read only by a screen reader, so English (see
-            // `@codaco/app-i18n`); its state is the button's own.
-            aria-label="Label"
-            className="focusable border-outline hover:bg-surface-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border"
-          >
-            <ChevronDown
-              aria-hidden
-              className="size-5 [[data-panel-open]>&]:rotate-180"
-            />
-          </Collapsible.Trigger>
-        </header>
-        <Collapsible.Panel id={panelId} className="border-t border-current/10">
-          <div className="px-8 py-6">
-            <EnclosingHeadingLevel level={headingTag}>
-              <NodeLabelTextField
-                id={editorId}
-                ariaLabelledBy={titleId}
-                type={subject.type}
-                codebook={codebook}
-                editing={editing}
-                disabled={disabled}
-                onChange={(update) =>
-                  onDraftChange((current) =>
-                    update(labelEditing(current, defaultWording)),
-                  )
-                }
-              />
-              {editing.isDefault && (
-                <>
-                  <Paragraph intent="smallText" emphasis="muted">
-                    {intl.formatMessage(messages.logicHint)}
-                  </Paragraph>
-                  <Alert variant="info" appearance="soft" density="compact">
-                    <AlertDescription>
-                      {intl.formatMessage(
-                        defaultLabelMessages.defaultExplanation,
-                      )}
-                    </AlertDescription>
-                  </Alert>
-                </>
-              )}
-              <div className="mt-4 flex justify-end">
-                <UseDefaultLabelButton
-                  typeName={typeName}
-                  isDefault={editing.isDefault}
-                  disabled={disabled}
-                  onUseDefault={() =>
-                    onDraftChange((current) => withDefaultLabel(current))
-                  }
-                />
-              </div>
-            </EnclosingHeadingLevel>
-          </div>
-        </Collapsible.Panel>
-      </Surface>
-    </Collapsible.Root>
+      {/* Read only by a screen reader, so English (see `@codaco/app-i18n`). */}
+      <span id={editorNameId} className="sr-only" lang="en">
+        Label
+      </span>
+      <NodeLabelTextField
+        id={editorId}
+        ariaLabelledBy={editorNameId}
+        type={subject.type}
+        codebook={codebook}
+        editing={editing}
+        disabled={disabled}
+        onChange={(update) =>
+          onDraftChange((current) =>
+            update(labelEditing(current, defaultWording)),
+          )
+        }
+      />
+      {editing.isDefault && (
+        <>
+          <Paragraph intent="smallText" emphasis="muted">
+            {intl.formatMessage(messages.logicHint)}
+          </Paragraph>
+          <Alert variant="info" appearance="soft" density="compact">
+            <AlertDescription>
+              {intl.formatMessage(defaultLabelMessages.defaultExplanation)}
+            </AlertDescription>
+          </Alert>
+        </>
+      )}
+    </Section>
   );
 }

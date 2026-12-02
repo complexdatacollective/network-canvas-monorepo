@@ -68,25 +68,25 @@ import {
 import { FieldControlLanguage } from '../form-document/FieldControlLanguage.tsx';
 import { NEW_VARIABLE } from './inventedAttribute.ts';
 
-export const fieldPreviewMessages = defineMessages({
+const fieldPreviewMessages = defineMessages({
   title: {
     id: 'protocolBuilder.fieldPreview.title',
     defaultMessage: 'Interactive preview',
     description:
-      'Heading of the part of a field’s settings where the researcher can answer the field as the participant would: beside the settings of a Network Composer field, and in the settings of a field of a form.',
+      'Heading of the part of a Network Composer field’s settings where the researcher can answer the field as the participant would.',
   },
   description: {
     id: 'protocolBuilder.fieldPreview.description',
     defaultMessage:
       'Try the field as a participant. Use Check response to test its current validation rules.',
     description:
-      'Explains what the interactive preview in a field’s settings (a form field’s, or a Network Composer field’s) is for: it can be answered, and answering it runs the validation rules of the attribute. "Check response" is the button below it, named by the checkResponse message.',
+      'Explains what the interactive preview beside the settings of a Network Composer field is for: it can be answered, and answering it runs the validation rules of the attribute. "Check response" is the button below it, named by the checkResponse message.',
   },
   checkResponse: {
     id: 'protocolBuilder.fieldPreview.checkResponse',
     defaultMessage: 'Check response',
     description:
-      'Button inside the interactive preview of a field (in the settings of a form field or a Network Composer field) that submits the researcher’s trial answer so that the attribute’s validation rules run against it.',
+      'Button inside the interactive preview of a Network Composer field that submits the researcher’s trial answer so that the attribute’s validation rules run against it.',
   },
   empty: {
     id: 'protocolBuilder.fieldPreview.empty',
@@ -302,10 +302,9 @@ function PreviewField({
  * here by `@codaco/interview`'s own `ProtocolField` (the control, its
  * parameters and the validation adapter), against the codebook as the editor
  * shows it, so a trial cannot disagree with the interview. Used beside the
- * settings of a Network Composer field (`FieldPreviewPane`) and in the
- * settings of a field of a form (`FieldSettingsPopover`).
+ * settings of a Network Composer field (`FieldPreviewPane`).
  */
-export function FieldTrial({
+function FieldTrial({
   subject,
   field,
   identity,

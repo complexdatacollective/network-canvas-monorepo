@@ -156,6 +156,32 @@ describe('<Issues />', () => {
     expect(within(rows[0] as HTMLElement).queryByRole('button')).toBeNull();
   });
 
+  /**
+   * A problem the editor reports before any save: one that the stage was
+   * opened with, which stops it being previewed. A stage with no changes
+   * offers no save, so the control is the only place the researcher can read
+   * it. It is listed, but the panel is not opened over the editor.
+   */
+  it('lists a problem the editor reports before any save', async () => {
+    renderStageForm({
+      children: (
+        <IssuesHarness
+          problems={['A setting this editor does not show has no value.']}
+        />
+      ),
+    });
+
+    const control = await screen.findByRole('button', { name: 'Issues (1)' });
+    expect(control).toBeVisible();
+    expect(screen.queryByTestId('issue')).toBeNull();
+
+    fireEvent.click(control);
+    const rows = await screen.findAllByTestId('issue');
+    expect(rows[0]).toHaveTextContent(
+      'A setting this editor does not show has no value.',
+    );
+  });
+
   /** Counted with the field errors, because a refused save is one event. */
   it('counts stage refusals alongside the field errors', async () => {
     const view = renderStageForm({

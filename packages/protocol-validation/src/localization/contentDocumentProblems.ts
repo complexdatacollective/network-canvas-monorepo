@@ -1,6 +1,8 @@
+import type { TextHeadingLevel } from '../schemas/9/localized-string.ts';
 import {
   type ContentDocumentProblemKind,
   fieldIdsIn,
+  headingLevelsIn,
   readContentDocument,
   readInlineLogic,
 } from './contentDocument.ts';
@@ -11,6 +13,7 @@ type TextShape = Readonly<{
   format: 'plain' | 'markdown';
   lines: 'single' | 'multiple';
   fieldBlocks?: true;
+  topHeadingLevel?: TextHeadingLevel;
 }>;
 
 /**
@@ -38,6 +41,21 @@ export const CONTENT_DOCUMENT_PROBLEMS: Readonly<
     'This wording cannot contain fields. Only a form can contain fields.',
 };
 
+const HEADINGS_FROM: Readonly<Record<TextHeadingLevel, string>> = {
+  1: 'Heading 1, Heading 2, Heading 3 and Heading 4',
+  2: 'Heading 2, Heading 3 and Heading 4',
+  3: 'Heading 3 and Heading 4',
+  4: 'Heading 4',
+};
+
+/**
+ * Said of text that contains a heading larger than its declaration allows
+ * (`LocalizedTextShape.topHeadingLevel`), named as the editor's Text style
+ * menu names the levels.
+ */
+export const headingAboveTopProblem = (top: TextHeadingLevel): string =>
+  `This wording is shown under a title, so it can contain only ${HEADINGS_FROM[top]}. Change each larger heading to one of these, or to a paragraph.`;
+
 const FIELD_PROBLEMS: ReadonlySet<ContentDocumentProblemKind> =
   new Set<ContentDocumentProblemKind>([
     'fieldNotOwnParagraph',
@@ -55,7 +73,9 @@ const FIELD_PROBLEMS: ReadonlySet<ContentDocumentProblemKind> =
  *   lines has logic blocks;
  * - in markdown of several lines, a choice that is neither a logic block nor
  *   inline logic, and a field that is not a block of its own, or that the
- *   text cannot contain.
+ *   text cannot contain;
+ * - in text whose headings are limited, a heading larger than the limit, in
+ *   any version of its logic.
  *
  * A message that cannot be parsed is the syntax check's to report.
  */
@@ -63,7 +83,16 @@ export const findContentDocumentTextProblem = (
   message: string,
   shape: TextShape,
 ): string | undefined => {
-  if (!message.includes('{') && !/field/i.test(message)) return undefined;
+  const { topHeadingLevel } = shape;
+  const headingsLimited = topHeadingLevel !== undefined && topHeadingLevel > 1;
+  // A heading is written with `#`, or underlined with `=` or `-`.
+  if (
+    !message.includes('{') &&
+    !/field/i.test(message) &&
+    !(headingsLimited && /[#=-]/.test(message))
+  ) {
+    return undefined;
+  }
   if (shape.format !== 'markdown' || shape.lines !== 'multiple') {
     const structure = messageStructure(message);
     return 'nodes' in structure &&
@@ -84,6 +113,12 @@ export const findContentDocumentTextProblem = (
   }
   if (!fieldsAllowed && fieldIdsIn(nodes).length > 0) {
     return CONTENT_DOCUMENT_PROBLEMS.fieldNotAllowedHere;
+  }
+  if (
+    headingsLimited &&
+    headingLevelsIn(nodes).some((level) => level < topHeadingLevel)
+  ) {
+    return headingAboveTopProblem(topHeadingLevel);
   }
   return undefined;
 };

@@ -53,8 +53,9 @@ const DynamicValueScopeContext = createContext<DynamicValueSources | null>(
 );
 
 /**
- * The values text can show where it is rendered, or null outside a stage.
- * Read by the protocol text resolver; nothing else needs it.
+ * The values text can show where it is rendered: a stage's inside a stage,
+ * the interview attributes elsewhere in an interview (see
+ * `InterviewDynamicValues`), and null outside an interview.
  */
 export const useDynamicValueSources = (): DynamicValueSources | null =>
   useContext(DynamicValueScopeContext);
@@ -148,6 +149,56 @@ const NO_NODES: readonly NcNode[] = [];
 
 const NO_NETWORK_READS = { edges: false, nodes: false } as const;
 
+type InterviewIntrinsics = Readonly<
+  Record<IntrinsicDynamicValue, unknown> & { now: Date }
+>;
+
+/**
+ * The interview attributes: today's date (`now`, fixed when the component
+ * that reads it is first shown, so text does not change while the
+ * participant reads it), the protocol's name, the interview language and the
+ * interview's id.
+ */
+function useInterviewIntrinsics(): InterviewIntrinsics {
+  const [now] = useState(() => new Date());
+  const protocolName = useSelector(
+    (state: RootState): string | undefined => state.protocol.name,
+  );
+  const interviewId = useSelector(
+    (state: RootState): string | undefined => state.session.id,
+  );
+  const interviewLanguage = useFieldValueFormat().locale;
+  return useMemo(
+    () => ({ now, protocolName, interviewLanguage, interviewId }),
+    [now, protocolName, interviewLanguage, interviewId],
+  );
+}
+
+/** What text reads outside a stage: the interview attributes and nothing else. */
+const interviewSources = (
+  intrinsics: InterviewIntrinsics,
+): DynamicValueSources => ({
+  attributes: NO_ATTRIBUTES,
+  intrinsics,
+  variablesFor: () => undefined,
+});
+
+/**
+ * Supplies the interview attributes to the text inside, for everything the
+ * interview shows outside a stage: the interface text that the protocol
+ * rewords (`InterfaceTextOverlay`), and the messages around the stages. A
+ * stage replaces them with its own values (`StageDynamicValues`).
+ */
+export function InterviewDynamicValues({ children }: { children: ReactNode }) {
+  const intrinsics = useInterviewIntrinsics();
+  const sources = useMemo(() => interviewSources(intrinsics), [intrinsics]);
+  return (
+    <DynamicValueScopeContext.Provider value={sources}>
+      {children}
+    </DynamicValueScopeContext.Provider>
+  );
+}
+
 /**
  * Supplies a stage's dynamic values to the text inside it: the interview
  * attributes (today's date, the protocol's name, the interview language and
@@ -164,19 +215,44 @@ export function StageDynamicValues({
   stage,
   children,
 }: {
-  /** Absent where no stage is shown, which leaves text without values. */
+  /** Absent where no stage is shown, which leaves the interview attributes. */
   stage: Stage | undefined;
   children: ReactNode;
 }) {
-  const [now] = useState(() => new Date());
+  const { intrinsics, sources } = useStageSources(stage);
+  const showsValues = useMemo(
+    () => stage !== undefined && showsDynamicValues(stage),
+    [stage],
+  );
+
+  return (
+    <StageDateContext.Provider value={intrinsics.now}>
+      <StageShowsValuesContext.Provider value={showsValues}>
+        <DynamicValueScopeContext.Provider value={sources}>
+          {children}
+        </DynamicValueScopeContext.Provider>
+      </StageShowsValuesContext.Provider>
+    </StageDateContext.Provider>
+  );
+}
+
+/**
+ * The dynamic values of `stage` (see `StageDynamicValues`), for words that
+ * belong to a stage other than the one on screen: a Narrative Pedigree labels
+ * people in the words of its source Family Pedigree stage, which are read
+ * with that stage's own conditions and functions.
+ */
+export const useStageDynamicValueSources = (
+  stage: Stage | undefined,
+): DynamicValueSources => useStageSources(stage).sources;
+
+/** A stage's dynamic values, and the interview attributes they include. */
+function useStageSources(stage: Stage | undefined): Readonly<{
+  intrinsics: InterviewIntrinsics;
+  sources: DynamicValueSources;
+}> {
+  const intrinsics = useInterviewIntrinsics();
   const codebook = useSelector(getCodebook);
-  const protocolName = useSelector(
-    (state: RootState): string | undefined => state.protocol.name,
-  );
-  const interviewId = useSelector(
-    (state: RootState): string | undefined => state.session.id,
-  );
-  const interviewLanguage = useFieldValueFormat().locale;
   const egoAttributes = useSelector(
     (state: RootState) =>
       state.session.network?.ego?.[entityAttributesProperty] ?? NO_ATTRIBUTES,
@@ -217,14 +293,8 @@ export function StageDynamicValues({
     [store, scope, onLocked],
   );
 
-  const sources = useMemo((): DynamicValueSources | null => {
-    if (stage === undefined) return null;
-    const intrinsics: Record<IntrinsicDynamicValue, unknown> = {
-      now,
-      protocolName,
-      interviewLanguage,
-      interviewId,
-    };
+  const sources = useMemo((): DynamicValueSources => {
+    if (stage === undefined) return interviewSources(intrinsics);
     // What every reader of the stage's logic reads (`stageLogicSources`),
     // with the codebook, whose entity types' dynamic attributes text shows.
     return withStoredAttributes({
@@ -242,28 +312,12 @@ export function StageDynamicValues({
     codebook,
     stage,
     egoAttributes,
-    now,
-    protocolName,
-    interviewLanguage,
-    interviewId,
+    intrinsics,
     connectivity,
     network,
     readStoredAttribute,
   ]);
-  const showsValues = useMemo(
-    () => stage !== undefined && showsDynamicValues(stage),
-    [stage],
-  );
-
-  return (
-    <StageDateContext.Provider value={now}>
-      <StageShowsValuesContext.Provider value={showsValues}>
-        <DynamicValueScopeContext.Provider value={sources}>
-          {children}
-        </DynamicValueScopeContext.Provider>
-      </StageShowsValuesContext.Provider>
-    </StageDateContext.Provider>
-  );
+  return useMemo(() => ({ intrinsics, sources }), [intrinsics, sources]);
 }
 
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;

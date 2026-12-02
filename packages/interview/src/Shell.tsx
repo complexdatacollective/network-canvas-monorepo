@@ -55,7 +55,10 @@ import type {
   SyncHandler,
 } from './contract/types';
 import { DecryptLockedAnswers } from './dynamicValues/DecryptLockedAnswers';
-import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
+import {
+  InterviewDynamicValues,
+  StageDynamicValues,
+} from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
 import useMediaQuery from './hooks/useMediaQuery';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
@@ -566,9 +569,11 @@ function InterviewLocalization({
         localePreference={localePreference}
         onLocalePreferenceChange={handleLocalePreferenceChange}
       >
-        <InterfaceTextOverlay interfaceText={interfaceText}>
-          {children}
-        </InterfaceTextOverlay>
+        <InterviewDynamicValues>
+          <InterfaceTextOverlay interfaceText={interfaceText}>
+            {children}
+          </InterfaceTextOverlay>
+        </InterviewDynamicValues>
       </ProtocolLocalizationProvider>
     </InterviewI18nProvider>
   );

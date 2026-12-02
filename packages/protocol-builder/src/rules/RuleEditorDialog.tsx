@@ -25,7 +25,10 @@ import {
   createProtocolObjectId,
   EdgeCountComparisons,
   edgeCountNeedsValue,
+  functionInputs,
+  type Functions,
   type FunctionUse,
+  parseDynamicValueName,
   type VariableType,
 } from '@codaco/protocol-validation';
 
@@ -231,7 +234,7 @@ const messages = defineMessages({
   functionSectionHint: {
     id: 'protocolBuilder.ruleEditor.functionSectionHint',
     defaultMessage:
-      'Choose a function and its settings, then how its result is compared.',
+      'Choose a function and its parameters, then how its result is compared.',
     description:
       'Guidance under the heading of the part of the rule editor where a researcher chooses the function whose result the rule compares.',
   },
@@ -251,9 +254,9 @@ const messages = defineMessages({
   refuseMissingFunction: {
     id: 'protocolBuilder.ruleEditor.refuseMissingFunction',
     defaultMessage:
-      'The settings of this function are no longer in the protocol. Choose the function again.',
+      'The parameters of this function are no longer in the protocol. Choose the function again.',
     description:
-      'Refusal shown on the function control of the rule editor when the settings of the function that the rule compares have been deleted.',
+      'Refusal shown on the function control of the rule editor when the parameters of the function that the rule compares have been deleted.',
   },
   refuseFunctionNotOffered: {
     id: 'protocolBuilder.ruleEditor.refuseFunctionNotOffered',
@@ -1179,7 +1182,7 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
         : INCOMPLETE_RULE_MESSAGE,
     };
   },
-  // The settings of the function that the rule compares were deleted: the
+  // The parameters of the function that the rule compares were deleted: the
   // function is chosen again.
   missingFunction: () => ({
     field: FUNCTION_FIELD,
@@ -1631,7 +1634,7 @@ function EntityRuleFields({
 
 /**
  * The rule's questions when it compares the result of a function: which use
- * of a function (its settings first), then the comparison, by the type of
+ * of a function (its parameters first), then the comparison, by the type of
  * the function's result, then what it compares with.
  */
 function FunctionRuleFields({
@@ -1973,14 +1976,27 @@ const usePendingFunctionUses = (
         ...owner,
         functions: { ...owner.functions, ...pending },
         ...(add !== undefined && {
-          add: (id: string, use: FunctionUse) =>
-            setPending((current) => ({ ...current, [id]: use })),
+          add: (uses: Functions) =>
+            setPending((current) => ({ ...current, ...uses })),
         }),
       },
       commitPendingUse: (id) => {
         if (id === undefined || !Object.hasOwn(pending, id)) return;
-        const use = pending[id];
-        if (use !== undefined) add?.(id, use);
+        // The compared use, with the uses nested in its parameters.
+        const committed: Record<string, FunctionUse> = {};
+        const waiting = [id];
+        while (waiting.length > 0) {
+          const next = waiting.pop();
+          if (next === undefined || Object.hasOwn(committed, next)) continue;
+          const use = Object.hasOwn(pending, next) ? pending[next] : undefined;
+          if (use === undefined) continue;
+          committed[next] = use;
+          for (const { name } of functionInputs(use)) {
+            const parsed = parseDynamicValueName(name);
+            if (parsed?.kind === 'function') waiting.push(parsed.id);
+          }
+        }
+        add?.(committed);
       },
     };
   }, [owner, pending]);

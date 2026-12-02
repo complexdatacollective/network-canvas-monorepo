@@ -425,7 +425,7 @@ describe('v8 to v9 localization migration', () => {
     for (const {
       path: at,
       value,
-      arguments: declared,
+      contextualValues: declared,
     } of collectLocalizedStrings(expected)) {
       if (declared === undefined) {
         setAt(expected, at, { en: escapeMessageText(value.en ?? '') });
@@ -528,7 +528,7 @@ describe('v8 to v9 localization migration', () => {
     // The interface text is the migration's own, not the document's, and
     // text with placeholders is new in schema 9 (see `asSchema8Protocol`).
     const hits = collectLocalizedStrings(migrated).filter(
-      ({ path: at, arguments: declared }) =>
+      ({ path: at, contextualValues: declared }) =>
         at[0] !== 'interfaceText' && declared === undefined,
     );
     expect(hits.length).toBeGreaterThan(0);
@@ -569,7 +569,7 @@ describe('v8 to v9 localization migration', () => {
       collectLocalizedStrings(migrated),
       document,
     ).filter(
-      ({ path: at, arguments: declared }) =>
+      ({ path: at, contextualValues: declared }) =>
         at[0] !== 'interfaceText' &&
         declared === undefined &&
         typeof getAt(document, at) === 'string',
@@ -656,7 +656,7 @@ describe('v8 to v9 localization migration', () => {
       collectLocalizedStrings(migrated),
       document,
     ).filter(
-      ({ path: at, arguments: declared }) =>
+      ({ path: at, contextualValues: declared }) =>
         at[0] !== 'interfaceText' &&
         declared === undefined &&
         typeof getAt(document, at) === 'string',
@@ -709,8 +709,11 @@ describe('v8 to v9 localization migration', () => {
       (text) => `${text} {{fieldName}} {name} {name, select, other {x}}`,
     );
     const migrated = migrateReadable(document);
+    // Built-in wording with contextual values is new in schema 9, and holds
+    // Network Canvas's wording, which shows them.
     const sites = collectLocalizedStrings(migrated).filter(
-      ({ dynamicValues }) => dynamicValues !== undefined,
+      ({ dynamicValues, contextualValues }) =>
+        dynamicValues !== undefined && contextualValues === undefined,
     );
     expect(sites.length).toBeGreaterThan(0);
     for (const { value } of sites) {

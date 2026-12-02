@@ -16,6 +16,8 @@ import {
   GENDER_IDENTITY_TERMS,
 } from '../../__tests__/pedigreeGenderFixtures.ts';
 import { dynamicValueNameFor } from '../../dynamic-value-names.ts';
+import { findSiteMessageProblem } from '../../dynamic-value-validation.ts';
+import { interfaceTextValueContext } from '../../dynamic-values.ts';
 import {
   PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
@@ -25,6 +27,7 @@ import { ProtocolSchemaV9 } from '../../schema.ts';
 import {
   FAMILY_PEDIGREE_BUILD_PROMPT_ID,
   familyPedigreeStage,
+  PEDIGREE_PERSON_BINDING,
 } from '../family-pedigree.ts';
 
 const base = {
@@ -298,23 +301,23 @@ describe('familyPedigreeStage', () => {
       ).toBe(true);
     });
 
+    // What the wording shows is checked where it is shown, against the
+    // contextual values that its binding gives it.
+    const problemOf = (message: string, locale = 'en') =>
+      findSiteMessageProblem(
+        message,
+        interfaceTextValueContext(PEDIGREE_PERSON_BINDING),
+        locale,
+      );
+
     it('is not told how many parents are missing', () => {
       expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withParentsItem(
-              '{missing, plural, one {Add a parent for {name}} other {Add parents for {name}}}',
-            ),
-          ),
+        problemOf(
+          '{missing, plural, one {Add a parent for {name}} other {Add parents for {name}}}',
         ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.parents.listItem.en',
-          code: 'custom',
-          message:
-            '"missing" cannot choose between versions of this wording by number. This wording can only use "isYou", "name".',
-        },
-      ]);
+      ).toBe(
+        'This wording cannot use "missing": it is not one of the contextual attributes of this wording.',
+      );
     });
 
     it('may be one phrase for everyone, naming the person', () => {
@@ -323,87 +326,45 @@ describe('familyPedigreeStage', () => {
           withParentsItem('Add biological parents for {name}'),
         ).success,
       ).toBe(true);
+      expect(problemOf('Add biological parents for {name}')).toBeUndefined();
     });
 
     // The supplied wording names everyone but the participant, so a
     // translation must too.
     it('must name someone other than the participant', () => {
-      const result = familyPedigreeStage.safeParse(
-        withParentsItem(
+      expect(
+        problemOf(
           '{isYou, select, true {Add your biological parents} other {Add biological parents}}',
         ),
+      ).toBe(
+        'This wording must show the person’s name where the person is not the participant.',
       );
-      expect(result.success).toBe(false);
-      expect(result.error?.issues[0]?.message).toBe(
-        'This wording must include the attribute "{name}" in the "isYou: other" scenario.',
-      );
+      expect(
+        problemOf(
+          '{isYou, select, true {Add your biological parents} other {Add biological parents for {name}}}',
+        ),
+      ).toBeUndefined();
     });
 
     it('must name them in every translation, not only the default language', () => {
-      const text = pedigreeCompletenessText();
-      const result = familyPedigreeStage.safeParse(
-        withCompleteness({
-          ...text,
-          itemText: {
-            ...text.itemText,
-            parents: {
-              listItem: {
-                en: '{isYou, select, true {Add your biological parents} other {Add biological parents for {name}}}',
-                es: '{isYou, select, true {Añade a tus padres biológicos} other {Añade a los padres biológicos}}',
-              },
-            },
-          },
-        }),
-      );
-      expect(result.success).toBe(false);
-      expect(result.error?.issues).toHaveLength(1);
-      expect(result.error?.issues[0]?.path.at(-1)).toBe('es');
-      expect(result.error?.issues[0]?.message).toBe(
-        'This wording must include the attribute "{name}" in the "isYou: other" scenario.',
+      expect(
+        problemOf(
+          '{isYou, select, true {Añade a tus padres biológicos} other {Añade a los padres biológicos}}',
+          'es',
+        ),
+      ).toBe(
+        'This wording must show the person’s name where the person is not the participant.',
       );
     });
 
     it('may not use anything else', () => {
-      expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withParentsItem('Add parents for {relative}'),
-          ),
-        ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.parents.listItem.en',
-          code: 'custom',
-          message:
-            '"{relative}" is not something this wording can show. This wording can only use "isYou", "name".',
-        },
-      ]);
+      expect(problemOf('Add parents for {relative}')).toBe(
+        'This wording cannot use "relative": it is not one of the contextual attributes of this wording.',
+      );
       // No entry is told how many are missing.
-      const text = pedigreeCompletenessText();
-      expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withCompleteness({
-              ...text,
-              itemText: {
-                ...text.itemText,
-                details: {
-                  listItem: {
-                    en: '{missing, plural, other {# details missing}}',
-                  },
-                },
-              },
-            }),
-          ),
-        ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.details.listItem.en',
-          code: 'custom',
-          message:
-            '"missing" cannot choose between versions of this wording by number. This wording can only use "isYou", "name".',
-        },
-      ]);
+      expect(problemOf('{missing, plural, other {# details missing}}')).toBe(
+        'This wording cannot use "missing": it is not one of the contextual attributes of this wording.',
+      );
     });
   });
 

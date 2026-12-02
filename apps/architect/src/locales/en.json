@@ -2187,6 +2187,14 @@
     "defaultMessage": "Preview",
     "description": "Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here."
   },
+  "architect.projectNav.stageEditorNav.previewNeedsFinishing": {
+    "defaultMessage": "Finish this stage before you preview it.",
+    "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage is not finished yet, for example because a required setting is empty. A stage is one step of an interview."
+  },
+  "architect.projectNav.stageEditorNav.previewNeedsFixes": {
+    "defaultMessage": "Fix the problems listed under Issues before you preview this stage.",
+    "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems."
+  },
   "architect.projectNav.stageEditorNav.previewSettings": {
     "defaultMessage": "Preview settings",
     "description": "Accessible name of the icon button next to the Preview button that opens the preview settings; read only by screen readers."

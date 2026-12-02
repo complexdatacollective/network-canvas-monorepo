@@ -17,9 +17,7 @@ import type { VariablePickerGroup } from './VariablePickerList.tsx';
  * (`entityHeading`: Participant, Node, Edge, First node…) and then
  * "Attributes" (`entityGroupMessages`), as the Insert attribute menu does
  * for each entity in context. Rule pickers inside a form put the answers on
- * the form first. The Placeholder menu of wording that Network Canvas
- * supplies has groups of its own: its placeholders, then its choices and
- * numbers.
+ * the form first.
  */
 export const attributeGroupMessages = defineMessages({
   formAnswers: {
@@ -40,18 +38,6 @@ export const attributeGroupMessages = defineMessages({
     description:
       'Heading in the list of what can be inserted into text, above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
-  placeholders: {
-    id: 'protocolBuilder.attributeGroups.placeholders',
-    defaultMessage: 'Placeholders',
-    description:
-      'Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the placeholders that the interview fills in, such as a person’s name.',
-  },
-  choicesAndNumbers: {
-    id: 'protocolBuilder.attributeGroups.choicesAndNumbers',
-    defaultMessage: 'Choices and numbers',
-    description:
-      'Heading in the Attribute list of wording that Network Canvas supplies (such as the questions of a family tree), above the choices and numbers that the wording can change with, such as whether it is about the participant, or a number of people. Inserting one adds a version of the wording for each case of the choice, or for each plural form of the number.',
-  },
 });
 
 /**
@@ -60,6 +46,12 @@ export const attributeGroupMessages = defineMessages({
  * entity, then the groups that belong to no entity.
  */
 export const entityGroupMessages = defineMessages({
+  contextual: {
+    id: 'protocolBuilder.entityGroups.contextual',
+    defaultMessage: 'Contextual attributes',
+    description:
+      'Heading in the list of what can be inserted into built-in wording, above the values that Network Canvas supplies where that wording is shown, such as the name of the stage’s node type or the minimum number of nodes.',
+  },
   node: {
     id: 'protocolBuilder.entityGroups.node',
     defaultMessage: 'Node',

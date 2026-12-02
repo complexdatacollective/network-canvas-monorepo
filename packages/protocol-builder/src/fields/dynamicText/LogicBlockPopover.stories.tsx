@@ -79,9 +79,10 @@ export const ItsLogicAndRules: Story = {
     });
     await expect(settings.getByText('Logic')).toBeVisible();
     await expect(settings.getByText('Rules')).toBeVisible();
+    // The block is deleted from its header, not from its settings.
     await expect(
-      settings.getByRole('button', { name: 'Delete logic block' }),
-    ).toBeVisible();
+      settings.queryByRole('button', { name: 'Delete logic block' }),
+    ).toBeNull();
     // Opening them selected the block, as every block's settings do, and
     // left focus in them, which stay open.
     await waitFor(() =>
@@ -97,15 +98,32 @@ export const ItsLogicAndRules: Story = {
 };
 
 /**
- * Deleting the block takes it, and everything in it, out of the page. It
- * contains content, so it asks first.
+ * Deleting the block, with the button beside its settings button in its
+ * header, takes it and everything in it out of the page. The button shows
+ * only while the pointer is over the block, while the block is selected or
+ * its settings are open, or while focus is in its header, as here, where
+ * Tab from the settings button reaches it. The block contains content, so
+ * it asks first.
  */
 export const DeletingTheBlock: Story = {
   play: async ({ canvasElement }) => {
-    const { editor, settings } = await openSettings(canvasElement);
-    await userEvent.click(
-      settings.getByRole('button', { name: 'Delete logic block' }),
-    );
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
+    const settings = await canvas.findByRole('button', {
+      name: 'Logic block settings',
+    });
+    // With the block neither hovered nor selected, there is no Delete to see.
+    await expect(
+      canvas.queryByRole('button', { name: 'Delete logic block' }),
+    ).toBeNull();
+    settings.focus();
+    await userEvent.tab();
+    const remove = await canvas.findByRole('button', {
+      name: 'Delete logic block',
+    });
+    await expect(remove).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     const question = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', {
         name: 'Delete logic block?',

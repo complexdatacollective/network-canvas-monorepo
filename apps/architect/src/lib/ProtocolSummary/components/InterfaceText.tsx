@@ -9,15 +9,12 @@ import {
   type CurrentProtocol,
   INTERFACE_TEXT_MESSAGES,
   type LocalizedString,
-  type LocalizedStringFormat,
-  type LocalizedTextLines,
-  type MessageArguments,
 } from '@codaco/protocol-validation';
 
 import MiniTable from './MiniTable';
 import SectionFrame from './Stage/SectionFrame';
 import SummaryContext from './SummaryContext';
-import { SummaryMarkdown, SummaryMessage, SummaryText } from './SummaryText';
+import { SummaryWording, type SummaryWordingSite } from './SummaryText';
 
 const messages = defineMessages({
   title: {
@@ -32,26 +29,29 @@ const messages = defineMessages({
 export const INTERFACE_TEXT_ANCHOR = 'interface-text';
 
 /**
- * How each of the protocol's interface texts is written, and the arguments it
- * may use, by group and name. They come from the protocol schema, as the
- * translation table's do, so the summary shows a message as the same versions
- * the table shows, and formatted text as formatted.
+ * How each of the protocol's interface texts is written, and the contextual
+ * attributes that it can show, by group and name. They come from the
+ * protocol schema, as the translation table's do, so the summary shows each
+ * as the table shows it.
  */
 const interfaceTextSites = (
   interfaceText: unknown,
-): ReadonlyMap<
-  string,
-  Readonly<{
-    format: LocalizedStringFormat;
-    lines: LocalizedTextLines;
-    arguments?: MessageArguments;
-  }>
-> =>
+): ReadonlyMap<string, SummaryWordingSite> =>
   new Map(
-    collectLocalizedStrings({ interfaceText }).flatMap((site) =>
-      site.path[0] !== 'interfaceText'
-        ? []
-        : [[site.path.slice(1).join('.'), site] as const],
+    collectLocalizedStrings({ interfaceText }).flatMap(
+      ({ path, format, lines, contextualValues }) =>
+        path[0] !== 'interfaceText'
+          ? []
+          : [
+              [
+                path.slice(1).join('.'),
+                {
+                  format,
+                  lines,
+                  ...(contextualValues !== undefined && { contextualValues }),
+                },
+              ] as const,
+            ],
     ),
   );
 
@@ -114,30 +114,15 @@ const InterfaceText = () => {
         >
           <MiniTable
             rotated
-            rows={groupEntries.map(({ key, value }) => {
-              const site = sites.get(`${group}.${key}`);
-              const declaration = site?.arguments;
-              return [
-                namesOf(group, key).entry,
-                declaration === undefined ? (
-                  site?.format === 'markdown' ? (
-                    <SummaryMarkdown
-                      key={key}
-                      value={value}
-                      multiline={site.lines === 'multiple'}
-                    />
-                  ) : (
-                    <SummaryText key={key} value={value} />
-                  )
-                ) : (
-                  <SummaryMessage
-                    key={key}
-                    value={value}
-                    messageArguments={declaration}
-                  />
-                ),
-              ];
-            })}
+            rows={groupEntries.map(({ key, value }) => [
+              namesOf(group, key).entry,
+              <SummaryWording
+                key={key}
+                value={value}
+                wording={sites.get(`${group}.${key}`)}
+                interfaceText
+              />,
+            ])}
           />
         </SectionFrame>
       ))}

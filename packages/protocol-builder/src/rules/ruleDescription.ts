@@ -702,13 +702,13 @@ export const functionRuleMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.unnamedFunction',
     defaultMessage: 'a function',
     description:
-      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the text or when its settings were deleted, as in “a function is greater than 3”.',
+      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the text or when its parameters were deleted, as in “a function is greater than 3”.',
   },
   comparison: {
     id: 'protocolBuilder.ruleDescription.functionComparison',
     defaultMessage: '{function} {comparison}',
     description:
-      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its settings, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
+      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
   },
 });
 
@@ -1571,9 +1571,9 @@ const problemMessages = defineMessages({
   missingFunction: {
     id: 'protocolBuilder.ruleDescription.problemMissingFunction',
     defaultMessage:
-      'This rule compares the result of a function whose settings are no longer in the protocol. Edit or delete the rule.',
+      'This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose settings have been deleted.',
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted.',
   },
   unknownTarget: {
     id: 'protocolBuilder.ruleDescription.problemUnknownTarget',

@@ -38,13 +38,12 @@ focus.
   versions and blocks into the text; typing `{` opens the host's list of
   values), inline value pills, and a versions element
   for text with one version per case. The
-  versions element shows as a pill (its optional `summary`, or its `label`)
-  and, while it is selected (clicked, reached with the keyboard, or just
-  inserted), shows its versions in the pill's place, one to a row in the
-  order given, an empty one with a muted "Shows nothing" hint that is not
-  saved. Enter or Space opens it, Escape folds it, and leaving the field
-  folds it. A version's edits belong to the field's undo history, undone and
-  redone from the version or the line around it, and a value chosen from the
+  versions element shows as a pill that shows its versions. Clicking it, or
+  pressing Enter or Space while it is selected, asks the host to open its
+  settings (`versions: { onActivate }`), where each version is written in a
+  `RichTextVersionField`. A version's edits belong to the field's undo
+  history, undone and redone from the version or the line around it, and a
+  value chosen from the
   host's list hands the caret back to the text (`returnFocus`). The editor keeps its history when a host
   passes the same placeholders in another order.
 - `@codaco/protocol-validation` exports `messageStructure` and

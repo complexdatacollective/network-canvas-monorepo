@@ -592,11 +592,13 @@ describe('CodebookEntityEditor', () => {
       functions: {
         [INITIALS]: {
           function: 'initials',
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: AGE,
-          }),
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: AGE,
+            }),
+          },
         },
       },
     };
@@ -789,13 +791,10 @@ describe('a node type’s Label', () => {
       />,
     );
 
-  const labelSection = () => {
-    const section = document.querySelector('[data-label-section]');
-    if (!(section instanceof HTMLElement)) {
-      throw new Error('expected the Label section');
-    }
-    return section;
-  };
+  const labelSection = () =>
+    screen.getByRole('region', { name: 'Custom label' });
+  const labelSwitch = () =>
+    within(labelSection()).getByRole('switch', { name: 'Custom label' });
 
   it('leaves out the conditions and functions that nothing reads when it saves', async () => {
     const user = userEvent.setup();
@@ -816,7 +815,7 @@ describe('a node type’s Label', () => {
     expect(onSubmit.mock.calls[0]?.[0]).toEqual({ ...kept, name: 'Adult' });
   });
 
-  it('opened to the Label, starts expanded with focus in the Label’s editor, even for the default Label', async () => {
+  it('opened to the Label, starts switched on with focus in the Label’s editor, even for the default Label', async () => {
     render(
       <CodebookEntityEditor
         mode="update"
@@ -833,16 +832,19 @@ describe('a node type’s Label', () => {
 
     await screen.findByRole('dialog', { name: 'Edit this node type' });
     const section = labelSection();
-    // The default Label, which starts collapsed unless the editor was
+    // The default Label, which starts switched off unless the editor was
     // opened to it.
-    expect(within(section).getByText('Default label')).toBeInTheDocument();
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).getByText(/^This is the default label\./),
+    ).toBeInTheDocument();
     const editor = await within(section).findByRole('textbox', {
       name: 'Label',
     });
     await waitFor(() => expect(editor).toHaveFocus());
   });
 
-  it('opened to something else, leaves the default Label collapsed', async () => {
+  it('opened to something else, leaves the section switched off while the default Label is used', async () => {
     render(
       <CodebookEntityEditor
         mode="update"
@@ -857,49 +859,72 @@ describe('a node type’s Label', () => {
     );
 
     await screen.findByRole('dialog', { name: 'Edit this node type' });
+    expect(labelSwitch()).not.toBeChecked();
     expect(
       within(labelSection()).queryByRole('textbox', { name: 'Label' }),
     ).toBeNull();
   });
 
-  it('starts expanded, with the Label’s editor, when the Label is the type’s own', async () => {
+  it('starts switched on, with the Label’s editor, when the Label is the type’s own', async () => {
     renderEditor(
       LABELLED,
       vi.fn<SubmitEntity>(async () => applied()),
     );
 
     const section = labelSection();
-    expect(within(section).queryByText('Default label')).toBeNull();
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).queryByText(/^This is the default label\./),
+    ).toBeNull();
     const editor = await within(section).findByRole('textbox', {
       name: 'Label',
     });
     expect(editor).toHaveTextContent('Nickname');
   });
 
-  it('starts collapsed while the default Label is used, and expands to show the default', async () => {
+  it('starts switched off while the default Label is used, says what the default shows, and switched on shows the default without storing anything', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(NODE_DOCUMENT, onSubmit);
+
+    const section = labelSection();
+    expect(labelSwitch()).not.toBeChecked();
+    expect(section).toHaveAccessibleDescription(
+      /nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”/,
+    );
+    expect(within(section).queryByRole('textbox')).toBeNull();
+    expect(
+      within(section).queryByRole('button', { name: 'Use the default label' }),
+    ).toBeNull();
+
+    await user.click(labelSwitch());
+    const editor = await within(section).findByRole('textbox', {
+      name: 'Label',
+    });
+    expect(editor).toHaveTextContent('Node');
+
+    // Switched on and not edited, the type still uses the default Label.
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.type(name, 's');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]?.label).toBe('default');
+  });
+
+  it('switches off the default Label without asking', async () => {
     const user = userEvent.setup();
     renderEditor(
       NODE_DOCUMENT,
       vi.fn<SubmitEntity>(async () => applied()),
     );
 
-    const section = labelSection();
-    expect(within(section).getByText('Default label')).toBeInTheDocument();
+    await user.click(labelSwitch());
+    await within(labelSection()).findByRole('textbox', { name: 'Label' });
+    await user.click(labelSwitch());
+    await waitFor(() => expect(labelSwitch()).not.toBeChecked());
     expect(
-      within(section).getByText(
-        'Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(section).queryByRole('textbox')).toBeNull();
-
-    await user.click(within(section).getByRole('button', { name: 'Label' }));
-    const editor = await within(section).findByRole('textbox', {
-      name: 'Label',
-    });
-    expect(editor).toHaveTextContent('Node');
-    expect(
-      within(section).getByRole('button', { name: 'Use the default label' }),
-    ).toBeDisabled();
+      screen.queryByRole('dialog', { name: 'Use the default label?' }),
+    ).toBeNull();
   });
 
   it('makes the default the type’s own Label at the first change, with the definitions that it reads', async () => {
@@ -908,14 +933,16 @@ describe('a node type’s Label', () => {
     renderEditor(NODE_DOCUMENT, onSubmit);
 
     const section = labelSection();
-    await user.click(within(section).getByRole('button', { name: 'Label' }));
+    await user.click(labelSwitch());
     const editor = await within(section).findByRole('textbox', {
       name: 'Label',
     });
     await user.click(editor);
     await user.keyboard('!');
     await waitFor(() =>
-      expect(within(section).queryByText('Default label')).toBeNull(),
+      expect(
+        within(section).queryByText(/^This is the default label\./),
+      ).toBeNull(),
     );
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
@@ -942,24 +969,22 @@ describe('a node type’s Label', () => {
     );
   });
 
-  it('uses the default label again after the question, and leaves out what only the type’s own Label read', async () => {
+  it('switched off, uses the default label again after the question, and leaves out what only the type’s own Label read', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
     renderEditor(LABELLED, onSubmit);
 
     const section = labelSection();
-    await user.click(
-      within(section).getByRole('button', { name: 'Use the default label' }),
-    );
+    await within(section).findByRole('textbox', { name: 'Label' });
+    await user.click(labelSwitch());
     const question = await screen.findByRole('dialog', {
       name: 'Use the default label?',
     });
     await user.click(
       within(question).getByRole('button', { name: 'Use the default label' }),
     );
-    await waitFor(() =>
-      expect(within(section).getByText('Default label')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(labelSwitch()).not.toBeChecked());
+    expect(within(section).queryByRole('textbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
@@ -967,7 +992,6 @@ describe('a node type’s Label', () => {
     expect(saved?.label).toBe('default');
     expect(saved).not.toHaveProperty('conditions');
     expect(saved).not.toHaveProperty('functions');
-    // Collapsing never changes the Label.
     expect(saved?.dynamicAttributes).toEqual(LABELLED.dynamicAttributes);
   });
 
@@ -1022,17 +1046,27 @@ describe('a node type’s Label', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('keeps the Label when the section is collapsed', async () => {
+  it('keeps the Label of the type’s own, and the section on, when the question is cancelled', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
     renderEditor(LABELLED, onSubmit);
 
     const section = labelSection();
     await within(section).findByRole('textbox', { name: 'Label' });
-    await user.click(within(section).getByRole('button', { name: 'Label' }));
+    await user.click(labelSwitch());
+    const question = await screen.findByRole('dialog', {
+      name: 'Use the default label?',
+    });
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(within(section).queryByRole('textbox')).toBeNull(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Use the default label?' }),
+      ).toBeNull(),
     );
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).getByRole('textbox', { name: 'Label' }),
+    ).toHaveTextContent('Nickname');
     const name = screen.getByRole('textbox', { name: 'Node type name' });
     await user.type(name, 's');
     await user.click(screen.getByRole('button', { name: 'Save entity' }));

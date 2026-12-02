@@ -19,17 +19,19 @@ import {
   DynamicMessageSummary,
 } from '@codaco/protocol-builder/fields/dynamicText/DynamicMessageSummary';
 import type { DynamicMessageSite } from '@codaco/protocol-builder/fields/dynamicText/messageSite';
-import { LocalizedMessageVersionsSummary } from '@codaco/protocol-builder/fields/LocalizedMessageField';
 import {
   fallbackDependsOnBrowser,
   resolveDeclaredTranslation,
   resolveTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
 import {
+  type ContextualBinding,
   getLocaleMetadata,
+  interfaceTextValueContext,
   type LocaleTag,
   type LocalizedString,
-  type MessageArguments,
+  type LocalizedStringFormat,
+  type LocalizedTextLines,
   messageShowsValues,
   messageText,
   sortByLanguageName,
@@ -169,37 +171,27 @@ export const SummaryDynamicValuesContext = createContext<
 >(undefined);
 
 /**
- * One translation. A message whose setting declares arguments reads as its
- * versions, one for each case it distinguishes, with its placeholders named;
- * text that shows values reads with each value as a pill.
+ * One translation. Text that shows values reads with each value as a pill,
+ * and its logic as the versions it chooses between.
  */
 const TranslationText = ({
   text,
   format,
   locale,
-  messageArguments,
+  site,
   blockImages,
   fieldSummary,
 }: {
   text: string;
   format: Format;
   locale: LocaleTag;
-  messageArguments: MessageArguments | undefined;
+  /** What the text can show, where it is not the stage's text. */
+  site: DynamicMessageSite | undefined;
   blockImages: MarkdownBlockImages | undefined;
   fieldSummary?: FieldSummary;
 }) => {
-  const dynamicSite = useContext(SummaryDynamicValuesContext);
-  // A setting that declares arguments is given them by the interview, not
-  // by the stage, so its declaration names what they are.
-  if (messageArguments !== undefined) {
-    return (
-      <LocalizedMessageVersionsSummary
-        message={text}
-        declaration={messageArguments}
-        locale={locale}
-      />
-    );
-  }
+  const stageSite = useContext(SummaryDynamicValuesContext);
+  const dynamicSite = site ?? stageSite;
   // The text of a form places its fields, which only the summary of text
   // with values draws; it is never drawn as plain markdown.
   if (
@@ -281,13 +273,13 @@ const MissingTranslation = ({
 const Translations = ({
   value,
   format,
-  messageArguments,
+  site,
   blockImages,
   fieldSummary,
 }: {
   value: LocalizedString;
   format: Format;
-  messageArguments: MessageArguments | undefined;
+  site: DynamicMessageSite | undefined;
   blockImages: MarkdownBlockImages | undefined;
   fieldSummary: FieldSummary | undefined;
 }) => {
@@ -325,7 +317,7 @@ const Translations = ({
                   text={message}
                   format={format}
                   locale={locale}
-                  messageArguments={messageArguments}
+                  site={site}
                   blockImages={blockImages}
                   fieldSummary={fieldSummary}
                 />
@@ -346,12 +338,12 @@ const Translations = ({
 const LocalizedText = ({
   value,
   format,
-  messageArguments,
+  site,
   blockImages,
   fieldSummary,
 }: SummaryTextProps & {
   format: Format;
-  messageArguments?: MessageArguments;
+  site?: DynamicMessageSite;
   blockImages?: MarkdownBlockImages;
   fieldSummary?: FieldSummary;
 }) => {
@@ -365,7 +357,7 @@ const LocalizedText = ({
       <Translations
         value={value}
         format={format}
-        messageArguments={messageArguments}
+        site={site}
         blockImages={blockImages}
         fieldSummary={fieldSummary}
       />
@@ -377,7 +369,7 @@ const LocalizedText = ({
         text={text}
         format={format}
         locale={resolved.lang}
-        messageArguments={messageArguments}
+        site={site}
         blockImages={blockImages}
         fieldSummary={fieldSummary}
       />
@@ -405,7 +397,7 @@ export const SummaryLineIn = ({
         text={text}
         format="markdown-line"
         locale={locale}
-        messageArguments={undefined}
+        site={undefined}
         blockImages={undefined}
       />
     </span>
@@ -437,14 +429,43 @@ export const SummaryMarkdown = ({
   />
 );
 
-/** A message that reads differently by what it is about: its versions. */
-export const SummaryMessage = ({
+/**
+ * How built-in wording is written and the contextual attributes that it can
+ * show, as the protocol schema declares them (`collectLocalizedStrings`), so
+ * the summary shows it as the stage editor and the translation table do.
+ */
+export type SummaryWordingSite = Readonly<{
+  format: LocalizedStringFormat;
+  lines: LocalizedTextLines;
+  contextualValues?: ContextualBinding;
+}>;
+
+/**
+ * Built-in wording: what a stage shows, which can show the stage's values
+ * and its contextual attributes, or interface text (`interfaceText`), which
+ * belongs to no stage and shows only its contextual attributes and the
+ * interview attributes.
+ */
+export const SummaryWording = ({
   value,
-  messageArguments,
-}: SummaryTextProps & { messageArguments: MessageArguments }) => (
-  <LocalizedText
-    value={value}
-    format="plain"
-    messageArguments={messageArguments}
-  />
-);
+  wording,
+  interfaceText = false,
+}: SummaryTextProps & {
+  wording: SummaryWordingSite | undefined;
+  interfaceText?: boolean;
+}) => {
+  const stageSite = useContext(SummaryDynamicValuesContext);
+  const contextual = wording?.contextualValues;
+  const site: DynamicMessageSite | undefined = interfaceText
+    ? { context: interfaceTextValueContext(contextual) }
+    : stageSite === undefined || contextual === undefined
+      ? stageSite
+      : { ...stageSite, context: { ...stageSite.context, contextual } };
+  const format: Format =
+    wording?.format !== 'markdown'
+      ? 'plain'
+      : wording.lines === 'multiple'
+        ? 'markdown-lines'
+        : 'markdown-line';
+  return <LocalizedText value={value} format={format} site={site} />;
+};

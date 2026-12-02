@@ -78,7 +78,10 @@ import {
   mountedPathsOf,
   documentFromSubmission,
 } from './documentFromSubmission.ts';
-import { SectionOutlineStore } from './outlineStore.ts';
+import {
+  type SectionValidationIssue,
+  SectionOutlineStore,
+} from './outlineStore.ts';
 import {
   findProtocolObjectRow,
   focusProtocolObjectRow,
@@ -443,6 +446,57 @@ function StageEditorFormBody({
   const refusedObjectId = useRef<string | undefined>(undefined);
 
   /**
+   * What a save of `fields`, with the shared words `wording`, is refused for:
+   * the schema's reading of the stage and the protocol's rules about its text
+   * (`stageProblems`), and the shared words that cannot be saved.
+   *
+   * `outline` is what the outline is given: every problem, each anchored
+   * where the schema found it. A problem about the stage as a whole is
+   * anchored at nothing, so no section claims it and it is listed beside the
+   * sections (`getUnattributedSnapshot`). `whole` and `wording` are those two
+   * kinds again, for what a refused save says for itself.
+   */
+  const stageRefusals = useCallback(
+    (fields: StageFormDraft, wording: readonly InterfaceTextUpdate[]) => {
+      const { sections: stageIssues, whole } = stageProblems(identity, fields, {
+        localization,
+        codebook,
+        languageName,
+      });
+      const wordingIssues =
+        localization === undefined
+          ? []
+          : sharedWordingIssues(wording, localization.defaultLocale);
+      const outlineIssues: SectionValidationIssue[] = [
+        ...stageIssues,
+        ...wordingIssues,
+        ...whole.map((message) => ({
+          path: [],
+          code: 'custom',
+          message,
+          absent: false,
+        })),
+      ];
+      return { outline: outlineIssues, whole, wordingIssues };
+    },
+    [codebook, identity, languageName, localization],
+  );
+
+  /**
+   * Whether the outline is reporting what a save would be refused for, and so
+   * is checked again as the researcher works (see the effect below).
+   *
+   * From the moment a stage that the protocol already contains is opened: it
+   * is stored, so nothing in it is still being put in, and a problem it
+   * arrived with (from an import, a collaborator or an older editor) stops
+   * the stage being previewed or saved. It is reported at once, where it can
+   * be fixed, rather than only when a save is refused — a stage with no
+   * changes offers no save. A new stage is reported once a save of it is
+   * refused, as before. Reporting stops when a check finds nothing.
+   */
+  const reportingRefusals = useRef(creation === undefined);
+
+  /**
    * How this form writes structurally, as a list editor commits one row
    * operation rather than as a researcher types into a control.
    *
@@ -520,20 +574,6 @@ function StageEditorFormBody({
       );
       working.write(fields);
 
-      // The schema's reading of the stage. Anchored problems go to the
-      // outline, which files each under the section that answers for it and
-      // the rest into the stage-level list `problems` publishes — both the
-      // host's to render.
-      //
-      // What this form says for itself is the account of the REFUSAL: each
-      // section's problems named by that section, then the rules about the
-      // stage as a whole. The unattributed ones are deliberately not here;
-      // they are what a host's own issue surfacing is for.
-      const { sections: stageIssues, whole } = stageProblems(identity, fields, {
-        localization,
-        codebook,
-        languageName,
-      });
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
       // refuses the stage, as a setting of its own would, and is answered for
@@ -555,13 +595,20 @@ function StageEditorFormBody({
       const kept = unresolvedWording.current;
       const wording =
         kept?.ask === ask ? kept.wording : sharedWordingToSave(fields);
-      const wordingIssues =
-        localization === undefined
-          ? []
-          : sharedWordingIssues(wording, localization.defaultLocale, intl);
-      const anchored = [...stageIssues, ...wordingIssues];
-      outline.setValidationIssues(anchored);
-      if (anchored.length > 0 || whole.length > 0) {
+      // The schema's reading of the stage. Every problem goes to the outline,
+      // which files each under the section that answers for it and the rest
+      // into the stage-level list `problems` publishes — both the host's to
+      // render.
+      //
+      // What this form says for itself is the account of the REFUSAL: each
+      // section's problems named by that section, then the rules about the
+      // stage as a whole. The unattributed ones are deliberately not here;
+      // they are what a host's own issue surfacing is for.
+      const refusals = stageRefusals(fields, wording);
+      const { whole, wordingIssues } = refusals;
+      outline.setValidationIssues(refusals.outline);
+      reportingRefusals.current = refusals.outline.length > 0;
+      if (refusals.outline.length > 0) {
         const said = [...sectionProblems(sections.getSnapshot()), ...whole];
         // The generic refusal only where the editor has nothing more precise
         // to say — every anchored problem claimed by a field that is already
@@ -641,11 +688,8 @@ function StageEditorFormBody({
     },
     [
       clearRefusedWrite,
-      codebook,
       discardDraft,
       identity,
-      intl,
-      languageName,
       latestProtocol,
       localization,
       outline,
@@ -655,12 +699,56 @@ function StageEditorFormBody({
       setDocument,
       setSaved,
       sharedWordingToSave,
+      stageRefusals,
       stagedCodebook,
       storeApi,
       working,
       writeRefusal,
     ],
   );
+
+  // While the outline reports what a save would be refused for (see
+  // `reportingRefusals`), the stage is checked again as it changes, so that
+  // a problem the researcher fixes stops being reported, and one they add
+  // beside it is reported, without waiting for the next save. The first check
+  // is made as the stage opens. Each change of the form is waited on for a
+  // moment, so that the stage is not checked on every keystroke. The form's
+  // store is followed as the stage's draft follows it (`useStageDraftStore`),
+  // so this checks what a preview would be built from.
+  useEffect(() => {
+    if (storeApi === undefined) return undefined;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      pending = undefined;
+      if (!reportingRefusals.current) return;
+      const fields = stageAsSaved(identity, liveDraft(), {
+        localization,
+        staged: stagedCodebook?.read() ?? NOTHING_STAGED,
+      });
+      const refusals = stageRefusals(fields, sharedWordingToSave(fields));
+      outline.setValidationIssues(refusals.outline);
+      reportingRefusals.current = refusals.outline.length > 0;
+    };
+    check();
+    const unsubscribe = storeApi.subscribe(() => {
+      if (!reportingRefusals.current) return;
+      if (pending !== undefined) clearTimeout(pending);
+      pending = setTimeout(check, RECHECK_DELAY_MS);
+    });
+    return () => {
+      unsubscribe();
+      if (pending !== undefined) clearTimeout(pending);
+    };
+  }, [
+    identity,
+    liveDraft,
+    localization,
+    outline,
+    sharedWordingToSave,
+    stageRefusals,
+    stagedCodebook,
+    storeApi,
+  ]);
 
   /**
    * Whether a save is in flight, worn by the FORM.
@@ -984,3 +1072,10 @@ const messages = defineMessages({
 
 const UNAVAILABLE_MESSAGE = createMessageError(messages.formUnavailable);
 const INVALID_STAGE_MESSAGE = createMessageError(messages.invalidStage);
+
+/**
+ * How long the stage is left unchanged before it is checked again while its
+ * problems are reported: long enough that typing does not check it on every
+ * keystroke, as Architect's own check for its Preview button waits.
+ */
+const RECHECK_DELAY_MS = 200;

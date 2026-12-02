@@ -2,12 +2,6 @@ import {
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import {
-  MAX_NODES_ARGUMENTS,
-  type MessageArguments,
-  MIN_NODES_ARGUMENTS,
-  SUBJECT_ARGUMENTS,
-} from '@codaco/protocol-validation';
 
 import type { StageSection } from '../../editors/defineStageEditor.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
@@ -87,32 +81,27 @@ const setting = (
   path: string,
   label: MessageDescriptor,
   hint: MessageDescriptor,
-  args: MessageArguments,
-): WordingSetting => ({ path, label, hint, arguments: args });
+): WordingSetting => ({ path, label, hint });
 
 const MIN_NOTICE = setting(
   'minNodesNotice',
   nameGeneratorWordingMessages.minNoticeLabel,
   nameGeneratorWordingMessages.minNoticeHint,
-  MIN_NODES_ARGUMENTS,
 );
 const MAX_NOTICE = setting(
   'maxNodesNotice',
   nameGeneratorWordingMessages.maxNoticeLabel,
   nameGeneratorWordingMessages.maxNoticeHint,
-  MAX_NODES_ARGUMENTS,
 );
 const ADD_NAME_PLACEHOLDER = setting(
   'addNamePlaceholder',
   nameGeneratorWordingMessages.addNamePlaceholderLabel,
   nameGeneratorWordingMessages.addNamePlaceholderHint,
-  SUBJECT_ARGUMENTS,
 );
 const ALL_ADDED = setting(
   'allAddedNotice',
   nameGeneratorWordingMessages.allAddedLabel,
   nameGeneratorWordingMessages.allAddedHint,
-  SUBJECT_ARGUMENTS,
 );
 /**
  * The words a name generator shows about its limits, its quick-add box and a

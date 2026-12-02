@@ -14,7 +14,6 @@ import {
   readContentDocument,
 } from '../../../localization/contentDocument.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
-import type { MessageArguments } from '../../../localization/messageArguments.ts';
 import { resolveLocalizedString } from '../../../localization/resolveLocalizedString.ts';
 import {
   collectLocalizedStrings,
@@ -22,6 +21,10 @@ import {
 } from '../../../utils/collectLocalizedStrings.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import { builtInWordingPaths } from '../built-in-wording.ts';
+import {
+  type ContextualBinding,
+  CONTEXTUAL_VALUES,
+} from '../contextual-values.ts';
 import { PEDIGREE_RELATIONSHIP_KINDS } from '../family-pedigree-values.ts';
 import {
   type LocalizedStringFormat,
@@ -30,18 +33,18 @@ import {
   localizedString,
 } from '../localized-string.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
-import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
+import { NODE_TYPE_BINDING } from '../stage-wording/subject.ts';
 import {
-  PEDIGREE_PERSON_ARGUMENTS,
-  PEDIGREE_WORDING_ARGUMENTS,
+  PEDIGREE_PERSON_BINDING,
+  PEDIGREE_WORDING_BINDINGS,
 } from '../stages/family-pedigree.ts';
 import {
-  MAX_NODES_ARGUMENTS,
-  MIN_NODES_ARGUMENTS,
+  MAX_NODES_BINDING,
+  MIN_NODES_BINDING,
 } from '../stages/name-generator.ts';
 import {
-  SNAPSHOT_CONDITION_ARGUMENTS,
-  SNAPSHOT_INHERITANCE_ARGUMENTS,
+  SNAPSHOT_CONDITION_BINDING,
+  SNAPSHOT_INHERITANCE_BINDING,
 } from '../stages/narrative-pedigree.ts';
 import { completeProtocol as completeLocalizedProtocol } from './complete-localized-protocol.ts';
 
@@ -84,8 +87,8 @@ type ExpectedSite = Readonly<{
   // stage's text, which a new protocol in a language Network Canvas supplies
   // none for starts without (`findFinishStageTextProblems`).
   allowsNoTranslation: boolean;
-  // What a localized message may use; absent for literal text.
-  arguments?: MessageArguments;
+  // The contextual values of built-in wording; absent for other text.
+  contextualValues?: ContextualBinding;
 }>;
 
 const site = (
@@ -103,26 +106,23 @@ const site = (
   allowsNoTranslation,
 });
 
-const messageSite = (
-  path: Path,
-  declaration: MessageArguments,
-): ExpectedSite => ({
+const messageSite = (path: Path, binding: ContextualBinding): ExpectedSite => ({
   ...site(path, PLAIN_LINE),
-  arguments: declaration,
+  contextualValues: binding,
 });
 
 /**
- * A message that uses each argument a declaration holds, as its kind says:
- * the text shows it, a select chooses by its first case, and a plural by
- * number.
+ * A message that uses each contextual value a binding gives, as its type
+ * says: text is shown, a number chooses a version by its plural category and
+ * shows itself, and a Boolean or categorical value chooses by its first case.
  */
-const messageUsing = (declaration: MessageArguments): string =>
-  Object.entries(declaration)
-    .map(([name, argument]) => {
-      if (argument.kind === 'text') return `{${name}}`;
-      if (argument.kind === 'plural')
-        return `{${name}, plural, one {# x} other {# y}}`;
-      const [first = 'other'] = argument.cases;
+const messageUsing = (binding: ContextualBinding): string =>
+  Object.entries(binding)
+    .map(([name, entry]) => {
+      const { type } = CONTEXTUAL_VALUES[entry.value];
+      if (type === 'text') return `{${name}}`;
+      if (type === 'number') return `{${name}, plural, one {# x} other {# y}}`;
+      const [first = 'true'] = entry.cases ?? [];
       return `{${name}, select, ${first} {x} other {y}}`;
     })
     .join(' ');
@@ -235,19 +235,19 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   site(stage(3, 'form', 'title'), PLAIN_LINE),
   site(stage(3, 'form', 'content'), FORM_DOCUMENT),
   site(stage(3, 'form', 'fields', 0, 'prompt'), MARKDOWN_LINE),
-  messageSite(stage(3, 'minNodesNotice'), MIN_NODES_ARGUMENTS),
-  messageSite(stage(3, 'maxNodesNotice'), MAX_NODES_ARGUMENTS),
+  messageSite(stage(3, 'minNodesNotice'), MIN_NODES_BINDING),
+  messageSite(stage(3, 'maxNodesNotice'), MAX_NODES_BINDING),
   site(stage(3, 'panels', 0, 'title'), PLAIN_LINE),
   site(stage(3, 'panels', 1, 'title'), PLAIN_LINE),
   site(stage(3, 'prompts', 0, 'text'), MARKDOWN_LINE),
 
-  messageSite(stage(4, 'addNamePlaceholder'), SUBJECT_ARGUMENTS),
+  messageSite(stage(4, 'addNamePlaceholder'), NODE_TYPE_BINDING),
   site(stage(4, 'prompts', 0, 'text'), MARKDOWN_LINE),
 
   site(stage(5, 'panelTitle'), PLAIN_LINE),
-  messageSite(stage(5, 'minNodesNotice'), MIN_NODES_ARGUMENTS),
-  messageSite(stage(5, 'maxNodesNotice'), MAX_NODES_ARGUMENTS),
-  messageSite(stage(5, 'allAddedNotice'), SUBJECT_ARGUMENTS),
+  messageSite(stage(5, 'minNodesNotice'), MIN_NODES_BINDING),
+  messageSite(stage(5, 'maxNodesNotice'), MAX_NODES_BINDING),
+  messageSite(stage(5, 'allAddedNotice'), NODE_TYPE_BINDING),
   site(stage(5, 'cardOptions', 'additionalProperties', 0, 'label'), PLAIN_LINE),
   site(stage(5, 'sortOptions', 'sortableProperties', 0, 'label'), PLAIN_LINE),
   site(stage(5, 'prompts', 0, 'text'), MARKDOWN_LINE),
@@ -282,7 +282,7 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   site(stage(11, 'prompts', 0, 'negativeLabel'), MARKDOWN_LINE),
 
   site(stage(12, 'prompts', 0, 'text'), MARKDOWN_LINE),
-  messageSite(stage(12, 'unplacedNodesNotice'), SUBJECT_ARGUMENTS),
+  messageSite(stage(12, 'unplacedNodesNotice'), NODE_TYPE_BINDING),
 
   site(stage(13, 'prompts', 0, 'text'), MARKDOWN_LINE),
   site(stage(13, 'prompts', 0, 'otherVariablePrompt'), MARKDOWN_LINE),
@@ -320,15 +320,15 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   ).map((path) =>
     messageSite(
       stage(18, 'completeness', 'itemText', ...path),
-      PEDIGREE_PERSON_ARGUMENTS,
+      PEDIGREE_PERSON_BINDING,
     ),
   ),
   site(stage(18, 'completeness', 'recommendedNote'), PLAIN_LINE),
   // The stage's own words, which Network Canvas supplies: each has the
-  // arguments its message declares (see `PEDIGREE_WORDING_ARGUMENTS`).
+  // contextual values its wording binds (see `PEDIGREE_WORDING_BINDINGS`).
   ...Object.keys(familyPedigreeWordingIn()).map((key) => {
-    const declaration: Readonly<Record<string, MessageArguments | undefined>> =
-      PEDIGREE_WORDING_ARGUMENTS;
+    const declaration: Readonly<Record<string, ContextualBinding | undefined>> =
+      PEDIGREE_WORDING_BINDINGS;
     const argumentsOf = declaration[key];
     return argumentsOf === undefined
       ? site(stage(18, 'wording', key), PLAIN_LINE)
@@ -345,11 +345,11 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   site(stage(19, 'conditionText', 'selectCondition'), PLAIN_LINE),
   messageSite(
     stage(19, 'conditionText', 'snapshotCondition'),
-    SNAPSHOT_CONDITION_ARGUMENTS,
+    SNAPSHOT_CONDITION_BINDING,
   ),
   messageSite(
     stage(19, 'conditionText', 'snapshotInheritance'),
-    SNAPSHOT_INHERITANCE_ARGUMENTS,
+    SNAPSHOT_INHERITANCE_BINDING,
   ),
 
   // The finish stage's closing and finished text are markdown, so a
@@ -449,14 +449,14 @@ describe('localized string coverage', () => {
           lines,
           assetBlocks,
           fieldBlocks,
-          arguments: declaration,
+          contextualValues: declaration,
         }) => ({
           path: pathKey(path),
           format,
           lines,
           assetBlocks: assetBlocks === true,
           fieldBlocks: fieldBlocks === true,
-          arguments: declaration,
+          contextualValues: declaration,
         }),
       )
       .toSorted((a, b) => a.path.localeCompare(b.path));
@@ -467,14 +467,14 @@ describe('localized string coverage', () => {
         lines,
         assetBlocks,
         fieldBlocks,
-        arguments: declaration,
+        contextualValues: declaration,
       }) => ({
         path: pathKey(path),
         format,
         lines,
         assetBlocks,
         fieldBlocks,
-        arguments: declaration,
+        contextualValues: declaration,
       }),
     ).toSorted((a, b) => a.path.localeCompare(b.path));
     expect(found).toEqual(expected);
@@ -512,8 +512,9 @@ describe('localized string coverage', () => {
 
   it.each(EXPECTED_SITES.map((expected) => [siteName(expected), expected]))(
     'rejects a translation in a language the protocol does not declare at %s',
-    (_name, { path, arguments: declaration, fieldBlocks }) => {
-      // A message shows what it must (see `findMissingPlacement`), and a
+    (_name, { path, contextualValues: declaration, fieldBlocks }) => {
+      // Built-in wording shows what it must (see
+      // `findMissingContextualValue`), and a
       // form's text places the form's field.
       const text = (words: string) =>
         declaration === undefined
@@ -549,13 +550,15 @@ describe('localized string coverage', () => {
 
   it.each(
     EXPECTED_SITES.flatMap((expected) =>
-      expected.arguments === undefined ? [] : [[siteName(expected), expected]],
+      expected.contextualValues === undefined
+        ? []
+        : [[siteName(expected), expected]],
     ),
-  )('accepts the arguments it declares at %s', (_name, expected) => {
+  )('accepts the contextual values it binds at %s', (_name, expected) => {
     expect(
       failurePaths(
         withValueAt(expected.path, {
-          en: messageUsing(expected.arguments ?? {}),
+          en: messageUsing(expected.contextualValues ?? {}),
         }),
       ),
     ).toEqual([]);

@@ -169,11 +169,17 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
     compares the result of one of the stage's `functions`.
 
-  A use of a function is declared in the stage's `functions`, keyed by a UUID, with its settings:
-  `{"function": "findAttribute", "about": "node", "search": "name"}`,
+  A use of a function is declared in the stage's `functions`, keyed by a UUID, with its
+  parameters: `{"function": "findAttribute", "about": "node", "search": {"text": "name"}}`,
   `{"function": "nodeNumber", "about": "node"}`, `{"function": "numberOfNodes", "nodeType": "<node key>"}`,
-  `{"function": "firstLetters", "value": "<value name, such as node_<id>>", "count": 1}` or
-  `{"function": "initials", "value": "<value name>"}`.
+  `{"function": "firstLetters", "from": {"value": "<value name, such as node_<id>>"}, "count": {"number": 1}}`
+  or `{"function": "initials", "from": {"value": "<value name>"}}`. Every parameter except
+  `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular expression in
+  JavaScript syntax, always matched with the flags `iu`), `{"number": …}` or `{"value": "<value
+  name>"}`. `search` takes text, a pattern or a text value (at most 100 characters); `from` takes a
+  text value; `count` takes a whole number from 1 to 100 or a number value. `search` and `count`
+  cannot read an encrypted attribute, and the result of one use can be a parameter of only one
+  other use.
 
   The validator refuses a name, an answer or a shape that the stage cannot use.
 

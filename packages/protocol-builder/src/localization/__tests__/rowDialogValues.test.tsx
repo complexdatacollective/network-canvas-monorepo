@@ -488,7 +488,7 @@ describe('a function inserted in a form’s text', () => {
     };
   };
 
-  it('puts in a function without settings at once, and declares it on the stage', async () => {
+  it('puts in a function without parameters at once, and declares it on the stage', async () => {
     const { harness, first, menu } = await openMenu();
     await harness.user.click(menu.getByRole('option', { name: /Node number/ }));
 
@@ -504,21 +504,25 @@ describe('a function inserted in a form’s text', () => {
     );
   });
 
-  it('asks for the settings of a function before it is put in', async () => {
+  it('puts in a function with parameters at once, with the keyboard in its first parameter', async () => {
     const { harness, first, menu } = await openMenu();
     await harness.user.click(
       menu.getByRole('option', { name: /Find attribute/ }),
     );
-    await harness.user.type(
-      await screen.findByRole('textbox', { name: /Text to look for/ }),
-      'name',
-    );
-    await harness.user.click(screen.getByRole('button', { name: 'Insert' }));
+    const search = await screen.findByRole('textbox', {
+      name: /^Text to look for, Find attribute/,
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await harness.user.keyboard('name{Enter}');
 
     const { functions, prompt } = await savedText(harness, first.id);
     const [id] = Object.keys(functions);
     expect(functions).toEqual({
-      [id!]: { function: 'findAttribute', about: 'node', search: 'name' },
+      [id!]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'name' },
+      },
     });
     expect(prompt).toContain(
       `{${dynamicValueNameFor({ kind: 'function', id: id! })}}`,

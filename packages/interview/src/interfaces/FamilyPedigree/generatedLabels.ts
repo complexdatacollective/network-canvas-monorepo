@@ -361,7 +361,7 @@ function resolveLabels(
     if (relative.isEgo) {
       return words.text(words.wording.generatedLabelOf, {
         relation,
-        isYou: 'true',
+        isYou: true,
         term,
         name: '',
       });
@@ -372,7 +372,7 @@ function resolveLabels(
     if (name === undefined) return undefined;
     return words.text(words.wording.generatedLabelOf, {
       relation,
-      isYou: 'false',
+      isYou: false,
       term,
       name,
     });
@@ -538,7 +538,7 @@ export function distinctNames(
       if (!relative) return undefined;
       const text = words.text(words.wording.generatedLabelOf, {
         relation: QUALIFIER_RELATION[qualifier],
-        isYou: relative.isEgo ? 'true' : 'false',
+        isYou: relative.isEgo,
         term: labels.get(member.id) ?? '',
         name: relative.isEgo ? '' : (labels.get(relative.id) ?? ''),
       });

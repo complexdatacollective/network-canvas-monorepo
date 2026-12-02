@@ -16,6 +16,7 @@ import {
   type InterfaceText,
   type LocaleTag,
   type LocalizedString,
+  type TextHeadingLevel,
   type Variables,
 } from '@codaco/protocol-validation';
 
@@ -149,6 +150,12 @@ type FormDocumentEditorProps = Readonly<{
   site: DynamicMessageSite;
   showsProblems: boolean;
   assetBlocks?: RichTextAssetBlocks;
+  /**
+   * The largest heading that the form's text may contain, as the form's
+   * declaration says (`textFieldPropsFor`); absent where every level is
+   * allowed.
+   */
+  topHeadingLevel?: TextHeadingLevel;
   /** The attributes of the form's subject. */
   variables: Readonly<Variables>;
   editing: FormDocumentEditing;
@@ -185,6 +192,7 @@ export function FormDocumentEditor({
   site,
   showsProblems,
   assetBlocks,
+  topHeadingLevel,
   variables,
   editing,
 }: FormDocumentEditorProps) {
@@ -216,6 +224,13 @@ export function FormDocumentEditor({
     [latestStage],
   );
   const [picker, setPicker] = useState<FieldPickerTarget | null>(null);
+  // A refused write of the control chosen for a field before its attribute
+  // is shown by the field's block as it is drawn when the refusal arrives.
+  const showControlRefusal = useCallback(
+    (fieldId: string, refusal: string) =>
+      blocks.current.get(fieldId)?.showControlRefusal(refusal),
+    [],
+  );
   // The editor's commands, for giving the keyboard back once a picker shuts
   // and for putting a field's own block in.
   const commands = useRef<RichTextCommands | null>(null);
@@ -240,8 +255,11 @@ export function FormDocumentEditor({
     (handle: FieldBlockHandle, fieldId: string, variable: string) => {
       const text = fieldTextFor(latestFields(), latestLocale())(fieldId);
       const hasText = text?.prompt !== undefined || text?.hint !== undefined;
+      // A block with no question or hint takes the field's own, even when
+      // an input control was chosen for it: the control was the block's
+      // only content, and the field's attribute decides the control now.
       const replacement =
-        !blocksHaveText || text === undefined || !hasText || !handle.isEmpty()
+        !blocksHaveText || text === undefined || !hasText || handle.hasText()
           ? undefined
           : fieldBlockNodeOf(
               fieldId,
@@ -249,7 +267,8 @@ export function FormDocumentEditor({
               logicLabels.current ?? undefined,
             );
       if (replacement === undefined || commands.current === null) {
-        handle.update({ variable, fieldId });
+        // The control chosen before the attribute is no longer the field's.
+        handle.update({ variable, fieldId, component: '' });
         return;
       }
       handle.select();
@@ -297,6 +316,7 @@ export function FormDocumentEditor({
       registerBlock,
       openPicker: setPicker,
       startField,
+      showControlRefusal,
       takeField,
       site,
       editing: editingEnvironment,
@@ -310,6 +330,7 @@ export function FormDocumentEditor({
       locale,
       localization,
       registerBlock,
+      showControlRefusal,
       site,
       startField,
       takeField,
@@ -389,6 +410,7 @@ export function FormDocumentEditor({
         markdown
         singleLine={false}
         {...(assetBlocks !== undefined && { assetBlocks })}
+        {...(topHeadingLevel !== undefined && { topHeadingLevel })}
         fields={{
           blocks: fieldBlocks,
           fieldText: fieldTextFor(fields, locale),

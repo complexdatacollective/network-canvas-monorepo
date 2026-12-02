@@ -9,11 +9,15 @@ import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readProtocolJson, readStageJson } from '../../helpers/read-store.js';
 import {
   addFormField,
+  chooseInputControl,
   closeFieldSettings,
+  deleteField,
   fieldBlock,
   fieldBlocks,
   focusFormEnd,
   formContent,
+  inputControlOf,
+  inputControlTrigger,
   openFieldSettings,
 } from '../../pageobjects/editor-sections/forms.js';
 import { authorOptions } from '../../pageobjects/editor-sections/variables.js';
@@ -167,9 +171,8 @@ test('a field on a new attribute with options is selected by a click on its cont
     ]),
   });
 
-  // The control is a picture that takes no click of its own: a click on
-  // it selects the field, which shows its settings button; the settings
-  // open from that.
+  // A click on the field's control opens its list of input controls, with
+  // the one in use checked, and selects the field; its settings stay closed.
   const mood = fieldBlock(form, 'How do you feel?');
   const control = await mood.locator('[data-field-control]').boundingBox();
   if (control === null) throw new Error('The field shows no control.');
@@ -177,17 +180,36 @@ test('a field on a new attribute with options is selected by a click on its cont
     control.x + control.width / 2,
     control.y + control.height / 2,
   );
-  await expect(mood).toHaveAttribute('data-selected', /.*/);
-  const settings = architectPage.getByRole('dialog', {
-    name: 'Field settings',
+  const controls = architectPage.getByRole('menu', {
+    name: 'Input control',
     exact: true,
   });
-  await expect(settings).toHaveCount(0);
-  await mood.getByRole('button', { name: 'Field settings' }).click();
+  await expect(controls).toBeVisible();
   await expect(
-    settings.getByRole('combobox', { name: 'Input control' }),
-  ).toContainText('Checkbox Group');
-  await closeFieldSettings(form, settings);
+    controls.getByRole('menuitemradio', { name: 'Checkbox Group' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(mood).toHaveAttribute('data-selected', /.*/);
+  await expect(
+    architectPage.getByRole('dialog', { name: 'Field settings', exact: true }),
+  ).toHaveCount(0);
+  await architectPage.keyboard.press('Escape');
+  await expect(controls).toBeHidden();
+  expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
+
+  // Tab from the last of the field's settings goes on to its delete button
+  // and then to its control, as it does from the settings button.
+  const settings = await openFieldSettings(form, 'How do you feel?');
+  await settings
+    .getByRole('switch', { name: 'Show validation hints', exact: true })
+    .focus();
+  await architectPage.keyboard.press('Tab');
+  await expect(
+    mood.getByRole('button', { name: 'Delete field', exact: true }),
+  ).toBeFocused();
+  await architectPage.keyboard.press('Tab');
+  await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
+  await architectPage.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
 
   await editor.expectNoIssues();
   await editor.save();
@@ -207,7 +229,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   });
 });
 
-test('a field’s settings change its attribute’s control, and delete the field', async ({
+test('a field’s control changes its attribute’s control, and its tab deletes the field', async ({
   architectPage,
   seed,
 }) => {
@@ -232,20 +254,18 @@ test('a field’s settings change its attribute’s control, and delete the fiel
   });
   await expect(fieldBlocks(form)).toHaveCount(2);
 
-  // The control is the attribute's, and changes with it.
-  const settings = await openFieldSettings(form, 'Tell us a story.');
-  await expect(
-    settings.getByRole('combobox', { name: 'Input control' }),
-  ).toContainText('Text Area');
-  await expect(settings).toContainText(
-    'Changes here apply to every form that uses it.',
-  );
-  // The list of controls opens over the settings, and Escape closes it
-  // without closing them.
-  const control = settings.getByRole('combobox', { name: 'Input control' });
-  await control.click();
-  const options = architectPage.getByRole('option');
+  // The control is the attribute's, and the field names it.
+  expect(await inputControlOf(form, 'Tell us a story.')).toBe('Text Area');
+  // The list of controls offers those of the attribute's type, and nothing
+  // covers it.
+  await inputControlTrigger(form, 'Tell us a story.').click();
+  const controls = architectPage.getByRole('menu', {
+    name: 'Input control',
+    exact: true,
+  });
+  const options = controls.getByRole('menuitemradio');
   await expect(options.first()).toBeVisible();
+  await expect(options).toHaveText(['Text Input', 'Text Area']);
   for (const option of await options.all()) {
     expect(
       await option.evaluate((element) => {
@@ -259,13 +279,21 @@ test('a field’s settings change its attribute’s control, and delete the fiel
       await option.innerText(),
     ).toBe(true);
   }
+  // Escape closes it, and focus goes back to the control.
   await architectPage.keyboard.press('Escape');
-  await expect(architectPage.getByRole('listbox')).toBeHidden();
-  await expect(settings).toBeVisible();
-  await expect(control).toBeFocused();
-  // A second Escape closes the settings and gives focus back to their
-  // button; the field stays selected, as a file's block does, and Enter on
-  // the button opens them again.
+  await expect(controls).toBeHidden();
+  await expect(inputControlTrigger(form, 'Tell us a story.')).toBeFocused();
+  await chooseInputControl(form, 'Tell us a story.', 'Text Input');
+
+  // No other stage or language uses the new attribute, so nothing says that
+  // a change in the settings reaches other forms.
+  const settings = await openFieldSettings(form, 'Tell us a story.');
+  await expect(settings).not.toContainText(
+    'changes to them apply to every form that uses it.',
+  );
+  // Escape closes the settings and gives focus back to their button; the
+  // field stays selected, as a file's block does, and Enter on the button
+  // opens them again.
   await architectPage.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await expect(
@@ -281,13 +309,8 @@ test('a field’s settings change its attribute’s control, and delete the fiel
   await expect(settings.locator(':focus')).toHaveCount(1);
   await closeFieldSettings(form, settings);
 
-  // Deleted from its settings, the field leaves the text and the form.
-  const nickname = await openFieldSettings(
-    form,
-    'What do your friends call you?',
-  );
-  await nickname.getByRole('button', { name: 'Delete field' }).click();
-  await expect(nickname).toBeHidden();
+  // Deleted from its tab, the field leaves the text and the form.
+  await deleteField(form, 'What do your friends call you?');
   await expect(fieldBlocks(form)).toHaveCount(1);
 
   // The caret is still the researcher's: the text goes on below the field.
@@ -312,6 +335,7 @@ test('a field’s settings change its attribute’s control, and delete the fiel
   });
   const variables = Object.values(protocol.codebook.ego?.variables ?? {});
   expect(variables.find((variable) => variable.name === 'story')).toMatchObject(
-    { type: 'text', component: 'TextArea' },
+    // Changed back on the field's control.
+    { type: 'text', component: 'Text' },
   );
 });

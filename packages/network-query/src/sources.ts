@@ -1,6 +1,7 @@
 import type {
   Codebook,
   Conditions,
+  ContextualValues,
   DynamicValueRole,
   Functions,
   IntrinsicDynamicValue,
@@ -49,6 +50,14 @@ export type AttributeReading =
 export type LogicSources = ConditionSubjects &
   Readonly<{
     intrinsics?: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+    /**
+     * The contextual values that the place showing built-in wording supplies,
+     * by the argument name the wording uses for each (see protocol-
+     * validation's `contextual-values.ts`): the stage's node type, a number
+     * of nodes, a family member's name. Only the wording that the place
+     * shows reads them; codebook text never does.
+     */
+    contextual?: ContextualValues;
     /**
      * The label that the host shows for a node on screen in place of its
      * codebook Label, by role: the Family Pedigree's person form names a

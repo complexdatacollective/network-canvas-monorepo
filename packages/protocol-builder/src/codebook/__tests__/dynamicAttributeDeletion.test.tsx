@@ -75,17 +75,22 @@ const sections = (): Record<string, SectionDoc> => {
       functions: {
         [FIRST_LETTERS]: {
           function: 'firstLetters',
-          value: nodeValue(TITLE),
-          count: 1,
+          from: { value: nodeValue(TITLE) },
+          count: { number: 1 },
         },
         [SURNAME_LETTERS]: {
           function: 'firstLetters',
-          value: nodeValue(SURNAME),
-          count: 3,
+          from: { value: nodeValue(SURNAME) },
+          count: { number: 3 },
         },
         [SURNAME_INITIALS]: {
           function: 'initials',
-          value: dynamicValueNameFor({ kind: 'function', id: SURNAME_LETTERS }),
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'function',
+              id: SURNAME_LETTERS,
+            }),
+          },
         },
       },
     },

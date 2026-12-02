@@ -36,24 +36,67 @@ function useDropdownMenuContext() {
   return context;
 }
 
+/**
+ * Moves the highlight that a menu opened from the keyboard starts on to its
+ * checked radio item, so the choice in use is the one Enter keeps and the
+ * one a screen reader announces first. Base UI starts on the first item.
+ */
+function useHighlightCheckedOnOpen(
+  open: boolean,
+  onItemHighlighted: React.ComponentPropsWithoutRef<
+    typeof Menu.Root
+  >['onItemHighlighted'],
+) {
+  // Set as the menu opens, and cleared by the first highlight after that.
+  const awaiting = React.useRef(false);
+  React.useLayoutEffect(() => {
+    awaiting.current = open;
+  }, [open]);
+
+  return (
+    ...[item, details]: Parameters<
+      NonNullable<
+        React.ComponentPropsWithoutRef<typeof Menu.Root>['onItemHighlighted']
+      >
+    >
+  ) => {
+    // The highlight a keyboard open starts with has no event of its own: an
+    // arrow key or the pointer highlights an item the person chose.
+    if (awaiting.current && item !== undefined) {
+      awaiting.current = false;
+      if (details.reason === 'none') {
+        const checked = item
+          .closest('[role="menu"]')
+          ?.querySelector<HTMLElement>(
+            '[role="menuitemradio"][aria-checked="true"]',
+          );
+        if (checked != null && checked !== item) checked.focus();
+      }
+    }
+    onItemHighlighted?.(item, details);
+  };
+}
+
 function DropdownMenu({
   children,
+  onItemHighlighted,
   ...props
 }: React.ComponentPropsWithoutRef<typeof Menu.Root>) {
   const [mounted, setMounted] = React.useState(false);
+  const open = props.open ?? mounted;
+  const highlight = useHighlightCheckedOnOpen(open, onItemHighlighted);
 
   return (
     // A controlled menu shows its content whenever it is open, including when
     // opened by the caller rather than by its trigger.
-    <DropdownMenuContext.Provider
-      value={{ mounted: props.open ?? mounted, setMounted }}
-    >
+    <DropdownMenuContext.Provider value={{ mounted: open, setMounted }}>
       <Menu.Root
         {...props}
-        open={props.open ?? mounted}
-        onOpenChange={(open, event) => {
-          setMounted(open);
-          props.onOpenChange?.(open, event);
+        open={open}
+        onItemHighlighted={highlight}
+        onOpenChange={(next, event) => {
+          setMounted(next);
+          props.onOpenChange?.(next, event);
         }}
       >
         {children}
@@ -65,6 +108,13 @@ function DropdownMenu({
 const DropdownMenuTrigger = Menu.Trigger;
 
 const DropdownMenuGroup = Menu.Group;
+
+/**
+ * A menu is never taller than the room Base UI reports beside its trigger,
+ * and scrolls the rest, so every item can be reached however long the list.
+ */
+const MENU_SCROLL_CLASS_NAME =
+  'max-h-(--available-height) overflow-y-auto overscroll-contain';
 
 /** Whether the nested menu around is open, for its content. */
 const DropdownMenuSubContext = React.createContext<boolean | null>(null);
@@ -140,7 +190,11 @@ const DropdownMenuSubContent = React.forwardRef<
           >
             <Menu.Popup
               ref={ref}
-              render={<BaseUISharedPopoverContainer className={className} />}
+              render={
+                <BaseUISharedPopoverContainer
+                  className={cx(MENU_SCROLL_CLASS_NAME, className)}
+                />
+              }
               {...props}
             />
           </Menu.Positioner>
@@ -207,7 +261,7 @@ const DropdownMenuContent = React.forwardRef<
                 ref={ref}
                 render={
                   <BaseUISharedPopoverContainer
-                    className={className}
+                    className={cx(MENU_SCROLL_CLASS_NAME, className)}
                     arrow={
                       showArrow && (
                         <Menu.Arrow className={POPOVER_ARROW_CLASS_NAME}>

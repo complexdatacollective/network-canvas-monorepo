@@ -329,7 +329,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
         value: 3,
       },
     },
-    // A comparison of a function's result whose settings were deleted from
+    // A comparison of a function's result whose parameters were deleted from
     // the text's owner: read with `NO_FUNCTIONS`, where no function exists.
     missingFunction: {
       id: 'a',
@@ -354,7 +354,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
 
 /**
  * The uses of functions that the rules are read with: none, so a function
- * rule compares a function whose settings were deleted.
+ * rule compares a function whose parameters were deleted.
  */
 const NO_FUNCTIONS: FunctionRuleReading = {
   label: () => undefined,
@@ -527,7 +527,7 @@ describe('a rule on an encrypted attribute', () => {
 
 describe('ruleSetValidationMessage', () => {
   it('says that a rule comparing a deleted function cannot be used, not that the codebook changed', () => {
-    // The settings of a function belong to the text's owner, not to the
+    // The parameters of a function belong to the text's owner, not to the
     // codebook.
     expect(
       ruleSetValidationMessage(

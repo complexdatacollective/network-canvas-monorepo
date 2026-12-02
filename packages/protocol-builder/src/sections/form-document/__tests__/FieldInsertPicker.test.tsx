@@ -15,10 +15,43 @@ import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   attributeRow,
   blockFor,
+  controlMenu,
+  controlTriggerOf,
   formEditor,
   insertPicker,
+  offeredIn,
+  reasonIn,
   selectField,
+  settingsButtonOf,
 } from './formDocumentTesting.ts';
+
+// A refusal of the control's write (see `FieldControlPicker.test.tsx`).
+const refuseControl = vi.hoisted(() => ({
+  message: undefined as string | undefined,
+}));
+
+vi.mock('../fieldCodebookWrites.ts', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../fieldCodebookWrites.ts')>();
+  return {
+    ...actual,
+    useFieldCodebookWrites: (
+      ...args: Parameters<typeof actual.useFieldCodebookWrites>
+    ) => {
+      const writes = actual.useFieldCodebookWrites(...args);
+      return {
+        ...writes,
+        setControl: (variableId: string, component: string) =>
+          refuseControl.message === undefined
+            ? writes.setControl(variableId, component)
+            : Promise.resolve({
+                status: 'refused' as const,
+                message: refuseControl.message,
+              }),
+      };
+    },
+  };
+});
 
 const PERSON = fixtureTypeId('node', 'person');
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
@@ -75,6 +108,7 @@ const anchorWidthOf = (picker: HTMLElement) =>
 
 afterEach(() => {
   vi.restoreAllMocks();
+  refuseControl.message = undefined;
 });
 
 describe('the attribute list of a new field', () => {
@@ -554,5 +588,211 @@ describe('a new attribute that a name and a type finish', () => {
     expect(
       await within(newBlockIn(editor)).findByText('nickname'),
     ).toBeVisible();
+  });
+});
+
+describe('the attribute list of a field whose input control was chosen first', () => {
+  const UNFINISHED = testId('field/unfinished');
+  const NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'name',
+  );
+  const LAYOUT = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'layout',
+  );
+
+  /** A form with a field that has an input control and no attribute. */
+  const openWithControl = async (
+    component: string,
+    // `null` for a field with no question at all.
+    prompt: string | null = 'Where did you meet?',
+  ) => {
+    const harness = renderStageEditor({
+      stage: {
+        ...FIXTURE,
+        fields: {
+          ...FIXTURE.fields,
+          form: {
+            // The form's first field only: its Boolean attribute is free.
+            content: {
+              'en-US': `${fieldBlockMarkdown(FIRST_FIELD?.id ?? '')}\n\n${fieldBlockMarkdown(UNFINISHED)}`,
+            },
+            fields: [
+              ...FIXTURE_FORM.fields.slice(0, 1),
+              {
+                id: UNFINISHED,
+                variable: '',
+                component,
+                ...(prompt !== null && { prompt: { 'en-US': prompt } }),
+              },
+            ],
+          },
+        },
+      },
+      sections: <FormDocumentSection subject="node" />,
+    });
+    await harness.opened();
+    const editor = await formEditor();
+    await selectField(harness, editor, UNFINISHED);
+    await harness.user.click(
+      await within(blockFor(editor, UNFINISHED)).findByRole('button', {
+        name: 'Choose an attribute',
+      }),
+    );
+    return { harness, editor, picker: await insertPicker() };
+  };
+
+  const createNamed = async (
+    harness: ReturnType<typeof renderStageEditor>,
+    picker: HTMLElement,
+    name: string,
+  ) => {
+    await harness.user.type(within(picker).getByRole('combobox'), name);
+    await harness.user.click(
+      await within(picker).findByRole('option', {
+        name: new RegExp(`Create “${name}”`),
+      }),
+    );
+  };
+
+  const variableNamed = (
+    harness: ReturnType<typeof renderStageEditor>,
+    name: string,
+  ) =>
+    Object.entries(
+      harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+    ).find(([, variable]) => variable.name === name);
+
+  it('offers only attributes of the type that the control collects, and says why for the others', async () => {
+    const { harness, picker } = await openWithControl('Number');
+
+    expect(offeredIn(picker)).toContain(AGE);
+    expect(offeredIn(picker)).not.toContain(NAME);
+    expect(await reasonIn(harness, picker, NAME)).toBe(
+      'Number Input collects only Number attributes.',
+    );
+    expect(await reasonIn(harness, picker, LAYOUT)).toBe(
+      'A form cannot collect Layout attributes.',
+    );
+  });
+
+  it('creates an attribute with the type and control chosen, without asking for its type', async () => {
+    const { harness, editor, picker } = await openWithControl('TextArea');
+
+    await createNamed(harness, picker, 'notes');
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByRole('menuitem', { name: /^Text/ })).toBeNull();
+    const created = variableNamed(harness, 'notes');
+    expect(created?.[1]).toMatchObject({ type: 'text', component: 'TextArea' });
+    expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
+      'data-indeterminate',
+    );
+    const saved = await harness.submit();
+    const form = saved?.stageDocument.form as
+      | Readonly<{ fields: readonly Record<string, unknown>[] }>
+      | undefined;
+    expect(form?.fields.find((field) => field.id === UNFINISHED)).toEqual({
+      id: UNFINISHED,
+      variable: created?.[0],
+      prompt: { 'en-US': 'Where did you meet?' },
+    });
+  });
+
+  it('opens the codebook editor for a type with options, with the control chosen', async () => {
+    const { harness, picker } = await openWithControl('ToggleButtonGroup');
+
+    await createNamed(harness, picker, 'favourite_colour');
+
+    expect(
+      await screen.findByRole('dialog', { name: /favourite_colour/ }),
+    ).toBeVisible();
+    for (const [index, [label, value]] of [
+      ['Red', 'red'],
+      ['Blue', 'blue'],
+    ].entries()) {
+      const position = index + 1;
+      await harness.user.click(
+        screen.getByRole('button', { name: 'Create new option' }),
+      );
+      await writeInto(
+        harness,
+        screen.getByRole('textbox', { name: `Option ${position} label` }),
+        label ?? '',
+      );
+      await writeInto(
+        harness,
+        screen.getByRole('textbox', { name: `Option ${position} value` }),
+        value ?? '',
+      );
+    }
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create attribute' }),
+    );
+
+    await waitFor(() =>
+      expect(variableNamed(harness, 'favourite_colour')?.[1]).toMatchObject({
+        type: 'categorical',
+        component: 'ToggleButtonGroup',
+      }),
+    );
+  });
+
+  it('applies the control chosen to an existing attribute that is chosen', async () => {
+    const { harness, editor, picker } = await openWithControl('Toggle');
+
+    await harness.user.click(
+      within(picker).getByRole('option', { name: /^flagged/ }),
+    );
+
+    await waitFor(() =>
+      expect(
+        Reflect.get(variableNamed(harness, 'flagged')?.[1] ?? {}, 'component'),
+      ).toBe('Toggle'),
+    );
+    expect(controlTriggerOf(editor, UNFINISHED)).toHaveAccessibleName(
+      'Input control: Toggle',
+    );
+  });
+
+  it('keeps the attribute chosen when the control cannot be applied to it, and says why in its list of controls', async () => {
+    const { harness, editor, picker } = await openWithControl('Toggle');
+    refuseControl.message = 'Robin is currently editing this attribute.';
+
+    await harness.user.click(
+      within(picker).getByRole('option', { name: /^flagged/ }),
+    );
+
+    const menu = await controlMenu();
+    expect(await menu.findByRole('alert')).toHaveTextContent(
+      'Robin is currently editing this attribute.',
+    );
+    expect(
+      menu.getByRole('menuitemradio', { name: 'Boolean Choice' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
+      'data-indeterminate',
+    );
+    // The field's tab is shown while its list of controls is open.
+    expect(await settingsButtonOf(editor, UNFINISHED)).toBeVisible();
+  });
+
+  it('keeps a field that has only an input control when the list is dismissed', async () => {
+    const { harness, editor } = await openWithControl('Number', null);
+
+    await harness.user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(blockFor(editor, UNFINISHED)).toBeInTheDocument();
+    expect(controlTriggerOf(editor, UNFINISHED)).toHaveAccessibleName(
+      'Input control: Number Input',
+    );
   });
 });

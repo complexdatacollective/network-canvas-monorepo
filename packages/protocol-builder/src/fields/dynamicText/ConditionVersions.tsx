@@ -147,7 +147,6 @@ export function ConditionVersions({
           {index > 0 && !readOnly && (
             <Button
               size="sm"
-              variant="text"
               icon={<X aria-hidden />}
               onClick={() => {
                 const { [conditionVersion.conditionId]: _removed, ...kept } =
@@ -186,7 +185,6 @@ function AddElseIfButton({ onAdd }: Readonly<{ onAdd: () => void }>) {
   return (
     <Button
       size="sm"
-      variant="text"
       icon={<CornerDownRight aria-hidden className="rtl:-scale-x-100" />}
       className="self-start"
       onClick={onAdd}

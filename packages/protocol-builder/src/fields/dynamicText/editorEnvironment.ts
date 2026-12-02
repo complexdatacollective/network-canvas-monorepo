@@ -5,7 +5,6 @@ import type {
   DynamicValueRole,
   DynamicValueWithholding,
   Functions,
-  FunctionUse,
   LocaleTag,
 } from '@codaco/protocol-validation';
 
@@ -102,17 +101,18 @@ export type WithheldEntity = EditorEntity &
   Readonly<{ withheld: DynamicValueWithholding }>;
 
 /**
- * What the settings of a function can choose from: the values that its
- * settings can read, the entities in context, and the codebook's node types.
+ * What the parameters of a function can choose from: the values that its
+ * parameters can read, the entities in context, and the codebook's node
+ * types.
  */
-export type FunctionSettingsSource = Readonly<{
+export type FunctionParameterSource = Readonly<{
   naming: ValueNaming;
-  /** What text here can show, of which a setting reads text values. */
+  /** What text here can show, of which a parameter reads values of its type. */
   choices: readonly DynamicValueChoice[];
   entities: readonly EditorEntity[];
   codebook: Readonly<Codebook> | undefined;
   /**
-   * Whether a setting may read a Label or a dynamic attribute. Not where a
+   * Whether a parameter may read a Label or a dynamic attribute. Not where a
    * rule compares the function's result: rules cannot read either.
    */
   readsDynamicAttributes: boolean;
@@ -120,17 +120,18 @@ export type FunctionSettingsSource = Readonly<{
 
 /**
  * What the rules of a condition need to compare a function's result: the
- * owner's uses of functions, and how to add one (absent where they cannot be
- * written).
+ * owner's uses of functions, and how to add some (absent where they cannot
+ * be written).
  */
-export type FunctionRuleSource = FunctionSettingsSource &
+export type FunctionRuleSource = FunctionParameterSource &
   Readonly<{
     functions: Functions;
     /**
-     * Adds `use` under `id`, a new id (`createFunctionId`). The rule editor
+     * Adds `uses` by id, each a new id (`createFunctionId`): the use that a
+     * rule compares, and the uses nested in its parameters. The rule editor
      * calls it only when the rule that compares the use is saved.
      */
-    add?: (id: string, use: FunctionUse) => void;
+    add?: (uses: Functions) => void;
   }>;
 
 /**

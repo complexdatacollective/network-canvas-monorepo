@@ -91,7 +91,8 @@ const openSettings = async (canvasElement: HTMLElement) => {
 /**
  * The pill shows each version, separated by slashes, and opens the settings
  * beside it: the logic, a case for each version with its rules and its Show
- * field, the note on languages, and Delete logic.
+ * field, and Delete logic. No note stands between them: what a translation
+ * may change is in the documentation.
  */
 export const ThePillAndItsSettings: Story = {
   play: async ({ canvasElement }) => {
@@ -103,8 +104,8 @@ export const ThePillAndItsSettings: Story = {
       settings.getByRole('textbox', { name: 'Show: Otherwise' }),
     ).toHaveTextContent('there');
     await expect(
-      settings.getByText(/The rules are the same in every language/),
-    ).toBeVisible();
+      settings.queryByText(/The rules are the same in every language/),
+    ).toBeNull();
     await expect(
       settings.getByRole('button', { name: 'Delete logic' }),
     ).toBeVisible();

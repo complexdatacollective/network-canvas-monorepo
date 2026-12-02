@@ -1246,11 +1246,13 @@ describe('a rule that compares the result of a function', () => {
       functions: {
         [INITIALS]: {
           function: 'initials',
-          value: dynamicValueNameFor({
-            kind: 'attribute',
-            role: 'node',
-            variableId: CODE_NAME,
-          }),
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: CODE_NAME,
+            }),
+          },
         },
         [NUMBER]: { function: 'nodeNumber', about: 'node' },
       },
@@ -1289,7 +1291,7 @@ describe('a rule that compares the result of a function', () => {
     expect(codesOf({ operator: 'NOT_EXISTS' })).toEqual([]);
   });
 
-  it('reports a function whose settings were deleted', () => {
+  it('reports a function whose parameters were deleted', () => {
     expect(
       describeRule({
         rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),

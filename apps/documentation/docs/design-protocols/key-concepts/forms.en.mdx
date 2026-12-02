@@ -37,22 +37,27 @@ The list contains the attributes of the participant, node or edge that the form 
 
 If you close the list without choosing an attribute, a field that is still empty is removed. A field that already has a question or a hint stays in the text, and shows **Choose an attribute** in place of its attribute: choose it to open the list again. The stage cannot be saved until every field has an attribute.
 
+A field that has no attribute shows **Choose an input control** in place of its input control. You can choose the input control first: click **Choose an input control**, and then choose a control. The list of attributes then offers only the attributes of the type that the control collects, and an attribute that you create there is given that type and that input control.
+
 The question and the hint are written in the field itself. They can be bold or italic, and they can show [piped text](/en/design-protocols/key-concepts/piped-text), such as the label of the node that the form asks about.
+
+### Choosing the input control
+
+To change how participants answer a question, click the field's input control. A list opens with the input controls for the attribute's type, and the current control is marked. Choose another control to use it. From the keyboard, press Escape in the field's question to select the field, press Tab until the input control is focused, and then press Enter. The input control belongs to the attribute, so the change applies to every form that uses the attribute.
 
 ### The settings of a field
 
-To open the settings of a field, select the field, and then choose its settings button or press Enter. To select a field, click its input control. From the keyboard, press Escape while the cursor is in its question or hint. The settings button is beside the field's attribute, at the top of the field. It also appears while the pointer is over the field, so you can choose it without selecting the field first. The settings contain:
+To open the settings of a field, select the field, and then choose its settings button or press Enter. To select a field, click its handle. From the keyboard, press Escape while the cursor is in its question or hint. The settings button is beside the field's attribute, at the top of the field. It also appears while the pointer is over the field, so you can choose it without selecting the field first. The settings contain:
 
 - **Attribute**: the attribute to which the answers are saved.
-- **Input control**: how the participant answers the question. The list contains the input controls for the attribute's type, which was chosen when the attribute was created.
 - **Options**: the answers that the participant can choose from, for an attribute that has them. **Edit options** opens a dialog in which you change them. For an input control that has settings of its own, such as the labels at the ends of a scale, the button reads **Edit control settings**.
 - **Validation**: the attribute's [validation rules](/en/design-protocols/key-concepts/field-validation).
 - **Show validation hints**, which shows participants, before they answer, the rules that their answer must follow, for example "Must choose at least 1 option."
-- **Interactive preview**, in which you can try the field as a participant would. Choose **Check response** to test an answer against the field's current validation rules.
-- A note saying that the input control, options and validation are part of the attribute, so changes made here apply to every form that uses it. The note also names any other stage that uses the attribute.
-- **Delete field**, which removes the field from the form.
+- When another stage, or the form in another language, also uses the attribute, a note saying that the input control, options and validation belong to the attribute, so changes to them apply to every form that uses it. The note names the other stages and languages.
 
-![The settings of a field in the form editor: the attribute to which its answers are saved, its input control and its validation rules.](/assets/img/key-concepts/forms/field.png)
+To delete a field, choose the delete button, which is marked with a bin, beside the field's settings button.
+
+![The settings of a field in the form editor: the attribute to which its answers are saved and its validation rules.](/assets/img/key-concepts/forms/field.png)
 
 Changes to the attribute are saved with the stage, when you save it.
 
@@ -83,6 +88,8 @@ The text of a form can also be edited in the [translation table](/en/design-prot
 ### Name Generator and Network Composer forms
 
 A Name Generator's form also has a **Dialog title**, which participants see as the heading of the dialog in which they add a person.
+
+Because a Name Generator's form is shown below the dialog title, the text of the form can contain only **Heading 3** and **Heading 4**, and the editor's **Text style** menu offers only these headings. The same applies to the [additional person fields](/en/design-protocols/interface-documentation/family-pedigree#additional-person-fields) of a Family Pedigree stage, which are shown below the title of the side panel. A larger heading that is already in the text, for example in text copied from another form, is kept as it is written, and Architect reports **This wording is shown under a title, so it can contain only Heading 3 and Heading 4. Change each larger heading to one of these, or to a paragraph.**
 
 The forms of a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage are not written in this way. Their fields are set up in the stage editor, as described under [Attribute forms](/en/design-protocols/interface-documentation/network-composer#attribute-forms) on that page.
 

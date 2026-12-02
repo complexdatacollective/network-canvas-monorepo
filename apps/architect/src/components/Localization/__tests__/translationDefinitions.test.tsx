@@ -42,7 +42,7 @@ const NAME_VALUE = dynamicValueNameFor({
 });
 const INITIALS = testId('function/initials');
 const INITIALS_NAME = dynamicValueNameFor({ kind: 'function', id: INITIALS });
-const INITIALS_USE = { function: 'initials', value: NAME_VALUE };
+const INITIALS_USE = { function: 'initials', from: { value: NAME_VALUE } };
 const STAGE = ['stages', 0] as const;
 const CONTENT = [...STAGE, 'form', 'content'];
 
@@ -257,7 +257,11 @@ const ASKED_CONDITION = {
 };
 const LETTERS = testId('function/letters');
 const LETTERS_NAME = dynamicValueNameFor({ kind: 'function', id: LETTERS });
-const LETTERS_USE = { function: 'firstLetters', value: NAME_VALUE, count: 2 };
+const LETTERS_USE = {
+  function: 'firstLetters',
+  from: { value: NAME_VALUE },
+  count: { number: 2 },
+};
 
 describe('the logic that a cell of the translation table writes', () => {
   it('is saved with the text that uses it: a new function, and the rules of a new logic block', async () => {

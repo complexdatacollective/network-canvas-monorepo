@@ -60,11 +60,13 @@ export type FieldCodebookWrites = Readonly<{
   ) => Promise<FieldCodebookOutcome>;
   /**
    * Adds an attribute that a name and a type finish (a text, a number, a
-   * date, a Boolean), collected with the first control that its type offers.
+   * date, a Boolean), collected with `component` where one was chosen for
+   * the field, or else with the first control that its type offers.
    */
   createAttribute: (
     name: string,
     type: VariableType,
+    component?: string,
   ) => Promise<CreatedAttributeOutcome>;
 }>;
 
@@ -140,8 +142,12 @@ export function useFieldCodebookWrites(
   );
 
   const createAttribute = useCallback(
-    (name: string, type: VariableType): Promise<CreatedAttributeOutcome> => {
-      const component = controlsForType(type)[0]?.value;
+    (
+      name: string,
+      type: VariableType,
+      chosen?: string,
+    ): Promise<CreatedAttributeOutcome> => {
+      const component = chosen ?? controlsForType(type)[0]?.value;
       return createVariable({
         name,
         type,

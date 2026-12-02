@@ -591,11 +591,13 @@ describe('removeLocale', () => {
           functions: {
             [INITIALS]: {
               function: 'initials',
-              value: dynamicValueNameFor({
-                kind: 'attribute',
-                role: 'ego',
-                variableId: NAME,
-              }),
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'ego',
+                  variableId: NAME,
+                }),
+              },
             },
           },
           form: {
@@ -1492,7 +1494,7 @@ describe('setTranslations', () => {
               [STRAY]: { about: 'node', rules: [rule(testId('rule/stray'))] },
             },
             functions: {
-              [INITIALS]: { function: 'initials', value: nickname },
+              [INITIALS]: { function: 'initials', from: { value: nickname } },
             },
           },
         },

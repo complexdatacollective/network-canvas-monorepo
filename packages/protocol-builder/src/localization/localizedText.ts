@@ -86,8 +86,8 @@ export function withTranslation(
 
 /**
  * `value` with one translation replaced by a message as written, arguments
- * and all, or removed when `message` is undefined. For a localized message
- * (see `LocalizedMessageField`), whose arguments plain text would escape.
+ * and all, or removed when `message` is undefined. For text that shows
+ * values, whose arguments plain text would escape.
  */
 export function withMessage(
   value: unknown,

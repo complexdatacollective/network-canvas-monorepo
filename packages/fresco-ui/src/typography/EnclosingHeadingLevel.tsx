@@ -61,21 +61,6 @@ export const useEnclosingHeadingLevel = () =>
  * states its own level as it goes, so the count is always from the nearest.
  */
 export const headingTagBelow = (enclosing: HeadingTag): HeadingTag =>
-  headingTagAt(enclosing, 1);
-
-/**
- * The tag for a heading written at `level` (1 for `#`, 2 for `##` and so on)
- * in text drawn under an enclosing heading: the text's own outline starts one
- * below the enclosing heading, so its `#` is the level below and its `##` the
- * level below that. It stops at `h6`.
- */
-export const headingTagAt = (
-  enclosing: HeadingTag,
-  level: number,
-): HeadingTag =>
   HEADING_TAGS[
-    Math.min(
-      HEADING_TAGS.indexOf(enclosing) + Math.max(level, 1),
-      HEADING_TAGS.length - 1,
-    )
+    Math.min(HEADING_TAGS.indexOf(enclosing) + 1, HEADING_TAGS.length - 1)
   ] ?? enclosing;

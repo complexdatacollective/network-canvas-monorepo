@@ -91,11 +91,11 @@ export const logicMessages = defineMessages({
       'Explains the “If not … else” logic of a logic block, under the Logic control.',
   },
   answersDescription: {
-    id: 'protocolBuilder.logic.answersDescription',
+    id: 'protocolBuilder.logic.answersOrCasesDescription',
     defaultMessage:
-      'One version for each answer to a categorical, ordinal or Boolean attribute.',
+      'One version for each answer to a categorical, ordinal or Boolean attribute, or for each case of a contextual attribute.',
     description:
-      'Explains the logic that gives one version for each answer to an attribute, under the Logic control of a dynamic attribute or a logic block.',
+      'Explains the logic that gives one version for each answer to an attribute, under the Logic control of a dynamic attribute or a logic block. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown, such as whether a person is the participant; some contextual attributes have cases.',
   },
   numberDescription: {
     id: 'protocolBuilder.logic.numberDescription',
@@ -111,11 +111,11 @@ export const logicMessages = defineMessages({
       'Why the “If … else” logic cannot be chosen for a piece of text: the text is shown where there is no participant or node that a rule could ask about.',
   },
   noAnswersUnavailable: {
-    id: 'protocolBuilder.logic.noAnswersUnavailable',
+    id: 'protocolBuilder.logic.noAnswersOrCasesUnavailable',
     defaultMessage:
-      'No categorical, ordinal or Boolean attribute can be used here.',
+      'No categorical, ordinal or Boolean attribute, and no contextual attribute with cases, can be used here.',
     description:
-      'Why the logic that gives one version for each answer cannot be chosen: no attribute with a fixed set of answers is available where the text is shown.',
+      'Why the logic that gives one version for each answer cannot be chosen: no attribute with a fixed set of answers, and no contextual attribute with cases (a value that Network Canvas supplies, such as whether a person is the participant), is available where the text is shown.',
   },
   noNumbersUnavailable: {
     id: 'protocolBuilder.logic.noNumbersUnavailable',
@@ -194,24 +194,34 @@ type LogicAvailabilityInputs = Readonly<{
   choices: readonly DynamicValueChoice[];
 }>;
 
-/** The attributes whose answers text here can choose by. */
+/**
+ * The values whose answers text here can choose by: categorical, ordinal and
+ * Boolean attributes, and the Boolean and categorical contextual values of
+ * built-in wording.
+ */
 export const answerChoices = (
   choices: readonly DynamicValueChoice[],
 ): DynamicValueChoice[] =>
   choices.filter(
-    (choice) => choice.kind === 'attribute' && choice.options.length > 0,
+    (choice) =>
+      (choice.kind === 'attribute' || choice.kind === 'contextual') &&
+      choice.options.length > 0,
   );
 
 /**
- * The numbers text here can choose by: number attributes, and the uses of
- * functions whose result is a number (such as Number of nodes).
+ * The numbers text here can choose by: number attributes, the uses of
+ * functions whose result is a number (such as Number of nodes), and the
+ * contextual numbers of built-in wording (such as the minimum number of
+ * nodes).
  */
 export const numberChoices = (
   choices: readonly DynamicValueChoice[],
 ): DynamicValueChoice[] =>
   choices.filter(
     (choice) =>
-      (choice.kind === 'attribute' || choice.kind === 'function') &&
+      (choice.kind === 'attribute' ||
+        choice.kind === 'function' ||
+        choice.kind === 'contextual') &&
       choice.numeric,
   );
 

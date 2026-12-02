@@ -1,9 +1,5 @@
 import { z } from 'zod';
 
-import {
-  EVERY_VERSION,
-  type MessageArguments,
-} from '../../../localization/messageArguments.ts';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import {
   FormSchema,
@@ -11,8 +7,9 @@ import {
   nameGeneratorPromptSchema,
   panelsSchema,
 } from '../common/index.ts';
-import { localizedMessage, nonBlankText } from '../localized-string.ts';
-import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
+import { contextualBinding, EVERY_VERSION } from '../contextual-values.ts';
+import { builtInStageWording } from '../localized-string.ts';
+import { NODE_TYPE_BINDING } from '../stage-wording/subject.ts';
 import { baseStageSchema } from './base.ts';
 
 // Shared by NameGenerator and NameGeneratorQuickAdd: a node-count window must be
@@ -39,22 +36,22 @@ export const nameGeneratorBehavioursSchema = z
   .optional();
 
 /**
- * What a minimum's notice may use: how many nodes are needed, which it must
- * show, and the name of the stage's node type.
+ * What a minimum's notice may show: how many nodes are needed, which every
+ * version must show, and the name of the stage's node type.
  */
-export const MIN_NODES_ARGUMENTS: MessageArguments = {
-  count: { kind: 'plural', required: EVERY_VERSION },
-  ...SUBJECT_ARGUMENTS,
-};
+export const MIN_NODES_BINDING = contextualBinding({
+  count: { value: 'minimumNodes', required: EVERY_VERSION },
+  ...NODE_TYPE_BINDING,
+});
 
 /**
- * What a maximum's notice may use: the most nodes the stage takes, and the
+ * What a maximum's notice may show: the most nodes the stage takes, and the
  * name of its node type.
  */
-export const MAX_NODES_ARGUMENTS: MessageArguments = {
-  count: { kind: 'plural' },
-  ...SUBJECT_ARGUMENTS,
-};
+export const MAX_NODES_BINDING = contextualBinding({
+  count: { value: 'maximumNodes' },
+  ...NODE_TYPE_BINDING,
+});
 
 /**
  * The words a name generator shows about its limits,
@@ -63,12 +60,8 @@ export const MAX_NODES_ARGUMENTS: MessageArguments = {
  * Canvas's wording.
  */
 export const nameGeneratorWording = {
-  minNodesNotice: localizedMessage(nonBlankText(), {
-    arguments: MIN_NODES_ARGUMENTS,
-  }).optional(),
-  maxNodesNotice: localizedMessage(nonBlankText(), {
-    arguments: MAX_NODES_ARGUMENTS,
-  }).optional(),
+  minNodesNotice: builtInStageWording(MIN_NODES_BINDING),
+  maxNodesNotice: builtInStageWording(MAX_NODES_BINDING),
 };
 
 export const nameGeneratorStage = withUniqueObjectIds(

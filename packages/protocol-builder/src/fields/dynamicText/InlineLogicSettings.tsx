@@ -1,12 +1,13 @@
+import { Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
-  BlockDeleteButton,
   LogicIcon,
   type RichTextInsertTools,
   RichTextVersionField,
@@ -54,13 +55,6 @@ const messages = defineMessages({
     defaultMessage: 'Nothing is shown',
     description:
       'Shown in an empty field of the settings of logic inside a sentence: in that case, the participant sees nothing in its place.',
-  },
-  languages: {
-    id: 'protocolBuilder.inlineLogic.languages',
-    defaultMessage:
-      'The rules are the same in every language. Each language has its own cases and wording: a translation can add or remove cases where its grammar needs them.',
-    description:
-      'Note in the settings of logic inside a sentence. The rules decide which wording is shown; the cases are the alternatives, each with its wording.',
   },
   wordingOnly: {
     id: 'protocolBuilder.inlineLogic.wordingOnly',
@@ -121,7 +115,7 @@ type InlineLogicSettingsProps = Readonly<{
  * The settings of inline logic: its logic and rules, shared with logic
  * blocks (`LogicSettingsControls`), the wording of each case written in a
  * Show field (one line, with Bold, Italic, Emoji and the Attribute menu),
- * a note on languages, and Delete logic. Each change is an edit of the text
+ * and Delete logic. Each change is an edit of the text
  * that undo reverses, in one history with the text around it; a change that
  * removes cases with wording, and deleting logic with wording, ask first.
  */
@@ -214,20 +208,26 @@ function InlineLogicSettings({
           content: showField,
         }}
       />
-      <Alert variant="info">
-        <AlertDescription>
-          {intl.formatMessage(
-            environment.changesLogic || !environment.editable
-              ? messages.languages
-              : messages.wordingOnly,
-          )}
-        </AlertDescription>
-      </Alert>
+      {/* Says why the logic, shown above, cannot be changed. */}
+      {!environment.changesLogic && environment.editable && (
+        <Alert variant="info">
+          <AlertDescription>
+            {intl.formatMessage(messages.wordingOnly)}
+          </AlertDescription>
+        </Alert>
+      )}
       {environment.changesLogic && (
         <div className="flex justify-end">
-          <BlockDeleteButton onClick={() => void remove()}>
+          {/* Inline logic is not a block, and has no tab: it is deleted
+              from its settings. */}
+          <Button
+            size="sm"
+            color="destructive"
+            icon={<Trash2 aria-hidden />}
+            onClick={() => void remove()}
+          >
             {intl.formatMessage(messages.remove)}
-          </BlockDeleteButton>
+          </Button>
         </div>
       )}
     </div>

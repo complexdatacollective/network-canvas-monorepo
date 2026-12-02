@@ -129,8 +129,8 @@ function connectionWords(
       : parentKindLabels[choice.parentKind];
   const parentLabel = ({ parentId, childId }: ParentAndChild) =>
     piped(wording.connectParent, {
-      parentIsYou: isYou(parentId) ? 'true' : 'false',
-      childIsYou: isYou(childId) ? 'true' : 'false',
+      parentIsYou: isYou(parentId),
+      childIsYou: isYou(childId),
       parent: displayName(parentId),
       child: displayName(childId),
     });
@@ -138,7 +138,7 @@ function connectionWords(
   const pairArgs = (a: string, b: string) => {
     const [first = a, second = b] = inOrder(a, b);
     return {
-      firstIsYou: isYou(first) ? 'true' : 'false',
+      firstIsYou: isYou(first),
       first: displayName(first),
       second: displayName(second),
     };
@@ -146,7 +146,7 @@ function connectionWords(
   const partnersLabel = (a: string, b: string, current: boolean) =>
     piped(wording.connectPartners, {
       ...pairArgs(a, b),
-      current: current ? 'true' : 'false',
+      current: current,
     });
   return {
     isYou,
@@ -249,8 +249,8 @@ export default function ConnectMenu({
           <DropdownMenuLabel>
             {showPiped(
               piped(wording.parentLinkKindLabel, {
-                parentIsYou: isYou(replacedId) ? 'true' : 'false',
-                personIsYou: isYou(parentChoice.childId) ? 'true' : 'false',
+                parentIsYou: isYou(replacedId),
+                personIsYou: isYou(parentChoice.childId),
                 parent: displayName(replacedId),
                 child: displayName(parentChoice.childId),
               }),

@@ -1,4 +1,4 @@
-import type { PluralCategory } from './messageArguments.ts';
+import type { PluralCategory } from './pluralCounts.ts';
 
 /**
  * Logic: what chooses which one of several versions is shown. A logic block
@@ -22,24 +22,27 @@ export type Logic<T> =
     }>
   /**
    * A version for each answer of a categorical, ordinal or Boolean
-   * attribute, by case key (`optionCaseKey`, `true`, `false`); `missing` for
-   * no answer; `other` for any other answer.
+   * attribute, or each case of a contextual value, by case key
+   * (`optionCaseKey`, `true`, `false`, a case's name); `missing` for no
+   * answer; `other` for any other answer. Logic on a contextual value, which
+   * Network Canvas always supplies, has no `missing` version; logic on
+   * anything else always has one.
    */
   | Readonly<{
       kind: 'answers';
       value: string;
-      missing: T;
+      missing?: T;
       versions: readonly AnswerVersion<T>[];
       other: T;
     }>
   /**
-   * The versions for a number (`NumberVersions`); `missing` for
-   * none.
+   * The versions for a number (`NumberVersions`); `missing` for none,
+   * absent for a contextual number, which is never missing.
    */
   | Readonly<{
       kind: 'number';
       value: string;
-      missing: T;
+      missing?: T;
       counted: NumberVersions<T>;
     }>;
 
@@ -87,10 +90,15 @@ export type LogicVersion<T> = Readonly<{
   content: T;
 }>;
 
+/** The `missing` version, where logic has one. */
+const missingVersion = <T>(content: T | undefined): LogicVersion<T>[] =>
+  content === undefined ? [] : [{ role: 'missing', content }];
+
 /**
  * Every version of `logic`, in the order they are written: a condition's
- * versions before `otherwise`; `missing`, each answer, then `other`;
- * `missing`, then the number's versions, `other` last.
+ * versions before `otherwise`; `missing` (where there is one), each answer,
+ * then `other`; `missing` (where there is one), then the number's versions,
+ * `other` last.
  */
 export const logicVersions = <T>(
   logic: Logic<T>,
@@ -107,7 +115,7 @@ export const logicVersions = <T>(
       ];
     case 'answers':
       return [
-        { role: 'missing', content: logic.missing },
+        ...missingVersion(logic.missing),
         ...logic.versions.map(({ caseKey, content }): LogicVersion<T> => ({
           role: 'answer',
           key: caseKey,
@@ -118,7 +126,7 @@ export const logicVersions = <T>(
     case 'number':
     default:
       return [
-        { role: 'missing', content: logic.missing },
+        ...missingVersion(logic.missing),
         ...logic.counted.versions.map(
           ({ category, content }): LogicVersion<T> => ({
             role: 'number',

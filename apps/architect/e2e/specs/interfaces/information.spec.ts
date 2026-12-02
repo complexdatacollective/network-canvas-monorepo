@@ -123,11 +123,9 @@ test('deletes a placed image from the text, keeping its file among the resources
   );
   const blocks = new AssetBlocks(architectPage);
 
-  // Clicking a block selects it; its settings open from its tab.
-  const settings = await blocks.openSettings(blocks.block('A photo'));
-  await settings
-    .getByRole('button', { name: 'Delete image', exact: true })
-    .click();
+  // Clicking a block selects it; it is deleted from its tab.
+  await blocks.block('A photo').click();
+  await blocks.deleteButton(blocks.block('A photo')).click();
   await expect(blocks.image('A photo')).toHaveCount(0);
 
   await new StageEditor(architectPage).save();
@@ -415,7 +413,7 @@ test('marks a block that a selection of the text runs across, and outlines one s
   await expect(blocks.selectedFrame()).toBeVisible();
 });
 
-test('reaches and uses Delete in a video’s settings in a short window', async ({
+test('reaches the last of a video’s settings in a short window, and deletes the video from its tab', async ({
   architectPage,
   openInformationPage,
 }) => {
@@ -449,13 +447,13 @@ test('reaches and uses Delete in a video’s settings in a short window', async 
   if (box === null) throw new Error('Nothing is drawn');
   expect(box.y).toBeGreaterThanOrEqual(bars.top);
   expect(box.y + box.height).toBeLessThanOrEqual(bars.bottom);
-  const remove = settings.getByRole('button', {
-    name: 'Delete video',
+  const last = settings.getByRole('button', {
+    name: 'Change the video',
     exact: true,
   });
-  // Delete is out of sight, and the edge it is hidden behind fades, so that
-  // there is evidently more.
-  const hidden = await remove.evaluate(
+  // The last setting is out of sight, and the edge it is hidden behind
+  // fades, so that there is evidently more.
+  const hidden = await last.evaluate(
     (element) =>
       new Promise<boolean>((resolve) => {
         new IntersectionObserver((entries, observer) => {
@@ -472,10 +470,14 @@ test('reaches and uses Delete in a video’s settings in a short window', async 
     );
   expect(fade).toBeGreaterThan(0);
   // Reached from the keyboard, it is scrolled into sight whole.
-  await remove.focus();
-  await expect(remove).toBeInViewport({ ratio: 1 });
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
 
-  await remove.click();
+  // The video is deleted from its tab, not from its settings.
+  await expect(
+    settings.getByRole('button', { name: 'Delete video', exact: true }),
+  ).toHaveCount(0);
+  await blocks.deleteButton(block, 'Video').click();
   await expect(block).toHaveCount(0);
   await new StageEditor(architectPage).save();
   const stage = await readStageJson(
@@ -630,7 +632,6 @@ for (const [where, top] of [
       settings.getByLabel('Description', { exact: true }),
       settings.getByRole('group', { name: 'Image', exact: true }),
       settings.getByRole('button', { name: 'Change the image', exact: true }),
-      settings.getByRole('button', { name: 'Delete image', exact: true }),
     ]) {
       await expect(part).toBeInViewport({ ratio: 1 });
     }

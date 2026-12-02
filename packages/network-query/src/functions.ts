@@ -1,9 +1,12 @@
 import {
   type DynamicValueRole,
+  type FindAttributeSearch,
   findAttributeCandidates,
-  functionInputName,
+  functionInputs,
+  type FunctionParameterValue,
   type Functions,
   type FunctionUse,
+  type FunctionValueType,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
@@ -66,27 +69,92 @@ const changedText = (
 };
 
 /**
+ * How a function reads the value that a parameter names: `'text'` for the
+ * text that its result is made from (First letters and Initials),
+ * `'number'` for a number, and `'search'` for what Find attribute looks for.
+ */
+type ParameterReading = FunctionValueType | 'search';
+
+/**
+ * How a function reads the value that a parameter names (`as`). The caller
+ * decides how text that a result is made from is read (as logic reads it, or
+ * as text shows it). A number is always read as it is, never as text that
+ * shows it, and so is a search: Find attribute finds the same attribute
+ * wherever it is read, in text and in logic alike.
+ */
+export type ParameterReader = (
+  name: string,
+  as: ParameterReading,
+) => DynamicValueReading;
+
+/** The most characters that First letters keeps, whatever it is given. */
+const MOST_LETTERS = 100;
+
+/**
+ * What Find attribute looks for: its text or regular expression, or the
+ * answer to the value that it names, as it is stored, as text, trimmed. An answer is always
+ * looked for as text, never as a regular expression, so participant data
+ * cannot change the expression that runs. Nothing when the answer is
+ * missing, not decrypted yet, or blank.
+ */
+const searchOf = (
+  search: FunctionParameterValue,
+  read: ParameterReader,
+): FindAttributeSearch | undefined => {
+  if ('text' in search) return search;
+  if ('pattern' in search) return search;
+  if (!('value' in search)) return undefined;
+  const reading = read(search.value, 'search');
+  if (reading.missing || isLocked(reading)) return undefined;
+  const text = textOf(reading.value).trim();
+  return text === '' ? undefined : { text };
+};
+
+/**
+ * How many characters First letters keeps: its number, or the answer to the
+ * number value that it names, truncated towards zero and at most 100.
+ * Nothing when the answer is missing, not decrypted yet, not a finite
+ * number, or below 1.
+ */
+const countOf = (
+  count: FunctionParameterValue,
+  read: ParameterReader,
+): number | undefined => {
+  let given: unknown;
+  if ('number' in count) given = count.number;
+  else if ('value' in count) {
+    const reading = read(count.value, 'number');
+    if (reading.missing || isLocked(reading)) return undefined;
+    given = reading.value;
+  }
+  if (typeof given !== 'number' || !Number.isFinite(given)) return undefined;
+  const kept = Math.min(MOST_LETTERS, Math.trunc(given));
+  return kept < 1 ? undefined : kept;
+};
+
+/**
  * What a use of a function gives, where `sources` describes what is on
- * screen, reading the value that First letters and Initials take with
- * `readInput` (the caller decides how a value is read: as logic reads it, or
- * as text shows it):
- * - Find attribute: among the text attributes of the node `about`
- *   (`findAttributeCandidates`), the reading of the first that has an
- *   answer; an encrypted attribute has one, even before it is decrypted;
+ * screen, reading each value that its parameters name with `read`:
+ * - Find attribute: among the text attributes of the node `about` that its
+ *   search finds (`findAttributeCandidates`), the reading of the first that
+ *   has an answer; an encrypted attribute has one, even before it is
+ *   decrypted;
  * - Node number: the node's number (`nodeNumberOf`);
  * - Number of nodes: how many nodes of the type the network contains;
- * - First letters: the first `count` characters of the input's text;
- * - Initials: the first character of each word of the input's text.
+ * - First letters: the first `count` characters of the answer of `from`;
+ * - Initials: the first character of each word of the answer of `from`.
  */
 export const functionResult = (
   use: FunctionUse,
   sources: LogicSources,
-  readInput: (name: string) => DynamicValueReading,
+  read: ParameterReader,
 ): DynamicValueReading => {
   switch (use.function) {
     case 'findAttribute': {
+      const search = searchOf(use.search, read);
+      if (search === undefined) return MISSING;
       const variables = sources.variablesFor?.(use.about) ?? {};
-      for (const variableId of findAttributeCandidates(use.search, variables)) {
+      for (const variableId of findAttributeCandidates(search, variables)) {
         const reading = readAttributeOf(sources, use.about, variableId);
         if (!reading.missing) return reading;
       }
@@ -100,13 +168,16 @@ export const functionResult = (
       return sources.network === undefined
         ? MISSING
         : { missing: false, value: sources.network.countOf(use.nodeType) };
-    case 'firstLetters':
-      return changedText(readInput(use.value), (text) =>
-        charactersOf(text).slice(0, use.count).join(''),
+    case 'firstLetters': {
+      const count = countOf(use.count, read);
+      if (count === undefined) return MISSING;
+      return changedText(read(use.from.value, 'text'), (text) =>
+        charactersOf(text).slice(0, count).join(''),
       );
+    }
     case 'initials':
     default:
-      return changedText(readInput(use.value), (text) =>
+      return changedText(read(use.from.value, 'text'), (text) =>
         text
           .trim()
           .split(/\s+/u)
@@ -128,7 +199,7 @@ const READS_NOTHING: FunctionReads = { nodeOrder: false, counts: false };
 
 /**
  * What the function `functionId` of `functions` reads of the network,
- * directly or through the functions whose results it takes. One that is not
+ * directly or through the functions whose results its parameters take. One that is not
  * declared reads nothing, as it gives nothing.
  */
 export const functionReads = (
@@ -147,10 +218,10 @@ export const functionReads = (
     if (use === undefined) continue;
     if (use.function === 'nodeNumber') nodeOrder = true;
     if (use.function === 'numberOfNodes') counts = true;
-    const input = functionInputName(use);
-    const parsed =
-      input === undefined ? undefined : parseDynamicValueName(input);
-    if (parsed?.kind === 'function') pending.push(parsed.id);
+    for (const { name } of functionInputs(use)) {
+      const parsed = parseDynamicValueName(name);
+      if (parsed?.kind === 'function') pending.push(parsed.id);
+    }
   }
   return nodeOrder || counts ? { nodeOrder, counts } : READS_NOTHING;
 };

@@ -6,6 +6,7 @@ import {
   type DynamicValueWithholding,
   dynamicValueNameFor,
   type FunctionKind,
+  type FunctionValueType,
   isLabelledDynamicValueRole,
 } from '@codaco/protocol-validation';
 
@@ -22,19 +23,20 @@ import { variablePillKindOf } from '../VariablePill.tsx';
 import type { DynamicAttributeOwner } from './codebookDefinitionSlot.ts';
 import type {
   EditorEntity,
-  FunctionSettingsSource,
+  FunctionParameterSource,
   WithheldEntity,
 } from './editorEnvironment.ts';
 import {
   CONTEXT_FREE_FUNCTIONS,
   ENTITY_FUNCTIONS,
-  FUNCTION_CATALOG,
   type CatalogFunction,
   functionMenuLabel,
+  functionParameters,
+  functionReading,
+  functionResult,
   isCatalogFunction,
   TODAY,
 } from './functionCatalog.ts';
-import { textValueChoices } from './FunctionPopover.tsx';
 import { entityRank } from './useEditorEnvironment.ts';
 import { valueNamingMessages } from './valueNaming.ts';
 
@@ -88,6 +90,19 @@ const messages = defineMessages({
     description:
       'Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text that the interview shows on the node that the participant is placing.',
   },
+  choosesVersion: {
+    id: 'protocolBuilder.entityGroups.choosesVersion',
+    defaultMessage: 'Use Logic to show different wording for each case',
+    description:
+      'Shown under an entry in the list of what can be inserted into built-in wording that cannot be chosen. The entry is a contextual attribute that is true or false, or that has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
+  },
+  encryptedControl: {
+    id: 'protocolBuilder.functions.encryptedControl',
+    defaultMessage:
+      'An encrypted attribute cannot decide what a function reads.',
+    description:
+      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a Label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase.',
+  },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',
     defaultMessage: 'Available when Placing nodes is set to Tap to place',
@@ -111,7 +126,7 @@ const withheldReason = (
   }
 };
 
-/** Marks a row that chooses a function, before its settings are chosen. */
+/** Marks a row that chooses a function, before its parameters are chosen. */
 const FUNCTION_ROW = '\u0000function';
 
 /**
@@ -147,6 +162,8 @@ const unavailableReasonOf = (
       return intl.formatMessage(messages.needsAnswerLabels);
     case 'switch':
       return intl.formatMessage(messages.switchHasNoLabels);
+    case 'chooses':
+      return intl.formatMessage(messages.choosesVersion);
     case undefined:
     default:
       return undefined;
@@ -155,11 +172,12 @@ const unavailableReasonOf = (
 
 const optionOf = (
   intl: IntlShape,
-  source: FunctionSettingsSource,
+  source: FunctionParameterSource,
   choice: DynamicValueChoice,
+  refused?: string,
 ): VariablePickerOption => {
   const type = variablePillKindOf(choice.variableType);
-  const reason = unavailableReasonOf(intl, choice);
+  const reason = refused ?? unavailableReasonOf(intl, choice);
   return {
     value: choice.name,
     label: presentationalTextValue(source.naming.valueLabel(choice)),
@@ -177,29 +195,72 @@ const functionOption = (
   label: functionMenuLabel(intl, kind),
 });
 
+/**
+ * Whether `choice` is a value whose answer a function's subject parameter
+ * can read: an attribute that text can show, a Label or a dynamic attribute
+ * (unless the source reads none), or a function.
+ */
+const readableBySubject = (
+  source: FunctionParameterSource,
+  choice: DynamicValueChoice,
+): boolean =>
+  (choice.kind === 'attribute' && choice.unshowable === undefined) ||
+  (source.readsDynamicAttributes &&
+    (choice.kind === 'label' || choice.kind === 'dynamicAttribute')) ||
+  choice.kind === 'function';
+
 /** The functions read on an entity that the menu offers for it. */
 const entityFunctions = (
-  source: FunctionSettingsSource,
+  source: FunctionParameterSource,
   entity: EditorEntity,
 ): FunctionKind[] =>
   ENTITY_FUNCTIONS.filter((kind) => {
-    const { reads } = FUNCTION_CATALOG[kind];
+    const reads = functionReading(kind);
     if (reads === 'node') return entity.entity === 'node';
     // First letters and Initials, where there is something on the entity
-    // that they can read. On the ends of an edge that is only their Label
-    // (and a function read on them whose result is text): the ends can be of
-    // any type, so their attributes and other dynamic attributes are not
-    // offered.
-    return textValueChoices(source, entity.role).length > 0;
+    // that they can read. On the ends of an edge that is only their Label:
+    // the ends can be of any type, so their attributes and other dynamic
+    // attributes are not offered.
+    return source.choices.some(
+      (choice) =>
+        choice.role === entity.role &&
+        choice.variableType === 'text' &&
+        readableBySubject(source, choice),
+    );
   });
 
-/** Whether `option` chooses a function whose settings come first. */
-export const opensFunctionSettings = (
+/** Whether `option` chooses a function whose parameters come first. */
+export const opensFunctionParameters = (
   option: VariablePickerOption,
 ): boolean => {
   const row = parseFunctionRow(option.value);
-  return row !== undefined && FUNCTION_CATALOG[row.kind].parameters.length > 0;
+  return row !== undefined && functionParameters(row.kind).length > 0;
 };
+
+/**
+ * For the value menu of a function's parameter
+ * (`FunctionParameterMenu`): the type of value that it accepts, and what
+ * else narrows what it lists.
+ */
+export type ParameterAccepts = Readonly<{
+  /** Only values of this type are listed (shared model 3). */
+  type: FunctionValueType;
+  /**
+   * For a subject parameter: only the values of this entity, the one that
+   * the function is listed under.
+   */
+  role?: DynamicValueRole;
+  /**
+   * For a control parameter: an encrypted attribute, and a Label or dynamic
+   * attribute that may show one, are listed but cannot be chosen.
+   */
+  refusesEncrypted: boolean;
+  /**
+   * A value that is not listed: one that reads the pill being edited, which
+   * would make the function read itself.
+   */
+  refuses?: (name: string) => boolean;
+}>;
 
 export type EntityGroupsOptions = Readonly<{
   /**
@@ -223,6 +284,11 @@ export type EntityGroupsOptions = Readonly<{
    * place with their Label disabled and the reason (design §21.3).
    */
   withheld?: readonly WithheldEntity[];
+  /**
+   * For a function's parameter: list only the values and functions of the
+   * type that it accepts (`ParameterAccepts`).
+   */
+  accepts?: ParameterAccepts;
 }>;
 
 /** The order of the values in the Interview group. */
@@ -233,7 +299,9 @@ const INTERVIEW_ORDER: readonly string[] = [
 ];
 
 /**
- * The groups of the Insert attribute menu (design §6, §21): for each entity
+ * The groups of the Insert attribute menu (design §6, §21): for built-in
+ * wording, first its contextual attributes, in the order in which its
+ * binding names them; then for each entity
  * in context, its Label (for a node, first, with what it is), then its
  * attributes, then its other dynamic attributes (by name, then the row that
  * creates one), then the functions read on it; then the interview
@@ -245,12 +313,13 @@ const INTERVIEW_ORDER: readonly string[] = [
  */
 export const entityGroups = (
   intl: IntlShape,
-  source: FunctionSettingsSource,
+  source: FunctionParameterSource,
   {
     values,
     functions: offersFunctions,
     createDynamicAttribute,
     withheld = [],
+    accepts,
   }: EntityGroupsOptions,
 ): VariablePickerGroup[] => {
   const choicesOf = (
@@ -258,8 +327,26 @@ export const entityGroups = (
     kinds: readonly DynamicValueChoice['kind'][],
   ) =>
     source.choices.filter(
-      (choice) => choice.role === role && kinds.includes(choice.kind),
+      (choice) =>
+        choice.role === role &&
+        kinds.includes(choice.kind) &&
+        (accepts === undefined ||
+          (choice.variableType === accepts.type &&
+            accepts.refuses?.(choice.name) !== true &&
+            (source.readsDynamicAttributes ||
+              (choice.kind !== 'label' &&
+                choice.kind !== 'dynamicAttribute')))),
     );
+  // For a control parameter, why a value cannot decide what a function
+  // reads: it is, or may show, an encrypted attribute.
+  const refusedOf = (choice: DynamicValueChoice): string | undefined =>
+    accepts?.refusesEncrypted === true && showsEncrypted(source, choice)
+      ? intl.formatMessage(messages.encryptedControl)
+      : undefined;
+  const optionFor = (choice: DynamicValueChoice) =>
+    optionOf(intl, source, choice, refusedOf(choice));
+  const offersFunction = (kind: CatalogFunction) =>
+    accepts === undefined || functionResult(kind) === accepts.type;
   const labelGroup = (
     entity: EditorEntity,
     heading: NonNullable<VariablePickerGroup['entity']>,
@@ -300,7 +387,11 @@ export const entityGroups = (
       entityRank(first.entity.role) - entityRank(second.entity.role),
   );
   const groups = ordered.flatMap(({ entity, withheld: withheldEntity }) => {
-    if (withheldEntity !== undefined) return withheldGroups(withheldEntity);
+    if (withheldEntity !== undefined) {
+      return accepts === undefined ? withheldGroups(withheldEntity) : [];
+    }
+    // A subject parameter reads only the entity that its function is about.
+    if (accepts?.role !== undefined && entity.role !== accepts.role) return [];
     const heading = entityHeading(
       intl,
       entity.role,
@@ -310,7 +401,7 @@ export const entityGroups = (
     );
     const label = values
       ? choicesOf(entity.role, ['label']).map((choice) => ({
-          ...optionOf(intl, source, choice),
+          ...optionFor(choice),
           description: intl.formatMessage(
             entity.placed === true
               ? messages.labelDescriptionPlaced
@@ -319,20 +410,19 @@ export const entityGroups = (
         }))
       : [];
     const attributes = values
-      ? choicesOf(entity.role, ['attribute']).map((choice) =>
-          optionOf(intl, source, choice),
-        )
+      ? choicesOf(entity.role, ['attribute']).map(optionFor)
       : [];
     const dynamicAttributes = values
-      ? choicesOf(entity.role, ['dynamicAttribute']).map((choice) =>
-          optionOf(intl, source, choice),
-        )
+      ? choicesOf(entity.role, ['dynamicAttribute']).map(optionFor)
       : [];
-    const creation = values ? creationOf(intl, source, entity) : undefined;
+    const creation =
+      values && accepts === undefined
+        ? creationOf(intl, source, entity)
+        : undefined;
     const functions = offersFunctions
-      ? entityFunctions(source, entity).map((kind) =>
-          functionOption(intl, kind, entity.role),
-        )
+      ? entityFunctions(source, entity)
+          .filter(offersFunction)
+          .map((kind) => functionOption(intl, kind, entity.role))
       : [];
     return [
       ...labelGroup(entity, heading, label),
@@ -380,24 +470,48 @@ export const entityGroups = (
         : []),
     ];
   });
-  const interview = values
-    ? choicesOf(undefined, ['intrinsic'])
-        .filter((choice) => choice.variableId !== 'now')
-        .toSorted(
-          (a, b) =>
-            INTERVIEW_ORDER.indexOf(a.variableId) -
-            INTERVIEW_ORDER.indexOf(b.variableId),
-        )
-        .map((choice) => optionOf(intl, source, choice))
-    : [];
+  const ownEntityOnly = accepts?.role !== undefined;
+  // In a function's parameter, only the contextual values of the type that
+  // it accepts (`choicesOf`): never a Boolean or categorical one.
+  const contextual =
+    values && !ownEntityOnly
+      ? choicesOf(undefined, ['contextual']).map(optionFor)
+      : [];
+  const interview =
+    values && !ownEntityOnly
+      ? choicesOf(undefined, ['intrinsic'])
+          .filter((choice) => choice.variableId !== 'now')
+          .toSorted(
+            (a, b) =>
+              INTERVIEW_ORDER.indexOf(a.variableId) -
+              INTERVIEW_ORDER.indexOf(b.variableId),
+          )
+          .map(optionFor)
+      : [];
   const hasToday = source.choices.some((choice) => choice.name === 'now');
   const hasNodeTypes = Object.keys(source.codebook?.node ?? {}).length > 0;
   // Today's date is a value that the interview knows, so no use of it is
   // stored: it is offered wherever the text can show it.
-  const contextFree = CONTEXT_FREE_FUNCTIONS.filter((kind) =>
-    kind === TODAY ? values && hasToday : offersFunctions && hasNodeTypes,
-  ).map((kind) => functionOption(intl, kind, undefined));
+  const contextFree = ownEntityOnly
+    ? []
+    : CONTEXT_FREE_FUNCTIONS.filter(
+        (kind) =>
+          offersFunction(kind) &&
+          (kind === TODAY
+            ? values && hasToday
+            : offersFunctions && hasNodeTypes),
+      ).map((kind) => functionOption(intl, kind, undefined));
   return [
+    ...(contextual.length > 0
+      ? [
+          {
+            id: 'contextual',
+            label: intl.formatMessage(entityGroupMessages.contextual),
+            ordered: true,
+            options: contextual,
+          },
+        ]
+      : []),
     ...groups,
     ...(interview.length > 0
       ? [
@@ -429,7 +543,7 @@ export const entityGroups = (
  */
 const creationOf = (
   intl: IntlShape,
-  source: FunctionSettingsSource,
+  source: FunctionParameterSource,
   entity: EditorEntity,
 ):
   | Readonly<{ owner: DynamicAttributeOwner; description: string }>
@@ -456,4 +570,28 @@ const creationOf = (
       { type: typeName },
     ),
   };
+};
+
+/**
+ * Whether `choice` is, or may show, an encrypted attribute: an encrypted
+ * attribute itself, or a Label or dynamic attribute of an entity type that
+ * has one, whose text may show it. Validation decides exactly
+ * (`function-validation.ts`); the menu refuses what may.
+ */
+const showsEncrypted = (
+  source: FunctionParameterSource,
+  choice: DynamicValueChoice,
+): boolean => {
+  if (choice.kind === 'attribute') {
+    return source.naming.variableOf(choice.name)?.encrypted === true;
+  }
+  if (choice.kind !== 'label' && choice.kind !== 'dynamicAttribute') {
+    return false;
+  }
+  return source.choices.some(
+    (other) =>
+      other.kind === 'attribute' &&
+      other.role === choice.role &&
+      source.naming.variableOf(other.name)?.encrypted === true,
+  );
 };

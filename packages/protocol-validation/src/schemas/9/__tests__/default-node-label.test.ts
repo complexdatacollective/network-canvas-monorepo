@@ -120,7 +120,7 @@ describe('the fixed definitions of the default Label', () => {
     const find = (search: string) => ({
       function: 'findAttribute',
       about: 'node',
-      search,
+      search: { text: search },
     });
     expect(comparedBy(argumentNames.hasName)).toEqual({
       about: 'node',
@@ -411,7 +411,30 @@ describe('the default Label in a protocol', () => {
     ).toEqual([
       {
         path: 'interfaceText.messages.defaultNodeLabel.en',
-        message: expect.stringContaining('"{name}"'),
+        message:
+          'This wording must show the name of the node where the node has a name.',
+      },
+    ]);
+  });
+
+  it('refuses a rewording that shows a value it cannot know', () => {
+    expect(
+      problemsOf(
+        protocolIn(
+          { defaultLocale: 'en', locales: ['en'] },
+          {
+            messages: {
+              defaultNodeLabel: {
+                en: '{hasName, select, true {{name} in {protocolName}} other {Node {number}}}',
+              },
+            },
+          },
+        ),
+      ),
+    ).toEqual([
+      {
+        path: 'interfaceText.messages.defaultNodeLabel.en',
+        message: 'This wording cannot use the protocol’s name in this wording.',
       },
     ]);
   });

@@ -79,14 +79,16 @@ export type DynamicText = Readonly<{
 }>;
 
 /**
- * In development, says which names a message uses that stand for nothing. Such a
- * name reads as missing, so the participant sees no sign of it, and only a
- * protocol that skipped validation can contain one. Names only, never
- * values, so that no participant's answer reaches the console. Given only
- * for a message that is resolved as text, once per message: a message that
- * is merely scanned (`showsDynamicValues`) may be interface wording, whose
- * own arguments, such as `count`, are not values. `import.meta.env` is
- * Vite's, and absent in hosts that build this source another way.
+ * In development, says which names a message uses that stand for nothing,
+ * including a contextual value that the place showing built-in wording does
+ * not supply. Such a name reads as missing, so the participant sees no sign
+ * of it, and only a protocol that skipped validation, or a place that
+ * forgets a value, can cause one. Names only, never values, so that no
+ * participant's answer reaches the console. Given only for a message that is
+ * resolved as text, once per message: a message that is merely scanned
+ * (`showsDynamicValues`) is not shown yet, so the values of the place that
+ * will show it are not known. `import.meta.env` is Vite's, and absent in
+ * hosts that build this source another way.
  */
 const warnedMessages = new Set<string>();
 const warnOfUnknownNames = (message: string, unknown: readonly string[]) => {
@@ -173,8 +175,8 @@ export const resolveDynamicText = (
 
 /**
  * Whether any text in `value` (a stage, read as raw protocol data) shows or
- * chooses its wording by a value. A message's other arguments, such as the
- * values the interface gives a Family Pedigree's words, are not values.
+ * chooses its wording by a value, a contextual value of built-in wording
+ * included.
  */
 export const showsDynamicValues = (value: unknown): boolean => {
   if (typeof value === 'string') {

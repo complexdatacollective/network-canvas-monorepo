@@ -122,14 +122,20 @@ const takeBackTransaction = (
 
 /**
  * Takes the element at `position` back out of `editor`, as if it had never
- * been put in (see `takeBackTransaction`). Gives back whether it could; when
- * it could not, nothing has changed.
+ * been put in (see `takeBackTransaction`), with the keyboard back in the
+ * text unless `focus` is false. Gives back whether it could; when it could
+ * not, nothing has changed.
  */
-export const takeBackInsertion = (editor: Editor, position: number) => {
+export const takeBackInsertion = (
+  editor: Editor,
+  position: number,
+  { focus = true }: Readonly<{ focus?: boolean }> = {},
+) => {
   const tr = takeBackTransaction(editor, position);
   lastInsertions.delete(editor);
   if (tr === null) return false;
   editor.view.dispatch(tr.scrollIntoView());
-  editor.view.focus();
+  // Unless the keyboard has gone somewhere else, which it is left in.
+  if (focus) editor.view.focus();
   return true;
 };

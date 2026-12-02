@@ -197,11 +197,13 @@ const EVERY_STAGE = {
   functions: {
     [NAME_INITIALS]: {
       function: 'initials',
-      value: dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'ego',
-        variableId: fixtureVariableId('ego', 'ego_name'),
-      }),
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'ego',
+          variableId: fixtureVariableId('ego', 'ego_name'),
+        }),
+      },
     },
   },
 };

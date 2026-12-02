@@ -144,9 +144,9 @@ export type RuleSetFieldProps = CreateFormFieldProps<
     targetLabels?: Readonly<Partial<Record<RuleTargetType, string>>>;
     /**
      * The label of the control that says whether all of the rules or any one
-     * of them must match. With a label, the control is shown as soon as there
-     * is a rule, side by side, without a hint; without one, it is shown only
-     * for more than one rule.
+     * of them must match: with a label, its options side by side, without a
+     * hint. Either way it is shown only for more than one rule, as a single
+     * rule combines with nothing.
      */
     joinLabel?: string;
     /**
@@ -285,7 +285,7 @@ function RuleSetControl({
         density={density}
       />
 
-      {rules.length > (joinLabel === undefined ? 1 : 0) && (
+      {rules.length > 1 && (
         <UnconnectedField
           name="join"
           component={RadioGroupField}

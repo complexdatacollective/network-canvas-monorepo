@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
@@ -94,10 +94,19 @@ describe.each(CASES)(
 
       await harness.user.click(await gateSwitch());
       await showStageWording(harness.user);
-      await noticeField();
+      await harness.user.click(await noticeField());
+      await harness.user.click(
+        screen.getByRole('button', { name: 'Attribute' }),
+      );
 
+      const menu = await screen.findByRole('dialog', {
+        name: 'Insert an attribute',
+      });
       expect(
-        screen.getByRole('button', { name: 'Placeholder' }),
+        within(menu).getByText('Contextual attributes'),
+      ).toBeInTheDocument();
+      expect(
+        within(menu).getByRole('option', { name: /^Node type/ }),
       ).toBeInTheDocument();
     });
 

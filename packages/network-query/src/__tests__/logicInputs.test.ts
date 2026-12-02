@@ -127,6 +127,39 @@ describe('logicInputsFor', () => {
     expect(inputs.valueOf('now')).toEqual({ missing: true });
   });
 
+  it('reads the contextual values that the place showing built-in wording supplies', () => {
+    const inputs = logicInputsFor(
+      {
+        ...sources({}),
+        contextual: {
+          count: 0,
+          isYou: false,
+          relation: 'sibling',
+          names: ['Ava', 'Ben'],
+          name: '  ',
+        },
+      },
+      'en',
+    );
+    expect(inputs.valueOf('count')).toEqual({ missing: false, value: 0 });
+    expect(inputs.valueOf('isYou')).toEqual({ missing: false, value: false });
+    expect(inputs.valueOf('relation')).toEqual({
+      missing: false,
+      value: 'sibling',
+    });
+    // A list is read whole.
+    expect(inputs.valueOf('names')).toEqual({
+      missing: false,
+      value: ['Ava', 'Ben'],
+    });
+    // Unanswered, and not supplied.
+    expect(inputs.valueOf('name')).toEqual({ missing: true });
+    expect(inputs.valueOf('subject')).toEqual({ missing: true });
+    expect(logicInputsFor(sources({}), 'en').valueOf('count')).toEqual({
+      missing: true,
+    });
+  });
+
   it('reads a node’s label as the host overrides it', () => {
     const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
     const read = (extra: Partial<LogicSources>) =>

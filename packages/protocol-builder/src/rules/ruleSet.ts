@@ -349,7 +349,7 @@ const RULE_PROBLEM_SUMMARIES: Readonly<
   // rather than for anything about the codebook, and opening it is what fixes
   // it — so it summarises with the sentence that says exactly that.
   duplicateId: 'unusable',
-  // The settings of the function that the rule compares were deleted. They
+  // The parameters of the function that the rule compares were deleted. They
   // belong to the owner of the rules, not to the codebook; the row says what
   // is wrong.
   missingFunction: 'unusable',

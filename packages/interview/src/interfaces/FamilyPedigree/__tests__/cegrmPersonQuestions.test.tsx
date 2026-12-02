@@ -346,25 +346,18 @@ describe('the CEGRM template’s questions about each person', () => {
 });
 
 describe('headings in the researcher’s text in the panel', () => {
-  it('sit below the panel’s title, no larger than it', async () => {
-    interview({ contentBefore: '# Health\n\nSome words.\n\n## Diet' });
+  // The editor offers only levels below the panel's title; the panel draws
+  // the researcher's text as written, whatever its levels.
+  it('are drawn as written', async () => {
+    interview({ contentBefore: '### Health\n\nSome words.\n\n# Diet' });
     await openPanelOf('ego');
 
     const health = await within(panel()).findByText('Health');
     const diet = within(panel()).getByText('Diet');
 
-    // The panel's title is its only `h2`; the text's `#` is an `h3` and its
-    // `##` an `h4`, both at the size of the title.
-    const topHeadings = within(panel()).getAllByRole('heading', { level: 2 });
-    expect(topHeadings).toHaveLength(1);
-    expect(
-      screen
-        .getByTestId('pedigree-person-panel-body')
-        .querySelectorAll('h1, h2'),
-    ).toHaveLength(0);
     expect(health.tagName).toBe('H3');
-    expect(diet.tagName).toBe('H4');
-    expect(health).toHaveClass('text-lg');
-    expect(diet).toHaveClass('text-lg');
+    expect(diet.tagName).toBe('H1');
+    expect(health).toHaveClass('text-xl');
+    expect(diet).toHaveClass('text-3xl');
   });
 });

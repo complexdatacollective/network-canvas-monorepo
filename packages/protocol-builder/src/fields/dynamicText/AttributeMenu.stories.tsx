@@ -3,12 +3,15 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
+import { WordingRow } from '../../form/WordingRow.tsx';
+import { nameGeneratorWordingMessages } from '../../sections/name-generator-wording/nameGeneratorWording.tsx';
 import {
   CONTENT_LABEL,
   INFORMATION_STAGE,
   pageContentField,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
 
 const meta = {
   title: 'Protocol Builder/Fields/Dynamic text/Attribute menu',
@@ -18,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its Label and dynamic attributes, and the functions that read it; then the interview’s own values, then the functions that read no entity (Number of nodes, Today’s date). A function with settings shows them before it is put in. A value that cannot be shown here stays in its place, unavailable, with the reason.',
+          'The list of what a text can show, opened from the Attribute button or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), its attributes, its Label and dynamic attributes, and the functions that read it; then the interview’s own values, then the functions that read no entity (Number of nodes, Today’s date). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here stays in its place, unavailable, with the reason.',
       },
     },
   },
@@ -65,6 +68,62 @@ export const FromTheToolbar: Story = {
   },
 };
 
+/**
+ * Built-in wording: a name generator's notice for when the participant has
+ * named too few people. Its contextual attributes come first, the values
+ * that Network Canvas supplies where the notice is shown; the notice must
+ * show the minimum number of nodes, which is marked until it does. Whether
+ * a person is the participant, or another contextual attribute with cases,
+ * is listed but chosen through Logic.
+ */
+export const BuiltInWording: Story = {
+  args: {
+    stageId: fixtureStageId('name-generator-1'),
+    sectionTitle: 'Customize built-in wording',
+    children: (
+      <WordingRow
+        setting={{
+          path: 'minNodesNotice',
+          label: nameGeneratorWordingMessages.minNoticeLabel,
+        }}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await awaitPassiveEffects();
+
+    const editor = await canvas.findByRole('textbox', {
+      name: /Minimum not reached/,
+    });
+    await userEvent.click(editor);
+    await userEvent.keyboard('Add more people');
+    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await body.findByRole('dialog', { name: 'Insert an attribute' }),
+    );
+    await expect(menu.getByText('Contextual attributes')).toBeVisible();
+    await expect(menu.getByText('Interview')).toBeVisible();
+    await expect(menu.queryByText('Placeholders')).toBeNull();
+    await expect(menu.queryByText('Choices and numbers')).toBeNull();
+    const minimum = menu.getByRole('option', {
+      name: /^Minimum number of nodes/,
+    });
+    await expect(minimum).toHaveTextContent('Required in this wording');
+    await expect(
+      menu.getByRole('option', { name: /^Node type/ }),
+    ).toBeVisible();
+
+    await userEvent.click(minimum);
+    await waitFor(async () => {
+      await expect(
+        editor.querySelector('[data-inline-value="count"]'),
+      ).not.toBeNull();
+    });
+  },
+};
+
 /** Typing `{` opens the same list where the caret is. */
 export const FromABrace: Story = {
   play: async ({ canvasElement }) => {
@@ -82,10 +141,11 @@ export const FromABrace: Story = {
 };
 
 /**
- * A function with settings shows them in place of the list, and is put in
- * with them: Number of nodes, counting the nodes of one type.
+ * A function goes in at once. Initials takes the keyboard in its attribute,
+ * with the menu of the participant's text attributes open; the attribute
+ * chosen there completes the pill.
  */
-export const AFunctionWithSettings: Story = {
+export const AFunctionWithParameters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
@@ -98,45 +158,43 @@ export const AFunctionWithSettings: Story = {
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
     await userEvent.click(
-      menu.getByRole('option', { name: /Number of nodes \(node type\)/ }),
+      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
     );
 
-    // The settings fit the list's popover: nothing is cut off at its edge.
-    const popover = await body.findByRole('dialog', {
-      name: 'Insert an attribute',
+    // In the text at once, with the keyboard in its attribute.
+    const pill = await waitFor(() => {
+      const found = editor.querySelector<HTMLElement>(
+        '[data-inline-value^="function_"]',
+      );
+      if (found === null) throw new Error('The function is not in the text.');
+      return found;
     });
-    const insert = menu.getByRole('button', { name: 'Insert' });
-    await expect(insert.getBoundingClientRect().right).toBeLessThanOrEqual(
-      popover.getBoundingClientRect().right,
+    // The attribute's value menu is open, and has the keyboard.
+    const values = await body.findByRole('listbox', { name: 'Choose a value' });
+    await waitFor(() =>
+      expect(
+        body.getByRole('combobox', { name: 'Find a value' }),
+      ).toHaveFocus(),
     );
-
-    // Insert says what is missing, and puts nothing in.
-    await expect(menu.getByText('Number of nodes')).toBeVisible();
-    await userEvent.click(menu.getByRole('button', { name: 'Insert' }));
-    await expect(menu.getByText('Choose a node type.')).toBeVisible();
+    const [name] = within(values).getAllByRole('option', { name: 'ego_name' });
+    if (name === undefined) throw new Error('The participant has no name.');
+    await userEvent.click(name);
+    await waitFor(() => expect(pill).toHaveTextContent(/Initials/));
+    // The attribute chosen, the keyboard is back in the pill.
+    await waitFor(() =>
+      expect(pill.contains(pill.ownerDocument.activeElement)).toBe(true),
+    );
     await expect(
-      editor.querySelector('[data-inline-value^="function_"]'),
+      body.queryByRole('listbox', { name: 'Choose a value' }),
     ).toBeNull();
-
-    const nodeType = menu.getByRole('radiogroup', { name: /Node type/ });
-    const [first] = within(nodeType).getAllByRole('radio');
-    if (first === undefined) throw new Error('The protocol has no node type.');
-    await userEvent.click(first);
-    await userEvent.click(menu.getByRole('button', { name: 'Insert' }));
-    await waitFor(async () => {
-      await expect(
-        editor.querySelector('[data-inline-value^="function_"]'),
-      ).not.toBeNull();
-    });
   },
 };
 
 /**
- * A function's settings take the keyboard on their first setting. Tab moves
- * round the menu's own controls and never out of it, and Back returns to the
- * list with the keyboard in its search box.
+ * A function whose parameters are left incomplete is taken back as if it
+ * had never been put in, and a screen reader is told why.
  */
-export const BackToTheList: Story = {
+export const AnIncompleteFunctionIsTakenBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
@@ -145,29 +203,32 @@ export const BackToTheList: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
     await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
-    const popover = await body.findByRole('dialog', {
-      name: 'Insert an attribute',
-    });
-    const menu = within(popover);
+    const menu = within(
+      await body.findByRole('dialog', { name: 'Insert an attribute' }),
+    );
     await userEvent.click(
-      menu.getByRole('option', { name: /Number of nodes \(node type\)/ }),
+      menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
     );
-    // The node type is the first setting: its first choice takes the
-    // keyboard.
-    const nodeType = menu.getByRole('radiogroup', { name: /Node type/ });
+    await body.findByRole('listbox', { name: 'Choose a value' });
+
+    // Escape closes the menu, and a second Escape leaves the pill.
+    await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(nodeType.contains(document.activeElement)).toBe(true),
+      expect(
+        body.queryByRole('listbox', { name: 'Choose a value' }),
+      ).toBeNull(),
     );
-
-    const insert = menu.getByRole('button', { name: 'Insert' });
-    insert.focus();
-    await userEvent.tab();
-    await expect(popover.contains(document.activeElement)).toBe(true);
-    await userEvent.tab({ shift: true });
-    await expect(insert).toHaveFocus();
-
-    await userEvent.click(menu.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(menu.getByRole('combobox')).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-inline-value^="function_"]'),
+      ).toBeNull(),
+    );
+    await expect(
+      await canvas.findByText(
+        'Initials was removed, because it needs an attribute.',
+      ),
+    ).toBeInTheDocument();
   },
 };
 

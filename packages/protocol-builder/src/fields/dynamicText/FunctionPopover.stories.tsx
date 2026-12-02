@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import type { RichTextInlineValueHandle } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import type {
   Codebook,
   DynamicValueRole,
@@ -19,7 +20,15 @@ import {
   type TextDefinitions,
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { FunctionPopover, functionValueName } from './FunctionPopover.tsx';
+import {
+  functionIdOf,
+  functionPillDataOf,
+  functionValueName,
+  pillDataFor,
+  pillLeaving,
+  pillUses,
+} from './functionPill.ts';
+import { FunctionPopover } from './FunctionPopover.tsx';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
@@ -35,11 +44,21 @@ const CODEBOOK: Codebook = {
   },
 };
 
-/** The environment of a text about a Person node, owned by a stage. */
+/**
+ * The environment of a text about a Person node, owned by a stage, with the
+ * function's pill as the text's document carries it: its data, which the
+ * popover changes, and which is written to the owner once it is valid (as
+ * the text's editor does).
+ */
 function Environment({
   definitions,
+  writeDefinitions,
   valueName,
-}: Readonly<{ definitions: TextDefinitions; valueName: string }>) {
+}: Readonly<{
+  definitions: TextDefinitions;
+  writeDefinitions: EditorOwner['writeDefinitions'];
+  valueName: string;
+}>) {
   const context: DynamicValueSiteContext = {
     roles: new Set<DynamicValueRole>(['node']),
     entityTypeOf: () => PERSON,
@@ -62,6 +81,36 @@ function Environment({
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const rootId = functionIdOf(valueName);
+  const stored = functionsOf(definitions.functions);
+  const [data, setData] = useState<unknown>(() =>
+    rootId === undefined ? undefined : pillDataFor(rootId, stored),
+  );
+  const write = (next: unknown) => {
+    setData(next);
+    const pill = functionPillDataOf(next);
+    const uses =
+      rootId === undefined || pill === undefined
+        ? undefined
+        : pillUses(rootId, pill);
+    if (uses === undefined) return;
+    writeDefinitions?.((current) => ({
+      ...current,
+      functions: { ...current.functions, ...uses },
+    }));
+  };
+  const handle: RichTextInlineValueHandle = {
+    data: () => data,
+    update: write,
+    closeHistory: () => undefined,
+    // Parameters left incomplete go back to the owner's.
+    leave: () => {
+      const pill = functionPillDataOf(data);
+      if (rootId === undefined || pill === undefined) return;
+      const leaving = pillLeaving(rootId, pill, stored);
+      if (leaving.outcome === 'revert') setData(leaving.data);
+    },
+  };
   return (
     <DynamicTextEnvironmentContext value={environment}>
       <Button ref={setAnchor} onClick={() => setOpen(true)}>
@@ -70,9 +119,13 @@ function Environment({
       <FunctionPopover
         anchor={anchor}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) handle.leave();
+        }}
         valueName={valueName}
         onRemove={() => setRemoved(true)}
+        handle={handle}
       />
       <output data-testid="removed">{removed ? 'removed' : 'kept'}</output>
     </DynamicTextEnvironmentContext>
@@ -83,7 +136,11 @@ function PopoverHarness({ valueName }: Readonly<{ valueName: string }>) {
   const [definitions, setDefinitions] = useState<TextDefinitions>({
     conditions: {},
     functions: {
-      [FIND]: { function: 'findAttribute', about: 'node', search: 'name' },
+      [FIND]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'name' },
+      },
     },
   });
   const owner: EditorOwner = {
@@ -97,7 +154,11 @@ function PopoverHarness({ valueName }: Readonly<{ valueName: string }>) {
     >
       <EditorOwnerContext value={owner}>
         <div className="p-8">
-          <Environment definitions={definitions} valueName={valueName} />
+          <Environment
+            definitions={definitions}
+            writeDefinitions={owner.writeDefinitions}
+            valueName={valueName}
+          />
           <output data-testid="functions">
             {JSON.stringify(definitions.functions)}
           </output>
@@ -114,7 +175,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the pill of a function opens in text: the function’s name, what it does, and its settings, which change the pill as they are chosen. Find attribute lists the attributes that it would find now. Today’s date has no settings. “Remove from this wording” takes the pill out of the text.',
+          'What the pill of a function opens in text: the function’s name, what it does, and its parameters, which change the pill as they are chosen, and so are undone with the text. The editor writes them to the stage once they are valid. Find attribute lists the attributes that it would find now. Today’s date has no parameters. “Remove from this wording” takes the pill out of the text.',
       },
     },
   },
@@ -148,7 +209,9 @@ export const FindAttribute: Story = {
     // the popover has finished opening.
     await waitFor(() =>
       expect(
-        popover.getByText('Attributes of Person nodes that it finds now'),
+        popover.getByText(
+          'Attributes of Person nodes that Find attribute finds now',
+        ),
       ).toBeVisible(),
     );
     const found = popover
@@ -160,15 +223,28 @@ export const FindAttribute: Story = {
     await expect(
       popover.getByText('Enter the text to look for.'),
     ).toBeVisible();
-    // A missing setting changes nothing.
+    // A missing parameter is not written to the stage.
     await expect(canvas.getByTestId('functions')).toHaveTextContent(
-      '"search":"name"',
+      '"search":{"text":"name"}',
     );
     await userEvent.type(search, 'first');
     await waitFor(() =>
       expect(canvas.getByTestId('functions')).toHaveTextContent(
-        '"search":"first"',
+        '"search":{"text":"first"}',
       ),
+    );
+
+    // "Use a value" is drawn as a button, with a fill of its own, and starts
+    // where the fields above it start.
+    const useValue = popover.getByRole('button', { name: 'Use a value' });
+    await expect(getComputedStyle(useValue).backgroundColor).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    await expect(useValue.getBoundingClientRect().left).toBeCloseTo(
+      popover
+        .getByText('Text to look for', { exact: true })
+        .getBoundingClientRect().left,
+      0,
     );
 
     await userEvent.click(
@@ -180,7 +256,7 @@ export const FindAttribute: Story = {
 
 /**
  * A refused edit is not kept: closed and opened again, the popover shows
- * the settings that the function has.
+ * the parameters that the function has.
  */
 export const ReopenedAfterRefusedEdit: Story = {
   play: async ({ canvasElement }) => {
@@ -212,7 +288,7 @@ export const ReopenedAfterRefusedEdit: Story = {
   },
 };
 
-/** Today's date: what it shows, and no settings. */
+/** Today's date: what it shows, and no parameters. */
 export const TodaysDate: Story = {
   args: { valueName: 'now' },
   play: async ({ canvasElement }) => {
@@ -231,7 +307,7 @@ export const TodaysDate: Story = {
       ).toBeVisible(),
     );
     await expect(
-      popover.getByText('This function has no settings.'),
+      popover.getByText('This function has no parameters.'),
     ).toBeInTheDocument();
     await expect(popover.queryByRole('textbox')).toBeNull();
   },

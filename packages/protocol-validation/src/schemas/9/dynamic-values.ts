@@ -13,6 +13,11 @@ import {
 import type { StageSubject } from './common/subjects.ts';
 import { CONDITION_ROLES, type ConditionRole } from './conditions.ts';
 import {
+  type ContextualBinding,
+  contextualArgument,
+  CONTEXTUAL_VALUES,
+} from './contextual-values.ts';
+import {
   BOOLEAN_CASES,
   type DynamicValueRole,
   INTRINSIC_DYNAMIC_VALUES,
@@ -25,12 +30,14 @@ import {
 } from './dynamic-value-names.ts';
 import {
   describeFunction,
+  FUNCTION_DEFINITIONS,
   FUNCTION_RESULT_TYPES,
-  functionInputName,
+  functionInputs,
   functionReadsDynamicAttribute,
   type Functions,
   type FunctionUse,
   FunctionUseSchema,
+  type FunctionValueType,
 } from './functions.ts';
 import { placesByTapping } from './stage-wording/bins.ts';
 import type { VariableType } from './variables/types.ts';
@@ -55,7 +62,15 @@ import { isSameOptionValue } from './variables/variable.ts';
  *   today's date, so that they never depend on the stage and an exporter
  *   can evaluate them. They sit on no stage, so
  *   `codebookDefinitionValueContext` gives what they can show rather than
- *   `dynamicValueRolesAt`.
+ *   `dynamicValueRolesAt`;
+ * - `interfaceText`, the interface text that a protocol rewords (Back,
+ *   Continue, the validation messages, the Narrative Pedigree's key), which
+ *   no stage owns: it is shown outside stages too, so it can show only the
+ *   interview attributes and the contextual values of its own wording
+ *   (`interfaceTextValueContext`).
+ *
+ * Built-in wording at a site may also show the contextual values that its
+ * binding gives it (`DynamicValueSiteContext.contextual`).
  *
  * Text at any site can also choose its wording by a condition: a set of
  * rules asked of what the text can show there (see `conditions.ts`).
@@ -64,7 +79,8 @@ export type DynamicValueSite =
   | 'stageText'
   | 'prompt'
   | 'formField'
-  | 'codebookDefinition';
+  | 'codebookDefinition'
+  | 'interfaceText';
 
 export {
   type AttributeDynamicValueRole,
@@ -224,7 +240,10 @@ export const dynamicValueRolesAt = (
 ): ReadonlySet<DynamicValueRole> => {
   // A codebook definition is about its own entity alone, on whichever stage
   // shows it (`codebookDefinitionValueContext`).
-  if (site === 'codebookDefinition') return new Set<DynamicValueRole>();
+  // Interface text is shown outside stages too, so it is about nobody.
+  if (site === 'codebookDefinition' || site === 'interfaceText') {
+    return new Set<DynamicValueRole>();
+  }
   const roles = new Set<DynamicValueRole>(['ego']);
   if (site === 'prompt') {
     if (DYAD_STAGE_TYPES.has(stage.type)) {
@@ -404,7 +423,9 @@ const caseKeysOfVariable = (
  * - an option of a categorical or ordinal attribute chooses its
  *   `optionCaseKey`. A categorical answer can hold several options at once:
  *   it chooses the first of them, in the codebook's order of the options,
- *   that the select gives a version for.
+ *   that the select gives a version for;
+ * - a categorical contextual value, which Network Canvas supplies as the
+ *   name of its case, chooses the case of that name.
  *
  * `variable` is the attribute's codebook variable, and is not needed for a
  * Boolean value that is not an attribute.
@@ -418,6 +439,11 @@ export const dynamicValueCaseOf = (
   if (typeof value === 'boolean') {
     const key = value ? TRUE_CASE : FALSE_CASE;
     return given.has(key) ? key : undefined;
+  }
+  // A contextual value's case is the string that Network Canvas supplies:
+  // only it reaches here without a variable.
+  if (variable === undefined && typeof value === 'string') {
+    return given.has(value) ? value : undefined;
   }
   const answers: readonly unknown[] = Array.isArray(value) ? value : [value];
   for (const option of variable?.options ?? []) {
@@ -506,6 +532,13 @@ export type DynamicValueSiteContext = Readonly<{
    * (`INTRINSIC_DYNAMIC_VALUES`).
    */
   intrinsics?: ReadonlySet<IntrinsicDynamicValue>;
+  /**
+   * The contextual values that Network Canvas supplies where the text is
+   * shown, by the argument name that the text uses for each (the binding of
+   * a piece of built-in wording, see `contextual-values.ts`). Absent, the
+   * text can use none.
+   */
+  contextual?: ContextualBinding;
   /**
    * The uses of functions declared beside the text, by id (see
    * `functions.ts`). Absent where none are declared.
@@ -637,6 +670,12 @@ const INTRINSIC_NAMES: Readonly<Record<IntrinsicDynamicValue, string>> = {
   interviewId: 'the interview’s ID',
 };
 
+/** The binding of a contextual value's name at a site, read as an own property. */
+const contextualEntryOf = (context: DynamicValueSiteContext, name: string) =>
+  context.contextual !== undefined && Object.hasOwn(context.contextual, name)
+    ? context.contextual[name]
+    : undefined;
+
 /** A use of a function, by its own id, read as an own property. */
 const functionOf = (
   context: DynamicValueSiteContext,
@@ -689,6 +728,12 @@ const describeValue = (
   switch (parsed.kind) {
     case 'intrinsic':
       return INTRINSIC_NAMES[parsed.name];
+    case 'contextual': {
+      const entry = contextualEntryOf(context, parsed.name);
+      return entry === undefined
+        ? `"${parsed.name}"`
+        : CONTEXTUAL_VALUES[entry.value].description;
+    }
     case 'label':
       return `the label of ${roleName(parsed.role, context)}`;
     case 'condition':
@@ -768,11 +813,64 @@ const roleUnavailable = (
 });
 
 /**
+ * The type of the value that `parsed` names at a site, in the codebook's
+ * vocabulary of types (`VariableType`), or undefined when it names nothing
+ * there: an attribute's own type; text for a Label and a dynamic attribute;
+ * a contextual value's type, where the site binds its name;
+ * a function's result (`FUNCTION_DEFINITIONS`); an interview attribute's
+ * type (`now` is a date, the others text); Boolean for logic. Every check of
+ * whether a value fits where it is used (a function's parameter, a menu of
+ * values of one type) asks this.
+ */
+export const dynamicValueTypeOf = (
+  parsed: ParsedDynamicValuePath,
+  context: DynamicValueSiteContext,
+): VariableType | undefined => {
+  switch (parsed.kind) {
+    case 'intrinsic':
+      return INTRINSIC_DYNAMIC_VALUES[parsed.name].type;
+    case 'contextual': {
+      const entry = contextualEntryOf(context, parsed.name);
+      return entry === undefined
+        ? undefined
+        : CONTEXTUAL_VALUES[entry.value].type;
+    }
+    case 'label':
+      return 'text';
+    case 'condition':
+      return context.conditions?.has(parsed.conditionId) === true
+        ? 'boolean'
+        : undefined;
+    case 'function': {
+      const use = functionOf(context, parsed.id);
+      return use === undefined
+        ? undefined
+        : FUNCTION_DEFINITIONS[use.function].result;
+    }
+    case 'dynamicAttribute':
+      return roleDynamicAttributeOf(context, parsed.role, parsed.id) ===
+        undefined
+        ? undefined
+        : 'text';
+    case 'attribute':
+    default:
+      return variableOf(context, parsed.role, parsed.variableId)?.type;
+  }
+};
+
+/** A value type, as the end of "… but that is not …". */
+const VALUE_TYPE_NAMES: Readonly<Record<FunctionValueType, string>> = {
+  text: 'text',
+  number: 'a number',
+};
+
+/**
  * Why the use of a function `id` cannot be read where the text is shown, as
- * the end of "has a function that …", or undefined when it can: a function
- * about a node that the text does not refer to, or one whose parameter
- * (through any number of other functions) is a value that the text cannot
- * read. A parameter that refers to nothing, and a function that reads
+ * the end of "has a function that …", or undefined when it can: a function,
+ * or any function that it reads through its parameters at any depth, about
+ * a node that the text does not refer to; or a parameter that reads a value
+ * that the text cannot read, or a value of a type that the parameter does
+ * not take. A parameter that refers to nothing, and a function that reads
  * itself, are problems of the function's definition, reported there.
  */
 const functionReadProblem = (
@@ -780,26 +878,38 @@ const functionReadProblem = (
   context: DynamicValueSiteContext,
 ): string | undefined => {
   const visited = new Set<string>();
-  let next: string | undefined = id;
-  while (next !== undefined && !visited.has(next)) {
+  const pending = [id];
+  while (pending.length > 0) {
+    const next = pending.shift();
+    if (next === undefined || visited.has(next)) continue;
     visited.add(next);
     const use = functionOf(context, next);
-    if (use === undefined) return undefined;
+    if (use === undefined) continue;
     if ('about' in use && !context.roles.has(use.about)) {
       return context.codebookEntity !== undefined &&
         foreignToCodebook(use.about, context)
         ? `is about ${roleName(use.about, context)}, but ${codebookReason(context.codebookEntity)}`
         : `is about ${roleName(use.about, context)}, which this wording does not refer to`;
     }
-    const input = functionInputName(use);
-    if (input === undefined) return undefined;
-    const read = parseDynamicValueName(input);
-    if (read?.kind === 'function') {
-      next = read.id;
-      continue;
+    for (const input of functionInputs(use)) {
+      const read = parseDynamicValueName(input.name);
+      if (read?.kind === 'function') {
+        pending.push(read.id);
+        continue;
+      }
+      const status = dynamicValueStatus(read, context, [], input.name);
+      if (status.status === 'unavailable') return status.problem;
+      // A contextual value is the one that the wording showing the function
+      // binds to the name: wording that binds none cannot read it.
+      if (read?.kind === 'contextual' && status.status === 'unknown') {
+        return `reads "${read.name}", which is not one of the contextual attributes of this wording`;
+      }
+      const type =
+        read === undefined ? undefined : dynamicValueTypeOf(read, context);
+      if (read !== undefined && type !== undefined && type !== input.values) {
+        return `takes ${describeValue(read, context)}, but that is not ${VALUE_TYPE_NAMES[input.values]}`;
+      }
     }
-    const status = dynamicValueStatus(read, context, [], input);
-    return status.status === 'unavailable' ? status.problem : undefined;
   }
   return undefined;
 };
@@ -858,6 +968,23 @@ export const dynamicValueStatus = (
         optional: INTRINSIC_DYNAMIC_VALUES[parsed.name].optional,
       },
     };
+  }
+  if (parsed.kind === 'contextual') {
+    const entry = contextualEntryOf(context, parsed.name);
+    if (entry === undefined) {
+      return {
+        status: 'unknown',
+        problem:
+          context.contextual === undefined
+            ? `cannot use "${parsed.name}": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date`
+            : `cannot use "${parsed.name}": it is not one of the contextual attributes of this wording`,
+      };
+    }
+    const argument = contextualArgument(entry, caseKeys);
+    if ('wrong' in argument) {
+      return wrongCaseProblem(description, 'for a case that it does not have');
+    }
+    return { status: 'available', argument };
   }
   if (parsed.kind === 'condition') {
     const condition = context.conditions?.get(parsed.conditionId);
@@ -935,8 +1062,9 @@ export const dynamicValueStatus = (
     }
     const numeric = FUNCTION_RESULT_TYPES[use.function] === 'number';
     // A function whose result is text may find no answer. A number is always
-    // there, unless the node that it is about may have nothing on screen. (A
-    // function whose result is a number reads no other value.)
+    // there, unless the node that it is about may have nothing on screen.
+    // (Node number and Number of nodes, the functions whose result is a
+    // number, read no other value.)
     const absent =
       'about' in use && (context.absentRoles?.has(use.about) ?? false);
     // Logic cannot choose by a Label or a dynamic attribute, nor by a
@@ -1220,3 +1348,18 @@ export const codebookDefinitionValueContext = ({
     variablesFor: (role) => (role === entity ? variables : undefined),
   };
 };
+
+/**
+ * What interface text can show (the `interfaceText` site): the interview
+ * attributes and the contextual values of its own wording (`binding`), and
+ * nothing about anybody. No stage owns it, so it has no conditions and no
+ * functions, and it is shown outside stages too.
+ */
+export const interfaceTextValueContext = (
+  binding: ContextualBinding | undefined,
+): DynamicValueSiteContext => ({
+  roles: new Set<DynamicValueRole>(),
+  participantRoles: new Set<DynamicValueRole>(),
+  ...(binding === undefined ? {} : { contextual: binding }),
+  variablesFor: () => undefined,
+});

@@ -59,6 +59,8 @@ const evaluate = (
       : readOwnProperty(sources.functions, functionId);
   if (use === undefined) return MISSING;
   const inner = readingAlso(reading, key);
+  // Logic reads every value as it is: text as its answer, a number as a
+  // number.
   return functionResult(use, sources, (name) =>
     readNamed(name, sources, inner),
   );
@@ -104,6 +106,14 @@ const readValue = (
       return isUnanswered(value)
         ? MISSING
         : { missing: false, value, intrinsic: parsed.name };
+    }
+    case 'contextual': {
+      // A list is read whole; an empty one, as an empty name, is missing.
+      const value =
+        sources.contextual === undefined
+          ? undefined
+          : readOwnProperty(sources.contextual, parsed.name);
+      return isUnanswered(value) ? MISSING : { missing: false, value };
     }
     case 'label': {
       // A label that the host shows in place of the codebook Label, shown as

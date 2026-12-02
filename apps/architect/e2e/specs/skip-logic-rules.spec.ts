@@ -181,8 +181,8 @@ test('rules in a node type’s Label compare a function and never ask whether th
     .getByRole('button', { name: 'Edit entity' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
-  const section = dialog.getByRole('region', { name: 'Label' });
-  await section.getByRole('button', { name: 'Label', exact: true }).click();
+  const section = dialog.getByRole('region', { name: 'Custom label' });
+  await section.getByRole('switch', { name: 'Custom label' }).click();
 
   // The Label becomes one word, made inline logic.
   const label = section.getByRole('textbox', { name: 'Label' });

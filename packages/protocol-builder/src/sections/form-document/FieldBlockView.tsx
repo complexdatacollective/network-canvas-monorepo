@@ -10,6 +10,7 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   blockActionProps,
+  BlockDeleteButton,
   BlockTab,
   type RichTextFieldBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -25,7 +26,13 @@ import {
 } from '../../fields/VariablePill.tsx';
 import { useLatest } from '../../state/useLatest.ts';
 import { FieldControlLanguage } from './FieldControlLanguage.tsx';
-import { fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
+import {
+  CONTROL_MENU_CLOSED,
+  type ControlMenuState,
+  FieldControlPicker,
+  type FieldControlPickerProps,
+} from './FieldControlPicker.tsx';
+import { controlOf, fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
 import { FieldSettingsPopover } from './FieldSettingsPopover.tsx';
 import { FieldTextInTable } from './FieldTextInTable.tsx';
 import {
@@ -46,28 +53,44 @@ function ControlSkeleton() {
   return <Skeleton className="h-12 w-full rounded-full" />;
 }
 
+/** A block that shows no list of input controls ignores a refusal. */
+const ignoreRefusal = () => undefined;
+
 /**
  * What both views of a field block share: the field's attribute, the block
  * registered for the attribute picker, and the picker, opened from the block.
+ * `showControlRefusal` opens the block's list of input controls with a
+ * refused write, where the view draws one.
  */
-function useFieldBlock({
-  attributes,
-  editable,
-  empty,
-  update,
-  remove,
-  select,
-  element,
-}: RichTextFieldBlockViewProps) {
+function useFieldBlock(
+  {
+    attributes,
+    editable,
+    empty,
+    update,
+    remove,
+    select,
+    element,
+  }: RichTextFieldBlockViewProps,
+  showControlRefusal: (message: string) => void = ignoreRefusal,
+) {
   const environment = useFormDocumentEnvironment();
-  const { fieldId, variable: variableId } = attributes;
+  const { fieldId, variable: variableId, component } = attributes;
   const variable =
     variableId === '' ? undefined : environment.variables[variableId];
   const indeterminate = variableId === '';
   const missing = !indeterminate && variable === undefined;
 
   // The picker finishes the block it was opened for through these.
-  const latest = useLatest({ update, remove, select, element, empty });
+  const latest = useLatest({
+    update,
+    remove,
+    select,
+    element,
+    empty,
+    component,
+    showControlRefusal,
+  });
   const { registerBlock } = environment;
   useEffect(
     () =>
@@ -75,7 +98,11 @@ function useFieldBlock({
         update: (changes) => latest().update(changes),
         remove: () => latest().remove(),
         select: () => latest().select(),
-        isEmpty: () => latest().empty,
+        // A field whose input control was chosen has something to keep.
+        isEmpty: () => latest().empty && latest().component === '',
+        hasText: () => !latest().empty,
+        control: () => latest().component,
+        showControlRefusal: (message) => latest().showControlRefusal(message),
         element: () => latest().element(),
       }),
     [fieldId, latest, registerBlock],
@@ -157,19 +184,32 @@ function FieldPill({
 
 /**
  * The control that the attribute is collected with, as a picture: it takes
- * no answer, no focus and no click, so a click on it reaches the block.
+ * no answer and no focus. Where the field's input control can be chosen
+ * (`picker`), a button covers it that opens the list of input controls; a
+ * click elsewhere in the block reaches the block. A field without an
+ * attribute draws a skeleton, named by its input control once one is chosen.
  */
 function FieldControlPreview({
   attributes,
   variable,
   labelId,
+  picker,
 }: Readonly<{
   attributes: RichTextFieldBlockViewProps['attributes'];
   variable: Readonly<Variable> | undefined;
   labelId: string;
+  picker: Omit<
+    FieldControlPickerProps,
+    'children' | 'fieldId' | 'variableId' | 'variable' | 'draftControl'
+  > | null;
 }>) {
   const environment = useFormDocumentEnvironment();
-  const { fieldId, variable: variableId, showValidationHints } = attributes;
+  const {
+    fieldId,
+    variable: variableId,
+    showValidationHints,
+    component,
+  } = attributes;
   const label = useMemo(
     (): LocalizedString => ({ [environment.locale]: fieldId }),
     [environment.locale, fieldId],
@@ -178,13 +218,8 @@ function FieldControlPreview({
     () => fieldDefinitionOf(variableId, variable, showValidationHints, label),
     [label, showValidationHints, variable, variableId],
   );
-  return (
-    <div
-      contentEditable={false}
-      inert
-      className={cx('select-none', variableId === '' && 'opacity-60')}
-      data-field-control=""
-    >
+  const drawn = (
+    <div inert className={cx('select-none', variableId === '' && 'opacity-60')}>
       {definition === undefined || environment.localization === undefined ? (
         <ControlSkeleton />
       ) : (
@@ -201,6 +236,23 @@ function FieldControlPreview({
             />
           </FieldControlLanguage>
         </InterviewI18nProvider>
+      )}
+    </div>
+  );
+  return (
+    <div contentEditable={false} className="relative" data-field-control="">
+      {picker === null ? (
+        drawn
+      ) : (
+        <FieldControlPicker
+          {...picker}
+          fieldId={fieldId}
+          variableId={variableId}
+          variable={variable}
+          draftControl={component}
+        >
+          {drawn}
+        </FieldControlPicker>
       )}
     </div>
   );
@@ -228,14 +280,17 @@ const isBlockClick = (event: MouseEvent<HTMLDivElement>): boolean => {
  * A field of a form in a stage editor, drawn as the participant meets it:
  * the question and hint, which the researcher types in place, and the
  * control that the attribute is collected with. The control is a picture: it
- * takes no answer and no focus. While the pointer is over the field, or the
- * field is selected, its tab shows the attribute's pill and the settings
- * button, which the field's settings open from. Clicking the control selects
- * the field.
+ * takes no answer. While the pointer is over the field, or the field is
+ * selected, its tab shows the attribute's pill, the settings button, which
+ * the field's settings open from, and the button that deletes the field.
+ * Clicking the control opens the list of input controls
+ * (`FieldControlPicker`) and selects the field.
  *
  * Indeterminate while it has no attribute: a dashed outline, a skeleton
  * control, and a "Choose an attribute" button in its tab, which opens the
- * attribute list (as a click on the field does).
+ * attribute list (as a click on the field outside its control does). Its
+ * input control can be chosen first, and then decides which attributes it
+ * can be given.
  */
 export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
   const {
@@ -256,14 +311,28 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
   const { fieldId } = attributes;
   const labelId = useId();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { variable, indeterminate, missing, openPicker } = useFieldBlock(props);
+  const [controlMenu, setControlMenu] =
+    useState<ControlMenuState>(CONTROL_MENU_CLOSED);
+  const { variable, indeterminate, missing, openPicker } = useFieldBlock(
+    props,
+    (refusal) => setControlMenu({ open: true, refusal }),
+  );
 
   // A field without an attribute, or whose attribute the codebook no longer
   // has, has its attribute list in place of its settings.
   const needsAttribute = indeterminate || missing;
   const showsSettings = settingsOpen && editable && !needsAttribute;
+  // The input control can be chosen for an attribute that a control can
+  // collect, and for a field that has no attribute yet: not for one whose
+  // attribute was deleted, which its pill repairs.
+  const choosesControl =
+    editable &&
+    (indeterminate ||
+      (variable !== undefined && controlOf(variable) !== undefined));
+  const controlMenuOpen = choosesControl && controlMenu.open;
   const showsTab =
-    editable && (hovered || (selected && active) || showsSettings);
+    editable &&
+    (hovered || (selected && active) || showsSettings || controlMenuOpen);
 
   // While a problem with the form's fields is shown, the field that has it
   // answers for them (see `FormDocumentStageEnvironment.fieldsIssue`): it
@@ -284,8 +353,8 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
     if (event.target === event.currentTarget) select();
   };
 
-  // A click anywhere in the block outside its question and hint (the
-  // control) selects the field, as a click on a file's block does. A field
+  // A click anywhere in the block outside its question, its hint and its
+  // control selects the field, as a click on a file's block does. A field
   // without an attribute opens its attribute list instead.
   const selectFromClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!editable || !isBlockClick(event)) return;
@@ -327,13 +396,13 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
               attributes={attributes}
               variable={variable}
               update={update}
-              remove={remove}
               select={select}
               selectKeepingFocus={selectKeepingFocus}
               open={showsSettings}
               onOpenChange={setSettingsOpen}
             />
           )}
+          <BlockDeleteButton name="Delete field" onClick={remove} />
         </BlockTab>
       )}
       {/* Spaced from the control as the interview spaces a field's label. */}
@@ -344,6 +413,17 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
         attributes={attributes}
         variable={variable}
         labelId={labelId}
+        picker={
+          choosesControl
+            ? {
+                setDraftControl: (component) => update({ component }),
+                selectKeepingFocus,
+                showsTab,
+                menu: controlMenu,
+                onMenuChange: setControlMenu,
+              }
+            : null
+        }
       />
     </div>
   );

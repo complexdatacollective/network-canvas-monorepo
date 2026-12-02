@@ -59,7 +59,6 @@ import { runtimeMessages } from '../../i18n/runtimeMessages';
 import {
   useLocalizedString,
   useContentLocale,
-  useResolveLocalizedMessage,
   useResolveLocalizedString,
 } from '../../localization/ProtocolLocalizationProvider';
 import { useStageWording } from '../../localization/useStageWording';
@@ -140,8 +139,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       <DynamicTextParts parts={panelTitleParts} />
     );
   const subject = useStageSubjectName();
-  const resolveMessage = useResolveLocalizedMessage();
-  const allAddedNotice = resolveMessage(wording.text('allAddedNotice'), {
+  const resolve = useResolveLocalizedString();
+  const allAddedNotice = resolve(wording.text('allAddedNotice'), {
     subject,
   }).text;
   // The protocol's interface text words the search (`search.searchLabel`).
@@ -219,7 +218,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   // --- Sort setup ---
   const sortOptions = useStageSelector(getSortOptions);
-  const resolve = useResolveLocalizedString();
   const contentLocale = useContentLocale();
 
   // Sort buttons take plain text, so their labels are resolved here.

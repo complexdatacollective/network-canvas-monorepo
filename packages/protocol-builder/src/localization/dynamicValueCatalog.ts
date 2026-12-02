@@ -1,13 +1,16 @@
 import {
   CASED_VARIABLE_TYPES,
+  CONTEXTUAL_VALUES,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
   dynamicValueStatus,
+  dynamicValueTypeOf,
   dynamicValueUnshowableReason,
   FALSE_CASE,
-  FUNCTION_RESULT_TYPES,
-  functionInputName,
+  FUNCTION_DEFINITIONS,
+  type FunctionInput,
+  functionInputs,
   type FunctionUse,
   INTRINSIC_DYNAMIC_VALUES,
   type IntrinsicDynamicValue,
@@ -17,6 +20,7 @@ import {
   type ParsedDynamicValuePath,
   parseDynamicValueName,
   TRUE_CASE,
+  type VariableType,
 } from '@codaco/protocol-validation';
 
 /**
@@ -40,6 +44,7 @@ export type DynamicValueChoice = Readonly<{
    */
   kind:
     | 'intrinsic'
+    | 'contextual'
     | 'attribute'
     | 'label'
     | 'dynamicAttribute'
@@ -51,13 +56,13 @@ export type DynamicValueChoice = Readonly<{
   function?: FunctionUse;
   /**
    * The role whose value it is: for a function, the role of the entity that
-   * it is read on. Undefined for an interview value and for a function that
-   * is about no entity (Number of nodes).
+   * it is read on. Undefined for an interview value, a contextual value and
+   * a function that is about no entity (Number of nodes).
    */
   role: DynamicValueRole | undefined;
   /**
-   * The attribute's id, the dynamic attribute's id, the function's id, or
-   * the interview value's key; empty for a label.
+   * The attribute's id, the dynamic attribute's id, the function's id, the
+   * interview value's key, or the contextual value's id; empty for a label.
    */
   variableId: string;
   /**
@@ -65,23 +70,33 @@ export type DynamicValueChoice = Readonly<{
    * undefined for anything else.
    */
   variableName: string | undefined;
-  variableType: string;
+  /**
+   * Its type, as `dynamicValueTypeOf` gives it for every kind of value: the
+   * one type vocabulary of values, by which a function's parameter accepts
+   * only the values of its own type.
+   */
+  variableType: VariableType;
   /** Whether it can be missing, so text shows it only when it is not. */
   optional: boolean;
   /** Whether text can choose a version by its number. */
   numeric: boolean;
   /**
    * The answers text can choose a version by, for a categorical, ordinal or
-   * boolean attribute, each with the case key that chooses it.
+   * boolean attribute, each with the case key that chooses it; for a Boolean
+   * or categorical contextual value, the cases that its wording gives a
+   * version (`true` alone for a Boolean value, as Network Canvas's wording
+   * gives `true` and any other value).
    */
   options: readonly DynamicValueOption[];
   /**
    * Why text cannot show it as words, though it can choose wording by it, or
    * undefined when it can: a yes/no attribute shows its answers' labels, so
    * one without labels for both answers needs them first (`needsLabels`),
-   * and an on/off switch, which never has any, cannot be shown (`switch`).
+   * an on/off switch, which never has any, cannot be shown (`switch`), and a
+   * Boolean or categorical contextual value only chooses the version of the
+   * wording that is shown (`chooses`).
    */
-  unshowable: 'needsLabels' | 'switch' | undefined;
+  unshowable: 'needsLabels' | 'switch' | 'chooses' | undefined;
 }>;
 
 export type DynamicValueOption = Readonly<{
@@ -151,10 +166,58 @@ const FLAG_OPTIONS: readonly DynamicValueOption[] = [
 ];
 
 /**
- * Everything text at this place can show: for each available role its node's
- * label, where it is a node, and its attributes in codebook order, the roles
- * this place is about first and the participant's own after them, then the
- * interview's own values.
+ * The contextual values that built-in wording at this place can show or
+ * choose its version by (`DynamicValueSiteContext.contextual`), in the order
+ * in which its binding names them.
+ */
+const contextualChoices = (
+  context: DynamicValueSiteContext,
+): DynamicValueChoice[] =>
+  Object.entries(context.contextual ?? {}).flatMap(
+    ([name, entry]): DynamicValueChoice[] => {
+      const parsed: ParsedDynamicValuePath = { kind: 'contextual', name };
+      if (dynamicValueStatus(parsed, context).status !== 'available') {
+        return [];
+      }
+      const { type } = CONTEXTUAL_VALUES[entry.value];
+      const options: DynamicValueOption[] =
+        type === 'boolean'
+          ? [...FLAG_OPTIONS]
+          : type === 'categorical'
+            ? (entry.cases ?? []).map((caseKey) => ({
+                caseKey,
+                value: caseKey,
+                label: undefined,
+              }))
+            : [];
+      return [
+        {
+          name,
+          kind: 'contextual',
+          role: undefined,
+          variableId: entry.value,
+          variableName: undefined,
+          variableType: dynamicValueTypeOf(parsed, context) ?? type,
+          // Network Canvas always supplies it, though a name or a list of
+          // names can be empty.
+          optional: type === 'text',
+          numeric: type === 'number',
+          options,
+          unshowable:
+            type === 'boolean' || type === 'categorical'
+              ? 'chooses'
+              : undefined,
+        },
+      ];
+    },
+  );
+
+/**
+ * Everything text at this place can show: the contextual values of built-in
+ * wording first, then for each available role its node's label, where it is
+ * a node, and its attributes in codebook order, the roles this place is
+ * about first and the participant's own after them, then the interview's own
+ * values.
  */
 export const dynamicValueChoices = (
   context: DynamicValueSiteContext,
@@ -173,7 +236,9 @@ export const dynamicValueChoices = (
         role: undefined,
         variableId: name,
         variableName: undefined,
-        variableType: INTRINSIC_DYNAMIC_VALUES[name].type,
+        variableType:
+          dynamicValueTypeOf({ kind: 'intrinsic', name }, context) ??
+          INTRINSIC_DYNAMIC_VALUES[name].type,
         optional: INTRINSIC_DYNAMIC_VALUES[name].optional,
         numeric: false,
         options: [],
@@ -191,7 +256,7 @@ export const dynamicValueChoices = (
         role,
         variableId: '',
         variableName: undefined,
-        variableType: 'text',
+        variableType: dynamicValueTypeOf(parsed, context) ?? 'text',
         // Missing only where no node may be on screen.
         optional: status.argument.optional,
         numeric: false,
@@ -217,7 +282,7 @@ export const dynamicValueChoices = (
           role: about ?? 'ego',
           variableId: '',
           variableName: undefined,
-          variableType: 'boolean',
+          variableType: dynamicValueTypeOf(parsed, context) ?? 'boolean',
           optional: false,
           numeric: false,
           options: FLAG_OPTIONS,
@@ -249,7 +314,8 @@ export const dynamicValueChoices = (
                   typeof full.name === 'string' && full.name.trim() !== ''
                     ? full.name
                     : undefined,
-                variableType: variable.type,
+                variableType:
+                  dynamicValueTypeOf(parsed, context) ?? variable.type,
                 optional: true,
                 numeric:
                   variable.type === 'number' || variable.type === 'scalar',
@@ -283,7 +349,7 @@ export const dynamicValueChoices = (
                 role,
                 variableId: id,
                 variableName: name,
-                variableType: 'text',
+                variableType: dynamicValueTypeOf(parsed, context) ?? 'text',
                 optional: true,
                 numeric: false,
                 options: [],
@@ -309,7 +375,9 @@ export const dynamicValueChoices = (
           role: functionRoleOf(use, context.functions),
           variableId: id,
           variableName: undefined,
-          variableType: FUNCTION_RESULT_TYPES[use.function],
+          variableType:
+            dynamicValueTypeOf(parsed, context) ??
+            FUNCTION_DEFINITIONS[use.function].result,
           optional: status.argument.optional,
           numeric: status.argument.numeric,
           options: [],
@@ -327,7 +395,13 @@ export const dynamicValueChoices = (
     ...attributesOf(role),
     ...dynamicAttributesOf(role),
   ]);
-  return [...attributes, ...intrinsics, ...functions, ...conditions];
+  return [
+    ...contextualChoices(context),
+    ...attributes,
+    ...intrinsics,
+    ...functions,
+    ...conditions,
+  ];
 };
 
 /**
@@ -336,7 +410,7 @@ export const dynamicValueChoices = (
  * whose results it takes, among `functions`); undefined for one that is
  * about no entity (Number of nodes).
  */
-export const functionRoleOf = (
+const functionRoleOf = (
   use: FunctionUse,
   functions: Readonly<Record<string, FunctionUse>> = {},
 ): DynamicValueRole | undefined => {
@@ -345,9 +419,13 @@ export const functionRoleOf = (
   while (current !== undefined && !seen.has(current)) {
     seen.add(current);
     if ('about' in current) return current.about;
-    const input = functionInputName(current);
-    const parsed =
-      input === undefined ? undefined : parseDynamicValueName(input);
+    // Only the value whose answer the function changes decides its role;
+    // a parameter that controls what it reads never does.
+    const input: FunctionInput | undefined = functionInputs(current).find(
+      ({ effect }) => effect === 'subject',
+    );
+    const parsed: ParsedDynamicValuePath | undefined =
+      input === undefined ? undefined : parseDynamicValueName(input.name);
     if (parsed === undefined) return undefined;
     if (parsed.kind !== 'function') {
       return 'role' in parsed ? parsed.role : undefined;

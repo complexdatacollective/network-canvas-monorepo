@@ -44,12 +44,15 @@ export type ValidationRuleProps = Readonly<{
   onTextChange(ruleKey: string, text: string): void;
   onCommit(ruleKey: string, text: string): void;
   onValueExit(ruleKey: string, text: string): void;
+  /** What else describes the rule, such as a note under its group's heading. */
+  describedBy?: string;
 }>;
 
+// Rows are spaced by their own margin, in a list or in two columns; the
+// list takes it away under its last row.
 const ROW_BASE =
-  'flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded px-5 whitespace-normal transition-colors duration-300 ease-in-out';
-const ROW_OFF = `${ROW_BASE} py-3`;
-const ROW_ON = `${MULTI_SELECT_RULE_CLASSES} ${ROW_BASE}`;
+  'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded px-3 py-1.5 whitespace-normal transition-colors duration-300 ease-in-out';
+const ROW_ON = cx(MULTI_SELECT_RULE_CLASSES, ROW_BASE);
 
 /**
  * One validation rule: a switch, whatever value the rule takes, and what is
@@ -74,6 +77,7 @@ export default function ValidationRule({
   onTextChange,
   onCommit,
   onValueExit,
+  describedBy: describedByAlso,
 }: ValidationRuleProps) {
   const intl = useAppIntl();
   const rowId = useId();
@@ -88,8 +92,12 @@ export default function ValidationRule({
   const takesTarget = isValidationWithListValue(ruleKey);
 
   const describedBy =
-    fieldDescribedBy(rowId, { hint: Boolean(hint), error: hasIssues }) ||
-    undefined;
+    [
+      fieldDescribedBy(rowId, { hint: Boolean(hint), error: hasIssues }),
+      describedByAlso,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   const handleValueKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;
@@ -100,8 +108,8 @@ export default function ValidationRule({
   };
 
   return (
-    <div className={isOn ? ROW_ON : ROW_OFF}>
-      <div className="flex flex-1 items-center gap-4">
+    <div className={cx(isOn ? ROW_ON : ROW_BASE, 'mb-2')}>
+      <div className="flex flex-1 items-center gap-3">
         <ToggleField
           name={`validation-${ruleKey}`}
           value={isOn}
@@ -117,11 +125,12 @@ export default function ValidationRule({
         <span id={ids.label}>{label}</span>
       </div>
 
+      {/* Under the rule's name, as wide as its column. */}
       {isOn && takesNumber && (
-        <div className="contents">
+        <div className="w-full basis-full">
           <InputField
             name={`validation-value-${ruleKey}`}
-            className="w-36"
+            className="w-full"
             aria-label={label}
             aria-invalid={hasIssues || undefined}
             aria-describedby={describedBy}

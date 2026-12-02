@@ -25,9 +25,11 @@ Read more about [forms](https://documentation.networkcanvas.com/design-protocols
 <!-- section: form-fields -->
 <!-- field: form.content -->
 
-To open the settings of a field, select the field, and then choose its settings button or press Enter. In the settings, you can choose its **Attribute** and the **Input control** that the participant answers with, change its options and validation, and switch on **Show validation hints**. **Delete field** removes the field from the form.
+To change the input control that the participant answers with, click the field's input control and choose another.
 
-The input control, options and validation are part of the attribute, so a change to them applies to every form that uses the attribute.
+To open the settings of a field, select the field, and then choose its settings button or press Enter. In the settings, you can choose its **Attribute**, change its options and validation, and switch on **Show validation hints**. The delete button, which is marked with a bin, is beside the settings button. It removes the field from the form.
+
+The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute.
 
 When the protocol has more than one language, each language has its own form, and the forms in different languages can contain different fields. A field has the same settings in every language that contains it.
 

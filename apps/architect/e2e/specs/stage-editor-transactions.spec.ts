@@ -7,6 +7,7 @@ import { openValidationSection } from '../pageobjects/editor-sections/form-field
 import {
   addFormField,
   closeFieldSettings,
+  deleteField,
   openFieldSettings,
 } from '../pageobjects/editor-sections/forms.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
@@ -261,14 +262,7 @@ test('the attribute a discarded field created is not kept in the codebook', asyn
     promptText: 'Something we will discard.',
   });
 
-  const settings = await openFieldSettings(
-    section,
-    'Something we will discard.',
-  );
-  await settings
-    .getByRole('button', { name: 'Delete field', exact: true })
-    .click();
-  await expect(settings).toBeHidden();
+  await deleteField(section, 'Something we will discard.');
 
   await leaveWithoutSaving(architectPage);
 

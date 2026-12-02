@@ -17,7 +17,6 @@ import type {
   FieldValidationFunction,
   FieldValue,
 } from '@codaco/fresco-ui/form/store/types';
-import { localizedMessageProblemText } from '@codaco/protocol-builder/fields/LocalizedMessageField';
 import {
   type CurrentProtocol,
   expectedLocalesOf,
@@ -199,7 +198,9 @@ const dynamicValueProblem = (
       path: [...row.path],
       value,
       dynamicValues: row.dynamicValues,
-      ...(row.arguments !== undefined && { arguments: row.arguments }),
+      ...(row.contextualValues !== undefined && {
+        contextualValues: row.contextualValues,
+      }),
     },
   ];
   // The text of a codebook entity type's definitions is checked against its
@@ -320,20 +321,14 @@ const cellValidation =
           if (issue !== undefined) {
             fail(
               declaredRuleMessage(issue, intl) ??
-                (row.arguments === undefined
-                  ? undefined
-                  : localizedMessageProblemText(
-                      { [locale]: text },
-                      row.arguments,
-                      intl,
-                    )) ??
                 describeUnusableText(intl, issue.message),
             );
             return;
           }
           // Checked against the conditions and uses of functions as the
           // table holds them, so a condition created in a cell is known to
-          // the text that tests it.
+          // the text that tests it, and built-in wording against the
+          // contextual attributes that it must show.
           const problem = dynamicValueProblem(
             protocolInTable(state, formValues) ?? protocol,
             row,

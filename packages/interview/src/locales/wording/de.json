@@ -201,7 +201,6 @@
   "interview.stageWording.nameGeneratorQuickAdd.addNamePlaceholder": "Namen eingeben und mit Enter bestätigen",
   "interview.stageWording.nameGeneratorRoster.allAddedNotice": "Aus dieser Liste gibt es nichts mehr hinzuzufügen.",
   "interview.stageWording.nameGeneratorRoster.panelTitle": "Zum Hinzufügen verfügbar",
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": "Ohne Namen {count}",
   "interview.stageWording.narrative.attributesHeading": "Attribute",
   "interview.stageWording.narrative.groupsHeading": "Gruppen",
   "interview.stageWording.narrative.linksHeading": "Verbindungen",

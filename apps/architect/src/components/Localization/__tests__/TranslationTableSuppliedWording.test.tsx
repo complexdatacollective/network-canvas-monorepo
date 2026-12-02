@@ -48,14 +48,47 @@ const save = async (user: ReturnType<typeof userEvent.setup>) => {
 const heldInterfaceText = (store: RenderedTable['store']) =>
   getProtocol(store.getState())?.interfaceText;
 
+/** The English cell of the Back button's wording, before it has focus. */
+const backCell = () =>
+  screen.getByRole('button', { name: /Back button English$/ });
+
+/**
+ * Opens the cell of the Back button's wording, and gives its editor with
+ * everything in it selected: interface text is edited as any other text
+ * that can show values.
+ */
+const openBack = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(backCell());
+  const editor = await screen.findByRole('textbox', {
+    name: /Back button English$/,
+  });
+  await waitFor(() => expect(editor).toHaveFocus());
+  await user.keyboard('{Control>}a{/Control}');
+  return editor;
+};
+
+/** Leaves the cell for the stage name's English cell. */
+const leaveCell = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(
+    screen.getByRole('textbox', { name: /Stage name English$/ }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', { name: /Back button English$/ }),
+    ).not.toBeInTheDocument(),
+  );
+};
+
 describe('a text Network Canvas words, in the translation table', () => {
   it("shows Network Canvas's wording where the protocol has none, and stores a rewording", async () => {
     const { store, user } = renderTranslationTable(study());
     expect(heldInterfaceText(store)).toBeUndefined();
+    expect(backCell().closest('td')).toHaveTextContent(/^Back/);
 
-    const back = screen.getByDisplayValue('Back');
-    await user.clear(back);
-    await user.type(back, 'Previous');
+    const editor = await openBack(user);
+    expect(editor).toHaveTextContent(/^Back$/);
+    await user.keyboard('Previous');
+    await leaveCell(user);
     await save(user);
 
     expect(heldInterfaceText(store)).toEqual({
@@ -68,16 +101,16 @@ describe('a text Network Canvas words, in the translation table', () => {
       study({ navigation: { back: { en: 'Previous' } } }),
     );
 
-    const back = screen.getByDisplayValue('Previous');
-    await user.clear(back);
-    await user.tab();
+    await openBack(user);
+    await user.keyboard('{Backspace}');
+    await leaveCell(user);
 
-    expect(back).toHaveValue('Back');
-    expect(back).not.toHaveAttribute('aria-invalid', 'true');
+    expect(backCell().closest('td')).toHaveTextContent(/^Back/);
+    expect(backCell()).not.toHaveAttribute('aria-invalid', 'true');
 
     await save(user);
     expect(heldInterfaceText(store)).toBeUndefined();
-    expect(back).toHaveValue('Back');
+    expect(backCell().closest('td')).toHaveTextContent(/^Back/);
   });
 
   // A save started from the keyboard checks the cells before the emptied
@@ -87,16 +120,17 @@ describe('a text Network Canvas words, in the translation table', () => {
       study({ navigation: { back: { en: 'Previous' } } }),
     );
 
-    const back = screen.getByDisplayValue('Previous');
-    await user.clear(back);
-    expect(back).toHaveFocus();
-    const button = screen.getByRole('button', { name: 'Save' });
-    fireEvent.click(button);
+    const editor = await openBack(user);
+    await user.keyboard('{Backspace}');
+    expect(editor).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(heldInterfaceText(store)).toBeUndefined());
-
-    expect(back).toHaveFocus();
-    await waitFor(() => expect(back).toHaveValue('Back'));
-    expect(back).not.toHaveAttribute('aria-invalid', 'true');
+    // The cell keeps focus, not refused, and reads as Network Canvas words
+    // it once it is left.
+    expect(editor).toHaveFocus();
+    expect(editor).not.toHaveAttribute('aria-invalid', 'true');
+    await leaveCell(user);
+    expect(backCell().closest('td')).toHaveTextContent(/^Back/);
   });
 
   it('stores nothing for a rewording typed back to exactly what Network Canvas says', async () => {
@@ -104,9 +138,9 @@ describe('a text Network Canvas words, in the translation table', () => {
       study({ navigation: { back: { en: 'Previous' } } }),
     );
 
-    const back = screen.getByDisplayValue('Previous');
-    await user.clear(back);
-    await user.type(back, 'Back');
+    await openBack(user);
+    await user.keyboard('Back');
+    await leaveCell(user);
     await save(user);
 
     expect(heldInterfaceText(store)).toBeUndefined();

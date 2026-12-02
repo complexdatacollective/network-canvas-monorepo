@@ -10,7 +10,6 @@ import { MISSING_CASE } from './dynamicValueMessages.ts';
 import { fieldBlockMarkdown, readFieldBlockUrl } from './fieldBlock.ts';
 import { type ConditionVersion, type Logic, logicVersions } from './logic.ts';
 import { markdownTree } from './markdownTree.ts';
-import { isPluralCategory } from './messageArguments.ts';
 import {
   type MessageNode,
   type MessageSwitch,
@@ -18,6 +17,7 @@ import {
   messageStructure,
   printMessageStructure,
 } from './messageStructure.ts';
+import { isPluralCategory } from './pluralCounts.ts';
 
 /**
  * Text of several lines read as a document: runs of markdown, the fields of a
@@ -159,6 +159,8 @@ const trimRun = (run: readonly MessageNode[]): MessageNode[] => {
 
 type MarkdownTreeNode = Readonly<{
   type: string;
+  /** A heading's level: 1 for `#`. */
+  depth?: number;
   url?: string;
   alt?: string | null;
   children?: readonly MarkdownTreeNode[];
@@ -318,23 +320,62 @@ type LogicReading<C> = Readonly<{
 }>;
 
 /**
+ * The versions of a plural on `argument` read as a number's versions, or
+ * undefined when it has an offset or a version that is not a plural category
+ * (an exact `=0`). `at` is where the plural's versions sit.
+ */
+const countedOf = <C>(
+  plural: MessageSwitch,
+  argument: string,
+  at: readonly string[],
+  read: LogicReading<C>['read'],
+): Extract<Logic<C>, { kind: 'number' }>['counted'] | undefined => {
+  if (
+    plural.offset !== undefined ||
+    plural.versions.some(({ key }) => !isPluralCategory(key))
+  ) {
+    return undefined;
+  }
+  const readCounted = (nodes: readonly MessageNode[], key: string) =>
+    read(withCountAsValue(nodes, argument), [...at, key]);
+  return {
+    versions: plural.versions.flatMap(({ key, nodes }) =>
+      isPluralCategory(key) && key !== OTHER_CASE
+        ? [{ category: key, content: readCounted(nodes, key) }]
+        : [],
+    ),
+    other: readCounted(versionOf(plural, OTHER_CASE)?.nodes ?? [], OTHER_CASE),
+  };
+};
+
+/**
  * The logic a switch is, or undefined when its shape is none of the kinds:
  * `{condition_<id>, select, true {…} other {…}}` (`false` for "If not", and
  * an `other` that is one further such switch for "else if");
  * `{<value>, select, missing {…} <case key> {…} other {…}}` for each answer;
  * `{<value>, select, missing {…} other {{<value>, plural, …}}}` for a
- * number.
+ * number. Logic on a contextual value may leave out the `missing` version,
+ * and a number's may be the bare plural `{<value>, plural, …}`.
  */
 const logicOf = <C>(
   node: MessageSwitch,
   at: readonly string[],
   { read, nestedConditions }: LogicReading<C>,
 ): Logic<C> | undefined => {
-  if (node.type !== 'select') return undefined;
   const parsed = parseDynamicValueName(node.argument);
+  // A contextual value is always supplied, so its logic needs no version for
+  // when it is missing: Network Canvas's catalogs write a number's versions
+  // as a bare plural, and a choice by its cases as a select without one.
+  const contextual = parsed?.kind === 'contextual';
+  if (node.type !== 'select') {
+    if (!contextual || node.type !== 'plural') return undefined;
+    const counted = countedOf(node, node.argument, at, read);
+    return counted === undefined
+      ? undefined
+      : { kind: 'number', value: node.argument, counted };
+  }
   const readVersion = (key: string) =>
     read(versionOf(node, key)?.nodes ?? [], [...at, key]);
-
   if (parsed?.kind === 'condition') {
     const when = hasExactKeys(node, [TRUE_CASE, OTHER_CASE])
       ? ('met' as const)
@@ -363,55 +404,39 @@ const logicOf = <C>(
 
   // A dynamic attribute has neither answers nor a number, and is never
   // missing: logic that chose by one would always show the same version.
+  // Logic by anything else but a contextual value has a `missing` version.
+  const hasMissing = versionOf(node, MISSING_CASE) !== undefined;
   if (
     parsed?.kind === 'dynamicAttribute' ||
-    versionOf(node, MISSING_CASE) === undefined ||
+    (!hasMissing && !contextual) ||
     versionOf(node, OTHER_CASE) === undefined
   ) {
     return undefined;
   }
+  const missing = hasMissing ? { missing: readVersion(MISSING_CASE) } : {};
 
   // A number: a `missing` version, and an `other` version that is only a
   // plural on the same value.
   const otherNodes = versionOf(node, OTHER_CASE)?.nodes ?? [];
   const [plural, ...afterPlural] = otherNodes;
   if (
+    hasMissing &&
     node.versions.length === 2 &&
     plural?.kind === 'switch' &&
     plural.type === 'plural' &&
     plural.argument === node.argument &&
     afterPlural.length === 0
   ) {
-    if (
-      plural.offset !== undefined ||
-      plural.versions.some(({ key }) => !isPluralCategory(key))
-    ) {
-      return undefined;
-    }
-    const readCounted = (nodes: readonly MessageNode[], key: string) =>
-      read(withCountAsValue(nodes, node.argument), [...at, OTHER_CASE, key]);
-    return {
-      kind: 'number',
-      value: node.argument,
-      missing: readVersion(MISSING_CASE),
-      counted: {
-        versions: plural.versions.flatMap(({ key, nodes }) =>
-          isPluralCategory(key) && key !== OTHER_CASE
-            ? [{ category: key, content: readCounted(nodes, key) }]
-            : [],
-        ),
-        other: readCounted(
-          versionOf(plural, OTHER_CASE)?.nodes ?? [],
-          OTHER_CASE,
-        ),
-      },
-    };
+    const counted = countedOf(plural, node.argument, [...at, OTHER_CASE], read);
+    return counted === undefined
+      ? undefined
+      : { kind: 'number', value: node.argument, ...missing, counted };
   }
 
   return {
     kind: 'answers',
     value: node.argument,
-    missing: readVersion(MISSING_CASE),
+    ...missing,
     versions: node.versions
       .filter(({ key }) => key !== MISSING_CASE && key !== OTHER_CASE)
       .map(({ key, nodes }) => ({
@@ -622,9 +647,10 @@ const BLOCK_SEPARATOR: MessageNode = { kind: 'text', text: '\n\n' };
  *   version is the rest of the logic ("else if"); with no conditions, the
  *   logic chooses nothing and is written as its `otherwise` content.
  * - Each answer: a select on the value, the version for a missing answer
- *   first and `other` last.
+ *   (where there is one) first and `other` last.
  * - Singular or plural: a select on the value for a missing answer, whose
- *   `other` version is the plural, with `other` last as ICU requires.
+ *   `other` version is the plural, with `other` last as ICU requires; with
+ *   no version for a missing answer, the plural alone.
  */
 export const logicSwitchNodes = <T>(
   logic: Logic<T>,
@@ -671,7 +697,9 @@ export const logicSwitchNodes = <T>(
           argument: logic.value,
           type: 'select',
           versions: [
-            version(MISSING_CASE, logic.missing),
+            ...(logic.missing === undefined
+              ? []
+              : [version(MISSING_CASE, logic.missing)]),
             ...logic.versions.map(({ caseKey, content }) =>
               version(caseKey, content),
             ),
@@ -692,6 +720,9 @@ export const logicSwitchNodes = <T>(
           version(OTHER_CASE, logic.counted.other),
         ],
       };
+      // A number that is never missing (a contextual value's) is the bare
+      // plural.
+      if (logic.missing === undefined) return [plural];
       return [
         {
           kind: 'switch',
@@ -748,6 +779,61 @@ export const fieldIdsIn = (nodes: ContentNodes): readonly string[] =>
     if (node.kind === 'field') return [node.fieldId];
     if (node.kind === 'logic')
       return versionContents(node.logic).flatMap(fieldIdsIn);
+    return [];
+  });
+
+/** The level of each heading in markdown, at any depth (in a list too). */
+const markdownHeadingLevels = (markdown: string): number[] => {
+  const levels: number[] = [];
+  const visit = (node: MarkdownTreeNode) => {
+    if (node.type === 'heading' && typeof node.depth === 'number') {
+      levels.push(node.depth);
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(markdownTree(markdown) as MarkdownTreeNode);
+  return levels;
+};
+
+// What may come before a heading's `#` on its line: indentation, and the
+// marks of a quotation or a list item.
+const LINE_OPENING = /^[\s>*+\-\d.)]*$/;
+
+/**
+ * The markdown of a run of text as it can be shown: as written, and with
+ * each version of each switch that starts a line in its place, since a
+ * version that starts with `#` makes that line a heading.
+ */
+const shownMarkdown = (run: readonly MessageNode[]): string[] => {
+  const texts = [runText(run)];
+  run.forEach((node, index) => {
+    if (node.kind !== 'switch') return;
+    const before = runText(run.slice(0, index));
+    if (!LINE_OPENING.test(before.slice(before.lastIndexOf('\n') + 1))) {
+      return;
+    }
+    const after = runText(run.slice(index + 1));
+    for (const version of node.versions) {
+      for (const shown of shownMarkdown(version.nodes)) {
+        texts.push(`${before}${shown}${after}`);
+      }
+    }
+  });
+  return texts;
+};
+
+/**
+ * The level of every heading that the document can show (1 for `#`), in
+ * every version of every logic block and of its inline logic.
+ */
+export const headingLevelsIn = (nodes: ContentNodes): readonly number[] =>
+  nodes.flatMap((node) => {
+    if (node.kind === 'markdown') {
+      return shownMarkdown(node.nodes).flatMap(markdownHeadingLevels);
+    }
+    if (node.kind === 'logic') {
+      return versionContents(node.logic).flatMap(headingLevelsIn);
+    }
     return [];
   });
 

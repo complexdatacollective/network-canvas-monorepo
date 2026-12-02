@@ -48,12 +48,10 @@ export const findRow = (
 /** How a cell's text is written into the protocol. */
 type TextKind = 'text' | 'message';
 
-// Text that can show values is kept as written, like a localized message:
-// read as plain or formatted text, its values would be flattened away.
+// Text that can show values is kept as written: read as plain or formatted
+// text, its values would be flattened away.
 const kindOf = (row: TranslationRow): TextKind =>
-  row.arguments === undefined && row.dynamicValues === undefined
-    ? 'text'
-    : 'message';
+  row.dynamicValues === undefined ? 'text' : 'message';
 
 /**
  * The cell's translation as its field holds it: the text a researcher reads

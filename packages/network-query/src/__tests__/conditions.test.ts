@@ -17,7 +17,11 @@ const FIND = testId('find name');
 const NUMBER = testId('node number');
 
 const functions: Functions = {
-  [FIND]: { function: 'findAttribute', about: 'node', search: 'name' },
+  [FIND]: {
+    function: 'findAttribute',
+    about: 'node',
+    search: { text: 'name' },
+  },
   [NUMBER]: { function: 'nodeNumber', about: 'node' },
 };
 

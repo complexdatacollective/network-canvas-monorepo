@@ -318,8 +318,8 @@ describe('the dynamic attributes of a codebook entity type', () => {
               functions: {
                 [INITIALS_ID]: {
                   function: 'firstLetters',
-                  value: NICKNAME,
-                  count: 1,
+                  from: { value: NICKNAME },
+                  count: { number: 1 },
                 },
               },
               dynamicAttributes: {

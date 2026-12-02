@@ -29,10 +29,6 @@ import {
 } from './markdownBlockImages';
 import { showHtmlAsTyped } from './markdownTypedHtml';
 import { NativeLink } from './NativeLink';
-import {
-  type HeadingTag,
-  headingTagAt,
-} from './typography/EnclosingHeadingLevel';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
 import { OrderedList, UnorderedList } from './typography/UnorderedList';
@@ -222,46 +218,6 @@ const defaultMarkdownRenderers = {
   }) => <OrderedList className={className}>{children}</OrderedList>,
 } satisfies Components;
 
-type HeadingRenderer = ({ children }: { children?: ReactNode }) => ReactNode;
-
-/**
- * Headings drawn under the heading of the container that the text is in (a
- * dialog's or a side panel's title), made once for each level of that
- * heading. The text's outline starts one level below it (see
- * `headingTagAt`), and no heading of the text is drawn larger than the
- * smallest container title, a side panel's: `#` and `##` at the size of an
- * `h4`, which still stands out from the questions' labels, and every lower
- * level at the size of a label.
- */
-const containedHeadingRenderers = new Map<
-  HeadingTag,
-  Record<'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6', HeadingRenderer>
->();
-const containedHeadings = (enclosing: HeadingTag) => {
-  const known = containedHeadingRenderers.get(enclosing);
-  if (known !== undefined) return known;
-  const at =
-    (level: number): HeadingRenderer =>
-    ({ children }) => (
-      <Heading
-        level={level <= 2 ? 'h4' : 'label'}
-        render={createElement(headingTagAt(enclosing, level))}
-      >
-        {children}
-      </Heading>
-    );
-  const renderers = {
-    h1: at(1),
-    h2: at(2),
-    h3: at(3),
-    h4: at(4),
-    h5: at(5),
-    h6: at(6),
-  };
-  containedHeadingRenderers.set(enclosing, renderers);
-  return renderers;
-};
-
 /**
  * Images the markdown shows as blocks the caller draws, such as the files of
  * a protocol (see `markdownBlockImages`). Any other image is not shown, as
@@ -299,13 +255,6 @@ function BlockImageElement({
 type RenderMarkdownProps = Options & {
   render?: ReactElement;
   blockImages?: MarkdownBlockImages;
-  /**
-   * The level of the heading of the container the text is drawn in, such as
-   * a dialog's title. Its headings are then drawn below that heading, in the
-   * outline and in size (see `containedHeadings`). Absent, on a page, each
-   * heading is drawn as written.
-   */
-  headingsBelow?: HeadingTag | null;
 };
 
 const RenderMarkdown = ({
@@ -317,7 +266,6 @@ const RenderMarkdown = ({
   rehypePlugins,
   unwrapDisallowed,
   blockImages,
-  headingsBelow,
   ...props
 }: RenderMarkdownProps) => {
   const matches = blockImages?.matches;
@@ -341,9 +289,6 @@ const RenderMarkdown = ({
       }
       components={{
         ...defaultMarkdownRenderers,
-        ...(headingsBelow !== undefined &&
-          headingsBelow !== null &&
-          containedHeadings(headingsBelow)),
         ...components,
         ...(remarkBlocks !== undefined && {
           [BLOCK_IMAGE_ELEMENT]: BlockImageElement,

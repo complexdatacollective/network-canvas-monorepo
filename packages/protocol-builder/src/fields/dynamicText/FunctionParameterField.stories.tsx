@@ -1,0 +1,200 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+
+import type {
+  Codebook,
+  DynamicValueRole,
+  DynamicValueSiteContext,
+  FunctionKind,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+
+import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import type { FunctionParameterSource } from './editorEnvironment.ts';
+import { FunctionParameters } from './FunctionParameterField.tsx';
+import { newPill } from './functionPill.ts';
+import { useEditorEnvironment } from './useEditorEnvironment.ts';
+
+const PERSON = testTypeId('person');
+const NODE_VARIABLES = {
+  [testVariableId('first-name')]: { name: 'First name', type: 'text' },
+  [testVariableId('name')]: { name: 'Name', type: 'text' },
+  [testVariableId('age')]: { name: 'Age', type: 'number' },
+} as const;
+const CODEBOOK: Codebook = {
+  node: {
+    [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
+  },
+};
+
+/**
+ * The parameters of a new use of `kind`, about a Person node, in a protocol
+ * with the languages `locales`. The use's parameters, as they are changed,
+ * are shown below the fields.
+ */
+function ParametersHarness({
+  kind,
+  locales,
+}: Readonly<{
+  kind: FunctionKind;
+  locales: readonly ['en', ...string[]];
+}>) {
+  return (
+    <ProtocolLocalizationProvider
+      localization={{ defaultLocale: 'en', locales }}
+    >
+      <div className="max-w-md p-8">
+        <Parameters kind={kind} />
+      </div>
+    </ProtocolLocalizationProvider>
+  );
+}
+
+function Parameters({ kind }: Readonly<{ kind: FunctionKind }>) {
+  const context: DynamicValueSiteContext = {
+    roles: new Set<DynamicValueRole>(['node']),
+    entityTypeOf: () => PERSON,
+    variablesFor: () => NODE_VARIABLES,
+  };
+  const { environment } = useEditorEnvironment({
+    site: {
+      context,
+      conditions: {
+        values: {},
+        codebook: CODEBOOK,
+        subject: { entity: 'node', type: PERSON },
+        allowEgoRules: false,
+      },
+    },
+    locale: 'en',
+    readOnly: false,
+  });
+  const source: FunctionParameterSource = {
+    naming: environment.naming,
+    choices: environment.choices,
+    entities: environment.entities,
+    codebook: CODEBOOK,
+    readsDynamicAttributes: true,
+  };
+  const [pill] = useState(() => newPill(kind, 'node', [PERSON]));
+  const [data, setData] = useState(pill.data);
+  return (
+    <>
+      <FunctionParameters
+        kind={kind}
+        rootId={pill.id}
+        data={data}
+        onChange={setData}
+        source={source}
+      />
+      <output data-testid="parameters" className="block font-mono text-xs">
+        {JSON.stringify(data.uses[pill.id]?.parameters)}
+      </output>
+    </>
+  );
+}
+
+const meta = {
+  title: 'Protocol Builder/Fields/Dynamic text/Function parameters',
+  component: ParametersHarness,
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'The parameters of one function, as the popover of its pill and the rule editor show them: the function’s name, what it does, and a field for each parameter. A parameter that can read a value has a button that opens the list of values of its type; a chosen value is shown as its pill, with a button that removes it. In a protocol with more than one language, a note says that the parameters are the same in every language.',
+      },
+    },
+  },
+  args: { kind: 'findAttribute', locales: ['en'] },
+  tags: ['autodocs'],
+} satisfies Meta<typeof ParametersHarness>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/**
+ * Find attribute: the text to look for, and the attributes that it finds
+ * once some is typed.
+ */
+export const FindAttribute: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Enter the text to look for.'),
+    ).toBeVisible();
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /Text to look for/ }),
+      'name',
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent(
+        '"search":{"text":"name"}',
+      ),
+    );
+    await expect(
+      canvas.getByText(
+        'Attributes of Person nodes that Find attribute finds now',
+      ),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByText('Enter the text to look for.'),
+    ).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * Initials: the attribute is chosen from the list of values of its type,
+ * and removed again.
+ */
+export const ChooseAnAttribute: Story = {
+  args: { kind: 'initials' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Choose a value' }),
+    );
+    const menu = within(
+      await body.findByRole('listbox', { name: 'Choose a value' }),
+    );
+    // Only text attributes: Initials cannot read a number.
+    await expect(
+      menu.queryByRole('option', { name: /^Age/ }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(menu.getByRole('option', { name: /^Name/ }));
+    await waitFor(() =>
+      expect(canvas.getByTestId('parameters')).toHaveTextContent('"from"'),
+    );
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove' }));
+    await expect(await canvas.findByText('Choose an attribute.')).toBeVisible();
+    await expect(canvas.getByTestId('parameters')).not.toHaveTextContent(
+      '"from"',
+    );
+  },
+};
+
+/** In a protocol with more than one language, the note about languages. */
+export const SeveralLanguages: Story = {
+  args: { locales: ['en', 'fr'] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('The parameters are the same in every language.'),
+    ).toBeVisible();
+  },
+};
+
+/** Node number has no parameters, and says so. */
+export const NoParameters: Story = {
+  args: { kind: 'nodeNumber' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('This function has no parameters.'),
+    ).toBeVisible();
+  },
+};

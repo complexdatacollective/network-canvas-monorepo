@@ -14,7 +14,7 @@ import {
   type ParsedDynamicValuePath,
   parseDynamicValueName,
 } from './dynamic-value-names.ts';
-import { functionInputName, type Functions } from './functions.ts';
+import { functionInputs, type Functions } from './functions.ts';
 
 /**
  * What of a codebook entity type its text is read from: its Label (a node
@@ -160,7 +160,7 @@ const placeOf = (
  * Everything that text reads, starting from the names in `starts`, each
  * read where it is written, and following each the way the interview reads
  * it: a condition through the functions its rules compare; a function
- * through the value whose result it takes; a dynamic attribute through its
+ * through every value that its parameters read; a dynamic attribute through its
  * text, in every language, read where its entity type's text is; and a
  * node's Label through its node type's Label (`nodeLabelDefinition`), which
  * is the type's own text, read so too, or the default Label, which reads its
@@ -236,8 +236,12 @@ export const textReads = (
         const use = Object.hasOwn(place.functions, parsed.id)
           ? place.functions[parsed.id]
           : undefined;
-        const input = use === undefined ? undefined : functionInputName(use);
-        if (input !== undefined) read([input], place);
+        if (use !== undefined) {
+          read(
+            functionInputs(use).map((input) => input.name),
+            place,
+          );
+        }
         break;
       }
       case 'dynamicAttribute': {
@@ -281,6 +285,8 @@ export const textReads = (
       }
       case 'attribute':
       case 'intrinsic':
+      // Network Canvas supplies a contextual value: it reads nothing.
+      case 'contextual':
         break;
     }
   }

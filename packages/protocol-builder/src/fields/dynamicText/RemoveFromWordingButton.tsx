@@ -9,7 +9,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.codebookDefinitionPopover.remove',
     defaultMessage: 'Remove from this wording',
     description:
-      'Button in the settings that a pill in text opens (a node’s label, a dynamic attribute or a function), which takes the pill out of the text. The label or dynamic attribute itself stays in the codebook.',
+      'Button in the popover that a pill in text opens (the settings of a node’s label or a dynamic attribute, or the parameters of a function), which takes the pill out of the text. The label or dynamic attribute itself stays in the codebook.',
   },
 });
 

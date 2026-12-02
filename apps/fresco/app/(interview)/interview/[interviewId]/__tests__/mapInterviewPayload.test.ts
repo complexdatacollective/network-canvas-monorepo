@@ -850,13 +850,19 @@ describe('mapInterviewForViewer', () => {
             ),
           },
           functions: {
-            [INITIALS]: { function: 'initials', value: egoName(NAME) },
+            [INITIALS]: {
+              function: 'initials',
+              from: { value: egoName(NAME) },
+            },
             [FIRST]: {
               function: 'firstLetters',
-              value: egoName(CITY),
-              count: 1,
+              from: { value: egoName(CITY) },
+              count: { number: 1 },
             },
-            [UNUSED_FUNCTION]: { function: 'initials', value: egoName(UNREAD) },
+            [UNUSED_FUNCTION]: {
+              function: 'initials',
+              from: { value: egoName(UNREAD) },
+            },
           },
         },
       ),
@@ -874,7 +880,10 @@ describe('mapInterviewForViewer', () => {
           ),
         },
         functions: {
-          [NICK_INITIALS]: { function: 'initials', value: egoName(NICKNAME) },
+          [NICK_INITIALS]: {
+            function: 'initials',
+            from: { value: egoName(NICKNAME) },
+          },
         },
         dynamicAttributes: {
           [GREETING]: {
@@ -985,6 +994,59 @@ describe('mapInterviewForViewer', () => {
       expect(node.attributes).toEqual({});
       expect(['person-1', 'person-2', 'place-1']).not.toContain(node._uid);
     }
+  });
+
+  it('keeps the nodes that a function counts when another function takes the count as a parameter', () => {
+    const LETTERS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf1';
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf2';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf3';
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          finishStageShowing(`Code: {${functionName(LETTERS)}}`, {
+            functions: {
+              [LETTERS]: {
+                function: 'firstLetters',
+                from: { value: 'protocolName' },
+                count: { value: functionName(COUNT) },
+              },
+              [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+            },
+          }),
+        ],
+        codebook: {
+          node: {
+            [PERSON]: {
+              name: 'person',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+          },
+          edge: {},
+          ego: {},
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          { _uid: 'person-1', type: PERSON, attributes: {} },
+          { _uid: 'person-2', type: PERSON, attributes: {} },
+          { _uid: 'other-1', type: 'other', attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PERSON]);
   });
 
   it('reads each finish stage’s text with its own functions where the finish stage is not known', () => {

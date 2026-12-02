@@ -108,12 +108,12 @@ export const DEFAULT_NODE_LABEL: DefaultNodeLabelDefinitions &
     [FIND_NAME_FUNCTION]: {
       function: 'findAttribute',
       about: 'node',
-      search: 'name',
+      search: { text: 'name' },
     },
     [FIND_LABEL_FUNCTION]: {
       function: 'findAttribute',
       about: 'node',
-      search: 'label',
+      search: { text: 'label' },
     },
     [NODE_NUMBER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
   },

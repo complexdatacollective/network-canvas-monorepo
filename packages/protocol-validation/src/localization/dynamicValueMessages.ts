@@ -10,7 +10,6 @@ import { boundedCache } from '@codaco/shared-consts';
 import { isBlankText } from './blankText.ts';
 import type { LocaleTag } from './localeTag.ts';
 import { markdownTree } from './markdownTree.ts';
-import type { MessagePart } from './messageArguments.ts';
 
 /**
  * A value from the interview that a stage's text may show (see
@@ -59,6 +58,9 @@ export type DynamicValueArgument = Readonly<{
 export type DynamicValueArguments = Readonly<
   Record<string, DynamicValueArgument>
 >;
+
+/** One piece of a version of a message: text, or where a value goes. */
+export type MessagePart = string | Readonly<{ argument: string }>;
 
 /**
  * The select case for a value that is missing: `null`, `undefined`, an empty

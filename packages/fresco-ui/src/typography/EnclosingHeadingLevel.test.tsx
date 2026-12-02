@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EnclosingHeadingLevel,
-  headingTagAt,
   headingTagBelow,
   useEnclosingHeadingLevel,
 } from './EnclosingHeadingLevel';
@@ -75,12 +74,5 @@ describe('EnclosingHeadingLevel', () => {
   it('stops at the deepest level HTML has', () => {
     expect(headingTagBelow('h5')).toBe('h6');
     expect(headingTagBelow('h6')).toBe('h6');
-  });
-
-  it('places the levels of text drawn under a heading below it', () => {
-    expect(headingTagAt('h2', 1)).toBe('h3');
-    expect(headingTagAt('h2', 2)).toBe('h4');
-    expect(headingTagAt('h2', 4)).toBe('h6');
-    expect(headingTagAt('h3', 6)).toBe('h6');
   });
 });

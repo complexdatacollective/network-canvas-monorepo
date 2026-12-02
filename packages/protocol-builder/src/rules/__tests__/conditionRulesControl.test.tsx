@@ -371,7 +371,7 @@ describe('a rule that compares the result of a function', () => {
       codebook: testCodebook,
       readsDynamicAttributes: false,
       functions,
-      add: (id, use) => setFunctions((current) => ({ ...current, [id]: use })),
+      add: (uses) => setFunctions((current) => ({ ...current, ...uses })),
     };
     return <Harness scope={{ ...NODE_SCOPE, functionRules }} />;
   }

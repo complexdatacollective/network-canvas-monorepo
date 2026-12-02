@@ -30,8 +30,11 @@ export type RichTextInsertTrigger = Readonly<{
  * typed), and leaves the keyboard in the text.
  */
 export type RichTextCommands = Readonly<{
-  /** Puts in a value at the caret, replacing a typed trigger character. */
-  insertInlineValue: (id: string) => void;
+  /**
+   * Puts in a value at the caret, replacing a typed trigger character, with
+   * its data (`RichTextInlineValueInsert`).
+   */
+  insertInlineValue: (id: string, options?: RichTextInlineValueInsert) => void;
   /**
    * Puts in inline content at the caret, replacing a typed trigger
    * character, as `insertInlineValue` does: for a value that comes with text
@@ -79,6 +82,16 @@ export type RichTextCommands = Readonly<{
    * their own editors' and are left as they are.
    */
   removeInlineValues: (id: string) => void;
+  /**
+   * Changes the data of values in the field's own text (not those in a set
+   * of versions) to what `refresh` gives for each, where that differs: for a
+   * consumer whose data has changed outside this field. A value whose slot
+   * has the keyboard is left as it is. Not undoable: the history is not
+   * changed.
+   */
+  refreshInlineValueData: (
+    refresh: (id: string, data: unknown) => unknown,
+  ) => void;
   /** Gives the keyboard back to the text, with the caret where it was. */
   focus: () => void;
   /**
@@ -91,6 +104,19 @@ export type RichTextCommands = Readonly<{
    * leaving focus to the menu.
    */
   returnFocus: () => boolean;
+}>;
+
+/** How a value is put in (`RichTextCommands.insertInlineValue`). */
+export type RichTextInlineValueInsert = Readonly<{
+  /** The value's data (`RichTextInlineValueContent`). */
+  data?: unknown;
+  /**
+   * Whether its first slot takes the keyboard once it is drawn
+   * (`RichTextInlineValueSlots`); a first slot that is an empty chip opens
+   * its menu. It can be taken back as if never put in, as long as nothing
+   * else has changed since.
+   */
+  enterSlot?: boolean;
 }>;
 
 /** A set of versions to put in (`RichTextCommands.insertVersions`). */

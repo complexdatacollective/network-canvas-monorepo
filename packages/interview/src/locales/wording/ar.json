@@ -201,7 +201,6 @@
   "interview.stageWording.nameGeneratorQuickAdd.addNamePlaceholder": "كتابة اسم، ثم الضغط على Enter",
   "interview.stageWording.nameGeneratorRoster.allAddedNotice": "لم يتبقَّ شيء لإضافته من هذه القائمة.",
   "interview.stageWording.nameGeneratorRoster.panelTitle": "متاح للإضافة",
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": "بلا اسم {count}",
   "interview.stageWording.narrative.attributesHeading": "السمات",
   "interview.stageWording.narrative.groupsHeading": "المجموعات",
   "interview.stageWording.narrative.linksHeading": "أنواع الروابط",

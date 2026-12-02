@@ -134,7 +134,7 @@ describe('the definitions of one codebook entity type', () => {
   const owner = {
     self: 'node',
     functions: {
-      [INITIALS]: { function: 'initials', value: title },
+      [INITIALS]: { function: 'initials', from: { value: title } },
     },
   } as const;
 

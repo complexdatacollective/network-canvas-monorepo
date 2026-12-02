@@ -8,10 +8,10 @@ import {
   firstLettersOf,
   functionMenuLabel,
   functionsOf,
-  functionUseAddition,
-  functionUseLabel,
+  functionUseText,
   initialsOf,
 } from '../functionCatalog.ts';
+import { draftOfUse } from '../functionPill.ts';
 
 describe('the examples of First letters and Initials', () => {
   it('keeps the first letters, counting a letter with an accent as one', () => {
@@ -28,61 +28,74 @@ describe('a use of a function', () => {
   const NUMBER = testId('function/number');
   const nodeNumber: FunctionUse = { function: 'nodeNumber', about: 'node' };
 
-  it('is a new use each time it is put in, even with the same settings', () => {
-    const first = functionUseAddition(nodeNumber);
-    const again = functionUseAddition({ ...nodeNumber });
-    expect(again.id).not.toBe(first.id);
-    const existing = { conditions: {}, functions: { [NUMBER]: nodeNumber } };
-    expect(again.add(first.add(existing))).toEqual({
-      conditions: {},
-      functions: {
-        [NUMBER]: nodeNumber,
-        [first.id]: nodeNumber,
-        [again.id]: nodeNumber,
-      },
-    });
-  });
-
   it('is read leniently: an invalid one is left out', () => {
     expect(
       functionsOf({
         [NUMBER]: nodeNumber,
-        broken: { function: 'firstLetters', count: 0 },
+        broken: { function: 'firstLetters', count: { number: 0 } },
       }),
     ).toEqual({ [NUMBER]: nodeNumber });
     expect(functionsOf('not a record')).toEqual({});
   });
 
-  it('is named with its settings in brackets', () => {
+  it('is named with its parameters in brackets', () => {
     const names = {
       valueName: () => 'Nickname',
       nodeTypeName: () => 'Person',
     };
     expect(
-      functionUseLabel(
+      functionUseText(
         enIntl,
-        { function: 'findAttribute', about: 'node', search: 'name' },
+        draftOfUse({
+          function: 'findAttribute',
+          about: 'node',
+          search: { text: 'name' },
+        }),
         names,
       ),
     ).toBe('Find attribute (name)');
     expect(
-      functionUseLabel(
+      functionUseText(
         enIntl,
-        { function: 'firstLetters', value: 'node_x', count: 3 },
+        draftOfUse({
+          function: 'findAttribute',
+          about: 'node',
+          search: { pattern: '^name$' },
+        }),
+        names,
+      ),
+    ).toBe('Find attribute (/^name$/)');
+    expect(
+      functionUseText(
+        enIntl,
+        { function: 'findAttribute', parameters: {} },
+        names,
+      ),
+    ).toBe('Find attribute (text to look for)');
+    expect(
+      functionUseText(
+        enIntl,
+        draftOfUse({
+          function: 'firstLetters',
+          from: { value: 'node_x' },
+          count: { number: 3 },
+        }),
         names,
       ),
     ).toBe('First letters (Nickname, 3)');
     expect(
-      functionUseLabel(
+      functionUseText(
         enIntl,
-        { function: 'numberOfNodes', nodeType: 'person' },
+        draftOfUse({ function: 'numberOfNodes', nodeType: 'person' }),
         names,
       ),
     ).toBe('Number of nodes (Person)');
-    expect(functionUseLabel(enIntl, nodeNumber, names)).toBe('Node number');
+    expect(functionUseText(enIntl, draftOfUse(nodeNumber), names)).toBe(
+      'Node number',
+    );
   });
 
-  it('is listed in the menu with the names of its settings', () => {
+  it('is listed in the menu with the names of its parameters', () => {
     expect(functionMenuLabel(enIntl, 'firstLetters')).toBe(
       'First letters (attribute, how many)',
     );

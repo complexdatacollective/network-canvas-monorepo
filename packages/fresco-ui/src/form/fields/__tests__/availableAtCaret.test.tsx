@@ -57,7 +57,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const render = () =>
   renderSections({
     value: FORM,
-    versions: { mode: 'settings' },
+    versions: { onActivate: () => undefined },
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,

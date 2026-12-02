@@ -217,7 +217,7 @@ describe('the codebook’s editors', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens a node type’s Label from its row, expanded with focus in its editor', async () => {
+  it('opens a node type’s Label from its row, switched on with focus in its editor', async () => {
     const { user } = renderCodebook();
 
     await user.click(
@@ -226,8 +226,8 @@ describe('the codebook’s editors', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Edit this node type',
     });
-    // The person type uses the default Label, which starts collapsed unless
-    // the editor is opened to it.
+    // The person type uses the default Label, whose section starts switched
+    // off unless the editor is opened to it.
     const editor = await within(dialog).findByRole('textbox', {
       name: 'Label',
     });

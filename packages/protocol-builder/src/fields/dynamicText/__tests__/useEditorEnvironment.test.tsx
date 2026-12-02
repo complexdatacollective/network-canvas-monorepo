@@ -204,7 +204,7 @@ describe('the owner of the text', () => {
     });
   });
 
-  it('adds a use of a function under the id that a rule gives it', () => {
+  it('adds the uses of a function under the ids that a rule gives them', () => {
     const { result, definitions } = renderOwned({
       conditions: {},
       functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
@@ -212,15 +212,36 @@ describe('the owner of the text', () => {
     const add = result.current.environment.conditions.scope.functionRules?.add;
     expect(add).toBeDefined();
 
-    // Its own, so that changing a pill with the same settings changes
-    // nothing in the rule.
+    // Its own, so that changing a pill with the same parameters changes
+    // nothing in the rule; a use nested in its parameters comes with it.
     const added = testId('function/added');
+    const nested = testId('function/nested');
     act(() => {
-      add?.(added, { function: 'nodeNumber', about: 'node' });
+      add?.({
+        [added]: {
+          function: 'firstLetters',
+          from: { value: `function_${nested}` },
+          count: { number: 1 },
+        },
+        [nested]: {
+          function: 'findAttribute',
+          about: 'node',
+          search: { text: 'name' },
+        },
+      });
     });
     expect(definitions().functions).toEqual({
       [NUMBER]: { function: 'nodeNumber', about: 'node' },
-      [added]: { function: 'nodeNumber', about: 'node' },
+      [added]: {
+        function: 'firstLetters',
+        from: { value: `function_${nested}` },
+        count: { number: 1 },
+      },
+      [nested]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'name' },
+      },
     });
   });
 

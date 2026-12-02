@@ -237,7 +237,12 @@ describe('a field block', () => {
     const view = renderSections({
       value: doc({
         type: 'fieldBlock',
-        attrs: { fieldId: 'f1', variable: 'age', showValidationHints: false },
+        attrs: {
+          fieldId: 'f1',
+          variable: 'age',
+          showValidationHints: false,
+          component: '',
+        },
         content: [
           { type: 'fieldLabel', content: [text('Hi '), value('name')] },
           { type: 'fieldHint' },
@@ -258,7 +263,15 @@ describe('a field block', () => {
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     press(editor, 'Enter');
 
-    expect(onActivate).toHaveBeenCalledWith('name', expect.any(HTMLElement));
+    expect(onActivate).toHaveBeenCalledWith(
+      'name',
+      expect.any(HTMLElement),
+      // How its data is read and changed, for a value with settings of its own.
+      expect.objectContaining({
+        data: expect.any(Function),
+        update: expect.any(Function),
+      }),
+    );
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     expect(editor.state.selection.$from.parent.type.name).toBe('fieldLabel');
   });
@@ -481,11 +494,114 @@ describe('a field block', () => {
         .filter((node) => node.type === 'fieldBlock')
         .map((node) => node.attrs),
     ).toEqual([
-      { fieldId: 'f1', variable: 'age', showValidationHints: false },
-      { fieldId: 'new-1', variable: '', showValidationHints: false },
-      { fieldId: 'new-2', variable: '', showValidationHints: false },
-      { fieldId: 'f3', variable: 'height', showValidationHints: false },
+      {
+        fieldId: 'f1',
+        variable: 'age',
+        showValidationHints: false,
+        component: '',
+      },
+      {
+        fieldId: 'new-1',
+        variable: '',
+        showValidationHints: false,
+        component: '',
+      },
+      {
+        fieldId: 'new-2',
+        variable: '',
+        showValidationHints: false,
+        component: '',
+      },
+      {
+        fieldId: 'f3',
+        variable: 'height',
+        showValidationHints: false,
+        component: '',
+      },
     ]);
+  });
+
+  it('keeps the input control chosen for a field without an attribute, in its HTML and through a copy and paste', async () => {
+    const chosen = {
+      ...field('f1', '', 'How old?'),
+      attrs: {
+        fieldId: 'f1',
+        variable: '',
+        showValidationHints: false,
+        component: 'Number',
+      },
+    };
+    const view = renderSections({ value: doc(chosen) });
+    const editor = await view.editor();
+    const textbox = await view.textbox();
+
+    expect(json(editor)).toEqual(doc(chosen));
+    expect(textbox.querySelector('[data-field-id="f1"]')).toBeTruthy();
+    const html = copyAll(editor);
+    expect(html).toContain('data-component="Number"');
+    cleanup();
+
+    const other = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const target = await other.editor();
+    act(() => {
+      target.commands.focus('end');
+    });
+    paste(target, html);
+
+    expect(
+      (json(target).content ?? [])
+        .filter((node) => node.type === 'fieldBlock')
+        .map((node) => node.attrs),
+    ).toEqual([
+      {
+        fieldId: 'f1',
+        variable: '',
+        showValidationHints: false,
+        component: 'Number',
+      },
+    ]);
+  });
+
+  it('defaults a field’s input control to none when its HTML has none', async () => {
+    const view = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.focus('end');
+    });
+    paste(
+      editor,
+      '<div data-field-block="" data-field-id="f9" data-variable=""><div data-field-label="">Age?</div><div data-field-hint=""></div></div>',
+    );
+
+    const attrs = (json(editor).content ?? []).find(
+      (node) => node.type === 'fieldBlock',
+    )?.attrs;
+    expect(attrs?.component ?? '').toBe('');
+  });
+
+  it('does not take back a field put in at the caret once an input control is chosen for it', async () => {
+    const view = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.focus();
+      editor.commands.setTextSelection(1 + 'In'.length);
+    });
+    act(() => {
+      view.commands().insertFieldBlock({ fieldId: 'new-1', variable: '' });
+    });
+    const [position] = blockAt(editor);
+    if (position === undefined) throw new Error('no field');
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setNodeAttribute(position, 'component', 'Number'),
+      );
+    });
+
+    fireEvent.click(await screen.findByTestId('remove-new-1'));
+
+    // Removed as a field that was worked on: the line it split stays split.
+    expect(blockAt(editor)).toHaveLength(0);
+    expect(json(editor)).not.toEqual(doc(paragraph(text('Intro'))));
   });
 
   it('keeps a field’s id when it is moved', async () => {
@@ -736,7 +852,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ]) {
       const view = renderSections({
         value: form,
-        versions: { mode: 'settings' },
+        versions: { onActivate: () => undefined },
         toolbarOptions: {
           headings: true,
           lists: true,
@@ -767,7 +883,7 @@ describe('the toolbar and keys in a field’s question and hint', () => {
     ) => {
       const view = renderSections({
         value: FORM,
-        versions: { mode: 'settings' },
+        versions: { onActivate: () => undefined },
         toolbarOptions: { headings: true, lists: true },
       });
       const editor = await view.editor();
@@ -915,7 +1031,7 @@ describe('a field block with no text', () => {
   /** A field block as a field with no text holds it. */
   const atom = (fieldId: string, variable: string): JSONContent => ({
     type: 'fieldBlock',
-    attrs: { fieldId, variable, showValidationHints: false },
+    attrs: { fieldId, variable, showValidationHints: false, component: '' },
   });
 
   it('is one unit without a label or hint, and its view is given no text', async () => {

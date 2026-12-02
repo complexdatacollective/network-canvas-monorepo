@@ -168,9 +168,9 @@ const defaultLabelChoice = (variables: [string, Variable][]) => {
     const [rule] = condition?.rules ?? [];
     const use =
       rule?.type === 'function' ? functions[rule.options.function] : undefined;
-    if (use?.function !== 'findAttribute')
-      throw new Error('Not Find attribute');
-    const search = use.search.toLowerCase();
+    if (use?.function !== 'findAttribute' || !('text' in use.search))
+      throw new Error('Not Find attribute with a text search');
+    const search = use.search.text.toLowerCase();
     const candidates = variables.filter(
       ([, { name, type }]) =>
         type === 'text' && name.toLowerCase().includes(search),

@@ -4,31 +4,22 @@ import { suppliedStageText } from '@codaco/interview/supplied-wording';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
+  type MessageNode,
   messageStructure,
   optionCaseKey,
-  printMessageStructure,
   readContentDocument,
 } from '@codaco/protocol-validation';
 
 import type { RichTextContent } from '../../markdown/markdownAdapter';
 import {
   conditionVersionKey,
-  countTokenId,
   documentToMessage,
-  documentToMessageNodes,
   fieldBlockNodeOf,
   type FieldText,
   type MessageDocumentFormat,
-  type MessageDocumentLabels,
   MessageDocumentProblem,
   messageToDocument,
 } from '../messageDocument';
-
-const labels: MessageDocumentLabels = {
-  switchLabel: (node) => `By ${node.argument}`,
-  switchSummary: (node) => node.argument,
-  versionLabel: (node, key) => `${node.argument} ${key}`,
-};
 
 const DOCUMENT: MessageDocumentFormat = {
   markdown: true,
@@ -54,15 +45,6 @@ const roundTrip = (
       ...(fieldText !== undefined && { fieldText }),
     }),
     format,
-  );
-
-/** The message, through the editor and back, as supplied wording. */
-const suppliedRoundTrip = (message: string, format: MessageDocumentFormat) =>
-  printMessageStructure(
-    documentToMessageNodes(
-      messageToDocument(message, format, { versions: labels }),
-      format,
-    ),
   );
 
 const problemOf = (message: string, format: MessageDocumentFormat) => {
@@ -150,7 +132,7 @@ describe('researcher text of one line', () => {
   it('refuses a choice inside the line that is not inline logic', () => {
     expect(
       problemOf(
-        'Tell us about {kind, select, a {A} other {B}}.',
+        'Tell us about {not_a_value, select, a {A} other {B}}.',
         MARKDOWN_LINE,
       ),
     ).toBe('inlineChoice');
@@ -269,13 +251,13 @@ describe('researcher text of several lines', () => {
   });
 
   it('refuses a choice inside a sentence that is not inline logic', () => {
-    expect(problemOf('Hello {kind, select, a {A} other {B}}', DOCUMENT)).toBe(
-      'inlineChoice',
-    );
+    expect(
+      problemOf('Hello {not_a_value, select, a {A} other {B}}', DOCUMENT),
+    ).toBe('inlineChoice');
   });
 
   it('refuses a whole-block choice of no logic shape', () => {
-    expect(problemOf('{kind, select, a {A} other {B}}', DOCUMENT)).toBe(
+    expect(problemOf('{not_a_value, select, a {A} other {B}}', DOCUMENT)).toBe(
       'unreadableDocument',
     );
   });
@@ -411,8 +393,8 @@ describe('the wording Network Canvas supplies, through the editor and back', () 
     'zh-Hans',
     'zh-Hant',
   ];
-  // The stages whose supplied wording contains placeholders and versions,
-  // which the stage editor edits one line at a time.
+  // The stages whose supplied wording contains contextual attributes and
+  // logic, which the stage editor edits as any other text of the stage.
   const texts = [
     'FamilyPedigree',
     'NarrativePedigree',
@@ -433,88 +415,47 @@ describe('the wording Network Canvas supplies, through the editor and back', () 
     ),
   );
 
-  it('finds the translatable strings with versions', () => {
+  it('finds the translatable strings with logic', () => {
     expect(texts.length).toBeGreaterThan(400);
   });
 
-  it('keeps every one as it is written', () => {
+  /**
+   * Researcher text writes a plural's `#` as the value it counts, which
+   * reads the same: the number, formatted for the language.
+   */
+  const countsAsValues = (
+    nodes: readonly MessageNode[],
+    plural?: string,
+  ): MessageNode[] =>
+    nodes.map((node) => {
+      if (node.kind === 'count' && plural !== undefined) {
+        return { kind: 'argument', name: plural };
+      }
+      if (node.kind !== 'switch') return node;
+      return {
+        ...node,
+        versions: node.versions.map((version) => ({
+          ...version,
+          nodes: countsAsValues(
+            version.nodes,
+            node.type === 'plural' ? node.argument : undefined,
+          ),
+        })),
+      };
+    });
+  const read = (message: string) => {
+    const structure = ast(message);
+    return 'nodes' in structure ? countsAsValues(structure.nodes) : structure;
+  };
+
+  it('opens every one as researcher text and keeps what it says', () => {
     const changed = texts
       .filter(({ message }) => {
-        const kept = ast(suppliedRoundTrip(message, PLAIN));
-        return JSON.stringify(kept) !== JSON.stringify(ast(message));
+        const kept = roundTrip(message, MARKDOWN_LINE).message ?? '';
+        return JSON.stringify(read(kept)) !== JSON.stringify(read(message));
       })
       .map(({ name }) => name);
     expect(changed).toEqual([]);
-  });
-
-  it('shows the version for a missing value last, and records it first', () => {
-    const message =
-      'Hi{kind, select, missing {} a {, A} b {, B} other {, someone}}!';
-    const document = messageToDocument(message, PLAIN, { versions: labels });
-    const versions = document.content?.[0]?.content?.[1]?.attrs?.versions as {
-      key: string;
-    }[];
-    expect(versions.map(({ key }) => key)).toEqual([
-      'a',
-      'b',
-      'other',
-      'missing',
-    ]);
-    expect(suppliedRoundTrip(message, PLAIN)).toBe(message);
-  });
-});
-
-describe('a count pill of supplied wording outside its plural', () => {
-  const countPill = (argument: string) => ({
-    type: 'inlineValue',
-    attrs: { id: countTokenId(argument) },
-  });
-  const line = (...content: RichTextContent[]): RichTextContent => ({
-    type: 'doc',
-    content: [{ type: 'paragraph', content }],
-  });
-  const versionsOf = (
-    argument: string,
-    type: 'select' | 'plural',
-    versions: Record<string, readonly RichTextContent[]>,
-  ): RichTextContent => ({
-    type: 'versions',
-    attrs: {
-      label: argument,
-      meta: { argument, type },
-      versions: Object.entries(versions).map(([key, content]) => ({
-        key,
-        label: key,
-        content,
-      })),
-    },
-  });
-
-  it('prints a pill pasted at the top level as the value', () => {
-    const document = line({ type: 'text', text: 'You have ' }, countPill('n'));
-    expect(
-      printMessageStructure(documentToMessageNodes(document, MARKDOWN_LINE)),
-    ).toBe('You have {n}');
-  });
-
-  it('prints a pill directly in its own plural as #', () => {
-    const document = line(
-      versionsOf('n', 'plural', {
-        other: [countPill('n'), { type: 'text', text: ' friends' }],
-      }),
-    );
-    expect(printMessageStructure(documentToMessageNodes(document, PLAIN))).toBe(
-      '{n, plural, other {# friends}}',
-    );
-  });
-
-  it('prints a pill in a different plural as that value', () => {
-    const document = line(
-      versionsOf('m', 'plural', { other: [countPill('n')] }),
-    );
-    expect(
-      ast(printMessageStructure(documentToMessageNodes(document, PLAIN))),
-    ).toEqual(ast('{m, plural, other {{n}}}'));
   });
 });
 

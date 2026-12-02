@@ -319,47 +319,6 @@ describe('text the application wrote itself', () => {
   });
 });
 
-describe('headings under a container’s title', () => {
-  const headings = () =>
-    screen
-      .getAllByRole('heading')
-      .map((heading) => [heading.tagName, heading.textContent]);
-
-  it('draws each heading as written by default', () => {
-    render(
-      <RenderMarkdown allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}>
-        {'# One\n\n## Two\n\n### Three'}
-      </RenderMarkdown>,
-    );
-    expect(headings()).toEqual([
-      ['H1', 'One'],
-      ['H2', 'Two'],
-      ['H3', 'Three'],
-    ]);
-  });
-
-  it('draws the headings below the container’s heading, and no larger than its title', () => {
-    render(
-      <RenderMarkdown
-        allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
-        headingsBelow="h2"
-      >
-        {'# One\n\n## Two\n\n### Three'}
-      </RenderMarkdown>,
-    );
-    expect(headings()).toEqual([
-      ['H3', 'One'],
-      ['H4', 'Two'],
-      ['H5', 'Three'],
-    ]);
-    expect(screen.getByRole('heading', { name: 'One' })).toHaveClass('text-lg');
-    expect(screen.getByRole('heading', { name: 'Two' })).toHaveClass('text-lg');
-    expect(screen.getByRole('heading', { name: 'Three' })).toHaveClass(
-      'text-base',
-    );
-  });
-});
-
 describe('getMarkdownAttributeValues', () => {
   // It asks where the parser put text, not what is drawn, so an address that
   // would be drawn as words is still found.

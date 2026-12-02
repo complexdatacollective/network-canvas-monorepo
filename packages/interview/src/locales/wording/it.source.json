@@ -201,7 +201,6 @@
   "interview.stageWording.nameGeneratorQuickAdd.addNamePlaceholder": "Type a name, then press Enter",
   "interview.stageWording.nameGeneratorRoster.allAddedNotice": "There is nothing left to add from this list.",
   "interview.stageWording.nameGeneratorRoster.panelTitle": "Available to add",
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": "Unnamed {count}",
   "interview.stageWording.narrative.attributesHeading": "Attributes",
   "interview.stageWording.narrative.groupsHeading": "Groups",
   "interview.stageWording.narrative.linksHeading": "Links",

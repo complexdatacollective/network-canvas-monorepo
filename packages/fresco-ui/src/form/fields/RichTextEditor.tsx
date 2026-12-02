@@ -139,7 +139,6 @@ import {
   type RichTextEmojiMenu,
   type RichTextEmojiMenuItem,
 } from './richText/EmojiMenuList';
-import { setEmojiSuggestionsShowing } from './richText/emojiSuggestionState';
 import {
   createFieldBlockNodes,
   fieldBlockInsertion,
@@ -161,7 +160,9 @@ import {
   createInlineValueNode,
   INLINE_VALUE_NODE,
   type InlineValuesSource,
+  placedInlineValue,
   redrawInlineValues,
+  refreshInlineValueDataIn,
   type RichTextInlineValues,
 } from './richText/inlineValueNode';
 import { recordInsertion } from './richText/insertionTakeBack';
@@ -194,7 +195,6 @@ import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
 import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
   activateOnceDrawn,
-  hasVersionRowBeside,
   NestedEditingContext,
   type RichTextVersionsActivate,
   type RichTextVersionsOptions,
@@ -276,7 +276,16 @@ const SectionDocument = TiptapNode.create({
 });
 
 export type { RichTextInlineValues, RichTextFieldBlocks, RichTextLogicBlocks };
-export type { RichTextInlineValueContent } from './richText/inlineValueNode';
+export type {
+  InlineValueLeaving,
+  InlineValueMenuRequest,
+  InlineValuePart,
+  InlineValueSlot,
+  InlineValueSlotEntry,
+  RichTextInlineValueContent,
+  RichTextInlineValueHandle,
+  RichTextInlineValueSlots,
+} from './richText/inlineValueNode';
 export { INLINE_VALUE_NODE };
 export type {
   RichTextFieldBlockAttributes,
@@ -350,12 +359,14 @@ export type {
   RichTextVersionsAttributes,
   RichTextVersionsChange,
   RichTextVersionsHandle,
-  RichTextVersionsMode,
   RichTextVersionsOptions,
 } from './richText/versionsNode';
-export type { RichTextVersionsInsert } from './richText/insertTools';
-export { RichTextVersionField, versionsPreview } from './richText/versionsNode';
-export { hasVersionRowBeside, VERSIONS_NODE };
+export type {
+  RichTextInlineValueInsert,
+  RichTextVersionsInsert,
+} from './richText/insertTools';
+export { RichTextVersionField } from './richText/versionsNode';
+export { VERSIONS_NODE };
 export {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
@@ -610,7 +621,6 @@ const createEmojiSuggestions = (hooks: EmojiSuggestionHooks) =>
       let dismissedAt: number | undefined;
       const report = (found: TypedEmoji | null) => {
         open = found !== null;
-        setEmojiSuggestionsShowing(editor.view, open);
         hooks.onTyped(editor, found);
       };
       return [
@@ -1183,11 +1193,11 @@ const versionsInsertRange = (
  * its first line, or wraps that (or, with nothing selected, the caret's
  * line) into the first version (`RichTextCommands.insertVersions`; see
  * `versionsInsertRange`), and selects it. At a gap, on the line that typing
- * there makes (see `lineAtGap`). With `activate`, its settings open as soon
- * as it is drawn. Refused where none can go.
+ * there makes (see `lineAtGap`). Its settings open as soon as it is drawn.
+ * Refused where none can go.
  */
 const versionsInsertion =
-  (insert: RichTextVersionsInsert, activate = false): Command =>
+  (insert: RichTextVersionsInsert): Command =>
   ({ tr, dispatch }) =>
     onScratch(tr, dispatch !== undefined, (scratch) => {
       const { schema } = scratch.doc.type;
@@ -1212,7 +1222,7 @@ const versionsInsertion =
       if (selectedBlockAt(scratch.selection) !== null) {
         const node = make(null);
         if (!placeInline(scratch, Fragment.from(node))) return false;
-        if (activate && dispatch !== undefined) activateOnceDrawn(node);
+        if (dispatch !== undefined) activateOnceDrawn(node);
         return true;
       }
       const wrap = insert.wrapSelection === true;
@@ -1234,7 +1244,7 @@ const versionsInsertion =
       scratch.replaceWith(from, to, node);
       scratch.setSelection(NodeSelection.create(scratch.doc, from));
       scratch.scrollIntoView();
-      if (activate && dispatch !== undefined) activateOnceDrawn(node);
+      if (dispatch !== undefined) activateOnceDrawn(node);
       return true;
     });
 
@@ -1577,27 +1587,16 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      */
     'commandsRef'?: Ref<RichTextCommands>;
     /**
-     * Whether the text can hold versions: a piece of text that reads
-     * differently in different cases, each case edited in place (see
-     * `RichTextVersionsAttributes`). The consumer builds them, usually through
-     * its insert tools. For wording that Network Canvas supplies, whose
-     * versions are grammatical (a plural, a choice it declares).
-     *
-     * When the whole text is one set of versions and nothing else (a message
-     * that is a plural or a choice and no more), the versions are shown
-     * permanently open, one labelled row each: a pill that opens would hide
-     * every word of such a field at rest. Versions inside a sentence, or
-     * inside another version, fold to a pill.
-     *
-     * `true` is `{ mode: 'rows' }`, as just described. `{ mode: 'settings',
-     * onActivate }` holds inline logic instead: each set of versions is a
-     * pill that shows its versions, and clicking it, or Enter or Space while
-     * it is selected, calls `onActivate` for the consumer to open its
-     * settings, where each version is written in a `RichTextVersionField`
-     * (see `RichTextVersionsMode`). Put one in with
-     * `RichTextCommands.insertVersions`.
+     * Whether the text can contain versions: inline logic, a piece of text
+     * that reads differently in different cases (see
+     * `RichTextVersionsAttributes`). Each set of versions is a pill that
+     * shows its versions; clicking it, or Enter or Space while it is
+     * selected, calls `onActivate` for the consumer to open its settings,
+     * where each version is written in a `RichTextVersionField`. Put one in
+     * with `RichTextCommands.insertVersions`. Without it, the text contains
+     * no versions.
      */
-    'versions'?: boolean | RichTextVersionsOptions;
+    'versions'?: RichTextVersionsOptions;
     /**
      * Whether the editor offers emoji: suggested beside the caret as a colon
      * and the start of an emoji's name are typed (`:sm`), and from a menu in
@@ -1672,7 +1671,7 @@ export default function RichTextEditorField({
   logicBlocks: logicBlocksProp,
   insertTools,
   commandsRef,
-  versions: versionsOption = false,
+  versions: versionsOption,
   emojiMenu: offersEmoji = true,
   assetBlocks,
   className,
@@ -1681,11 +1680,8 @@ export default function RichTextEditorField({
   ...props
 }: RichTextEditorFieldProps) {
   const intl = useAppIntl();
-  const offersVersions = versionsOption !== false;
-  const versionsMode =
-    typeof versionsOption === 'object' ? versionsOption.mode : 'rows';
-  const onActivateVersions =
-    typeof versionsOption === 'object' ? versionsOption.onActivate : undefined;
+  const offersVersions = versionsOption !== undefined;
+  const onActivateVersions = versionsOption?.onActivate;
   const onChangeRef = useRef(onChange);
   // Where the insert trigger was typed: the editor, and where the character
   // sits. Null until it is typed, and again once the insert tools are done.
@@ -1854,8 +1850,14 @@ export default function RichTextEditorField({
     fieldBlocksRef.current = fieldBlocksProp;
     logicBlocksRef.current = logicBlocksProp;
   });
+  // What a value with slots says to a screen reader as it is left (a value
+  // taken back, or put back to its last parameters).
+  const [inlineValueAnnouncement, setInlineValueAnnouncement] = useState('');
   const [sources] = useState(() => ({
-    inlineValues: { current: () => inlineValuesRef.current },
+    inlineValues: {
+      current: () => inlineValuesRef.current,
+      announce: setInlineValueAnnouncement,
+    },
     fieldBlocks: { current: () => fieldBlocksRef.current },
     logicBlocks: { current: () => logicBlocksRef.current },
   }));
@@ -2237,9 +2239,7 @@ export default function RichTextEditorField({
       extensions: versionExtensions,
       editable: !disabled && !readOnly,
       onFocusEditor: setVersionEditor,
-      active: isActive,
       tokenLabel,
-      mode: versionsMode,
       onActivate: activateVersions,
       valueSpec,
       versionField,
@@ -2249,9 +2249,7 @@ export default function RichTextEditorField({
       disabled,
       readOnly,
       setVersionEditor,
-      isActive,
       tokenLabel,
-      versionsMode,
       activateVersions,
       valueSpec,
       versionField,
@@ -2506,12 +2504,16 @@ export default function RichTextEditorField({
 
   // Through the same command as everything else put in at the caret
   // (`insertAtCaret`), which puts it only where it can stand.
-  const insertItem = (item: RichTextEmojiMenuItem) => {
+  // Gives back the editor it went into, and that editor's state before it,
+  // or null where it went into none.
+  const insertItem = (
+    item: RichTextEmojiMenuItem,
+  ): Readonly<{ into: Editor; before: EditorState }> | null => {
     // Where the caret is now: the editor picked in may have been replaced
     // by one holding the same document while the menu was open.
     const opened = triggered;
     const picked = target;
-    if (picked === null) return;
+    if (picked === null) return null;
     const pickedRange = {
       from: picked.state.selection.from,
       to: picked.state.selection.to,
@@ -2528,6 +2530,7 @@ export default function RichTextEditorField({
           position,
           Math.min(position + opened.typed.length, into.state.doc.content.size),
         ) === opened.typed;
+      const before = into.state;
       into
         .chain()
         .focus()
@@ -2539,13 +2542,13 @@ export default function RichTextEditorField({
         )
         .run();
       setCaretReturnsTo(into);
-      return;
+      return { into, before };
     }
     // The field's editor as it is now: the one picked in may have been
     // replaced since, without yet knowing it.
     const into =
       pickedInField || picked.isDestroyed ? latestEditor.current : picked;
-    if (into === null || into.isDestroyed) return;
+    if (into === null || into.isDestroyed) return null;
     // The same place in the editor that took the picked one's place, when
     // that was the field's own; otherwise wherever its caret is.
     if (into !== picked && pickedInField) {
@@ -2555,8 +2558,10 @@ export default function RichTextEditorField({
         to: Math.min(pickedRange.to, size),
       });
     }
+    const before = into.state;
     into.chain().focus().command(insertAtCaret(item.content)).run();
     setCaretReturnsTo(into);
+    return { into, before };
   };
   // The commands the consumer is given (`commandsRef`, and the insert tools'
   // `commands`): one object for the field's life, whose commands act through
@@ -2574,13 +2579,22 @@ export default function RichTextEditorField({
       : currentEditor();
   useLayoutEffect(() => {
     drawnCommands.current = {
-      insertInlineValue: (valueId) => {
+      insertInlineValue: (valueId, inserting = {}) => {
         if (!offersInlineValues || isDisabled) return;
-        insertItem({
+        const inserted = insertItem({
           id: valueId,
           label: valueId,
-          content: { type: INLINE_VALUE_NODE, attrs: { id: valueId } },
+          content: {
+            type: INLINE_VALUE_NODE,
+            attrs: {
+              id: valueId,
+              ...(inserting.data !== undefined && { data: inserting.data }),
+            },
+          },
         });
+        if (inserted !== null) {
+          placedInlineValue(inserted.into, inserted.before, valueId, inserting);
+        }
       },
       insertContent: (content) => {
         if (isDisabled) return;
@@ -2606,11 +2620,7 @@ export default function RichTextEditorField({
         const into = writingIn();
         if (into === null || !offersVersions || isDisabled) return null;
         const before = into.state;
-        if (
-          !into.commands.command(
-            versionsInsertion(insert, versionsMode === 'settings'),
-          )
-        ) {
+        if (!into.commands.command(versionsInsertion(insert))) {
           return null;
         }
         const position = into.state.selection.from;
@@ -2645,6 +2655,10 @@ export default function RichTextEditorField({
           })
           .run();
       },
+      refreshInlineValueData: (refresh) => {
+        const into = currentEditor();
+        if (into !== null) refreshInlineValueDataIn(into, refresh);
+      },
       focus: () => {
         if (target === null || target.isDestroyed) return;
         // Here and now, not through the focus command, which waits for the
@@ -2664,8 +2678,8 @@ export default function RichTextEditorField({
     };
   });
   const [commands] = useState((): RichTextCommands => ({
-    insertInlineValue: (valueId) =>
-      drawnCommands.current?.insertInlineValue(valueId),
+    insertInlineValue: (valueId, inserting) =>
+      drawnCommands.current?.insertInlineValue(valueId, inserting),
     insertContent: (content) => drawnCommands.current?.insertContent(content),
     insertFieldBlock: (attrs) =>
       drawnCommands.current?.insertFieldBlock(attrs) ?? null,
@@ -2675,6 +2689,8 @@ export default function RichTextEditorField({
       drawnCommands.current?.insertVersions(insert) ?? null,
     removeInlineValues: (valueId) =>
       drawnCommands.current?.removeInlineValues(valueId),
+    refreshInlineValueData: (refresh) =>
+      drawnCommands.current?.refreshInlineValueData(refresh),
     focus: () => drawnCommands.current?.focus(),
     returnFocus: () => drawnCommands.current?.returnFocus() ?? true,
   }));
@@ -3306,6 +3322,17 @@ export default function RichTextEditorField({
           {highlighted === undefined
             ? ''
             : `${highlighted.emoji} ${highlighted.names[0] ?? ''}`}
+        </span>
+      )}
+      {offersInlineValues && (
+        // Said as a value with parameters is left: what happened to it.
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          lang="en"
+          className="sr-only"
+        >
+          {inlineValueAnnouncement}
         </span>
       )}
       {describesBlockKeys && (

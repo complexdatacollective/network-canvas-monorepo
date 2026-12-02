@@ -149,6 +149,67 @@ describe('writing one language of a form', () => {
   });
 });
 
+describe('the input control chosen for a field before its attribute', () => {
+  const NEW_FIELD = testId('field/new');
+
+  it('is read and written while the field has no attribute', () => {
+    const fields = formFieldDraftsOf([
+      { id: NEW_FIELD, variable: '', component: 'Number' },
+    ]);
+    expect(fields).toEqual([
+      { id: NEW_FIELD, variable: '', component: 'Number' },
+    ]);
+    expect(fieldTextFor(fields, 'en')(NEW_FIELD)).toEqual({
+      variable: '',
+      showValidationHints: false,
+      component: 'Number',
+    });
+
+    const written = fieldsAfterEdit(
+      [],
+      'en',
+      new Map([
+        [NEW_FIELD, { ...text('', 'How many?'), component: 'TextArea' }],
+      ]),
+    );
+    expect(written).toEqual([
+      {
+        id: NEW_FIELD,
+        variable: '',
+        prompt: { en: 'How many?' },
+        component: 'TextArea',
+      },
+    ]);
+    // And back to the block, as the document opens again.
+    expect(fieldTextFor(written, 'en')(NEW_FIELD)).toMatchObject({
+      component: 'TextArea',
+    });
+  });
+
+  it('is dropped once the field has an attribute, and ignored on a field that has one', () => {
+    const written = fieldsAfterEdit(
+      [{ id: NEW_FIELD, variable: '', component: 'Number' }],
+      'en',
+      new Map([[NEW_FIELD, { ...text(AGE, 'How old?'), component: 'Number' }]]),
+    );
+    expect(written).toEqual([
+      { id: NEW_FIELD, variable: AGE, prompt: { en: 'How old?' } },
+    ]);
+
+    expect(
+      formFieldDraftsOf([
+        { id: NEW_FIELD, variable: AGE, component: 'Number' },
+      ]),
+    ).toEqual([{ id: NEW_FIELD, variable: AGE }]);
+    expect(
+      fieldTextFor(
+        [{ id: NEW_FIELD, variable: AGE, component: 'Number' }],
+        'en',
+      )(NEW_FIELD),
+    ).not.toHaveProperty('component');
+  });
+});
+
 describe('the fields with a problem', () => {
   const name: FormFieldDraft = {
     id: NAME_FIELD,

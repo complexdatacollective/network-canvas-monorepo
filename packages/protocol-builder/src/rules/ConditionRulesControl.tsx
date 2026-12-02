@@ -205,7 +205,7 @@ export type ConditionRulesControlProps = ConditionScope &
 /**
  * The rules of one “If” of a dynamic attribute or a logic block: the rule
  * builder that filters and skip logic use, in its compact form (one line for
- * each rule), with “Match” (all rules or any rule) under it and, for text that refers to more than one node, which of
+ * each rule), with “Match” (all rules or any rule) under it once there are two rules, and, for text that refers to more than one node, which of
  * them the rules are asked of. The rules are a condition of the stage (or of
  * a node type's label), kept beside the text.
  */

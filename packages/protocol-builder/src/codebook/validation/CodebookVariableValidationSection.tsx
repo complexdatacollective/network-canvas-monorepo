@@ -33,7 +33,7 @@ export type CodebookVariableValidationSectionProps = Readonly<{
   /** The attribute, as the field above this section holds it. */
   variableId: string | undefined;
   /**
-   * Said in place of the default description.
+   * Said under the section's title, which has no description otherwise.
    *
    * A DESCRIPTOR, because the words belong to the section that mounts this:
    * a categorical bin's follow-up attribute is not "the attribute", it is the
@@ -59,6 +59,11 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * the sentence saying why (see `VariableValidationEditor`).
    */
   unavailableRules?: Readonly<Record<string, string>>;
+  /**
+   * `compact` for a section inside a popover (a field's settings), where
+   * every line counts (see fresco-ui's `Section`).
+   */
+  density?: 'default' | 'compact';
 }>;
 
 /**
@@ -88,6 +93,7 @@ export default function CodebookVariableValidationSection({
   disabled = false,
   stageRendering,
   unavailableRules,
+  density = 'default',
 }: CodebookVariableValidationSectionProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
@@ -114,9 +120,10 @@ export default function CodebookVariableValidationSection({
       variableId={variableId}
       variables={variables}
       title={intl.formatMessage(validationSectionMessages.sectionTitle)}
-      description={intl.formatMessage(
-        description ?? validationSectionMessages.sectionDescription,
-      )}
+      {...(description !== undefined && {
+        description: intl.formatMessage(description),
+      })}
+      density={density}
       disabled={disabled || readOnly}
       {...(stageRendering === undefined ? {} : { stageRendering })}
       {...(unavailableRules === undefined ? {} : { unavailableRules })}
@@ -155,6 +162,7 @@ function VariableValidationSection({
   variables,
   title,
   description,
+  density,
   disabled,
   stageRendering,
   unavailableRules,
@@ -163,7 +171,8 @@ function VariableValidationSection({
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
   title: string;
-  description: string;
+  description?: string;
+  density: 'default' | 'compact';
   disabled: boolean;
   stageRendering?: StageRendering;
   unavailableRules?: Readonly<Record<string, string>>;
@@ -305,7 +314,8 @@ function VariableValidationSection({
     <Section
       key={switchGeneration}
       title={title}
-      description={description}
+      {...(description !== undefined && { description })}
+      density={density}
       disabled={disabled}
       toggleable
       defaultOpen={Object.keys(committed).length > 0}

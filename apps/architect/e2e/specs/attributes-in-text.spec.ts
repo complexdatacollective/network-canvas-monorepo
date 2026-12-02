@@ -420,21 +420,22 @@ test.describe('a function', () => {
       .menu()
       .getByRole('option', { name: 'First letters (attribute, how many)' })
       .click();
-    // The menu asks for the function's parameters before inserting it.
-    await expect(
-      attributes.menu().getByRole('heading', { name: 'First letters' }),
-    ).toBeVisible();
-    await attributes
-      .menu()
-      .getByRole('combobox', { name: /^Attribute/ })
-      .click();
-    await page.getByRole('option', { name: 'first_name', exact: true }).click();
-    await attributes
-      .menu()
-      .getByRole('spinbutton', { name: 'How many letters' })
-      .fill('2');
-    await attributes.menu().getByRole('button', { name: 'Insert' }).click();
+    // The function goes in at once, with the keyboard in its attribute and
+    // the menu of values of that attribute's type open.
     await expect(attributes.menu()).toBeHidden();
+    const values = page.getByRole('listbox', { name: 'Choose a value' });
+    await values
+      .getByRole('option', { name: 'first_name', exact: true })
+      .click();
+    await expect(values).toBeHidden();
+    // Tab moves to the next parameter, written in the pill itself.
+    await page.keyboard.press('Tab');
+    const letters = page.getByRole('textbox', {
+      name: /^How many letters, First letters/,
+    });
+    await expect(letters).toBeFocused();
+    await letters.fill('2');
+    await page.keyboard.press('Enter');
 
     const editor = new StageEditor(page);
     await editor.save();
@@ -447,25 +448,30 @@ test.describe('a function', () => {
     const [functionId, definition] = use;
     expect(definition).toEqual({
       function: 'firstLetters',
-      value: FIRST_NAME,
-      count: 2,
+      from: { value: FIRST_NAME },
+      count: { number: 2 },
     });
     const name = dynamicValueNameFor({ kind: 'function', id: functionId });
     expect(contentIn(stage, 'en')).toBe(`Welcome to the study, {${name}}`);
 
-    // Edited from its pill: the same use of the function, with a new count.
+    // Edited in its pill: the same use of the function, with a new count.
     await openStage(page, INFO_STAGE_ID);
-    await attributes.pills(PAGE_TEXT).first().click();
-    const count = page.getByRole('spinbutton', { name: 'How many letters' });
+    const count = page.getByRole('textbox', {
+      name: /^How many letters, First letters/,
+    });
     await expect(count).toHaveValue('2');
     await count.fill('3');
     await page.keyboard.press('Enter');
     await editor.save();
     const edited = await readStageJson(page, INFO_INDEX, (saved) =>
-      JSON.stringify(saved).includes('"count":3'),
+      JSON.stringify(saved).includes('"count":{"number":3}'),
     );
     expect(edited.functions).toEqual({
-      [functionId]: { function: 'firstLetters', value: FIRST_NAME, count: 3 },
+      [functionId]: {
+        function: 'firstLetters',
+        from: { value: FIRST_NAME },
+        count: { number: 3 },
+      },
     });
   });
 });

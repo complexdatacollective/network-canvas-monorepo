@@ -577,7 +577,7 @@ export default function PersonForm({
           fieldErrors: {
             [ROLE.sharedParents]: [
               text(wording.sharedParentsNotSibling, {
-                isYou: mode.anchor.isEgo ? 'true' : 'false',
+                isYou: mode.anchor.isEgo,
                 name: displayName(mode.anchor.id),
                 chosen: contentFormat.formatList(
                   request.sharedParentIds.map((id) =>
@@ -903,7 +903,7 @@ function RelativesQuestions({
   const intl = useAppIntl();
   const { piped } = usePedigreeWords();
   const values = {
-    isYou: person.isEgo ? 'true' : 'false',
+    isYou: person.isEgo,
     name: displayName(person.id),
   };
   const options = [
@@ -1305,7 +1305,7 @@ function TwinFields({
         nameMode="opaque"
         label={showPiped(
           piped(wording.twinsLabel, {
-            isYou: isYou(person.id) ? 'true' : 'false',
+            isYou: isYou(person.id),
             name: displayName(person.id),
           }),
         )}
@@ -1654,8 +1654,7 @@ function ExistingRelationshipFields({
     return null;
   }
 
-  const isYou = (personId: string) =>
-    family.byId.get(personId)?.isEgo ? 'true' : 'false';
+  const isYou = (personId: string) => family.byId.get(personId)?.isEgo === true;
 
   return (
     <section className="flex flex-col">
@@ -1669,7 +1668,7 @@ function ExistingRelationshipFields({
             nameMode="opaque"
             label={showPiped(
               piped(wording.stillTogetherLabel, {
-                named: 'true',
+                named: true,
                 personIsYou: isYou(person.id),
                 partnerIsYou: isYou(partnerId),
                 partner: displayName(partnerId),
@@ -1817,8 +1816,8 @@ function ParentLinkFields({
    * parents, or a surrogate who carried one of their twins, recorded as
    * having carried `childId`. */
   anotherCarrier: { carrierId: string; childId: string } | undefined;
-  personIsYou: string;
-  parentIsYou: string;
+  personIsYou: boolean;
+  parentIsYou: boolean;
   parentName: string;
   personName: string;
 }) {
@@ -2409,9 +2408,9 @@ function PartnershipCurrentField({
       name={name}
       label={showPiped(
         piped(wording.stillTogetherLabel, {
-          named: 'true',
-          personIsYou: 'false',
-          partnerIsYou: partnerIsYou ? 'true' : 'false',
+          named: true,
+          personIsYou: false,
+          partnerIsYou: partnerIsYou,
           partner,
         }),
       )}
@@ -2607,7 +2606,7 @@ function ParentFields({
     joinReasons(reasonContext, siblingReasons),
     takenOver.length > 0
       ? piped(wording.standInPlaceTaken, {
-          anchorIsYou: anchor.isEgo ? 'true' : 'false',
+          anchorIsYou: anchor.isEgo,
           anchor: displayName(anchor.id),
           count: takenOver.length,
           names: takenOver.map(displayName),
@@ -2683,7 +2682,7 @@ function ParentFields({
     <Field
       component={RadioGroupField}
       name={ROLE.carriedPregnancyUnavailable}
-      label={text(wording.parentCarriedLabel, { named: 'false' })}
+      label={text(wording.parentCarriedLabel, { named: false })}
       options={carriedOptions(intl, carriedYesReason?.text)}
       hint={showPiped(carriedYesReason)}
       initialValue="no"
@@ -2698,15 +2697,14 @@ function ParentFields({
       label={showPiped(
         anchorCarrierFixed
           ? piped(wording.carriedSiblingsPregnancyLabel, {
-              single: siblingsWithoutCarrier.length === 1 ? 'true' : 'false',
+              single: siblingsWithoutCarrier.length === 1,
               count: siblingsWithoutCarrier.length,
               isYou:
-                onlySibling !== undefined && family.byId.get(onlySibling)?.isEgo
-                  ? 'true'
-                  : 'false',
+                onlySibling !== undefined &&
+                family.byId.get(onlySibling)?.isEgo === true,
               name: onlySibling === undefined ? '' : displayName(onlySibling),
             })
-          : piped(wording.parentCarriedLabel, { named: 'false' }),
+          : piped(wording.parentCarriedLabel, { named: false }),
       )}
       hint={showPiped(carriedChange)}
       {...carriedAnswer}
@@ -2723,8 +2721,8 @@ function ParentFields({
         name={aboutPerson(ROLE.replacedParentKind, givingWay)}
         label={showPiped(
           piped(wording.parentLinkKindLabel, {
-            parentIsYou: family.byId.get(givingWay)?.isEgo ? 'true' : 'false',
-            personIsYou: anchor.isEgo ? 'true' : 'false',
+            parentIsYou: family.byId.get(givingWay)?.isEgo === true,
+            personIsYou: anchor.isEgo,
             parent: displayName(givingWay),
             child: displayName(anchor.id),
           }),
@@ -2927,7 +2925,7 @@ function ChildFields({
 
   // The kinds of child are named as the participant's own when the anchor
   // is the participant.
-  const isYou = anchor.isEgo ? 'true' : 'false';
+  const isYou = anchor.isEgo;
   // Why an answer is unavailable, naming it.
   const childKindReasons = [
     anchor.sexAssignedAtBirth !== undefined &&
@@ -2947,7 +2945,7 @@ function ChildFields({
         {
           value: 'both',
           label: text(wording.biologicalParentBoth, {
-            firstIsYou: anchor.isEgo ? 'true' : 'false',
+            firstIsYou: anchor.isEgo,
             first: displayName(anchor.id),
             second: displayName(otherPartner),
           }),
@@ -3004,7 +3002,7 @@ function ChildFields({
               value: 'both',
               label: showPiped(
                 piped(wording.biologicalParentBoth, {
-                  firstIsYou: anchor.isEgo ? 'true' : 'false',
+                  firstIsYou: anchor.isEgo,
                   first: displayName(anchor.id),
                   second: displayName(otherPartner),
                 }),
@@ -3025,9 +3023,8 @@ function ChildFields({
           name={otherBiologicalField}
           label={showPiped(
             piped(wording.otherParentBiologicalLabel, {
-              otherIsYou: family.byId.get(raisedWithOtherParent)?.isEgo
-                ? 'true'
-                : 'false',
+              otherIsYou:
+                family.byId.get(raisedWithOtherParent)?.isEgo === true,
               other: displayName(raisedWithOtherParent),
             }),
           )}
@@ -3097,7 +3094,7 @@ function SiblingFields({
   const donors = anchorParentsOf('donor');
   const surrogates = anchorParentsOf('surrogate');
   const args = {
-    isYou: anchor.isEgo ? 'true' : 'false',
+    isYou: anchor.isEgo,
     name: displayName(anchor.id),
   };
   const parentLabel = (id: string) =>
@@ -3378,7 +3375,7 @@ function SiblingFields({
         label={showPiped(
           piped(wording.sharedDonorsLabel, {
             ...args,
-            hasSurrogate: surrogates.length > 0 ? 'true' : 'false',
+            hasSurrogate: surrogates.length > 0,
           }),
         )}
         options={[...donors, ...surrogates].map((id) => ({
@@ -3455,7 +3452,7 @@ function SiblingFields({
         options={SIBLING_KINDS.map((value) => ({
           value,
           // The kinds are named as the parents' children, never yours.
-          label: text(childKindWording(wording, value), { isYou: 'false' }),
+          label: text(childKindWording(wording, value), { isYou: false }),
           disabled: value === 'biological' && biologicalUnavailable,
         }))}
         required

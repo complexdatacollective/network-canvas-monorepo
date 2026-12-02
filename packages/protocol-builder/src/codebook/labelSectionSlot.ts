@@ -18,10 +18,15 @@ export type CodebookDefinitionSectionProps = Readonly<{
   disabled: boolean;
   /**
    * The definition that the editor was opened to: `LABEL_DEFINITION_KEY`
-   * for a node type's Label, which opens expanded, or the id of a dynamic
-   * attribute, whose dialog opens with the editor.
+   * for a node type's Label, whose section then starts switched on, or the
+   * id of a dynamic attribute, whose dialog opens with the editor.
    */
   focus?: string;
+  /**
+   * The DOM id of the section, so that the editor's dialog can find it, for
+   * example to start with focus in the Label's editor.
+   */
+  id?: string;
 }>;
 
 /**

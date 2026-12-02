@@ -7,6 +7,11 @@ import {
 } from '../../localization/dynamicValueMessages.ts';
 import type { StageSubject } from './common/subjects.ts';
 import {
+  type ContextualBinding,
+  findMissingContextualValue,
+} from './contextual-values.ts';
+import { DEFAULT_NODE_LABEL_INTERFACE_TEXT } from './default-node-label.ts';
+import {
   codebookDefinitionValueContext,
   conditionsContextOf,
   type DynamicValueForm,
@@ -22,6 +27,8 @@ import {
   dynamicValueStatus,
   dynamicValueWithheldRolesAt,
   functionsContextOf,
+  interfaceTextValueContext,
+  type IntrinsicDynamicValue,
   parseDynamicValueName,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
@@ -262,6 +269,8 @@ type SiteHit = Readonly<{
   path: Path;
   value: Readonly<Record<string, string>>;
   dynamicValues?: DynamicValueSite;
+  /** For built-in wording: its contextual values (`collectLocalizedStrings`). */
+  contextualValues?: ContextualBinding;
   /**
    * How the text is written (`collectLocalizedStrings` gives it). Without
    * it, a message is not read as a document, and a choice that is not a
@@ -297,7 +306,7 @@ const NO_STAGE_ROLES: StageRoles = {
  */
 export const stageRolesOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
-  hits: readonly Pick<SiteHit, 'path' | 'dynamicValues'>[],
+  hits: readonly Pick<SiteHit, 'path' | 'dynamicValues' | 'contextualValues'>[],
 ): ((stageIndex: number) => StageRoles) => {
   const byStage = new Map<
     number,
@@ -312,7 +321,12 @@ export const stageRolesOf = (
     ) {
       continue;
     }
-    const context = siteContextOf(protocol, hit.path, hit.dynamicValues);
+    const context = siteContextOf(
+      protocol,
+      hit.path,
+      hit.dynamicValues,
+      hit.contextualValues,
+    );
     if (context === undefined) continue;
     const roles = byStage.get(stageIndex) ?? {
       roles: new Set<DynamicValueRole>(),
@@ -327,23 +341,39 @@ export const stageRolesOf = (
   return (stageIndex) => byStage.get(stageIndex) ?? NO_STAGE_ROLES;
 };
 
+/** What a name that is not checked (`findSiteMessageProblem`'s `skip`) is. */
+const SKIPPED_ARGUMENT = {
+  description: 'a function',
+  cases: [],
+  numeric: true,
+  optional: true,
+} as const;
+
 /**
  * Why `message` cannot be text at a site described by `context`, or
  * undefined when it can: the first name it uses that refers to nothing, is
  * not available there, or gives a version for a case it does not have, or
  * any other misuse `findDynamicValueProblem` finds, in the order the message
- * reads. Each problem names a value as a researcher knows it (see
+ * reads; then, for built-in wording, a contextual value that its binding
+ * requires and some version does not show (`findMissingContextualValue`). Each problem names a value as a researcher knows it (see
  * `DynamicValueStatus`). Meant for messages `findDynamicMessageSyntaxProblem`
  * accepts.
+ *
+ * The names in `skip` are not checked: an editor passes the functions whose
+ * parameters are being written, which the owner does not declare yet, so
+ * that their pills are not reported as functions that no longer exist.
+ * Protocol validation never passes it.
  */
 export const findSiteMessageProblem = (
   message: string,
   context: DynamicValueSiteContext,
   locale: string,
+  skip: ReadonlySet<string> = new Set(),
 ): string | undefined => {
   const caseKeys = dynamicValueCaseKeysIn(message);
   const looked = new Map<string, ReturnType<DynamicValueLookup>>();
   const argumentOf: DynamicValueLookup = (name) => {
+    if (skip.has(name)) return SKIPPED_ARGUMENT;
     const known = looked.get(name);
     if (known !== undefined) return known;
     const status = dynamicValueStatus(
@@ -359,22 +389,57 @@ export const findSiteMessageProblem = (
     looked.set(name, found);
     return found;
   };
-  return findDynamicValueProblem(message, argumentOf, locale);
+  return (
+    findDynamicValueProblem(message, argumentOf, locale) ??
+    (context.contextual === undefined
+      ? undefined
+      : findMissingContextualValue(message, context.contextual, locale))
+  );
 };
 
 /**
+ * What the default Label's wording can show (`interfaceText.messages.
+ * defaultNodeLabel`): its own contextual values, which are bound to the fixed
+ * definitions that it reads (see `default-node-label.ts`), and, as any
+ * codebook text, today's date (§19).
+ */
+const DEFAULT_NODE_LABEL_INTRINSICS: ReadonlySet<IntrinsicDynamicValue> =
+  new Set<IntrinsicDynamicValue>(['now']);
+
+/**
  * What the text at `path` (from the protocol's root) can show: a stage's
- * text, as its site says (`dynamicValueContextFor`), or the text of a
- * codebook entity type's dynamic attribute or of a node type's own Label
- * (`codebookDefinitionValueContext`). Undefined for text that is
- * neither.
+ * text, as its site says (`dynamicValueContextFor`); the text of a codebook
+ * entity type's dynamic attribute or of a node type's own Label
+ * (`codebookDefinitionValueContext`); or interface text
+ * (`interfaceTextValueContext`). Built-in wording can also show the
+ * contextual values of its binding (`contextual`). Undefined for text that
+ * is none of these.
  */
 const siteContextOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
   path: readonly (string | number)[],
   site: DynamicValueSite,
+  contextual: ContextualBinding | undefined,
+): DynamicValueSiteContext | undefined => {
+  const context = ownSiteContextOf(protocol, path, site);
+  return context === undefined || contextual === undefined
+    ? context
+    : { ...context, contextual };
+};
+
+const ownSiteContextOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  path: readonly (string | number)[],
+  site: DynamicValueSite,
 ): DynamicValueSiteContext | undefined => {
   const [root, second, third] = path;
+  if (root === 'interfaceText' && site === 'interfaceText') {
+    const context = interfaceTextValueContext(undefined);
+    return second === DEFAULT_NODE_LABEL_INTERFACE_TEXT.group &&
+      third === DEFAULT_NODE_LABEL_INTERFACE_TEXT.key
+      ? { ...context, intrinsics: DEFAULT_NODE_LABEL_INTRINSICS }
+      : context;
+  }
   if (root === 'stages' && typeof second === 'number') {
     const stage = protocol.stages[second];
     if (!isRecord(stage)) return undefined;
@@ -403,9 +468,9 @@ const siteContextOf = (
 };
 
 /**
- * Every problem with the dynamic values a protocol's stages show, and that
- * the text of its codebook entity types' dynamic attributes and node types'
- * own Labels shows: at each site, in each language, a name that refers to nothing (no
+ * Every problem with the dynamic values a protocol's stages show, that the
+ * text of its codebook entity types' dynamic attributes and node types' own
+ * Labels shows, and that its interface text shows: at each site, in each language, a name that refers to nothing (no
  * such attribute, condition, function, dynamic attribute or role), a value
  * that site cannot show, a version for a case the value does not have, and
  * any misuse `findDynamicValueProblem` finds.
@@ -422,7 +487,12 @@ export const findDynamicValueProblems = (
   const problems: DynamicValueProblem[] = [];
   for (const hit of hits) {
     if (hit.dynamicValues === undefined) continue;
-    const context = siteContextOf(protocol, hit.path, hit.dynamicValues);
+    const context = siteContextOf(
+      protocol,
+      hit.path,
+      hit.dynamicValues,
+      hit.contextualValues,
+    );
     if (context === undefined) continue;
     for (const [locale, message] of Object.entries(hit.value)) {
       // The field's own check reports what needs no stage, and a choice

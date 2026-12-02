@@ -45,7 +45,7 @@ const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : NOTHING;
 
 /** `codebook` with the entity type `subject` as it is being edited. */
-export const codebookWithEntity = (
+const codebookWithEntity = (
   codebook: Readonly<Codebook> | undefined,
   subject: CodebookSubject,
   entityDefinition: Readonly<Record<string, unknown>>,

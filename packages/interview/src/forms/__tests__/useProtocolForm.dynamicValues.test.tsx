@@ -529,7 +529,7 @@ describe('useProtocolForm dynamic values on an edge form', () => {
         [FIND_NAME]: {
           function: 'findAttribute',
           about: 'edgeFrom',
-          search: 'name',
+          search: { text: 'name' },
         },
         [SECOND_NUMBER]: { function: 'nodeNumber', about: 'edgeTo' },
       },

@@ -11,6 +11,7 @@ import { vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
+import { BlockDeleteButton } from '../richText/blockButtons';
 import { blockActionProps, BlockTab } from '../richText/blockFrames';
 import type {
   RichTextFieldBlocks,
@@ -50,7 +51,7 @@ export const field = (
   hint = '',
 ): JSONContent => ({
   type: 'fieldBlock',
-  attrs: { fieldId, variable, showValidationHints: false },
+  attrs: { fieldId, variable, showValidationHints: false, component: '' },
   content: [
     label === ''
       ? { type: 'fieldLabel' }
@@ -107,6 +108,7 @@ function FieldView({
           >
             Field settings
           </button>
+          <BlockDeleteButton name="Delete field" onClick={remove} />
         </BlockTab>
       )}
       {content}

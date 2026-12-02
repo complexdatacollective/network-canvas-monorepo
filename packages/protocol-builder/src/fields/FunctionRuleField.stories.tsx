@@ -118,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. A function with settings shows them before it is used. Choosing one adds a new use of the function to the owner of the rule, and the rule stores its id.',
+          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. A function with parameters shows them before it is used; a rule cannot read a Label or a dynamic attribute in them. Choosing one adds a new use of the function, and each function nested in its parameters, to the owner of the rule, and the rule stores its id.',
       },
     },
   },
@@ -131,7 +131,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * No function chosen yet: the list of functions. Choosing one without
- * settings adds a use of it to the owner, and the field shows its pill.
+ * parameters adds a use of it to the owner, and the field shows its pill.
  */
 export const ChoosingAFunction: Story = {
   play: async ({ canvasElement }) => {
@@ -152,22 +152,54 @@ export const ChoosingAFunction: Story = {
   },
 };
 
-/** A function with settings shows them first, with Back and Use this function. */
-export const AFunctionWithSettings: Story = {
+/**
+ * A function with parameters shows them first, with Back and Use this
+ * function, which is enabled once every parameter is valid.
+ */
+export const AFunctionWithParameters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
       await canvas.findByRole('option', { name: /Find attribute/ }),
     );
 
-    await expect(
-      await canvas.findByRole('button', { name: 'Use this function' }),
-    ).toBeVisible();
+    const use = await canvas.findByRole('button', {
+      name: 'Use this function',
+    });
+    await expect(use).toBeDisabled();
+    await userEvent.type(
+      canvas.getByRole('textbox', { name: /Text to look for/ }),
+      'name',
+    );
+    await expect(use).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     await expect(
       await canvas.findByRole('option', { name: /Find attribute/ }),
     ).toBeVisible();
     await expect(canvas.getByTestId('rule-function').textContent).toBe('');
+  },
+};
+
+/** Use this function adds the use with its parameters, and the rule stores its id. */
+export const UsingAFunctionWithParameters: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole('option', { name: /Find attribute/ }),
+    );
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: /Text to look for/ }),
+      'name',
+    );
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Use this function' }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('rule-function').textContent).not.toBe(''),
+    );
+    await expect(canvas.getByTestId('functions')).toHaveTextContent(
+      '"search":{"text":"name"}',
+    );
   },
 };
 

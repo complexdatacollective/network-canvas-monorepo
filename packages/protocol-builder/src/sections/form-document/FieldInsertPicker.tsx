@@ -3,6 +3,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 
+import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
 import { useBackToSearch } from '../../fields/useBackToSearch.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import VariablePickerList, {
@@ -44,8 +45,14 @@ type FieldInsertPickerProps = Readonly<{
  *
  * Choosing an attribute that a field of this form collects in another
  * language's document makes the new block that field. Dismissing the list
- * takes away a block that is still empty; one with a question or a hint stays,
- * without an attribute, and its pill opens the list again.
+ * takes away a block that is still empty; one with a question, a hint or an
+ * input control stays, without an attribute, and its pill opens the list
+ * again.
+ *
+ * Where an input control was chosen for the field before its attribute, only
+ * attributes of the type that the control collects can be chosen, a new
+ * attribute is created with that type and control without asking for its
+ * type, and the control is applied to an existing attribute that is chosen.
  */
 export function FieldInsertPicker(props: FieldInsertPickerProps) {
   const { editing } = useFormDocumentEnvironment();
@@ -72,6 +79,9 @@ function StagePickerList({
     () => roleMapFor(stage.protocolContext, stage.rules.answeredFor),
     [stage.protocolContext, stage.rules.answeredFor],
   );
+  // The input control chosen for the field before its attribute: it does not
+  // change while the list is open.
+  const control = props.block()?.control() ?? '';
   const group = useMemo(
     () =>
       fieldAttributeGroup({
@@ -83,8 +93,10 @@ function StagePickerList({
         rules: stage.rules,
         taken: variablesPlacedBy(environment.fields, message),
         held: undefined,
+        control,
       }),
     [
+      control,
       environment.fields,
       environment.variables,
       intl,
@@ -100,6 +112,7 @@ function StagePickerList({
       {...props}
       group={group}
       creation={{ nameScope, createAttribute: stage.writes.createAttribute }}
+      setControl={stage.writes.setControl}
       selectsChosenField={false}
     />
   );
@@ -129,6 +142,7 @@ function TranslationPickerList(props: FieldInsertPickerProps) {
       {...props}
       group={group}
       creation={undefined}
+      setControl={undefined}
       selectsChosenField
     />
   );
@@ -140,10 +154,17 @@ function PickerList({
   onClose,
   group,
   creation,
+  setControl,
   selectsChosenField,
 }: FieldInsertPickerProps &
   Readonly<{
     group: VariablePickerGroup;
+    /**
+     * Applies the input control chosen for the field before its attribute
+     * to the attribute that is chosen; absent where controls are not
+     * written (the translation table).
+     */
+    setControl: FieldCodebookWrites['setControl'] | undefined;
     /** How the list's create row names and makes a new attribute. */
     creation:
       | Readonly<{
@@ -164,7 +185,16 @@ function PickerList({
   // list asks to close after a choice as well as on Escape, in either order.
   const settled = useRef(false);
 
-  const choose = (variableId: string) => {
+  // Created for the type that the control collects, without asking for it.
+  const control = block()?.control() ?? '';
+  const controlType =
+    control === '' ? undefined : variableTypeForComponent(control);
+
+  /**
+   * `created` for an attribute created here, which is already collected
+   * with the chosen control.
+   */
+  const choose = (variableId: string, created = false) => {
     settled.current = true;
     const handle = block();
     if (handle === undefined) {
@@ -172,15 +202,32 @@ function PickerList({
       return;
     }
     const existing = fieldCollecting(environment.fields, variableId);
-    if (existing === undefined || existing.id === target.fieldId) {
-      handle.update({ variable: variableId });
+    const fieldId =
+      existing === undefined || existing.id === target.fieldId
+        ? target.fieldId
+        : existing.id;
+    if (fieldId === target.fieldId) {
+      // The control chosen before the attribute is the attribute's from now
+      // on, and no longer the field's.
+      handle.update({ variable: variableId, component: '' });
     } else {
       // The new block is that field from now on, still being put in.
-      if (target.repair !== true) environment.startField(existing.id);
-      environment.takeField(handle, existing.id, variableId);
+      if (target.repair !== true) environment.startField(fieldId);
+      environment.takeField(handle, fieldId, variableId);
     }
     if (selectsChosenField) handle.select();
     onClose('chosen');
+    // Writes nothing where the attribute already uses the control. A refusal
+    // is shown in the block's list of input controls, with the attribute
+    // kept and its own control still in use.
+    if (control !== '' && !created && setControl !== undefined) {
+      void (async () => {
+        const outcome = await setControl(variableId, control);
+        if (outcome.status === 'refused') {
+          environment.showControlRefusal(fieldId, outcome.message);
+        }
+      })();
+    }
   };
 
   const dismiss = () => {
@@ -201,13 +248,20 @@ function PickerList({
   };
 
   const newAttribute = useNewFieldAttribute(creation?.createAttribute, (id) =>
-    choose(id),
+    choose(id, true),
   );
 
-  const startCreate = (name: string): Promise<CreateOptionOutcome> => {
+  const startCreate = async (name: string): Promise<CreateOptionOutcome> => {
     stepping.current = true;
-    setCreating(name);
-    return Promise.resolve({ status: 'created' });
+    if (controlType === undefined) {
+      setCreating(name);
+      return { status: 'created' };
+    }
+    // Every input control collects exactly one type, so there is no type to
+    // ask for.
+    const outcome = await newAttribute.createAs(name, controlType, control);
+    if (outcome.status === 'refused') stepping.current = false;
+    return outcome;
   };
 
   // While the codebook's own editor creates the attribute, the list is
@@ -261,7 +315,7 @@ function PickerList({
                 aria-labelledby={nameId}
                 groups={[group]}
                 unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
-                onSelect={choose}
+                onSelect={(variableId) => choose(variableId)}
                 {...(creation !== undefined && {
                   onCreateOption: startCreate,
                   ...(creation.nameScope !== undefined && {

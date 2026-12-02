@@ -39,7 +39,7 @@ function StageBlock(
 }
 
 describe('the settings of a file block in a stage editor', () => {
-  it("have the block's Delete as their only way to take the file away", async () => {
+  it("leave the block's Delete, in its tab, as the only way to take the file away", async () => {
     const user = userEvent.setup();
     const remove = vi.fn<RichTextAssetBlockViewProps['remove']>();
     renderResourceEditor({
@@ -53,7 +53,8 @@ describe('the settings of a file block in a stage editor', () => {
         },
       ],
       // A file the host cannot describe just now: the resource picker on its
-      // own offers to remove its reference to it, beside the block's Delete.
+      // own offers to remove its reference to it, as well as the block's
+      // Delete.
       adapter: (host) =>
         withResourceProcedures(host, {
           inspect: () =>
@@ -86,7 +87,44 @@ describe('the settings of a file block in a stage editor', () => {
       settings.queryByRole('button', { name: 'Discard this resource' }),
     ).toBeNull();
 
-    await user.click(settings.getByRole('button', { name: 'Delete image' }));
+    expect(settings.queryByRole('button', { name: /Delete/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Delete image' }));
     expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it('show the chosen file by its name, flat in the field, without a second picture of it', async () => {
+    const user = userEvent.setup();
+    renderResourceEditor({
+      resources: [
+        {
+          kind: 'image',
+          id: 'image-1',
+          name: 'Neighbourhood photo',
+          source: `${'a'.repeat(64)}.png`,
+          bytes: 'png-bytes',
+        },
+      ],
+      children: <StageBlock update={vi.fn()} remove={vi.fn()} />,
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Image settings' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Image settings',
+    });
+    const settings = within(dialog);
+    expect(
+      await settings.findByRole('heading', { name: 'Neighbourhood photo' }),
+    ).toBeInTheDocument();
+    // No band for a picture of the file (`ResourcePreviewBand` draws its
+    // thumbnail band at least `min-h-40` tall), and no card of its own
+    // (`Surface` as an article) inside the frame of the field.
+    expect(dialog.querySelector('.min-h-40')).toBeNull();
+    expect(dialog.querySelector('article')).toBeNull();
+    expect(
+      settings.getByRole('button', { name: 'Change the image' }),
+    ).toBeInTheDocument();
   });
 });

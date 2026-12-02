@@ -63,7 +63,8 @@ const versionMatches = (
  * The content of the version of `logic` that is shown:
  * - `conditions`: the first version whose condition result matches its
  *   `when`, else `otherwise`;
- * - `answers`: `missing` when the value is missing; else the version for the
+ * - `answers`: `missing` when the value is missing (`other` for logic with
+ *   no `missing` version); else the version for the
  *   case the value chooses (`dynamicValueCaseOf`: for a categorical answer of
  *   several options, the first option in codebook order that has a
  *   version); else `other`;
@@ -81,7 +82,8 @@ export const chooseVersion = <T>(logic: Logic<T>, inputs: LogicInputs): T => {
       );
     case 'answers': {
       const value = inputs.valueOf(logic.value);
-      if (value.missing) return logic.missing;
+      // Logic without a `missing` version reads `other`, as ICU does.
+      if (value.missing) return logic.missing ?? logic.other;
       const key = caseOf(
         value,
         logic.versions.map(({ caseKey }) => caseKey),
@@ -94,7 +96,7 @@ export const chooseVersion = <T>(logic: Logic<T>, inputs: LogicInputs): T => {
     case 'number':
     default: {
       const count = numberOf(inputs.valueOf(logic.value));
-      if (count === undefined) return logic.missing;
+      if (count === undefined) return logic.missing ?? logic.counted.other;
       const category = pluralCategoryOf(inputs.locale, count);
       return (
         logic.counted.versions.find((each) => each.category === category)

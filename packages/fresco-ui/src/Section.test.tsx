@@ -489,4 +489,26 @@ describe('Section', () => {
     });
     expect(heading).toHaveClass('text-xl');
   });
+  it('pads its header and panel less when it is compact', () => {
+    const { container } = render(
+      <Section title="Validation" density="compact">
+        <div>Rules</div>
+      </Section>,
+    );
+
+    expect(container.querySelector('header')).toHaveClass('px-4', 'py-2');
+    expect(container.querySelector('header')).not.toHaveClass('px-8');
+    expect(container.querySelector('fieldset')).toHaveClass('px-4', 'py-3');
+  });
+
+  it('keeps its usual padding by default', () => {
+    const { container } = render(
+      <Section title="Validation">
+        <div>Rules</div>
+      </Section>,
+    );
+
+    expect(container.querySelector('header')).toHaveClass('px-8', 'py-6');
+    expect(container.querySelector('fieldset')).toHaveClass('px-8', 'py-6');
+  });
 });

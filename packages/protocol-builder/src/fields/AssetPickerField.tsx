@@ -168,6 +168,12 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      * what they keep.
      */
     canRemove?: boolean;
+    /**
+     * Whether the card of the chosen resource shows the resource itself. Off
+     * where the resource is already shown beside the field, such as the
+     * settings of an image in a text, which stand beside the image.
+     */
+    showPreview?: boolean;
   }
 >;
 
@@ -193,6 +199,7 @@ export default function AssetPickerField({
   canvasBackgroundPreview = false,
   onBrowserOpenChange,
   canRemove = true,
+  showPreview = true,
   disabled = false,
   readOnly = false,
   className,
@@ -418,7 +425,10 @@ export default function AssetPickerField({
                 'aria-invalid': ariaInvalid,
               }),
             }),
-            'mt-3 flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            // Spaced from the choice of source above it; with no such
+            // choice, it is the field's control, under its label.
+            canUseExisting && 'mt-3',
           )}
         >
           {selectedId === undefined && (
@@ -470,6 +480,7 @@ export default function AssetPickerField({
             <ResourceCard
               inspection={inspection}
               previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
+              showPreview={showPreview}
               {...(canRemove && descriptor.status === 'staged'
                 ? {
                     actions: (

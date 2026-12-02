@@ -98,14 +98,20 @@ describe('the names of the uses of functions', () => {
     [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
     [LETTERS]: {
       function: 'firstLetters',
-      value: dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'dyadTarget',
-        id: NICKNAME,
-      }),
-      count: 2,
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'dynamicAttribute',
+          role: 'dyadTarget',
+          id: NICKNAME,
+        }),
+      },
+      count: { number: 2 },
     },
-    [FIND]: { function: 'findAttribute', about: 'node', search: 'name' },
+    [FIND]: {
+      function: 'findAttribute',
+      about: 'node',
+      search: { text: 'name' },
+    },
   } as const;
   const withFunctions = namingFor(enIntl, {
     context: { ...context, functions },

@@ -150,6 +150,40 @@ describe('realistic names follow the Label', () => {
     }
   });
 
+  it('gives names to every text attribute when the Label shows Find attribute with a search taken from an answer', () => {
+    const FIND = 'a1a1a1a1-0000-4000-8000-000000000005';
+    const people = drawnPeople({
+      ...withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+      label: {
+        en: `{${dynamicValueNameFor({ kind: 'function', id: FIND })}}`,
+      },
+      functions: {
+        [FIND]: {
+          function: 'findAttribute',
+          about: 'node',
+          search: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: NOTES,
+            }),
+          },
+        },
+      },
+    });
+
+    expect(people).toHaveLength(5);
+    // The answer decides which attribute it shows, so it may show any.
+    for (const person of people) {
+      expect(person[ALTER_NAME]).toMatch(FULL_NAME);
+      expect(person[ALIAS]).toMatch(FULL_NAME);
+      expect(person[NOTES]).toMatch(FULL_NAME);
+    }
+  });
+
   it('gives the participant no names: the participant has no Label', () => {
     const NAME = 'a1a1a1a1-0000-4000-8000-000000000004';
     const { network } = generateNetwork({

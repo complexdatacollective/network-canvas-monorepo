@@ -1,14 +1,16 @@
 import {
+  type ContextualBinding,
+  contextualBinding,
   EVERY_VERSION,
-  type MessageArguments,
-} from '../../localization/messageArguments.ts';
+} from './contextual-values.ts';
 import type { LocalizedTextShape } from './localized-string.ts';
 import type { SuppliedText } from './supplied-stage-setting.ts';
 
 // The interface text a protocol may hold (`interface-text.ts`): each text
 // with the interview message that words it, the messages it stands in for,
-// and the arguments its message may use and those it must show, which hold
-// for any rewording or translation of it too. The words themselves are the
+// and the contextual values its message may show and those it must show
+// (see `contextual-values.ts`), which hold for any rewording or translation
+// of it too. The words themselves are the
 // interview's: each text's wording is one of its messages, written in English
 // in the interview's source and translated in its catalogue for each language
 // Network Canvas supplies (`packages/interview/src/locales/wording`).
@@ -22,7 +24,11 @@ export type InterfaceTextEntry = SuppliedText &
      * (the Yes answer is also a yes-or-no field's own Yes).
      */
     ids: readonly string[];
-    arguments?: MessageArguments;
+    /**
+     * The contextual values that Network Canvas supplies where the text is
+     * shown, by the argument name its wording uses for each.
+     */
+    contextualValues?: ContextualBinding;
     /**
      * What the text may hold (see `LocalizedTextShape`): markdown, over
      * several lines, for a message the researcher may format and add links
@@ -166,20 +172,26 @@ export const BUTTONS_INTERFACE_TEXT = {
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 /**
- * What the wording of the default Label may use: whether the node has a name
- * (`hasName`) and that name, whether it has a label (`hasLabel`) and that
- * label, and its number. Each version shows the one that it is for.
+ * What the wording of the default Label (see `default-node-label.ts`) may
+ * show: whether the node has a name (`hasName`) and that name, whether it has
+ * a label (`hasLabel`) and that label, and its number. Each version shows the
+ * one that it is for. Its names are bound to the fixed definitions that the
+ * default Label reads (`DEFAULT_NODE_LABEL.argumentNames`), which is how the
+ * interview and the exporters read it.
  */
-const DEFAULT_NODE_LABEL_ARGUMENTS = {
-  hasName: { kind: 'select', cases: ['true'] },
-  name: { kind: 'text', required: [{ hasName: 'true' }] },
-  hasLabel: { kind: 'select', cases: ['true'] },
-  label: { kind: 'text', required: [{ hasName: 'other', hasLabel: 'true' }] },
-  number: {
-    kind: 'text',
-    required: [{ hasName: 'other', hasLabel: 'other' }],
+const DEFAULT_NODE_LABEL_BINDING = contextualBinding({
+  hasName: { value: 'nodeHasName' },
+  name: { value: 'nodeName', required: [{ hasName: 'true' }] },
+  hasLabel: { value: 'nodeHasLabel' },
+  label: {
+    value: 'nodeLabel',
+    required: [{ hasName: 'false', hasLabel: 'true' }],
   },
-} as const satisfies MessageArguments;
+  number: {
+    value: 'nodeNumber',
+    required: [{ hasName: 'false', hasLabel: 'false' }],
+  },
+});
 
 export const MESSAGES_INTERFACE_TEXT = {
   stageError: {
@@ -211,7 +223,7 @@ export const MESSAGES_INTERFACE_TEXT = {
   defaultNodeLabel: {
     ids: ['interview.runtime.defaultNodeLabel'],
     wording: 'interview.runtime.defaultNodeLabel',
-    arguments: DEFAULT_NODE_LABEL_ARGUMENTS,
+    contextualValues: DEFAULT_NODE_LABEL_BINDING,
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
@@ -281,14 +293,14 @@ export const FORMS_INTERFACE_TEXT = {
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 /**
- * What a message comparing an answer with an earlier one may use: whether the
- * earlier question has a label, and that label, which the message must show
- * when there is one.
+ * What a message comparing an answer with an earlier one may show: whether
+ * the earlier question has a label, and that label, which the message must
+ * show when there is one.
  */
-const COMPARED_ANSWER_ARGUMENTS = {
-  hasLabel: { kind: 'select', cases: ['true'] },
-  label: { kind: 'text', required: [{ hasLabel: 'true' }] },
-} as const satisfies MessageArguments;
+const COMPARED_ANSWER_BINDING = contextualBinding({
+  hasLabel: { value: 'otherQuestionHasLabel' },
+  label: { value: 'otherQuestionLabel', required: [{ hasLabel: 'true' }] },
+});
 
 export const VALIDATION_INTERFACE_TEXT = {
   required: {
@@ -297,42 +309,58 @@ export const VALIDATION_INTERFACE_TEXT = {
   },
   minLength: {
     ids: ['frescoUi.validation.minLengthError'],
-    arguments: { min: { kind: 'plural', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      min: { value: 'minimumCharacters', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.minLength',
   },
   maxLength: {
     ids: ['frescoUi.validation.maxLengthError'],
-    arguments: { max: { kind: 'plural', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      max: { value: 'maximumCharacters', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.maxLength',
   },
   minValue: {
     ids: ['frescoUi.validation.minValueError'],
-    arguments: { min: { kind: 'text', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      min: { value: 'minimumValue', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.minValue',
   },
   maxValue: {
     ids: ['frescoUi.validation.maxValueError'],
-    arguments: { max: { kind: 'text', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      max: { value: 'maximumValue', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.maxValue',
   },
   minDate: {
     ids: ['frescoUi.validation.minDate'],
-    arguments: { min: { kind: 'text', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      min: { value: 'earliestDate', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.minDate',
   },
   maxDate: {
     ids: ['frescoUi.validation.maxDate'],
-    arguments: { max: { kind: 'text', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      max: { value: 'latestDate', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.maxDate',
   },
   minSelected: {
     ids: ['frescoUi.validation.minSelectedError'],
-    arguments: { count: { kind: 'plural', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      count: { value: 'minimumSelected', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.minSelected',
   },
   maxSelected: {
     ids: ['frescoUi.validation.maxSelectedError'],
-    arguments: { count: { kind: 'plural', required: EVERY_VERSION } },
+    contextualValues: contextualBinding({
+      count: { value: 'maximumSelected', required: EVERY_VERSION },
+    }),
     wording: 'interview.interfaceText.validation.maxSelected',
   },
   unique: {
@@ -341,32 +369,32 @@ export const VALIDATION_INTERFACE_TEXT = {
   },
   differentFrom: {
     ids: ['frescoUi.validation.differentFromError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.differentFrom',
   },
   sameAs: {
     ids: ['frescoUi.validation.sameAsError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.sameAs',
   },
   greaterThan: {
     ids: ['frescoUi.validation.greaterThanError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.greaterThan',
   },
   lessThan: {
     ids: ['frescoUi.validation.lessThanError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.lessThan',
   },
   greaterThanOrEqual: {
     ids: ['frescoUi.validation.greaterThanOrEqualError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.greaterThanOrEqual',
   },
   lessThanOrEqual: {
     ids: ['frescoUi.validation.lessThanOrEqualError'],
-    arguments: COMPARED_ANSWER_ARGUMENTS,
+    contextualValues: COMPARED_ANSWER_BINDING,
     wording: 'interview.interfaceText.validation.lessThanOrEqual',
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
@@ -533,12 +561,12 @@ export const NARRATIVE_INTERFACE_TEXT = {
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 /**
- * What a condition's name may be called in the rows of a Narrative
- * Pedigree's key: the condition the key is showing.
+ * What the rows of a Narrative Pedigree's key may show: the name of the
+ * condition the key is showing.
  */
-const CONDITION_ARGUMENTS = {
-  condition: { kind: 'text' },
-} as const satisfies MessageArguments;
+const CONDITION_BINDING = contextualBinding({
+  condition: { value: 'conditionName' },
+});
 
 /**
  * Every Narrative Pedigree stage's key, and the button that clears its focus.
@@ -552,32 +580,32 @@ export const NARRATIVE_PEDIGREE_INTERFACE_TEXT = {
   },
   hasCondition: {
     ids: ['interview.narrativePedigree.keyHasCondition'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyHasCondition',
   },
   willDevelop: {
     ids: ['interview.narrativePedigree.keyWillDevelop'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyWillDevelop',
   },
   carries: {
     ids: ['interview.narrativePedigree.keyCarries'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyCarries',
   },
   mayDevelop: {
     ids: ['interview.narrativePedigree.keyMayDevelop'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyMayDevelop',
   },
   mayCarry: {
     ids: ['interview.narrativePedigree.keyMayCarry'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyMayCarry',
   },
   notKnown: {
     ids: ['interview.narrativePedigree.keyNotKnown'],
-    arguments: CONDITION_ARGUMENTS,
+    contextualValues: CONDITION_BINDING,
     wording: 'interview.narrativePedigree.keyNotKnown',
   },
   clearFocus: {

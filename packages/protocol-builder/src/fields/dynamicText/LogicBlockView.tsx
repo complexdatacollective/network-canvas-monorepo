@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import {
+  BlockDeleteButton,
   LogicIcon,
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
@@ -28,6 +29,7 @@ import {
 import {
   logicBlockMessages,
   LogicBlockSettings,
+  useLogicBlockRemoval,
 } from './LogicBlockPopover.tsx';
 import { logicMessages, logicOptionLabel } from './logicOptions.ts';
 import { logicWithoutRules } from './LogicSettingsControls.tsx';
@@ -52,13 +54,20 @@ const messages = defineMessages({
  * A logic block in researcher text: its heading (what decides which branch
  * is shown), its branches, and its settings, which open from the settings
  * button in the heading (the same button, attached to its settings in the
- * same way, as every other block's) and as the block is put in.
+ * same way, as every other block's) and as the block is put in. Beside the
+ * settings button, the heading has the button that deletes the block, which
+ * asks first when the block has content. Like the tab of every other block,
+ * it shows only while the pointer is over the block, while the block is
+ * selected, while its settings are open, or while focus is in the heading
+ * (so that Tab from the settings button reaches it).
  */
 function LogicBlockView({
   meta,
   branches,
   content,
+  selected,
   editable,
+  active,
   update,
   remove,
   takeBack,
@@ -79,6 +88,13 @@ function LogicBlockView({
   // until they close.
   const [justPutIn, setJustPutIn] = useState(false);
   const state = logicBlockStateOf(meta, branches);
+  const removeBlock = useLogicBlockRemoval(
+    remove,
+    branchesWithContent,
+    (next) => {
+      asking.current = next;
+    },
+  );
 
   const setSettingsOpen = (next: boolean) => {
     if (!next && asking.current) return;
@@ -134,7 +150,7 @@ function LogicBlockView({
         setJustPutIn(true);
         openSettings();
       }}
-      className="flex flex-col"
+      className="group/logic-block flex flex-col"
       data-logic-block={state.option}
     >
       {/*
@@ -144,7 +160,7 @@ function LogicBlockView({
       */}
       <div
         contentEditable={false}
-        className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+        className="group/logic-heading bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
       >
         <LogicIcon className="text-info size-4 shrink-0" />
         <span className="text-info shrink-0 font-bold">
@@ -170,20 +186,32 @@ function LogicBlockView({
             key={openings}
             state={state}
             update={update}
-            remove={remove}
             branchesWithContent={branchesWithContent}
             fieldScope={fieldScope}
             onAsking={(next) => {
               asking.current = next;
             }}
-            onClose={() => {
-              // The block is gone already.
-              setJustPutIn(false);
-              setOpen(false);
-            }}
             justPutIn={justPutIn}
           />
         </BlockSettingsPopover>
+        {editable && environment.changesLogic && (
+          <BlockDeleteButton
+            name="Delete logic block"
+            // Hidden, not left out, so that focus in the heading shows it
+            // before Tab moves on from the settings button.
+            className={
+              (selected && active) || open
+                ? undefined
+                : 'invisible group-focus-within/logic-heading:visible group-hover/logic-block:visible'
+            }
+            onClick={async () => {
+              if (!(await removeBlock())) return;
+              // The block is gone already, and its settings with it.
+              setJustPutIn(false);
+              setOpen(false);
+            }}
+          />
+        )}
       </div>
       {content}
       {editable && environment.changesLogic && missingAnswers.length > 0 && (
@@ -205,7 +233,14 @@ function LogicBlockView({
             variant="text"
             icon={<Plus aria-hidden />}
             onClick={() =>
-              update(meta, numberBranchesIn(branches, environment.locale))
+              update(
+                meta,
+                numberBranchesIn(
+                  state.value ?? '',
+                  branches,
+                  environment.locale,
+                ),
+              )
             }
           >
             {intl.formatMessage(messages.addNumberForms, {

@@ -58,6 +58,11 @@ export type RichTextFieldBlockAttributes = Readonly<{
   fieldId: string;
   variable: string;
   showValidationHints: boolean;
+  /**
+   * The input control chosen for a field that has no attribute yet; `''`
+   * while none is chosen, and once the field has an attribute.
+   */
+  component: string;
 }>;
 
 /**
@@ -193,6 +198,7 @@ const fieldBlockAttributesOf = (
   fieldId: typeof attrs.fieldId === 'string' ? attrs.fieldId : '',
   variable: typeof attrs.variable === 'string' ? attrs.variable : '',
   showValidationHints: attrs.showValidationHints === true,
+  component: typeof attrs.component === 'string' ? attrs.component : '',
 });
 
 /**
@@ -204,7 +210,7 @@ const newFieldBlock = (
   text: RichTextFieldBlockText,
 ): RichTextFieldBlockContent => ({
   type: FIELD_BLOCK_NODE,
-  attrs: { ...attrs, showValidationHints: false },
+  attrs: { ...attrs, showValidationHints: false, component: '' },
   ...(text === 'editable' && {
     content: [{ type: FIELD_LABEL_NODE }, { type: FIELD_HINT_NODE }],
   }),
@@ -214,8 +220,8 @@ const newFieldBlock = (
  * Where the selection was when each field block still waiting for its first
  * attribute or words was put in, by field id, mapped through every edit
  * since. Removing such a block puts the selection back there (see
- * `removeFieldBlock`). A block is forgotten once it has an attribute or
- * text, or is gone.
+ * `removeFieldBlock`). A block is forgotten once it has an attribute, an input
+ * control or text, or is gone.
  */
 type InsertedFrom = ReadonlyMap<string, SelectionBookmark>;
 
@@ -233,9 +239,13 @@ const isInsertedFromMeta = (meta: unknown): meta is InsertedFromMeta =>
   typeof meta.fieldId === 'string' &&
   'bookmark' in meta;
 
-/** Whether a field block has neither an attribute nor any words. */
+/**
+ * Whether a field block has no attribute, no input control chosen and no
+ * words.
+ */
 const isUntouched = (node: ProseMirrorNode): boolean =>
   fieldBlockAttributesOf(node.attrs).variable === '' &&
+  fieldBlockAttributesOf(node.attrs).component === '' &&
   (node.isLeaf ||
     (node.firstChild?.content.size === 0 &&
       node.lastChild?.content.size === 0));
@@ -823,6 +833,13 @@ export const createFieldBlockNodes = (
             'data-show-validation-hints': String(
               attributes.showValidationHints === true,
             ),
+          }),
+        },
+        component: {
+          default: '',
+          parseHTML: (element) => element.getAttribute('data-component') ?? '',
+          renderHTML: (attributes) => ({
+            'data-component': attributes.component,
           }),
         },
       };

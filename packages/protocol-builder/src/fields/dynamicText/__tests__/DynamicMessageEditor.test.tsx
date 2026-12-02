@@ -4,8 +4,10 @@ import { useLayoutEffect, useState } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
   dynamicValueNameFor,
+  type ContextualBinding,
   type LocaleTag,
   optionCaseKey,
 } from '@codaco/protocol-validation';
@@ -99,6 +101,8 @@ type HostOptions = Readonly<{
    * here, and written through `writeDefinitions`.
    */
   owner?: EditorOwner['owner'];
+  /** For built-in wording: its contextual attributes. */
+  contextual?: ContextualBinding;
 }>;
 
 /**
@@ -116,6 +120,7 @@ const renderHost = ({
   allowEgoRules = false,
   slot = {},
   owner,
+  contextual,
 }: HostOptions) => {
   const held: { current: Held } = {
     current: { message, conditions: {}, setConditions: () => undefined },
@@ -150,6 +155,7 @@ const renderHost = ({
           dynamicAttributesFor: (role) =>
             role === 'ego' ? EGO_DYNAMIC_ATTRIBUTES : undefined,
         }),
+        ...(contextual !== undefined && { contextual }),
       },
       conditions: {
         values: conditions,
@@ -306,7 +312,7 @@ describe('the values of a text', () => {
   });
 
   it('shows text that it cannot open as it is stored, rather than failing', async () => {
-    renderHost({ message: 'Hi {kind, select, a {A} other {B}}' });
+    renderHost({ message: 'Hi {not_a_value, select, a {A} other {B}}' });
     expect(
       await screen.findByText(/This wording cannot be edited here/),
     ).toBeInTheDocument();
@@ -331,6 +337,58 @@ describe('the Attribute menu', () => {
 
     await user.click(within(menu).getByRole('option', { name: /^mood/ }));
     await waitFor(() => expect(held.current.message).toContain(`{${MOOD}}`));
+  });
+});
+
+describe('the Attribute menu of built-in wording', () => {
+  // A name generator's notice: it must show the smallest number of nodes.
+  const NOTICE = {
+    count: { value: 'minimumNodes', required: [{}] },
+    subject: { value: 'nodeType' },
+  } as const satisfies ContextualBinding;
+
+  it('lists the contextual attributes, and marks the one the wording must show until it shows it', async () => {
+    const { user, held } = renderHost({
+      message: 'Add more people',
+      contextual: NOTICE,
+    });
+    await user.click(await screen.findByRole('textbox'));
+    const button = screen.getByRole('button', { name: 'Attribute' });
+    expect(button).toHaveAccessibleDescription(
+      'This wording is missing something it requires',
+    );
+    await user.click(button);
+
+    const menu = await screen.findByRole('dialog', {
+      name: 'Insert an attribute',
+    });
+    expect(within(menu).getByText('Contextual attributes')).toBeVisible();
+    const minimum = within(menu).getByRole('option', {
+      name: /^Minimum number of nodes/,
+    });
+    expect(minimum).toHaveTextContent('Required in this wording');
+    expect(
+      within(menu).getByRole('option', { name: /^Node type/ }),
+    ).not.toHaveTextContent('Required in this wording');
+
+    await user.click(minimum);
+    await waitFor(() => expect(held.current.message).toContain('{count}'));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Attribute' }),
+      ).not.toHaveAccessibleDescription(),
+    );
+  });
+
+  it('marks nothing in wording that shows what it must', async () => {
+    const { user } = renderHost({
+      message: 'Add {count} more',
+      contextual: NOTICE,
+    });
+    await user.click(await screen.findByRole('textbox'));
+    expect(
+      screen.getByRole('button', { name: 'Attribute' }),
+    ).not.toHaveAccessibleDescription();
   });
 });
 
@@ -392,24 +450,20 @@ describe('a logic block', () => {
       within(popover).getByRole('checkbox', { name: 'Happy' }),
     ).not.toBeChecked();
 
-    // Deleting the block is the last of its settings, as every block's is.
+    // The block is deleted from its header, beside its settings button, as
+    // every block is from its tab: not from its settings.
+    expect(
+      within(popover).queryByRole('button', { name: 'Delete logic block' }),
+    ).toBeNull();
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
         screen.queryByRole('dialog', { name: 'Logic block settings' }),
       ).not.toBeInTheDocument(),
     );
-    expect(
-      screen.queryByRole('button', { name: 'Delete logic block' }),
-    ).toBeNull();
-    await user.click(
-      screen.getByRole('button', { name: 'Logic block settings' }),
-    );
     // It still contains content, so deleting it asks first.
     await user.click(
-      within(
-        await screen.findByRole('dialog', { name: 'Logic block settings' }),
-      ).getByRole('button', { name: 'Delete logic block' }),
+      screen.getByRole('button', { name: 'Delete logic block' }),
     );
     const cancelled = await screen.findByRole('dialog', {
       name: 'Delete logic block?',
@@ -449,17 +503,40 @@ describe('a logic block', () => {
     });
     await screen.findByRole('textbox');
     await user.click(
-      await screen.findByRole('button', { name: 'Logic block settings' }),
-    );
-    await user.click(
-      within(
-        await screen.findByRole('dialog', { name: 'Logic block settings' }),
-      ).getByRole('button', { name: 'Delete logic block' }),
+      await screen.findByRole('button', { name: 'Delete logic block' }),
     );
     await waitFor(() => expect(held.current.message).not.toContain(MOOD));
     expect(
       screen.queryByRole('dialog', { name: 'Delete logic block?' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('is deleted from its header by the keyboard, after its settings button, and undo puts it back', async () => {
+    const message = [
+      'Before',
+      '',
+      `{${MOOD}, select, missing {} ${HAPPY_KEY} {} other {}}`,
+      '',
+      'After',
+    ].join('\n');
+    const { user, held } = renderHost({ message, multiLine: true });
+    const editor = await screen.findByRole('textbox');
+    const settingsButton = await screen.findByRole('button', {
+      name: 'Logic block settings',
+    });
+    act(() => settingsButton.focus());
+    await user.tab();
+    const remove = screen.getByRole('button', { name: 'Delete logic block' });
+    expect(remove).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(held.current.message).not.toContain(MOOD));
+    expect(held.current.message).toContain('Before');
+    expect(held.current.message).toContain('After');
+    await waitFor(() => expect(editor).toHaveFocus());
+
+    await user.keyboard(withMod('z'));
+    await waitFor(() => expect(held.current.message).toContain(MOOD));
   });
 
   it('is taken out again when its settings close before it has a rule', async () => {
@@ -689,9 +766,10 @@ describe('inline logic', () => {
     expect(
       within(settings).getByRole('textbox', { name: 'Show: Otherwise' }),
     ).toHaveTextContent('Is this person happy?');
+    // No note on languages: the settings say only what can be changed.
     expect(
-      within(settings).getByText(/The rules are the same in every language/),
-    ).toBeInTheDocument();
+      within(settings).queryByText(/The rules are the same in every language/),
+    ).toBeNull();
   });
 
   it('writes what is typed in a Show field into the text, and undo in the text takes it back', async () => {
@@ -1007,7 +1085,7 @@ describe('inline logic', () => {
 const NOW_TWICE = `Hi {now} {${CONDITION}, select, true {On {now}} other {Off {now}}}`;
 
 describe('a pill that opens settings of its own', () => {
-  it('opens the settings of a function', async () => {
+  it('opens the parameters of a function', async () => {
     const { user } = renderHost({ message: 'On {now}' });
     const editor = await screen.findByRole('textbox');
     const pill = await waitFor(() => {

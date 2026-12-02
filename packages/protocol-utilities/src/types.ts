@@ -501,9 +501,9 @@ export type FamilyPedigreeNameFieldEntry = {
 };
 
 /** What a FamilyPedigree stage's tracker says about each kind of item. Each
- * is a message (see `localizedMessage` in protocol-validation): a string is
- * the default language's message as written, arguments and all. Any left out
- * get the wording Network Canvas supplies. */
+ * is built-in wording that can show contextual values: a string is the
+ * default language's message as written, the names of its values and all.
+ * Any left out get the wording Network Canvas supplies. */
 export type FamilyPedigreeItemTextEntry = {
   parents?: { listItem?: TextInput };
   siblings?: {

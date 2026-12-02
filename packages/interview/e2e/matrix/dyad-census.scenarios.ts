@@ -737,7 +737,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             },
           },
           functions: {
-            [initials]: { function: 'initials', value: nodeName },
+            [initials]: { function: 'initials', from: { value: nodeName } },
           },
         });
         const stage = synth.addStage('DyadCensus', {

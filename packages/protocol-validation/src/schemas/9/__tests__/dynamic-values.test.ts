@@ -10,12 +10,13 @@ import {
 } from '../../../__tests__/testIds.ts';
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
-import type { MessageArguments } from '../../../localization/messageArguments.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
+import { contextualBinding, EVERY_VERSION } from '../contextual-values.ts';
 import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
   dynamicValueContextFor,
+  findSiteMessageProblem,
   stageDynamicValueContext,
 } from '../dynamic-value-validation.ts';
 import {
@@ -28,15 +29,15 @@ import {
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueStatus,
+  dynamicValueTypeOf,
   dynamicValueWithheldRolesAt,
+  interfaceTextValueContext,
   type LabelledDynamicValueRole,
   optionCaseKey,
   type ParsedDynamicValuePath,
 } from '../dynamic-values.ts';
-import {
-  getLocalizedStringDescriptor,
-  localizedMessage,
-} from '../localized-string.ts';
+import { INTERFACE_TEXT_ENTRIES } from '../interface-text.ts';
+import { getLocalizedStringDescriptor } from '../localized-string.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 
@@ -947,36 +948,24 @@ describe('dynamic values in stage text', () => {
     });
   });
 
-  describe('a required argument declared by a field', () => {
-    const NAMED: MessageArguments = {
-      name: { kind: 'text', required: [{}] },
-    };
-    const field = localizedMessage(z.string(), { arguments: NAMED });
-    const issuesIn = (value: Record<string, string>) => {
-      const result = field.safeParse(value);
-      return result.success
-        ? []
-        : result.error.issues.map((issue) => issue.path.join('.'));
-    };
+  describe('a contextual value that built-in wording must show', () => {
+    const context = interfaceTextValueContext(
+      contextualBinding({
+        name: { value: 'personName', required: EVERY_VERSION },
+      }),
+    );
+    const problemIn = (message: string, locale = 'en') =>
+      findSiteMessageProblem(message, context, locale);
 
     it('is enforced alike in the default language and in every translation', () => {
-      expect(issuesIn({ en: 'Add parents for {name}' })).toEqual([]);
-      expect(issuesIn({ en: 'Add parents' })).toEqual(['en']);
-      expect(
-        issuesIn({ en: 'Add parents', fr: 'Ajoutez des parents' }),
-      ).toEqual(['en', 'fr']);
-    });
-
-    it('does not depend on what the default-language text shows', () => {
-      expect(
-        issuesIn({ en: 'Add parents for {name}', fr: 'Ajoutez des parents' }),
-      ).toEqual(['fr']);
-      expect(
-        issuesIn({
-          en: 'Add parents for {name}',
-          fr: 'Ajoutez les parents de {name}',
-        }),
-      ).toEqual([]);
+      expect(problemIn('Add parents for {name}')).toBeUndefined();
+      expect(problemIn('Add parents')).toBe(
+        'This wording must show the person’s name.',
+      );
+      expect(problemIn('Ajoutez des parents', 'fr')).toBe(
+        'This wording must show the person’s name.',
+      );
+      expect(problemIn('Ajoutez les parents de {name}', 'fr')).toBeUndefined();
     });
   });
 
@@ -1042,9 +1031,22 @@ describe('dynamic values in stage text', () => {
     const allSites = schemaDynamicValueSites();
     // The sites outside stages are the text of each codebook entity type's
     // dynamic attributes and of a node type's own Label, which show values
-    // about the entity they are on.
+    // about the entity they are on, and every interface text, which shows
+    // the interview attributes and its own contextual values.
     const sites = allSites.filter((site) => site.startsWith('stages '));
-    expect(allSites.filter((site) => !site.startsWith('stages '))).toEqual([
+    const interfaceText = allSites.filter((site) =>
+      site.startsWith('interfaceText.'),
+    );
+    expect(interfaceText).toHaveLength(INTERFACE_TEXT_ENTRIES.length);
+    expect(interfaceText.every((site) => site.endsWith(' interfaceText'))).toBe(
+      true,
+    );
+    expect(
+      allSites.filter(
+        (site) =>
+          !site.startsWith('stages ') && !site.startsWith('interfaceText.'),
+      ),
+    ).toEqual([
       'codebook.edge.*.dynamicAttributes.*.text codebookDefinition',
       'codebook.ego.dynamicAttributes.*.text codebookDefinition',
       'codebook.node.*.dynamicAttributes.*.text codebookDefinition',
@@ -1189,24 +1191,33 @@ describe('what the definitions of a codebook entity type can show', () => {
           [PAIR_NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
           [INITIALS]: {
             function: 'initials',
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'node',
-              variableId: NICKNAME_ID,
-            }),
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: NICKNAME_ID,
+              }),
+            },
           },
           [EGO_INITIALS]: {
             function: 'initials',
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'ego',
-              variableId: AGE,
-            }),
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'ego',
+                variableId: AGE,
+              }),
+            },
           },
           [CHAINED]: {
             function: 'firstLetters',
-            value: dynamicValueNameFor({ kind: 'function', id: EGO_INITIALS }),
-            count: 1,
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'function',
+                id: EGO_INITIALS,
+              }),
+            },
+            count: { number: 1 },
           },
           [COUNT_PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
         },
@@ -1476,7 +1487,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
       [FIND_NAME]: {
         function: 'findAttribute',
         about: 'dyadTarget',
-        search: 'name',
+        search: { text: 'name' },
       },
     },
     dynamicAttributesFor: (role) =>
@@ -1535,6 +1546,93 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     ).toMatchObject({
       argument: { description: 'the interview’s ID', optional: true },
     });
+  });
+
+  it('refuses a function whose count reads a node that the wording does not refer to', () => {
+    const LETTERS = testId('letters-counting');
+    const AGE_ID = testVariableId('age-for-count');
+    const counting: DynamicValueSiteContext = {
+      roles: new Set<DynamicValueRole>(['ego', 'dyadSource']),
+      variablesFor: (role) =>
+        role === 'dyadSource' || role === 'dyadTarget'
+          ? { [AGE_ID]: { name: 'Age', type: 'number' } }
+          : undefined,
+      functions: {
+        [LETTERS]: {
+          function: 'firstLetters',
+          from: { value: 'protocolName' },
+          count: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'dyadTarget',
+              variableId: AGE_ID,
+            }),
+          },
+        },
+      },
+    };
+    expect(
+      dynamicValueStatus({ kind: 'function', id: LETTERS }, counting),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'has a function that cannot use the "Age" attribute of the second node of the pair, because the wording does not refer to that node',
+    });
+    expect(
+      dynamicValueStatus(
+        { kind: 'function', id: LETTERS },
+        {
+          ...counting,
+          roles: new Set<DynamicValueRole>(['ego', 'dyadSource', 'dyadTarget']),
+        },
+      ).status,
+    ).toBe('available');
+  });
+
+  it('gives the type of each kind of value', () => {
+    const AGE_ID = testVariableId('typed-age');
+    const NUMBER = testId('typed-number');
+    const RULES = testId('typed-rules');
+    const typed: DynamicValueSiteContext = {
+      roles: new Set<DynamicValueRole>(['node']),
+      variablesFor: () => ({ [AGE_ID]: { name: 'Age', type: 'scalar' } }),
+      functions: {
+        [FIND_NAME]: {
+          function: 'findAttribute',
+          about: 'node',
+          search: { text: 'name' },
+        },
+        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      },
+      dynamicAttributesFor: () => ({
+        [testId('pronoun')]: { name: 'Pronoun' },
+      }),
+      conditions: new Map([[RULES, {}]]),
+    };
+    const typeOf = (parsed: ParsedDynamicValuePath) =>
+      dynamicValueTypeOf(parsed, typed);
+    expect(
+      typeOf({ kind: 'attribute', role: 'node', variableId: AGE_ID }),
+    ).toBe('scalar');
+    expect(typeOf({ kind: 'label', role: 'node' })).toBe('text');
+    expect(
+      typeOf({ kind: 'dynamicAttribute', role: 'node', id: testId('pronoun') }),
+    ).toBe('text');
+    expect(typeOf({ kind: 'function', id: FIND_NAME })).toBe('text');
+    expect(typeOf({ kind: 'function', id: NUMBER })).toBe('number');
+    expect(typeOf({ kind: 'intrinsic', name: 'now' })).toBe('datetime');
+    expect(typeOf({ kind: 'intrinsic', name: 'interviewLanguage' })).toBe(
+      'text',
+    );
+    expect(typeOf({ kind: 'condition', conditionId: RULES })).toBe('boolean');
+    // A name that refers to nothing here has no type.
+    expect(
+      typeOf({ kind: 'attribute', role: 'node', variableId: testId('gone') }),
+    ).toBeUndefined();
+    expect(typeOf({ kind: 'function', id: testId('gone') })).toBeUndefined();
+    expect(
+      typeOf({ kind: 'condition', conditionId: testId('gone') }),
+    ).toBeUndefined();
   });
 
   it('counts a node’s number as missing where that node may have nothing on screen', () => {
@@ -1603,17 +1701,19 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         [ABOUT_SOURCE]: {
           function: 'findAttribute',
           about: 'dyadSource',
-          search: 'name',
+          search: { text: 'name' },
         },
         [ABOUT_TARGET]: {
           function: 'findAttribute',
           about: 'dyadTarget',
-          search: 'name',
+          search: { text: 'name' },
         },
         [CHAINED]: {
           function: 'firstLetters',
-          value: dynamicValueNameFor({ kind: 'function', id: ABOUT_SOURCE }),
-          count: 1,
+          from: {
+            value: dynamicValueNameFor({ kind: 'function', id: ABOUT_SOURCE }),
+          },
+          count: { number: 1 },
         },
       },
       conditions,

@@ -78,9 +78,6 @@ export default function DraftVariableValidationSection({
   return (
     <Section
       title={intl.formatMessage(validationSectionMessages.sectionTitle)}
-      description={intl.formatMessage(
-        validationSectionMessages.sectionDescription,
-      )}
       disabled={disabled}
       toggleable
       defaultOpen={seeded !== undefined && Object.keys(seeded).length > 0}

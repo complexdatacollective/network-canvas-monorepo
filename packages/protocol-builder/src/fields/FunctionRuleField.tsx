@@ -6,26 +6,23 @@ import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  createFunctionId,
-  type DynamicValueRole,
   dynamicValueNameFor,
-  type FunctionKind,
-  type FunctionUse,
+  type Functions,
 } from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
 import {
   entityGroups,
-  opensFunctionSettings,
+  opensFunctionParameters,
   parseFunctionRow,
 } from './dynamicText/entityGroups.ts';
-import { FUNCTION_CATALOG } from './dynamicText/functionCatalog.ts';
+import { functionParameters } from './dynamicText/functionCatalog.ts';
+import { FunctionParameters } from './dynamicText/FunctionParameterField.tsx';
 import {
-  type FunctionDraft,
-  FunctionSettings,
-  functionUseOfDraft,
-  initialDraft,
-} from './dynamicText/FunctionPopover.tsx';
+  type FunctionPillData,
+  newPill,
+  pillUses,
+} from './dynamicText/functionPill.ts';
 import VariablePickerList from './VariablePickerList.tsx';
 import { VariablePill } from './VariablePill.tsx';
 
@@ -40,13 +37,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.ruleEditor.useFunction',
     defaultMessage: 'Use this function',
     description:
-      'Button under the settings of a function chosen in the rule editor, which makes the rule compare the result of the function with these settings.',
+      'Button under the parameters of a function chosen in the rule editor, which makes the rule compare the result of the function with these parameters. A parameter is a value that a function is given, such as the text that Find attribute looks for.',
   },
   back: {
     id: 'protocolBuilder.ruleEditor.backToFunctions',
     defaultMessage: 'Back',
     description:
-      'Button under the settings of a function chosen in the rule editor, which goes back to the list of functions without choosing it.',
+      'Button under the parameters of a function chosen in the rule editor, which goes back to the list of functions without choosing it.',
   },
   searchPlaceholder: {
     id: 'protocolBuilder.ruleEditor.findFunction',
@@ -73,7 +70,7 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
   string,
   'div',
   {
-    /** The owner's uses of functions, and how to add one. */
+    /** The owner's uses of functions, and how to add some. */
     source: FunctionRuleSource;
   }
 >;
@@ -81,11 +78,14 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
 /**
  * Chooses the use of a function whose result a rule compares, by its id
  * among the owner's uses: the functions in the same groups as the Insert
- * attribute menu's, without the values that text shows, then the settings
+ * attribute menu's, without the values that text shows, then the parameters
  * of the one chosen (design §3: a rule can compare "Find attribute (name)"
- * or "Node number"). Choosing one adds a new use through `source`, and the
- * rule stores its id. In the rule editor, `source` keeps the use until the
- * rule is saved (`RuleEditorDialog`).
+ * or "Node number"). The parameters are a draft in the dialog
+ * (`FunctionPillData`), which a rule cannot read Labels or dynamic
+ * attributes in. Choosing one adds the new use, and every use nested in its
+ * parameters, through `source`, and the rule stores its id. In the rule
+ * editor, `source` keeps the uses until the rule is saved
+ * (`RuleEditorDialog`).
  */
 export default function FunctionRuleField({
   id,
@@ -99,12 +99,7 @@ export default function FunctionRuleField({
   const intl = useAppIntl();
   const [choosing, setChoosing] = useState(false);
   const [step, setStep] = useState<
-    | Readonly<{
-        kind: FunctionKind;
-        role: DynamicValueRole | undefined;
-        draft: FunctionDraft;
-      }>
-    | undefined
+    Readonly<{ rootId: string; data: FunctionPillData }> | undefined
   >(undefined);
   const chosen =
     value !== undefined &&
@@ -115,29 +110,29 @@ export default function FunctionRuleField({
   const editable =
     readOnly !== true && disabled !== true && source.add !== undefined;
 
-  const choose = (use: FunctionUse) => {
+  const choose = (rootId: string, uses: Functions) => {
     if (source.add === undefined) return;
-    const added = createFunctionId();
-    source.add(added, use);
-    onChange?.(added);
+    source.add(uses);
+    onChange?.(rootId);
     setStep(undefined);
     setChoosing(false);
   };
 
-  if (step !== undefined) {
-    const use = functionUseOfDraft(step.kind, step.role, step.draft);
+  const stepUse = step === undefined ? undefined : step.data.uses[step.rootId];
+  if (step !== undefined && stepUse !== undefined) {
+    const uses = pillUses(step.rootId, step.data);
     return (
       <div
         id={id}
         aria-describedby={ariaDescribedBy}
         data-function-rule-step=""
       >
-        <FunctionSettings
-          kind={step.kind}
-          role={step.role}
-          draft={step.draft}
-          onDraftChange={(draft) => setStep({ ...step, draft })}
-          source={source}
+        <FunctionParameters
+          kind={stepUse.function}
+          rootId={step.rootId}
+          data={step.data}
+          onChange={(data) => setStep({ ...step, data })}
+          source={{ ...source, readsDynamicAttributes: false }}
         />
         <div className="flex justify-end gap-2">
           <Button
@@ -152,9 +147,9 @@ export default function FunctionRuleField({
             type="button"
             size="sm"
             color="primary"
-            disabled={use === undefined}
+            disabled={uses === undefined}
             onClick={() => {
-              if (use !== undefined) choose(use);
+              if (uses !== undefined) choose(step.rootId, uses);
             }}
           >
             {intl.formatMessage(messages.use)}
@@ -212,20 +207,21 @@ export default function FunctionRuleField({
           name: presentationalTextValue(option.label),
           kind: 'function',
         })}
-        opensStep={opensFunctionSettings}
+        opensStep={opensFunctionParameters}
         onSelect={(row) => {
           const parsed = parseFunctionRow(row);
           if (parsed === undefined) return;
-          if (FUNCTION_CATALOG[parsed.kind].parameters.length > 0) {
-            setStep({
-              kind: parsed.kind,
-              role: parsed.role,
-              draft: initialDraft(parsed.kind, source),
-            });
+          const pill = newPill(
+            parsed.kind,
+            parsed.role,
+            Object.keys(source.codebook?.node ?? {}),
+          );
+          if (functionParameters(parsed.kind).length > 0) {
+            setStep({ rootId: pill.id, data: pill.data });
             return;
           }
-          const use = functionUseOfDraft(parsed.kind, parsed.role, {});
-          if (use !== undefined) choose(use);
+          const uses = pillUses(pill.id, pill.data);
+          if (uses !== undefined) choose(pill.id, uses);
         }}
         onOpenChange={(next) => {
           if (!next && chosen !== undefined) setChoosing(false);

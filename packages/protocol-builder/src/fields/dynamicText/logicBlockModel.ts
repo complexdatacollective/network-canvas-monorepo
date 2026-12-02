@@ -106,9 +106,15 @@ export const logicBlockOf = (
   const meta = logicMetaOf(state);
   switch (state.option) {
     case 'answers':
-      return { meta, branches: answerBranches(state.answerKeys) };
+      return {
+        meta,
+        branches: answerBranches(state.value ?? '', state.answerKeys),
+      };
     case 'number':
-      return { meta, branches: numberBranches(categoriesOf(locale)) };
+      return {
+        meta,
+        branches: numberBranches(state.value ?? '', categoriesOf(locale)),
+      };
     case 'if':
     case 'ifNot':
     default:
@@ -137,10 +143,11 @@ export const missingNumberCategories = (
  * so that its content is not lost.
  */
 export const numberBranchesIn = (
+  value: string,
   branches: readonly Readonly<{ key: string; meta: unknown }>[],
   locale: LocaleTag,
 ): LogicBranch[] => {
-  const wanted = numberBranches(categoriesOf(locale));
+  const wanted = numberBranches(value, categoriesOf(locale));
   // A number block's branches carry no meta of their own.
   const extra: LogicBranch[] = branches
     .filter(({ key }) => !wanted.some((branch) => branch.key === key))

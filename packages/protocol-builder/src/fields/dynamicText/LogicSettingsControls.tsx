@@ -356,6 +356,8 @@ export function LogicSettingsControls({
     }),
   );
 
+  const readsAttribute =
+    state.option === 'answers' || state.option === 'number';
   const variableOfChoice = (option: VariablePickerOption) =>
     choices.find((choice) => choice.name === option.value)?.variableId ?? '';
   const attributeOptions =
@@ -395,38 +397,89 @@ export function LogicSettingsControls({
   // The fields are spaced by their own margins, as every list of fields is.
   return (
     <>
-      <UnconnectedField
-        name={`${name}-logic`}
-        label={intl.formatMessage(logicMessages.logicLabel)}
-        hint={logicOptionDescription(intl, state.option, subject)}
-        component={SelectField}
-        readOnly={readOnly}
-        options={LOGIC_OPTIONS.map((option) => {
-          const unavailable =
-            option === state.option
-              ? undefined
-              : logicOptionUnavailableReason(intl, option, availability);
-          return {
-            value: option,
-            label: logicOptionLabel(intl, option, subject),
-            // What the option does, or why it cannot be chosen here.
-            description:
-              unavailable ?? logicOptionDescription(intl, option, subject),
-            disabled: unavailable !== undefined,
-          };
-        })}
-        value={state.option}
-        onChange={(next) => {
-          if (!isLogicOption(next) || next === state.option) return;
-          const written: Record<string, ConditionDraft> = {};
-          const changed = logicBlockWithOption(state, next, choices, (when) => {
-            const added = newConditionVersion(when);
-            written[added.conditionVersion.conditionId] = added.condition;
-            return added.conditionVersion;
-          });
-          apply(changed, written);
-        }}
-      />
+      {/*
+        The logic, and the attribute that it reads, side by side: the
+        attribute is chosen for the logic. What each kind of logic does is
+        said in the list it is chosen from. The attribute's column is as
+        wide as its pill (at most 45% of the row), and the logic takes the
+        rest, so that the name of the chosen logic is read in full: the
+        settings name it nowhere else. Side by side, the first field's own
+        margin spaces the pair from what follows; alone, the logic is spaced
+        by the margin of the element around it. Either way the logic's
+        field stays where it is, with focus in it, as it changes.
+      */}
+      <div
+        className={
+          readsAttribute
+            ? 'grid grid-cols-[minmax(0,1fr)_fit-content(45%)] gap-x-4'
+            : 'not-last:mb-8'
+        }
+      >
+        <UnconnectedField
+          name={`${name}-logic`}
+          label={intl.formatMessage(logicMessages.logicLabel)}
+          component={SelectField}
+          readOnly={readOnly}
+          options={LOGIC_OPTIONS.map((option) => {
+            const unavailable =
+              option === state.option
+                ? undefined
+                : logicOptionUnavailableReason(intl, option, availability);
+            return {
+              value: option,
+              label: logicOptionLabel(intl, option, subject),
+              // What the option does, or why it cannot be chosen here.
+              description:
+                unavailable ?? logicOptionDescription(intl, option, subject),
+              disabled: unavailable !== undefined,
+            };
+          })}
+          value={state.option}
+          onChange={(next) => {
+            if (!isLogicOption(next) || next === state.option) return;
+            const written: Record<string, ConditionDraft> = {};
+            const changed = logicBlockWithOption(
+              state,
+              next,
+              choices,
+              (when) => {
+                const added = newConditionVersion(when);
+                written[added.conditionVersion.conditionId] = added.condition;
+                return added.conditionVersion;
+              },
+            );
+            apply(changed, written);
+          }}
+        />
+        {readsAttribute && (
+          <UnconnectedField
+            name={`${name}-attribute`}
+            label={intl.formatMessage(messages.attribute)}
+            component={VariablePickerField}
+            {...(formScope === undefined
+              ? { options: attributeOptions }
+              : {
+                  groups: formAnswerGroups(
+                    attributeOptions,
+                    formScope,
+                    intl,
+                    variableOfChoice,
+                  ),
+                })}
+            readOnly={readOnly}
+            value={state.value}
+            onChange={(next) => {
+              if (
+                typeof next === 'string' &&
+                next !== '' &&
+                next !== state.value
+              ) {
+                apply(logicBlockWithValue(state, next, choices));
+              }
+            }}
+          />
+        )}
+      </div>
       {(state.option === 'if' || state.option === 'ifNot') && (
         <FormAnswerScopeProvider value={formScope}>
           <ConditionVersions
@@ -474,34 +527,6 @@ export function LogicSettingsControls({
           />
           {caseOf(OTHERWISE_VERSION)}
         </FormAnswerScopeProvider>
-      )}
-      {(state.option === 'answers' || state.option === 'number') && (
-        <UnconnectedField
-          name={`${name}-attribute`}
-          label={intl.formatMessage(messages.attribute)}
-          component={VariablePickerField}
-          {...(formScope === undefined
-            ? { options: attributeOptions }
-            : {
-                groups: formAnswerGroups(
-                  attributeOptions,
-                  formScope,
-                  intl,
-                  variableOfChoice,
-                ),
-              })}
-          readOnly={readOnly}
-          value={state.value}
-          onChange={(next) => {
-            if (
-              typeof next === 'string' &&
-              next !== '' &&
-              next !== state.value
-            ) {
-              apply(logicBlockWithValue(state, next, choices));
-            }
-          }}
-        />
       )}
       {state.option === 'answers' && answerOptions.length > 0 && (
         <UnconnectedField

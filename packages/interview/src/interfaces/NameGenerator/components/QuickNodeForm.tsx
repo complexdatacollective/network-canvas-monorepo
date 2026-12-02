@@ -26,7 +26,7 @@ import { formValuesToAttributePatch } from '../../../forms/formValuesToAttribute
 import { useValidationNetwork } from '../../../forms/useValidationNetwork';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useStageSubjectName } from '../../../hooks/useStageSubjectName';
-import { useResolveLocalizedMessage } from '../../../localization/ProtocolLocalizationProvider';
+import { useResolveLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import {
   getValidationContext,
   selectValidationMetadataForVariable,
@@ -112,7 +112,7 @@ const QuickNodeForm = ({
   addNode,
 }: QuickNodeFormProps) => {
   const intl = useAppIntl();
-  const resolveMessage = useResolveLocalizedMessage();
+  const resolve = useResolveLocalizedString();
   const subjectName = useStageSubjectName();
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const [successfulSubmissionCount, setSuccessfulSubmissionCount] = useState(0);
@@ -217,9 +217,9 @@ const QuickNodeForm = ({
           <QuickAddField
             name={targetVariable}
             disabled={disabled}
-            placeholder={
-              resolveMessage(placeholder, { subject: subjectName }).text
-            }
+            // An attribute shows only text, so the values are written into
+            // the sentence rather than marked out.
+            placeholder={resolve(placeholder, { subject: subjectName }).text}
             hint={intl.formatMessage(interfaceMessages.quickAddHint)}
             onShowInput={onShowForm ?? undefined}
             successfulSubmissionCount={successfulSubmissionCount}

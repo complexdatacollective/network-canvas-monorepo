@@ -4,6 +4,7 @@ import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import RichTextEditorField, {
   type RichTextAssetBlocks,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { TextHeadingLevel } from '@codaco/protocol-validation';
 
 import { richTextToolbarFor } from '../localization/textShape.ts';
 import { useMessageDocument } from '../localization/useMessageDocument.ts';
@@ -47,6 +48,12 @@ type RichTextFieldProps = CreateFormFieldProps<
      * text, where an image written into it is read as its description.
      */
     'assetBlocks'?: RichTextAssetBlocks;
+    /**
+     * The largest heading the text may contain, for text declared to be
+     * shown under a title (`textFieldPropsFor`): the toolbar offers no
+     * larger one.
+     */
+    'topHeadingLevel'?: TextHeadingLevel;
   }
 >;
 
@@ -60,10 +67,15 @@ const RichTextField = ({
   singleLine = false,
   disallowedTypes = [],
   assetBlocks,
+  topHeadingLevel,
   ...props
 }: RichTextFieldProps) => {
   const holdsAssetBlocks = assetBlocks !== undefined;
-  const toolbarOptions = richTextToolbarFor(singleLine, disallowedTypes);
+  const toolbarOptions = richTextToolbarFor(
+    singleLine,
+    disallowedTypes,
+    topHeadingLevel,
+  );
 
   const readOptions = { inline: singleLine, assetBlocks: holdsAssetBlocks };
   const editorDocument = useMessageDocument({

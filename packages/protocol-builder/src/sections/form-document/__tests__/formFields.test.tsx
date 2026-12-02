@@ -19,10 +19,10 @@ import {
   caretAtEndOfFirstParagraph,
   caretInQuestion,
   chooseIn,
+  deleteButtonOf,
   editIn,
   formEditor,
   newFieldPicker,
-  openFieldSettings,
   selectField,
 } from './formDocumentTesting.ts';
 
@@ -36,6 +36,31 @@ const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 const FIXTURE = loadFixtureStage('alter-form-1');
 const RELATIONSHIP_FIELD = testId('field/relationship');
 const AGE_FIELD = testId('field/age');
+const UNFINISHED_FIELD = testId('field/unfinished');
+
+type EditorJson = Readonly<{
+  type?: string;
+  attrs?: Readonly<Record<string, unknown>>;
+  content?: readonly EditorJson[];
+}>;
+type EditorElement = HTMLElement &
+  Readonly<{ editor: Readonly<{ getJSON: () => EditorJson }> }>;
+
+const hasEditor = (element: HTMLElement): element is EditorElement =>
+  'editor' in element;
+
+/** The attributes of the block for `fieldId`, as the editor keeps them. */
+const blockAttributesOf = (editor: HTMLElement, fieldId: string) => {
+  if (!hasEditor(editor)) throw new Error('not a rich text editor');
+  const find = (node: EditorJson): EditorJson | undefined =>
+    node.attrs?.fieldId === fieldId
+      ? node
+      : node.content?.reduce<EditorJson | undefined>(
+          (found, child) => found ?? find(child),
+          undefined,
+        );
+  return find(editor.editor.getJSON())?.attrs;
+};
 
 const BILINGUAL = {
   defaultLocale: 'en-US',
@@ -115,10 +140,8 @@ describe('a field that leaves the form and comes back', () => {
     const { harness, editor } = await openForm();
 
     pause();
-    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-    await harness.user.click(
-      settings.getByRole('button', { name: 'Delete field' }),
-    );
+    await selectField(harness, editor, AGE_FIELD);
+    await harness.user.click(await deleteButtonOf(editor, AGE_FIELD));
     await waitFor(() =>
       expect(editor.querySelector(`[data-field-id="${AGE_FIELD}"]`)).toBeNull(),
     );
@@ -211,15 +234,73 @@ describe('a field that leaves the form and comes back', () => {
     expect(form?.fields).toEqual(ENGLISH_ONLY.fields);
   });
 
+  /**
+   * The Spanish form with one field that has no attribute yet, for which the
+   * Number Input control was chosen, and the question `prompt` or none.
+   */
+  const openWithDraftControl = async (prompt: string | null) => {
+    const opened = await openForm({
+      content: {
+        'en-US': ENGLISH_ONLY.content['en-US'],
+        'es': fieldBlockMarkdown(UNFINISHED_FIELD),
+      },
+      fields: [
+        ...ENGLISH_ONLY.fields,
+        {
+          id: UNFINISHED_FIELD,
+          variable: '',
+          component: 'Number',
+          ...(prompt !== null && { prompt: { es: prompt } }),
+        },
+      ],
+    });
+    await editIn(opened.harness, /español/);
+    const spanish = await formEditor();
+    await selectField(opened.harness, spanish, UNFINISHED_FIELD);
+    await opened.harness.user.click(
+      await within(blockFor(spanish, UNFINISHED_FIELD)).findByRole('button', {
+        name: 'Choose an attribute',
+      }),
+    );
+    await opened.harness.user.click(await attributeRow('age'));
+    return { ...opened, spanish };
+  };
+
+  it('takes its question in this language into a field that has only an input control when its attribute is chosen', async () => {
+    const { spanish } = await openWithDraftControl(null);
+
+    await waitFor(() => {
+      const age = blockFor(spanish, AGE_FIELD);
+      expect(age.querySelector('[data-field-label]')).toHaveTextContent(
+        '¿Cuántos años tiene?',
+      );
+      expect(age.querySelector('[data-field-hint]')).toHaveTextContent(
+        'En años.',
+      );
+    });
+    expect(blockAttributesOf(spanish, AGE_FIELD)?.component).toBe('');
+  });
+
+  it('no longer has the input control chosen before its attribute once it becomes that field', async () => {
+    const { spanish } = await openWithDraftControl('Where did you meet?');
+
+    await waitFor(() =>
+      expect(blockAttributesOf(spanish, AGE_FIELD)).toMatchObject({
+        variable: AGE,
+        component: '',
+      }),
+    );
+    // The block keeps the question it was given.
+    expect(
+      blockFor(spanish, AGE_FIELD).querySelector('[data-field-label]'),
+    ).toHaveTextContent('Where did you meet?');
+  });
+
   it('is left out of the saved form once no language shows it, with its translations', async () => {
     const { harness, editor } = await openForm();
 
-    await harness.user.click(
-      (await openFieldSettings(harness, editor, AGE_FIELD)).getByRole(
-        'button',
-        { name: 'Delete field' },
-      ),
-    );
+    await selectField(harness, editor, AGE_FIELD);
+    await harness.user.click(await deleteButtonOf(editor, AGE_FIELD));
     await waitFor(() =>
       expect(editor.querySelector(`[data-field-id="${AGE_FIELD}"]`)).toBeNull(),
     );

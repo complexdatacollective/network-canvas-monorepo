@@ -93,21 +93,22 @@ describe('Protocol Summary interview text', () => {
     expect(within(row).getByText('contact us')).toBeVisible();
   });
 
-  it('prints a message with arguments as a line for each version, not the syntax it is stored in', () => {
+  it('prints wording with logic as the versions it chooses between, not the syntax it is stored in', () => {
     renderWith(withText, <InterfaceText />);
 
     const row = rowFor('Too long message');
     expect(row).not.toHaveTextContent('{max, plural');
-    const versions = [...row.querySelectorAll('[data-version-summary]')];
+    const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
     expect(versions.map((version) => version.textContent)).toEqual([
-      'When it is 1Enter at most Maximum character.',
-      'When it is 0, 2, 3, …Enter at most Maximum characters.',
+      'Enter at most Maximum number of characters character.',
+      'Enter at most Maximum number of characters characters.',
     ]);
-    // The value is a pill named by its label.
+    // The contextual attribute is a pill, named as the Attribute menu names
+    // it.
     for (const version of versions) {
       expect(
-        version.querySelector('data[data-attribute-type="placeholder"]'),
-      ).toHaveTextContent('Maximum');
+        version.querySelector('data[data-attribute-type="number"]'),
+      ).toHaveTextContent('Maximum number of characters');
     }
   });
 

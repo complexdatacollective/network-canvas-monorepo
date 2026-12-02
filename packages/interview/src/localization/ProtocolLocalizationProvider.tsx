@@ -15,9 +15,8 @@ import { ContentLocaleProvider } from '@codaco/fresco-ui/form/ContentLocale';
 import { messages as booleanFieldMessages } from '@codaco/fresco-ui/form/fields/Boolean';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import {
+  type ContextualValues,
   defaultNodeLabelMessage,
-  dynamicMessageParts,
-  type DynamicValueState,
   type InterfaceText,
   type LocaleMetadata,
   type LocaleTag,
@@ -43,7 +42,6 @@ import { contentFormatFor, resolveContentLocale } from './contentFormat';
 import {
   createLocalizedMessageFormatter,
   type LocalizedMessageFormatter,
-  type LocalizedMessageValues,
 } from './messageFormatter';
 
 /**
@@ -313,18 +311,24 @@ export type ResolvedProtocolText = ResolvedLocalizedString &
  * to the browser's other languages, then to the protocol's default. `text` is
  * the formatted message, in the locale the text is actually written in.
  *
- * Inside a stage, text that shows the stage's dynamic values reads the
- * version its values choose, with the values written in the interview
- * language (see `resolveDynamicText`). The result is never stored: it is
- * resolved afresh against the live interview each time.
+ * Text that shows dynamic values reads the version its values choose, with
+ * the values written in the interview language (see `resolveDynamicText`):
+ * inside a stage, the stage's values; elsewhere in an interview, the
+ * interview attributes. Built-in wording also reads the contextual values
+ * that the place showing it gives in `contextual`, by the names its binding
+ * gives them (a number of nodes, the stage's node type, a person's name). The
+ * result is never stored: it is resolved afresh against the live interview
+ * each time.
  */
 export function useResolveLocalizedString(): (
   value: LocalizedString,
+  contextual?: ContextualValues,
 ) => ResolvedProtocolText {
   const sources = useDynamicValueSources();
   const resolveIn = useResolveLocalizedStringIn();
   return useCallback(
-    (value: LocalizedString) => resolveIn(value, sources),
+    (value: LocalizedString, contextual?: ContextualValues) =>
+      resolveIn(value, sources, contextual),
     [resolveIn, sources],
   );
 }
@@ -337,6 +341,7 @@ export function useResolveLocalizedString(): (
 export function useResolveLocalizedStringIn(): (
   value: LocalizedString,
   sources: DynamicValueSources | null,
+  contextual?: ContextualValues,
 ) => ResolvedProtocolText {
   const resolve = useResolveLocalizedStringWhereLocalized();
   invariant(
@@ -345,6 +350,45 @@ export function useResolveLocalizedStringIn(): (
   );
   return resolve;
 }
+
+/**
+ * What text reads where no dynamic values are given: only the contextual
+ * values of the place that shows it.
+ */
+const contextualSources = (
+  contextual: ContextualValues,
+): DynamicValueSources => ({
+  attributes: {},
+  intrinsics: {},
+  variablesFor: () => undefined,
+  contextual,
+});
+
+/**
+ * A message in `locale` as the interview shows it: with the dynamic values in
+ * `sources` and the contextual values in `contextual` written in, or else
+ * formatted as any other message.
+ */
+const resolveMessageIn = (
+  message: string,
+  locale: LocaleTag,
+  sources: DynamicValueSources | null,
+  contextual: ContextualValues | undefined,
+  formatters: DynamicValueFormatters,
+  format: LocalizedMessageFormatter,
+): Readonly<{ text: string; parts?: readonly DynamicTextPart[] }> => {
+  const reading =
+    contextual === undefined
+      ? sources
+      : sources === null
+        ? contextualSources(contextual)
+        : { ...sources, contextual };
+  if (reading !== null) {
+    const dynamic = resolveDynamicText(message, locale, reading, formatters);
+    if (dynamic !== undefined) return dynamic;
+  }
+  return { text: format(locale, message) };
+};
 
 /**
  * `useResolveLocalizedStringIn`, or null outside a
@@ -356,6 +400,7 @@ function useResolveLocalizedStringWhereLocalized():
   | ((
       value: LocalizedString,
       sources: DynamicValueSources | null,
+      contextual?: ContextualValues,
     ) => ResolvedProtocolText)
   | null {
   const state = useContext(ProtocolLocalizationContext);
@@ -363,20 +408,23 @@ function useResolveLocalizedStringWhereLocalized():
   return useMemo(() => {
     if (state === null) return null;
     const { localization, resolutionOrder, format } = state;
-    return (value: LocalizedString, sources: DynamicValueSources | null) => {
+    return (
+      value: LocalizedString,
+      sources: DynamicValueSources | null,
+      contextual?: ContextualValues,
+    ) => {
       const resolved = resolveText(value, localization, resolutionOrder);
-      if (sources !== null) {
-        const dynamic = resolveDynamicText(
+      return {
+        ...resolved,
+        ...resolveMessageIn(
           resolved.text,
           resolved.locale,
           sources,
+          contextual,
           formatters,
-        );
-        if (dynamic !== undefined) {
-          return { ...resolved, text: dynamic.text, parts: dynamic.parts };
-        }
-      }
-      return { ...resolved, text: format(resolved.locale, resolved.text) };
+          format,
+        ),
+      };
     };
   }, [state, formatters]);
 }
@@ -560,126 +608,38 @@ export function useOptionalLocalizedText(
 }
 
 /**
- * `useResolveLocalizedString` for a localized message (see
- * `localizedMessage`): the translation is chosen the same way, then
- * formatted with `values` in the language it is written in, so its plural
- * rules are that language's.
- */
-export function useResolveLocalizedMessage(): (
-  value: LocalizedString,
-  values: LocalizedMessageValues,
-) => ResolvedLocalizedString {
-  const { localization, resolutionOrder, format } =
-    useProtocolLocalizationState();
-  return useCallback(
-    (value: LocalizedString, values: LocalizedMessageValues) => {
-      const resolved = resolveText(value, localization, resolutionOrder);
-      return {
-        ...resolved,
-        text: format(resolved.locale, resolved.text, values),
-      };
-    },
-    [localization, resolutionOrder, format],
-  );
-}
-
-/**
- * `useResolveLocalizedMessage` for text a correction added to the interview,
- * which no protocol holds: `wording` is Network Canvas's own, by the language
- * it is written in, and the language shown is the first the participant
- * would be shown that it has wording in, or else the protocol's fallback
- * language (see `resolveAddedText`). Undefined where there is none to show.
+ * `useResolveLocalizedString` for text a correction added to the interview,
+ * which no protocol contains: `wording` is Network Canvas's own, by the
+ * language it is written in, and the language shown is the first the
+ * participant would be shown that it has wording in, or else the protocol's
+ * fallback language (see `resolveAddedText`). Undefined where there is none
+ * to show.
  */
 export function useResolveAddedText(): (
   wording: Readonly<Record<LocaleTag, string>>,
-  values: LocalizedMessageValues,
+  contextual?: ContextualValues,
 ) => Readonly<{ text: string; locale: LocaleTag }> | undefined {
   const { localization, resolutionOrder, format } =
     useProtocolLocalizationState();
+  const sources = useDynamicValueSources();
+  const { formatters } = useTextFormatting();
   return useCallback(
-    (wording: Readonly<Record<LocaleTag, string>>, values) => {
+    (
+      wording: Readonly<Record<LocaleTag, string>>,
+      contextual?: ContextualValues,
+    ) => {
       const resolved = resolveAddedText(wording, localization, resolutionOrder);
-      return resolved === undefined
-        ? undefined
-        : {
-            locale: resolved.locale,
-            text: format(resolved.locale, resolved.text, values),
-          };
-    },
-    [localization, resolutionOrder, format],
-  );
-}
-
-/**
- * The values a message's parts are made with: a value shown as it is, a
- * number, or a list of values, shown joined as the language joins a list
- * ("Ava, Ben and Cal"), each item a value of its own.
- */
-export type LocalizedMessagePartValues = Readonly<
-  Record<string, string | number | readonly string[]>
->;
-
-/**
- * A message held in `locale`, with each value it shows kept apart from
- * its words, so that it can be marked out as a value the interview filled
- * in. A select or plural is decided by the value it is on; a number a plural
- * shows is written as the language writes numbers, among the words.
- */
-export const localizedMessageParts = (
-  message: string,
-  locale: LocaleTag,
-  values: LocalizedMessagePartValues,
-): readonly DynamicTextPart[] => {
-  const stateOf = (name: string): DynamicValueState => {
-    const shown = values[name];
-    if (shown === undefined) return { missing: true };
-    if (typeof shown === 'number') return { missing: false, count: shown };
-    return typeof shown === 'string'
-      ? { missing: false, case: shown }
-      : { missing: false };
-  };
-  const { formatNumber } = contentFormatFor(locale);
-  const lists = new Intl.ListFormat(locale, {
-    type: 'conjunction',
-    style: 'long',
-  });
-  return dynamicMessageParts(message, locale, stateOf).flatMap(
-    (part): DynamicTextPart[] => {
-      if (typeof part === 'string') return [part];
-      const shown = values[part.argument];
-      if (typeof shown === 'number') return [formatNumber(shown)];
-      if (shown === undefined || typeof shown === 'string') {
-        return [{ name: part.argument, text: shown ?? '' }];
-      }
-      return lists
-        .formatToParts(shown)
-        .map((item) =>
-          item.type === 'element'
-            ? { name: part.argument, text: item.value }
-            : item.value,
-        );
-    },
-  );
-};
-
-/**
- * `useResolveLocalizedMessage`, with each value the message shows kept apart
- * from its words (see `localizedMessageParts`).
- */
-export function useResolveLocalizedMessageParts(): (
-  value: LocalizedString,
-  values: LocalizedMessagePartValues,
-) => readonly DynamicTextPart[] {
-  const { localization, resolutionOrder } = useProtocolLocalizationState();
-  return useCallback(
-    (value: LocalizedString, values: LocalizedMessagePartValues) => {
-      const { text, locale } = resolveText(
-        value,
-        localization,
-        resolutionOrder,
+      if (resolved === undefined) return undefined;
+      const { text } = resolveMessageIn(
+        resolved.text,
+        resolved.locale,
+        sources,
+        contextual,
+        formatters,
+        format,
       );
-      return localizedMessageParts(text, locale, values);
+      return { locale: resolved.locale, text };
     },
-    [localization, resolutionOrder],
+    [localization, resolutionOrder, format, sources, formatters],
   );
 }

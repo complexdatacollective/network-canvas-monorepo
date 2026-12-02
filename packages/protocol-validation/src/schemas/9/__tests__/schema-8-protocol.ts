@@ -164,9 +164,11 @@ export const asSchema8Protocol = (
   if (!isRecord(document) || !Array.isArray(document.stages)) {
     throw new Error('Not a protocol with stages');
   }
-  for (const { path, value, arguments: declared } of collectLocalizedStrings(
-    document,
-  )) {
+  for (const {
+    path,
+    value,
+    contextualValues: declared,
+  } of collectLocalizedStrings(document)) {
     // Text with placeholders is new in schema 9, as are the settings that
     // hold it, so the document keeps it as schema 9 holds it.
     if (declared !== undefined) continue;

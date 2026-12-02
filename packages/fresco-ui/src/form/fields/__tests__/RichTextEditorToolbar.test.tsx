@@ -231,6 +231,47 @@ describe('the text style of a line', () => {
     ).toEqual([screen.getByRole('menuitemradio', { name: 'Heading 2' })]);
   });
 
+  // A form shown under a title offers only the levels below it (Architect's
+  // `richTextToolbarFor`), and keeps a larger heading that it already
+  // contains, for validation to report.
+  describe('in a field that offers only Heading 3 and Heading 4', () => {
+    const BELOW_A_TITLE = {
+      headings: { h1: false, h2: false, h3: true, h4: true },
+    };
+
+    it('lists a paragraph, Heading 3 and Heading 4', async () => {
+      const field = renderField({
+        toolbarOptions: BELOW_A_TITLE,
+        value: doc(paragraph('Words')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Words'));
+
+      await field.user.click(textStyle());
+      const styles = await screen.findAllByRole('menuitemradio');
+      expect(styles.map((style) => style.textContent)).toEqual([
+        'Paragraph',
+        'Heading 3',
+        'Heading 4',
+      ]);
+    });
+
+    it('names a larger heading that the text contains, and leaves it as it is', async () => {
+      const field = renderField({
+        toolbarOptions: BELOW_A_TITLE,
+        value: doc(heading(1, 'Title'), paragraph('Words')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Title'));
+
+      await waitFor(() => {
+        expect(textStyle()).toHaveAccessibleName('Text style: Heading 1');
+      });
+      expect(within(editor).getByText('Title').tagName).toBe('H1');
+      expect(field.onChange).not.toHaveBeenCalled();
+    });
+  });
+
   it('sets each style’s name in that style, as a line of it is set without its spacing', async () => {
     const field = renderField({ value: doc(paragraph('Hello')) });
     await field.editor();

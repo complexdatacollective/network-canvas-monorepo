@@ -1,11 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
-import { protocolAuthoringLinks } from '../../../interfaces/documentation.ts';
 import {
   attributeField,
   chooseAttributeById,
@@ -24,6 +24,8 @@ import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   blockFor,
   caretInQuestion,
+  controlTriggerOf,
+  deleteButtonOf,
   fieldSettings,
   formEditor,
   openFieldSettings,
@@ -138,24 +140,42 @@ describe('the settings of a field', () => {
     await harness.user.click(button);
     const settings = await fieldSettings();
     expect(settings.getAllByText('age').length).toBeGreaterThan(0);
-    expect(
-      settings.getByRole('combobox', { name: 'Input control' }),
-    ).toHaveTextContent('Number');
   });
 
-  it('select the field as its control is clicked, and open nothing', async () => {
+  it('contain no input control and no interactive preview: the field itself shows them', async () => {
     const { harness, editor } = await openForm();
-    const control = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
-      '[data-field-control]',
-    );
-    if (control === null) throw new Error('The field draws no control.');
+    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
 
-    await harness.user.click(control);
+    expect(
+      attributeField(
+        'Attribute',
+        screen.getByRole('dialog', { name: 'Field settings' }),
+      ),
+    ).toBeVisible();
+    expect(
+      settings.queryByRole('combobox', { name: 'Input control' }),
+    ).toBeNull();
+    expect(settings.queryByText('Input control')).toBeNull();
+    expect(
+      settings.queryByRole('region', { name: 'Interactive preview' }),
+    ).toBeNull();
+    expect(
+      settings.queryByRole('button', { name: 'Check response' }),
+    ).toBeNull();
+  });
 
+  it('do not open as the field’s control is clicked: its list of input controls does, and the field is selected', async () => {
+    const { harness, editor } = await openForm();
+
+    await harness.user.click(controlTriggerOf(editor, AGE_FIELD));
+
+    const menu = await screen.findByRole('menu', { name: 'Input control' });
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Number Input' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected'),
     );
-    await settingsButtonOf(editor, AGE_FIELD);
     expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
   });
 
@@ -188,27 +208,6 @@ describe('the settings of a field', () => {
     await waitFor(focusInSettings);
   });
 
-  it('write the input control to the attribute when the stage is saved', async () => {
-    const { harness, editor } = await openForm();
-    const settings = await openFieldSettings(
-      harness,
-      editor,
-      RELATIONSHIP_FIELD,
-    );
-
-    await harness.user.click(
-      settings.getByRole('combobox', { name: 'Input control' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('option', { name: /Text Area/ }),
-    );
-
-    expect(await harness.submit()).not.toBeNull();
-    const variable: unknown =
-      harness.hostCodebook().node?.[PERSON]?.variables?.[RELATIONSHIP];
-    expect(variable).toMatchObject({ component: 'TextArea' });
-  });
-
   it('show validation hints on the field when the toggle is on', async () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
@@ -227,21 +226,11 @@ describe('the settings of a field', () => {
     ).toEqual(FIELDS[0]);
   });
 
-  it('delete the field from the form and from the fields it saves', async () => {
+  it('do not delete the field: its tab does', async () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-
-    await harness.user.click(
-      settings.getByRole('button', { name: 'Delete field' }),
-    );
-
-    await waitFor(() =>
-      expect(editor.querySelector(`[data-field-id="${AGE_FIELD}"]`)).toBeNull(),
-    );
-    const form = savedForm(await harness.submit());
-    expect(form?.fields).toEqual([FIELDS[0]]);
-    expect(form?.content['en-US']).not.toContain(AGE_FIELD);
-    expect(form?.content['en-US']).toContain(RELATIONSHIP_FIELD);
+    expect(settings.queryByRole('button', { name: /Delete/ })).toBeNull();
+    expect(await deleteButtonOf(editor, AGE_FIELD)).toBeInTheDocument();
   });
 
   it('point the field at another attribute', async () => {
@@ -334,7 +323,8 @@ describe('the attribute picker in the settings of a field', () => {
 
   it('creates a new attribute from a name typed in its search box, then its type', async () => {
     const { harness, editor } = await openForm();
-    await openFieldSettings(harness, editor, AGE_FIELD);
+    const before = await openFieldSettings(harness, editor, AGE_FIELD);
+    expect(before.getByText(/belong to the attribute/)).toBeInTheDocument();
 
     await inventAttribute(harness.user, await pickerIn(), 'years_known');
     // The settings ask for the type of the new attribute.
@@ -348,9 +338,16 @@ describe('the attribute picker in the settings of a field', () => {
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveTextContent('years_known'),
     );
-    expect(
-      (await fieldSettings()).getByRole('combobox', { name: 'Input control' }),
-    ).toBeInTheDocument();
+    const created = await fieldSettings();
+    // Collected with its type's first control, which the field shows.
+    expect(controlTriggerOf(editor, AGE_FIELD)).toHaveAccessibleName(
+      'Input control: Number Input',
+    );
+    // Nothing else uses the new attribute: a change to it reaches nothing
+    // unseen, so the note about other forms is not shown. (The age
+    // attribute that the field collected before is used on other stages,
+    // and the note named them.)
+    expect(created.queryByText(/belong to the attribute/)).toBeNull();
     const saved = await harness.submit();
     const variable = savedForm(saved)?.fields.find(
       (field) => field.id === AGE_FIELD,
@@ -360,17 +357,46 @@ describe('the attribute picker in the settings of a field', () => {
   });
 });
 
-describe('the keyboard in the settings of a field', () => {
-  it('goes back to the field with Tab after Delete field', async () => {
+describe('the delete button in the tab of a field', () => {
+  it('deletes the field from the form and from the fields it saves', async () => {
     const { harness, editor } = await openForm();
-    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-    const remove = settings.getByRole('button', { name: 'Delete field' });
-    act(() => remove.focus());
+    await selectField(harness, editor, AGE_FIELD);
+
+    await harness.user.click(await deleteButtonOf(editor, AGE_FIELD));
+
+    await waitFor(() =>
+      expect(editor.querySelector(`[data-field-id="${AGE_FIELD}"]`)).toBeNull(),
+    );
+    const form = savedForm(await harness.submit());
+    expect(form?.fields).toEqual([FIELDS[0]]);
+    expect(form?.content['en-US']).not.toContain(AGE_FIELD);
+    expect(form?.content['en-US']).toContain(RELATIONSHIP_FIELD);
+  });
+
+  it('is reached with Tab after the settings button, and deletes only that field, which undo puts back', async () => {
+    const { harness, editor } = await openForm();
+    await selectField(harness, editor, AGE_FIELD);
+    const settingsButton = await settingsButtonOf(editor, AGE_FIELD);
 
     await harness.user.tab();
+    expect(settingsButton).toHaveFocus();
+    await harness.user.tab();
+    const remove = await deleteButtonOf(editor, AGE_FIELD);
+    expect(remove).toHaveFocus();
+    await harness.user.keyboard('{Enter}');
 
+    await waitFor(() =>
+      expect(editor.querySelector(`[data-field-id="${AGE_FIELD}"]`)).toBeNull(),
+    );
+    expect(blockFor(editor, RELATIONSHIP_FIELD)).toBeInTheDocument();
+    // Focus goes back to the text, from which undo puts the field back.
     await waitFor(() => expect(editor).toHaveFocus());
-    expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected');
+    await harness.user.keyboard(withMod('z'));
+    await waitFor(() =>
+      expect(blockFor(editor, AGE_FIELD)).toBeInTheDocument(),
+    );
+    const form = savedForm(await harness.submit());
+    expect(form?.fields).toEqual(FIELDS);
   });
 });
 
@@ -584,74 +610,5 @@ describe('the settings of a field whose control has settings', () => {
       dialog.getByRole('heading', { name: 'Control settings' }),
     ).toBeInTheDocument();
     expect(dialog.queryByText(/Options/)).toBeNull();
-  });
-});
-
-describe('the guidance in the settings of a field', () => {
-  it('say which input controls are listed, and link to their documentation', async () => {
-    const { harness, editor } = await openForm();
-    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-
-    const link = settings.getByRole('link', { name: 'documentation' });
-    expect(link).toHaveAttribute('href', protocolAuthoringLinks.inputControls);
-    expect(link.closest('p, div')).toHaveTextContent(
-      'How the participant answers this question. The list contains only the input controls for Number attributes, because the type of an attribute cannot be changed after it is created. For more about each input control, see the documentation.',
-    );
-  });
-
-  // The rules of a number are not the rules of a list of options.
-  it('describe validation hints without the example of another control', async () => {
-    const { harness, editor } = await openForm();
-    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-
-    expect(
-      settings.getByText(
-        'Shows the participant the rules that their answer must follow. The rules appear under the question.',
-      ),
-    ).toBeInTheDocument();
-    expect(settings.queryByText(/Must choose at least 1 option/)).toBeNull();
-  });
-});
-
-describe('the interactive preview in the settings of a field', () => {
-  it('checks an answer against the attribute’s validation as it is set here', async () => {
-    const { harness, editor } = await openForm();
-    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
-    const preview = within(
-      settings.getByRole('region', { name: 'Interactive preview' }),
-    );
-    const check = preview.getByRole('button', { name: 'Check response' });
-    const answer = preview.getByRole('spinbutton', {
-      name: 'How old are they?',
-    });
-
-    // No rules yet: an empty answer passes.
-    await harness.user.click(check);
-    expect(answer).not.toHaveAttribute('aria-invalid', 'true');
-
-    // Requiring an answer here is what the preview checks next.
-    await harness.user.click(
-      settings.getByRole('switch', { name: /^Validation/ }),
-    );
-    await harness.user.click(
-      await settings.findByRole('switch', { name: 'Required answer' }),
-    );
-    await harness.user.click(check);
-    await waitFor(() =>
-      expect(
-        preview.getByRole('spinbutton', { name: 'How old are they?' }),
-      ).toHaveAttribute('aria-invalid', 'true'),
-    );
-
-    await harness.user.type(
-      preview.getByRole('spinbutton', { name: 'How old are they?' }),
-      '42',
-    );
-    await harness.user.click(check);
-    await waitFor(() =>
-      expect(
-        preview.getByRole('spinbutton', { name: 'How old are they?' }),
-      ).not.toHaveAttribute('aria-invalid', 'true'),
-    );
   });
 });

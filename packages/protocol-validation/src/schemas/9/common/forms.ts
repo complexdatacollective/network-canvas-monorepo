@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
-import { localizedString, nonBlankText } from '../localized-string.ts';
+import {
+  localizedString,
+  nonBlankText,
+  type TextHeadingLevel,
+} from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
 export const FormFieldSchema = z.strictObject({
@@ -105,8 +109,17 @@ export const FormFieldArraySchema = z
  * and may choose what it shows with logic blocks. A language's document may
  * place different fields from another language's. It must place at least
  * one (`findFormDocumentProblems`).
+ *
+ * A form shown in a container with a title of its own (`underTitle`) is
+ * shown below that title, which is an `h2`: a side panel's or a dialog's.
+ * Its text may contain only Heading 3 and Heading 4, so that none of its
+ * headings ranks above the title. A form shown as a page may contain every
+ * level.
  */
-export const formContent = () =>
+// The largest heading below a container's title, which is an `h2`.
+const HEADING_BELOW_TITLE: TextHeadingLevel = 3;
+
+const formContent = ({ underTitle }: { underTitle: boolean }) =>
   localizedString(
     nonBlankText(),
     {
@@ -114,6 +127,7 @@ export const formContent = () =>
       lines: 'multiple',
       assetBlocks: true,
       fieldBlocks: true,
+      ...(underTitle && { topHeadingLevel: HEADING_BELOW_TITLE }),
     },
     { dynamicValues: 'formField' },
   );
@@ -126,18 +140,24 @@ export const formContent = () =>
 const formFields = () =>
   z.array(FormFieldSchema).min(1).superRefine(uniqueFormFieldVariables);
 
-// Ego Form, Alter Form, Alter Edge Form, and the Family Pedigree's person
-// form, which show no heading of their own.
+// Ego Form, Alter Form and Alter Edge Form, which show no heading of their
+// own: each is the stage's page.
 export const TitlelessFormSchema = z.strictObject({
-  content: formContent(),
+  content: formContent({ underTitle: false }),
   fields: formFields(),
 });
 
 export type TitlelessForm = z.infer<typeof TitlelessFormSchema>;
 
+// The Family Pedigree's questions about each family member, shown in a side
+// panel whose title names the person.
+export const PanelFormSchema = TitlelessFormSchema.extend({
+  content: formContent({ underTitle: true }),
+});
+
 // The Name Generator's form, shown in a dialog whose heading is the form's
 // one-line title.
-export const FormSchema = TitlelessFormSchema.extend({
+export const FormSchema = PanelFormSchema.extend({
   title: localizedString(
     nonBlankText(),
     { format: 'plain', lines: 'single' },

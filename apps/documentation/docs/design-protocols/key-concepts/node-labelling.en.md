@@ -32,8 +32,8 @@ The word "Node" in the default label is wording supplied by Network Canvas. In t
 Most protocols do not need to change the Label, because the default label already shows each node's name. Change it when nodes should be labeled by something else, such as a nickname, or by a combination of attributes.
 
 1. In Architect, open the **Codebook** and edit the node type. You can also do this from a stage, when you create a node type or edit the one that the stage uses.
-2. Find the **Label** section. While the node type uses the default label, the section is collapsed and shows a **Default label** badge and a summary of what the default label shows. Select the button at the right of the section's heading to expand it.
-3. Edit the label in the editor. While the node type uses the default label, the editor shows the default label's wording, and your first change makes it the node type's own label.
+2. Find the **Custom label** section. While the node type uses the default label, the section is switched off, and its description says what the default label shows. Switch the section on.
+3. Edit the label in the editor. While the node type uses the default label, the editor shows the default label's wording. Switching the section on does not change the Label: your first change in the editor makes the wording the node type's own label.
 4. Save the node type.
 
 The Label is one line of text. You can type words and emoji, make words bold or italic, and use the editor's toolbar to insert:
@@ -43,7 +43,7 @@ The Label is one line of text. You can type words and emoji, make words bold or 
 
 These work as they do in the text of a stage (see [Piped Text](/en/design-protocols/key-concepts/piped-text)), with one difference: a Label can show an encrypted attribute, which the node shows once the participant has entered their passphrase. The node type's other dynamic attributes can show its encrypted attributes in the same way.
 
-The section starts expanded when the node type has its own label. Collapsing the section never changes the Label.
+The section starts switched on when the node type has its own label.
 
 ### Examples
 
@@ -72,7 +72,7 @@ On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alte
 
 ### Using the Default Label Again
 
-**Use the default label**, at the foot of the Label section, replaces the node type's own label with the default label, in every language. Architect asks you to confirm before it does so.
+Switch off the **Custom label** section to replace the node type's own label with the default label, in every language. Architect asks you to confirm before it does so. If you cancel, the section stays on and the node type keeps its own label. The settings of a Label pill in the text of a stage have a **Use the default label** button, which does the same.
 
 ## A Label That Is Blank
 

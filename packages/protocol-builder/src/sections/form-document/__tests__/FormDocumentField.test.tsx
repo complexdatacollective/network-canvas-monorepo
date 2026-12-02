@@ -17,9 +17,10 @@ import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   blockFor,
+  controlTriggerOf,
   editIn,
   formEditor,
-  openFieldSettings,
+  openControlMenu,
 } from './formDocumentTesting.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -345,19 +346,16 @@ describe('saving the form', () => {
     };
     const before = componentOf(harness.hostCodebook());
 
-    const settings = await openFieldSettings(
-      harness,
-      editor,
-      RELATIONSHIP_FIELD,
-    );
+    const menu = await openControlMenu(harness, editor, RELATIONSHIP_FIELD);
     await harness.user.click(
-      settings.getByRole('combobox', { name: 'Input control' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('option', { name: /Text Area/ }),
+      menu.getByRole('menuitemradio', { name: 'Text Area' }),
     );
     await waitFor(() =>
       expect(componentOf(harness.editorCodebook())).toBe('TextArea'),
+    );
+    // The field names the control it is collected with now.
+    expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
+      'Input control: Text Area',
     );
     // Kept with the stage, not yet written to the protocol.
     expect(componentOf(harness.hostCodebook())).toBe(before);

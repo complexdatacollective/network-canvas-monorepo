@@ -1,3 +1,6 @@
+import { egoFormStage } from '@codaco/protocol-validation';
+
+import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import { formDocument } from '../../sections/form-document/FormDocumentSection.tsx';
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
@@ -17,7 +20,10 @@ import { defineStageEditor } from '../defineStageEditor.tsx';
  * of its own.
  */
 export const egoFormStageEditor = defineStageEditor('EgoForm', [
-  formDocument({ subject: 'ego' }),
+  formDocument({
+    subject: 'ego',
+    contentShape: markdownTextShapeAt(egoFormStage, ['form', 'content']),
+  }),
   skipLogic(),
   interviewerGuidance(),
 ]);

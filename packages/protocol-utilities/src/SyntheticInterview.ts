@@ -23,10 +23,11 @@ import {
   type Experiments,
   type LocalizedString,
   collectLocalizedStrings,
+  CONTEXTUAL_VALUES,
+  type ContextualBinding,
   findBuiltInWordingProblems,
   hasSuppliedWording,
   isVariableId,
-  type MessageArguments,
   messageText,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
@@ -445,20 +446,22 @@ function setDeep(
 /**
  * A stand-in for a text Network Canvas words, as a fixture's author writes it
  * in a language Network Canvas has no wording in: the text's name, and each
- * value its message must show.
+ * contextual value its wording must show. A Boolean or categorical value only
+ * chooses a version, so it is never shown.
  */
 const standInText = (
   name: string,
-  declared: MessageArguments | undefined,
+  binding: ContextualBinding | undefined,
 ): string =>
   [
     name,
-    ...Object.entries(declared ?? {}).flatMap(
-      ([argument, { kind, ...rest }]) =>
-        kind !== 'select' && 'required' in rest && rest.required !== undefined
-          ? [`{${argument}}`]
-          : [],
-    ),
+    ...Object.entries(binding ?? {}).flatMap(([argument, entry]) => {
+      const { type } = CONTEXTUAL_VALUES[entry.value];
+      return entry.required !== undefined &&
+        (type === 'text' || type === 'number')
+        ? [`{${argument}}`]
+        : [];
+    }),
   ].join(' ');
 
 /** Set `value` at `path` inside `config`, copying each group on the way so a
@@ -2767,9 +2770,9 @@ export class SyntheticInterview {
       : text;
   }
 
-  /** A message with arguments (see `localizedMessage`): a string is the
-   * default locale's ICU message as written, so its arguments stay
-   * arguments. */
+  /** Built-in wording, which can show contextual values: a string is the
+   * default locale's ICU message as written, so the names of the values it
+   * shows stay names. */
   private message(text: TextInput): LocalizedString {
     return typeof text === 'string'
       ? { [this.localization.defaultLocale]: text }
@@ -3062,8 +3065,8 @@ export class SyntheticInterview {
       .map(({ path }) => path)
       .filter((path) => path[0] === 'stages' || path[0] === 'interfaceText');
     if (missing.length === 0) return document;
-    // Written once so that each text can be found with the arguments its
-    // field declares, then again showing those it must show.
+    // Written once so that each text can be found with the contextual
+    // values its field binds, then again showing those it must show.
     const write = (path: readonly (string | number)[], text: string) => {
       const held: unknown = getAtPath(next, path);
       setDeep(next, path, {
@@ -3075,7 +3078,7 @@ export class SyntheticInterview {
     const declared = new Map(
       collectLocalizedStrings(next).map((hit) => [
         JSON.stringify(hit.path),
-        hit.arguments,
+        hit.contextualValues,
       ]),
     );
     for (const path of missing) {
@@ -3192,8 +3195,8 @@ export class SyntheticInterview {
           : {}),
       }));
       const content = this.formContent(stage.type, stage.form, fields);
-      // TitlelessFormSchema: AlterForm/AlterEdgeForm/EgoForm/FamilyPedigree
-      // forms must not carry a title; every other form stage keeps it.
+      // AlterForm/AlterEdgeForm/EgoForm/FamilyPedigree forms must not carry
+      // a title; every other form stage keeps it.
       config.form =
         stage.type === 'AlterForm' ||
         stage.type === 'AlterEdgeForm' ||

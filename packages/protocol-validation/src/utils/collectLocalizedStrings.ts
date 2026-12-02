@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { MessageArguments } from '../localization/messageArguments.ts';
+import type { ContextualBinding } from '../schemas/9/contextual-values.ts';
 import type { DynamicValueSite } from '../schemas/9/dynamic-values.ts';
 import {
   getLocalizedStringDescriptor,
@@ -8,6 +8,7 @@ import {
   type LocalizedStringFormat,
   type LocalizedTextLines,
   type LocalizedTextShape,
+  type TextHeadingLevel,
 } from '../schemas/9/localized-string.ts';
 // Imported from its own module for the reason given in
 // `collectEntityAttributeReferences.ts`.
@@ -26,8 +27,11 @@ export type LocalizedStringHit = Readonly<{
   format: LocalizedStringFormat;
   /** One line or several (see `LocalizedTextShape`). */
   lines: LocalizedTextLines;
-  /** The arguments a localized message may use; absent for literal text. */
-  arguments?: MessageArguments;
+  /**
+   * For built-in wording: the contextual values that Network Canvas supplies
+   * where it is shown (see `contextual-values.ts`).
+   */
+  contextualValues?: ContextualBinding;
   /** Where text that may show dynamic values sits; absent where it may not. */
   dynamicValues?: DynamicValueSite;
   /** The text may have no translation at all (see `localizedString`). */
@@ -36,6 +40,8 @@ export type LocalizedStringHit = Readonly<{
   assetBlocks?: true;
   /** The text may contain a form's fields (see `LocalizedTextShape`). */
   fieldBlocks?: true;
+  /** The largest heading the text may contain (see `LocalizedTextShape`). */
+  topHeadingLevel?: TextHeadingLevel;
 }>;
 
 export type LocalizedStringSite = Readonly<{
@@ -44,8 +50,11 @@ export type LocalizedStringSite = Readonly<{
   format: LocalizedStringFormat;
   /** One line or several (see `LocalizedTextShape`). */
   lines: LocalizedTextLines;
-  /** The arguments a localized message may use; absent for literal text. */
-  arguments?: MessageArguments;
+  /**
+   * For built-in wording: the contextual values that Network Canvas supplies
+   * where it is shown (see `contextual-values.ts`).
+   */
+  contextualValues?: ContextualBinding;
   /** Where text that may show dynamic values sits; absent where it may not. */
   dynamicValues?: DynamicValueSite;
   /** The text may have no translation at all (see `localizedString`). */
@@ -54,6 +63,8 @@ export type LocalizedStringSite = Readonly<{
   assetBlocks?: true;
   /** The text may contain a form's fields (see `LocalizedTextShape`). */
   fieldBlocks?: true;
+  /** The largest heading the text may contain (see `LocalizedTextShape`). */
+  topHeadingLevel?: TextHeadingLevel;
   /** The tagged declaration, shared by every site it describes. */
   schema: z.ZodType;
   /** The owning object lets the field be left out. */
@@ -233,15 +244,18 @@ const walk = (
         value,
         format: descriptor.format,
         lines: descriptor.lines,
-        ...(descriptor.arguments === undefined
+        ...(descriptor.contextualValues === undefined
           ? {}
-          : { arguments: descriptor.arguments }),
+          : { contextualValues: descriptor.contextualValues }),
         ...(descriptor.dynamicValues === undefined
           ? {}
           : { dynamicValues: descriptor.dynamicValues }),
         ...(descriptor.mayBeEmpty === true ? { mayBeEmpty: true } : {}),
         ...(descriptor.assetBlocks === true ? { assetBlocks: true } : {}),
         ...(descriptor.fieldBlocks === true ? { fieldBlocks: true } : {}),
+        ...(descriptor.topHeadingLevel === undefined
+          ? {}
+          : { topHeadingLevel: descriptor.topHeadingLevel }),
         schema: node,
         ...context,
       },
@@ -352,15 +366,18 @@ export const collectLocalizedStringsFromSchema = (
             value: site.value,
             format: site.format,
             lines: site.lines,
-            ...(site.arguments === undefined
+            ...(site.contextualValues === undefined
               ? {}
-              : { arguments: site.arguments }),
+              : { contextualValues: site.contextualValues }),
             ...(site.dynamicValues === undefined
               ? {}
               : { dynamicValues: site.dynamicValues }),
             ...(site.mayBeEmpty === true ? { mayBeEmpty: true } : {}),
             ...(site.assetBlocks === true ? { assetBlocks: true } : {}),
             ...(site.fieldBlocks === true ? { fieldBlocks: true } : {}),
+            ...(site.topHeadingLevel === undefined
+              ? {}
+              : { topHeadingLevel: site.topHeadingLevel }),
           },
         ]
       : [],
@@ -403,6 +420,47 @@ export const localizedTextShapeAt = (
     lines: site.lines,
     ...(site.assetBlocks === true ? { assetBlocks: true } : {}),
     ...(site.fieldBlocks === true ? { fieldBlocks: true } : {}),
+    ...(site.topHeadingLevel === undefined
+      ? {}
+      : { topHeadingLevel: site.topHeadingLevel }),
+  };
+};
+
+/**
+ * Where the stage setting at `path` of a stage of type `stageType` sits, and
+ * the contextual values that its wording may show (see
+ * `contextual-values.ts`), as the stage's schema declares them: what an
+ * editor of built-in wording offers, read from the declaration rather than
+ * restated. Throws when nothing is declared at `path`, so an editor naming a
+ * setting that does not exist fails as soon as it is drawn.
+ */
+export const stageTextSiteAt = (
+  stageType: string,
+  path: readonly string[],
+): Readonly<{
+  dynamicValues?: DynamicValueSite;
+  contextualValues?: ContextualBinding;
+}> => {
+  const stage = path.reduceRight<Record<string, unknown>>(
+    (inner, part) => ({ [part]: inner }),
+    {},
+  );
+  const target = ['stages', 0, ...path];
+  const site = collectLocalizedStringSites(ProtocolStructureSchema, {
+    stages: [{ ...stage, type: stageType }],
+  }).find((candidate) => samePath(candidate.path, target));
+  if (site === undefined) {
+    throw new Error(
+      `No localized text is declared at ${path.join('.')} of a ${stageType} stage.`,
+    );
+  }
+  return {
+    ...(site.dynamicValues === undefined
+      ? {}
+      : { dynamicValues: site.dynamicValues }),
+    ...(site.contextualValues === undefined
+      ? {}
+      : { contextualValues: site.contextualValues }),
   };
 };
 

@@ -52,22 +52,26 @@ const COLLECTABLE_TYPES = TYPE_ORDER.flatMap((type) => {
 function EditorCreate({
   name,
   type,
+  component,
   onDone,
 }: Readonly<{
   name: string;
   type: VariableType;
+  /** The input control chosen for the field, if one was. */
+  component: string | undefined;
   onDone: (variableId: string | undefined) => void;
 }>) {
   const intl = useAppIntl();
   const { subject } = useFormStageEnvironment();
   const created = useRef<string | undefined>(undefined);
-  const firstControl = controlsForType(type)[0]?.value;
+  const seedComponent = component ?? controlsForType(type)[0]?.value;
   const editorPath = useCreateVariableEditor({
     subject: subject ?? null,
     variableTypes: [type],
-    // A form collects the attribute: it is made with the first control its
-    // type offers, as an attribute that a name finishes is.
-    ...(firstControl !== undefined && { seedComponent: firstControl }),
+    // A form collects the attribute: it is made with the control chosen for
+    // the field, or else with the first control its type offers, as an
+    // attribute that a name finishes is.
+    ...(seedComponent !== undefined && { seedComponent }),
     title: intl.formatMessage(messages.newAttributeTitle, { name }),
     onCreated: (variableId) => {
       created.current = variableId;
@@ -87,38 +91,60 @@ function EditorCreate({
   return editorPath.editor;
 }
 
+/** What became of `createAs`. */
+type NewAttributeOutcome =
+  /** Created, or handed to the codebook's own editor, which creates it. */
+  | Readonly<{ status: 'created' }>
+  | Readonly<{ status: 'refused'; message: string }>;
+
 /**
- * Creates a field's new attribute once its type is chosen: at once, with
+ * Creates a field's new attribute once its type is known: at once, with
  * `createAttribute`, for a type that a name finishes, and through the
  * codebook's own editor (`editor`, to be drawn by the caller) for one that
- * needs options or a scale. `created` is told the new attribute's id.
- * Without `createAttribute` (outside a stage editor), nothing is created.
+ * needs options or a scale. The attribute is collected with `component`, the
+ * input control chosen for the field, where one was. `created` is told the
+ * new attribute's id. Without `createAttribute` (outside a stage editor),
+ * nothing is created.
  */
 export function useNewFieldAttribute(
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
   created: (variableId: string) => void,
 ): Readonly<{
-  createAs: (name: string, type: VariableType) => Promise<void>;
+  createAs: (
+    name: string,
+    type: VariableType,
+    component?: string,
+  ) => Promise<NewAttributeOutcome>;
   refusal: string | undefined;
   editor: ReactNode;
 }> {
   const [escalated, setEscalated] = useState<
-    Readonly<{ name: string; type: VariableType }> | undefined
+    | Readonly<{ name: string; type: VariableType; component?: string }>
+    | undefined
   >(undefined);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
-  const createAs = async (name: string, type: VariableType) => {
+  const createAs = async (
+    name: string,
+    type: VariableType,
+    component?: string,
+  ): Promise<NewAttributeOutcome> => {
     setRefusal(undefined);
     if (needsCodebookEditorToCreate(type)) {
-      setEscalated({ name, type });
-      return;
+      setEscalated({
+        name,
+        type,
+        ...(component !== undefined && { component }),
+      });
+      return { status: 'created' };
     }
-    if (createAttribute === undefined) return;
-    const outcome = await createAttribute(name, type);
+    if (createAttribute === undefined) return { status: 'created' };
+    const outcome = await createAttribute(name, type, component);
     if (outcome.status === 'refused') {
       setRefusal(outcome.message);
-      return;
+      return outcome;
     }
     created(outcome.variableId);
+    return { status: 'created' };
   };
   return {
     createAs,
@@ -128,6 +154,7 @@ export function useNewFieldAttribute(
         <EditorCreate
           name={escalated.name}
           type={escalated.type}
+          component={escalated.component}
           onDone={(variableId) => {
             setEscalated(undefined);
             if (variableId !== undefined) created(variableId);

@@ -72,24 +72,16 @@ export function useAttributeMenuState(
  * typed. While `missing` is given, the button carries a warning dot,
  * and `missing` is its description: that the text lacks something the list
  * offers and the text requires.
- *
- * A menu that inserts something other than attributes (the placeholders of
- * wording supplied by Network Canvas) gives the button its own `label` and
- * the popover its own `menuLabel` (screen-reader text, in English).
  */
 export function AttributeMenuButton({
   insert,
   state,
   missing,
-  label,
-  menuLabel = ATTRIBUTE_MENU_LABEL,
   children,
 }: Readonly<{
   insert: RichTextInsertState;
   state: AttributeMenuState;
   missing?: string;
-  label?: string;
-  menuLabel?: string;
   children: ReactNode;
 }>) {
   const intl = useAppIntl();
@@ -128,7 +120,7 @@ export function AttributeMenuButton({
           data-missing={missing === undefined ? undefined : ''}
         >
           <Braces aria-hidden />
-          {label ?? intl.formatMessage(messages.attribute)}
+          {intl.formatMessage(messages.attribute)}
           <ChevronDown aria-hidden />
           {missing !== undefined && (
             <>
@@ -152,7 +144,7 @@ export function AttributeMenuButton({
         // on that side allows (the list scrolls).
         collisionAvoidance={MENU_COLLISIONS}
         spacing="xs"
-        aria-label={menuLabel}
+        aria-label={ATTRIBUTE_MENU_LABEL}
         // As wide and as tall as its content, within the room on screen; the
         // list scrolls within what is left under the search box.
         className="flex max-h-[min(40rem,var(--available-height))] w-max max-w-[min(36rem,var(--available-width))] min-w-80 flex-col"

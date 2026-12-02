@@ -84,11 +84,15 @@ describe('the functions of a node type', () => {
         protocolWithDefinitions({
           person: {
             functions: {
-              [FUNCTION]: { function: 'firstLetters', value, count: 1 },
+              [FUNCTION]: {
+                function: 'firstLetters',
+                from: { value },
+                count: { number: 1 },
+              },
               [OTHER_FUNCTION]: {
                 function: 'findAttribute',
                 about: 'node',
-                search: 'name',
+                search: { text: 'name' },
               },
             },
             dynamicAttributes: showing('Pal'),
@@ -102,12 +106,12 @@ describe('the functions of a node type', () => {
     [
       'a number attribute',
       nodeValue('age'),
-      'The "Initials" function can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
     ],
     [
       'a function whose result is a number',
       functionName(OTHER_FUNCTION),
-      'The "Initials" function can only read an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
     ],
     [
       'an attribute of the participant',
@@ -139,7 +143,7 @@ describe('the functions of a node type', () => {
         protocolWithDefinitions({
           person: {
             functions: {
-              [FUNCTION]: { function: 'initials', value },
+              [FUNCTION]: { function: 'initials', from: { value } },
               [OTHER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
             },
           },
@@ -147,7 +151,15 @@ describe('the functions of a node type', () => {
       ),
     ).toEqual([
       {
-        path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
+        path: at(
+          'codebook',
+          'node',
+          PERSON,
+          'functions',
+          FUNCTION,
+          'from',
+          'value',
+        ),
         message,
       },
     ]);
@@ -161,19 +173,27 @@ describe('the functions of a node type', () => {
             functions: {
               [FUNCTION]: {
                 function: 'initials',
-                value: functionName(OTHER_FUNCTION),
+                from: { value: functionName(OTHER_FUNCTION) },
               },
               [OTHER_FUNCTION]: {
                 function: 'initials',
-                value: functionName(FUNCTION),
+                from: { value: functionName(FUNCTION) },
               },
             },
           },
         }),
       ).map(({ path }) => path),
     ).toEqual([
-      at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
-      at('codebook', 'node', PERSON, 'functions', OTHER_FUNCTION, 'value'),
+      at('codebook', 'node', PERSON, 'functions', FUNCTION, 'from', 'value'),
+      at(
+        'codebook',
+        'node',
+        PERSON,
+        'functions',
+        OTHER_FUNCTION,
+        'from',
+        'value',
+      ),
     ]);
   });
 
@@ -184,11 +204,13 @@ describe('the functions of a node type', () => {
           functions: {
             [FUNCTION]: {
               function: 'initials',
-              value: dynamicValueNameFor({
-                kind: 'dynamicAttribute',
-                role: 'node',
-                id: DYNAMIC,
-              }),
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'dynamicAttribute',
+                  role: 'node',
+                  id: DYNAMIC,
+                }),
+              },
             },
           },
           dynamicAttributes: showing(`Dr {${functionName(FUNCTION)}}`),
@@ -196,7 +218,15 @@ describe('the functions of a node type', () => {
       }),
     );
     expect(problems).toContainEqual({
-      path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'value'),
+      path: at(
+        'codebook',
+        'node',
+        PERSON,
+        'functions',
+        FUNCTION,
+        'from',
+        'value',
+      ),
       message:
         'A function cannot read its own result, either directly or through other functions or dynamic attributes.',
     });
@@ -254,7 +284,7 @@ describe('the functions of an edge type and of the participant', () => {
               [FUNCTION]: {
                 function: 'findAttribute',
                 about: 'node',
-                search: 'name',
+                search: { text: 'name' },
               },
             },
           },
@@ -300,7 +330,10 @@ describe('the functions of an edge type and of the participant', () => {
         protocolWithDefinitions({
           ego: {
             functions: {
-              [FUNCTION]: { function: 'initials', value: egoValue('egoName') },
+              [FUNCTION]: {
+                function: 'initials',
+                from: { value: egoValue('egoName') },
+              },
               [OTHER_FUNCTION]: {
                 function: 'numberOfNodes',
                 nodeType: testTypeId('person'),
@@ -412,7 +445,10 @@ describe('the functions of a stage', () => {
               type: 'Information',
               label: localized('Welcome'),
               functions: {
-                [FUNCTION]: { function: 'initials', value: nodeValue('name') },
+                [FUNCTION]: {
+                  function: 'initials',
+                  from: { value: nodeValue('name') },
+                },
               },
               content: localized(`Hello {${functionName(FUNCTION)}}`),
             },
@@ -426,7 +462,7 @@ describe('the functions of a stage', () => {
         message: expect.stringContaining('the node this stage is about'),
       },
       {
-        path: at('stages', 0, 'functions', FUNCTION, 'value'),
+        path: at('stages', 0, 'functions', FUNCTION, 'from', 'value'),
         message:
           'The "Initials" function reads a value of the node this stage is about, but no wording on this stage refers to that node.',
       },
@@ -523,7 +559,7 @@ describe('rules that compare a function', () => {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
-              search: 'name',
+              search: { text: 'name' },
             },
           }),
         }),
@@ -559,12 +595,12 @@ describe('rules that compare a function', () => {
     const readsLabel = {
       [FUNCTION]: {
         function: 'initials',
-        value: functionName(OTHER_FUNCTION),
+        from: { value: functionName(OTHER_FUNCTION) },
       },
       [OTHER_FUNCTION]: {
         function: 'firstLetters',
-        value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
-        count: 2,
+        from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
+        count: { number: 2 },
       },
     };
     expect(
@@ -631,8 +667,8 @@ describe('rules that compare a function of an encrypted attribute', () => {
   const firstLettersOfSecret = {
     [FUNCTION]: {
       function: 'firstLetters',
-      value: nodeValue('secret'),
-      count: 1,
+      from: { value: nodeValue('secret') },
+      count: { number: 1 },
     },
   };
 
@@ -656,12 +692,12 @@ describe('rules that compare a function of an encrypted attribute', () => {
           person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'initials',
-              value: functionName(OTHER_FUNCTION),
+              from: { value: functionName(OTHER_FUNCTION) },
             },
             [OTHER_FUNCTION]: {
               function: 'firstLetters',
-              value: nodeValue('secret'),
-              count: 3,
+              from: { value: nodeValue('secret') },
+              count: { number: 3 },
             },
           }),
         }),
@@ -677,7 +713,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
-              search: 'secret',
+              search: { text: 'secret' },
             },
           }),
         }),
@@ -706,7 +742,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
-              search: 'name',
+              search: { text: 'name' },
             },
           }),
         }),
@@ -976,7 +1012,9 @@ describe('logic that chooses by a function', () => {
               functions: {
                 [FUNCTION]: {
                   function: 'initials',
-                  value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                  from: {
+                    value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                  },
                 },
               },
             }),
@@ -1002,16 +1040,18 @@ describe('logic that chooses by a function', () => {
               functions: {
                 [FUNCTION]: {
                   function: 'initials',
-                  value: functionName(OTHER_FUNCTION),
+                  from: { value: functionName(OTHER_FUNCTION) },
                 },
                 [OTHER_FUNCTION]: {
                   function: 'firstLetters',
-                  count: 3,
-                  value: dynamicValueNameFor({
-                    kind: 'dynamicAttribute',
-                    role: 'node',
-                    id: DYNAMIC,
-                  }),
+                  count: { number: 3 },
+                  from: {
+                    value: dynamicValueNameFor({
+                      kind: 'dynamicAttribute',
+                      role: 'node',
+                      id: DYNAMIC,
+                    }),
+                  },
                 },
               },
             }),
@@ -1036,7 +1076,9 @@ describe('logic that chooses by a function', () => {
               functions: {
                 [FUNCTION]: {
                   function: 'initials',
-                  value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                  from: {
+                    value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                  },
                 },
               },
             }),
@@ -1053,8 +1095,231 @@ describe('logic that chooses by a function', () => {
           stages: [
             nameGenerator(choosingBy(functionName(FUNCTION)), {
               functions: {
-                [FUNCTION]: { function: 'initials', value: nodeValue('name') },
+                [FUNCTION]: {
+                  function: 'initials',
+                  from: { value: nodeValue('name') },
+                },
               },
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('the values that a function’s parameters read', () => {
+  const PERSON_VARIABLES = createBaseProtocol().codebook.node.person.variables;
+  const FIELD = testId('parameter-field');
+  const LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
+  const path = (id: string, key: string) =>
+    at('codebook', 'node', PERSON, 'functions', id, key, 'value');
+  /** The person type's functions, with variables over its own. */
+  const person = (
+    functions: Readonly<Record<string, unknown>>,
+    variables: Readonly<Record<string, unknown>> = {},
+  ) =>
+    protocolWithDefinitions({
+      person: { variables: { ...PERSON_VARIABLES, ...variables }, functions },
+    });
+  const findBy = (search: unknown) => ({
+    function: 'findAttribute',
+    about: 'node',
+    search,
+  });
+  const lettersCounting = (count: unknown) => ({
+    function: 'firstLetters',
+    from: { value: nodeValue('name') },
+    count,
+  });
+  /** A Name Generator whose form's question shows `prompt`. */
+  const nameGenerator = (
+    prompt: string,
+    extra: Readonly<Record<string, unknown>>,
+  ) => {
+    const [stage] = createBaseProtocol().stages;
+    return {
+      ...stage,
+      form: {
+        title: localized('Add person'),
+        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
+      },
+      ...extra,
+    };
+  };
+
+  it('takes a value whose type is the type that the parameter takes, and no other', () => {
+    expect(
+      problemsOf(
+        person({
+          [FUNCTION]: findBy({ value: nodeValue('name') }),
+          [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('age') }),
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      problemsOf(
+        person({
+          [FUNCTION]: findBy({ value: nodeValue('age') }),
+          [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('name') }),
+        }),
+      ),
+    ).toEqual([
+      {
+        path: path(FUNCTION, 'search'),
+        message:
+          'The "Find attribute" function can only take text as "Text to look for": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      },
+      {
+        path: path(OTHER_FUNCTION, 'count'),
+        message:
+          'The "First letters" function can only take a number as "How many letters": an attribute that contains a number, or the result of a function that gives a number.',
+      },
+    ]);
+  });
+
+  it('refuses a value whose type is near the type that the parameter takes', () => {
+    expect(
+      problemsOf(
+        person(
+          {
+            [FUNCTION]: findBy({ value: 'now' }),
+            [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('rating') }),
+          },
+          {
+            rating: {
+              name: 'Rating',
+              type: 'scalar',
+              component: 'VisualAnalogScale',
+            },
+          },
+        ),
+      ).map((problem) => problem.path),
+    ).toEqual(
+      expect.arrayContaining([
+        path(FUNCTION, 'search'),
+        path(OTHER_FUNCTION, 'count'),
+      ]),
+    );
+  });
+
+  it('refuses a search that reads an encrypted attribute, directly or through a Label that may show one', () => {
+    const secret = {
+      secret: { name: 'Secret', type: 'text', encrypted: true },
+    };
+    const encryptedMessage =
+      'The "Find attribute" function cannot use the answer to an encrypted attribute as "Text to look for", because that answer cannot be read without the participant’s passphrase.';
+    expect(
+      problemsOf(
+        person({ [FUNCTION]: findBy({ value: nodeValue('secret') }) }, secret),
+      ),
+    ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
+    // The default Label shows Find attribute (name), which may find "name".
+    const encryptedName = {
+      name: { ...PERSON_VARIABLES.name, encrypted: true },
+    };
+    expect(
+      problemsOf(
+        person({ [FUNCTION]: findBy({ value: LABEL }) }, encryptedName),
+      ),
+    ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
+    expect(
+      problemsOf(person({ [FUNCTION]: findBy({ value: LABEL }) })),
+    ).toEqual([]);
+    // On a stage, the Label of the stage's node is its node type's Label.
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: { variables: { ...PERSON_VARIABLES, ...encryptedName } },
+          stages: [
+            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
+              functions: { [FUNCTION]: findBy({ value: LABEL }) },
+            }),
+          ],
+        }),
+      ),
+    ).toContainEqual({
+      path: at('stages', 0, 'functions', FUNCTION, 'search', 'value'),
+      message: encryptedMessage,
+    });
+  });
+
+  it('lets First letters change the answer to an encrypted attribute', () => {
+    expect(
+      problemsOf(
+        person(
+          {
+            [FUNCTION]: {
+              function: 'firstLetters',
+              from: { value: nodeValue('secret') },
+              count: { number: 1 },
+            },
+          },
+          { secret: { name: 'Secret', type: 'text', encrypted: true } },
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses a cycle through a search', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            label: { en: `{${functionName(FUNCTION)}}` },
+            functions: {
+              [FUNCTION]: {
+                function: 'firstLetters',
+                from: { value: functionName(OTHER_FUNCTION) },
+                count: { number: 2 },
+              },
+              [OTHER_FUNCTION]: findBy({ value: LABEL }),
+            },
+          },
+        }),
+      ),
+    ).toContainEqual({
+      path: path(OTHER_FUNCTION, 'search'),
+      message:
+        'A function cannot read its own result, either directly or through other functions or dynamic attributes.',
+    });
+  });
+
+  it('refuses the result of a function as a parameter of two functions', () => {
+    const SHARED = testId('shared-function');
+    expect(
+      problemsOf(
+        person({
+          [SHARED]: { function: 'nodeNumber', about: 'node' },
+          [FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
+          [OTHER_FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
+        }),
+      ),
+    ).toEqual([
+      {
+        path: path(OTHER_FUNCTION, 'count'),
+        message:
+          'The result of a function can be a parameter of only one other function.',
+      },
+    ]);
+  });
+
+  it('takes an interview attribute only on a stage', () => {
+    expect(
+      problemsOf(person({ [FUNCTION]: findBy({ value: 'protocolName' }) })),
+    ).toEqual([
+      {
+        path: path(FUNCTION, 'search'),
+        message:
+          'The "Find attribute" function cannot read an interview attribute, because a dynamic attribute, including the Label, cannot show one.',
+      },
+    ]);
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          stages: [
+            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
+              functions: { [FUNCTION]: findBy({ value: 'protocolName' }) },
             }),
           ],
         }),

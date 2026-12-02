@@ -5,9 +5,12 @@ import { expect, type Locator } from '@playwright/test';
 // The toolbar's "Field" button puts a field in at the caret and opens the
 // attribute picker ("Attribute of the new field") beside it; the new field's
 // question is then typed into the block. Selecting a block (Escape from its
-// text) shows its tab, with the attribute and a "Field settings" button;
-// pressing Enter on the selected block presses that button, which opens its
-// settings: the attribute, its input control, validation and "Delete field".
+// text) shows its tab, with the attribute, a "Field settings" button and a
+// "Delete field" button; pressing Enter on the selected block presses the
+// settings button, which opens its settings: the attribute, its options and
+// validation. The input control is chosen on the field itself: a click on the
+// control drawn in the block opens the list of input controls ("Input
+// control") for the attribute's type.
 //
 // The helpers take the enclosing section `Locator`
 // (`editor.section('Form')`) and reach page-level popovers through
@@ -75,8 +78,8 @@ const DEFAULT_CONTROL_FOR_TYPE: Readonly<Record<string, string>> = {
  * Adds a field at the end of the form, on an attribute that does not exist
  * yet: the "Field" button, the picker's create row and type step, then the
  * question typed into the new block. When `inputControl` is not the one a
- * new attribute of its type starts with, it is chosen in the field's
- * settings.
+ * new attribute of its type starts with, it is chosen on the field's control
+ * (`chooseInputControl`).
  */
 export async function addFormField(
   section: Locator,
@@ -119,7 +122,7 @@ export async function addFormField(
     .getByRole('option', { name: `Create “${opts.variableName}”` })
     .click();
   await picker
-    .getByRole('button', { name: new RegExp(`^${variableType}\\b`) })
+    .getByRole('menuitem', { name: new RegExp(`^${variableType}\\b`) })
     .click();
   if (opts.author !== undefined) {
     // The codebook's own editor, which opens with the name the list took.
@@ -159,23 +162,56 @@ export async function addFormField(
   await expect(block).toHaveCount(1);
 
   if (DEFAULT_CONTROL_FOR_TYPE[variableType] !== inputControl) {
-    const settings = await openFieldSettings(section, opts.promptText);
-    // Chosen from the keyboard: the list opens from the focused control,
-    // typing moves to the option and Enter takes it.
-    await settings.getByRole('combobox', { name: 'Input control' }).focus();
-    await page.keyboard.press('Enter');
-    const option = page.getByRole('option', {
-      name: new RegExp(`^${inputControl}\\b`),
-    });
-    await expect(option).toBeAttached();
-    await page.keyboard.type(inputControl);
-    await expect(option).toHaveAttribute('data-highlighted', '');
-    await page.keyboard.press('Enter');
-    await expect(
-      settings.getByRole('combobox', { name: 'Input control' }),
-    ).toContainText(inputControl);
-    await closeFieldSettings(section, settings);
+    await chooseInputControl(section, opts.promptText, inputControl);
   }
+}
+
+/**
+ * The button over the control drawn in the field that asks `question`,
+ * which opens its list of input controls. Named "Input control: " and the
+ * control's name.
+ */
+export function inputControlTrigger(
+  section: Locator,
+  question: string,
+): Locator {
+  return fieldBlock(section, question).locator('[data-field-control-trigger]');
+}
+
+/** The name of the input control that the field asking `question` uses. */
+export async function inputControlOf(
+  section: Locator,
+  question: string,
+): Promise<string> {
+  const name = await inputControlTrigger(section, question).evaluate(
+    (trigger) =>
+      (trigger.getAttribute('aria-labelledby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(''),
+  );
+  return name.replace(/^Input control: /, '');
+}
+
+/**
+ * Chooses `control` (a `CONTROL_LABELS` label) for the field that asks
+ * `question`: a click on the field's control opens the list of input
+ * controls, and the control is chosen in it. The list closes once the
+ * control is written to the attribute.
+ */
+export async function chooseInputControl(
+  section: Locator,
+  question: string,
+  control: string,
+): Promise<void> {
+  const page = section.page();
+  const trigger = inputControlTrigger(section, question);
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: 'Input control', exact: true });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitemradio', { name: control, exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAccessibleName(`Input control: ${control}`);
 }
 
 /**
@@ -236,6 +272,27 @@ export async function openFieldSettings(
   await page.keyboard.press('Enter');
   await expect(settings).toBeVisible();
   return settings;
+}
+
+/**
+ * Deletes the field that asks `question` with the delete button in its tab,
+ * which the tab shows once the field is selected (Escape from its question,
+ * as `openFieldSettings` selects it).
+ */
+export async function deleteField(
+  section: Locator,
+  question: string,
+): Promise<void> {
+  const block = fieldBlock(section, question);
+  const label = block.locator('[data-field-label]');
+  await label.click();
+  await expect.poll(() => editorSelectionIsIn(label)).toBe(true);
+  await section.page().keyboard.press('Escape');
+  await expect(block).toHaveAttribute('data-selected', /.*/);
+  await block
+    .getByRole('button', { name: 'Delete field', exact: true })
+    .click();
+  await expect(block).toHaveCount(0);
 }
 
 /**

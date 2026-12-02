@@ -167,7 +167,7 @@ describe('readContentDocument', () => {
       throw new Error('Not an answers block');
     }
     expect(block.logic.value).toBe(KIND);
-    expect(texts(block.logic.missing)).toEqual(['No answer.']);
+    expect(texts(block.logic.missing ?? [])).toEqual(['No answer.']);
     expect(block.logic.versions.map(({ caseKey }) => caseKey)).toEqual([
       FRIEND,
     ]);
@@ -184,7 +184,7 @@ describe('readContentDocument', () => {
       throw new Error('Not a number block');
     }
     expect(block.logic.value).toBe(COUNT);
-    expect(texts(block.logic.missing)).toEqual(['No children.']);
+    expect(texts(block.logic.missing ?? [])).toEqual(['No children.']);
     expect(
       block.logic.counted.versions.map(({ category }) => category),
     ).toEqual(['one']);

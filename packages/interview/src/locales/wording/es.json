@@ -201,7 +201,6 @@
   "interview.stageWording.nameGeneratorQuickAdd.addNamePlaceholder": "Escribe un nombre y pulsa Intro",
   "interview.stageWording.nameGeneratorRoster.allAddedNotice": "No queda nada que añadir de esta lista.",
   "interview.stageWording.nameGeneratorRoster.panelTitle": "Disponibles para añadir",
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": "Sin nombre {count}",
   "interview.stageWording.narrative.attributesHeading": "Atributos",
   "interview.stageWording.narrative.groupsHeading": "Grupos",
   "interview.stageWording.narrative.linksHeading": "Conexiones",

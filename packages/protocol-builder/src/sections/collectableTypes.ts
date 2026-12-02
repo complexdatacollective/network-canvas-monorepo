@@ -156,24 +156,49 @@ export const controlsForType = (
       }))
     : [];
 
+/** The input controls of one type of attribute, under the type's name. */
+export type ControlGroup = Readonly<{
+  type: VariableType;
+  label: MessageDescriptor;
+  controls: readonly Readonly<{ value: string; label: MessageDescriptor }>[];
+}>;
+
+/**
+ * The input controls offered for a field, grouped under the type of attribute
+ * that each collects: the controls of `type` only, or, while the field has no
+ * attribute (`undefined`), every control that a form can collect an answer
+ * with, so that the control decides the type of the attribute.
+ *
+ * In the codebook editor's order (`VARIABLE_TYPE_OPTIONS`). A type that no
+ * control can collect gives no group.
+ */
+export const controlGroupsFor = (
+  type: string | undefined,
+): readonly ControlGroup[] =>
+  TYPE_OPTIONS.filter(({ value }) => type === undefined || value === type).map(
+    ({ value, label }) => ({
+      type: value,
+      label,
+      controls: controlsForType(value),
+    }),
+  );
+
 /**
  * Every input control a form can collect an answer with, grouped under the
- * kind of answer each group collects.
+ * kind of answer each group collects, formatted for a grouped select
+ * (`controlGroupsFor` with no type).
  *
  * For a row choosing a control before there is an attribute to narrow it by:
  * the control decides the kind of answer, so the whole list is offered and the
  * groups say what each choice will make the attribute. Real `<optgroup>`s, not
  * disabled separator options — a screen reader announces those as choices.
- *
- * In the codebook editor's order (`VARIABLE_TYPE_OPTIONS`), and formatted here
- * so both inventing rows share one grouped list.
  */
 export const allControlGroups = (
   intl: IntlShape,
 ): { label: string; options: { value: string; label: string }[] }[] =>
-  TYPE_OPTIONS.map(({ value, label }) => ({
+  controlGroupsFor(undefined).map(({ label, controls }) => ({
     label: intl.formatMessage(label),
-    options: controlsForType(value).map((control) => ({
+    options: controls.map((control) => ({
       value: control.value,
       label: intl.formatMessage(control.label),
     })),

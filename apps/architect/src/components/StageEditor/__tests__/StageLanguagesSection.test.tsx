@@ -245,8 +245,8 @@ describe('the language chooser’s languages in Architect', () => {
     expect(
       screen.getByRole('heading', { name: 'Customize built-in wording' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveValue(
-      'Choose a language',
+    expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveTextContent(
+      /^Choose a language$/,
     );
     expect(
       screen.getByRole('heading', { name: 'Skip logic' }),
@@ -465,8 +465,8 @@ describe('the language chooser’s languages in Architect', () => {
     await waitFor(() =>
       expect(readStageDraft().stage).not.toHaveProperty('title'),
     );
-    expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveValue(
-      'Choose a language',
+    expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveTextContent(
+      /^Choose a language$/,
     );
   });
 });

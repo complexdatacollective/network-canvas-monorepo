@@ -247,9 +247,10 @@ export type BlockTabPlacement = 'above' | 'inside' | 'beside';
 /**
  * The tab of a block with settings, placed as `placement` says. It holds
  * what the block's consumer puts in it (a field's attribute, the settings
- * button, `BlockSettingsButton`). The first button in it is what Tab from
- * the selected block moves to, and what Enter on the selected block presses
- * (`data-block-action`). Drawn by the block's view while its frame shows,
+ * button, `BlockSettingsButton`, and then the delete button,
+ * `BlockDeleteButton`). The first button in it is what Tab from the
+ * selected block moves to; the button marked `data-block-action` (the
+ * settings button) is what Enter on the selected block presses. Drawn by the block's view while its frame shows,
  * inside the element the frame is drawn round.
  *
  * What starts the tab other than a block's own round button (a field's
@@ -277,11 +278,15 @@ export function BlockTab({
         '[&>:first-child:not([data-block-button])]:ms-1.5',
         // A block's view draws its tab as a child of its own root, which
         // is the child of the block's line (`[data-node-view-wrapper]`).
+        // No wider than the block, less its inset at both ends, so a long
+        // attribute name is shortened (the pill truncates it) rather than
+        // running past the block's start, where the page may clip it.
         placement === 'above' &&
-          'inset-e-3.5 bottom-[calc(100%+2px)] [[data-follows-file]>[data-node-view-wrapper]>*>&]:bottom-0',
+          'inset-e-3.5 bottom-[calc(100%+2px)] max-w-[calc(100%-1.75rem)] [[data-follows-file]>[data-node-view-wrapper]>*>&]:bottom-0',
         // A block being dragged shows only where it would go.
         '[[data-block-lifted]_&]:hidden',
-        placement === 'inside' && 'inset-e-3.5 top-2',
+        placement === 'inside' &&
+          'inset-e-3.5 top-2 max-w-[calc(100%-1.75rem)]',
         placement === 'beside' &&
           'inset-s-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2',
         selected ? 'border-primary' : 'border-current/30',

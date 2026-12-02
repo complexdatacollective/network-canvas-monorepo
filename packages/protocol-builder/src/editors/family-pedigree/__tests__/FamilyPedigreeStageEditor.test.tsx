@@ -70,6 +70,9 @@ import {
   familyPedigreeStageWithout,
 } from './pedigreeFixtures.ts';
 
+/** The words of a rich text field, exactly. */
+const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';
+
 shimMarkdownEditorMeasurement();
 
 // Option rows take their ids from the function made for option ids. A test
@@ -1974,8 +1977,8 @@ describe('the participant wording', () => {
     await openStageWording(harness);
 
     expect(
-      await screen.findByRole('textbox', { name: 'Carrier question' }),
-    ).toHaveValue(String(get(EVERY_PEDIGREE_WORD, ['carrierLabel', 'en-US'])));
+      wordsOf(await screen.findByRole('textbox', { name: 'Carrier question' })),
+    ).toBe(String(get(EVERY_PEDIGREE_WORD, ['carrierLabel', 'en-US'])));
     expect(
       await screen.findByText('Connect question', { selector: FIELD_LABEL }),
     ).toBeVisible();
@@ -2129,19 +2132,20 @@ describe('the participant wording', () => {
       editor: familyPedigreeEditor,
     });
     await harness.opened();
-    // The stage's own part of the section starts closed, and opens over the
-    // refusal.
+    // The stage was opened with the problem, which is reported as it opens
+    // (a stage with no changes offers no save), so the stage's own part of
+    // the section opens over it without a save.
     const trigger = await part();
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-    expect(await harness.submit()).toBeNull();
-
     await waitFor(() =>
       expect(trigger).toHaveAttribute('aria-expanded', 'true'),
     );
     expect(
       await screen.findByText('Connect question', { selector: FIELD_LABEL }),
     ).toBeVisible();
+
+    // And a save is refused for it, with the part still open over it.
+    expect(await harness.submit()).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
