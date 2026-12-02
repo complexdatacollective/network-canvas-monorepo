@@ -232,13 +232,27 @@ const choicesPhrase = (codes: string[]) =>
     ? `The choice with code ${codes[0]} is`
     : `The choices with codes ${codes.join(', ')} are`;
 
-// A label's comparison key: its words without markup, case or punctuation. The
-// second replacement removes any '<' or '>' that the tag pattern leaves behind
-// (an unclosed or nested tag), so no part of a tag can remain.
+// A label without its tags: everything from a '<' to the next '>' is dropped.
+// A '<' with no '>' after it is dropped on its own, and so is a stray '>'.
+function stripTags(label: string): string {
+  let out = '';
+  let i = 0;
+  while (i < label.length) {
+    const ch = label[i];
+    if (ch === '<') {
+      const close = label.indexOf('>', i + 1);
+      i = close === -1 ? i + 1 : close + 1;
+    } else {
+      if (ch !== '>') out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+// A label's comparison key: its words without markup, case or punctuation.
 const choiceLabelKey = (label: string) =>
-  label
-    .replace(/<[^>]*>/g, '')
-    .replace(/[<>]/g, '')
+  stripTags(label)
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9 ]/g, '');
