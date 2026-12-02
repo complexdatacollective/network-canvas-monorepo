@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronUp,
   Languages,
+  List,
   LogOut,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -26,8 +27,8 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { reduced, springs } from '@codaco/fresco-ui/motion';
+import Surface, { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { springs } from '@codaco/fresco-ui/motion';
 import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
@@ -41,6 +42,12 @@ import type { NavigationOrientation } from '../Shell';
 import { showPassphrasePrompter } from '../store/modules/ui';
 import { useSyncFlush } from '../store/SyncFlushContext';
 import { barItemMotion } from './barMotion';
+import {
+  BAR_MAIN_BUTTON,
+  BAR_OPTION_BUTTON,
+  barMainIconClassName,
+  barOptionIconClassName,
+} from './barStyles';
 import PassphrasePrompter from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
 import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
@@ -96,28 +103,6 @@ const barControlVariants = cva({
     orientation: 'vertical',
   },
 });
-
-// Icon buttons hold a fixed size, and the bar shrinks the wrapper around them.
-// Button already caps its width at the wrapper's; this caps its height too.
-const barIconButtonClassName = 'max-h-full';
-
-// Back and Next are the bar's main buttons: the `text` variant at the `xl`
-// size, with large arrows.
-const BAR_MAIN_BUTTON = { variant: 'text', size: 'xl' } as const;
-const barMainIconClassName = cx('[&>.lucide]:h-[2em]', barIconButtonClassName);
-
-// The bar's optional buttons (exit, text size, language) are one size
-// smaller, and their icons are dimmed until the button is pointed at, so they
-// stay quieter than Back and Next. The muted colour is the text colour mixed
-// with the surface behind it rather than made transparent, so the icon's
-// overlapping strokes do not add up to brighter patches. The icon follows the
-// text colour, which the button's hover changes and transitions together with
-// its fill.
-const BAR_OPTION_BUTTON = { variant: 'text', size: 'lg' } as const;
-const barOptionIconClassName = cx(
-  'text-[color-mix(in_oklab,var(--scoped-bg)_50%,currentColor)] [&>.lucide]:h-[1.5em]',
-  barIconButtonClassName,
-);
 
 // IconButton's props are a union, which a plain `Omit` would flatten.
 type WithoutRef<T> = T extends unknown ? Omit<T, 'ref'> : never;
@@ -224,7 +209,7 @@ const LanguageSwitcherControl = ({
 };
 
 const navigationVariants = cva({
-  base: 'flex max-h-none shrink-0 grow-0 items-center justify-between gap-2 overflow-visible rounded-none shadow-none',
+  base: 'relative flex max-h-none shrink-0 grow-0 items-center justify-between gap-2 overflow-visible rounded-none shadow-none',
   variants: {
     orientation: {
       vertical: 'w-auto flex-col',
@@ -236,9 +221,31 @@ const navigationVariants = cva({
   },
 });
 
-// The bar's `gap` spaces the progress bar from its neighbours, as it spaces
-// every other control.
-const progressContainerClassName = 'flex grow';
+// Progress is a hairline along the bar's inner edge: the top of the bottom
+// bar, and the edge of the side rail that faces the stage.
+const progressHairlineVariants = cva({
+  base: 'pointer-events-none absolute',
+  variants: {
+    orientation: {
+      vertical: 'inset-y-0 inset-e-0 w-1.5',
+      horizontal: 'inset-x-0 top-0 h-1.5',
+    },
+  },
+});
+
+// Back and Next share one pill, a surface of its own, so they read as a pair.
+// The button that opens the list of screens, when there is one, sits between
+// them. Next's fill is a step lighter than the pill. The pill does not clip,
+// so the glow on Next stays whole.
+const backNextPillVariants = cva({
+  base: 'flex items-center gap-1 overflow-visible rounded-full p-1',
+  variants: {
+    orientation: {
+      vertical: 'flex-col',
+      horizontal: 'flex-row',
+    },
+  },
+});
 
 /**
  * Participant-selectable text-size multipliers. 1 is the Shell's responsive
@@ -318,12 +325,6 @@ const Navigation = ({
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
 
   const stageNavigationEnabled = !!allowStageNavigation && !!goToStage;
-
-  // The progress bar takes up the length the other controls leave, so it
-  // grows and shrinks as they come and go.
-  const progressTransition = {
-    layout: reduced(springs.snap, shouldReduceMotion),
-  };
 
   // The text-size control needs both the opt-in flag and a change handler —
   // one without the other would render a dead control.
@@ -536,82 +537,85 @@ const Navigation = ({
             />
           )}
         </AnimatePresence>
-        {/* The bar's features come first, then the progress bar, then Back
-            and Next together at the end of the bar, in both orientations. */}
+        {/* The bar's features come first, then Back and Next together at
+            the end of the bar, in both orientations. */}
         <PassphrasePrompter
           entering={barEntering}
           layoutDependency={barLayout}
           orientation={orientation}
           className={barControlVariants({ orientation })}
         />
-        {stageNavigationEnabled ? (
-          <motion.button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            aria-label="Go to another screen"
+        <div aria-hidden className="grow" />
+        <Surface
+          noContainer
+          spacing="none"
+          shadow="none"
+          className={backNextPillVariants({ orientation })}
+        >
+          <NavigationButton
+            entering={barEntering}
+            layoutDependency={barLayout}
+            wrapperClassName={barControlVariants({ orientation })}
+            onClick={moveBackward}
+            disabled={disableMoveBackward}
+            icon={<BackIcon />}
+            aria-label="Previous Step"
             lang="en"
-            onClick={() => setMenuOpen(true)}
-            {...barItemMotion({
-              reduceMotion: shouldReduceMotion,
-              entering: barEntering,
-              layoutDependency: barLayout,
-            })}
-            layout
-            transition={progressTransition}
-            className={cx(
-              progressContainerClassName,
-              // Wrap the bar directly so the focus ring hugs its pill shape
-              // rather than a rectangular wrapper.
-              'focusable cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0',
+            buttonRef={backButtonRef}
+            data-testid="previous-button"
+          />
+          <AnimatePresence mode="popLayout">
+            {stageNavigationEnabled && (
+              <NavigationButton
+                entering={barEntering}
+                layoutDependency={barLayout}
+                key="stages"
+                option
+                // Unfilled, as it sits in the pill between Back and Next.
+                variant="text"
+                wrapperClassName={barControlVariants({ orientation })}
+                onClick={() => setMenuOpen(true)}
+                icon={<List />}
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
+                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                aria-label="Go to another screen"
+                lang="en"
+              />
             )}
-          >
-            <ProgressBar percentProgress={progress} orientation={orientation} />
-          </motion.button>
-        ) : (
-          <motion.div
-            className={progressContainerClassName}
-            {...barItemMotion({
-              reduceMotion: shouldReduceMotion,
-              entering: barEntering,
-              layoutDependency: barLayout,
-            })}
-            layout
-            transition={progressTransition}
-          >
-            <ProgressBar percentProgress={progress} orientation={orientation} />
-          </motion.div>
-        )}
-        <NavigationButton
-          entering={barEntering}
-          layoutDependency={barLayout}
-          wrapperClassName={barControlVariants({ orientation })}
-          onClick={moveBackward}
-          disabled={disableMoveBackward}
-          icon={<BackIcon />}
-          aria-label="Previous Step"
-          lang="en"
-          buttonRef={backButtonRef}
-          data-testid="previous-button"
-        />
-        <NavigationButton
-          entering={barEntering}
-          layoutDependency={barLayout}
-          className={cx(
-            pulseNext &&
-              'bg-success ui-enabled:hover:bg-success outline-success',
-            pulseNext && !shouldReduceMotion && 'animate-pulse-glow',
-          )}
-          wrapperClassName={barControlVariants({ orientation })}
-          onClick={moveForward}
-          disabled={disableMoveForward}
-          icon={<ForwardIcon className="size-8" strokeWidth="3px" />}
-          aria-label="Next Step"
-          aria-describedby={pulseNext ? readyDescriptionId : undefined}
-          lang="en"
-          buttonRef={forwardButtonRef}
-          data-testid="next-button"
-        />
+          </AnimatePresence>
+          <NavigationButton
+            entering={barEntering}
+            layoutDependency={barLayout}
+            // Filled, so Next stands out from Back; green once the
+            // participant can continue.
+            variant="default"
+            className={cx(
+              pulseNext &&
+                'bg-success ui-enabled:hover:bg-success outline-success',
+              pulseNext &&
+                !shouldReduceMotion &&
+                'animate-pulse-glow [--pulse-glow-spread:0.5rem]',
+            )}
+            wrapperClassName={barControlVariants({ orientation })}
+            onClick={moveForward}
+            disabled={disableMoveForward}
+            icon={<ForwardIcon className="size-8" strokeWidth="3px" />}
+            aria-label="Next Step"
+            aria-describedby={pulseNext ? readyDescriptionId : undefined}
+            lang="en"
+            buttonRef={forwardButtonRef}
+            data-testid="next-button"
+          />
+        </Surface>
+        <div className={progressHairlineVariants({ orientation })}>
+          <ProgressBar
+            percentProgress={progress}
+            orientation={orientation}
+            tone="success"
+            className="size-full rounded-none"
+          />
+        </div>
         <ReadyToContinueAnnouncer
           ready={pulseNext}
           screenId={screenId}

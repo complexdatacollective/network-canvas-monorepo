@@ -84,6 +84,7 @@ export default function TextSizeControl({
           side={physicalSide}
           align="center"
           sideOffset={10}
+          collisionPadding={12}
           arrowPadding={POPOVER_ARROW_PADDING}
         >
           <Popover.Popup
