@@ -12,15 +12,15 @@ describe('Node focusability', () => {
   });
 
   it('earns no tab stop from pointer-only gestures', () => {
-    // Drags and holds are reached exclusively through the pointer; focusing
-    // such a node would hand a keyboard user a control that does nothing.
-    render(<Node label="Ash" onDragStart={vi.fn()} onLongPress={vi.fn()} />);
+    // A hold is reached only through the pointer; focusing such a node would
+    // hand a keyboard user a control that does nothing.
+    render(<Node label="Ash" onLongPress={vi.fn()} />);
     expect(node().tabIndex).toBe(-1);
   });
 
   it('earns a tab stop from a host-supplied keyboard handler', () => {
     // A canvas provides arrow-key nudging and Delete this way.
-    render(<Node label="Ash" onDragStart={vi.fn()} onKeyDown={vi.fn()} />);
+    render(<Node label="Ash" onKeyDown={vi.fn()} />);
     expect(node().tabIndex).toBe(0);
   });
 

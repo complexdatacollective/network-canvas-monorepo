@@ -93,8 +93,9 @@ export function useSelectableCollection(
       // an open overlay is never what the researcher asked for.
       if (!isEventFromOwnSubtree(e)) return;
 
-      // If an item-level handler (e.g. DnD keyboard drag) already handled
-      // this event, don't interfere.
+      // A key that something inside the collection has already handled is
+      // left alone: a keyboard drag's keys, or the Escape with which a node
+      // closes its revealed label, which must not also clear the selection.
       if (e.defaultPrevented) return;
 
       const { focusedKey } = selectionManager;
@@ -231,7 +232,8 @@ export function useSelectableCollection(
             selectionManager.selectionMode !== 'none'
           ) {
             e.preventDefault();
-            selectionManager.toggleSelection(focusedKey);
+            // A key held down repeats its keydown, but it is still one press.
+            if (!e.repeat) selectionManager.toggleSelection(focusedKey);
           }
           break;
         }

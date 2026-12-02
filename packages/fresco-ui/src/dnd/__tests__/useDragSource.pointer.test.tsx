@@ -2,11 +2,12 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DELIBERATE_PRESS_DELAY } from '../../gesture/constants';
 import { ScrollArea } from '../../ScrollArea';
 import { DndStoreProvider, useDndStore } from '../DndStoreProvider';
+import type { DragPayload } from '../types';
 import { useDragSource } from '../useDragSource';
 import { useDropTarget } from '../useDropTarget';
-import { SCROLL_AXIS_DRAG_HOLD } from '../useScrollAwareDrag';
 
 const OVERFLOW_PROPERTIES = [
   'scrollWidth',
@@ -29,10 +30,23 @@ beforeEach(() => {
       },
     });
   }
-  // jsdom implements no pointer capture.
-  HTMLElement.prototype.setPointerCapture = vi.fn();
-  HTMLElement.prototype.releasePointerCapture = vi.fn();
-  HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+  // jsdom implements no pointer capture; this one remembers what it was
+  // given.
+  const captured = new WeakMap<Element, Set<number>>();
+  const captureOf = (element: Element) => {
+    const set = captured.get(element) ?? new Set<number>();
+    captured.set(element, set);
+    return set;
+  };
+  HTMLElement.prototype.setPointerCapture = function (pointerId: number) {
+    captureOf(this).add(pointerId);
+  };
+  HTMLElement.prototype.releasePointerCapture = function (pointerId: number) {
+    captureOf(this).delete(pointerId);
+  };
+  HTMLElement.prototype.hasPointerCapture = function (pointerId: number) {
+    return captureOf(this).has(pointerId);
+  };
   // Nor hit testing: no drop target is ever under the pointer.
   document.elementsFromPoint = () => [];
 });
@@ -52,8 +66,13 @@ afterEach(async () => {
   }
 });
 
+const ada: DragPayload = { type: 'person', items: [{ id: 'ada' }] };
+
 function Source() {
-  const { dragProps } = useDragSource({ type: 'person', announcedName: 'Ada' });
+  const { dragProps } = useDragSource({
+    payload: () => ada,
+    announcedName: 'Ada',
+  });
   return <div data-testid="source" {...dragProps} />;
 }
 
@@ -122,7 +141,7 @@ const touchMove = () => {
   return event;
 };
 
-describe('scroll-aware drag sources', () => {
+describe('dragging a drag source by pointer', () => {
   describe('touch-action', () => {
     it('leaves the browser only the pans the region can perform', async () => {
       const { unmount } = renderIn('horizontal', 'x');
@@ -239,10 +258,10 @@ describe('scroll-aware drag sources', () => {
       pointer('pointerdown', source());
       expect(touchMove().defaultPrevented).toBe(false);
       act(() => {
-        vi.advanceTimersByTime(SCROLL_AXIS_DRAG_HOLD);
+        vi.advanceTimersByTime(DELIBERATE_PRESS_DELAY);
       });
 
-      expect(source()).toHaveAttribute('data-drag-armed');
+      expect(source()).toHaveAttribute('data-holding');
       expect(source().style.filter).not.toBe('');
       expect(touchMove().defaultPrevented).toBe(true);
       pointer('pointermove', document, { x: 20, y: 0 });
@@ -257,10 +276,10 @@ describe('scroll-aware drag sources', () => {
       pointer('pointerdown', source());
       pointer('pointermove', document, { x: 20, y: 0 });
       act(() => {
-        vi.advanceTimersByTime(SCROLL_AXIS_DRAG_HOLD);
+        vi.advanceTimersByTime(DELIBERATE_PRESS_DELAY);
       });
 
-      expect(source()).not.toHaveAttribute('data-drag-armed');
+      expect(source()).not.toHaveAttribute('data-holding');
       expect(touchMove().defaultPrevented).toBe(false);
     });
 
@@ -315,7 +334,7 @@ describe('scroll-aware drag sources', () => {
       function Toggle() {
         const [disabled, setDisabled] = useState(false);
         const { dragProps } = useDragSource({
-          type: 'person',
+          payload: () => ada,
           announcedName: 'Ada',
           disabled,
         });
@@ -337,7 +356,7 @@ describe('scroll-aware drag sources', () => {
       expect(source().style.visibility).toBe('');
     });
 
-    it('lets go of a press whose source unmounts before it drags', () => {
+    it('lets go of a press whose source unmounts before it drags', async () => {
       function Removable() {
         const [shown, setShown] = useState(true);
         return (
@@ -349,11 +368,12 @@ describe('scroll-aware drag sources', () => {
           </>
         );
       }
-      const addListener = vi.spyOn(document, 'addEventListener');
-      const removeListener = vi.spyOn(document, 'removeEventListener');
+      const addListener = vi.spyOn(window, 'addEventListener');
+      const removeListener = vi.spyOn(window, 'removeEventListener');
       renderWith(<Removable />);
       pointer('pointerdown', source());
-      act(() => {
+      // The source leaves its element once the commit is over.
+      await act(async () => {
         screen.getByRole('button', { name: 'remove' }).click();
       });
 
@@ -370,15 +390,14 @@ describe('scroll-aware drag sources', () => {
     });
   });
 
-  it('keeps its handlers when the host rebuilds metadata every render', () => {
+  it('keeps its ref when the host rebuilds the payload every render', () => {
     const seen = new Set<unknown>();
     function Host({ tick }: { tick: number }) {
       const { dragProps } = useDragSource({
-        type: 'person',
-        metadata: { id: 'ada', tick },
+        payload: () => ({ type: 'person', items: [{ id: 'ada', tick }] }),
         announcedName: 'Ada',
       });
-      seen.add(dragProps.onPointerDown);
+      seen.add(dragProps.ref);
       return <div data-testid="source" {...dragProps} />;
     }
     const { rerender } = renderWith(<Host tick={0} />);
@@ -401,7 +420,7 @@ describe('scroll-aware drag sources', () => {
   });
 
   describe('over a drop target', () => {
-    function Target({ onDrop }: { onDrop: () => void }) {
+    function Target({ onDrop }: { onDrop: (items: unknown) => void }) {
       const { dropProps, isOver } = useDropTarget({
         id: 'target',
         accepts: ['person'],
@@ -440,7 +459,15 @@ describe('scroll-aware drag sources', () => {
     it('drops where the pointer is released', async () => {
       const onDrop = await dragOverTarget();
       pointer('pointerup', document, { x: 50, y: 0 });
-      expect(onDrop).toHaveBeenCalledTimes(1);
+      expect(onDrop).toHaveBeenCalledExactlyOnceWith([{ id: 'ada' }]);
+    });
+
+    it('keeps the source hidden while the drop takes it away', async () => {
+      await dragOverTarget();
+      pointer('pointerup', document, { x: 50, y: 0 });
+      // A drop that left the source where it was shows it again.
+      expect(source().style.visibility).toBe('hidden');
+      await waitFor(() => expect(source().style.visibility).toBe(''));
     });
 
     it('does not drop when the browser cancels the gesture', async () => {
@@ -449,6 +476,127 @@ describe('scroll-aware drag sources', () => {
       expect(dragState()).toBe('idle');
       expect(onDrop).not.toHaveBeenCalled();
       expect(source().style.visibility).toBe('');
+    });
+  });
+
+  describe('a drag that carries other sources', () => {
+    function Pair() {
+      const first = useDragSource({
+        id: 'first',
+        payload: () => ({
+          type: 'person',
+          items: [{ id: 'ada' }, { id: 'bo' }],
+          sourceIds: ['first', 'second'],
+        }),
+      });
+      const second = useDragSource({
+        id: 'second',
+        payload: () => ({ type: 'person', items: [{ id: 'bo' }] }),
+      });
+      return (
+        <>
+          <div data-testid="source" {...first.dragProps} />
+          <div data-testid="second" {...second.dragProps} />
+        </>
+      );
+    }
+
+    it('shows each of them as dragged, and hides it', () => {
+      renderWith(<Pair />);
+      const second = screen.getAllByTestId('second')[0]!;
+
+      pointer('pointerdown', source(), { pointerType: 'mouse' });
+      pointer('pointermove', document, { x: 40, pointerType: 'mouse' });
+
+      expect(second).toHaveAttribute('data-dragging', 'true');
+      expect(second.style.visibility).toBe('hidden');
+      // The preview counts what the drag carries.
+      expect(
+        document.querySelector('[data-drag-preview-count]'),
+      ).toHaveAttribute('data-drag-preview-count', '2');
+
+      pointer('pointercancel', document, { x: 40, pointerType: 'mouse' });
+      expect(second).not.toHaveAttribute('data-dragging');
+      expect(second.style.visibility).toBe('');
+    });
+  });
+
+  describe('a source its host moves itself', () => {
+    function Moved({
+      onDragMove,
+      onDragEnd,
+      withPayload = true,
+    }: {
+      onDragMove?: (event: PointerEvent) => void;
+      onDragEnd?: (result: {
+        cancelled: boolean;
+        droppedOnTarget: boolean;
+      }) => void;
+      withPayload?: boolean;
+    }) {
+      const { dragProps } = useDragSource({
+        payload: withPayload ? () => ada : undefined,
+        sourceMoves: true,
+        scrollAware: false,
+        onDragMove,
+        onDragEnd,
+      });
+      return <div data-testid="source" {...dragProps} />;
+    }
+
+    it('shares nothing with the browser, and drags a touch in any direction at once', () => {
+      renderWith(
+        <ScrollArea data-overflow="y">
+          <Moved />
+        </ScrollArea>,
+      );
+      expect(source().style.touchAction).toBe('none');
+
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { y: -40 });
+      expect(dragState()).toBe('dragging');
+      expect(touchMove().defaultPrevented).toBe(true);
+    });
+
+    it('is neither copied nor hidden while it is dragged', () => {
+      renderWith(<Moved />);
+
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+
+      expect(dragState()).toBe('dragging');
+      expect(screen.getAllByTestId('source')).toHaveLength(1);
+      expect(source().style.visibility).toBe('');
+      expect(source()).toHaveAttribute('data-dragging', 'true');
+    });
+
+    it('tells the host about every movement and how the drag ended', () => {
+      const onDragMove = vi.fn();
+      const onDragEnd = vi.fn();
+      renderWith(<Moved onDragMove={onDragMove} onDragEnd={onDragEnd} />);
+
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+      pointer('pointermove', document, { x: 60 });
+      expect(onDragMove).toHaveBeenCalledTimes(2);
+
+      pointer('pointerup', document, { x: 60 });
+      expect(onDragEnd).toHaveBeenCalledExactlyOnceWith({
+        cancelled: false,
+        droppedOnTarget: false,
+      });
+    });
+
+    it('moves without offering anything to drop targets when it has no payload', () => {
+      const onDragMove = vi.fn();
+      renderWith(<Moved withPayload={false} onDragMove={onDragMove} />);
+
+      pointer('pointerdown', source());
+      pointer('pointermove', document, { x: 40 });
+
+      expect(onDragMove).toHaveBeenCalledOnce();
+      expect(dragState()).toBe('idle');
+      expect(source()).toHaveAttribute('data-dragging', 'true');
     });
   });
 });

@@ -49,6 +49,7 @@ import { isNetworkNode, promptListDropSound } from '../promptListDrop';
 import NodeForm from './components/NodeForm';
 import NodePanels from './components/NodePanels';
 import QuickNodeForm from './components/QuickNodeForm';
+import { PANEL_NODE, PROMPT_LIST_NODE } from './panelAcceptsNode';
 
 type NameGeneratorProps = StageProps<'NameGeneratorQuickAdd' | 'NameGenerator'>;
 
@@ -190,55 +191,76 @@ const NameGenerator = (props: NameGeneratorProps) => {
     isLastPrompt,
   });
 
+  // The attributes of a person dropped from a panel, whose external data may
+  // have attributes that are not in the codebook.
+  const attributesOf = (node: NcNode) => ({
+    ...node[entityAttributesProperty],
+    ...newNodeAttributes,
+  });
+
   /**
-   * Drop node handler
-   * Adds prompt attributes to existing nodes, or adds new nodes to the network.
-   * Resolves whether the person was added: a drop that needs the passphrase
-   * first, or whose write is refused, adds nobody.
+   * Adds the people dropped on the prompt's list: a person already in the
+   * network is added to the prompt, and anyone else (from a panel's external
+   * data) is added to the network. Resolves whether anyone was added. A drop
+   * that needs the passphrase first adds nobody, and a person whose write is
+   * refused is not added.
    */
-  const handleDropNode = async (metadata?: Record<string, unknown>) => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dropped node, set by the Node drag source (fresco-ui types it as a record)
-    const node = metadata as NcNode | undefined;
-    if (!node) return false;
-
-    // Test if we are updating an existing network node, or adding it to the network
-    if (isNetworkNode(node)) {
-      return writeSucceeded(
-        await addNodeToPrompt(
-          node[entityPrimaryKeyProperty],
-          newNodeAttributes,
-        ),
-      );
-    }
-
-    // Panel nodes may come from external data with attributes not in the codebook
-    const attributes = {
-      ...node[entityAttributesProperty],
-      ...newNodeAttributes,
-    };
+  const handleDropNodes = async (nodes: readonly NcNode[]) => {
+    // The passphrase is asked for once, before anyone is added, rather than
+    // after some of the people have been.
+    const newNodes = nodes.filter((node) => !isNetworkNode(node));
     if (
-      encryptionLocked ||
-      (writesEncryptedValue(attributes, codebookForNodeType) && !unlocked)
+      newNodes.length > 0 &&
+      (encryptionLocked ||
+        (!unlocked &&
+          newNodes.some((node) =>
+            writesEncryptedValue(attributesOf(node), codebookForNodeType),
+          )))
     ) {
       requirePassphrase();
       return false;
     }
 
-    const result = await dispatchAddNode(attributes, {
-      allowUnknownAttributes: true,
-      modelData: {
-        [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
-      },
-    });
-    const failure = writeFailureMessage(result);
-    if (failure) {
-      showToast({
-        description: intl.formatMessage(failure),
-        variant: 'destructive',
-        anchor: 'forward',
+    let added = false;
+    for (const node of nodes) {
+      if (isNetworkNode(node)) {
+        added =
+          writeSucceeded(
+            await addNodeToPrompt(
+              node[entityPrimaryKeyProperty],
+              newNodeAttributes,
+            ),
+          ) || added;
+        continue;
+      }
+
+      const result = await dispatchAddNode(attributesOf(node), {
+        allowUnknownAttributes: true,
+        modelData: {
+          [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
+        },
       });
+      const failure = writeFailureMessage(result);
+      if (failure) {
+        showToast({
+          description: intl.formatMessage(failure),
+          variant: 'destructive',
+          anchor: 'forward',
+        });
+        // A refused write stops the drop: the people after it would be
+        // refused for the same reason.
+        return added;
+      }
+      added = true;
     }
-    return !failure;
+    return added;
+  };
+
+  const promptListDropTarget = {
+    accepts: [PANEL_NODE],
+    announcedName: 'Added Nodes',
+    onDrop: handleDropNodes,
+    dropSound: promptListDropSound,
   };
 
   // When a node is tapped, trigger editing. The form decrypts what it shows,
@@ -304,14 +326,11 @@ const NameGenerator = (props: NameGeneratorProps) => {
             <NodeList
               items={nodesForPrompt}
               id="MAIN_NODE_LIST"
-              accepts={['NEW_NODE']}
-              itemType="EXISTING_NODE"
-              onDrop={handleDropNode}
-              dropSound={promptListDropSound}
+              dragSource={{ type: PROMPT_LIST_NODE }}
+              dropTarget={promptListDropTarget}
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              announcedName="Added Nodes"
               testId="node-list"
             />
           </ResizableFlexPanel>
@@ -320,14 +339,11 @@ const NameGenerator = (props: NameGeneratorProps) => {
             <NodeList
               items={nodesForPrompt}
               id="MAIN_NODE_LIST"
-              accepts={['NEW_NODE']}
-              itemType="EXISTING_NODE"
-              onDrop={handleDropNode}
-              dropSound={promptListDropSound}
+              dragSource={{ type: PROMPT_LIST_NODE }}
+              dropTarget={promptListDropTarget}
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              announcedName="Added Nodes"
               testId="node-list"
             />
           </div>
@@ -352,12 +368,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
       {stageElement &&
         createPortal(
           <NodeBin
-            accepts={(node: NcNode & { itemType?: string }) =>
-              node.itemType === 'EXISTING_NODE'
-            }
-            dropHandler={(meta: NcNode) =>
-              deleteNode(meta[entityPrimaryKeyProperty])
-            }
+            accepts={[PROMPT_LIST_NODE]}
+            onDrop={(nodes) => {
+              for (const node of nodes) {
+                deleteNode(node[entityPrimaryKeyProperty]);
+              }
+            }}
           />,
           stageElement,
         )}

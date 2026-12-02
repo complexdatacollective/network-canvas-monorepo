@@ -2,7 +2,7 @@
 title: Utiliser des formes de nœuds personnalisées
 navOrder: 5
 toc: true
-translatedFrom: 33200299f22389c276a109d34a7b456e30f28907
+translatedFrom: 79f3f30b04aef4796bfd17e2787c44ed33e301a0
 ---
 
 <Definition>
@@ -40,23 +40,26 @@ protocole](/fr/get-started/protocol-schema-information).
 ## Ajouter des formes à un type de nœud {#add-shapes-to-a-node-type}
 
 Les formes personnalisées appartiennent à un seul type de nœud. Pour en
-ajouter :
+ajouter une :
 
 1. Ouvrez le livre de codes (la définition des types de nœuds, de liens et de
    leurs attributs, comme le dictionnaire des codes d’une enquête) et modifiez
    le type de nœud, ou créez-en un nouveau.
-2. Repérez **Formes personnalisées** dans la section **Apparence des nœuds**.
-3. Cliquez sur **Ajouter une forme**. Une fenêtre s’ouvre, dans laquelle vous
-   pouvez importer un nouveau fichier SVG ou choisir une image SVG qui fait déjà
-   partie des ressources du protocole.
+2. Repérez le champ **Forme** dans la section **Apparence des nœuds**.
+3. Cliquez sur **Ajouter une forme personnalisée**, après les formes
+   intégrées. Une fenêtre s’ouvre, dans laquelle vous pouvez importer un nouveau
+   fichier SVG ou choisir une image SVG qui fait déjà partie des ressources du
+   protocole.
 4. Donnez un nom à la forme. Architect propose le nom du fichier. Chaque forme
    du type de nœud doit porter un nom qu’aucune autre forme de ce type
    n’utilise.
+5. Cliquez sur **Ajouter la forme**. La nouvelle forme devient la forme par
+   défaut du type de nœud.
 
-![La boîte de dialogue de modification d’un type de nœud dans Architect. La section « Formes personnalisées » liste les formes du type de nœud, chacune avec un aperçu qui montre où se placera le libellé, un champ « Nom de la forme » et un bouton de suppression, au-dessus d’un bouton « Ajouter une forme ».](/assets/img/custom-node-shapes/architect-custom-shapes.png)
+![La boîte de dialogue de modification d’un type de nœud dans Architect. Le champ « Forme » propose le cercle, le carré et le losange, suivis des formes personnalisées du type de nœud et d’un bouton « Ajouter une forme personnalisée ». Un bouton « Modifier les formes personnalisées » se trouve sous les formes.](/assets/img/custom-node-shapes/architect-custom-shapes.png)
 
-Chaque forme s’affiche avec un aperçu qui comprend un exemple de libellé : vous
-pouvez ainsi vérifier où se placera le libellé avant d’utiliser la forme.
+Avant que vous n’ajoutiez une forme, Architect en affiche un aperçu avec un
+exemple de libellé : vous pouvez ainsi vérifier où se placera le libellé.
 
 Architect vérifie chaque fichier lorsque vous l’ajoutez. Un fichier qui ne peut
 pas servir de forme est refusé, avec un message qui indique ce qu’il faut
@@ -73,9 +76,14 @@ partout où vous choisissez une forme pour ce type de nœud :
 
 ![Les paramètres « Associer un attribut à une forme » dans Architect. Sous le titre « Forme pour chaque valeur », chaque valeur d’un attribut catégoriel nommé « type » affiche son libellé au-dessus d’une série de vignettes qui proposent le cercle, le carré et le losange, suivis des formes personnalisées du type de nœud, la vignette choisie étant mise en évidence.](/assets/img/custom-node-shapes/architect-shape-mapping.png)
 
-Pour retirer une forme, cliquez sur son bouton de suppression. Une forme
+Pour renommer ou supprimer les formes personnalisées d’un type de nœud,
+cliquez sur **Modifier les formes personnalisées**, sous les formes. Une forme
 utilisée comme forme par défaut ou dans l’association de formes ne peut pas être
-retirée tant que vous n’avez pas choisi une autre forme à sa place.
+supprimée tant que vous n’avez pas choisi une autre forme à sa place.
+
+Lorsque vous enregistrez le type de nœud, Architect supprime aussi des
+ressources du protocole l’image SVG de chaque forme supprimée, sauf si une autre
+partie du protocole utilise cette image.
 
 ## Préparer un fichier SVG {#prepare-an-svg-file}
 

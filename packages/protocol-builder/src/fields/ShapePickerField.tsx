@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -93,6 +95,10 @@ export type ShapePickerFieldProps = CreateFormFieldProps<
     nodeColor?: string;
     /** The type's own shapes, offered after the built-in ones. */
     customShapes?: CustomShapes;
+    /** Drawn after the last tile, outside the group of shapes. */
+    afterOptions?: ReactNode;
+    /** Drawn below the tiles. */
+    footer?: ReactNode;
     required?: boolean;
   }
 >;
@@ -110,6 +116,8 @@ export default function ShapePickerField({
   small = false,
   nodeColor,
   customShapes,
+  afterOptions,
+  footer,
   required: _required,
   ...rest
 }: ShapePickerFieldProps) {
@@ -124,6 +132,8 @@ export default function ShapePickerField({
           rowLabelsHidden
           bare={small}
           showOptionLabels={!small}
+          {...(afterOptions === undefined ? {} : { afterOptions })}
+          {...(footer === undefined ? {} : { footer })}
           options={shapeTileOptions(intl, customShapes, shapeSvgs)}
           renderOption={(option) => (
             <ShapeTile shape={option.shape} nodeColor={nodeColor} />
