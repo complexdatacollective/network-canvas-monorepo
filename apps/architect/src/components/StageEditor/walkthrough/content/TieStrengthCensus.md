@@ -62,7 +62,11 @@ Each prompt asks the participant about one kind of relationship, and requires co
 
 Choosing the **Decline option** creates no edge and removes any edge of this type the pair already had.
 
-When a prompt's edge type is directed, the participant is asked about each pair in both directions, so each direction has its own strength. If the edge type only allows some node types at each end, only the pairs and directions that it allows are asked about.
+When a prompt's edge type is directed, the participant is asked about each pair in both directions, so each direction has its own strength. If the allowed connections of the edge type include only some pairs of node types, the census asks only about those pairs, and only in the directions that the allowed connections include.
+
+Under **Edge creation**, choose the **Edge type**. Each edge type shows whether it is directed and which node types it can connect. An edge type that cannot connect any two of the node types on this stage is listed under **Cannot be used on this stage**, with the reason and a button that opens its allowed connections. A prompt whose edge type cannot connect any pair of these node types cannot be saved.
+
+Below the edge types, **Pairs that the participant is asked about** has a row for each pair of the node types on this stage. Each row says how many questions the participant answers about each pair of alters of those types.
 
 When the stage shows more than one node type, piped text can show only each alter's label, and the conditions in a prompt's text can test only edges and the ego, because the two alters can be of different types.
 

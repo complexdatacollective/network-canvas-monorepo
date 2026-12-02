@@ -79,6 +79,13 @@ export const censusMessages = defineMessages({
     description:
       'Refusal shown on the connection-type control when a researcher saves a census prompt whose connection type has been deleted from the protocol’s codebook. The codebook is the protocol’s definition of the node types, edge types and attributes a study records.',
   },
+  edgeTypeUnusable: {
+    id: 'protocolBuilder.censusPrompts.dyadEdgeTypeUnusable',
+    defaultMessage:
+      'The edge type {edgeType} cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of {edgeType}.',
+    description:
+      'Error under the edge type picker in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt is saved with an edge type whose allowed connections include no pair of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
+  },
   sortRulesAddedHint: {
     id: 'protocolBuilder.censusPrompts.sortRulesAddedHint',
     defaultMessage:

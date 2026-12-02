@@ -525,6 +525,14 @@ describe('Protocol Summary Dyad Census prompt', () => {
     ]);
   });
 
+  it('prints the pairs of a Tie-Strength Census prompt', () => {
+    renderDyadCensusPrompt(ADVICE, [PERSON], 'TieStrengthCensus');
+
+    expect(pairItems()).toEqual([
+      'PersonPersonTwo questions about each pair, one for each direction',
+    ]);
+  });
+
   it.each([
     ['an edge type that connects no pair', VISITS, [PLACE], 'DyadCensus'],
     ['another stage type', KNOWS, [PERSON], 'OneToManyDyadCensus'],

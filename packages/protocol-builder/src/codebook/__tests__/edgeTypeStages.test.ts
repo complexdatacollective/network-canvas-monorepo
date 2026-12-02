@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Stage, stageSchema } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  type Stage,
+  stageSchema,
+} from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
 import {
   heldByDraft,
+  stagesLeftWithoutWork,
   stagesLeftWithUnworkableOneToManyTypes,
   stagesWithDraft,
+  stageWorkWithDraft,
 } from '../edgeTypeStages.ts';
 
 const EDGE = testTypeId('edge');
@@ -61,6 +67,71 @@ describe('the stages an edge type edit inside a stage edit is judged against', (
     expect(
       stagesWithDraft([OTHER_STAGE], UNDER_EDIT, { ...draft, prompts: [] }),
     ).toEqual([OTHER_STAGE]);
+  });
+});
+
+describe('the stages that the checks of an edge type’s allowed connections judge inside a stage edit', () => {
+  const PLACE = testTypeId('place');
+  const codebook: Codebook = {
+    node: {},
+    edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
+  };
+  const placesOnly: SectionDoc = {
+    endpointRules: [{ sourceType: PLACE, targetType: PLACE }],
+  };
+  const name = ({ label }: { label: unknown }) => JSON.stringify(label);
+  const unnamed = (document: SectionDoc) => ({
+    ...document,
+    label: { 'en-US': '' },
+  });
+
+  it('judges the prompts of a census draft that is not a valid stage yet, named as the protocol stores it', () => {
+    const draft = unnamed(census(UNDER_EDIT));
+    // The protocol stores the stage with a prompt on another edge type.
+    const stored = asStage(
+      census(UNDER_EDIT, { createEdge: testTypeId('another') }),
+    );
+    expect(stageSchema.safeParse(draft).success).toBe(false);
+
+    expect(
+      stagesLeftWithoutWork(
+        stageWorkWithDraft([stored], UNDER_EDIT, draft),
+        codebook,
+        EDGE,
+        { stored: {}, document: placesOnly },
+        name,
+      ),
+    ).toEqual([JSON.stringify({ 'en-US': UNDER_EDIT })]);
+  });
+
+  it('judges a new census stage before its draft is valid', () => {
+    const draft = unnamed(
+      census(UNDER_EDIT, {
+        focalTypes: [PERSON, PLACE],
+        listedTypes: [PERSON, PLACE],
+      }),
+    );
+    const leftUnworkable = stagesLeftWithUnworkableOneToManyTypes(
+      stageWorkWithDraft([OTHER_STAGE], UNDER_EDIT, {
+        ...draft,
+        subject: { entity: 'node', types: [PERSON, PLACE] },
+      }),
+      codebook,
+      EDGE,
+      {
+        stored: {},
+        document: {
+          endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+        },
+      },
+      name,
+    );
+    expect(leftUnworkable).toEqual([JSON.stringify({ 'en-US': '' })]);
+  });
+
+  it('keeps the stored copy of a draft that is not a census', () => {
+    const draft = { id: UNDER_EDIT, type: 'Sociogram', prompts: 'unreadable' };
+    expect(stageWorkWithDraft(SAVED, UNDER_EDIT, draft)).toEqual(SAVED);
   });
 });
 

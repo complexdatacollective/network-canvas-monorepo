@@ -192,26 +192,26 @@ const extraMessages = defineMessages({
     id: 'architect.summary.prompt.dyadCensusPairs',
     defaultMessage: 'Pairs that the participant is asked about',
     description:
-      "Row label in a Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value lists each pair of node types whose nodes the participant is asked about, and how many questions each pair of nodes gets.",
+      'Row label in the table of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value lists each pair of node types whose nodes the participant is asked about, and how many questions each pair of nodes gets.',
   },
   dyadPairOnce: {
     id: 'architect.summary.prompt.dyadPairOnce',
     defaultMessage: 'One question about each pair',
     description:
-      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is undirected, so the participant is asked once about each pair of nodes of these types.',
+      'Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is undirected, so the participant is asked once about each pair of nodes of these types.',
   },
   dyadPairBothDirections: {
     id: 'architect.summary.prompt.dyadPairBothDirections',
     defaultMessage: 'Two questions about each pair, one for each direction',
     description:
-      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, so the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first.',
+      'Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is directed, so the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first.',
   },
   dyadPairOneDirection: {
     id: 'architect.summary.prompt.dyadPairOneDirection',
     defaultMessage:
       'One question about each pair, about an edge from the node of type {source} to the node of type {target}',
     description:
-      'Shown after a pair of node types in the list of pairs of a Dyad Census prompt in the printable protocol summary. The edge type is directed, and its allowed connections permit an edge in only one direction between these types. source and target are node type names.',
+      'Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is directed, and its allowed connections permit an edge in only one direction between these types. source and target are node type names.',
   },
   otherattribute: {
     id: 'architect.summary.prompt.otherattribute',
@@ -561,8 +561,9 @@ const DyadCensusPair = ({
 };
 
 /**
- * The pairs of node types that a Dyad Census prompt asks about, each with the
- * number of questions that the participant answers about each pair of nodes.
+ * The pairs of node types that a Dyad Census or Tie-Strength Census prompt
+ * asks about, each with the number of questions that the participant answers
+ * about each pair of nodes.
  * Pairs that the edge type's allowed connections exclude are left out.
  */
 const dyadCensusRows = (
@@ -573,7 +574,12 @@ const dyadCensusRows = (
   intl: IntlShape,
 ): ReactNode[][] => {
   const edgeType = prompt.createEdge;
-  if (stageType !== 'DyadCensus' || typeof edgeType !== 'string') return [];
+  if (
+    (stageType !== 'DyadCensus' && stageType !== 'TieStrengthCensus') ||
+    typeof edgeType !== 'string'
+  ) {
+    return [];
+  }
   const asked = getCensusTypePairs(codebook, edgeType, stageNodeTypes).filter(
     ({ questions }) => questions !== 'none',
   );

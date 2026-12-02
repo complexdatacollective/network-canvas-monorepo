@@ -428,6 +428,58 @@ describe('the pairs that a dyad census prompt asks about', () => {
     ).toBeNull();
   });
 
+  it('refuses an edge type created from the picker whose allowed connections include no pair on the stage', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Create new edge type' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create new edge type',
+    });
+    const editor = within(dialog);
+    await harness.user.type(
+      editor.getByRole('textbox', { name: 'Edge type name' }),
+      'Workmate',
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'Between' }),
+      FAMILY_MEMBER,
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'and' }),
+      FAMILY_MEMBER,
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Save entity' }),
+    );
+
+    // Made and selected, though the stage shows only people.
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole('radio', { name: /Workmate/ }),
+    ).toBeChecked();
+    expect(
+      pairsDiagram().getByText(
+        'A pair of nodes of type person is not asked about, because the allowed connections of Workmate do not include this pair of node types.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(
+        'The edge type Workmate cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of Workmate.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /prompt/i })).toBeInTheDocument();
+  });
+
   it('refuses an edge type whose allowed connections change to include no pair on the stage', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(

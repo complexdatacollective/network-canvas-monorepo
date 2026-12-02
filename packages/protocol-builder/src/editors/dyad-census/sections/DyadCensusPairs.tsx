@@ -25,75 +25,75 @@ const messages = defineMessages({
     id: 'protocolBuilder.censusPrompts.dyadPairsLabel',
     defaultMessage: 'Pairs that the participant is asked about',
     description:
-      'Heading of the diagram in the Dyad Census prompt dialog that shows which pairs of nodes the participant is asked about, and how many questions each pair gets.',
+      'Heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census that shows which pairs of nodes the participant is asked about, and how many questions each pair gets.',
   },
   pairsHintOneType: {
     id: 'protocolBuilder.censusPrompts.dyadPairsHintOneType',
     defaultMessage:
       'The row below shows a pair of nodes of type {nodeType}, and how many questions the participant answers about each pair of nodes of this type.',
     description:
-      'Guidance under the heading of the diagram in the Dyad Census prompt dialog, on a stage that shows one node type. nodeType is the name of that node type.',
+      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, on a stage that shows one node type. nodeType is the name of that node type.',
   },
   pairsHintSeveralTypes: {
     id: 'protocolBuilder.censusPrompts.dyadPairsHintSeveralTypes',
     defaultMessage:
       'Each row shows two of the node types on this stage, and how many questions the participant answers about each pair of nodes of those types.',
     description:
-      'Guidance under the heading of the diagram in the Dyad Census prompt dialog, on a stage that shows several node types. The diagram has one row for each pair of node types, including a node type paired with itself.',
+      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, on a stage that shows several node types. The diagram has one row for each pair of node types, including a node type paired with itself.',
   },
   once: {
     id: 'protocolBuilder.censusPrompts.dyadPairOnce',
     defaultMessage: 'One question about each pair',
     description:
-      'Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is undirected: the participant is asked once about each pair of nodes of these types.',
+      'Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is undirected: the participant is asked once about each pair of nodes of these types.',
   },
   bothDirections: {
     id: 'protocolBuilder.censusPrompts.dyadPairBothDirections',
     defaultMessage: 'Two questions about each pair, one for each direction',
     description:
-      'Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is directed: the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first.',
+      'Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is directed: the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first.',
   },
   oneDirection: {
     id: 'protocolBuilder.censusPrompts.dyadPairOneDirection',
     defaultMessage:
       'One question about each pair, in the direction of the arrow',
     description:
-      'Shown beside a pair of node types in the diagram of a Dyad Census prompt whose edge type is directed, when its allowed connections permit an edge in only one direction between these types. The arrow is drawn on the line between the two node types.',
+      'Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is directed, when its allowed connections permit an edge in only one direction between these types. The arrow is drawn on the line between the two node types.',
   },
   none: {
     id: 'protocolBuilder.censusPrompts.dyadPairNone',
     defaultMessage:
       'Not asked. The allowed connections of {edgeType} do not include this pair of node types.',
     description:
-      'Shown beside a pair of node types in the diagram of a Dyad Census prompt, when the participant is never asked about a pair of nodes of these types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
+      'Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt, when the participant is never asked about a pair of nodes of these types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
   },
   describeOnce: {
     id: 'protocolBuilder.censusPrompts.dyadDescribePairOnce',
     defaultMessage:
       '{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about once.',
     description:
-      'Read by a screen reader for one row of the diagram of a Dyad Census prompt with an undirected edge type. sameType is true when the two node types are the same type. first and second are node type names.',
+      'Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with an undirected edge type. sameType is true when the two node types are the same type. first and second are node type names.',
   },
   describeBothDirections: {
     id: 'protocolBuilder.censusPrompts.dyadDescribePairBothDirections',
     defaultMessage:
       '{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about twice, once for each direction of the edge.',
     description:
-      'Read by a screen reader for one row of the diagram of a Dyad Census prompt with a directed edge type that is asked about in both directions. sameType is true when the two node types are the same type. first and second are node type names.',
+      'Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with a directed edge type that is asked about in both directions. sameType is true when the two node types are the same type. first and second are node type names.',
   },
   describeOneDirection: {
     id: 'protocolBuilder.censusPrompts.dyadDescribePairOneDirection',
     defaultMessage:
       'Each pair of a node of type {source} and a node of type {target} is asked about once, about an edge from the node of type {source} to the node of type {target}.',
     description:
-      'Read by a screen reader for one row of the diagram of a Dyad Census prompt with a directed edge type that is asked about in one direction only. source and target are node type names.',
+      'Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with a directed edge type that is asked about in one direction only. source and target are node type names.',
   },
   describeNone: {
     id: 'protocolBuilder.censusPrompts.dyadDescribePairNone',
     defaultMessage:
       '{sameType, select, true {A pair of nodes of type {first}} other {A pair of a node of type {first} and a node of type {second}}} is not asked about, because the allowed connections of {edgeType} do not include this pair of node types.',
     description:
-      'Read by a screen reader for one row of the diagram of a Dyad Census prompt, when the participant is never asked about a pair of nodes of these types. sameType is true when the two node types are the same type. first and second are node type names, and edgeType is the name of the edge type.',
+      'Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt, when the participant is never asked about a pair of nodes of these types. sameType is true when the two node types are the same type. first and second are node type names, and edgeType is the name of the edge type.',
   },
 });
 
@@ -167,7 +167,8 @@ function usePairDescription(names: EntityTypeNames, edgeName: string) {
 const pairKey = ({ first, second }: CensusTypePair) => `${first}\n${second}`;
 
 /**
- * The pairs of node types that a Dyad Census prompt asks about, each drawn
+ * The pairs of node types that a Dyad Census or Tie-Strength Census prompt
+ * asks about, each drawn
  * as its two node types joined by the edge type, with an arrowhead for each
  * direction that is asked about, and how many questions the participant
  * answers about each pair of nodes. A pair that is never asked about is shown

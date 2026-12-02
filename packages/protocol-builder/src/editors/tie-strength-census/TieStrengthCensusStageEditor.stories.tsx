@@ -85,6 +85,33 @@ export const EditingAPrompt: Story = {
   },
 };
 
+/**
+ * The prompt shows the pairs of node types that the participant is asked
+ * about, in the same diagram as the Dyad Census, under the edge type that the
+ * prompt creates.
+ */
+export const PairsAskedAbout: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit prompt' }));
+
+    const edgeGroup = within(
+      await screen.findByRole('region', { name: 'Edge creation' }),
+    );
+    const pairs = within(
+      await edgeGroup.findByRole('list', {
+        name: 'Pairs that the participant is asked about',
+      }),
+    );
+    await expect(pairs.getByText('One question about each pair')).toBeVisible();
+    // Each edge type says whether it is directed and what it connects.
+    await expect(
+      edgeGroup.getAllByText('Undirected · connects any two node types')[0],
+    ).toBeVisible();
+  },
+};
+
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },

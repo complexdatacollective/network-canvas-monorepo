@@ -130,6 +130,33 @@ export const missingEdgeTypeIssue = (
     ? createMessageError(censusMessages.edgeGoneRefusal)
     : undefined;
 
+/**
+ * The save-time refusal for a census prompt whose edge type cannot connect any
+ * pair of the stage's node types, so that the participant would not be asked
+ * about any pair of nodes. The picker does not offer such a type, but a prompt
+ * can still name one: a type created from the picker is selected whatever its
+ * allowed connections, a stored prompt may already name one, and the allowed
+ * connections can change while the dialog is open.
+ *
+ * `undefined` for a prompt naming no edge type, or one that the codebook does
+ * not have: those are the required rule's and `missingEdgeTypeIssue`'s.
+ */
+export const unusableEdgeTypeIssue = (
+  codebook: EdgeRulesCodebook,
+  typeId: unknown,
+  stageNodeTypes: readonly string[],
+  edgeTypeName: (typeId: string) => string,
+): string | undefined =>
+  typeof typeId === 'string' &&
+  codebook.edge !== undefined &&
+  Object.hasOwn(codebook.edge, typeId) &&
+  stageNodeTypes.length > 0 &&
+  !edgeTypeAllowsAnyPair(codebook, typeId, stageNodeTypes)
+    ? createMessageError(censusMessages.edgeTypeUnusable, {
+        edgeType: edgeTypeName(typeId),
+      })
+    : undefined;
+
 export type EdgeTypeSectionProps = Readonly<{
   /**
    * The group this control makes on its own, where the family gives it one.

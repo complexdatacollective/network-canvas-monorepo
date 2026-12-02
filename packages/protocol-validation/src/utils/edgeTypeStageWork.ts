@@ -10,6 +10,42 @@ import {
 
 type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
 
+/**
+ * The parts of a census stage that the checks below read: its node types, and
+ * the edge type and node types of each prompt. A census stage that is being
+ * edited, and is not yet a valid stage, can be judged by these alone.
+ */
+type CensusStageType =
+  | 'DyadCensus'
+  | 'TieStrengthCensus'
+  | 'OneToManyDyadCensus';
+
+type CensusPromptWork = Readonly<{
+  id: string;
+  createEdge: string;
+  focalTypes?: readonly string[];
+  listedTypes?: readonly string[];
+  focalRole?: 'target';
+}>;
+
+export type CensusStageWork = {
+  [Type in CensusStageType]: Readonly<{
+    id: string;
+    type: Type;
+    subject: Readonly<{ entity: 'node'; types: readonly string[] }>;
+    prompts: readonly CensusPromptWork[];
+  }>;
+}[CensusStageType];
+
+type JudgedStage = Stage | CensusStageWork;
+
+const nodeTypesOf = (stage: JudgedStage): readonly string[] =>
+  stage.type === 'DyadCensus' ||
+  stage.type === 'TieStrengthCensus' ||
+  stage.type === 'OneToManyDyadCensus'
+    ? stage.subject.types
+    : getStageNodeTypes(stage);
+
 const hasNoPair = (
   codebook: EdgeRulesCodebook,
   edgeType: string,
@@ -17,11 +53,11 @@ const hasNoPair = (
 ) => !edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes);
 
 const stageHasNoWork = (
-  stage: Stage,
+  stage: JudgedStage,
   edgeType: string,
   codebook: EdgeRulesCodebook,
 ): boolean => {
-  const nodeTypes = getStageNodeTypes(stage);
+  const nodeTypes = nodeTypesOf(stage);
   switch (stage.type) {
     case 'Sociogram':
       return stage.prompts.some(
@@ -78,7 +114,7 @@ const stageHasNoWork = (
  * stage's node types, and a Family Pedigree whose edge type does not allow its
  * node type at both ends. In stage order.
  */
-export const findStagesWithoutEligibleWork = <S extends Stage>(
+export const findStagesWithoutEligibleWork = <S extends JudgedStage>(
   protocol: Readonly<{ stages: readonly S[] }>,
   edgeType: string,
   codebook: EdgeRulesCodebook,
@@ -88,12 +124,7 @@ export const findStagesWithoutEligibleWork = <S extends Stage>(
 type OneToManySide = 'focal' | 'listed';
 
 const unworkableTypesOf = (
-  prompt: Readonly<{
-    createEdge: string;
-    focalTypes: readonly string[];
-    listedTypes: readonly string[];
-    focalRole?: 'target';
-  }>,
+  prompt: CensusPromptWork,
   nodeTypes: readonly string[],
   edgeType: string,
   codebook: EdgeRulesCodebook,
@@ -105,8 +136,8 @@ const unworkableTypesOf = (
     codebook,
     edgeType,
     nodeTypes,
-    focalTypes: prompt.focalTypes,
-    listedTypes: prompt.listedTypes,
+    focalTypes: prompt.focalTypes ?? [],
+    listedTypes: prompt.listedTypes ?? [],
     focalRole: prompt.focalRole ?? 'source',
   });
   return [
@@ -137,7 +168,7 @@ type OneToManyTypeOnPrompt<S> = Readonly<{
  * stage, then prompt order, with each prompt's focal types before its listed
  * types.
  */
-export const findUnworkableOneToManyTypes = <S extends Stage>(
+export const findUnworkableOneToManyTypes = <S extends JudgedStage>(
   protocol: Readonly<{ stages: readonly S[] }>,
   edgeType: string,
   codebook: EdgeRulesCodebook,
@@ -145,17 +176,14 @@ export const findUnworkableOneToManyTypes = <S extends Stage>(
   protocol.stages.flatMap((stage) =>
     stage.type === 'OneToManyDyadCensus'
       ? stage.prompts.flatMap((prompt) =>
-          unworkableTypesOf(
-            prompt,
-            getStageNodeTypes(stage),
-            edgeType,
-            codebook,
-          ).map(({ nodeType, side }) => ({
-            stage,
-            promptId: prompt.id,
-            nodeType,
-            side,
-          })),
+          unworkableTypesOf(prompt, nodeTypesOf(stage), edgeType, codebook).map(
+            ({ nodeType, side }) => ({
+              stage,
+              promptId: prompt.id,
+              nodeType,
+              side,
+            }),
+          ),
         )
       : [],
   );

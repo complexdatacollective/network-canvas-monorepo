@@ -32,6 +32,7 @@ import {
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
   stagesWithDraft,
+  stageWorkWithDraft,
   type StageUsingEdgeType,
 } from '../edgeTypeStages.ts';
 import {
@@ -258,6 +259,17 @@ function EntityEditorDialog({
       ? orderedStages
       : stagesWithDraft(orderedStages, stageEdit.identity.id, draft);
   };
+  /*
+    The checks of the allowed connections judge a census draft by its node
+    types and prompts even before it is a valid stage, so that a prompt that
+    exists only in the draft is judged too.
+  */
+  const judgedStageWork = () => {
+    const draft = stageUnderEdit();
+    return stageEdit === null || draft === undefined
+      ? orderedStages
+      : stageWorkWithDraft(orderedStages, stageEdit.identity.id, draft);
+  };
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(
@@ -325,7 +337,7 @@ function EntityEditorDialog({
   ): Promise<CodebookWriteOutcome> => {
     if (editedDocument !== undefined) {
       const withoutWork = stagesLeftWithoutWork(
-        judgedStages(),
+        judgedStageWork(),
         codebook,
         typeId,
         { stored: editedDocument, document },
@@ -338,7 +350,7 @@ function EntityEditorDialog({
         });
       }
       const unworkable = stagesLeftWithUnworkableOneToManyTypes(
-        judgedStages(),
+        judgedStageWork(),
         codebook,
         typeId,
         { stored: editedDocument, document },

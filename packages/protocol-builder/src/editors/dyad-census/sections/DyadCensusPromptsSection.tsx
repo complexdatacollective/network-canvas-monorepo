@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import {
-  createMessageError,
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
@@ -9,13 +8,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import Section from '@codaco/fresco-ui/Section';
-import {
-  edgeTypeAllowsAnyPair,
-  getCensusTypePairs,
-  isDirectedEdgeType,
-} from '@codaco/protocol-validation/edge-type-rules';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 
-import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import {
   PromptTextField,
   PromptTextPreview,
@@ -40,7 +34,9 @@ import { DyadCensusPairs, DyadCensusPairsLine } from './DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   missingEdgeTypeIssue,
+  unusableEdgeTypeIssue,
 } from './EdgeTypeSection.tsx';
+import { knownEdgeType, useCensusPairs } from './useCensusPairs.ts';
 
 /** What only a Dyad Census says; the words it shares are in `censusMessages`. */
 const messages = defineMessages({
@@ -105,13 +101,6 @@ const messages = defineMessages({
     description:
       'Guidance shown above the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations.',
   },
-  edgeTypeUnusable: {
-    id: 'protocolBuilder.censusPrompts.dyadEdgeTypeUnusable',
-    defaultMessage:
-      'The edge type {edgeType} cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of {edgeType}.',
-    description:
-      'Error under the edge type picker in the Dyad Census prompt dialog when the prompt is saved with an edge type whose allowed connections include no pair of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
-  },
 });
 
 const SUMMARIES: Record<CensusSummaryKind, MessageDescriptor> = {
@@ -120,35 +109,6 @@ const SUMMARIES: Record<CensusSummaryKind, MessageDescriptor> = {
   bothDirections: messages.summaryBothDirections,
   allowedDirections: messages.summaryAllowedDirections,
 };
-
-const edgeTypeOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && value !== '' ? value : undefined;
-
-/** The prompt's edge type, when the codebook still has it. */
-const knownEdgeType = (
-  codebook: EdgeRulesCodebook,
-  value: unknown,
-): string | undefined => {
-  const edgeType = edgeTypeOf(value);
-  return edgeType !== undefined &&
-    codebook.edge !== undefined &&
-    Object.hasOwn(codebook.edge, edgeType)
-    ? edgeType
-    : undefined;
-};
-
-/** The pairs of the stage's node types, and what the prompt asks about each. */
-function useCensusPairs(edgeType: string | undefined) {
-  const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
-  return useMemo(
-    () =>
-      edgeType === undefined || stageNodeTypes.length === 0
-        ? undefined
-        : getCensusTypePairs(codebook, edgeType, stageNodeTypes),
-    [codebook, edgeType, stageNodeTypes],
-  );
-}
 
 /**
  * One Dyad Census question, in the order that a researcher decides it: the
@@ -256,39 +216,21 @@ export default function DyadCensusPromptsSection() {
   /**
    * Refuses a prompt whose edge type is no longer in the codebook, and one
    * whose edge type cannot connect any pair of the stage's node types, which
-   * would ask the participant nothing. The picker does not offer such an edge
-   * type, so the second happens only when its allowed connections change
-   * while the dialog is open.
+   * would ask the participant nothing.
    */
   const beforeSave = useCallback(
     (row: RowValues): RowSaveOutcome => {
-      const missing = missingEdgeTypeIssue(
-        codebook.edge ?? {},
-        row[CREATE_EDGE_FIELD],
-      );
-      if (missing !== undefined) {
-        return { refused: { fieldErrors: { [CREATE_EDGE_FIELD]: [missing] } } };
-      }
-      const edgeType = edgeTypeOf(row[CREATE_EDGE_FIELD]);
-      if (
-        edgeType !== undefined &&
-        stageNodeTypes.length > 0 &&
-        !edgeTypeAllowsAnyPair(codebook, edgeType, stageNodeTypes)
-      ) {
-        const edgeTypeName = names.edgeType(edgeType);
-        return {
-          refused: {
-            fieldErrors: {
-              [CREATE_EDGE_FIELD]: [
-                createMessageError(messages.edgeTypeUnusable, {
-                  edgeType: edgeTypeName,
-                }),
-              ],
-            },
-          },
-        };
-      }
-      return { row };
+      const issue =
+        missingEdgeTypeIssue(codebook.edge ?? {}, row[CREATE_EDGE_FIELD]) ??
+        unusableEdgeTypeIssue(
+          codebook,
+          row[CREATE_EDGE_FIELD],
+          stageNodeTypes,
+          names.edgeType,
+        );
+      return issue === undefined
+        ? { row }
+        : { refused: { fieldErrors: { [CREATE_EDGE_FIELD]: [issue] } } };
     },
     [codebook, names, stageNodeTypes],
   );

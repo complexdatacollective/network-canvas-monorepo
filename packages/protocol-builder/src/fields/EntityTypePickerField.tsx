@@ -1157,8 +1157,10 @@ export default function EntityTypePickerField({
           disabled={disabled}
           readOnly={readOnly}
           select={select}
-          // A picker that lists the types it does not offer shows a new one
-          // there, with the reason, so making one is not refused.
+          // A picker that lists the types it does not offer does not refuse a
+          // new type that it would not offer. The new type is selected, so it
+          // stays among the options rather than moving to that list, and the
+          // field that uses the picker explains why the type cannot be used.
           {...(offerType === undefined || unofferedTypes !== undefined
             ? {}
             : { offerType })}

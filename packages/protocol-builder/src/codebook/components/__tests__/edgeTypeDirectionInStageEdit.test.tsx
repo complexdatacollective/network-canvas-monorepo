@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 
+import { writeInto } from '../../../editors/__tests__/writeInto.ts';
+import DyadCensusPromptsSection from '../../../editors/dyad-census/sections/DyadCensusPromptsSection.tsx';
 import OneToManyDyadCensusPromptsSection from '../../../editors/one-to-many-dyad-census/sections/OneToManyDyadCensusPromptsSection.tsx';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
@@ -11,6 +13,7 @@ import { testId, testTypeId } from '../../../testing/testId.ts';
 
 const SPARE = testTypeId('spare-edge');
 const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 
 const STAGE_EDIT_LOCK =
@@ -295,5 +298,87 @@ describe('an edge type made from a stage’s edge picker', () => {
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(createdNamed(harness, 'Workmate')).toHaveLength(1);
+  });
+});
+
+/**
+ * A stage draft that is not a valid stage yet, here because its name has been
+ * cleared, is still judged by its census prompts when an edge type's allowed
+ * connections change. Otherwise the stored copy, which does not have the new
+ * prompt, would be judged in its place, and the refusal would arrive only
+ * when the stage is saved.
+ */
+describe('an edge type’s allowed connections, changed while the stage is not valid yet', () => {
+  it('are refused when they leave a prompt that only the draft has with nothing to connect', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        id: testId('DyadCensus-spare'),
+        type: 'DyadCensus' as const,
+        fields: {
+          label: { 'en-US': 'Spare census' },
+          subject: { entity: 'node', types: [PERSON] },
+          prompts: [
+            {
+              id: testId('prompt-knows'),
+              text: { 'en-US': 'Do these two people know each other?' },
+              createEdge: KNOWS,
+            },
+          ],
+        },
+      },
+      sections: <DyadCensusPromptsSection />,
+    });
+    await harness.opened();
+    harness.receiveCodebookUpdate({
+      edge: { [SPARE]: { name: 'spare', color: 'edge-color-seq-1' } },
+    });
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await writeInto(
+      harness,
+      await screen.findByRole('textbox', { name: 'Prompt text' }),
+      'Do these two people work together?',
+    );
+    await harness.user.click(screen.getByRole('radio', { name: 'spare' }));
+    await harness.user.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText('Do these two people work together?');
+    await harness.user.clear(
+      screen.getByRole('textbox', { name: 'Stage name' }),
+    );
+
+    const [, sparePrompt] = screen.getAllByRole('button', {
+      name: 'Edit prompt',
+    });
+    if (sparePrompt === undefined)
+      throw new Error('The new prompt is missing.');
+    await harness.user.click(sparePrompt);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit this edge type' }),
+    );
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'Between' }),
+      FAMILY_MEMBER,
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'and' }),
+      FAMILY_MEMBER,
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Save entity' }),
+    );
+
+    expect(
+      await editor.findByText(
+        'With these allowed connections, the stage "Spare census" would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.',
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -31,6 +31,12 @@ In a schema 9 protocol, a Tie-Strength Census follows the [Dyad Census](/en/desi
 
 If a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types), each pair is asked twice, once for each direction, one screen after the other, with the same prompt text. Each direction is its own edge, with its own strength value. Choosing the option that indicates that no tie is present removes only the edge in the direction being asked.
 
+### The pairs that a prompt asks about
+
+In Architect, you choose the **Edge type** of a prompt under **Edge creation**. As in the Dyad Census, Architect shows under each edge type whether it is directed and which pairs of node types its allowed connections include, and lists an edge type that cannot connect any two of the stage's node types under **Cannot be used on this stage**. A prompt whose edge type cannot connect any two of the stage's node types cannot be saved.
+
+Below the edge types, **Pairs that the participant is asked about** shows each pair of the stage's node types, and how many questions the participant answers about each pair of nodes of those types. It works in the same way as in the [Dyad Census](/en/design-protocols/interface-documentation/dyad-census#the-pairs-that-a-prompt-asks-about).
+
 </AppOnly>
 
 ### Best Practices
