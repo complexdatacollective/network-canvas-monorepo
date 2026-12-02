@@ -70,7 +70,7 @@ function FieldToolbarButton({
   return (
     <ToolbarButton
       className={toolbarLabelledButtonStyles}
-      disabled={!insert.canInsertSections}
+      disabled={!insert.canInsertFieldBlocks}
       onClick={(event) => onInsert(insert.commands, event.currentTarget)}
       // Mod-Shift-F, in the editor, does what the button does.
       aria-keyshortcuts={insertFieldKeyShortcut()}

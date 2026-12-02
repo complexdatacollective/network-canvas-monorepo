@@ -2668,6 +2668,28 @@ describe('a single-line RichTextEditorField', () => {
     expect(editor.textContent).toBe('Who helps you?');
   });
 
+  // HTML from a web page or a word processor has no ProseMirror slice in
+  // it, so words without a block around them are read as words that fit
+  // the line, line break and all: the line is checked, not only the slice.
+  it('joins the lines of pasted words that have no paragraph around them', async () => {
+    const field = renderSingleLine();
+    const editor = await field.editor();
+    const lineSeparator = String.fromCodePoint(0x2028);
+
+    fireEvent.focus(editor);
+    fireEvent.paste(editor, {
+      clipboardData: clipboardOf({
+        'text/html': `<span>Never met<br>in person</span> <span>Who${lineSeparator}helps</span>`,
+      }),
+    });
+
+    expect(editor.querySelectorAll('p')).toHaveLength(1);
+    expect(editor.querySelector('br:not(.ProseMirror-trailingBreak)')).toBe(
+      null,
+    );
+    expect(editor.textContent).toBe('Never met in person Who helps');
+  });
+
   it('drops a pasted paragraph that says nothing rather than spelling it', async () => {
     const field = renderSingleLine();
     const editor = await field.editor();

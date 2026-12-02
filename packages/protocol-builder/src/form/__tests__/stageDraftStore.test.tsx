@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
-  caretInQuestion,
+  selectField,
   formEditor,
   insertPicker,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -140,7 +140,8 @@ describe('the stage draft a host follows', () => {
     const before = seen.draft?.stage;
     const [first] = ALTER_FORM_FIELDS;
     if (first === undefined) throw new Error('The fixture has no field.');
-    await caretInQuestion(harness, editor, first.id);
+    // Selected: a new field goes in after it, never from its question.
+    await selectField(harness, editor, first.id);
 
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
     await insertPicker();

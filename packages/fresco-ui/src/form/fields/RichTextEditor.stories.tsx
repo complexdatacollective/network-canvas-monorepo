@@ -1017,7 +1017,7 @@ function ValueMenu({ insert }: { insert: RichTextInsertState }) {
       <ToolbarButton
         ref={button}
         className={toolbarLabelledButtonStyles}
-        disabled={!insert.editable}
+        disabled={!insert.canInsertInline}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setMenuOpen((was) => !was)}
@@ -1951,10 +1951,10 @@ const logicTool: RichTextInsertTools = {
 /** The Show fields' Attribute tool: puts in the Age value. */
 const attributeTool: RichTextInsertTools = {
   label: 'Insert an attribute',
-  render: ({ commands, editable }: RichTextInsertState) => (
+  render: ({ commands, canInsertInline }: RichTextInsertState) => (
     <ToolbarButton
       className={toolbarLabelledButtonStyles}
-      disabled={!editable}
+      disabled={!canInsertInline}
       onClick={() => commands.insertInlineValue('age')}
     >
       <Braces aria-hidden />

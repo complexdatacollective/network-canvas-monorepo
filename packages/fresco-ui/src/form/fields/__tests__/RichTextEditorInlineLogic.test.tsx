@@ -902,7 +902,7 @@ describe('insertVersions', () => {
     ]);
   });
 
-  it('cannot go in while a block is selected, and says so to the insert tools', async () => {
+  it('goes on a new line below a selected block, as every inline insert goes, and says so to the insert tools', async () => {
     const view = renderSections({
       value: doc(fieldBlock('f1', 'v1', 'Your name'), paragraph(text('Hello'))),
       versions: { mode: 'settings' },
@@ -910,24 +910,29 @@ describe('insertVersions', () => {
     const editor = await view.editor();
     act(() => {
       editor.commands.focus();
-      editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-    });
-    expect(view.insert().canInsertVersions).toBe(true);
-
-    act(() => {
       editor.commands.setNodeSelection(0);
     });
-    expect(view.insert().canInsertVersions).toBe(false);
-    let element: HTMLElement | null = document.body;
+    expect(view.insert().canInsertVersions).toBe(true);
+    let element: HTMLElement | null = null;
     act(() => {
       element = view.commands().insertVersions({
         meta: META,
         versions: VERSIONS,
       });
     });
-    expect(element).toBeNull();
+    expect(element).not.toBeNull();
     const json: JSONContent = editor.getJSON();
-    expect(json.content?.[1]).toEqual(paragraph(text('Hello')));
+    expect(json.content?.map((node) => node.type)).toEqual([
+      'fieldBlock',
+      'paragraph',
+      'paragraph',
+    ]);
+    expect(json.content?.[0]).toEqual(fieldBlock('f1', 'v1', 'Your name'));
+    expect(json.content?.[1]?.content?.map((node) => node.type)).toEqual([
+      'versions',
+    ]);
+    expect(json.content?.[2]).toEqual(paragraph(text('Hello')));
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
   });
 
   it('puts nothing in a field that holds no versions', async () => {

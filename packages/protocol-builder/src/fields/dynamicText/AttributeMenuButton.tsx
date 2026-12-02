@@ -115,14 +115,14 @@ export function AttributeMenuButton({
     >
       {/* The menu's trigger: filled while the menu is open, as the other
           menu buttons of the toolbar are. */}
-      <PopoverTrigger asChild nativeButton disabled={!insert.editable}>
+      <PopoverTrigger asChild nativeButton disabled={!insert.canInsertInline}>
         <ToolbarButton
           ref={button}
           className={cx(
             toolbarLabelledButtonStyles,
             missing !== undefined && 'relative',
           )}
-          disabled={!insert.editable}
+          disabled={!insert.canInsertInline}
           // The button keeps its name; what is missing is its description.
           aria-describedby={missing === undefined ? undefined : missingId}
           data-missing={missing === undefined ? undefined : ''}

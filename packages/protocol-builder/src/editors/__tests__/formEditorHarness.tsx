@@ -8,7 +8,6 @@ import { sectionId, type SectionRef } from '@codaco/studio-sync/taxonomy';
 
 import {
   blockFor,
-  caretInQuestion,
   formEditor,
   insertPicker,
   openFieldSettings,
@@ -472,7 +471,8 @@ const addFieldFromToolbar = async (
   if (first === null || first === undefined) {
     throw new Error('The form has no field to start from.');
   }
-  await caretInQuestion(harness, editor, first);
+  // Selected: a new field goes in after it, never from its question.
+  await selectField(harness, editor, first);
   await harness.user.click(screen.getByRole('button', { name: 'Field' }));
   const picker = await insertPicker();
   const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';

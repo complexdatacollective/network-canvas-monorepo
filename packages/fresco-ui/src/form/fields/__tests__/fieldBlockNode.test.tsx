@@ -165,6 +165,19 @@ describe('a field block', () => {
     expect(json(editor)).toEqual(doc(field('f1', 'age', 'How old are you?')));
   });
 
+  it('flattens words pasted into its label with a line break in them', async () => {
+    const view = renderSections({ value: doc(field('f1', 'age')) });
+    const editor = await view.editor();
+    const lineSeparator = String.fromCodePoint(0x2028);
+
+    // No paragraph around the words, so they are read as words the label
+    // can hold, with the line break inside them.
+    caretIn(editor, 'fieldLabel');
+    paste(editor, `<span>How${lineSeparator}old are you?</span>`);
+
+    expect(json(editor)).toEqual(doc(field('f1', 'age', 'How old are you?')));
+  });
+
   it('moves from the start of the hint to the end of the label on Backspace', async () => {
     const view = renderSections({
       value: doc(field('f1', 'age', 'How old?', 'In years')),
@@ -348,7 +361,8 @@ describe('a field block', () => {
       const editor = await view.editor();
       act(() => {
         editor.commands.focus();
-        // Inside the line: the field goes in after it.
+        // Inside the line: the field splits it at the caret, and taking the
+        // field back makes the line whole again.
         editor.commands.setTextSelection(1 + 'In'.length);
       });
       if (insertWith === 'toolbar') {
@@ -371,6 +385,34 @@ describe('a field block', () => {
     }
   });
 
+  it('puts in a field in place of the words selected, as a rule or a file goes in, and brings them back when the field is removed unwritten', async () => {
+    const view = renderSections({
+      value: doc(paragraph(text('Intro words')), field('f1', 'age')),
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.focus();
+      editor.commands.setTextSelection({
+        from: 1 + 'Intro '.length,
+        to: 1 + 'Intro words'.length,
+      });
+    });
+    press(editor, 'f', { mod: true, shift: true });
+
+    expect(json(editor).content?.slice(0, 2)).toEqual([
+      paragraph(text('Intro ')),
+      expect.objectContaining({ type: 'fieldBlock' }),
+    ]);
+
+    fireEvent.click(await screen.findByTestId('remove-new-1'));
+
+    expect(json(editor)).toEqual(
+      doc(paragraph(text('Intro words')), field('f1', 'age')),
+    );
+    const { from, to } = editor.state.selection;
+    expect(editor.state.doc.textBetween(from, to)).toBe('words');
+  });
+
   it('puts the caret at the end of the line before a field that it removes', async () => {
     const view = renderSections({
       value: doc(
@@ -390,29 +432,33 @@ describe('a field block', () => {
     expect(editor.state.selection.$from.parentOffset).toBe('Intro'.length);
   });
 
-  it('puts a field after the line the caret is in, never inside a list', async () => {
-    const view = renderSections({
-      value: doc(
-        {
-          type: 'bulletList',
-          content: [{ type: 'listItem', content: [paragraph(text('One'))] }],
-        },
-        paragraph(text('After')),
-      ),
-    });
+  it('puts no field in a list, where a field cannot stand, and does not put one anywhere else', async () => {
+    const form = doc(
+      {
+        type: 'bulletList',
+        content: [{ type: 'listItem', content: [paragraph(text('One'))] }],
+      },
+      paragraph(text('After')),
+    );
+    const view = renderSections({ value: form });
     const editor = await view.editor();
 
     act(() => {
       editor.commands.setTextSelection(4);
     });
+    expect(view.insert().canInsertFieldBlocks).toBe(false);
+    expect(view.insert().canInsertLogicBlocks).toBe(false);
     press(editor, 'f', { mod: true, shift: true });
+    let element: HTMLElement | null = null;
+    act(() => {
+      element = view
+        .commands()
+        .insertFieldBlock({ fieldId: 'f9', variable: '' });
+    });
 
-    const content = json(editor).content ?? [];
-    expect(content.map((node) => node.type)).toEqual([
-      'bulletList',
-      'fieldBlock',
-      'paragraph',
-    ]);
+    expect(element).toBe(null);
+    expect(view.onInsert).not.toHaveBeenCalled();
+    expect(json(editor)).toEqual(form);
   });
 
   it('gives a pasted copy of a field the document already has a new id and no attribute', async () => {
@@ -551,8 +597,9 @@ describe('a field block', () => {
     });
 
     expect(element).toBeInstanceOf(HTMLElement);
+    // At the caret, which was inside the line: the line is split there.
     expect(json(editor)).toEqual(
-      doc(paragraph(text('Intro')), field('f9', 'age'), paragraph()),
+      doc(paragraph(text('In')), field('f9', 'age'), paragraph(text('tro'))),
     );
     expect(editor.state.selection.$from.parent.type.name).toBe('fieldLabel');
   });
@@ -561,7 +608,7 @@ describe('a field block', () => {
     const view = renderSections({ fieldBlocks: null, logicBlocks: null });
     const editor = await view.editor();
 
-    expect(view.insert().canInsertSections).toBe(false);
+    expect(view.insert().canInsertFieldBlocks).toBe(false);
     expect(
       view.commands().insertFieldBlock({ fieldId: 'f', variable: '' }),
     ).toBe(null);
@@ -909,7 +956,7 @@ describe('a field block with no text', () => {
       view.commands().insertFieldBlock({ fieldId: 'f9', variable: 'age' });
     });
     expect(json(editor)).toEqual(
-      doc(paragraph(text('Intro')), atom('f9', 'age'), paragraph()),
+      doc(paragraph(text('In')), atom('f9', 'age'), paragraph(text('tro'))),
     );
 
     act(() => {

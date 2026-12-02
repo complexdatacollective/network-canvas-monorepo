@@ -47,6 +47,7 @@ import {
   presentationalTextValue,
 } from '../../../PresentationalText';
 import { cx } from '../../../utils/cva';
+import { insertAtCaret } from './allowedHere';
 import {
   EditorToolbar,
   EmojiMenuButton,
@@ -67,6 +68,7 @@ import {
   type RichTextInsertTools,
 } from './insertTools';
 import { useCaretHandBack } from './useCaretHandBack';
+import { VERSIONS_NODE } from './versionsNodeName';
 import {
   InlineLogicPillContent,
   inlineLogicPillClasses,
@@ -106,8 +108,6 @@ export type RichTextVersionsAttributes = Readonly<{
   /** Whatever the consumer needs to read the element back; kept as given. */
   meta?: unknown;
 }>;
-
-export const VERSIONS_NODE = 'versions';
 
 /**
  * What a version's own editor is built from, supplied by the field that holds
@@ -1593,11 +1593,6 @@ export type RichTextVersionFieldProps = Readonly<{
   'insertTools'?: RichTextInsertTools;
 }>;
 
-// `Array.isArray` does not narrow a `readonly` array out of a union.
-const isContentList = (
-  content: JSONContent | readonly JSONContent[],
-): content is readonly JSONContent[] => Array.isArray(content);
-
 /** Where a typed `{` sits in a Show field. */
 type ShowFieldTrigger = Readonly<{ editor: Editor; position: number }>;
 
@@ -1674,12 +1669,26 @@ export function RichTextVersionField({
           },
     [nested, extensions],
   );
+  // Which marks are on, and what the Show field's controls can do at its
+  // caret, as `editor.can()` says of the command each runs.
   const marks = useEditorState({
     editor: own,
-    selector: ({ editor: current }) => ({
-      bold: current?.isActive('bold') ?? false,
-      italic: current?.isActive('italic') ?? false,
-    }),
+    selector: ({ editor: current }) => {
+      const has = (name: string) =>
+        current !== null &&
+        !current.isDestroyed &&
+        name in current.extensionManager.commands;
+      return {
+        bold: current?.isActive('bold') ?? false,
+        italic: current?.isActive('italic') ?? false,
+        canBold: has('toggleBold') && current?.can().toggleBold() === true,
+        canItalic:
+          has('toggleItalic') && current?.can().toggleItalic() === true,
+        canText:
+          current?.can().command(insertAtCaret({ type: 'text', text: ' ' })) ===
+          true,
+      };
+    },
   });
 
   // The Show field's commands, for its insert tools: one object for its
@@ -1700,9 +1709,10 @@ export function RichTextVersionField({
     const insertContent = (given: JSONContent | readonly JSONContent[]) => {
       const into = editable();
       if (into === null) return;
-      const content = isContentList(given) ? [...given] : given;
       const typed = latestTrigger.current;
-      const { doc, selection } = into.state;
+      const { doc } = into.state;
+      // In place of the trigger typed, if it is still there; otherwise at
+      // the caret, through the command everything put in at a caret uses.
       const range =
         typed !== null &&
         doc.textBetween(
@@ -1713,8 +1723,8 @@ export function RichTextVersionField({
               from: typed.position,
               to: typed.position + INSERT_TRIGGER.length,
             }
-          : { from: selection.from, to: selection.to };
-      into.chain().focus().insertContentAt(range, content).run();
+          : undefined;
+      into.chain().focus().command(insertAtCaret(given, range)).run();
       setTriggered(null);
       setCaretReturnsTo(into);
     };
@@ -1765,9 +1775,10 @@ export function RichTextVersionField({
   const editable = ownNested.editable;
   const insertState: RichTextInsertState = {
     commands,
-    canInsertSections: false,
+    canInsertFieldBlocks: false,
+    canInsertLogicBlocks: false,
     canInsertVersions: false,
-    editable,
+    canInsertInline: editable && marks?.canText === true,
     trigger:
       triggered === null
         ? null
@@ -1783,7 +1794,10 @@ export function RichTextVersionField({
     formattingToolbarGroup({
       offered: { bold: support.bold, italic: support.italic },
       active: { bold: marks?.bold ?? false, italic: marks?.italic ?? false },
-      disabled: !editable,
+      disabled: {
+        bold: !editable || marks?.canBold !== true,
+        italic: !editable || marks?.canItalic !== true,
+      },
       toggle,
     }),
     {
@@ -1796,7 +1810,7 @@ export function RichTextVersionField({
             label={support.emojiLabel}
             items={emojiItems}
             open={emojiOpen}
-            disabled={!editable}
+            disabled={!insertState.canInsertInline}
             onOpenChange={(open) => {
               if (open) {
                 void loadEmoji().then((loaded) =>

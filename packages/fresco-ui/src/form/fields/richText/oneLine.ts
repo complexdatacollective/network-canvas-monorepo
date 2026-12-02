@@ -10,7 +10,7 @@ import { linesOf } from '@codaco/shared-consts';
 
 import { documentInSchema, marksInSchema } from './fitToSchema';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
-import { VERSIONS_NODE } from './versionsNode';
+import { VERSIONS_NODE } from './versionsNodeName';
 
 /** The line being collected, and whether a break is owed before its next text. */
 type OneLineRun = {

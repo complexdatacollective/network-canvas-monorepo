@@ -33,9 +33,10 @@ describe('a logic block', () => {
     });
 
     expect(element).toBeInstanceOf(HTMLElement);
+    // At the caret, which was inside the line: the line is split there.
     expect(json(editor)).toEqual(
       doc(
-        paragraph(text('Intro')),
+        paragraph(text('In')),
         logic(
           IF_ELSE,
           {
@@ -45,7 +46,7 @@ describe('a logic block', () => {
           },
           branch('otherwise'),
         ),
-        paragraph(),
+        paragraph(text('tro')),
       ),
     );
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);

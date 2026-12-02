@@ -1,10 +1,6 @@
-import { type Editor, Extension } from '@tiptap/core';
+import { Extension } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import type {
-  Node as ProseMirrorNode,
-  NodeType,
-  ResolvedPos,
-} from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model';
 import {
   type EditorState,
   NodeSelection,
@@ -16,6 +12,7 @@ import {
 } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { blockFitsAt } from './allowedHere';
 import { blockDragPlugin, endBlockDrag } from './blockDrag';
 
 /**
@@ -38,17 +35,6 @@ const sectionTypesOf = (type: NodeType): NodeType[] =>
 export const holdsSections = (type: NodeType): boolean =>
   sectionTypesOf(type).some((section) => type.contentMatch.matchType(section));
 
-/**
- * The depth of the innermost node around `$pos` that can hold sections (the
- * document, or a logic block's branch).
- */
-const containerDepth = ($pos: ResolvedPos): number => {
-  for (let depth = $pos.depth; depth > 0; depth -= 1) {
-    if (holdsSections($pos.node(depth).type)) return depth;
-  }
-  return 0;
-};
-
 /** Whether the children of `node`, at `depth`, are blocks: the document, or a branch. */
 const isBlockContainer = (node: ProseMirrorNode, depth: number): boolean =>
   depth === 0 || holdsSections(node.type);
@@ -61,7 +47,9 @@ type FoundBlock = Readonly<{ pos: number; node: ProseMirrorNode }>;
  * a whole list, a rule, a field, a logic block, a file), not text in one. A
  * caret in a paragraph is not a selection of the paragraph.
  */
-export const selectedBlockOf = (state: EditorState): FoundBlock | null => {
+export const selectedBlockOf = (
+  state: Pick<EditorState, 'selection'>,
+): FoundBlock | null => {
   const { selection } = state;
   if (!(selection instanceof NodeSelection)) return null;
   const { $from } = selection;
@@ -118,93 +106,6 @@ export const tabActionOf = (
   tabOf(view, block)?.querySelector<HTMLElement>(
     '[data-block-action]:not([disabled])',
   ) ?? null;
-
-type Placement = Readonly<{ from: number; to: number }>;
-
-/**
- * Where a section goes for the selection: after a selected section; in place
- * of the empty line the caret is on; before the line whose start the caret
- * is at; otherwise after the block the caret is in (a whole list, when the
- * caret is in one of its items, since a section never goes into a list).
- */
-const placementFor = (state: EditorState): Placement => {
-  const { selection } = state;
-  if (selection instanceof NodeSelection && isSection(selection.node)) {
-    return { from: selection.to, to: selection.to };
-  }
-  const { $from } = selection;
-  const depth = containerDepth($from);
-  if (depth === $from.depth) return { from: $from.pos, to: $from.pos };
-  const child = $from.node(depth + 1);
-  const start = $from.before(depth + 1);
-  const end = $from.after(depth + 1);
-  if (child.isTextblock && child.content.size === 0) {
-    return { from: start, to: end };
-  }
-  if (
-    child.isTextblock &&
-    $from.depth === depth + 1 &&
-    $from.parentOffset === 0
-  ) {
-    return { from: start, to: start };
-  }
-  return { from: end, to: end };
-};
-
-/** A section as a document holds it (a field block, a logic block). */
-type SectionContent = Readonly<{
-  type: string;
-  attrs?: Readonly<Record<string, unknown>>;
-  content?: readonly unknown[];
-}>;
-
-/** Where the caret goes in a section just placed. */
-export type SectionSelection = 'node' | 'text';
-
-/**
- * Puts the section `content` in at the nearest place a section can stand
- * (see `placementFor`), as one edit, and selects it: the whole block, or the
- * caret at the start of its first line of text. A section that would end the
- * document brings an empty paragraph with it, so there is somewhere to type
- * below it. Returns where the section went, or null when it could not go in.
- */
-export const insertSection = (
-  editor: Editor,
-  content: SectionContent,
-  select: SectionSelection,
-): number | null => {
-  if (!editor.isEditable) return null;
-  const { state } = editor;
-  let node: ProseMirrorNode;
-  try {
-    node = state.schema.nodeFromJSON(content);
-    node.check();
-  } catch {
-    return null;
-  }
-  const { from, to } = placementFor(state);
-  const tr = state.tr;
-  try {
-    tr.replaceWith(from, to, node);
-  } catch {
-    return null;
-  }
-  const placed = tr.doc.nodeAt(from);
-  if (placed === null || placed.type !== node.type) return null;
-  const after = from + placed.nodeSize;
-  const paragraph = state.schema.nodes.paragraph;
-  if (after === tr.doc.content.size && paragraph !== undefined) {
-    tr.insert(after, paragraph.create());
-  }
-  tr.setSelection(
-    select === 'node'
-      ? NodeSelection.create(tr.doc, from)
-      : TextSelection.near(tr.doc.resolve(from + 1)),
-  );
-  editor.view.dispatch(tr.scrollIntoView());
-  editor.view.focus();
-  return from;
-};
 
 /** Whether `node` is a section whose first or last child holds sections. */
 const enterableAt = (
@@ -408,12 +309,25 @@ const modKeyName = (): 'Meta' | 'Control' =>
 export const insertFieldKeyShortcut = (): string => `${modKeyName()}+Shift+F`;
 
 /**
+ * Whether a field can go in at the selection of `state`: where Mod-Shift-F
+ * puts one in (`fieldBlockInsertion`, which asks the same of the field it
+ * makes). Not in a document without fields, and not with the caret in a
+ * field's question or hint, or in a list.
+ */
+const fieldFitsAt = (state: EditorState): boolean => {
+  const field = state.schema.nodes.fieldBlock?.createAndFill();
+  return (
+    field !== null && field !== undefined && blockFitsAt(state.selection, field)
+  );
+};
+
+/**
  * The keys that work on the document's blocks, as `aria-keyshortcuts` names
  * them, since the handle and the frames that do the same with the pointer
  * are hidden from assistive technology: Escape selects the block the caret
  * is in, Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move it, and Mod-Shift-F
- * puts in a field where the document has fields. The editor also describes
- * them in words (see `RichTextEditor`).
+ * puts in a field where one can go in at the caret. The editor also
+ * describes them in words (see `RichTextEditor`).
  */
 const blockKeyShortcuts = (state: EditorState): string => {
   const mod = modKeyName();
@@ -421,9 +335,7 @@ const blockKeyShortcuts = (state: EditorState): string => {
     'Escape',
     `${mod}+Shift+ArrowUp`,
     `${mod}+Shift+ArrowDown`,
-    ...(state.schema.nodes.fieldBlock === undefined
-      ? []
-      : [insertFieldKeyShortcut()]),
+    ...(fieldFitsAt(state) ? [insertFieldKeyShortcut()] : []),
   ].join(' ');
 };
 
@@ -432,8 +344,8 @@ const blockKeyShortcuts = (state: EditorState): string => {
  * screen reader (which reads them with the editor's description), in
  * English, as text that only a screen reader reads always is: the sentences
  * that `blockKeyShortcuts` names the keys of, with Tab and Enter, which reach
- * and open a selected block's settings. `fields` says whether the document
- * has fields, which Mod-Shift-F puts in.
+ * and open a selected block's settings. `fields` says whether a field can go
+ * in at the caret, which is where Mod-Shift-F puts one in.
  */
 export const blockKeyDescription = (fields: boolean): string => {
   const mod = modIsCommand() ? 'Command' : 'Control';
@@ -460,7 +372,8 @@ export const blockKeyDescription = (fields: boolean): string => {
  * - Tab on a selected block moves to the first control of its tab, where it
  *   has one (`BlockTab`); Enter presses the tab's action, which opens the
  *   block's settings.
- * - Text typed or pasted over a selected block goes below it.
+ * - Text typed or pasted over a selected block goes below it (see
+ *   `ContentAtCaret`).
  * - A click on a section's frame, or on what its view draws that is not
  *   text, selects the whole section.
  * - A block is moved only by its handle, never by the browser's own drag: a
@@ -554,43 +467,6 @@ export const DocumentBlocks = Extension.create({
             );
             // Not spent: a host that undoes its changes on Escape still does.
             return false;
-          },
-          // Text typed over a selection replaces it, and a selected block
-          // is a selection: a whole field, file or paragraph would go with
-          // one key. The words start a paragraph below it instead.
-          handleTextInput: (view, _from, _to, text) => {
-            const { schema, tr } = view.state;
-            const selected = selectedBlockOf(view.state);
-            const paragraph = schema.nodes.paragraph;
-            if (selected === null || paragraph === undefined) return false;
-            const below = selected.pos + selected.node.nodeSize;
-            tr.insert(below, paragraph.create(null, schema.text(text)));
-            tr.setSelection(
-              TextSelection.create(tr.doc, below + 1 + text.length),
-            );
-            view.dispatch(tr.scrollIntoView());
-            return true;
-          },
-          // Pasting over a selected block is the same: what is pasted goes
-          // in below it, and the caret goes to its end.
-          handlePaste: (view, _event, slice) => {
-            const selected = selectedBlockOf(view.state);
-            if (selected === null) return false;
-            const { tr } = view.state;
-            const below = selected.pos + selected.node.nodeSize;
-            tr.replaceRange(below, below, slice);
-            let end = below;
-            tr.mapping.maps.at(-1)?.forEach((_from, _to, _newFrom, newTo) => {
-              end = newTo;
-            });
-            tr.setSelection(Selection.near(tr.doc.resolve(end), -1));
-            view.dispatch(
-              tr
-                .scrollIntoView()
-                .setMeta('paste', true)
-                .setMeta('uiEvent', 'paste'),
-            );
-            return true;
           },
           // A click on a section's frame, or on what its view draws that is
           // not text (a field's control, a logic block's heading, a branch's

@@ -180,7 +180,8 @@ export const formattingToolbarGroup = ({
 }: Readonly<{
   offered: Readonly<Record<FormattingMark, boolean>>;
   active: Readonly<Record<FormattingMark, boolean>>;
-  disabled: boolean;
+  /** Each mark's button is disabled where its command cannot run. */
+  disabled: Readonly<Record<FormattingMark, boolean>>;
   toggle: (mark: FormattingMark) => void;
 }>): ToolbarGroup => ({
   key: 'formatting',
@@ -190,7 +191,7 @@ export const formattingToolbarGroup = ({
       <ToolbarToggleButton
         key="bold"
         className={toolbarButtonStyles}
-        disabled={disabled}
+        disabled={disabled.bold}
         value="bold"
         lang="en"
         aria-label="Bold"
@@ -202,7 +203,7 @@ export const formattingToolbarGroup = ({
       <ToolbarToggleButton
         key="italic"
         className={toolbarButtonStyles}
-        disabled={disabled}
+        disabled={disabled.italic}
         value="italic"
         lang="en"
         aria-label="Italic"

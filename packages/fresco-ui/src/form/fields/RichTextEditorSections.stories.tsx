@@ -195,7 +195,7 @@ function StoryInsertTools({
     <>
       <ToolbarButton
         className={toolbarLabelledButtonStyles}
-        disabled={!insert.editable}
+        disabled={!insert.canInsertInline}
         onClick={() => commands.insertInlineValue('name')}
       >
         <Braces aria-hidden />
@@ -204,7 +204,7 @@ function StoryInsertTools({
       {withField && (
         <ToolbarButton
           className={toolbarLabelledButtonStyles}
-          disabled={!insert.canInsertSections}
+          disabled={!insert.canInsertFieldBlocks}
           onClick={() => {
             createdFields += 1;
             commands.insertFieldBlock({
@@ -219,7 +219,7 @@ function StoryInsertTools({
       )}
       <ToolbarButton
         className={toolbarLabelledButtonStyles}
-        disabled={!insert.canInsertSections}
+        disabled={!insert.canInsertLogicBlocks}
         onClick={() => commands.insertLogicBlock(logic.meta, logic.branches)}
       >
         <Split aria-hidden />

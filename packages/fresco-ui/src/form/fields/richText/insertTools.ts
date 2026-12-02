@@ -40,16 +40,17 @@ export type RichTextCommands = Readonly<{
    */
   insertContent: (content: JSONContent | readonly JSONContent[]) => void;
   /**
-   * Puts in a field block at the nearest place a block can stand, with the
-   * caret in its label, and gives back its frame, for anchoring a picker.
-   * Null where no field block can go (the editor has none, or is read-only).
+   * Puts in a field block at the caret, with the caret in its label, and
+   * gives back its frame, for anchoring a picker. Null where no field block
+   * can go (`RichTextInsertState.canInsertFieldBlocks` is false): the editor
+   * has none, is read-only, or the caret is where no field can stand.
    */
   insertFieldBlock: (
     attrs: Readonly<{ fieldId: string; variable: string }>,
   ) => HTMLElement | null;
   /**
-   * Puts in a logic block, selected, at the nearest place a block can stand,
-   * and gives back its frame. Null where none can go.
+   * Puts in a logic block, selected, at the caret, and gives back its frame.
+   * Null where none can go (`RichTextInsertState.canInsertLogicBlocks`).
    */
   insertLogicBlock: (
     meta: unknown,
@@ -115,12 +116,23 @@ export type RichTextVersionsInsert = Readonly<{
  */
 export type RichTextInsertState = Readonly<{
   commands: RichTextCommands;
-  /** Whether a block (a field, a logic block) can go in at the caret now. */
-  canInsertSections: boolean;
+  /**
+   * Whether a field block (`insertFieldBlock`) can go in at the caret now:
+   * where the caret is, and a field can stand there. Not with the caret in a
+   * field's question or hint, or in a list, since nothing is put in anywhere
+   * but at the caret.
+   */
+  canInsertFieldBlocks: boolean;
+  /** Whether a logic block (`insertLogicBlock`) can go in at the caret now. */
+  canInsertLogicBlocks: boolean;
   /** Whether a set of versions (`insertVersions`) can go in at the caret now. */
   canInsertVersions: boolean;
-  /** Whether the text can be changed at all. */
-  editable: boolean;
+  /**
+   * Whether inline content (a value, words, a set of versions) can go in at
+   * the caret now (`insertInlineValue`, `insertContent`): wherever words can
+   * be typed, and below a selected block.
+   */
+  canInsertInline: boolean;
   /** Where the trigger character was typed, while it is waiting for a value. */
   trigger: RichTextInsertTrigger | null;
   /**

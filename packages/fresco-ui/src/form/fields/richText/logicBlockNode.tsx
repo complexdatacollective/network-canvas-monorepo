@@ -2,6 +2,7 @@
 
 import {
   type AnyExtension,
+  type Command,
   type Editor,
   type JSONContent,
   mergeAttributes,
@@ -24,10 +25,11 @@ import {
   useRef,
 } from 'react';
 
+import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
 import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
-import { insertSection, SECTION_GROUP } from './sectionBlocks';
+import { SECTION_GROUP } from './sectionBlocks';
 
 export const LOGIC_BLOCK_NODE = 'logicBlock';
 export const LOGIC_BRANCH_NODE = 'logicBranch';
@@ -218,22 +220,41 @@ const logicBlockContent = (
 });
 
 /**
- * Puts a new logic block in at the nearest place a section can stand and
- * selects it. Returns where it went, or null.
+ * The command that puts a new logic block in at the caret, selected: only
+ * where the caret is and a logic block can stand there (see
+ * `blockPlacementAt`), so not in a field's question or hint, or in a list.
+ * Asked through `editor.can()`, it says whether one can go in at the caret.
+ */
+export const logicBlockInsertion = (
+  meta: unknown,
+  branches: readonly RichTextLogicBranch[],
+): Command =>
+  insertBlockCommand(
+    (schema) =>
+      branches.length === 0
+        ? null
+        : schema.nodeFromJSON(logicBlockContent(meta, branches)),
+    'node',
+  );
+
+/**
+ * Puts a new logic block in at the caret (`logicBlockInsertion`), selected,
+ * and notes the insertion so that it can be taken back
+ * (`takeBackInsertion`). Returns where it went, or null.
  */
 export const insertLogicBlock = (
   editor: Editor,
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
 ): number | null => {
-  if (branches.length === 0) return null;
+  if (!editor.isEditable) return null;
   const before = editor.state;
-  const position = insertSection(
-    editor,
-    logicBlockContent(meta, branches),
-    'node',
-  );
-  if (position !== null) recordInsertion(editor, before, position);
+  if (!editor.commands.command(logicBlockInsertion(meta, branches))) {
+    return null;
+  }
+  const position = editor.state.selection.from;
+  recordInsertion(editor, before, position);
+  editor.view.focus();
   return position;
 };
 

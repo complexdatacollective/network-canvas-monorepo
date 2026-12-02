@@ -1,6 +1,10 @@
 'use client';
 
-import { mergeAttributes, type Editor, Node as TiptapNode } from '@tiptap/core';
+import {
+  type Command,
+  mergeAttributes,
+  Node as TiptapNode,
+} from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -37,6 +41,7 @@ import {
 } from '../../../assetBlockLayout';
 import { cx, cva } from '../../../utils/cva';
 import { isRightToLeft } from '../../../utils/horizontalOverflow';
+import { insertBlockCommand } from './allowedHere';
 import {
   nameOfStep,
   nearestStep,
@@ -651,6 +656,21 @@ function AssetBlockView({
  * selected, a picture is resized with the handle on its corner
  * (`AssetBlockResizeHandle`), which Tab reaches after the settings button.
  */
+/**
+ * The command that puts a block showing `assetId` in at the caret, where a
+ * block can stand there (see `placeBlocks`), and selects it: what a
+ * researcher does next with a file just placed is say how it shows, and
+ * Enter on the selected block opens its settings. A block that would end the
+ * text brings an empty paragraph with it, as a rule does: nothing else
+ * leaves somewhere to type below it. Asked through `editor.can()`, it says
+ * whether a file can go in at the caret.
+ */
+export const assetBlockInsertion = (assetId: string): Command =>
+  insertBlockCommand(
+    (schema) => schema.nodes[ASSET_BLOCK_NODE]?.create({ assetId }) ?? null,
+    'node',
+  );
+
 export const AssetBlockNode = TiptapNode.create({
   name: ASSET_BLOCK_NODE,
   group: 'block',
@@ -799,45 +819,3 @@ export const AssetBlockNode = TiptapNode.create({
     });
   },
 });
-
-/**
- * Puts a block showing `assetId` where the selection is, and selects it: what
- * a researcher does next with a file just placed is say how it shows, and
- * Enter on the selected block opens its settings. A block that would end the text
- * brings an empty paragraph with it, as a rule does: nothing else leaves
- * somewhere to type below it.
- */
-export const insertAssetBlock = (editor: Editor, assetId: string): boolean =>
-  editor
-    .chain()
-    .focus()
-    .insertContent({ type: ASSET_BLOCK_NODE, attrs: { assetId } })
-    .command(({ tr, dispatch }) => {
-      // Where the block went: it is the one that was not there before, once
-      // those that were are followed to where they are now.
-      const kept = new Set<number>();
-      tr.before.descendants((node, position) => {
-        if (node.type.name === ASSET_BLOCK_NODE) {
-          kept.add(tr.mapping.map(position));
-        }
-      });
-      let placed: number | undefined;
-      tr.doc.descendants((node, position) => {
-        if (node.type.name === ASSET_BLOCK_NODE && !kept.has(position)) {
-          placed = position;
-        }
-      });
-      const paragraph = tr.doc.type.schema.nodes.paragraph;
-      if (!dispatch) return true;
-      if (
-        tr.doc.lastChild?.type.name === ASSET_BLOCK_NODE &&
-        paragraph !== undefined
-      ) {
-        tr.insert(tr.doc.content.size, paragraph.create());
-      }
-      if (placed !== undefined) {
-        tr.setSelection(NodeSelection.create(tr.doc, placed));
-      }
-      return true;
-    })
-    .run();

@@ -2,16 +2,13 @@
 
 import {
   type AnyExtension,
+  type Command,
   type Editor,
   type JSONContent,
   mergeAttributes,
   Node as TiptapNode,
 } from '@tiptap/core';
-import {
-  Fragment,
-  type Node as ProseMirrorNode,
-  Slice,
-} from '@tiptap/pm/model';
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
   type EditorState,
   NodeSelection,
@@ -40,12 +37,13 @@ import {
 import { headingVariants } from '../../../typography/Heading';
 import { cx } from '../../../utils/cva';
 import { fieldSpacingVariants } from '../../Field/BaseField';
+import { insertBlockCommand } from './allowedHere';
 import { useBlockHovered } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
-import { oneLineContentOf } from './oneLine';
+import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
-import { insertSection, SECTION_GROUP } from './sectionBlocks';
-import { VERSIONS_NODE } from './versionsNode';
+import { SECTION_GROUP } from './sectionBlocks';
+import { VERSIONS_NODE } from './versionsNodeName';
 
 export const FIELD_BLOCK_NODE = 'fieldBlock';
 export const FIELD_LABEL_NODE = 'fieldLabel';
@@ -276,11 +274,57 @@ const insertedFromPlugin = () =>
     },
   });
 
+/** Where the field block `fieldId` is in `doc`, if it is there. */
+const fieldBlockPosition = (
+  doc: ProseMirrorNode,
+  fieldId: string,
+): number | null => {
+  let found: number | null = null;
+  doc.descendants((node, position) => {
+    if (found !== null) return false;
+    if (node.type.name !== FIELD_BLOCK_NODE) return true;
+    if (fieldBlockAttributesOf(node.attrs).fieldId === fieldId) {
+      found = position;
+    }
+    return false;
+  });
+  return found;
+};
+
 /**
- * Puts a new field block in at the caret (see `insertSection`), with the
- * caret in its question, and remembers where the selection was, which its
- * removal before it has an attribute or words puts back. Gives back where
- * the block went, or null when it could not go in.
+ * The command that puts a new field block in at the caret, with the caret in
+ * its question: only where the caret is and a field can stand there (see
+ * `blockPlacementAt`), so never with the caret in a field's question or
+ * hint, or in a list. It remembers where the selection was, which removing
+ * the block before it has an attribute or words puts back
+ * (`removeFieldBlock`). Asked through `editor.can()`, it says whether a
+ * field can go in at the caret.
+ */
+export const fieldBlockInsertion =
+  (
+    attrs: Readonly<{ fieldId: string; variable: string }>,
+    text: RichTextFieldBlockText,
+  ): Command =>
+  (props) => {
+    const bookmark = props.tr.selection.getBookmark();
+    return insertBlockCommand(
+      (schema) => schema.nodeFromJSON(newFieldBlock(attrs, text)),
+      'text',
+      (tr) => {
+        const meta: InsertedFromMeta = {
+          fieldId: attrs.fieldId,
+          bookmark: bookmark.map(tr.mapping),
+        };
+        tr.setMeta(INSERTED_FROM, meta);
+      },
+    )(props);
+  };
+
+/**
+ * Puts a new field block in at the caret (`fieldBlockInsertion`), and notes
+ * the insertion, so that removing the block before it has an attribute or
+ * words takes it back (`removeFieldBlock`). Gives back where the block went,
+ * or null when it could not go in.
  */
 export const insertFieldBlock = (
   editor: Editor,
@@ -288,26 +332,30 @@ export const insertFieldBlock = (
   text: RichTextFieldBlockText,
 ): number | null => {
   if (!editor.isEditable) return null;
-  const meta: InsertedFromMeta = {
-    fieldId: attrs.fieldId,
-    bookmark: editor.state.selection.getBookmark(),
-  };
-  editor.view.dispatch(
-    editor.state.tr.setMeta(INSERTED_FROM, meta).setMeta('addToHistory', false),
-  );
-  return insertSection(editor, newFieldBlock(attrs, text), 'text');
+  const before = editor.state;
+  if (!editor.commands.command(fieldBlockInsertion(attrs, text))) return null;
+  const position = fieldBlockPosition(editor.state.doc, attrs.fieldId);
+  if (position === null) return null;
+  recordInsertion(editor, before, position);
+  editor.view.focus();
+  return position;
 };
 
 /**
- * Removes the field block at `position`, as one edit, and puts the
- * selection where it was when the block was put in, if the block is still
- * as it was then (see `insertFieldBlock`); otherwise at the end of the line
- * before it, so that what is typed next never goes into the field after it.
+ * Removes the field block at `position`, as one edit. A block still as it
+ * was put in (no attribute, no words) is taken back as if it had never been
+ * put in, where nothing else has changed since (`takeBackInsertion`): the
+ * line it split is whole again, and the caret is where it was. Otherwise
+ * the selection goes where it was when the block was put in, if the block
+ * is still as it was then (see `insertFieldBlock`), or else to the end of
+ * the line before it, so that what is typed next never goes into the field
+ * after it.
  */
 const removeFieldBlock = (editor: Editor, position: number) => {
   const { state } = editor;
   const node = state.doc.nodeAt(position);
   if (node?.type.name !== FIELD_BLOCK_NODE) return;
+  if (isUntouched(node) && takeBackInsertion(editor, position)) return;
   const tr = state.tr.delete(position, position + node.nodeSize);
   const bookmark = isUntouched(node)
     ? INSERTED_FROM.getState(state)?.get(
@@ -321,9 +369,6 @@ const removeFieldBlock = (editor: Editor, position: number) => {
   );
   editor.view.dispatch(tr.scrollIntoView());
 };
-
-const isFieldText = (node: ProseMirrorNode): boolean =>
-  node.type.name === FIELD_LABEL_NODE || node.type.name === FIELD_HINT_NODE;
 
 function FieldBlockView({
   node,
@@ -513,7 +558,11 @@ const placeholderDecorations = (
  * A block pasted, dropped as a copy, or brought back by Undo into a document
  * that already has its field (the same id, or another field collecting the
  * same attribute) arrives as a new field with no attribute chosen: a field
- * appears once in a document. Blocks that were there before keep what they
+ * appears once in a document. Still needed: paste, drop and Undo can bring a
+ * copy of any field into any document, which no check of where it goes can
+ * prevent. It is no longer what makes a field split in two look like two
+ * fields: nothing splits a field block now, since every command, paste and
+ * drop checks where it puts things (see `allowedHere`). Blocks that were there before keep what they
  * have. A block that arrives as the field it is, with an empty label and
  * hint, takes the field's own text from the consumer (`textOf`), as one
  * pasted from a field whose blocks contain no text does.
@@ -655,9 +704,12 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   presses its tab's action (see `DocumentBlocks`): its settings, or its
  *   attribute list. Enter on a value selected in the label or hint is the
  *   value's own (see `createInlineValueNode`).
- * - Mod-Shift-F puts in a new field at the caret.
+ * - Mod-Shift-F puts in a new field at the caret, where a field can go
+ *   there (`fieldBlockInsertion`): not in a label or hint, and so
+ *   the key does nothing there, as the toolbar's Field button is disabled.
  *
- * Text pasted into a label or hint arrives as one line.
+ * Text pasted into a label or hint arrives as one line, since a field can
+ * hold nothing else there (see `ContentAtCaret`).
  *
  * A label or hint holds what a line of the editor holds besides text: its
  * values (`inlineValues`) and its inline logic (`versions`), each only where
@@ -851,6 +903,15 @@ export const createFieldBlockNodes = (
         'Mod-Shift-f': ({ editor }) => {
           const blocks = source.current();
           if (blocks === undefined || !editor.isEditable) return false;
+          // Where no field can go at the caret, the key does nothing, as
+          // the Field button is disabled there.
+          if (
+            !editor
+              .can()
+              .command(fieldBlockInsertion({ fieldId: '', variable: '' }, text))
+          ) {
+            return true;
+          }
           const fieldId = blocks.createId();
           const position = insertFieldBlock(
             editor,
@@ -870,7 +931,6 @@ export const createFieldBlockNodes = (
     },
 
     addProseMirrorPlugins() {
-      const { schema } = this.editor;
       return [
         uniqueFieldsPlugin(source, hasText),
         insertedFromPlugin(),
@@ -903,22 +963,6 @@ export const createFieldBlockNodes = (
                 ),
               );
               return true;
-            },
-            // One line, whatever was copied.
-            transformPasted: (slice, view) => {
-              const { parent } = view.state.selection.$from;
-              if (!isFieldText(parent)) return slice;
-              // ProseMirror types `toJSON()` as `any`; a fragment's JSON is a
-              // list of JSONContent nodes, or null when it is empty.
-              const pasted: JSONContent[] | null = slice.content.toJSON();
-              const nodes = oneLineContentOf(pasted, schema).flatMap((json) => {
-                const node = schema.nodeFromJSON(json);
-                if (!parent.type.contentMatch.matchType(node.type)) return [];
-                return [node.mark(parent.type.allowedMarks(node.marks))];
-              });
-              return nodes.length === 0
-                ? Slice.empty
-                : new Slice(Fragment.fromArray(nodes), 0, 0);
             },
           },
         }),

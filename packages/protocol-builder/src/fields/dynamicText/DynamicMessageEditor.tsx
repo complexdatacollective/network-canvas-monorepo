@@ -506,7 +506,7 @@ export function DynamicMessageEditor({
       {multiLine && (
         <ToolbarButton
           className={toolbarLabelledButtonStyles}
-          disabled={!insert.canInsertSections || logicOption === undefined}
+          disabled={!insert.canInsertLogicBlocks || logicOption === undefined}
           onClick={insertLogicBlock}
         >
           <LogicIcon />

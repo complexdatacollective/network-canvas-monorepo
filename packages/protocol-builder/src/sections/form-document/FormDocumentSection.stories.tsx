@@ -237,6 +237,9 @@ export const InsertFieldFromToolbar: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
     await caretInQuestion(editor, AGE_FIELD);
+    // Selected, so that what goes in goes after it: nothing goes in with
+    // the caret in a question.
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
 
@@ -284,6 +287,9 @@ export const InsertFieldWithKeyboard: Story = {
       /Press (Command|Control)\+Shift\+F to add a field\.$/,
     );
     await caretInQuestion(editor, AGE_FIELD);
+    // Selected, so that what goes in goes after it: nothing goes in with
+    // the caret in a question.
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
@@ -316,6 +322,9 @@ export const InsertFieldWithKeyboardThenType: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
     await caretInQuestion(editor, AGE_FIELD);
+    // Selected, so that what goes in goes after it: nothing goes in with
+    // the caret in a question.
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
@@ -406,6 +415,9 @@ export const MoveFieldIntoLogicBranch: Story = {
     // one with rules that were never written is taken out as its settings
     // close.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
+    // Selected, so that what goes in goes after it: nothing goes in with
+    // the caret in a question.
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
     const settings = await body.findByRole('dialog', {
       name: 'Logic block settings',
