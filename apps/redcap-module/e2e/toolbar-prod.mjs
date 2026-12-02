@@ -181,7 +181,7 @@ if (FROM <= 1) {
     text.slice(0, 300),
   );
   await A.clickAction(page, 'enter-draft');
-  s = await A.waitForState(
+  await A.waitForState(
     frame,
     (x) => x.status?.draftMode === 1 && x.status?.sync?.outcome === 'drafted',
     { what: 'drafted' },
@@ -208,7 +208,7 @@ if (FROM <= 1) {
 }
 if (FROM > 1) await open();
 // 2. A removed choice that has data: an administrator must approve it.
-s = await importFile(v6, 'v6');
+await importFile(v6, 'v6');
 // REDCap's stored record count out of date (as when records arrive while
 // REDCap cannot reach its own address).
 sql(
@@ -226,7 +226,7 @@ check(
     /Clear all record & page caches/.test(text),
 );
 await A.clickAction(page, 'enter-draft');
-s = await A.waitForState(
+await A.waitForState(
   frame,
   (x) => x.status?.draftMode === 1 && x.status?.sync?.outcome === 'drafted',
   { what: 'drafted v6' },
@@ -266,14 +266,14 @@ await Promise.all([
   approveDialog.getByRole('button').last().click(),
 ]);
 await open();
-s = await publishFromToolbar('20-prod-after-review');
+await publishFromToolbar('20-prod-after-review');
 
 // 3. The administrators do not allow Architect to write into drafts.
 sql(
   `insert into redcap_external_module_settings (external_module_id, project_id, \`key\`, type, value) values (${mid}, null, 'architect-draft-writes', 'string', 'no')`,
 );
 try {
-  s = await importFile(v7, 'v7');
+  await importFile(v7, 'v7');
   text = await popover('21-fallback-held-popover');
   check(
     'fallback: held, no Enter Draft Mode button',
@@ -293,7 +293,7 @@ try {
       .click(),
   ]);
   await open();
-  s = await A.waitForState(
+  await A.waitForState(
     frame,
     (x) => x.status?.draftMode === 1 && x.status?.sync?.outcome === 'manual',
     { what: 'manual' },
@@ -336,7 +336,7 @@ try {
     out.upload.summary,
   );
   await open();
-  s = await A.waitForState(
+  await A.waitForState(
     frame,
     (x) =>
       x.status?.sync?.outcome === 'drafted' && x.status?.sync?.byResearcher,

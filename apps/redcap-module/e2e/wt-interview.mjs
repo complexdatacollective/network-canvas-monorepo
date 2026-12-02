@@ -79,7 +79,7 @@ export async function runInterview(
   }
   await shot('ego-form');
   await next.click();
-  screen = await settle(screen);
+  await settle(screen);
   await shot('finish');
   await frame
     .getByRole('button', { name: /^Finish/ })
