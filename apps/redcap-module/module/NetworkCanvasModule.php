@@ -1,0 +1,1192 @@
+<?php
+namespace NetworkCanvas\NetworkCanvasModule;
+
+use ExternalModules\AbstractExternalModule;
+
+require_once __DIR__ . '/ArchitectTrait.php';
+require_once __DIR__ . '/ExportTrait.php';
+require_once __DIR__ . '/ResourceTrait.php';
+require_once __DIR__ . '/SecretTrait.php';
+
+/**
+ * Prototype: runs the Network Canvas interview (a static bundle in app/) inside
+ * a REDCap survey page (self-administered) or data entry form (co-produced),
+ * and saves the interview into the record.
+ *
+ * The browser decides HOW the network maps onto REDCap (the bundle's storage
+ * design); this class only enforces the contract every design keeps:
+ * it writes only `nc_*` instruments plus its own `nc_*` fields on the host
+ * instrument, only for the record REDCap's trusted context names, and only
+ * fields that exist in the project's metadata.
+ *
+ * Progress (the unfinished session) is not record data: it is one module log
+ * entry per record, replaced on every save, with a revision number so that a
+ * second window or device that has not seen the latest save is refused.
+ */
+class NetworkCanvasModule extends AbstractExternalModule
+{
+    use ArchitectTrait; // pages/architect.php: Architect inside REDCap
+    use ExportTrait; // pages/export.php: Network Canvas's own export files
+    use ResourceTrait; // pages/resource*.php: protocol resources as REDCap files
+    use SecretTrait; // API keys in protocols, encrypted at rest
+
+    const HOST_FIELDS = [
+        'status' => 'nc_status',
+        'sessionId' => 'nc_session_id',
+        'mode' => 'nc_mode',
+        'interviewer' => 'nc_interviewer',
+        'started' => 'nc_started',
+        'finished' => 'nc_finished',
+        'outcome' => 'nc_outcome',
+        'protocol' => 'nc_protocol',
+        'network' => 'nc_network',
+        'moduleVersion' => 'nc_module_version',
+        'runtimeVersion' => 'nc_runtime_version',
+    ];
+    const TEMP_RECORD_PREFIX = 'external-modules-temporary-record-id';
+    const PROGRESS_LOG = 'nc-progress';
+
+    /* ------------------------------------------------------------- hooks */
+
+    public function redcap_survey_page($project_id, $record, $instrument, $event_id, $group_id, $survey_hash, $response_id, $repeat_instance)
+    {
+        if ($instrument !== $this->getProjectSetting('interview-instrument')) return;
+        if ($record === null || $record === '') {
+            // A public survey link creates the record on submit, so the interview
+            // has no record to save into yet.
+            echo '<div class="alert alert-danger" style="margin:20px">This interview has to be reached from an earlier survey in this project.</div>';
+            return;
+        }
+        // Longitudinal: each event (wave) has its own interview.
+        if (($this->getHostValues($project_id, $record, $this->interviewEvent($project_id, $event_id))['nc_status'] ?? '') === '2') return; // finished: let REDCap show its page
+        $this->inject($project_id, (string)$record, 'survey', $instrument, $event_id);
+    }
+
+    public function redcap_data_entry_form($project_id, $record, $instrument, $event_id, $group_id, $repeat_instance)
+    {
+        if ($instrument !== $this->getProjectSetting('interview-instrument')) return;
+        if ($record === null || str_starts_with((string)$record, self::TEMP_RECORD_PREFIX) || !\Records::recordExists($project_id, $record)) {
+            echo '<div class="alert alert-warning">Save this record before starting the Network Canvas interview.</div>';
+            return;
+        }
+        $this->inject($project_id, (string)$record, 'data-entry', $instrument, $event_id);
+    }
+
+    /**
+     * A form of the network (an `nc_` instrument) saved on the data entry
+     * page, including "Delete data for THIS FORM only": the summary fields
+     * (counts and densities) are calculated again from the record's data, so
+     * they describe the network as it is now. (REDCap::saveData, which the
+     * module itself uses, calls no hooks.)
+     */
+    public function redcap_save_record($project_id, $record, $instrument, $event_id, $group_id, $survey_hash, $response_id, $repeat_instance)
+    {
+        if (!is_string($instrument) || !str_starts_with($instrument, 'nc_')) return;
+        $this->updateSummary((int)$project_id, (string)$record, $this->interviewEvent($project_id, $event_id));
+    }
+
+    /**
+     * Proposed hook (not in REDCap yet; see redcap_module_records_deleted in
+     * the External Module framework's hooks.md): REDCap has deleted these
+     * records, from one arm ($arm) or from every arm ($arm null). Their
+     * saved progress (the participant's answers) is removed at once, by
+     * every route: the record home page, the Bulk Record Delete page and its
+     * background deletion, "Erase all data", moving to production with the
+     * records deleted, the API and REDCap::deleteRecord.
+     */
+    public function redcap_module_records_deleted($project_id, $records, $arm)
+    {
+        if (!$project_id || !is_array($records) || !$records) return;
+        try {
+            $this->purgeProgress((int)$project_id, array_map('strval', $records), ['via' => 'hook', 'arm' => $arm === null ? 'all' : (string)$arm]);
+        } catch (\Throwable $e) {
+            // Never break REDCap's deletion; the fallbacks below try again.
+        }
+    }
+
+    /**
+     * Fallback for REDCap versions without redcap_module_records_deleted.
+     * A request that can delete records (deleting a record, "Erase all
+     * data", moving to production with the data deleted) removes the
+     * progress entries that no longer belong to a record once the request
+     * has finished. `load` does the same, which covers deletions made
+     * through the API or by REDCap's background deletion. With the hook,
+     * these find nothing left to remove.
+     */
+    public function redcap_every_page_before_render($project_id)
+    {
+        if (!$project_id || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+        $where = (defined('PAGE') ? PAGE : '') . ' ' . ($_GET['route'] ?? '');
+        if (!preg_match('/delete|erase|change_project_status/i', $where)) return;
+        $pid = (int)$project_id;
+        register_shutdown_function(function () use ($pid) {
+            try {
+                $this->purgeProgress($pid, null, ['via' => 'page']);
+            } catch (\Throwable $e) {
+                // Never let a clean-up break REDCap's own page.
+            }
+        });
+    }
+
+    /**
+     * Proposed hook (not in REDCap yet; see redcap_module_draft_mode_changed
+     * in the External Module framework's hooks.md): the project's Draft Mode
+     * changed. Architect's part is in ArchitectTrait.php.
+     */
+    public function redcap_module_draft_mode_changed($project_id, $action)
+    {
+        if (!$project_id) return;
+        $this->archDraftModeChanged((int)$project_id, (string)$action);
+    }
+
+    /**
+     * Display only: an interview in progress is shown as a partial response
+     * (REDCap's own orange icon, titled "Network Canvas interview in
+     * progress") for the interview instrument on the Participant List, the
+     * Record Status Dashboard and the record home page. With Save & Return
+     * Later requiring a return code the module does not mark the response as
+     * partial (see markResponseStarted), so REDCap itself shows these
+     * interviews as not started. Nothing in REDCap's data changes: exports,
+     * reports, the dashboard's status filters and the invitation dialog's
+     * "responded" choices still see a response that has not been started.
+     * The script changes an icon only where it finds the link and the icon it
+     * expects, so a changed page shows nothing rather than breaking.
+     */
+    public function redcap_every_page_top($project_id)
+    {
+        if (!$project_id || !defined('PAGE')) return;
+        // Architect's part: user rights on new nc_ instruments and the
+        // warning on REDCap's design pages (ArchitectTrait.php).
+        $this->archEveryPageTop($project_id);
+        $pages = ['Surveys/invite_participants.php', 'DataEntry/record_status_dashboard.php', 'DataEntry/record_home.php'];
+        if (!in_array(PAGE, $pages, true)) return;
+        try {
+            $host = (string)$this->getProjectSetting('interview-instrument', $project_id);
+            if ($host === '') return;
+            $records = $this->recordsInProgress((int)$project_id);
+            if (!$records) return;
+            $cfg = json_encode([
+                'form' => $host,
+                'records' => array_values($records),
+                'icon' => APP_PATH_IMAGES . 'circle_orange_tick.png',
+                'title' => 'Network Canvas interview in progress',
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            echo <<<HTML
+<script>
+(function () {
+  try {
+    var cfg = {$cfg};
+    var inProgress = {};
+    // "record|event_id" in a longitudinal project (each wave has its own
+    // interview), "record|*" otherwise.
+    cfg.records.forEach(function (r) { inProgress[String(r)] = true; });
+    var notStarted = /\/(circle_red|circle_gray|circle_yellow|stop_gray)\.png(\?|$)/;
+    function mark(root) {
+      var links = root.querySelectorAll('a[href*="DataEntry/index.php"]');
+      for (var i = 0; i < links.length; i++) {
+        try {
+          var a = links[i];
+          var q = new URL(a.getAttribute('href'), location.href).searchParams;
+          if (q.get('page') !== cfg.form || !(inProgress[q.get('id') + '|*'] || inProgress[q.get('id') + '|' + q.get('event_id')])) continue;
+          var img = a.querySelector('img');
+          if (!img || img.hasAttribute('data-nc-marker') || !notStarted.test(img.getAttribute('src') || '')) continue;
+          img.setAttribute('src', cfg.icon);
+          img.setAttribute('alt', cfg.title);
+          img.setAttribute('title', cfg.title);
+          img.setAttribute('data-nc-marker', 'in-progress');
+        } catch (e) {}
+      }
+    }
+    function start() {
+      mark(document);
+      // Parts of these pages are drawn after load.
+      var observer = new MutationObserver(function () { mark(document); });
+      observer.observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { observer.disconnect(); }, 15000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } catch (e) {}
+})();
+</script>
+HTML;
+        } catch (\Throwable $e) {
+            // Display only: never break REDCap's page.
+        }
+    }
+
+    /** Records whose interview is in progress, limited to the user's data access group. */
+    private function recordsInProgress($pid)
+    {
+        $table = \REDCap::getDataTable($pid);
+        $user = defined('USERID') ? USERID : null;
+        $group = $user ? ((\REDCap::getUserRights($user)[$user]['group_id'] ?? '') ?: '') : '';
+        $longitudinal = (new \Project($pid))->longitudinal;
+        $sql = "select distinct d.record, d.event_id from $table d where d.project_id = ? and d.field_name = ? and d.value = ?";
+        $params = [$pid, self::HOST_FIELDS['status'], '1'];
+        if ($group !== '') {
+            $sql .= " and exists (select 1 from $table g where g.project_id = d.project_id and g.record = d.record and g.field_name = '__GROUPID__' and g.value = ?)";
+            $params[] = (string)$group;
+        }
+        $q = $this->query($sql . ' limit 5000', $params);
+        $out = [];
+        while ($r = $q->fetch_assoc()) $out[] = (string)$r['record'] . '|' . ($longitudinal ? (string)$r['event_id'] : '*');
+        return array_values(array_unique($out));
+    }
+
+    /* ------------------------------------------------------------ events */
+
+    /**
+     * The event that an interview belongs to. In a longitudinal project each
+     * event (wave) where the interview instrument is designated has its own
+     * interview, and the event comes from REDCap's trusted context (the
+     * survey link or the data entry page). Otherwise the project's only event.
+     * Null when a longitudinal context names no event, or an event where the
+     * interview instrument is not designated.
+     */
+    private function interviewEvent($pid, $eventId)
+    {
+        $Proj = new \Project($pid);
+        if (!$Proj->longitudinal) return (int)$Proj->firstEventId;
+        $eventId = (int)$eventId;
+        $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+        if (!$eventId || !in_array($host, $Proj->eventsForms[$eventId] ?? [], true)) return null;
+        return $eventId;
+    }
+
+    /** Progress entries carry their event only in a longitudinal project. */
+    private function progressEvent($pid, $event)
+    {
+        return (new \Project($pid))->longitudinal ? (string)$event : null;
+    }
+
+    /**
+     * The waves of a longitudinal study: the events of the interview's arm
+     * where the interview instrument is designated, in REDCap's event order.
+     * `wave` is the event's position (1 for the first), and `previous` is the
+     * most recent earlier wave whose interview is finished.
+     */
+    private function waveInfo($pid, $record, $event)
+    {
+        $Proj = new \Project($pid);
+        if (!$Proj->longitudinal || !$event) return null;
+        $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+        $arm = $Proj->eventInfo[$event]['arm_num'] ?? null;
+        $waves = [];
+        foreach ($Proj->eventInfo as $id => $info) {
+            if ($info['arm_num'] !== $arm || !in_array($host, $Proj->eventsForms[$id] ?? [], true)) continue;
+            $waves[] = (int)$id;
+        }
+        $position = array_search((int)$event, $waves, true);
+        if ($position === false) return null;
+        $names = $Proj->getUniqueEventNames();
+        $previous = null;
+        for ($i = $position - 1; $i >= 0; $i--) {
+            if (($this->getHostValues($pid, $record, $waves[$i])['nc_status'] ?? '') === '2') {
+                $previous = ['eventId' => $waves[$i], 'eventName' => $names[$waves[$i]] ?? '', 'label' => $Proj->eventInfo[$waves[$i]]['name'] ?? '', 'wave' => $i + 1];
+                break;
+            }
+        }
+        return [
+            'wave' => $position + 1,
+            'eventId' => (int)$event,
+            'eventName' => $names[$event] ?? '',
+            'label' => $Proj->eventInfo[$event]['name'] ?? '',
+            'previous' => $previous,
+        ];
+    }
+
+    /**
+     * The record's fields on the previous wave's `nc_` instruments (the flat
+     * export shape), from which the interview builds the roster of the people
+     * named in that wave. The record fields are used rather than the network
+     * file, so corrections made in REDCap after that interview are included.
+     */
+    private function previousWave($pid, $record, $event, $t0)
+    {
+        $info = $this->waveInfo($pid, $record, $event);
+        if (!$info || !$info['previous']) return ['wave' => $info, 'rows' => [], 'ms' => $this->ms($t0)];
+        $Proj = new \Project($pid);
+        $fields = [$Proj->table_pk];
+        foreach ($Proj->forms as $form => $f) {
+            if (!str_starts_with($form, 'nc_')) continue;
+            foreach (array_keys($f['fields']) as $field) $fields[] = $field;
+        }
+        $json = \REDCap::getData([
+            'project_id' => $pid, 'return_format' => 'json', 'records' => [(string)$record],
+            'events' => [$info['previous']['eventId']], 'fields' => array_values(array_unique($fields)),
+        ]);
+        return ['wave' => $info, 'rows' => json_decode($json, true) ?: [], 'ms' => $this->ms($t0)];
+    }
+
+    /* --------------------------------------------------------- page glue */
+
+    private function inject($pid, $record, $mode, $instrument, $eventId = null)
+    {
+        $event = $this->interviewEvent($pid, $eventId);
+        if ($event === null) {
+            echo '<div class="alert alert-danger" style="margin:20px">The Network Canvas interview cannot run in this event.</div>';
+            return;
+        }
+        $this->initializeJavascriptModuleObject();
+        $jsmo = $this->getJavascriptModuleObjectName();
+        // nc_status choices (host/src/redcap/hostFields.ts): 0 not started, 1 in progress, 2 finished.
+        // Mapped through literals so that nothing from the stored value reaches the page.
+        $status = ['0' => '0', '1' => '1', '2' => '2'][(string)($this->getHostValues($pid, $record, $event)['nc_status'] ?? '')] ?? '';
+        $survey = $this->surveySettings($pid, $instrument);
+        // The same endpoint and signed context as jsmo.ajax(), so progress saves
+        // can be sent with fetch({keepalive}) when the page is closing.
+        $ajax = $this->getAjaxSettings();
+        $cfg = [
+            'mode' => $mode,
+            'record' => $record,
+            'recordIdField' => \REDCap::getRecordIdField(),
+            'hostInstrument' => $instrument,
+            'appUrl' => $this->getUrl('app/index.html', $mode === 'survey'),
+            'status' => $status,
+            'saveAndReturn' => $mode === 'survey' && $survey && (int)$survey['save_and_return'] === 1,
+            // Save & Return Later that gives the participant a return code
+            // (REDCap's default), and whether REDCap knows an email address
+            // to send the link to (it then sends it by itself).
+            'returnCode' => $mode === 'survey' && $survey && (int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] !== 1,
+            'emailKnown' => $mode === 'survey' && $this->participantEmailKnown($pid, $record),
+            'transport' => [
+                'endpoint' => $ajax['endpoint'],
+                'verification' => $ajax['verification'],
+                'csrfToken' => $this->getCSRFToken(),
+            ],
+        ];
+        $cfgJson = json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        $hostJs = file_get_contents(__DIR__ . '/host.js');
+        echo <<<HTML
+<style>
+  #nc-frame { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; z-index: 2147483000; background: #1f1d45; }
+  body.nc-open { overflow: hidden !important; }
+  body.nc-survey #pagecontainer, body.nc-survey #footer, body.nc-survey .survey-tagline { visibility: hidden; }
+  #nc-launch { margin: 12px 0; padding: 14px; border: 1px solid #8a6; background: #f4f9ef; border-radius: 6px; }
+  /* The module's fields are @READONLY, but REDCap 17.3 leaves the "Now" button and the calendar of a read-only datetime field working. */
+  tr[sq_id^="nc_"] .today-now-btn, tr[sq_id^="nc_"] .ui-datepicker-trigger { display: none !important; }
+</style>
+<script>
+(function () {
+  var jsmo = {$jsmo};
+  var cfg = {$cfgJson};
+  {$hostJs}
+})();
+</script>
+HTML;
+    }
+
+    /**
+     * The module settings were saved (a protocol file may have been uploaded
+     * in the dialog): import it now, so that its API keys are encrypted at
+     * once rather than on the next interview or Architect request.
+     */
+    public function redcap_module_save_configuration($project_id)
+    {
+        if (!$project_id) return;
+        try {
+            $this->resMigrate((int)$project_id);
+        } catch (\Throwable $e) {
+            // Tried again on the next request that loads the protocol.
+        }
+    }
+
+    /* -------------------------------------------------------- ajax entry */
+
+    public function redcap_module_ajax($action, $payload, $project_id, $record, $instrument, $event_id, $repeat_instance, $survey_hash, $response_id, $survey_queue_hash, $page, $page_full, $user_id, $group_id)
+    {
+        $t0 = microtime(true);
+        if (str_starts_with((string)$action, 'architect-')) return $this->architectAjax($action, $payload, $project_id, $user_id);
+        if (str_starts_with((string)$action, 'export-')) return $this->exportAjax($action, $payload, $project_id, $user_id);
+        $host = $this->getProjectSetting('interview-instrument', $project_id);
+        // Trusted context only: the framework decrypts it from the page that
+        // initialised the module object. The payload never names the record.
+        if ($record === null || $record === '' || str_starts_with((string)$record, self::TEMP_RECORD_PREFIX)) {
+            return ['error' => 'No saved record in this context.'];
+        }
+        if ($instrument !== null && $instrument !== '' && $instrument !== $host) {
+            return ['error' => 'This page does not host the interview.'];
+        }
+        $mode = empty($survey_hash) ? 'data-entry' : 'survey';
+        // Longitudinal: the event (wave) is part of REDCap's trusted context,
+        // like the record, and every action reads and writes that event only.
+        $event = $this->interviewEvent($project_id, $event_id);
+        if ($event === null) return ['error' => 'The interview cannot run in this event.'];
+        if ($mode === 'data-entry') {
+            $err = $this->checkUserCanEdit($project_id, $user_id, $record, $host);
+            if ($err) return ['error' => $err];
+        } elseif ($action !== 'load' && $action !== 'get-protocol' && ($this->getHostValues($project_id, $record, $event)['nc_status'] ?? '') === '2') {
+            return ['error' => 'This interview is already finished.'];
+        }
+
+        switch ($action) {
+            case 'get-protocol':
+                return $this->protocolPayload($project_id, $t0);
+            case 'load':
+                return $this->load($project_id, $record, $event, $t0);
+            case 'previous-wave':
+                return $this->previousWave($project_id, $record, $event, $t0);
+            case 'save-progress':
+                $res = $this->saveProgress($project_id, $record, $event, $mode, $user_id, $payload, $t0);
+                if ($mode === 'survey' && !empty($res['ok']) && empty($res['ignored'])) {
+                    $res['surveyResponse'] = $this->markResponseStarted($project_id, $record, $host, $event_id, $repeat_instance, $response_id);
+                }
+                return $res;
+            case 'finish':
+                return $this->finish($project_id, $record, $event, $host, $mode, $user_id, $payload, $t0);
+        }
+        return ['error' => 'Unknown action'];
+    }
+
+    /**
+     * The protocol that interviews use: protocol.json as text, the REDCap
+     * name parts and a signed address for each resource (ResourceTrait.php).
+     * The resources are fetched one by one, only when a stage shows them.
+     */
+    private function protocolPayload($pid, $t0, $keys = 'stages')
+    {
+        try {
+            // API keys: interviews get the keys that a stage uses (a map
+            // token); the export page gets none (SecretTrait.php).
+            return $this->resPayload($pid, $t0, $keys);
+        } catch (\Throwable $e) {
+            return ['error' => 'The protocol could not be loaded: ' . $e->getMessage()];
+        }
+    }
+
+    /* ------------------------------------------------------- module API */
+
+    // Scripted setup only: the module settings dialog does the same by hand.
+    public function redcap_module_api($action, $payload, $project_id, $user_id, $format, $returnFormat, $csvDelim)
+    {
+        if ($action !== 'upload-protocol' && $action !== 'unmark-partial') return $this->apiErrorResponse('unknown action', 400);
+        $rights = \REDCap::getUserRights($user_id)[$user_id] ?? null;
+        if (!$rights || empty($rights['design'])) return $this->apiErrorResponse('Project Design rights required', 403);
+        if ($action === 'unmark-partial') return $this->apiJsonResponse($this->unmarkPartial((int)$project_id, !empty($payload['dry_run'])));
+        $f = $payload['protocol'] ?? null;
+        if (!$f || !is_uploaded_file($f['tmp_name'])) return $this->apiErrorResponse('no file', 400);
+        $tmp = $this->createTempFile();
+        copy($f['tmp_name'], $tmp);
+        // API keys are encrypted before the file is stored (SecretTrait.php).
+        $this->secSealNetcanvasFile((int)$project_id, $tmp);
+        $docId = \REDCap::storeFile($tmp, $project_id, $f['name']);
+        $this->setProjectSetting('protocol-file', (string)$docId, $project_id);
+        // Imported now, so that the file's API keys are encrypted at once.
+        $this->resMigrate((int)$project_id);
+        return $this->apiJsonResponse(['doc_id' => (int)$this->getProjectSetting('protocol-file', $project_id)]);
+    }
+
+    /**
+     * Clears the partial-response marks that markResponseStarted() set while
+     * the interview survey let respondents return without a code. Such a
+     * participant was never shown a return code, so once the survey requires
+     * one, REDCap would ask them for a code that they do not have. A response
+     * is changed only while it is still partial and its first_submit_time is
+     * still the time that the module logged when it set the mark (the same
+     * REDCap request writes both); a response that REDCap itself has marked
+     * since then is left as it is. The record's data and the interview's
+     * progress do not change, and each change is written to the project's
+     * Logging page.
+     *
+     * @return array{unmarked: string[], kept: string[]}
+     */
+    private function unmarkPartial($pid, $dryRun)
+    {
+        $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+        $survey = $this->surveySettings($pid, $host);
+        if (!$survey) return ['unmarked' => [], 'kept' => [], 'note' => 'the interview instrument is not a survey'];
+        $log = \Logging::getLogEventTable($pid);
+        $q = $this->query("select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started' order by log_event_id", [$pid]);
+        $marks = [];
+        while ($r = $q->fetch_assoc()) $marks[(string)$r['pk']][] = \DateTime::createFromFormat('YmdHis', (string)$r['ts'])->format('Y-m-d H:i:s');
+        $out = ['unmarked' => [], 'kept' => []];
+        foreach ($marks as $record => $times) {
+            $q = $this->query(
+                'select r.response_id, r.first_submit_time, p.event_id, r.instance from redcap_surveys_response r
+                 join redcap_surveys_participants p on p.participant_id = r.participant_id
+                 where p.survey_id = ? and r.record = ? and r.completion_time is null and r.first_submit_time is not null',
+                [(int)$survey['survey_id'], (string)$record]
+            );
+            while ($r = $q->fetch_assoc()) {
+                if (!in_array((string)$r['first_submit_time'], $times, true)) { $out['kept'][] = (string)$record; continue; }
+                $out['unmarked'][] = (string)$record;
+                if ($dryRun) continue;
+                $this->query('update redcap_surveys_response set first_submit_time = null where response_id = ? and completion_time is null and first_submit_time = ?', [(int)$r['response_id'], $r['first_submit_time']]);
+                \REDCap::logEvent('Network Canvas: partial survey response mark cleared', 'The interview survey now requires a return code, and this participant was never shown one. The interview stays in progress.', null, (string)$record, (int)$r['event_id'], $pid);
+            }
+        }
+        return $out;
+    }
+
+    /* ---------------------------------------------------------- progress */
+
+    /** The record's stored progress entry, or null. */
+    private function progressEntry($pid, $record, $event = null)
+    {
+        $ev = $this->progressEvent($pid, $event);
+        $q = $this->queryLogs(
+            'select log_id, revision, writer, seq, session_id, progress where project_id = ? and message = ? and record = ?'
+            . ($ev === null ? '' : ' and nc_event = ?') . ' order by log_id desc',
+            array_merge([$pid, self::PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
+        );
+        $row = $q->fetch_assoc();
+        return $row ?: null;
+    }
+
+    private function journalKey($pid, $record, $event = null)
+    {
+        // A per-record key for the browser's encrypted write-ahead copy. Only a
+        // page that REDCap has let into this record's interview receives it.
+        // Longitudinal: one key per event, so one wave's copy is never
+        // offered to another wave's interview.
+        $ev = $this->progressEvent($pid, $event);
+        $id = $ev === null ? "nc-journal|$pid|$record" : "nc-journal|$pid|$record|$ev";
+        return base64_encode(hash_hmac('sha256', $id, $GLOBALS['salt'] . '|' . $this->PREFIX, true));
+    }
+
+    private function load($pid, $record, $event, $t0)
+    {
+        // Lazy clean-up of entries left by records deleted where no hook runs
+        // (REDCap without redcap_module_records_deleted).
+        $this->purgeProgress($pid, null, ['via' => 'load']);
+        $host = $this->getHostValues($pid, $record, $event);
+        $entry = $this->progressEntry($pid, $record, $event);
+        $progress = null;
+        // Progress belongs to the session the record names. A record that was
+        // deleted and created again (same ID) has no session ID, so a left-over
+        // entry is ignored.
+        if ($entry && $entry['session_id'] !== '' && $entry['session_id'] === ($host['nc_session_id'] ?? '')) {
+            $progress = json_decode($entry['progress'], true);
+        }
+        return [
+            'status' => $host['nc_status'] ?? '0',
+            'progress' => $progress,
+            'revision' => $entry ? (int)$entry['revision'] : 0,
+            'writer' => $entry ? $entry['writer'] : null,
+            'seq' => $entry ? (int)$entry['seq'] : 0,
+            'journalKey' => $this->journalKey($pid, $record, $event),
+            'hostValues' => $host,
+            // Longitudinal only: which wave this is, and the latest earlier
+            // wave with a finished interview (null otherwise).
+            'wave' => $this->waveInfo($pid, $record, $event),
+            'ms' => $this->ms($t0),
+        ];
+    }
+
+    /**
+     * Who may write. The window that wrote last may keep writing (its own
+     * writes are ordered by `seq`, so a late, older one is ignored). Any other
+     * window must have seen the latest revision; otherwise it was opened before
+     * someone else saved, and its writes are refused.
+     *
+     * @return array{0: string, 1: array|null} 'accept' | 'ignore' | 'conflict', and the current entry
+     */
+    private function checkWriter($pid, $record, $writer, $seq, $base, $event = null)
+    {
+        $cur = $this->progressEntry($pid, $record, $event);
+        $revision = $cur ? (int)$cur['revision'] : 0;
+        if ($cur && $cur['writer'] === $writer) return [$seq > (int)$cur['seq'] ? 'accept' : 'ignore', $cur];
+        return [$base === $revision ? 'accept' : 'conflict', $cur];
+    }
+
+    private function withLock($pid, $record, $fn, $event = null)
+    {
+        $name = "nc-progress-$pid-$record" . ($event ? "-$event" : '');
+        $got = $this->query('select get_lock(?, 10) as l', [$name])->fetch_assoc()['l'] ?? 0;
+        if ((int)$got !== 1) return ['error' => 'The interview is busy. Please try again.'];
+        try {
+            return $fn();
+        } finally {
+            $this->query('select release_lock(?)', [$name]);
+        }
+    }
+
+    /**
+     * Removes the progress entries (which contain the participant's answers)
+     * of records that no longer exist, and of records whose interview
+     * session is not the entry's (a record deleted and created again with the
+     * same ID). Each record is checked again under its progress lock, so an
+     * entry that a save is writing at the same moment is never removed.
+     * $only limits the check to those records (the records that REDCap has
+     * just deleted); $context says what asked for it (via: hook, page or
+     * load), for the module's log.
+     *
+     * @return string[] records whose entries were removed
+     */
+    private function purgeProgress($pid, $only = null, $context = ['via' => 'load'])
+    {
+        $pid = (int)$pid;
+        $q = $this->queryLogs('select record, session_id where project_id = ? and message = ?', [$pid, self::PROGRESS_LOG]);
+        $entries = [];
+        while ($r = $q->fetch_assoc()) $entries[(string)$r['record']][] = (string)$r['session_id'];
+        if ($only !== null) $entries = array_intersect_key($entries, array_flip(array_map('strval', $only)));
+        if (!$entries) return [];
+        $Proj = new \Project($pid);
+        if ($Proj->longitudinal) return $this->purgeProgressByEvent($pid, $Proj, $only, $context);
+        $table = \REDCap::getDataTable($pid);
+        $sessions = function ($records) use ($pid, $Proj, $table) {
+            $marks = implode(',', array_fill(0, count($records), '?'));
+            $exists = [];
+            $q = $this->query("select distinct record from $table where project_id = ? and field_name = ? and record in ($marks)", array_merge([$pid, $Proj->table_pk], $records));
+            while ($r = $q->fetch_assoc()) $exists[(string)$r['record']] = '';
+            $q = $this->query("select record, value from $table where project_id = ? and field_name = ? and record in ($marks)", array_merge([$pid, self::HOST_FIELDS['sessionId']], $records));
+            while ($r = $q->fetch_assoc()) if (isset($exists[(string)$r['record']])) $exists[(string)$r['record']] = (string)$r['value'];
+            return $exists;
+        };
+        $stale = function ($records) use ($entries, $sessions) {
+            $current = $sessions($records);
+            return array_values(array_filter($records, fn($rec) => !isset($current[$rec])
+                || array_filter($entries[$rec], fn($s) => $s === '' || $s !== $current[$rec])));
+        };
+        $removed = [];
+        foreach ($stale(array_map('strval', array_keys($entries))) as $record) {
+            $this->withLock($pid, $record, function () use ($pid, $record, $sessions, &$removed) {
+                $current = $sessions([$record])[$record] ?? null;
+                if ($current === null) {
+                    $this->removeLogs('project_id = ? and message = ? and record = ?', [$pid, self::PROGRESS_LOG, $record]);
+                } else {
+                    $this->removeLogs('project_id = ? and message = ? and record = ? and (session_id is null or session_id <> ?)', [$pid, self::PROGRESS_LOG, $record, $current]);
+                }
+                $removed[] = $record;
+                return null;
+            });
+        }
+        if ($removed) $this->log('Network Canvas progress removed', ['project_id' => $pid, 'records' => count($removed)] + $context);
+        return $removed;
+    }
+
+    /**
+     * purgeProgress() for a longitudinal project: each event (wave) of a
+     * record has its own interview session, so an entry is kept only while
+     * its record exists and its session is the session that the record names
+     * in the entry's event.
+     */
+    private function purgeProgressByEvent($pid, $Proj, $only = null, $context = ['via' => 'load'])
+    {
+        $q = $this->queryLogs('select record, nc_event, session_id where project_id = ? and message = ?', [$pid, self::PROGRESS_LOG]);
+        $entries = [];
+        $wanted = $only === null ? null : array_flip(array_map('strval', $only));
+        while ($r = $q->fetch_assoc()) {
+            if ($wanted !== null && !isset($wanted[(string)$r['record']])) continue;
+            $entries[(string)$r['record'] . '|' . (string)$r['nc_event']] = [(string)$r['record'], (string)$r['nc_event']];
+        }
+        $table = \REDCap::getDataTable($pid);
+        $session = function ($record, $event) use ($pid, $Proj, $table) {
+            $exists = $this->query("select 1 from $table where project_id = ? and record = ? and field_name = ? limit 1", [$pid, $record, $Proj->table_pk])->fetch_assoc();
+            if (!$exists) return null;
+            $row = $this->query("select value from $table where project_id = ? and record = ? and event_id = ? and field_name = ? limit 1", [$pid, $record, (int)$event, self::HOST_FIELDS['sessionId']])->fetch_assoc();
+            return (string)($row['value'] ?? '');
+        };
+        $removed = [];
+        foreach ($entries as [$record, $event]) {
+            $this->withLock($pid, $record, function () use ($pid, $record, $event, $session, &$removed) {
+                $current = $session($record, $event);
+                $n = $current === null
+                    ? $this->removeLogs('project_id = ? and message = ? and record = ? and nc_event = ?', [$pid, self::PROGRESS_LOG, $record, $event])
+                    : $this->removeLogs('project_id = ? and message = ? and record = ? and nc_event = ? and (session_id is null or session_id = \'\' or session_id <> ?)', [$pid, self::PROGRESS_LOG, $record, $event, $current]);
+                if ($n) $removed[] = "$record|$event";
+                return null;
+            }, $event);
+        }
+        if ($removed) $this->log('Network Canvas progress removed', ['project_id' => (int)$pid, 'records' => count($removed)] + $context);
+        return $removed;
+    }
+
+    private function saveProgress($pid, $record, $event, $mode, $user_id, $payload, $t0)
+    {
+        $json = $payload['progress'] ?? '';
+        $progress = json_decode($json, true);
+        if (!is_array($progress) || !isset($progress['snapshot']['id'])) return ['error' => 'Bad progress payload.'];
+        $writer = (string)($payload['writer'] ?? '');
+        $seq = (int)($payload['seq'] ?? 0);
+        $base = (int)($payload['revision'] ?? -1);
+        if (!preg_match('/^[0-9a-f-]{36}$/', $writer) || $seq < 1) return ['error' => 'Bad progress payload.'];
+        $sessionId = (string)$progress['snapshot']['id'];
+
+        return $this->withLock($pid, $record, function () use ($pid, $record, $event, $mode, $user_id, $payload, $json, $progress, $writer, $seq, $base, $sessionId, $t0) {
+            [$verdict, $cur] = $this->checkWriter($pid, $record, $writer, $seq, $base, $event);
+            if ($verdict === 'conflict') {
+                $this->log('Network Canvas progress refused', ['record' => $record, 'writer' => $writer, 'base' => $base, 'current' => (int)$cur['revision']]);
+                return ['conflict' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
+            }
+            if ($verdict === 'ignore') return ['ok' => true, 'ignored' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
+            $revision = ($cur ? (int)$cur['revision'] : 0) + 1;
+            $ev = $this->progressEvent($pid, $event);
+            $logId = $this->log(self::PROGRESS_LOG, ($ev === null ? [] : ['nc_event' => $ev]) + [
+                'record' => $record,
+                'revision' => $revision,
+                'writer' => $writer,
+                'seq' => $seq,
+                'session_id' => $sessionId,
+                'unloading' => empty($payload['unloading']) ? 0 : 1,
+                'progress' => $json,
+            ]);
+            $this->removeLogs('project_id = ? and message = ? and record = ? and log_id < ?' . ($ev === null ? '' : ' and nc_event = ?'),
+                array_merge([$pid, self::PROGRESS_LOG, (string)$record, $logId], $ev === null ? [] : [$ev]));
+
+            // Record data changes only when it changes (first save, a new
+            // session, a new module version), so the audit log is not filled
+            // with one entry per progress save.
+            $hostNow = $this->getHostValues($pid, $record, $event);
+            $want = $this->hostValues([
+                'status' => '1',
+                'sessionId' => $sessionId,
+                'mode' => $mode === 'survey' ? 'self' : 'coproduced',
+                'interviewer' => $mode === 'survey' ? '' : (string)$user_id,
+                'started' => $this->localTime($progress['snapshot']['startTime'] ?? null),
+                'moduleVersion' => $this->VERSION,
+                'runtimeVersion' => $this->runtimeVersion(),
+            ]);
+            $changed = array_filter($want, fn($v, $k) => ($hostNow[$k] ?? '') !== $v, ARRAY_FILTER_USE_BOTH);
+            if ($changed) {
+                $res = $this->save($pid, [[\REDCap::getRecordIdField() => (string)$record] + $changed], $event);
+                if (!empty($res['errors'])) return ['error' => 'saveData failed', 'detail' => $res['errors']];
+            }
+            return [
+                'ok' => true,
+                'revision' => $revision,
+                'recordUpdated' => array_keys($changed),
+                'hostValues' => array_merge($hostNow, $want),
+                'bytes' => strlen($json),
+                'ms' => $this->ms($t0),
+            ];
+        }, $event);
+    }
+
+    /* ------------------------------------------------------------ finish */
+
+    private function finish($pid, $record, $event, $host, $mode, $user_id, $payload, $t0)
+    {
+        $writer = (string)($payload['writer'] ?? '');
+        $seq = (int)($payload['seq'] ?? 0);
+        $base = (int)($payload['revision'] ?? -1);
+        return $this->withLock($pid, $record, function () use ($pid, $record, $event, $host, $mode, $user_id, $payload, $writer, $seq, $base, $t0) {
+            [$verdict, $cur] = $this->checkWriter($pid, $record, $writer, $seq, $base, $event);
+            // A finish always carries the newest state of its window, so only a
+            // window that lost to another writer is refused.
+            if ($verdict === 'conflict') return ['conflict' => true, 'revision' => (int)$cur['revision'], 'ms' => $this->ms($t0)];
+            return $this->finishLocked($pid, $record, $event, $host, $mode, $user_id, $payload, $t0);
+        }, $event);
+    }
+
+    private function finishLocked($pid, $record, $event, $host, $mode, $user_id, $payload, $t0)
+    {
+        $timings = [];
+        $snapshot = json_decode($payload['snapshot'] ?? 'null', true);
+        $rows = json_decode($payload['rows'] ?? 'null', true);
+        $finish = $payload['finish'] ?? [];
+        if (!is_array($snapshot) || !is_array($rows)) return ['error' => 'Bad finish payload.'];
+
+        // 1. Validate the design's rows against the project's metadata.
+        $Proj = new \Project($pid);
+        $pk = $Proj->table_pk;
+        [$rows, $problems, $instances] = $this->validateRows($Proj, $record, $host, $rows, $event);
+        if ($problems) return ['error' => 'The data dictionary does not match the protocol.', 'problems' => array_slice($problems, 0, 20)];
+        [$rows, $fitNotes] = $this->fitValidation($Proj, $rows);
+        $timings['validate'] = $this->ms($t0);
+
+        // 2. The full network first, so nothing is lost if a later step fails.
+        $network = [
+            'format' => 'network-canvas-session/1',
+            'protocol' => $payload['protocolLabel'] ?? '',
+            'moduleVersion' => $this->VERSION,
+            'runtimeVersion' => $this->runtimeVersion(),
+            'finish' => $finish,
+            'session' => '__NC_SESSION__',
+        ];
+        // The session is stored as the browser sent it: decoding it into PHP
+        // arrays and encoding it again turns every empty object ({}, such as
+        // an edge's attributes) into [], which the exporter refuses.
+        $networkJson = str_replace('"__NC_SESSION__"', (string)$payload['snapshot'], json_encode($network));
+        $networkDoc = $this->storeJson($pid, $networkJson, $Proj->longitudinal ? "nc-network-$record-" . $Proj->getUniqueEventNames($event) . '.json' : "nc-network-$record.json");
+        $timings['networkFile'] = $this->ms($t0);
+
+        // 3. Remove repeat instances left over from an earlier, larger save.
+        $deleted = $this->deleteExtraInstances($Proj, $record, $instances, $event);
+        $timings['deleteExtra'] = $this->ms($t0);
+
+        // 4. One saveData call: the design's rows, with the module's own host
+        //    fields merged into the record's non-repeating row.
+        $hostRow = [$pk => (string)$record] + $this->hostValues([
+            'status' => '2',
+            'sessionId' => (string)($snapshot['id'] ?? ''),
+            'mode' => $mode === 'survey' ? 'self' : 'coproduced',
+            'interviewer' => $mode === 'survey' ? '' : (string)$user_id,
+            'started' => $this->localTime($snapshot['startTime'] ?? null),
+            'finished' => $this->localTime($snapshot['finishTime'] ?? null) ?: date('Y-m-d H:i:s'),
+            'outcome' => (string)($finish['outcome'] ?? ''),
+            'protocol' => (string)($payload['protocolLabel'] ?? ''),
+            'network' => (string)$networkDoc,
+            'moduleVersion' => $this->VERSION,
+            'runtimeVersion' => $this->runtimeVersion(),
+        ]);
+        if ($mode === 'data-entry') $hostRow["{$host}_complete"] = '2';
+        $merged = false;
+        foreach ($rows as &$r) {
+            if (!isset($r['redcap_repeat_instrument'])) { $r = array_merge($r, $hostRow); $merged = true; break; }
+        }
+        unset($r);
+        if (!$merged) array_unshift($rows, $hostRow);
+        $res = $this->save($pid, $rows, $event);
+        $timings['saveData'] = $this->ms($t0);
+        if (!empty($res['errors'])) return ['error' => 'saveData failed', 'detail' => $res['errors'], 'timings' => $timings];
+        if ($fitNotes) {
+            \REDCap::logEvent('Network Canvas: values changed to match field validation', implode("\n", $fitNotes), null, (string)$record, $event, $pid);
+        }
+
+        $this->log('Network Canvas interview finished', [
+            'record' => $record, 'mode' => $mode, 'rows' => count($rows), 'deleted_instances' => count($deleted),
+            'ms' => $timings['saveData'],
+        ]);
+        $values = [];
+        foreach ($hostRow as $k => $v) if ($k !== $pk) $values[$k] = $v;
+        return ['ok' => true, 'rows' => count($rows), 'deleted' => $deleted, 'hostValues' => $values, 'timings' => $timings, 'warnings' => array_merge((array)($payload['warnings'] ?? []), $fitNotes)];
+    }
+
+    /**
+     * @return array{0: array, 1: string[], 2: array<string,int>} rows, problems, highest instance per repeating form
+     */
+    private function validateRows($Proj, $record, $host, $rows, $event)
+    {
+        $pk = $Proj->table_pk;
+        $problems = [];
+        $instances = [];
+        $designForm = fn($form) => is_string($form) && str_starts_with($form, 'nc_') && isset($Proj->forms[$form]);
+        foreach ($rows as $i => &$row) {
+            if (!is_array($row)) { $problems[] = "row $i is not an object"; continue; }
+            if ((string)($row[$pk] ?? '') !== (string)$record) { $problems[] = "row $i names another record"; continue; }
+            $repeatForm = $row['redcap_repeat_instrument'] ?? null;
+            if ($repeatForm !== null) {
+                if (!$designForm($repeatForm) || !$Proj->isRepeatingForm($event, $repeatForm)) { $problems[] = "row $i: $repeatForm is not a repeating nc_ instrument"; continue; }
+                $n = (int)($row['redcap_repeat_instance'] ?? 0);
+                if ($n < 1) { $problems[] = "row $i: bad instance"; continue; }
+                $instances[$repeatForm] = max($instances[$repeatForm] ?? 0, $n);
+            }
+            foreach ($row as $field => $value) {
+                if ($field === $pk || $field === 'redcap_repeat_instrument' || $field === 'redcap_repeat_instance') continue;
+                // The event is the trusted context's; save() sets it.
+                if ($field === 'redcap_event_name') continue;
+                if (!is_string($value)) { $problems[] = "$field: value is not a string"; continue; }
+                if (preg_match('/^(.+)_complete$/', $field, $m) && $designForm($m[1])) continue;
+                $base = $field;
+                $code = null;
+                if (preg_match('/^(.+)___(.+)$/', $field, $m)) { $base = $m[1]; $code = $m[2]; }
+                $meta = $Proj->metadata[$base] ?? null;
+                if (!$meta) { $problems[] = "$field is not in the data dictionary"; continue; }
+                if (!$designForm($meta['form_name'])) { $problems[] = "$field belongs to {$meta['form_name']}, which the interview does not write"; continue; }
+                if ($Proj->longitudinal && !in_array($meta['form_name'], $Proj->eventsForms[$event] ?? [], true)) { $problems[] = "{$meta['form_name']} is not designated in this event"; continue; }
+                if ($repeatForm !== null && $meta['form_name'] !== $repeatForm) { $problems[] = "$field is not on $repeatForm"; continue; }
+                if ($code !== null) {
+                    if ($meta['element_type'] !== 'checkbox' || !array_key_exists($code, parseEnum($meta['element_enum']))) $problems[] = "$field: no such checkbox option";
+                }
+            }
+        }
+        unset($row);
+        // Forms the design no longer writes any instance of still get their
+        // instances removed.
+        foreach (array_keys($Proj->forms) as $form) {
+            if ($designForm($form) && $Proj->isRepeatingForm($event, $form) && !isset($instances[$form])) $instances[$form] = 0;
+        }
+        return [$rows, $problems, $instances];
+    }
+
+    private function deleteExtraInstances($Proj, $record, $instances, $event)
+    {
+        $pid = $Proj->project_id;
+        $table = \REDCap::getDataTable($pid);
+        $deleted = [];
+        foreach ($instances as $form => $keep) {
+            $fields = array_keys($Proj->forms[$form]['fields']);
+            $q = $this->query(
+                "select distinct coalesce(instance, 1) as i from $table where project_id = ? and event_id = ? and record = ? and field_name in (" .
+                implode(',', array_fill(0, count($fields), '?')) . ')',
+                array_merge([$pid, $event, $record], $fields)
+            );
+            while ($r = $q->fetch_assoc()) {
+                $i = (int)$r['i'];
+                if ($i > $keep) {
+                    // Documented developer method (REDCap 11.3+): deletes one instance of a repeating instrument.
+                    $uniqueEvent = $Proj->longitudinal ? $Proj->getUniqueEventNames($event) : null;
+                    if (!\REDCap::deleteRecord($pid, $record, null, $uniqueEvent, $form, $i)) {
+                        throw new \Exception("Could not delete $form instance $i of record $record");
+                    }
+                    $deleted[] = "$form#$i";
+                }
+            }
+        }
+        return $deleted;
+    }
+
+    private function save($pid, $rows, $event = null)
+    {
+        // Longitudinal: every row names its event (REDCap requires it).
+        $Proj = new \Project($pid);
+        if ($Proj->longitudinal) {
+            $name = $Proj->getUniqueEventNames($event ?: $Proj->firstEventId);
+            foreach ($rows as &$row) $row = ['redcap_event_name' => $name] + $row;
+            unset($row);
+        }
+        return \REDCap::saveData([
+            'project_id' => $pid,
+            'dataFormat' => 'json',
+            'data' => json_encode($rows),
+            'overwriteBehavior' => 'overwrite',
+            'skipFileUploadFields' => false,
+        ]);
+    }
+
+    /**
+     * Values that a field's REDCap validation would refuse. One mismatch
+     * between what a stage records and the data dictionary (a stage that
+     * records a date at another resolution than the field expects, or a
+     * dictionary generated by an earlier version) must never fail the whole
+     * interview, because REDCap::saveData refuses every row when one value
+     * fails. A date in a year field is stored as its year; any other value
+     * is left blank. The network file (nc_network) keeps every value as it
+     * was recorded, and each change is written to the project's Logging page.
+     *
+     * @return array{0: array, 1: string[]} rows, notes
+     */
+    private function fitValidation($Proj, $rows)
+    {
+        $notes = [];
+        foreach ($rows as &$row) {
+            $where = isset($row['redcap_repeat_instrument']) ? "{$row['redcap_repeat_instrument']} #{$row['redcap_repeat_instance']}" : 'record';
+            foreach ($row as $field => $value) {
+                $meta = $Proj->metadata[$field] ?? null;
+                if (!$meta || $meta['element_type'] !== 'text' || !is_string($value) || $value === '') continue;
+                // REDCap stores some types under legacy names (int, float);
+                // saveData checks dates in their Y-M-D form.
+                $type = \convertDateValidtionToYMD(\convertLegacyValidationType((string)$meta['element_validation_type']));
+                if ($type === '') continue;
+                $regex = \getValTypes($type)['regex_php'] ?? null;
+                if (!$regex || preg_match($regex, $value)) continue;
+                $fixed = '';
+                if ($type === 'integer' && preg_match('/^(\d{1,4})-\d{2}(-\d{2})?$/', $value, $m)) $fixed = (string)(int)$m[1];
+                $row[$field] = $fixed;
+                $notes[] = $fixed === ''
+                    ? "$field ($where): the value \"$value\" does not match the field's validation ($type), so the field was left blank. The network file contains the value."
+                    : "$field ($where): the date \"$value\" was stored as the year $fixed, because the field's validation is $type. The network file contains the full date.";
+            }
+        }
+        unset($row);
+        return [$rows, $notes];
+    }
+
+    /**
+     * Calculates the summary fields again from the record's data. Each field
+     * says how in its annotation (written by the storage design):
+     *   @NC-SUMMARY="count <instrument>"   instances of a repeating instrument
+     *   @NC-SUMMARY="density <edge instrument> <node instrument> <from> <from type> <to> <to type>"
+     *     distinct pairs of different nodes of the node instrument joined by
+     *     an edge, divided by n(n-1)/2; blank with fewer than two nodes. An
+     *     edge counts when both of its ends name an existing instance of the
+     *     node instrument, as in the export page.
+     * Only changed values are written.
+     */
+    private function updateSummary($pid, $record, $event = null)
+    {
+        $Proj = new \Project($pid);
+        $specs = [];
+        foreach ($Proj->metadata as $field => $m) {
+            if (preg_match('/@NC-SUMMARY="([^"]*)"/', (string)($m['misc'] ?? ''), $mm)) $specs[$field] = preg_split('/\s+/', trim($mm[1]));
+        }
+        if (!$specs) return [];
+        $event = $event ?: $Proj->firstEventId;
+        $table = \REDCap::getDataTable($pid);
+        $rowsOf = function ($fields) use ($pid, $event, $record, $table) {
+            $out = [];
+            if (!$fields) return $out;
+            $q = $this->query(
+                "select coalesce(instance, 1) as i, field_name, value from $table where project_id = ? and event_id = ? and record = ? and field_name in (" .
+                implode(',', array_fill(0, count($fields), '?')) . ')',
+                array_merge([$pid, $event, $record], $fields)
+            );
+            while ($r = $q->fetch_assoc()) $out[(int)$r['i']][$r['field_name']] = (string)$r['value'];
+            return $out;
+        };
+        $instances = function ($form) use ($Proj, $rowsOf) {
+            if (!isset($Proj->forms[$form])) return null;
+            return array_keys($rowsOf(array_keys($Proj->forms[$form]['fields'])));
+        };
+        $want = [];
+        foreach ($specs as $field => $s) {
+            if ($s[0] === 'count' && count($s) === 2) {
+                $n = $instances($s[1]);
+                if ($n !== null) $want[$field] = (string)count($n);
+            } elseif ($s[0] === 'density' && count($s) === 7) {
+                [, $edgeForm, $nodeForm, $from, $fromType, $to, $toType] = $s;
+                $nodes = $instances($nodeForm);
+                if ($nodes === null || !isset($Proj->forms[$edgeForm])) continue;
+                $n = count($nodes);
+                if ($n < 2) { $want[$field] = ''; continue; }
+                $exists = array_flip($nodes);
+                $pairs = [];
+                foreach ($rowsOf([$from, $fromType, $to, $toType]) as $edge) {
+                    if (($edge[$fromType] ?? '') !== $nodeForm || ($edge[$toType] ?? '') !== $nodeForm) continue;
+                    $a = (int)($edge[$from] ?? 0);
+                    $b = (int)($edge[$to] ?? 0);
+                    if ($a === $b || !isset($exists[$a]) || !isset($exists[$b])) continue;
+                    $pairs[min($a, $b) . '|' . max($a, $b)] = true;
+                }
+                $want[$field] = sprintf('%.4f', count($pairs) / ($n * ($n - 1) / 2));
+            }
+        }
+        $now = [];
+        foreach ($rowsOf(array_keys($want))[1] ?? [] as $f => $v) $now[$f] = $v;
+        $changed = array_filter($want, fn($v, $f) => ($now[$f] ?? '') !== $v, ARRAY_FILTER_USE_BOTH);
+        if (!$changed) return [];
+        $res = $this->save($pid, [[$Proj->table_pk => (string)$record] + $changed], $event);
+        if (!empty($res['errors'])) $this->log('Network Canvas summary not updated', ['record' => $record, 'errors' => json_encode($res['errors'])]);
+        return $changed;
+    }
+
+    /* ----------------------------------------------------------- helpers */
+
+    private function hostValues($values)
+    {
+        $out = [];
+        foreach ($values as $k => $v) $out[self::HOST_FIELDS[$k]] = (string)$v;
+        return $out;
+    }
+
+    /** The record's current values of the module's host fields (blank omitted). */
+    private function getHostValues($pid, $record, $event = null)
+    {
+        $fields = array_values(self::HOST_FIELDS);
+        // Longitudinal: the values of one event (wave) only.
+        $data = \REDCap::getData(['project_id' => $pid, 'records' => [(string)$record], 'fields' => $fields, 'return_format' => 'array']
+            + ($event ? ['events' => [(int)$event]] : []));
+        $out = [];
+        foreach ($data[$record] ?? [] as $event => $values) {
+            if (!is_array($values)) continue;
+            foreach ($fields as $f) {
+                if (array_key_exists($f, $values) && $values[$f] !== '' && !isset($out[$f])) $out[$f] = (string)$values[$f];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Make REDCap show the interview as started (a partial survey response),
+     * as it would after a participant submitted the first page of a
+     * multi-page survey: first_submit_time is set and completion_time stays
+     * empty. REDCap's Participant List, Record Status Dashboard, record home
+     * page, reports and exports then show a partial response.
+     *
+     * REDCap asks for a return code (Save & Return Later on) or offers only
+     * "Start over" (Save & Return Later off) when a participant link opens a
+     * partial response. Only "Allow respondents to return without needing a
+     * return code" lets the invitation, ASI and survey queue links open it
+     * directly, so the response is changed only when the interview survey has
+     * Save & Return Later with that option. Otherwise it is left as it is.
+     *
+     * There is no REDCap method for this; it updates redcap_surveys_response
+     * (an internal table) for this record's own response only.
+     */
+    private function markResponseStarted($pid, $record, $form, $eventId, $instance, $responseId)
+    {
+        $survey = $this->surveySettings($pid, $form);
+        if (!$survey) return 'no-survey';
+        if ((int)$survey['save_and_return'] !== 1 || (int)$survey['save_and_return_code_bypass'] !== 1) return 'unchanged: survey settings';
+        $instance = (int)($instance ?: 1);
+        if (!$eventId) $eventId = (new \Project($pid))->firstEventId;
+        $q = $this->query(
+            'select r.response_id, r.first_submit_time, r.completion_time from redcap_surveys_response r
+             join redcap_surveys_participants p on p.participant_id = r.participant_id
+             where p.survey_id = ? and p.event_id = ? and r.record = ? and r.instance = ?
+             order by (r.response_id = ?) desc, r.completion_time is not null desc, r.response_id desc limit 1',
+            [(int)$survey['survey_id'], (int)$eventId, (string)$record, $instance, (int)$responseId]
+        );
+        $row = $q->fetch_assoc();
+        if (!$row) return 'no-response';
+        if ($row['completion_time'] !== null) return 'complete';
+        if ($row['first_submit_time'] !== null) return 'partial';
+        $this->query(
+            'update redcap_surveys_response set first_submit_time = ?, start_time = ifnull(start_time, ?)
+             where response_id = ? and first_submit_time is null and completion_time is null',
+            [NOW, NOW, (int)$row['response_id']]
+        );
+        // A project log entry (REDCap::logEvent, a documented method). It also
+        // moves the project's last activity time, which makes REDCap's page
+        // cache (Rapid Retrieval) drop pages that still show no response.
+        \REDCap::logEvent('Network Canvas interview started', 'Survey response marked as partially completed', null, (string)$record, (int)$eventId, (int)$pid);
+        return 'marked partial';
+    }
+
+    /**
+     * Whether REDCap has an email address for this record's participant: an
+     * invitation address in the Participant List, or the project's
+     * designated email field.
+     */
+    private function participantEmailKnown($pid, $record)
+    {
+        $q = $this->query(
+            "select 1 from redcap_surveys_participants p join redcap_surveys_response r on r.participant_id = p.participant_id
+             join redcap_surveys s on s.survey_id = p.survey_id
+             where s.project_id = ? and r.record = ? and p.participant_email is not null and p.participant_email <> '' limit 1",
+            [$pid, (string)$record]
+        );
+        if ($q->fetch_assoc()) return true;
+        $field = (string)((new \Project($pid))->project['survey_email_participant_field'] ?? '');
+        if ($field === '') return false;
+        $data = \REDCap::getData(['project_id' => $pid, 'records' => [(string)$record], 'fields' => [$field], 'return_format' => 'array']);
+        foreach ($data[$record] ?? [] as $values) {
+            if (is_array($values) && trim((string)($values[$field] ?? '')) !== '') return true;
+        }
+        return false;
+    }
+
+    private function surveySettings($pid, $form)
+    {
+        return $this->query('select survey_id, save_and_return, save_and_return_code_bypass from redcap_surveys where project_id = ? and form_name = ?', [$pid, $form])->fetch_assoc();
+    }
+
+    /** The @codaco/interview version baked into app/ at build time. */
+    private function runtimeVersion()
+    {
+        static $v = null;
+        if ($v === null) {
+            $info = json_decode(@file_get_contents(__DIR__ . '/app/build-info.json') ?: '{}', true);
+            $v = (string)($info['interviewVersion'] ?? 'unknown');
+        }
+        return $v;
+    }
+
+    private function storeJson($pid, $json, $name)
+    {
+        $tmp = $this->createTempFile();
+        file_put_contents($tmp, $json);
+        return \REDCap::storeFile($tmp, $pid, $name);
+    }
+
+    private function checkUserCanEdit($pid, $user_id, $record, $form)
+    {
+        if (!$user_id) return 'Not signed in.';
+        $rights = \REDCap::getUserRights($user_id)[$user_id] ?? null;
+        if (!$rights) return 'No rights in this project.';
+        // REDCap 15+ encodes form rights as a bitmask (128 marker | 1 read-only |
+        // 2 view-edit | 8 edit survey responses | 16 delete); older values are
+        // 0/1/2/3. UserRights knows both.
+        $formRight = $rights['forms'][$form] ?? '0';
+        if (!\UserRights::hasDataViewingRights($formRight, 'view-edit')) return 'No edit rights on the interview instrument.';
+        if (!empty($rights['group_id'])) {
+            $recordGroup = \Records::getRecordGroupId($pid, $record);
+            if ((string)$recordGroup !== (string)$rights['group_id']) return 'Record is outside your data access group.';
+        }
+        return null;
+    }
+
+    private function localTime($iso)
+    {
+        if (!$iso) return '';
+        $ts = strtotime($iso);
+        return $ts ? date('Y-m-d H:i:s', $ts) : '';
+    }
+
+    private function ms($t0)
+    {
+        return (int)round((microtime(true) - $t0) * 1000);
+    }
+}

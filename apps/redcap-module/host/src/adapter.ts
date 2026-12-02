@@ -1,0 +1,190 @@
+import type { SessionFinish, SessionSnapshot } from '@codaco/interview';
+
+import type { ProtocolPayload } from './prepareProtocol';
+import type { RecordRow } from './redcap/dictionary';
+
+/** What the module stores as the record's progress (one module log entry). */
+export type Progress = {
+  version: 2;
+  protocolHash: string;
+  step: number;
+  snapshot: SessionSnapshot;
+};
+
+/** Which page is writing, and what it has seen (see progressSync.ts). */
+export type WriterState = {
+  /** The server revision this page last saw. */
+  revision: number;
+  /** A random ID for this page load. */
+  writer: string;
+  /** This page's change number. */
+  seq: number;
+};
+
+export type LoadedProgress = {
+  status: string;
+  progress: Progress | null;
+  revision: number;
+  writer: string | null;
+  seq: number;
+  /** Key for the encrypted write-ahead copy in this browser (absent: none). */
+  journalKey?: string;
+  /** Longitudinal projects only: this wave, and the latest earlier finished one. */
+  wave?: WaveInfo | null;
+};
+
+/** A wave of a longitudinal study: a REDCap event where the interview runs. */
+export type WaveInfo = {
+  /** Position among the arm's events that run the interview (1 for the first). */
+  wave: number;
+  eventId: number;
+  eventName: string;
+  label: string;
+  previous: {
+    wave: number;
+    eventId: number;
+    eventName: string;
+    label: string;
+  } | null;
+};
+
+export type SaveRequest = WriterState & {
+  progress: Progress;
+  unloading: boolean;
+};
+export type SaveResult =
+  | { conflict: true; revision: number }
+  | { conflict?: false; revision: number; ignored?: boolean };
+
+export type FinishRequest = WriterState & {
+  sessionId: string;
+  finish: SessionFinish;
+  snapshot: SessionSnapshot;
+  rows: RecordRow[];
+  counts: Record<string, number>;
+  warnings: string[];
+  protocolLabel: string;
+};
+export type FinishResult =
+  | { conflict: true; revision: number }
+  | { conflict?: false; ok: true };
+
+/**
+ * The bundle's only view of its host. In REDCap the module's PHP injects it
+ * on the parent page (survey page or data entry form) as
+ * `window.NC_REDCAP_HOST`, wrapping the External Module framework's ajax
+ * endpoint, so every request carries REDCap's trusted context
+ * (project, record, survey hash or signed-in user).
+ */
+export type HostAdapter = {
+  mode: 'survey' | 'data-entry' | 'standalone';
+  record: string;
+  recordIdField: string;
+  hostInstrument: string;
+  /**
+   * The protocol: in REDCap, protocol.json and an address for each resource
+   * (`payload`); standalone, a whole .netcanvas file (`bytes`).
+   */
+  loadProtocol(): Promise<{
+    name: string;
+    id: string;
+    bytes?: Uint8Array;
+    payload?: ProtocolPayload;
+  }>;
+  loadProgress(): Promise<LoadedProgress>;
+  /**
+   * Longitudinal: the record's fields on the previous wave's `nc_`
+   * instruments (REDCap's flat export rows), for the previous-wave roster.
+   */
+  loadPreviousWave?(): Promise<{
+    wave: WaveInfo | null;
+    rows: Record<string, string>[];
+  }>;
+  saveProgress(request: SaveRequest): Promise<SaveResult>;
+  finish(request: FinishRequest): Promise<FinishResult>;
+  /** Survey mode: hand control back to REDCap (submit the survey page). */
+  afterFinish?(): void;
+  /** Survey mode with Save & Return Later: REDCap's own "save and return" submit. */
+  saveAndReturn?(): void;
+  /** Save & Return Later gives the participant a return code (REDCap's default). */
+  returnCode?: boolean;
+  /** REDCap has the participant's email address, so it emails the link itself. */
+  emailKnown?: boolean;
+  /** Data entry mode: leave the interview and show the REDCap form again. */
+  close?(): void;
+  /** Timings the host wants to report (ms since navigation start). */
+  mark?(name: string): void;
+};
+
+declare global {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- global augmentation needs an interface
+  interface Window {
+    NC_REDCAP_HOST?: HostAdapter;
+    NC_STANDALONE?: { finished?: FinishRequest; saves: number };
+  }
+}
+
+function standaloneAdapter(): HostAdapter {
+  const params = new URLSearchParams(window.location.search);
+  const protocolUrl = params.get('protocol');
+  if (!protocolUrl) throw new Error('No host adapter and no ?protocol= URL');
+  const record = params.get('record') ?? 'standalone-1';
+  const key = `nc-standalone:${record}`;
+  const state: { saves: number; finished?: FinishRequest } = { saves: 0 };
+  window.NC_STANDALONE = state;
+  let revision = 0;
+  return {
+    mode: 'standalone',
+    record,
+    recordIdField: 'record_id',
+    hostInstrument: 'interview',
+    async loadProtocol() {
+      const res = await fetch(protocolUrl);
+      if (!res.ok) throw new Error(`${protocolUrl}: ${res.status}`);
+      return {
+        bytes: new Uint8Array(await res.arrayBuffer()),
+        name: decodeURIComponent(
+          protocolUrl.split('/').pop() ?? 'protocol',
+        ).replace(/\.netcanvas$/i, ''),
+        id: `standalone:${protocolUrl}`,
+      };
+    },
+    async loadProgress() {
+      const raw = localStorage.getItem(key);
+      const progress: unknown = raw ? JSON.parse(raw) : null;
+      const valid =
+        typeof progress === 'object' &&
+        progress !== null &&
+        'snapshot' in progress;
+      return {
+        status: valid ? '1' : '0',
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- standalone test adapter only
+        progress: valid ? (progress as Progress) : null,
+        revision,
+        writer: null,
+        seq: 0,
+      };
+    },
+    async saveProgress(request) {
+      localStorage.setItem(key, JSON.stringify(request.progress));
+      state.saves += 1;
+      revision += 1;
+      return { revision };
+    },
+    async finish(request) {
+      state.finished = request;
+      return { ok: true };
+    },
+  };
+}
+
+export function getAdapter(): HostAdapter {
+  if (window.NC_REDCAP_HOST) return window.NC_REDCAP_HOST;
+  try {
+    if (window.parent !== window && window.parent.NC_REDCAP_HOST)
+      return window.parent.NC_REDCAP_HOST;
+  } catch {
+    // cross-origin parent: fall through
+  }
+  return standaloneAdapter();
+}
