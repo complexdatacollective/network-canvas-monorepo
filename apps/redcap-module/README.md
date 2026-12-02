@@ -55,7 +55,8 @@ The interview is saved:
 
 - at the end of each stage in which the participant changed something;
 - when the page is closed or hidden, when the participant leaves the
-  interview, and when the interview finishes;
+  interview, and when the interview finishes, even if only the stage has
+  changed;
 - after one minute without changes, if anything has not been saved yet (for
   example, answers on a stage that the participant has stopped working on).
 
@@ -77,8 +78,12 @@ fields, one for each instance that changed (two for a new instance), and one
 when REDCap recalculates calculated fields.
 
 Earlier versions of the module saved an unfinished interview in the module's
-log rather than in the record. Such an interview still resumes, and its next
-save moves it into the record and removes the log entry.
+log rather than in the record. The first request or project page of each
+project after the upgrade moves every such interview into its record (the
+network file, from which the interview resumes; the other fields are written
+at the next save). It then removes all of these log entries, including those
+of records that have been deleted. A project setting records that this has
+been done, so it runs only once.
 
 ## Structure
 

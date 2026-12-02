@@ -319,6 +319,24 @@ export default function App() {
     await pointsRef.current?.change(snapshot, options);
   }, []);
 
+  // The page is hidden or closed: save now, with keepalive (host.js). The
+  // interview's own flush at this moment writes only a changed session, so
+  // a change of stage alone would otherwise wait for the idle save.
+  useEffect(() => {
+    const saveNow = () => {
+      void pointsRef.current?.save(true).catch(() => {});
+    };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', saveNow);
+    };
+  }, []);
+
   // The step is not part of the session, but is needed to resume where the
   // participant was.
   const onStepChange = useCallback<StepChangeHandler>((next) => {
@@ -400,14 +418,22 @@ export default function App() {
 
   // Co-produced: back to the form. Survey with Save & Return Later: REDCap's
   // own save-and-return submit. A survey without it has no exit.
+  // The interview has written a changed session before it calls this; the
+  // step alone may still be unsaved.
   const onExit = useMemo(() => {
-    if (adapter.mode === 'data-entry') return () => adapter.close?.();
-    if (
-      'saveAndReturn' in adapter &&
-      typeof adapter.saveAndReturn === 'function'
-    )
-      return () => adapter.saveAndReturn?.();
-    return undefined;
+    const leave =
+      adapter.mode === 'data-entry'
+        ? () => adapter.close?.()
+        : 'saveAndReturn' in adapter &&
+            typeof adapter.saveAndReturn === 'function'
+          ? () => adapter.saveAndReturn?.()
+          : undefined;
+    if (!leave) return undefined;
+    return () => {
+      void (pointsRef.current?.save(false) ?? Promise.resolve())
+        .catch(() => {})
+        .then(leave);
+    };
   }, [adapter]);
 
   const completedActions = useMemo<readonly CompletedAction[] | undefined>(

@@ -50,11 +50,12 @@ class NetworkCanvasModule extends AbstractExternalModule
     const TEMP_RECORD_PREFIX = 'external-modules-temporary-record-id';
     /**
      * Earlier versions of the module kept the unfinished session in a module
-     * log entry with this message. Such an entry is read only to resume an
-     * interview that was saved that way (see legacyProgress), and the next
-     * save moves it into the record.
+     * log entry with this message. migrateLegacyProgress() moves each such
+     * interview into its record once per project, and removes the entries.
      */
     const LEGACY_PROGRESS_LOG = 'nc-progress';
+    /** Project setting: when migrateLegacyProgress() finished for the project. */
+    const LEGACY_MOVED_SETTING = 'legacy-progress-moved';
 
     /* ------------------------------------------------------------- hooks */
 
@@ -122,6 +123,7 @@ class NetworkCanvasModule extends AbstractExternalModule
     public function redcap_every_page_top($project_id)
     {
         if (!$project_id || !defined('PAGE')) return;
+        $this->migrateLegacyProgressSafely($project_id);
         // Architect's part: user rights on new nc_ instruments and the
         // warning on REDCap's design pages (ArchitectTrait.php).
         $this->archEveryPageTop($project_id);
@@ -179,6 +181,16 @@ class NetworkCanvasModule extends AbstractExternalModule
 HTML;
         } catch (\Throwable $e) {
             // Display only: never break REDCap's page.
+        }
+    }
+
+    /** migrateLegacyProgress(), which must never break the request that runs it. */
+    private function migrateLegacyProgressSafely($project_id)
+    {
+        try {
+            $this->migrateLegacyProgress($project_id);
+        } catch (\Throwable $e) {
+            // Tried again on the next request.
         }
     }
 
@@ -368,6 +380,7 @@ HTML;
     public function redcap_module_ajax($action, $payload, $project_id, $record, $instrument, $event_id, $repeat_instance, $survey_hash, $response_id, $survey_queue_hash, $page, $page_full, $user_id, $group_id)
     {
         $t0 = microtime(true);
+        $this->migrateLegacyProgressSafely($project_id);
         if (str_starts_with((string)$action, 'architect-')) return $this->architectAjax($action, $payload, $project_id, $user_id);
         if (str_starts_with((string)$action, 'export-')) return $this->exportAjax($action, $payload, $project_id, $user_id);
         $host = $this->getProjectSetting('interview-instrument', $project_id);
@@ -507,20 +520,18 @@ HTML;
      * The interview as the record stores it: the module's host fields, the
      * session in the network file (nc_network), and the revision, writer and
      * change number of the save that wrote the file. The session is returned
-     * only when it is the session that the record names. An interview saved
-     * by an earlier version of the module may have its session in a module
-     * log entry instead (legacyProgress); `legacy` is then that entry's ID.
+     * only when it is the session that the record names.
      *
      * The session is decoded into PHP objects, not arrays, so that an empty
      * object ({}, such as an edge's attributes) is still {} when it is sent
      * to the browser.
      *
-     * @return array{host: array, progress: object|array|null, revision: int, writer: ?string, seq: int, legacy: ?int, error?: string}
+     * @return array{host: array, progress: array|null, revision: int, writer: ?string, seq: int, error?: string}
      */
     private function storedInterview($pid, $record, $event)
     {
         $host = $this->getHostValues($pid, $record, $event);
-        $out = ['host' => $host, 'progress' => null, 'revision' => 0, 'writer' => null, 'seq' => 0, 'legacy' => null];
+        $out = ['host' => $host, 'progress' => null, 'revision' => 0, 'writer' => null, 'seq' => 0];
         $sessionId = (string)($host['nc_session_id'] ?? '');
         $docId = (string)($host['nc_network'] ?? '');
         if ($docId !== '') {
@@ -543,60 +554,111 @@ HTML;
                         'snapshot' => $data->session,
                     ];
                 }
-                return $out;
             }
             // A network file written at the finish by an earlier version of
-            // the module has no `progress`: its session may still be in the log.
-        }
-        $legacy = $this->legacyProgress($pid, $record, $event, $sessionId);
-        if ($legacy) {
-            $out['progress'] = $legacy['progress'];
-            $out['revision'] = $legacy['revision'];
-            $out['writer'] = $legacy['writer'];
-            $out['seq'] = $legacy['seq'];
-            $out['legacy'] = $legacy['logId'];
+            // the module has no `progress`.
         }
         return $out;
     }
 
     /**
-     * An interview saved by an earlier version of the module, which kept the
-     * unfinished session in a module log entry rather than in the record. It
-     * is used only to resume such an interview: the next save writes the
-     * interview into the record and removes the entry
-     * (removeLegacyProgress). Null when there is no entry for the session
-     * that the record names.
+     * Earlier versions of the module kept an unfinished interview in a module
+     * log entry (LEGACY_PROGRESS_LOG) rather than in the record, so deleting
+     * the record, user rights and data access groups did not cover the
+     * participant's answers. The first module request or project page after
+     * the upgrade moves each such interview into its record: the session goes
+     * into the network file (nc_network), from which the interview resumes,
+     * and the interview's fields are written at the participant's next save.
+     * Then every entry is removed, including the entries of records that no
+     * longer exist. A project setting records that this was done. An entry
+     * whose record could not be written (for example, a locked record) is
+     * kept, and the move is tried again on a later request.
      */
-    private function legacyProgress($pid, $record, $event, $sessionId)
+    private function migrateLegacyProgress($pid)
     {
-        if ($sessionId === '') return null;
-        $ev = $this->progressEvent($pid, $event);
-        $q = $this->queryLogs(
-            'select log_id, revision, writer, seq, session_id, progress where project_id = ? and message = ? and record = ?'
-            . ($ev === null ? '' : ' and nc_event = ?') . ' order by log_id desc',
-            array_merge([$pid, self::LEGACY_PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
-        );
-        $row = $q->fetch_assoc();
-        if (!$row || (string)$row['session_id'] !== $sessionId) return null;
-        $progress = json_decode((string)$row['progress']);
-        if (!is_object($progress) || !isset($progress->snapshot)) return null;
-        return [
-            'progress' => $progress,
-            'revision' => (int)$row['revision'],
-            'writer' => (string)$row['writer'],
-            'seq' => (int)$row['seq'],
-            'logId' => (int)$row['log_id'],
-        ];
+        $pid = (int)$pid;
+        if (!$pid || $this->getProjectSetting(self::LEGACY_MOVED_SETTING, $pid)) return;
+        // One request per project does it. Another request waits for it, so
+        // that an interview never loads before its entry has been moved.
+        $name = "nc-legacy-progress-$pid";
+        $got = $this->query('select get_lock(?, 10) as l', [$name])->fetch_assoc()['l'] ?? 0;
+        if ((int)$got !== 1) return;
+        try {
+            if ($this->getProjectSetting(self::LEGACY_MOVED_SETTING, $pid)) return;
+            $Proj = new \Project($pid);
+            $q = $this->queryLogs(
+                'select log_id, record, nc_event, revision, writer, seq, session_id, progress where project_id = ? and message = ? order by log_id desc',
+                [$pid, self::LEGACY_PROGRESS_LOG]
+            );
+            $latest = [];
+            while ($r = $q->fetch_assoc()) $latest[$r['record'] . '|' . $r['nc_event']] ??= $r;
+            $moved = 0;
+            $kept = [];
+            foreach ($latest as $row) {
+                $record = (string)$row['record'];
+                $event = $Proj->longitudinal ? (int)$row['nc_event'] : (int)$Proj->firstEventId;
+                // The record's lock, as for a save, so that a save running at
+                // the same moment is not overwritten.
+                $done = $this->withLock($pid, $record, fn() => $this->moveLegacyEntry($Proj, $record, $event, $row), $event);
+                if ($done === 'moved') $moved++;
+                elseif ($done !== 'dropped') $kept[] = (int)$row['log_id'];
+            }
+            if ($kept) {
+                $this->removeLogs('project_id = ? and message = ? and log_id not in (' . implode(',', array_fill(0, count($kept), '?')) . ')', array_merge([$pid, self::LEGACY_PROGRESS_LOG], $kept));
+            } else {
+                $this->removeLogs('project_id = ? and message = ?', [$pid, self::LEGACY_PROGRESS_LOG]);
+                $this->setProjectSetting(self::LEGACY_MOVED_SETTING, date('Y-m-d H:i:s'), $pid);
+            }
+            if ($latest) $this->log('Network Canvas: unfinished interviews moved into records', ['project_id' => $pid, 'moved' => $moved, 'kept' => count($kept), 'entries' => count($latest)]);
+        } finally {
+            $this->query('select release_lock(?)', [$name]);
+        }
     }
 
-    /** Removes the record's (and event's) log entries left by an earlier version of the module. */
-    private function removeLegacyProgress($pid, $record, $event)
+    /**
+     * Moves one log entry's interview into its record, when the record still
+     * exists, names the entry's session as its unfinished interview, and has
+     * no network file yet (a file means that this version of the module has
+     * already saved a newer state).
+     *
+     * @return string 'moved' | 'dropped' (nothing to move) | 'failed'
+     */
+    private function moveLegacyEntry($Proj, $record, $event, $row)
     {
-        $ev = $this->progressEvent($pid, $event);
-        $this->removeLogs(
-            'project_id = ? and message = ? and record = ?' . ($ev === null ? '' : ' and nc_event = ?'),
-            array_merge([$pid, self::LEGACY_PROGRESS_LOG, (string)$record], $ev === null ? [] : [$ev])
-        );
+        $pid = (int)$Proj->project_id;
+        if (!\Records::recordExists($pid, $record)) return 'dropped';
+        if ($Proj->longitudinal && !isset($Proj->eventInfo[$event])) return 'dropped';
+        $host = $this->getHostValues($pid, $record, $event);
+        if (($host['nc_status'] ?? '') !== '1' || ($host['nc_network'] ?? '') !== '') return 'dropped';
+        if (($host['nc_session_id'] ?? '') === '' || (string)$row['session_id'] !== $host['nc_session_id']) return 'dropped';
+        // Decoded into objects, so that an empty object ({}) stays {}.
+        $progress = json_decode((string)$row['progress']);
+        if (!is_object($progress) || !isset($progress->snapshot) || !is_object($progress->snapshot)) return 'dropped';
+        $networkJson = json_encode([
+            'format' => 'network-canvas-session/1',
+            'protocol' => (string)($host['nc_protocol'] ?? ''),
+            'moduleVersion' => $this->VERSION,
+            'runtimeVersion' => $this->runtimeVersion(),
+            'progress' => [
+                'revision' => (int)$row['revision'],
+                'writer' => (string)$row['writer'],
+                'seq' => (int)$row['seq'],
+                'step' => (int)($progress->step ?? 0),
+                'protocolHash' => (string)($progress->protocolHash ?? ''),
+                'unloading' => false,
+            ],
+            'finish' => null,
+            'session' => $progress->snapshot,
+        ]);
+        if ($networkJson === false) return 'failed';
+        $doc = $this->storeJson($pid, $networkJson, $Proj->longitudinal ? "nc-network-$record-" . $Proj->getUniqueEventNames($event) . '.json' : "nc-network-$record.json");
+        if (!$doc) return 'failed';
+        $res = $this->save($pid, [[$Proj->table_pk => $record, self::HOST_FIELDS['network'] => (string)$doc]], $event);
+        if (!empty($res['errors'])) {
+            $this->discardFile($pid, $doc);
+            return 'failed';
+        }
+        return 'moved';
     }
 
     private function load($pid, $record, $event, $t0)
@@ -655,7 +717,9 @@ HTML;
         $writer = (string)($payload['writer'] ?? '');
         $seq = (int)($payload['seq'] ?? 0);
         $base = (int)($payload['revision'] ?? -1);
-        if (!preg_match('/^[0-9a-f-]{36}$/', $writer) || $seq < 1) return ['error' => 'Bad save payload.'];
+        // A window that resumed on the Finish stage and changed nothing has not
+        // saved yet, so it finishes with seq 0. Its revision must still match.
+        if (!preg_match('/^[0-9a-f-]{36}$/', $writer) || $seq < ($finished ? 0 : 1)) return ['error' => 'Bad save payload.'];
 
         return $this->withLock($pid, $record, function () use ($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $writer, $seq, $base, $t0) {
             $stored = $this->storedInterview($pid, $record, $event);
@@ -678,9 +742,6 @@ HTML;
                 'unloading' => !empty($payload['unloading']),
             ], $t0);
             if (empty($res['ok'])) return $res;
-            // The interview is now in the record: an entry left by an earlier
-            // version of the module is no longer needed.
-            if ($stored['legacy'] !== null) $this->removeLegacyProgress($pid, $record, $event);
             return $res + ['revision' => $revision];
         }, $event);
     }

@@ -112,13 +112,24 @@ type Waiter = { resolve: () => void; reject: (error: unknown) => void };
 type Saved = { snapshot: SessionSnapshot; step: number };
 
 /**
+ * Whether two snapshots have different answers. Moving to another stage
+ * changes the session too (its update time and prompt), but keeps the
+ * network and the stage metadata, so only these two are compared.
+ */
+const answersDiffer = (a: SessionSnapshot, b: SessionSnapshot | undefined) =>
+  !b || a.network !== b.network || a.stageMetadata !== b.stageMetadata;
+
+/**
  * When the interview is saved into the record. Like the pages of a
  * multi-page survey, the interview is saved when the participant moves to
  * another stage after changing something, not on every change:
  *
- * - at the end of a stage whose answers changed (the step changes);
- * - when the interview asks for everything to be written now: the page is
- *   being hidden or closed, the participant exits, or the interview finishes;
+ * - at the end of a stage whose answers changed (the step changes). A change
+ *   that only comes from moving between stages waits for the next save point;
+ * - when the page is hidden or closed, when the participant exits, and when
+ *   the interview finishes. The host calls save() for these itself (see
+ *   App.tsx), because the interview's own flush writes only a changed
+ *   session and does not know about a change of step alone;
  * - after IDLE_SAVE_MS without a change, if anything is not saved yet (the
  *   step alone, or answers on a stage that the participant has stopped
  *   working on).
@@ -140,6 +151,8 @@ export class SavePoints {
   private waiters: Waiter[] = [];
   private idle: ReturnType<typeof setTimeout> | undefined;
   private queue: Promise<void> = Promise.resolve();
+  /** The save on the wire, so that the same state is not sent twice. */
+  private sending: (Saved & { done: Promise<void> }) | null = null;
 
   private readonly sync: ProgressSync;
   private readonly progressOf: (
@@ -168,8 +181,10 @@ export class SavePoints {
 
   /** The interview's onSync: a change to the session. */
   change(snapshot: SessionSnapshot, options: SyncOptions): Promise<void> {
-    this.snapshot = snapshot;
-    this.snapshotStep = this.step;
+    if (snapshot !== this.snapshot) {
+      this.snapshot = snapshot;
+      this.snapshotStep = this.step;
+    }
     // A save while the page closes has no time to encrypt a copy.
     if (!options.unloading) this.sync.record(this.progressNow());
     const settled = new Promise<void>((resolve, reject) => {
@@ -185,7 +200,7 @@ export class SavePoints {
     if (step === this.step) return;
     this.step = step;
     this.sync.record(this.progressNow());
-    if (this.snapshot !== this.saved?.snapshot)
+    if (answersDiffer(this.snapshot, this.saved?.snapshot))
       void this.save(false).catch(() => {});
     else this.armIdle();
   }
@@ -207,8 +222,16 @@ export class SavePoints {
         for (const w of waiting) w.resolve();
         return;
       }
+      // The page hide and the interview's own flush can both ask for the
+      // same state: the second waits for the first.
+      const same =
+        this.sending?.snapshot === snapshot && this.sending.step === step
+          ? this.sending.done
+          : null;
+      const done = same ?? this.sync.send(progress, unloading);
+      if (!same) this.sending = { snapshot, step, done };
       try {
-        await this.sync.send(progress, unloading);
+        await done;
         this.saved = { snapshot, step };
         for (const w of waiting) w.resolve();
       } catch (error) {
@@ -216,6 +239,8 @@ export class SavePoints {
         // Try again after the next quiet period.
         this.armIdle();
         throw error;
+      } finally {
+        if (this.sending?.done === done) this.sending = null;
       }
     };
     // The page may be gone before a queued save could start.

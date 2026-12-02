@@ -34,11 +34,19 @@
 // export <record>: REDCap's export of an in-progress record (API).
 // measure <record>: audit entries, stored network files and module log
 //   entries of a record (works with every version of the module).
+// step-close: move to the next stage without changing anything and close
+//   the tab at once: another browser resumes at the new stage.
+// finish-resume: stop on the Finish stage and close the tab; another browser
+//   resumes on the Finish stage and finishes without changing anything (its
+//   first write is the finish, with seq 0).
 // legacy-prepare: (run with an earlier version of the module, which saved
 //   progress in its log) start an interview and stop at the ordinal bin
-//   stage; writes <state>/legacy.json.
-// legacy-resume: (run with this version) resume that interview in another
-//   browser, and check that the first save moves it into the record.
+//   stage; adds the record to <state>/legacy.json. Run it twice, then delete
+//   the second record's data (for example with SQL, as a deletion that the
+//   earlier version did not clean up after).
+// legacy-migrate: (run with this version) the first request moves the first
+//   record's interview into the record and removes both log entries; the
+//   interview resumes, and the move does not run again.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -788,6 +796,68 @@ if (scenario === 'measure') {
   out.summary = await recordSummary(project, arg);
 }
 
+if (scenario === 'step-close') {
+  // Moving to another stage without changing anything, then closing the tab
+  // at once: the save sent while the tab closes contains the new stage.
+  const context = await browser.newContext();
+  const s = await startSurvey(context, 'Stepper');
+  out.record = s.record;
+  await driveSnaaps(s.frame, s.page, {
+    stopWhen: (t) => t.startsWith('Name the people you know'),
+  });
+  await savesSettled(s.page);
+  const saves0 = (await timings(s.page)).progressSaves ?? 0;
+  await toStage(s.frame, s.page, STAGE_5);
+  out.savesAfterStageChange =
+    ((await timings(s.page)).progressSaves ?? 0) - saves0;
+  await s.page.close();
+  await sleep(2000);
+  out.fileProgress = (await networkFile(project, s.record))?.progress;
+  const fresh = await browser.newContext();
+  const other = await reopen(fresh, s.url);
+  out.resumedAt = other.at.slice(0, 60);
+  await fresh.close();
+  await context.close();
+  out.pass =
+    out.savesAfterStageChange === 0 &&
+    out.fileProgress?.unloading === true &&
+    out.resumedAt.includes(STAGE_5);
+}
+
+if (scenario === 'finish-resume') {
+  const END = 'You have reached the end of the interview';
+  const context = await browser.newContext();
+  const s = await startSurvey(context, 'Finisher');
+  out.record = s.record;
+  await driveSnaaps(s.frame, s.page, { stopWhen: (t) => t.includes(END) });
+  await savesSettled(s.page);
+  await s.page.close();
+  await sleep(2000);
+  out.fileProgress = (await networkFile(project, s.record))?.progress;
+  await context.close();
+
+  const fresh = await browser.newContext();
+  const b = await reopen(fresh, s.url);
+  out.resumed = { at: b.at.slice(0, 60), sync: b.sync };
+  out.result = await driveSnaaps(b.frame, b.page);
+  await b.page.waitForSelector('text=How easy was the interview?', {
+    timeout: 30000,
+  });
+  await shot(b.page, 'finished');
+  const rows = await record(project, s.record);
+  out.ncStatus = rows.find((r) => r.nc_status !== '')?.nc_status;
+  const network = await networkFile(project, s.record);
+  out.finish = network?.finish ?? null;
+  out.finalProgress = network?.progress;
+  await fresh.close();
+  out.pass =
+    out.resumed.at.includes(END) &&
+    out.resumed.sync.seq === 0 &&
+    out.result === 'finished' &&
+    out.ncStatus === '2' &&
+    out.finish !== null;
+}
+
 if (scenario === 'legacy-prepare') {
   const context = await browser.newContext();
   const s = await startSurvey(context, 'Legacy');
@@ -799,24 +869,57 @@ if (scenario === 'legacy-prepare') {
   await sleep(4000);
   out.entries = legacyProgressEntries(project.pid, s.record);
   out.summary = await recordSummary(project, s.record);
-  fs.writeFileSync(
-    `${state}/legacy.json`,
-    JSON.stringify({ record: s.record, url: s.url }),
-  );
+  const file = `${state}/legacy.json`;
+  const prepared = fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, 'utf8'))
+    : [];
+  prepared.push({ record: s.record, url: s.url });
+  fs.writeFileSync(file, JSON.stringify(prepared));
   await context.close();
 }
 
-if (scenario === 'legacy-resume') {
-  const { record: recordId, url } = JSON.parse(
+if (scenario === 'legacy-migrate') {
+  // Run with this version, after legacy-prepare has made two records with
+  // log entries and the second record has been deleted. The first request
+  // (here, the participant's survey link) moves the first record's
+  // interview into the record and removes both entries.
+  const [kept, gone] = JSON.parse(
     fs.readFileSync(`${state}/legacy.json`, 'utf8'),
   );
-  out.record = recordId;
+  const allEntries = () =>
+    Number(
+      sql(
+        `select count(*) from redcap_external_modules_log where project_id = ${project.pid} and message = 'nc-progress'`,
+      ),
+    );
+  const moduleId = sql(
+    "select external_module_id from redcap_external_modules where directory_prefix = 'network_canvas'",
+  );
+  const flag = () =>
+    sql(
+      `select value from redcap_external_module_settings where external_module_id = ${moduleId} and project_id = ${project.pid} and \`key\` = 'legacy-progress-moved'`,
+    );
+  const moves = () =>
+    Number(
+      sql(
+        `select count(*) from redcap_external_modules_log where project_id = ${project.pid} and message = 'Network Canvas: unfinished interviews moved into records'`,
+      ),
+    );
   out.before = {
-    entries: legacyProgressEntries(project.pid, recordId).length,
-    summary: await recordSummary(project, recordId),
+    entries: allEntries(),
+    keptRecord: await recordSummary(project, kept.record),
+    goneRecordRows: (await record(project, gone.record)).length,
+    flag: flag(),
   };
   const context = await browser.newContext();
-  const r = await reopen(context, url);
+  const r = await reopen(context, kept.url);
+  out.afterFirstRequest = {
+    entries: allEntries(),
+    flag: flag(),
+    moves: moves(),
+    keptRecord: await recordSummary(project, kept.record),
+    fileProgress: (await networkFile(project, kept.record))?.progress,
+  };
   out.resumed = {
     at: r.at.slice(0, 50),
     sync: r.sync,
@@ -833,20 +936,22 @@ if (scenario === 'legacy-resume') {
   );
   await toStage(r.frame, r.page, 'How is this person related to you');
   await savesSettled(r.page);
-  out.after = {
-    entries: legacyProgressEntries(project.pid, recordId).length,
-    summary: await recordSummary(project, recordId),
-    fileProgress: (await networkFile(project, recordId))?.progress,
-    people: await people(recordId),
+  out.afterSave = {
+    summary: await recordSummary(project, kept.record),
+    people: await people(kept.record),
+    moves: moves(),
   };
   await context.close();
   out.pass =
-    out.before.entries === 1 &&
-    !out.before.summary['-']?.network &&
+    out.before.entries === 2 &&
+    !out.before.flag &&
+    out.afterFirstRequest.entries === 0 &&
+    !!out.afterFirstRequest.flag &&
+    out.afterFirstRequest.moves === 1 &&
     out.resumed.at.startsWith('How often do you interact') &&
-    out.after.entries === 0 &&
-    !!out.after.summary['-']?.network &&
-    out.after.people.length === 5;
+    out.resumed.people === 5 &&
+    out.afterSave.people.length === 5 &&
+    out.afterSave.moves === 1;
 }
 
 console.log(JSON.stringify(out, null, 1));
