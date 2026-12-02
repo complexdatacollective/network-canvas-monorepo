@@ -712,6 +712,36 @@ describe('notices, while there is no review', () => {
     expect(client.requestReview).not.toHaveBeenCalled();
   });
 
+  it('offers the researcher’s own model while every budget is spent, even with no time it starts again', async () => {
+    await openProtocol(store);
+    client.requestProviderStatus.mockResolvedValue([
+      {
+        provider: 'anthropic',
+        available: false,
+        reason: 'monthly_limit',
+        retryAt: null,
+      },
+      {
+        provider: 'openai',
+        available: false,
+        reason: 'daily_limit',
+        retryAt: null,
+      },
+    ]);
+    renderToolbar(store);
+    await waitFor(() =>
+      expect(Object.keys(store.getState().protocolReview.spent)).toHaveLength(
+        2,
+      ),
+    );
+
+    const panel = await openPanel();
+    expect(startButton(panel)).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(panel).getByRole('button', { name: 'Use your own model instead' }),
+    ).toBeVisible();
+  });
+
   it('says every budget is spent when the last provider with any refuses a review', async () => {
     client.requestProviderStatus.mockResolvedValue([
       { provider: 'anthropic', available: true, reason: null, retryAt: null },
