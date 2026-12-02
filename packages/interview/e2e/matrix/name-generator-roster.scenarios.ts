@@ -1078,7 +1078,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
         // (NameGeneratorRoster.tsx, `useEncryption && !unlocked`).
         await expect(firstOption).toHaveAttribute('aria-disabled', 'true');
 
-        // The 🔑 prompter opens a dialog in which, with no passphrase chosen
+        // The key prompter opens a dialog in which, with no passphrase chosen
         // in this interview yet, one is chosen and confirmed.
         const anon = new AnonymisationFixture(page);
         await expect(anon.prompterButton()).toBeVisible();
@@ -1086,7 +1086,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
         await expect(anon.prompterDialog()).toBeVisible();
         await anon.choosePrompterPassphrase('correct horse battery staple');
 
-        // The passphrase is accepted: the prompter (🔑) is dismissed.
+        // The passphrase is accepted: the key prompter is dismissed.
         await expect(anon.prompterButton()).toBeHidden();
 
         // With a valid passphrase the roster cards re-enable: the disabledKeys

@@ -89,14 +89,17 @@ const containerVariants = {
  * The bar's controls share its length. When a small screen and an enlarged
  * text size leave too little of it, they give up length together, down to a
  * touch-target floor, rather than push one another out of the bar. The
- * progress bar only grows, so by then it has already given way.
+ * progress bar only grows, so by then it has already given way. The floor is
+ * 44px, except on a screen under 400px along the bar (a phone on its side, for
+ * a rail), where every control showing at once would not fit at that size; there
+ * it is the 24px minimum target size of WCAG 2.2 AA.
  */
 const barControlVariants = cva({
   base: 'shrink',
   variants: {
     orientation: {
-      vertical: 'min-h-11',
-      horizontal: 'min-w-11',
+      vertical: 'min-h-11 [@media(max-height:400px)]:min-h-[24px]',
+      horizontal: 'min-w-11 [@media(max-width:400px)]:min-w-[24px]',
     },
   },
   defaultVariants: {

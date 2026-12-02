@@ -23,7 +23,7 @@ const captureModules = import.meta.glob<CaptureModule>(
 );
 
 const STAGE_BUILDERS: Record<string, StageBuilder> = {
-  'NameGenerator (protected names)': {
+  ProtectedNameGenerator: {
     build: buildEncryptedNameInterview,
     currentStep: 1,
   },
@@ -123,7 +123,7 @@ const meta: Meta<PlaygroundArgs> = {
       control: { type: 'select' },
       options: STAGE_NAMES,
       description:
-        'The interface on screen. "Protected names" adds the passphrase button.',
+        'The interface on screen. ProtectedNameGenerator adds the passphrase button.',
     },
     orientation: {
       name: 'Orientation',

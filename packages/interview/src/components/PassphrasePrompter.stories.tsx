@@ -181,7 +181,10 @@ const openPrompter = async (canvasElement: HTMLElement) => {
 export const Locked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await findKeyButton(canvasElement)).toHaveTextContent('🔑');
+    const keyButton = await findKeyButton(canvasElement);
+    await expect(
+      keyButton.querySelector('svg.lucide-key-round'),
+    ).not.toBeNull();
     await expect(
       canvas.queryByRole('option', { name: 'Alice' }),
     ).not.toBeInTheDocument();

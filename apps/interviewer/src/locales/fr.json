@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "Identifiant d’installation",
   "interviewer.settingsDialog.interview": "Entretien",
   "interviewer.settingsDialog.language": "Langue",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Permettre aux personnes participantes de passer d’une étape à l’autre en touchant la barre de progression pendant un entretien, ce qui ouvre un menu des étapes.",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Permettre aux personnes participantes de passer d’une étape à l’autre pendant un entretien en touchant le bouton de liste situé entre les flèches, ce qui ouvre un menu des étapes.",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "Les données de réseau, les réponses, les identifiants de cas, le contenu des protocoles et les fichiers de ressources ne quittent jamais cet appareil. Les statistiques d’utilisation ne contiennent pas non plus d’informations permettant d’identifier les personnes.",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "Aucune donnée des personnes participantes n’est jamais collectée.",

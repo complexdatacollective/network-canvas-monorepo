@@ -486,7 +486,9 @@ export const anonymisationScenarios: InterfaceScenarios = {
         // encryptedVariable.missingPassphrase.prompter
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
         await expect(anon.prompterButton()).toBeVisible();
-        await expect(anon.prompterButton()).toContainText('🔑');
+        await expect(
+          anon.prompterButton().locator('svg.lucide-key-round'),
+        ).toBeVisible();
 
         // A passphrase was chosen in this interview, so the prompter asks for
         // it rather than for a new one: one field, no confirmation.
@@ -593,7 +595,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
           name: 'Passphrase',
           exact: true,
         });
-        await expect(prompter).toContainText('🔑');
+        await expect(prompter.locator('svg.lucide-key-round')).toBeVisible();
         await expect(prompter).toBeInViewport({ ratio: 1 });
         await expect
           .poll(async () => {
