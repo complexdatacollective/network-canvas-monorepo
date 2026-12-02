@@ -105,7 +105,11 @@ export default function Pair({
       <motion.div
         className={cx(
           edgeColorMap[edgeColor],
-          'mx-[-1.5rem] flex h-2 w-full items-center justify-end transition-[background] duration-300 ease-out',
+          'ms-[-1.5rem] flex h-2 w-full items-center justify-end transition-[background] duration-300 ease-out',
+          // A directed line ends 2px inside the base of its arrowhead, which
+          // is 2rem long and ends at the second node's edge, so the line never
+          // shows through the head or reaches the node.
+          direction === 'forward' ? 'me-[calc(2rem-2px)]' : 'me-[-1.5rem]',
           '[--pair-edge-hidden:right_bottom] [--pair-edge-shown:left_bottom] rtl:[--pair-edge-hidden:left_bottom] rtl:[--pair-edge-shown:right_bottom]',
           'bg-[linear-gradient(to_right,var(--edge-color)_50%,transparent_50%)] bg-size-[200%_100%] rtl:bg-[linear-gradient(to_left,var(--edge-color)_50%,transparent_50%)]',
         )}

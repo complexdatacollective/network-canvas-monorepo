@@ -54,3 +54,26 @@ export const expectArrowPointsAtTarget = (pair: () => ArrowheadPair) =>
     },
     { timeout: 5_000 },
   );
+
+/**
+ * The line ends at the base of the arrowhead, within the 2px by which it runs
+ * under the head, so it does not show through the head or reach the node. In
+ * either direction the line's end is the edge of its box nearest the target.
+ */
+export const expectLineStopsAtArrowBase = (pair: () => ArrowheadPair) =>
+  waitFor(
+    async () => {
+      const { arrowhead, target } = pair();
+      const line = arrowhead.parentElement;
+      if (!line) throw new Error('The arrowhead has no line.');
+      const { base } = arrowGeometry(pair());
+      const lineBox = line.getBoundingClientRect();
+      const rtl = getComputedStyle(arrowhead).direction === 'rtl';
+      const lineEnd = rtl ? lineBox.left : lineBox.right;
+      await expect(Math.abs(lineEnd - base)).toBeLessThanOrEqual(2.5);
+      const targetBox = target.getBoundingClientRect();
+      const targetEdge = rtl ? targetBox.right : targetBox.left;
+      await expect(Math.abs(lineEnd - targetEdge)).toBeGreaterThan(20);
+    },
+    { timeout: 5_000 },
+  );

@@ -14,6 +14,7 @@ import Pair from './Pair';
 import {
   type ArrowheadPair,
   expectArrowPointsAtTarget,
+  expectLineStopsAtArrowBase,
 } from './pairArrowheadGeometry';
 
 const PERSON = testTypeId('person');
@@ -175,7 +176,9 @@ const topmostInOverlap = (node: Element, line: Element) => {
 
 /**
  * A connected directed pair draws the line with an arrowhead at the second
- * node. The line runs under the nodes at each end, so both nodes show whole.
+ * node. The line runs under the first node, so it shows whole, and stops at
+ * the base of the arrowhead, so no line shows through the head or reaches the
+ * second node.
  */
 export const DirectedWithEdge: Story = {
   args: { direction: 'forward', hasEdge: true },
@@ -184,17 +187,17 @@ export const DirectedWithEdge: Story = {
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
     );
-    for (const node of [line.previousElementSibling, line.nextElementSibling]) {
-      if (!node) throw new Error('The line has no node at one end.');
-      const topmost = topmostInOverlap(node, line);
-      await expect(topmost !== null && node.contains(topmost)).toBe(true);
-      await expect(topmost !== null && line.contains(topmost)).toBe(false);
-    }
+    const source = line.previousElementSibling;
+    if (!source) throw new Error('The line has no node at its start.');
+    const topmost = topmostInOverlap(source, line);
+    await expect(topmost !== null && source.contains(topmost)).toBe(true);
+    await expect(topmost !== null && line.contains(topmost)).toBe(false);
     // The arrowhead is the only sign of the direction asked, so once shown it
     // is never faded. Left to right, it points right as drawn.
     const arrowhead = await shownArrowhead(canvasElement);
     await expect(getComputedStyle(arrowhead).scale).toBe('none');
     await expectArrowPointsAtTarget(() => linePair(canvasElement));
+    await expectLineStopsAtArrowBase(() => linePair(canvasElement));
   },
 };
 
@@ -230,5 +233,6 @@ export const DirectedWithEdgeRightToLeft: Story = {
     const arrowhead = await shownArrowhead(canvasElement);
     await expect(getComputedStyle(arrowhead).scale).toBe('-1 1');
     await expectArrowPointsAtTarget(() => linePair(canvasElement));
+    await expectLineStopsAtArrowBase(() => linePair(canvasElement));
   },
 };
