@@ -321,17 +321,24 @@ function renderStage(
   return { store, view, getDndStore: () => dndStore!, attributesOf };
 }
 
-const startDragOf = (getDndStore: () => StoreApi<DndStore>, node: NcNode) =>
+const startDragOf = (
+  getDndStore: () => StoreApi<DndStore>,
+  ...nodes: NcNode[]
+) =>
   act(() => {
-    getDndStore().getState().startDrag(
-      {
-        id: node[entityPrimaryKeyProperty],
-        type: 'NODE',
-        metadata: node,
-        _sourceZone: null,
-      },
-      { x: 0, y: 0, width: 10, height: 10 },
-    );
+    getDndStore()
+      .getState()
+      .startDrag(
+        {
+          id: nodes[0]![entityPrimaryKeyProperty],
+          type: 'NODE',
+          items: nodes,
+          sourceIds: nodes.map((node) => node[entityPrimaryKeyProperty]),
+          mode: 'pointer',
+          _sourceZone: null,
+        },
+        { x: 0, y: 0, width: 10, height: 10 },
+      );
   });
 
 const binListZone = (index: number) =>
@@ -449,7 +456,7 @@ describe('OrdinalBin in select mode (#1652)', () => {
     );
     act(() => {
       dragged.getDndStore().getState().setActiveDropTarget(binListZone(1));
-      dragged.getDndStore().getState().endDrag();
+      dragged.getDndStore().getState().endDrag(true);
     });
     await waitFor(() =>
       expect(dragged.attributesOf('a')?.[CLOSENESS_VAR]).toBe(2),
@@ -476,12 +483,42 @@ describe('OrdinalBin in select mode (#1652)', () => {
     );
     await act(async () => {
       dragged.getDndStore().getState().setActiveDropTarget(binListZone(1));
-      dragged.getDndStore().getState().endDrag();
+      dragged.getDndStore().getState().endDrag(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(dragged.attributesOf('z')).toBeUndefined();
     expect(sounds.play).not.toHaveBeenCalled();
+  });
+
+  it('places everyone dropped together, past one whose placement is refused, and is heard once', async () => {
+    const sounds = createSoundSpy();
+    const dragged = renderStage('drag', undefined, undefined, sounds);
+    // Zed is not in the session, so his placement is refused.
+    startDragOf(
+      dragged.getDndStore,
+      person('a', 'Ann'),
+      person('z', 'Zed'),
+      person('c', 'Cal'),
+    );
+    await waitFor(() =>
+      expect(
+        dragged.getDndStore().getState().getDropTargetState(binListZone(1))
+          ?.canDrop,
+      ).toBe(true),
+    );
+    act(() => {
+      dragged.getDndStore().getState().setActiveDropTarget(binListZone(1));
+      dragged.getDndStore().getState().endDrag(true);
+    });
+
+    await waitFor(() =>
+      expect(dragged.attributesOf('c')?.[CLOSENESS_VAR]).toBe(2),
+    );
+    expect(dragged.attributesOf('a')?.[CLOSENESS_VAR]).toBe(2);
+    expect(dragged.attributesOf('b')?.[CLOSENESS_VAR]).toBeUndefined();
+    expect(dragged.attributesOf('z')).toBeUndefined();
+    expect(sounds.play.mock.calls).toEqual([['toggle-on']]);
   });
 
   it.each([

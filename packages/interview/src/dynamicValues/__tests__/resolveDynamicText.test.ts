@@ -31,6 +31,7 @@ import {
 
 const NAME = testVariableId('name');
 const AGE = testVariableId('age');
+const GREETING_ID = testVariableId('greeting');
 /** The text a page shows for `html`, read from the parsed document. */
 const drawnText = (html: string): string =>
   new DOMParser().parseFromString(html, 'text/html').body.textContent;
@@ -72,8 +73,11 @@ const formatters = (locale = 'en'): DynamicValueFormatters => ({
   defaultNodeLabel: () => undefined,
 });
 
-const resolve = (message: string, ego: Record<string, unknown>) =>
-  resolveDynamicText(message, 'en', sources(ego), formatters());
+const resolve = (
+  message: string,
+  ego: Record<string, unknown>,
+  locale = 'en',
+) => resolveDynamicText(message, locale, sources(ego), formatters(locale));
 
 describe('resolveDynamicText', () => {
   it('leaves text that shows no value to the ordinary formatter', () => {
@@ -81,6 +85,59 @@ describe('resolveDynamicText', () => {
     expect(resolve("'{'quoted'}'", {})).toBeUndefined();
     // A message that does not parse is formatted as any other.
     expect(resolve(`{${N.name}, select, other {}`, {})).toBeUndefined();
+  });
+
+  it('keeps a value in its place in the sentence that it is read in as one string', () => {
+    const asking = (locale: string) => (name: string) =>
+      resolve(`Who knows {${N.name}}?`, { [NAME]: name }, locale);
+    // In Arabic every value is isolated, so a Latin name that ends in
+    // punctuation keeps it at its own end.
+    expect(asking('ar')('team-b!')?.text).toBe(
+      'Who knows \u2068team-b!\u2069?',
+    );
+    // In English only a value with right-to-left text in it is isolated.
+    expect(asking('en')('team-b!')?.text).toBe('Who knows team-b!?');
+    expect(asking('en')('سارة')?.text).toBe('Who knows \u2068سارة\u2069?');
+    // On screen each value is already set apart, so the parts are as they were.
+    expect(asking('ar')('team-b!')?.parts).toEqual([
+      'Who knows ',
+      { name: N.name, text: 'team-b!' },
+      '?',
+    ]);
+  });
+
+  it('isolates the values in wording that the sentence shows, but not the wording', () => {
+    const greeting = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'ego',
+      id: GREETING_ID,
+    });
+    const withGreeting = (name: string): DynamicValueSources => ({
+      ...sources({ [NAME]: name }),
+      codebook: {
+        ego: {
+          variables: VARIABLES,
+          dynamicAttributes: {
+            [GREETING_ID]: {
+              name: 'greeting',
+              text: { en: `Dear **{${N.name}}**` },
+            },
+          },
+        },
+      },
+    });
+    const greet = (locale: string, name: string) =>
+      resolveDynamicText(
+        `{${greeting}}, welcome.`,
+        locale,
+        withGreeting(name),
+        formatters(locale),
+      )?.text;
+    // The wording reads as its words, without markup; only the value in it
+    // is isolated, as any other value is.
+    expect(greet('ar', 'team-b!')).toBe('Dear \u2068team-b!\u2069, welcome.');
+    expect(greet('en', 'team-b!')).toBe('Dear team-b!, welcome.');
+    expect(greet('en', 'سارة')).toBe('Dear \u2068سارة\u2069, welcome.');
   });
 
   it('warns once in development about a name that stands for nothing, naming it but no value', () => {

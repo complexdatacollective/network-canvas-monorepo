@@ -1,3 +1,8 @@
+import {
+  FIRST_STRONG_ISOLATE,
+  isolatedArgumentNames,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
 import { getMarkdownAttributeValues } from '@codaco/fresco-ui/RenderMarkdown';
 import {
   type AttributeReading,
@@ -12,12 +17,17 @@ import {
   type DynamicValueReference,
   type DynamicValueRole,
   dynamicValueReferencesIn,
+  inlineMarkdownText,
   type IntrinsicDynamicValue,
   type LocaleTag,
   markdownTree,
   type Variable,
 } from '@codaco/protocol-validation';
-import { boundedCache } from '@codaco/shared-consts';
+import {
+  boundedCache,
+  type TextDirection,
+  textDirectionOf,
+} from '@codaco/shared-consts';
 
 export type { DynamicTextPart } from '@codaco/network-query';
 
@@ -59,7 +69,12 @@ export type DynamicValueFormatters = TextFormatters;
 
 export type DynamicText = Readonly<{
   parts: readonly DynamicTextPart[];
-  /** The natural sentence, values and all. */
+  /**
+   * The natural sentence, values and all, for a tooltip or anything else that
+   * reads it as one string. Each value is bidi-isolated as a protocol
+   * message's values are (see `isolatedArgumentNames`), so that a Latin name
+   * keeps its place in an Arabic sentence.
+   */
   text: string;
 }>;
 
@@ -92,6 +107,51 @@ const referencesIn: (message: string) => readonly DynamicValueReference[] =
   boundedCache(500, dynamicValueReferencesIn);
 
 /**
+ * `parts` as one sentence, read in a language written in `direction`. Each
+ * value is bidi-isolated as a protocol message's values are (see
+ * `isolatedArgumentNames`). Wording (a dynamic attribute or Label) is the
+ * researcher's text in the sentence's own language, so it is not isolated
+ * itself: it shows its words without markup, as its `text` does, with the
+ * values it shows isolated in turn.
+ */
+const sentenceOf = (
+  parts: readonly DynamicTextPart[],
+  direction: TextDirection,
+): string => {
+  const isolated = isolatedArgumentNames(
+    Object.fromEntries(
+      parts.flatMap((part) =>
+        typeof part === 'string' || part.wording === true
+          ? []
+          : [[part.name, part.text]],
+      ),
+    ),
+    direction,
+  );
+  return parts
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part.wording === true) {
+        return sentenceOf(inlineMarkdownText(part.parts), direction);
+      }
+      return isolated.has(part.name)
+        ? `${FIRST_STRONG_ISOLATE}${part.text}${POP_DIRECTIONAL_ISOLATE}`
+        : part.text;
+    })
+    .join('');
+};
+
+/**
+ * The words that `parts` show, without markup, as one line read in
+ * `locale`, with each value bidi-isolated as in `sentenceOf`: how a node's
+ * Label is shown (see `readNodeLabel`).
+ */
+export const plainSentenceOf = (
+  parts: readonly DynamicTextPart[],
+  locale: LocaleTag,
+): string => sentenceOf(inlineMarkdownText(parts), textDirectionOf(locale));
+
+/**
  * The version of `message` (written in `locale`) that the values at this
  * place read, with each value it shows formatted (see `resolveTextParts`).
  * Undefined when the message shows no values, or does not parse: such a
@@ -108,12 +168,7 @@ export const resolveDynamicText = (
   const parts = resolveTextParts(message, locale, sources, formatters, {
     onUnknownNames: warnOfUnknownNames,
   });
-  return {
-    parts,
-    text: parts
-      .map((part) => (typeof part === 'string' ? part : part.text))
-      .join(''),
-  };
+  return { parts, text: sentenceOf(parts, textDirectionOf(locale)) };
 };
 
 /**

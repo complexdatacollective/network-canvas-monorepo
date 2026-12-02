@@ -56,7 +56,7 @@ vi.mock('../../../../hooks/useCustomShapeSvgs', () => ({
 const recorded = vi.hoisted(() => ({
   typeahead: new Map<string, string>(),
   announcedNameOf: undefined as
-    | ((key: string) => string | undefined)
+    | ((keys: readonly string[]) => string | undefined)
     | undefined,
 }));
 vi.mock(
@@ -98,11 +98,11 @@ vi.mock(
       >();
     return {
       ...actual,
-      useDragAndDrop: <T,>(
-        options: Parameters<typeof actual.useDragAndDrop<T>>[0],
+      useDragAndDrop: (
+        options: Parameters<typeof actual.useDragAndDrop>[0],
       ) => {
-        recorded.announcedNameOf = options.getItemAnnouncedName;
-        return actual.useDragAndDrop<T>(options);
+        recorded.announcedNameOf = options.drag?.getAnnouncedName;
+        return actual.useDragAndDrop(options);
       },
     };
   },
@@ -146,7 +146,6 @@ describe('NodePanel with rows of a data file', () => {
                     <NodePanel
                       panelConfig={panelConfig}
                       disableDragging={false}
-                      accepts={[]}
                       panelNumber={0}
                       minimize={false}
                       onDrop={vi.fn()}
@@ -172,6 +171,6 @@ describe('NodePanel with rows of a data file', () => {
         ['row-3', 'Node 3'],
       ]),
     );
-    expect(recorded.announcedNameOf?.('row-2')).toBe('Node 2');
+    expect(recorded.announcedNameOf?.(['row-2'])).toBe('Node 2');
   });
 });

@@ -301,15 +301,19 @@ function renderStage(
 
 const startDragOf = (getDndStore: () => StoreApi<DndStore>, node: NcNode) =>
   act(() => {
-    getDndStore().getState().startDrag(
-      {
-        id: node[entityPrimaryKeyProperty],
-        type: 'NODE',
-        metadata: node,
-        _sourceZone: null,
-      },
-      { x: 0, y: 0, width: 10, height: 10 },
-    );
+    getDndStore()
+      .getState()
+      .startDrag(
+        {
+          id: node[entityPrimaryKeyProperty],
+          type: 'NODE',
+          items: [node],
+          sourceIds: [node[entityPrimaryKeyProperty]],
+          mode: 'pointer',
+          _sourceZone: null,
+        },
+        { x: 0, y: 0, width: 10, height: 10 },
+      );
   });
 
 const announcement = (name: string) =>
@@ -386,7 +390,7 @@ describe('CategoricalBin in select mode (#1652)', () => {
     );
     act(() => {
       dragged.getDndStore().getState().setActiveDropTarget(dropTargetId);
-      dragged.getDndStore().getState().endDrag();
+      dragged.getDndStore().getState().endDrag(true);
     });
     await waitFor(() =>
       expect(dragged.attributesOf('a')?.[CATEGORY_VARIABLE]).toEqual([1]),
@@ -415,7 +419,7 @@ describe('CategoricalBin in select mode (#1652)', () => {
     );
     await act(async () => {
       dragged.getDndStore().getState().setActiveDropTarget(dropTargetId);
-      dragged.getDndStore().getState().endDrag();
+      dragged.getDndStore().getState().endDrag(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 

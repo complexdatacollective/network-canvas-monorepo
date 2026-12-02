@@ -62,8 +62,6 @@ function CollectionItemComponent<T>({
     'role'?: string;
     'aria-label'?: string;
     'onKeyDown'?: React.KeyboardEventHandler<HTMLElement>;
-    'onPointerDown'?: React.PointerEventHandler;
-    'onPointerMove'?: React.PointerEventHandler;
     [key: string]: unknown;
   };
   // These DnD props are intentionally unused - Collection overrides them
@@ -90,7 +88,8 @@ function CollectionItemComponent<T>({
     [dndOnKeyDown, itemProps],
   );
 
-  // Combined ref callback that also registers the element with the layout
+  // Combined ref callback that also registers the element with the layout.
+  // The drag source joins the element's gesture recognizer through it.
   const combinedRef = useCallback(
     (el: HTMLElement | null) => {
       (localRef as React.MutableRefObject<HTMLElement | null>).current = el;
@@ -148,19 +147,19 @@ function CollectionItemComponent<T>({
         'ref': combinedRef,
         'tabIndex': itemProps.tabIndex,
         'role': 'option',
-        'aria-selected': isSelected || undefined,
+        // An option that can be selected always states whether it is, so a
+        // screen reader can say "not selected". A collection with no
+        // selection says nothing.
+        'aria-selected': itemProps['aria-selected'],
         'aria-disabled': isDisabled || undefined,
         'data-collection-item': true,
         'data-selected': isSelected || undefined,
         'data-focused': isFocused || undefined,
         'data-disabled': isDisabled || undefined,
         'data-dragging': undefined,
-        'data-drop-target': undefined,
         'onFocus': itemProps.onFocus,
         'onClick': itemProps.onClick,
         'onKeyDown': composedOnKeyDown,
-        'onPointerDown': dndDragProps.onPointerDown,
-        'onPointerMove': dndDragProps.onPointerMove,
         'id': itemId,
         ...dndDragProps,
       };

@@ -12,6 +12,7 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
+import { plainSentenceOf } from '../../dynamicValues/resolveDynamicText';
 import {
   type EncryptedValue,
   type OutcomeOf,
@@ -121,6 +122,9 @@ export function readNodeLabel(
       connectivity: context.connectivity,
       readAttribute,
       now: context.now,
+      // Each value is bidi-isolated, as in any text the interview shows as
+      // one string, so that a Latin name keeps its place in an Arabic Label.
+      wordsOf: (parts) => plainSentenceOf(parts, context.locale),
       ...(nodeNumber !== undefined && { nodeNumber }),
     });
 

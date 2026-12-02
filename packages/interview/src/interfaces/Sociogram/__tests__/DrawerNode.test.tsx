@@ -36,10 +36,10 @@ vi.mock('@codaco/fresco-ui/dnd/dnd', async (importOriginal) => {
       return {
         dragProps: {
           ref: () => undefined,
-          onPointerDown: () => undefined,
           onKeyDown: () => undefined,
         },
         isDragging: false,
+        dragMode: 'none',
       };
     },
   };
@@ -85,7 +85,7 @@ function renderDrawerNode(node: NcNode) {
   render(
     <Provider store={store}>
       <TestProtocolLocalization>
-        <DrawerNode node={node} />
+        <DrawerNode node={node} dragSource={{ type: 'EXISTING_NODE' }} />
       </TestProtocolLocalization>
     </Provider>,
   );

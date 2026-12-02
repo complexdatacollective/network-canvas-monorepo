@@ -18,6 +18,7 @@ import {
 
 import type { ConnectivityIndex } from './connectivity.ts';
 import {
+  type DynamicTextPart,
   type DynamicValueFormatters,
   encryptionOf,
   labelPartOf,
@@ -86,6 +87,7 @@ export const evaluateNodeLabel = ({
   readAttribute,
   nodeNumber,
   now,
+  wordsOf,
 }: Readonly<{
   node: NodeLabelInput;
   codebook: Codebook;
@@ -101,6 +103,13 @@ export const evaluateNodeLabel = ({
    * shown as that day wherever it is read.
    */
   now?: Date | string;
+  /**
+   * The Label's resolved parts written as one line of plain text. Without
+   * it, the Label's words, values and all (the parts' `text`). A reader that
+   * shows the Label in a sentence of its own language gives one that sets
+   * each value apart, such as the interview's bidi isolation.
+   */
+  wordsOf?: (parts: readonly DynamicTextPart[]) => string;
 }>): NodeLabelReading => {
   const id = node[entityPrimaryKeyProperty];
   const sources: TextSources = {
@@ -126,7 +135,9 @@ export const evaluateNodeLabel = ({
   }
   const encrypted = encryptionOf(part.parts);
   return {
-    text: part.text.replace(/\s+/g, ' ').trim(),
+    text: (wordsOf === undefined ? part.text : wordsOf(part.parts))
+      .replace(/\s+/g, ' ')
+      .trim(),
     showsEncrypted: encrypted !== undefined,
     waitingFor: (encrypted?.waitingFor ?? []).map((variableId) => ({
       variableId,

@@ -1,15 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef, useState } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { useDragSource } from './dnd/useDragSource';
 import { useFitText } from './hooks/useFitText';
 import Node, { labelVariants, NodeColors, type NodeShapeProp } from './Node';
 import {
   canvasSupportsColorSpace,
   contrastRatio,
 } from './storybook-support/colorContrast';
+import { withDndStoreProvider } from './storybook-support/withDndStoreProvider';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
+
+/**
+ * A node made a drag source in the way that a host makes one: the props of the
+ * drag source are spread onto the node, and the two share one gesture
+ * recognizer.
+ */
+function DraggableNode({
+  onDragEnd,
+  ...props
+}: ComponentProps<typeof Node> & {
+  onDragEnd?: (result: { cancelled: boolean }) => void;
+}) {
+  const label = props.label ?? 'Node';
+  const { dragProps } = useDragSource({
+    payload: () => ({ type: 'person', items: [{ label }] }),
+    announcedName: label,
+    onDragEnd,
+  });
+  return <Node {...props} {...dragProps} />;
+}
 
 const meta: Meta<typeof Node> = {
   title: 'Components/Node',
@@ -31,22 +53,23 @@ Nodes represent people, places, organizations, or other entities in social netwo
 - **Disabled**: Desaturated, no pointer events
 
 ## Gestures
-The node is the single gesture recognizer for its own pointer sequence. The
-handlers you declare say which gestures exist, and the node classifies each
-gesture as exactly one of them and renders every visual consequence itself:
-- **onClick**: taps and keyboard activation — pointer cursor, press animation,
-  a tab stop, and \`aria-pressed\` from \`selected\`. The handler receives
-  \`details.source\` ('pointer' | 'keyboard').
-- **onLongPress**: a press held still — the filling hold indicator. Fires in
-  addition to the built-in clipped-label reveal.
-- **onDragStart / onDragMove / onDragEnd**: movement past the drag threshold —
-  grab/grabbing cursor, pointer capture, \`data-node-dragging\`, touch-action none.
-  Hosts implement the effects (where the node moves, what the payload is).
+Each element has one gesture recognizer, which classifies every pointer
+sequence on it as exactly one gesture. The node takes part in the recognizer of
+its own element:
+- **onClick**: taps and keyboard activation. The node shows a pointer cursor and
+  the press animation, takes a tab stop, and sets \`aria-pressed\` from
+  \`selected\`. The handler receives \`details.source\` ('pointer' | 'keyboard').
+- **onLongPress**: a press held still, shown by the filling hold indicator. It
+  fires in addition to the built-in reveal of a clipped label.
+- **Dragging**: spread the props of a drag source (\`useDragSource\`) onto the
+  node. The drag source joins the same recognizer, so movement past the drag
+  distance is a drag. The node shows a grab cursor, and a grabbing cursor and
+  \`data-dragging\` while it is dragged. A drag source also gives the node a
+  tab stop, because Ctrl+D picks it up from the keyboard.
 
 A gesture is never two things at once: a drag is not also a tap, a hold is not
-also a tap, and a drag withdraws a hold's result. External drag systems
-(\`useDragSource\`) may still compose their own pointer handlers; the node
-treats their movement as theirs and only withdraws its own hold.
+also a tap, and a drag withdraws what a hold revealed. The node draws the only
+hold feedback, inside its shape, even when it is a drag source.
 
 ## Labels
 Labels are fitted to the node: the type size steps down the scale until the name
@@ -597,6 +620,7 @@ export const LongLabels: Story = {
  * Declared gestures decide cursor, animation, and focusability.
  */
 export const DeclaredGestures: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="flex flex-col gap-8">
       <div>
@@ -611,17 +635,13 @@ export const DeclaredGestures: Story = {
       </div>
       <div>
         <Heading level="h3" margin="none" className="mb-2 text-sm font-medium">
-          With drag handlers (Draggable)
+          A drag source (Draggable)
         </Heading>
         <Paragraph margin="none" className="mb-4 text-xs text-current/70">
-          Declaring onDragStart makes the node draggable: grab cursor, pointer
-          capture, and data-node-dragging while dragging.
+          The props of a drag source make the node draggable: a grab cursor, a
+          tab stop for Ctrl+D, and data-dragging while it is dragged.
         </Paragraph>
-        <Node
-          label="Draggable"
-          onDragStart={() => undefined}
-          color="node-color-seq-2"
-        />
+        <DraggableNode label="Draggable" color="node-color-seq-2" />
       </div>
       <div>
         <Heading level="h3" margin="none" className="mb-2 text-sm font-medium">
@@ -631,9 +651,8 @@ export const DeclaredGestures: Story = {
           The recognizer decides which fires: a still release taps, movement
           drags — never both.
         </Paragraph>
-        <Node
+        <DraggableNode
           label="Both"
-          onDragStart={() => undefined}
           // eslint-disable-next-line no-console
           onClick={() => console.log('clicked')}
           color="node-color-seq-3"
@@ -654,15 +673,14 @@ export const DeclaredGestures: Story = {
     const canvas = within(canvasElement);
 
     // Focusable exactly when focus does something for a keyboard user.
-    // Activation earns a tab stop; a pointer-only drag with no keyboard
-    // handler would be a dead control under focus, so it earns none — hosts
-    // that supply keyboard equivalents (as the canvas does) earn it back.
+    // Activation earns a tab stop, and so does a drag source, which Ctrl+D
+    // picks up. A node that only displays something earns none.
     await expect(
       canvas.getByRole('button', { name: 'Clickable' }).tabIndex,
     ).toBe(0);
     await expect(
       canvas.getByRole('button', { name: 'Draggable' }).tabIndex,
-    ).toBe(-1);
+    ).toBe(0);
     await expect(canvas.getByRole('button', { name: 'Both' }).tabIndex).toBe(0);
     await expect(canvas.getByRole('button', { name: 'Display' }).tabIndex).toBe(
       -1,
@@ -675,11 +693,11 @@ export const DeclaredGestures: Story = {
         story: `
 Declared handlers decide the visuals:
 - **onClick**: pointer cursor + press animation + tab stop
-- **onDragStart/Move/End**: grab cursor, grabbing while dragging, \`data-node-dragging\`
+- **A drag source** (\`useDragSource\`): grab cursor, grabbing while dragging, \`data-dragging\`, and a tab stop for Ctrl+D
 - **Both**: the recognizer classifies each gesture as exactly one of them
 - **Neither**: default cursor, no animation, out of the tab order (display only)
 
-A \`style.cursor\` override still wins, for external drag systems like \`useDragSource\` that compose their own pointer handlers.
+The drag source sets the cursor through \`style.cursor\`, which the node uses in place of its own.
         `,
       },
     },
@@ -1181,16 +1199,16 @@ reader users and is hidden from them.
  * The recognizer classifies every gesture as exactly one thing.
  */
 export const GestureClassification: Story = {
+  decorators: [withDndStoreProvider],
   render: function GestureClassificationRender() {
     const [counts, setCounts] = useState({ clicks: 0, drags: 0, holds: 0 });
     return (
       <div className="flex flex-col items-center gap-4 p-16">
-        <Node
+        <DraggableNode
           label="Gesture"
           onClick={() => setCounts((c) => ({ ...c, clicks: c.clicks + 1 }))}
           onLongPress={() => setCounts((c) => ({ ...c, holds: c.holds + 1 }))}
-          onDragStart={() => setCounts((c) => ({ ...c, drags: c.drags + 1 }))}
-          onDragEnd={() => undefined}
+          onDragEnd={() => setCounts((c) => ({ ...c, drags: c.drags + 1 }))}
         />
         <output data-testid="gesture-log" className="text-sm">
           {`clicks:${counts.clicks} drags:${counts.drags} holds:${counts.holds}`}
@@ -1280,39 +1298,34 @@ const upFrom = (pointerId: number, x = 100, y = 100) =>
  * The visual and semantic states a drag moves through.
  */
 export const DragStates: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="p-16">
-      <Node
-        label="Drag me"
-        onDragStart={fn()}
-        onDragMove={fn()}
-        onDragEnd={fn()}
-      />
+      <DraggableNode label="Drag me" onDragEnd={fn()} />
     </div>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const node = canvas.getByRole('button', { name: 'Drag me' });
 
-    // At rest: draggable means grab cursor and not dragging. A pointer-only
-    // drag earns no tab stop — a keyboard user could do nothing with it; a
-    // host supplying keyboard handlers (as the canvas does) earns one.
+    // At rest: a drag source has a grab cursor, and a tab stop, because
+    // Ctrl+D picks it up from the keyboard.
     await expect(getComputedStyle(node).cursor).toBe('grab');
-    await expect(node.tabIndex).toBe(-1);
-    await expect(node).not.toHaveAttribute('data-node-dragging');
+    await expect(node.tabIndex).toBe(0);
+    await expect(node).not.toHaveAttribute('data-dragging');
 
     // Mid-drag: grabbing cursor and the dragging data state.
     downOn(node, 7);
     moveTo(7, 160, 100);
     await waitFor(() => {
-      expect(node).toHaveAttribute('data-node-dragging');
+      expect(node).toHaveAttribute('data-dragging');
       expect(getComputedStyle(node).cursor).toBe('grabbing');
     });
 
     // Released: everything returns to rest.
     upFrom(7, 160, 100);
     await waitFor(() => {
-      expect(node).not.toHaveAttribute('data-node-dragging');
+      expect(node).not.toHaveAttribute('data-dragging');
       expect(getComputedStyle(node).cursor).toBe('grab');
     });
   },
@@ -1322,7 +1335,7 @@ export const DragStates: Story = {
     docs: {
       description: {
         story:
-          'Declaring drag handlers makes the node render its own drag states: grab cursor at rest, grabbing plus `data-node-dragging` while the drag is live, and back to rest on release.',
+          'A drag source spread onto the node sets its drag states: a grab cursor at rest, a grabbing cursor and `data-dragging` while the drag is under way, and back to rest on release.',
       },
     },
   },
@@ -1332,14 +1345,10 @@ export const DragStates: Story = {
  * A hold hands off to a drag: indicator withdrawn, label withdrawn, drag live.
  */
 export const HoldToDragHandoff: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="p-24">
-      <Node
-        label={beyondAnyFit.label}
-        onClick={fn()}
-        onDragStart={fn()}
-        onDragEnd={fn()}
-      />
+      <DraggableNode label={beyondAnyFit.label} onClick={fn()} />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -1364,11 +1373,11 @@ export const HoldToDragHandoff: Story = {
     moveTo(3, 170, 100);
     await waitFor(() => {
       expect(openPopup()).toBeNull();
-      expect(node).toHaveAttribute('data-node-dragging');
+      expect(node).toHaveAttribute('data-dragging');
     });
 
     upFrom(3, 170, 100);
-    await waitFor(() => expect(node).not.toHaveAttribute('data-node-dragging'));
+    await waitFor(() => expect(node).not.toHaveAttribute('data-dragging'));
   },
   parameters: {
     layout: 'padded',

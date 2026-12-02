@@ -1,6 +1,8 @@
 import { subscribeWithSelector } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 
+import { withoutBidiFormatting } from '@codaco/app-i18n/messages';
+
 import { defaultFilterState, type FilterState } from './filtering/types';
 import { Selection } from './selection/Selection';
 import type {
@@ -181,7 +183,11 @@ function buildNodes<T>(
       key,
       type: 'item',
       value: item,
-      textValue: textValueExtractor(item),
+      // Without bidi formatting characters, which change how text is laid
+      // out but not what it says, and which nobody types: a label formatted
+      // in a right-to-left language begins with the isolate before its first
+      // value, so type-ahead would never find it by its first letter.
+      textValue: withoutBidiFormatting(textValueExtractor(item)),
       index,
       level: 0,
     };

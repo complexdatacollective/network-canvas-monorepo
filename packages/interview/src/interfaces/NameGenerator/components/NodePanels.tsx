@@ -8,6 +8,7 @@ import { type DndStore, useDndStore } from '@codaco/fresco-ui/dnd/dnd';
 import type { Panel } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
+import { readDraggedNodes } from '../../../components/dragAndDropProps';
 import Panels from '../../../components/Panels';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
 import { writeSucceeded } from '../../../forms/writeSubmissionResult';
@@ -18,6 +19,7 @@ import {
   removeNodeFromPrompt as removeNodeFromPromptAction,
 } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
+import { PROMPT_LIST_NODE, panelAcceptsNode } from '../panelAcceptsNode';
 import NodePanel from './NodePanel';
 
 /**
@@ -41,8 +43,6 @@ function NodePanels(props: NodePanelsProps) {
   const { disableAddNew, onOpenChange, animationKey } = props;
   const isDragging = useDndStore((state: DndStore) => state.isDragging);
   const dragItem = useDndStore((state: DndStore) => state.dragItem);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dragged node plus its itemType, set by the Node drag source (fresco-ui types it as a record)
-  const meta = dragItem?.metadata as NcNode & { itemType: string };
 
   const panels = useStageSelector(getPanelConfiguration);
 
@@ -59,19 +59,22 @@ function NodePanels(props: NodePanelsProps) {
     [dispatch],
   );
 
-  // Each resolves whether the person was taken off the question.
+  // Each resolves whether anyone was taken off the question.
   const createDropHandler = useCallback(
-    (dataSource: string) => async (metadata?: Record<string, unknown>) => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dropped node, set by the Node drag source (fresco-ui types it as a record)
-      const droppedNode = metadata as NcNode | undefined;
-      if (!droppedNode) return false;
-
+    (dataSource: string) => async (nodes: readonly NcNode[]) => {
       if (dataSource === 'existing') {
-        return writeSucceeded(
-          await removeNodeFromPrompt(droppedNode[entityPrimaryKeyProperty]),
-        );
+        let removed = false;
+        for (const node of nodes) {
+          removed =
+            writeSucceeded(
+              await removeNodeFromPrompt(node[entityPrimaryKeyProperty]),
+            ) || removed;
+        }
+        return removed;
       }
-      deleteNode(droppedNode[entityPrimaryKeyProperty]);
+      for (const node of nodes) {
+        deleteNode(node[entityPrimaryKeyProperty]);
+      }
       return true;
     },
     [deleteNode, removeNodeFromPrompt],
@@ -86,9 +89,15 @@ function NodePanels(props: NodePanelsProps) {
     [panelIndexes],
   );
 
+  // Whether the panel takes the drag under way, by the same rule as the panel
+  // itself (see `NodePanel`), so that a panel opens for exactly the drags
+  // that it takes.
   const isPanelCompatible = useCallback(
     (index: number) => {
-      if (!meta || panelIndexes.length !== panels?.length) {
+      if (
+        dragItem?.type !== PROMPT_LIST_NODE ||
+        panelIndexes.length !== panels?.length
+      ) {
         return false;
       }
 
@@ -96,29 +105,12 @@ function NodePanels(props: NodePanelsProps) {
 
       invariant(panel, `Panel ${index} not found`);
 
-      const panelIndex = panelIndexes[index]?.index;
-
-      // We only accept existing nodes in panels
-      if (meta.itemType !== 'EXISTING_NODE') {
-        return false;
-      }
-
-      // Rules for when panel contains existing nodes
-      if (panel.dataSource === 'existing') {
-        // Only accept nodes that were on multiple prompts (existed before this prompt)
-        return (meta.promptIDs?.length ?? 0) > 1;
-      }
-
-      // Rules for when panel contains external data:
-      // Only accept nodes that originated from this data source AND were added
-      // on the current prompt only. Nodes with multiple promptIDs came via the
-      // existing network panel, not this external data panel.
-      return (
-        (meta.promptIDs?.length ?? 0) === 1 &&
-        !!panelIndex?.has(meta[entityPrimaryKeyProperty])
+      const panelNodeIds = panelIndexes[index]?.index ?? new Set<string>();
+      return readDraggedNodes(dragItem.items).every((node) =>
+        panelAcceptsNode(panel.dataSource, panelNodeIds, node),
       );
     },
-    [meta, panelIndexes, panels],
+    [dragItem, panelIndexes, panels],
   );
 
   const isPanelOpen = useCallback(
@@ -164,7 +156,6 @@ function NodePanels(props: NodePanelsProps) {
         key={panel.id}
         panelConfig={panel}
         disableDragging={disableAddNew}
-        accepts={['EXISTING_NODE']}
         panelNumber={index} // Used to calculate highlight
         minimize={!isPanelOpen(index)}
         onDrop={createDropHandler(panel.dataSource)}

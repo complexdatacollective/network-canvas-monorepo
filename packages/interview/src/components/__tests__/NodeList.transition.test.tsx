@@ -81,7 +81,7 @@ const store = createEncryptionStore([alice, bob, carol]);
 const list = (
   items: NcNode[] | undefined,
   animationKey?: string,
-  announcedName = 'People',
+  label = 'People',
 ) => (
   <Provider store={store}>
     <TestInterviewAssets>
@@ -94,7 +94,7 @@ const list = (
                   id="people"
                   items={items}
                   animationKey={animationKey}
-                  announcedName={announcedName}
+                  aria-label={label}
                 />
               </motion.div>
             </DndStoreProvider>

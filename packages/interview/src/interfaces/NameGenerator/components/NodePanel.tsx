@@ -5,13 +5,13 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
-import type { DragMetadata, DropCallback } from '@codaco/fresco-ui/dnd/types';
 import Icon from '@codaco/fresco-ui/Icon';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { Panel as PanelType } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
+import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import Loading from '../../../components/Loading';
 import NodeList from '../../../components/NodeList';
 import Panel from '../../../components/Panel';
@@ -22,15 +22,20 @@ import { useLocalizedString } from '../../../localization/ProtocolLocalizationPr
 import { getPanelNodes } from '../../../selectors/name-generator';
 import { getStageSubject } from '../../../selectors/session';
 import { interfaceMessages } from '../../messages';
+import {
+  PANEL_NODE,
+  PROMPT_LIST_NODE,
+  panelAcceptsNode,
+} from '../panelAcceptsNode';
 import ExternalNodeItem from './ExternalNodeItem';
 
 type NodePanelProps = {
   panelConfig: PanelType;
   disableDragging: boolean;
-  accepts: string[];
   panelNumber: number;
   minimize: boolean;
-  onDrop: DropCallback;
+  /** Takes the people dropped on the panel off the prompt. */
+  onDrop: DropTargetProp['onDrop'];
   onUpdate: (nodeCount: number, nodeIndex: Set<string>) => void;
   id: string;
   animationKey?: string | number;
@@ -45,7 +50,6 @@ function NodePanel(props: NodePanelProps) {
     panelConfig,
     onDrop,
     minimize,
-    accepts,
     animationKey,
     disableDragging,
   } = props;
@@ -82,32 +86,18 @@ function NodePanel(props: NodePanelProps) {
     onUpdate(nodes.length, fullNodeIndex);
   }, [nodes.length, onUpdate, fullNodeIndex]);
 
-  const acceptsFilter = useCallback(
-    (metadata: DragMetadata | undefined) => {
-      if (!metadata) return false;
-
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dragged node plus its itemType, set by the Node drag source (fresco-ui types it as a record)
-      const node = metadata as NcNode & { itemType?: string };
-
-      // Only accept nodes from the main panel
-      if (node.itemType !== 'EXISTING_NODE') return false;
-
-      if (panelConfig.dataSource === 'existing') {
-        // Existing network panels accept nodes that were on multiple prompts
-        // (i.e. they existed before this prompt and were shown in this panel)
-        return (node.promptIDs?.length ?? 0) > 1;
-      }
-
-      // External data panels only accept nodes that originated from this
-      // specific data source (their ID exists in the full node index) AND
-      // were added on the current prompt only (promptIDs.length === 1).
-      // Nodes with multiple promptIDs came via the existing network panel.
-      return (
-        (node.promptIDs?.length ?? 0) === 1 &&
-        fullNodeIndex.has(node[entityPrimaryKeyProperty])
-      );
-    },
-    [panelConfig.dataSource, fullNodeIndex],
+  const dropTarget = useMemo(
+    () => ({
+      // The panel takes only people dragged from the list for the prompt.
+      accepts: [PROMPT_LIST_NODE],
+      announcedName: title,
+      onDrop,
+      acceptsFilter: (node: NcNode) =>
+        panelAcceptsNode(panelConfig.dataSource, fullNodeIndex, node),
+      // A person dropped back on a panel is taken off the question.
+      dropSound: 'toggle-off' as const,
+    }),
+    [title, onDrop, panelConfig.dataSource, fullNodeIndex],
   );
 
   const disabledKeys = useMemo(
@@ -183,15 +173,10 @@ function NodePanel(props: NodePanelProps) {
         <NodeList
           items={nodes}
           id={id}
-          itemType="NEW_NODE"
-          onDrop={onDrop}
-          // A person dropped back on a panel is taken off the question.
-          dropSound="toggle-off"
-          accepts={accepts}
-          acceptsFilter={acceptsFilter}
+          dragSource={{ type: PANEL_NODE }}
+          dropTarget={dropTarget}
           nodeSize="sm"
           animationKey={animationKey}
-          announcedName={title}
           disabledKeys={disabledKeys}
           {...(isExternalData && { nodeNumbers, renderItem })}
         />

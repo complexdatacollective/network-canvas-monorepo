@@ -312,3 +312,25 @@ describe('AssetBrowser while another tab owns the protocol', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('AssetBrowser used to choose a resource', () => {
+  it('announces the resource already chosen as the selected option', async () => {
+    render(
+      <Provider store={makeStore()}>
+        <ProtocolReadOnlyContext value={false}>
+          <AssetBrowser selected="present_audio" onSelect={vi.fn()} />
+        </ProtocolReadOnlyContext>
+      </Provider>,
+    );
+
+    expect(await getCard('chime.mp3')).toHaveAttribute('aria-selected', 'true');
+    expect(await getCard('participants.csv')).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(await getCard('Mapbox key')).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+  });
+});

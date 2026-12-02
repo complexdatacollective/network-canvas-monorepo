@@ -18,7 +18,6 @@ import type {
   ItemProps,
   Key,
 } from '@codaco/fresco-ui/collection/types';
-import type { DragMetadata, DropCallback } from '@codaco/fresco-ui/dnd/types';
 import { useSafeAnimate } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
@@ -32,8 +31,12 @@ import {
   useNodeLabelEncryption,
   useNodeLabeller,
 } from '../interfaces/Anonymisation/useNodeLabel';
-import type { DropSound } from '../sounds/InteractionSounds';
 import Node from './ConnectedNode';
+import {
+  type DragSourceProp,
+  type DropTargetProp,
+  toDropTargetOptions,
+} from './dragAndDropProps';
 
 // Props that NodeList always provides internally — consumers can't override these
 type InternalCollectionProps =
@@ -47,27 +50,17 @@ type InternalCollectionProps =
 
 type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> & {
   items?: NcNode[];
-  itemType?: string;
-  accepts?: string[];
-  acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
-  onDrop?: DropCallback;
   /**
-   * The sound of a drop on the list, by what `onDrop` does with the person
-   * (see `DropSound`), or a function that chooses it for each drop from the
-   * dropped person's drag metadata, for a list whose drops do different
-   * things for different people.
+   * Makes the list's people drag sources. Dragging a selected person while
+   * others are selected drags all of them.
    */
-  dropSound?: DropSound | ((metadata: DragMetadata | undefined) => DropSound);
+  dragSource?: DragSourceProp;
+  /** Makes the list a drop target. */
+  dropTarget?: DropTargetProp;
   onItemClick?: (node: NcNode) => void;
-  /**
-   * False turns off drag and drop for the list entirely: its people cannot be
-   * dragged out and nothing can be dropped in.
-   */
-  dragAndDrop?: boolean;
   /** A person shown as selected, such as the one a bin stage is placing. */
   selectedItemId?: string;
   nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
-  announcedName: string; // For accessibility announcements related to drag and drop
   testId?: string;
   /**
    * The Node number of each item that is not in the network yet, by its id,
@@ -93,13 +86,9 @@ const NO_ITEMS: NcNode[] = [];
 const NodeList = memo(
   ({
     // NodeList-specific props
-    itemType = 'NODE',
-    accepts,
-    acceptsFilter,
-    onDrop,
-    dropSound,
+    dragSource,
+    dropTarget,
     onItemClick,
-    dragAndDrop = true,
     selectedItemId,
     nodeSize = 'md',
     testId,
@@ -111,7 +100,6 @@ const NodeList = memo(
     animate = true,
     animationKey,
     emptyState = null,
-    announcedName,
     'aria-label': ariaLabel,
     'renderItem': renderItemOverride,
     // All other Collection props passed through
@@ -225,34 +213,33 @@ const NodeList = memo(
         textOf: (node: NcNode) =>
           texts.get(node[entityPrimaryKeyProperty]) ??
           labelNode(node, labelOptions(node)),
-        // A drag names the person by the label their card shows, and one
-        // whose label is blank in plain words.
-        ofKey: (key: Key) => {
-          const text = texts.get(String(key));
+        // A drag names one person by the label their card shows (one whose
+        // label is blank in plain words), and several people by their number.
+        nameOfKeys: (keys: readonly Key[]) => {
+          if (keys.length !== 1) return `${keys.length} people`;
+          const text = texts.get(String(keys[0]));
           return text === '' ? NAMELESS_NODE : text;
         },
       };
     }, [displayItems, labelNode, labelOptions]);
 
-    // Build drag and drop hooks if accepts or onDrop is provided
-    const { dragAndDropHooks } = useDragAndDrop<NcNode>({
-      announcedName,
-      getItems: (keys) => [{ type: itemType, keys }],
-      acceptTypes: accepts,
-      acceptsFilter,
-      dropFeedback: dropSound,
-      onDrop: onDrop
-        ? // Map Collection's DropEvent to the old metadata format, and say
-          // whether the list's handler took the drop.
-          (e) => onDrop(e.metadata)
-        : undefined,
-      getItemMetadata: (key) => {
-        const node = items.find(
-          (n) => n[entityPrimaryKeyProperty] === String(key),
-        );
-        return node ? { ...node, itemType } : { itemType };
+    const nodesByKey = useMemo(
+      () =>
+        new Map(
+          displayItems.map((node) => [node[entityPrimaryKeyProperty], node]),
+        ),
+      [displayItems],
+    );
+
+    // The list's people can be dragged only when it has a `dragSource`, and
+    // the list takes drops only when it has a `dropTarget`.
+    const { dragAndDropHooks } = useDragAndDrop({
+      drag: dragSource && {
+        type: dragSource.type,
+        getItem: (key) => nodesByKey.get(String(key)),
+        getAnnouncedName: typeahead.nameOfKeys,
       },
-      getItemAnnouncedName: typeahead.ofKey,
+      drop: dropTarget && toDropTargetOptions(dropTarget),
     });
 
     // Styling classes including drop state styling via data attributes
@@ -286,11 +273,20 @@ const NodeList = memo(
             type={node.type}
             size={nodeSize}
             selected={selected}
-            // Wrapping an absent handler would still hand the node a function,
-            // which it reads as "this can be tapped" and answers with a pointer
-            // cursor and press feedback. A list whose nodes are only draggable
-            // must offer no click at all.
-            onClick={onItemClick ? () => onItemClick(node) : undefined}
+            // A tap selects the person in a list that selects (whose items
+            // say whether they are selected), and is handed to
+            // `onItemClick`. Wrapping an absent handler would still hand the
+            // node a function, which it reads as "this can be tapped" and
+            // answers with a pointer cursor and press feedback, so a list
+            // whose people are only draggable offers no click at all.
+            onClick={
+              onItemClick || itemProps.onClick
+                ? (event) => {
+                    itemProps.onClick?.(event);
+                    onItemClick?.(node);
+                  }
+                : undefined
+            }
           />
         );
       },
@@ -332,7 +328,7 @@ const NodeList = memo(
             textValueExtractor={typeahead.textOf}
             layout={layout}
             renderItem={renderItem}
-            dragAndDropHooks={dragAndDrop ? dragAndDropHooks : undefined}
+            dragAndDropHooks={dragAndDropHooks}
             className={containerClasses}
             animate={animate}
             animationKey={displayAnimationKey}

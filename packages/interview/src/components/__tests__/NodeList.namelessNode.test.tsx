@@ -30,7 +30,7 @@ import NodeList from '../NodeList';
 // The name the list gives the collection for announcing a dragged item.
 const dragged = vi.hoisted(() => ({
   announcedNameOf: undefined as
-    | ((key: string) => string | undefined)
+    | ((keys: readonly string[]) => string | undefined)
     | undefined,
 }));
 vi.mock(
@@ -42,11 +42,11 @@ vi.mock(
       >();
     return {
       ...actual,
-      useDragAndDrop: <T,>(
-        options: Parameters<typeof actual.useDragAndDrop<T>>[0],
+      useDragAndDrop: (
+        options: Parameters<typeof actual.useDragAndDrop>[0],
       ) => {
-        dragged.announcedNameOf = options.getItemAnnouncedName;
-        return actual.useDragAndDrop<T>(options);
+        dragged.announcedNameOf = options.drag?.getAnnouncedName;
+        return actual.useDragAndDrop(options);
       },
     };
   },
@@ -111,7 +111,7 @@ describe('NodeList with a node whose Label comes out blank', () => {
                     <NodeList
                       id="people"
                       items={nodes}
-                      announcedName="People"
+                      dragSource={{ type: 'PEOPLE' }}
                     />
                   </motion.div>
                 </DndStoreProvider>
@@ -126,7 +126,7 @@ describe('NodeList with a node whose Label comes out blank', () => {
       await screen.findByRole('option', { name: 'Item without a name' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Bee' })).toBeInTheDocument();
-    expect(dragged.announcedNameOf?.('nameless')).toBe('Item without a name');
-    expect(dragged.announcedNameOf?.('noted')).toBe('Bee');
+    expect(dragged.announcedNameOf?.(['nameless'])).toBe('Item without a name');
+    expect(dragged.announcedNameOf?.(['noted'])).toBe('Bee');
   });
 });

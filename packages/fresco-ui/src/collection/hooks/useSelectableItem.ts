@@ -183,7 +183,11 @@ export function useSelectableItem(
         case ' ':
         case 'Enter': {
           if (selectionMode !== 'none') {
+            // Also keeps the browser from clicking the item, which would
+            // select it a second time.
             e.preventDefault();
+            // A key held down repeats its keydown, but it is still one press.
+            if (e.repeat) break;
             if (e.shiftKey && selectionMode === 'multiple') {
               selectionManager.extendSelection(key);
             } else {

@@ -10,6 +10,7 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
@@ -137,19 +138,26 @@ function renderInterface(preloadedNodes: unknown[] = []) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <InterviewQueryClientProvider protocolKey="test-protocol">
-          <ContractProvider
-            onFinish={vi.fn()}
-            onRequestAsset={vi.fn()}
-            flags={{ isE2E: false, isDevelopment: false }}
-          >
-            <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-              <StageMetadataContext.Provider value={registerBeforeNext}>
-                <TestProtocolLocalization>{children}</TestProtocolLocalization>
-              </StageMetadataContext.Provider>
-            </CurrentStepProvider>
-          </ContractProvider>
-        </InterviewQueryClientProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <TestProtocolLocalization>
+                    {children}
+                  </TestProtocolLocalization>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -375,24 +383,26 @@ describe('NetworkComposer keyboard delete (single-select edge)', () => {
     function Wrapper({ children }: { children: ReactNode }) {
       return (
         <Provider store={store}>
-          <InterviewQueryClientProvider protocolKey="test-protocol">
-            <ContractProvider
-              onFinish={vi.fn()}
-              onRequestAsset={vi.fn()}
-              flags={{ isE2E: false, isDevelopment: false }}
-            >
-              <CurrentStepProvider
-                currentStep={0}
-                onStepChange={() => undefined}
+          <DndStoreProvider>
+            <InterviewQueryClientProvider protocolKey="test-protocol">
+              <ContractProvider
+                onFinish={vi.fn()}
+                onRequestAsset={vi.fn()}
+                flags={{ isE2E: false, isDevelopment: false }}
               >
-                <StageMetadataContext.Provider value={registerBeforeNext}>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
-                </StageMetadataContext.Provider>
-              </CurrentStepProvider>
-            </ContractProvider>
-          </InterviewQueryClientProvider>
+                <CurrentStepProvider
+                  currentStep={0}
+                  onStepChange={() => undefined}
+                >
+                  <StageMetadataContext.Provider value={registerBeforeNext}>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </StageMetadataContext.Provider>
+                </CurrentStepProvider>
+              </ContractProvider>
+            </InterviewQueryClientProvider>
+          </DndStoreProvider>
         </Provider>
       );
     }

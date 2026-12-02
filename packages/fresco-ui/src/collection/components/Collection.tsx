@@ -81,6 +81,7 @@ function CollectionContent<T extends Record<string, unknown>>({
   fade,
   orientation,
   layoutGroupId,
+  movingInKeys,
   // Sort props
   sortBy,
   sortDirection,
@@ -279,6 +280,7 @@ function CollectionContent<T extends Record<string, unknown>>({
           collectionId={collectionId}
           dragAndDropHooks={dragAndDropHooks}
           layoutGroupId={layoutGroupId}
+          movingInKeys={movingInKeys}
         />
       )}
       {showEmptyState && (
@@ -394,6 +396,7 @@ export function Collection<T extends Record<string, unknown>>({
   fade,
   orientation,
   layoutGroupId,
+  movingInKeys,
   // Sort props
   sortBy,
   sortDirection,
@@ -490,6 +493,7 @@ export function Collection<T extends Record<string, unknown>>({
         fade={fade}
         orientation={orientation}
         layoutGroupId={layoutGroupId}
+        movingInKeys={movingInKeys}
         // Sort props
         sortBy={sortBy}
         sortDirection={sortDirection}

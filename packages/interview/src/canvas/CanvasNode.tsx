@@ -1,14 +1,15 @@
 'use client';
 
-import { type RefObject, useCallback, useMemo } from 'react';
-import type { StoreApi } from 'zustand';
+import { type RefObject, useCallback } from 'react';
 
-import type { DndStore } from '@codaco/fresco-ui/dnd/dnd';
 import type { ActivationSource } from '@codaco/fresco-ui/Node';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import Node from '../components/ConnectedNode';
+import type { DragSourceProp } from '../components/dragAndDropProps';
+import { NAMELESS_NODE } from '../interfaces/Anonymisation/nodeLabel';
+import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { type CanvasNodeDragEnd, useCanvasDrag } from './useCanvasDrag';
 import { type CanvasStoreApi, useCanvasStore } from './useCanvasStore';
 
@@ -49,10 +50,11 @@ type CanvasNodeProps = {
     moveNode: (nodeId: string, position: { x: number; y: number }) => void;
     releaseNode: (nodeId: string) => void;
   } | null;
-  /** DnD item type registered while dragging, so drop targets can accept the node. */
-  dragItemType?: string;
-  /** Shared DnD store driven while dragging (required for dragItemType to take effect). */
-  dndStore?: StoreApi<DndStore> | null;
+  /**
+   * Offers the node to drop targets (such as the drawer of people not yet
+   * placed) while it is dragged.
+   */
+  dragSource?: DragSourceProp;
   /** Keyboard equivalent of dragging the node off the canvas (Delete/Backspace). */
   onRemove?: ((nodeId: string) => void) | null;
 };
@@ -69,8 +71,7 @@ export default function CanvasNode({
   disabled = false,
   allowRepositioning = true,
   simulation = null,
-  dragItemType,
-  dndStore = null,
+  dragSource,
   onRemove = null,
 }: CanvasNodeProps) {
   const nodeId = node[entityPrimaryKeyProperty];
@@ -97,33 +98,33 @@ export default function CanvasNode({
     [onSelect, nodeId],
   );
 
-  // Metadata mirrors DrawerNode's drag source so drop handlers can treat
-  // canvas-originated and drawer-originated nodes uniformly.
-  const dndItem = useMemo(
-    () =>
-      dragItemType
-        ? { type: dragItemType, metadata: { ...node, nodeId, id: nodeId } }
-        : null,
-    [dragItemType, node, nodeId],
-  );
-
   const canReposition = !disabled && allowRepositioning;
+  // A keyboard drag names the person by the label that the node shows, and
+  // one whose label is blank in plain words.
+  const label = useNodeLabel(node) || NAMELESS_NODE;
 
   const { dragProps, isDragging } = useCanvasDrag({
-    nodeId,
+    node,
     canvasRef,
     store,
     onDragEnd,
     disabled: !canReposition,
     simulation,
-    dndItem,
-    dndStore,
+    dragSource,
+    announcedName: label,
     onRemove,
   });
 
   if (!position) return null;
 
-  const { onKeyDown, ...dragHandlers } = dragProps;
+  // The node is already a button named by its label: the drag source's role
+  // and name are left off.
+  const {
+    'role': _role,
+    'aria-label': _ariaLabel,
+    'style': dragStyle,
+    ...dragHandlers
+  } = dragProps;
 
   return (
     <Node
@@ -135,12 +136,12 @@ export default function CanvasNode({
       disabled={disabled}
       size="sm"
       onClick={onSelect ? handleClick : undefined}
-      // Declaring drag handlers makes Node the drag's gesture owner — cursor,
-      // pointer capture, data-node-dragging, and never-also-a-tap all follow.
+      // The drag source joins the node's gesture recognizer, so a press is
+      // classified once: the cursor, pointer capture, data-dragging and
+      // never-also-a-tap all follow. Its keyboard handler (nudging, Delete,
+      // Ctrl+D) is the node's claim to a tab stop, so the props are only
+      // passed while the node can actually be moved.
       {...(canReposition ? dragHandlers : null)}
-      // The keyboard handler is the node's claim to a tab stop, so it is only
-      // passed while its actions (nudging, Delete) can actually run.
-      onKeyDown={canReposition ? onKeyDown : undefined}
       // The canvas itself watches pointer-down for background taps and lasso
       // starts; a press on a node is neither.
       onPointerDown={stopPropagation}
@@ -148,6 +149,7 @@ export default function CanvasNode({
       // (the unplaced-node drawer sits at z-10).
       className={cx('absolute outline-offset-8!', isDragging && 'z-20')}
       style={{
+        ...(canReposition ? dragStyle : null),
         left: `${position.x * 100}%`,
         top: `${position.y * 100}%`,
         // The independent `translate` property, not `transform`: the press

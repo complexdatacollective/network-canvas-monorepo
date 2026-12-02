@@ -38,7 +38,7 @@ describe('NodeBin', () => {
   const renderBin = () =>
     render(
       <DndStoreProvider>
-        <NodeBin accepts={() => true} dropHandler={vi.fn()} />
+        <NodeBin accepts={['EXISTING_NODE']} onDrop={vi.fn()} />
       </DndStoreProvider>,
     );
 
@@ -83,7 +83,7 @@ describe('NodeBin drops', () => {
   // generator's does.
   function renderBin() {
     const sounds = createSoundSpy();
-    const dropHandler = vi.fn();
+    const onDrop = vi.fn();
     let dndStore: StoreApi<DndStore> | undefined;
     render(
       <DndStoreProvider>
@@ -93,31 +93,27 @@ describe('NodeBin drops', () => {
               dndStore = store;
             }}
           />
-          <NodeBin
-            accepts={(node) =>
-              'itemType' in node && node.itemType === 'EXISTING_NODE'
-            }
-            dropHandler={dropHandler}
-          />
+          <NodeBin accepts={['EXISTING_NODE']} onDrop={onDrop} />
         </InteractionSoundsProvider>
       </DndStoreProvider>,
     );
-    // Drops a person of the type the bin takes, whose metadata the stage's
-    // filter judges, on the bin.
-    const dropOnBin = (itemType: string) => {
+    const person = (id: string) => ({
+      [entityPrimaryKeyProperty]: id,
+      type: 'person',
+      [entityAttributesProperty]: {},
+    });
+    // Drops people dragged as `type` on the bin.
+    const dropOnBin = (type: string, ids: string[] = ['a']) => {
       const store = dndStore;
       if (!store) throw new Error('No drag and drop store');
       act(() => {
         store.getState().startDrag(
           {
-            id: 'a',
-            type: 'EXISTING_NODE',
-            metadata: {
-              [entityPrimaryKeyProperty]: 'a',
-              type: 'person',
-              [entityAttributesProperty]: {},
-              itemType,
-            },
+            id: ids[0]!,
+            type,
+            items: ids.map(person),
+            sourceIds: ids,
+            mode: 'pointer',
             _sourceZone: null,
           },
           { x: 0, y: 0, width: 10, height: 10 },
@@ -125,23 +121,30 @@ describe('NodeBin drops', () => {
       });
       act(() => {
         store.getState().setActiveDropTarget('node-bin');
-        store.getState().endDrag();
+        store.getState().endDrag(true);
       });
     };
-    return { sounds, dropHandler, dropOnBin };
+    return { sounds, onDrop, dropOnBin, person };
   }
 
   it('takes a person the stage lets go in the bin, with the bin’s sound', () => {
-    const { sounds, dropHandler, dropOnBin } = renderBin();
+    const { sounds, onDrop, dropOnBin, person } = renderBin();
     dropOnBin('EXISTING_NODE');
-    expect(dropHandler).toHaveBeenCalledTimes(1);
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith([person('a')]);
+    expect(sounds.play.mock.calls).toEqual([['discard']]);
+  });
+
+  it('takes everyone a drag carries, with one sound', () => {
+    const { sounds, onDrop, dropOnBin, person } = renderBin();
+    dropOnBin('EXISTING_NODE', ['a', 'b']);
+    expect(onDrop).toHaveBeenCalledExactlyOnceWith([person('a'), person('b')]);
     expect(sounds.play.mock.calls).toEqual([['discard']]);
   });
 
   it('does not take a person the stage keeps out of the bin, and makes no sound', () => {
-    const { sounds, dropHandler, dropOnBin } = renderBin();
+    const { sounds, onDrop, dropOnBin } = renderBin();
     dropOnBin('NEW_NODE');
-    expect(dropHandler).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
     expect(sounds.play).not.toHaveBeenCalled();
   });
 });
