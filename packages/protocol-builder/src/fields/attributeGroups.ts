@@ -1,19 +1,25 @@
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import type {
+  Codebook,
+  ColorReference,
+  DynamicValueRole,
+} from '@codaco/protocol-validation';
+
+import { protocolColor } from '../protocolColor.ts';
+import type { VariablePickerGroup } from './VariablePickerList.tsx';
 
 /**
  * The headings of the groups in an attribute list, in one place, so that the
- * Attribute menu in text, the field picker of a form and the rule pickers
- * name each group in the same words.
+ * Insert attribute menu in text, the field picker of a form and the rule
+ * pickers name each group in the same words.
  *
- * Attribute lists use them in the order in which they are declared here: the
- * attributes of the node or edge that the text refers to, then the
- * participant's. Rule pickers inside a form put the answers on the form
- * first. The Attribute menu of wording that Network Canvas supplies has
- * groups of its own: its placeholders, then its choices and numbers.
- *
- * The Insert attribute menu of researcher text groups what it lists by the
- * entity in context instead (`entityGroupMessages`): each entity's
- * attributes, dynamic attributes and functions under its name.
+ * A list of the attributes of an entity heads them with the entity
+ * (`entityHeading`: Participant, Node, Edge, First node…) and then
+ * "Attributes" (`entityGroupMessages`), as the Insert attribute menu does
+ * for each entity in context. Rule pickers inside a form put the answers on
+ * the form first. The Placeholder menu of wording that Network Canvas
+ * supplies has groups of its own: its placeholders, then its choices and
+ * numbers.
  */
 export const attributeGroupMessages = defineMessages({
   formAnswers: {
@@ -27,24 +33,6 @@ export const attributeGroupMessages = defineMessages({
     defaultMessage: 'Answers from earlier stages',
     description:
       'Heading of a group in an attribute list inside a form, above the attributes whose values were recorded before this form.',
-  },
-  node: {
-    id: 'protocolBuilder.attributeGroups.node',
-    defaultMessage: 'Node attributes',
-    description:
-      'Heading of a group in an attribute list, above the attributes of the node (the person or thing) that the text or form refers to.',
-  },
-  edge: {
-    id: 'protocolBuilder.attributeGroups.edge',
-    defaultMessage: 'Edge attributes',
-    description:
-      'Heading of a group in an attribute list, above the attributes of the edge (the relationship between two nodes) that the text or form refers to.',
-  },
-  ego: {
-    id: 'protocolBuilder.attributeGroups.ego',
-    defaultMessage: 'Ego attributes',
-    description:
-      'Heading of a group in an attribute list, above the attributes of the participant (the ego) of the interview.',
   },
   dynamic: {
     id: 'protocolBuilder.attributeGroups.dynamic',
@@ -126,4 +114,43 @@ export const entityGroupMessages = defineMessages({
     description:
       'Heading in the list of what can be inserted into text, above the facts about the interview itself that text can show, such as the interview ID and the protocol name.',
   },
+});
+
+/** The heading of each entity in context. */
+const ENTITY_HEADINGS = {
+  node: entityGroupMessages.node,
+  focal: entityGroupMessages.focal,
+  dyadSource: entityGroupMessages.firstNode,
+  dyadTarget: entityGroupMessages.secondNode,
+  edge: entityGroupMessages.edge,
+  edgeFrom: entityGroupMessages.firstNode,
+  edgeTo: entityGroupMessages.secondNode,
+  ego: entityGroupMessages.ego,
+} as const satisfies Record<DynamicValueRole, unknown>;
+
+/** The colour of the node type `type` in `codebook`, if it has one. */
+export const nodeTypeColor = (
+  codebook: Readonly<Codebook> | undefined,
+  type: string | undefined,
+): string | undefined => {
+  const color = type === undefined ? undefined : codebook?.node?.[type]?.color;
+  return typeof color === 'string'
+    ? protocolColor(color as ColorReference)
+    : undefined;
+};
+
+/**
+ * The heading of the entity of `role` in every attribute list that groups by
+ * entity (the Insert attribute menu, the field picker of a form), so that
+ * each list names the entity in the same words: Participant, Node, Edge,
+ * First node… `color` is its node type's colour, drawn beside it.
+ */
+export const entityHeading = (
+  intl: IntlShape,
+  role: DynamicValueRole,
+  color: string | undefined,
+): NonNullable<VariablePickerGroup['entity']> => ({
+  id: role,
+  label: intl.formatMessage(ENTITY_HEADINGS[role]),
+  ...(color !== undefined && { color }),
 });

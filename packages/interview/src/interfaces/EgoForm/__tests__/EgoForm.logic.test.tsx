@@ -204,6 +204,53 @@ describe('EgoForm logic', () => {
     expect(egoAttributes()?.[NICKNAME]).toBe('Ada');
   });
 
+  // Logic can hide every field of a form. Such a form shows nothing, so it
+  // is drawn without its card, and it is still submitted when the
+  // participant moves on.
+  it('draws no card for a form whose logic hides every question, and still clears the hidden answers', async () => {
+    const everyFieldHidden = {
+      ...stage,
+      id: 'every-field-hidden',
+      form: {
+        content: {
+          en: `{${statusName}, select, missing {} ${optionCaseKey(EMPLOYED)} {${fieldBlockMarkdown(FIELD.employer)}} other {}}`,
+        },
+        fields: [
+          {
+            id: FIELD.employer,
+            variable: EMPLOYER,
+            prompt: { en: 'Who is your employer?' },
+          },
+        ],
+      },
+    } as unknown as StageProps<'EgoForm'>['stage'];
+    const { egoAttributes, moveForward } = renderLogicForm(
+      { [STATUS]: ['student'], [EMPLOYER]: 'Acme' },
+      everyFieldHidden,
+    );
+    const form = await waitFor(() => {
+      const found = document.querySelector('form');
+      expect(found).not.toBeNull();
+      return found as HTMLFormElement;
+    });
+
+    expect(employer()).toBeNull();
+    expect(form.parentElement).toHaveAttribute('hidden');
+    expect(form).not.toBeVisible();
+
+    await moveForward();
+
+    await waitFor(() => expect(egoAttributes()).not.toHaveProperty(EMPLOYER));
+    expect(egoAttributes()?.[STATUS]).toEqual(['student']);
+  });
+
+  it('draws the card for a form whose logic shows a question', async () => {
+    renderLogicForm({});
+    const status = await screen.findByRole('checkbox', { name: 'Employed' });
+    expect(status.closest('form')?.parentElement).not.toHaveAttribute('hidden');
+    expect(status).toBeVisible();
+  });
+
   it('keeps the answer to a question that is still shown', async () => {
     const { egoAttributes, submit } = renderLogicForm({
       [STATUS]: ['employed'],

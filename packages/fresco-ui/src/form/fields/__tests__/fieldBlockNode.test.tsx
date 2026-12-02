@@ -1,4 +1,11 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -66,6 +73,35 @@ describe('a field block', () => {
     expect(frame?.querySelector('[data-testid="field-f1"]')).toContainElement(
       label as HTMLElement,
     );
+  });
+
+  it('shows an empty hint’s placeholder only while its field is being written, and otherwise gives it no room', async () => {
+    const view = renderSections({
+      value: doc(paragraph(text('Intro')), field('f1', 'age', 'How old?')),
+    });
+    const editor = await view.editor();
+    const textbox = await view.textbox();
+    const hint = () => textbox.querySelector('[data-field-hint]');
+    // A caret nobody placed (the field has never had focus) writes nothing.
+    caretIn(editor, 'fieldLabel', 2);
+    expect(hint()).not.toHaveAttribute('data-placeholder');
+    expect(hint()).toHaveAttribute('data-collapsed');
+
+    act(() => {
+      editor.view.focus();
+      editor.commands.setTextSelection(2);
+    });
+    expect(hint()).not.toHaveAttribute('data-placeholder');
+    expect(hint()).toHaveAttribute('data-collapsed');
+
+    caretIn(editor, 'fieldLabel', 2);
+    expect(hint()).toHaveAttribute('data-placeholder', 'Add a hint (optional)');
+    expect(hint()).not.toHaveAttribute('data-collapsed');
+
+    act(() => {
+      editor.commands.setNodeSelection(blockAt(editor)[0] ?? 0);
+    });
+    expect(hint()).toHaveAttribute('data-placeholder', 'Add a hint (optional)');
   });
 
   it('draws a field with no attribute as indeterminate', async () => {
@@ -304,6 +340,56 @@ describe('a field block', () => {
     });
   });
 
+  it('puts the caret back where it was when a field it has just put in is removed before it is written in', async () => {
+    for (const insertWith of ['toolbar', 'keyboard'] as const) {
+      const view = renderSections({
+        value: doc(paragraph(text('Intro')), field('f1', 'age', 'How old?')),
+      });
+      const editor = await view.editor();
+      act(() => {
+        editor.commands.focus();
+        // Inside the line: the field goes in after it.
+        editor.commands.setTextSelection(1 + 'In'.length);
+      });
+      if (insertWith === 'toolbar') {
+        act(() => {
+          view.commands().insertFieldBlock({ fieldId: 'new-1', variable: '' });
+        });
+      } else {
+        press(editor, 'f', { mod: true, shift: true });
+      }
+      expect(blockAt(editor)).toHaveLength(2);
+
+      fireEvent.click(await screen.findByTestId('remove-new-1'));
+
+      expect(json(editor)).toEqual(
+        doc(paragraph(text('Intro')), field('f1', 'age', 'How old?')),
+      );
+      expect(editor.state.selection.$from.parent.textContent).toBe('Intro');
+      expect(editor.state.selection.$from.parentOffset).toBe('In'.length);
+      cleanup();
+    }
+  });
+
+  it('puts the caret at the end of the line before a field that it removes', async () => {
+    const view = renderSections({
+      value: doc(
+        paragraph(text('Intro')),
+        field('f1', 'age', 'How old?'),
+        field('f2', 'name', 'Your name?'),
+      ),
+    });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setNodeSelection(blockAt(editor)[0] ?? 0);
+    });
+
+    fireEvent.click(await screen.findByTestId('remove-f1'));
+
+    expect(editor.state.selection.$from.parent.textContent).toBe('Intro');
+    expect(editor.state.selection.$from.parentOffset).toBe('Intro'.length);
+  });
+
   it('puts a field after the line the caret is in, never inside a list', async () => {
     const view = renderSections({
       value: doc(
@@ -481,6 +567,299 @@ describe('a field block', () => {
     ).toBe(null);
     press(editor, 'f', { mod: true, shift: true });
     expect(json(editor)).toEqual(doc(paragraph(text('Hello'))));
+  });
+});
+
+describe('the toolbar and keys in a field’s question and hint', () => {
+  const FORM = doc(paragraph(text('Intro')), field('f1', 'age', 'How old?'));
+  const renderForm = () =>
+    renderSections({
+      value: FORM,
+      toolbarOptions: {
+        headings: true,
+        lists: true,
+        thematicBreak: true,
+        links: true,
+      },
+    });
+  const control = (name: string | RegExp) =>
+    within(screen.getByRole('toolbar')).getByRole('button', { name });
+  const BLOCK_CONTROLS = [
+    /^Text style:/,
+    'Bullet list',
+    'Numbered list',
+    'Thematic break',
+    'Add link',
+  ];
+
+  it('offers only bold and italic in a question or hint, and every control in a paragraph', async () => {
+    const view = renderForm();
+    const editor = await view.editor();
+
+    for (const part of ['fieldLabel', 'fieldHint'] as const) {
+      caretIn(editor, part);
+      for (const name of BLOCK_CONTROLS) {
+        expect(control(name)).toHaveAttribute('aria-disabled', 'true');
+      }
+      expect(control('Bold')).not.toHaveAttribute('aria-disabled', 'true');
+      expect(control('Italic')).not.toHaveAttribute('aria-disabled', 'true');
+    }
+
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3)),
+      );
+    });
+    for (const name of [...BLOCK_CONTROLS, 'Bold', 'Italic']) {
+      expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
+    }
+  });
+
+  it('offers a rule after a selected field, but not text style, a list or a link, and adds no step to the history for them', async () => {
+    const view = renderForm();
+    const editor = await view.editor();
+    const [position] = blockAt(editor);
+    act(() => {
+      editor.commands.setNodeSelection(position ?? 0);
+    });
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+
+    for (const name of [/^Text style:/, 'Bullet list', 'Numbered list']) {
+      expect(control(name)).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(control('Add link')).toHaveAttribute('aria-disabled', 'true');
+    expect(control('Thematic break')).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    const before = editor.state.doc;
+    act(() => {
+      editor.commands.toggleBulletList();
+      editor.commands.toggleOrderedList();
+      editor.commands.toggleHeading({ level: 1 });
+      editor.commands.setParagraph();
+    });
+    fireEvent.keyDown(editor.view.dom, {
+      key: '1',
+      ctrlKey: true,
+      altKey: true,
+    });
+    press(editor, '8', { mod: true, shift: true });
+    press(editor, '7', { mod: true, shift: true });
+    expect(editor.state.doc).toBe(before);
+    expect(editor.can().undo()).toBe(false);
+
+    // Bold and Italic act on the words of its question and hint.
+    expect(control('Bold')).not.toHaveAttribute('aria-disabled', 'true');
+    act(() => {
+      editor.commands.toggleBold();
+    });
+    expect(editor.state.doc.child(1).child(0).firstChild?.marks).toEqual([
+      editor.schema.marks.bold?.create(),
+    ]);
+
+    // A rule goes in after the field.
+    act(() => {
+      editor.commands.setNodeSelection(position ?? 0);
+      editor.commands.setHorizontalRule();
+    });
+    expect(editor.state.doc.child(2).type.name).toBe('horizontalRule');
+  });
+
+  it('makes a selected line a heading or a list', async () => {
+    const view = renderForm();
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setNodeSelection(0);
+    });
+    for (const name of [/^Text style:/, 'Bullet list', 'Numbered list']) {
+      expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
+    }
+    act(() => {
+      editor.commands.toggleBulletList();
+    });
+    expect(editor.state.doc.child(0).type.name).toBe('bulletList');
+  });
+
+  it('opens with the caret nobody placed at the end of the text, where every control is available, in a form that ends in a field', async () => {
+    for (const form of [
+      FORM,
+      doc(field('f1', 'age', 'How old?'), field('f2', 'name', 'Your name?')),
+    ]) {
+      const view = renderSections({
+        value: form,
+        versions: { mode: 'settings' },
+        toolbarOptions: {
+          headings: true,
+          lists: true,
+          thematicBreak: true,
+          links: true,
+        },
+      });
+      const editor = await view.editor();
+      const { selection, doc: opened } = editor.state;
+      expect(selection.from).toBe(opened.content.size);
+      expect(selection.$from.parent.type.name).toBe('doc');
+      for (const name of [...BLOCK_CONTROLS, 'Bold', 'Italic']) {
+        expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
+      }
+      expect(view.insert().canInsertVersions).toBe(true);
+      cleanup();
+    }
+  });
+
+  it('puts what the toolbar adds before the text is clicked at the end of the text', async () => {
+    const atEnd = async (
+      act_: (
+        view: ReturnType<typeof renderSections>,
+        editor: Awaited<
+          ReturnType<ReturnType<typeof renderSections>['editor']>
+        >,
+      ) => void,
+    ) => {
+      const view = renderSections({
+        value: FORM,
+        versions: { mode: 'settings' },
+        toolbarOptions: { headings: true, lists: true },
+      });
+      const editor = await view.editor();
+      act(() => act_(view, editor));
+      const result = json(editor).content ?? [];
+      cleanup();
+      return result;
+    };
+
+    // A field, after the last field, with a line below it.
+    const withField = await atEnd((view) => {
+      view.commands().insertFieldBlock({ fieldId: 'new-1', variable: '' });
+    });
+    expect(withField.map((node) => node.type)).toEqual([
+      'paragraph',
+      'fieldBlock',
+      'fieldBlock',
+      'paragraph',
+    ]);
+    expect(withField[2]?.attrs?.fieldId).toBe('new-1');
+
+    // A heading, a list, and inline logic, each on a new line at the end.
+    const withHeading = await atEnd((_view, editor) => {
+      editor.commands.toggleHeading({ level: 2 });
+    });
+    expect(withHeading.map((node) => node.type)).toEqual([
+      'paragraph',
+      'fieldBlock',
+      'heading',
+    ]);
+    const withList = await atEnd((_view, editor) => {
+      editor.commands.toggleBulletList();
+    });
+    expect(withList.map((node) => node.type)).toEqual([
+      'paragraph',
+      'fieldBlock',
+      'bulletList',
+    ]);
+    const withLogic = await atEnd((view) => {
+      view.commands().insertVersions({
+        meta: { kind: 'test' },
+        versions: [
+          { key: 'a', label: 'A' },
+          { key: 'b', label: 'B' },
+        ],
+      });
+    });
+    expect(withLogic.map((node) => node.type)).toEqual([
+      'paragraph',
+      'fieldBlock',
+      'paragraph',
+    ]);
+    expect(withLogic[2]?.content?.[0]?.type).toBe('versions');
+
+    // Bold, then typing: bold words on a new line at the end.
+    const withBold = await atEnd((_view, editor) => {
+      editor.commands.toggleBold();
+      editor.view.dispatch(editor.state.tr.insertText('Hi'));
+    });
+    expect(withBold[2]).toEqual(
+      paragraph({ ...text('Hi'), marks: [{ type: 'bold' }] }),
+    );
+  });
+
+  it('puts the caret nobody placed at the end of a document the host replaces', async () => {
+    const view = renderForm();
+    const editor = await view.editor();
+    view.change({
+      value: doc(
+        paragraph(text('Intro')),
+        field('f1', 'age', 'How old?'),
+        field('f2', 'name', 'Your name?'),
+      ),
+    });
+    await waitFor(() => expect(blockAt(editor)).toHaveLength(2));
+    expect(editor.state.selection.from).toBe(editor.state.doc.content.size);
+    for (const name of BLOCK_CONTROLS) {
+      expect(control(name)).not.toHaveAttribute('aria-disabled', 'true');
+    }
+  });
+
+  it('makes no heading, list or rule from a key or typed text in a question, and no step in the history', async () => {
+    const view = renderForm();
+    const editor = await view.editor();
+    caretIn(editor, 'fieldLabel', 'How old?'.length);
+
+    // Heading 1, Bullet list and Numbered list.
+    fireEvent.keyDown(editor.view.dom, {
+      key: '1',
+      ctrlKey: true,
+      altKey: true,
+    });
+    press(editor, '8', { mod: true, shift: true });
+    press(editor, '7', { mod: true, shift: true });
+    act(() => {
+      editor.commands.setHorizontalRule();
+    });
+    // `---` typed at the start of an empty question.
+    act(() => {
+      editor.commands.setContent(
+        doc(paragraph(text('Intro')), field('f1', 'age')),
+      );
+    });
+    caretIn(editor, 'fieldLabel');
+    for (const character of '---') {
+      act(() => {
+        const { from, to } = editor.state.selection;
+        const handled = editor.view.someProp('handleTextInput', (handle) =>
+          handle(editor.view, from, to, character, () =>
+            editor.state.tr.insertText(character, from, to),
+          ),
+        );
+        if (handled !== true) {
+          editor.view.dispatch(editor.state.tr.insertText(character, from, to));
+        }
+      });
+    }
+
+    expect(json(editor)).toEqual(
+      doc(paragraph(text('Intro')), {
+        ...field('f1', 'age'),
+        content: [
+          { type: 'fieldLabel', content: [text('---')] },
+          { type: 'fieldHint' },
+        ],
+      }),
+    );
+    act(() => {
+      editor.commands.setContent(FORM);
+    });
+    caretIn(editor, 'fieldLabel', 2);
+    const before = editor.state.doc;
+    fireEvent.keyDown(editor.view.dom, {
+      key: '1',
+      ctrlKey: true,
+      altKey: true,
+    });
+    press(editor, '8', { mod: true, shift: true });
+    expect(editor.state.doc).toBe(before);
   });
 });
 

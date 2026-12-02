@@ -140,9 +140,10 @@ describe('values inserted in a row dialog', () => {
     await dialogClosed();
 
     const saved = await harness.submit();
+    // Put in before the text was clicked: at its end.
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({
-        text: { 'en-US': '{now}Who do you know?' },
+        text: { 'en-US': 'Who do you know?{now}' },
       }),
     ]);
   });

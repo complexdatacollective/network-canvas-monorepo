@@ -97,7 +97,7 @@ describe.each(CASES)(
       await noticeField();
 
       expect(
-        screen.getByRole('button', { name: 'Attribute' }),
+        screen.getByRole('button', { name: 'Placeholder' }),
       ).toBeInTheDocument();
     });
 

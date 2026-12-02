@@ -22,7 +22,10 @@ import {
   TableRow,
 } from '@codaco/fresco-ui/Table';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { Variable } from '@codaco/protocol-validation';
+import {
+  columnCanBeStoredIn,
+  type Variable,
+} from '@codaco/protocol-validation';
 import { normalizeForComparison } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../codebook/editing.ts';
@@ -148,6 +151,19 @@ const columnMappingMessages = defineMessages({
     description:
       'Badge on a row whose column is stored in no attribute, so the nodes that the stage creates do not include it.',
   },
+  cannotBeStored: {
+    id: 'protocolBuilder.columnMapping.cannotBeStored',
+    defaultMessage: 'Cannot be stored',
+    description:
+      'Badge on a row whose column is mapped to an attribute that cannot store some of the column’s values, for example a column of names mapped to a Number attribute. The reason is shown under the row’s attribute control.',
+  },
+  unstorableValues: {
+    id: 'protocolBuilder.columnMapping.unstorableValues',
+    defaultMessage:
+      '{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not true or false.} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} layout {Some values in this column are not positions with an x value and a y value.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}',
+    description:
+      'Shown beside an attribute in a row’s attribute list that cannot be chosen, and under a row’s attribute control, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), layout (a position on the canvas), options (an attribute whose answers are chosen from a list of options) or other.',
+  },
   notInFile: {
     id: 'protocolBuilder.columnMapping.notInFile',
     defaultMessage: 'Not in the data file',
@@ -174,6 +190,40 @@ const CODE = {
 };
 
 const BOLD = { b: (chunks: ReactNode[]) => <strong>{chunks}</strong> };
+
+/** How many of a column's first values its row shows. */
+const SHOWN_SAMPLE_COUNT = 2;
+
+/**
+ * How many characters of each value its row shows. A longer value, such as
+ * an email address, is cut short with an ellipsis: a value cannot be broken
+ * between its characters without letting the column shrink to one
+ * character, so its length would otherwise set the column's width.
+ */
+const SHOWN_SAMPLE_LENGTH = 16;
+
+const shortSample = (value: string): string => {
+  const characters = Array.from(value);
+  return characters.length > SHOWN_SAMPLE_LENGTH
+    ? `${characters.slice(0, SHOWN_SAMPLE_LENGTH - 1).join('')}…`
+    : value;
+};
+
+/**
+ * The kind of attribute that `unstorableValues` names, for an attribute that
+ * cannot store a column's values.
+ */
+const UNSTORABLE_KIND: Readonly<Record<Variable['type'], string>> = {
+  number: 'number',
+  scalar: 'number',
+  boolean: 'boolean',
+  datetime: 'datetime',
+  layout: 'layout',
+  categorical: 'options',
+  ordinal: 'options',
+  text: 'other',
+  location: 'other',
+};
 
 /** Whether an attribute is the one whose name or id is a column's heading. */
 const matchesHeading = (
@@ -218,8 +268,11 @@ type Row =
  * A column can be stored in an existing attribute, in a new attribute named
  * after its heading, or in none. A new attribute starts with the type
  * inferred from the column's values, and its type can be changed for as long
- * as the stage is being edited. Each attribute stores one column at most, and
- * an encrypted attribute stores none.
+ * as the stage is being edited. Each attribute stores one column at most, an
+ * encrypted attribute stores none, and a column is stored only in an
+ * attribute that can store every one of its values (`columnCanBeStoredIn`):
+ * a row whose attribute cannot is marked, and the field's rule refuses the
+ * mapping until another attribute is chosen.
  *
  * A row whose column the data file does not have (the file was replaced by
  * one without it) is marked, and can be removed; the field's rule refuses the
@@ -380,13 +433,16 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>
+                <TableHead className="w-1/5 pe-3 whitespace-normal">
                   {intl.formatMessage(columnMappingMessages.columnHeading)}
                 </TableHead>
-                <TableHead id={attributeHeadingId}>
+                <TableHead
+                  id={attributeHeadingId}
+                  className="w-auto ps-3 whitespace-normal"
+                >
                   {attributeHeading}
                 </TableHead>
-                <TableHead>
+                <TableHead className="w-0 ps-0 last:w-0">
                   <span className="sr-only" lang="en">
                     Status
                   </span>
@@ -407,6 +463,7 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                     onCreated={onCreated}
                     subject={subject}
                     locked={locked}
+                    invalid={invalid}
                     labelledBy={attributeHeadingId}
                     onAssign={assign}
                   />
@@ -438,7 +495,10 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
 /**
  * The cell that names a column: its heading (`id`, which names the row's
  * controls), and below it the first values of the column, if any, so that
- * the researcher can tell what it contains.
+ * the researcher can tell what it contains. Only the first two values are
+ * shown, each cut short when it is long, followed by an ellipsis when the
+ * column has more, so that the cell takes about a fifth of the table and
+ * leaves the rest to the attribute.
  */
 function HeadingCell({
   id,
@@ -450,8 +510,9 @@ function HeadingCell({
   sampleValues?: readonly string[];
 }>) {
   const intl = useAppIntl();
+  const shown = sampleValues.slice(0, SHOWN_SAMPLE_COUNT).map(shortSample);
   return (
-    <TableCell className="align-top">
+    <TableCell className="w-1/5 pe-3 align-top whitespace-normal">
       <span
         id={id}
         className="font-monospace text-match-parent block wrap-anywhere"
@@ -459,13 +520,16 @@ function HeadingCell({
       >
         {heading}
       </span>
-      {sampleValues.length > 0 && (
+      {shown.length > 0 && (
         <span
           data-column-samples
-          className="text-match-parent block text-sm wrap-anywhere text-current/70"
+          className="text-match-parent line-clamp-2 text-sm wrap-break-word text-current/70"
           dir="auto"
         >
-          {intl.formatList(sampleValues, { type: 'unit', style: 'short' })}
+          {intl.formatList(
+            sampleValues.length > shown.length ? [...shown, '…'] : shown,
+            { type: 'unit', style: 'short' },
+          )}
         </span>
       )}
     </TableCell>
@@ -483,11 +547,21 @@ type ColumnRowProps = Readonly<{
   onCreated: (variableId: string) => void;
   subject: CodebookSubject | undefined;
   locked: boolean;
+  /**
+   * Whether the field's refusal is shown: a row whose attribute cannot store
+   * its values is marked, so a refused save moves focus to its control.
+   */
+  invalid: boolean;
   labelledBy: string;
   onAssign: (heading: string, variable: string | undefined) => void;
 }>;
 
-/** One column of the data file, and the attribute that stores it. */
+/**
+ * One column of the data file, and the attribute that stores it. An
+ * attribute that cannot store all of the column's values
+ * (`columnCanBeStoredIn`) is marked, with the reason under its control; the
+ * field's rule refuses the mapping until another attribute is chosen.
+ */
 function ColumnRow({
   column,
   variable,
@@ -498,12 +572,14 @@ function ColumnRow({
   onCreated,
   subject,
   locked,
+  invalid,
   labelledBy,
   onAssign,
 }: ColumnRowProps) {
   const intl = useAppIntl();
   const headingId = useId();
   const typeId = useId();
+  const unstorableId = useId();
   const createAttribute = useCreateColumnAttribute(subject);
   const setAttributeType = useSetColumnAttributeType(subject);
   const [busy, setBusy] = useState(false);
@@ -511,6 +587,12 @@ function ColumnRow({
   const { heading } = column;
   const held = variable === undefined ? undefined : variables[variable];
   const isNew = variable !== undefined && created.has(variable);
+  const unstorable =
+    held !== undefined && !columnCanBeStoredIn(column, held)
+      ? intl.formatMessage(columnMappingMessages.unstorableValues, {
+          type: UNSTORABLE_KIND[held.type],
+        })
+      : undefined;
 
   // A new attribute cannot take a name that another attribute already has,
   // compared as the codebook compares names when it creates one: ignoring
@@ -558,6 +640,13 @@ function ColumnRow({
         </Badge>
       );
     }
+    if (unstorable !== undefined) {
+      return (
+        <Badge tone="destructive" appearance="outline" size="sm">
+          {intl.formatMessage(columnMappingMessages.cannotBeStored)}
+        </Badge>
+      );
+    }
     if (isNew) {
       return (
         <Badge
@@ -587,17 +676,27 @@ function ColumnRow({
   })();
 
   return (
-    <TableRow data-column={heading}>
+    <TableRow
+      data-column={heading}
+      {...(unstorable === undefined ? {} : { 'aria-invalid': invalid })}
+    >
       <HeadingCell
         id={headingId}
         heading={heading}
         sampleValues={column.sampleValues}
       />
-      <TableCell>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-48 flex-1">
+      <TableCell className="w-auto ps-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/*
+            The attribute's whole name decides where the Type control goes:
+            beside the control when both fit, otherwise on the next line
+            (flex-basis: max-content). The width of 0 keeps a long name from
+            widening the table: the column can still be narrower than the
+            name, which is then cut short inside the control.
+          */}
+          <div className="w-0 max-w-full min-w-40 shrink grow basis-[max-content]">
             <ColumnAttributeSelect
-              heading={heading}
+              column={column}
               variable={variable}
               variables={variables}
               groupLabel={groupLabel}
@@ -605,20 +704,23 @@ function ColumnRow({
               offerCreate={subject !== undefined && !nameTaken}
               disabled={locked || busy}
               labelledBy={`${labelledBy} ${headingId}`}
+              {...(unstorable === undefined
+                ? {}
+                : { describedBy: unstorableId, focusTarget: invalid })}
               onChoose={(next) => {
                 void choose(next);
               }}
             />
           </div>
           {isNew && held !== undefined && (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <label
                 id={typeId}
                 className="font-heading text-sm font-bold text-current/70"
               >
                 {intl.formatMessage(columnMappingMessages.typeLabel)}
               </label>
-              <div className="w-40">
+              <div className="w-36">
                 <SelectField
                   aria-labelledby={`${typeId} ${headingId}`}
                   size="sm"
@@ -645,13 +747,20 @@ function ColumnRow({
             </div>
           )}
         </div>
+        {unstorable !== undefined && (
+          <p id={unstorableId} className="text-destructive-ink mt-2 text-sm">
+            {unstorable}
+          </p>
+        )}
         {refusal !== undefined && (
           <p className="text-destructive-ink mt-2 text-sm" role="alert">
             {refusal}
           </p>
         )}
       </TableCell>
-      <TableCell className="whitespace-nowrap">{status}</TableCell>
+      <TableCell className="w-0 ps-0 whitespace-nowrap last:w-0">
+        {status}
+      </TableCell>
     </TableRow>
   );
 }
@@ -682,7 +791,7 @@ function MissingColumnRow({
   return (
     <TableRow data-column={heading} aria-invalid={invalid}>
       <HeadingCell id={headingId} heading={heading} />
-      <TableCell>
+      <TableCell className="w-auto ps-3">
         <div className="flex flex-wrap items-center gap-3">
           <VariablePill
             name={held?.name ?? variable}
@@ -702,7 +811,7 @@ function MissingColumnRow({
           )}
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell className="w-0 ps-0 whitespace-nowrap last:w-0">
         <Badge tone="destructive" appearance="outline" size="sm">
           {intl.formatMessage(columnMappingMessages.notInFile)}
         </Badge>
@@ -712,7 +821,7 @@ function MissingColumnRow({
 }
 
 type ColumnAttributeSelectProps = Readonly<{
-  heading: string;
+  column: DataFileColumn;
   variable: string | undefined;
   variables: Readonly<Record<string, Readonly<Variable>>>;
   groupLabel: string | undefined;
@@ -720,20 +829,25 @@ type ColumnAttributeSelectProps = Readonly<{
   offerCreate: boolean;
   disabled: boolean;
   labelledBy: string;
+  /** The id of the reason that the chosen attribute cannot store the column. */
+  describedBy?: string;
+  /** Whether a refused save sends focus to this control. */
+  focusTarget?: boolean;
   onChoose: (value: string) => void;
 }>;
 
 /**
  * The attribute that stores one column: none, a new one named after the
  * column's heading, or one of the node type's attributes. An attribute that
- * another column is stored in, or that is encrypted, is listed and cannot be
+ * another column is stored in, that is encrypted, or that cannot store all of
+ * the column's values (`columnCanBeStoredIn`), is listed and cannot be
  * chosen, with the reason beside it.
  *
  * A select rather than the attribute picker, because the two choices before
  * the attributes are not attributes, and the picker lists only attributes.
  */
 function ColumnAttributeSelect({
-  heading,
+  column,
   variable,
   variables,
   groupLabel,
@@ -741,8 +855,11 @@ function ColumnAttributeSelect({
   offerCreate,
   disabled,
   labelledBy,
+  describedBy,
+  focusTarget = false,
   onChoose,
 }: ColumnAttributeSelectProps) {
+  const { heading } = column;
   const intl = useAppIntl();
   const portalContainer = usePortalContainer();
   const reasonPrefix = useId();
@@ -767,6 +884,8 @@ function ColumnAttributeSelect({
     >
       <Select.Trigger
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        {...(focusTarget ? { 'data-field-focus-target': true } : {})}
         className={comboboxTriggerVariants({
           className: 'w-full',
           state: getInputState({ disabled }),
@@ -799,8 +918,8 @@ function ColumnAttributeSelect({
             className={cx(
               'elevation-high rounded-sm border-2 border-transparent',
               'bg-surface-popover text-surface-popover-contrast',
-              'max-h-96 max-w-(--available-width) overflow-auto',
-              'w-max min-w-[min(var(--anchor-width),var(--available-width))]',
+              'max-h-96 overflow-auto',
+              'w-(--anchor-width) max-w-(--available-width) min-w-80',
             )}
           >
             <Select.List className="p-1">
@@ -856,7 +975,16 @@ function ColumnAttributeSelect({
                               columnMappingMessages.usedByColumn,
                               { column: usedBy, ...CODE },
                             )
-                          : undefined;
+                          : // The attribute that the column is stored in now
+                            // stays choosable, so the row can be left as it is
+                            // while its reason is shown under the control.
+                            id !== variable &&
+                              !columnCanBeStoredIn(column, attribute)
+                            ? intl.formatMessage(
+                                columnMappingMessages.unstorableValues,
+                                { type: UNSTORABLE_KIND[attribute.type] },
+                              )
+                            : undefined;
                     const reasonId = `${reasonPrefix}-${id}`;
                     return (
                       <Select.Item

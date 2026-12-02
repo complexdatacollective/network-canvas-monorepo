@@ -116,6 +116,34 @@ describe('the note about fields that differ between languages', () => {
     expect(await harness.submit()).not.toBeNull();
   });
 
+  it('is one paragraph in a small notice', async () => {
+    const harness = renderStageEditor({
+      ...alterFormWith(form),
+      localization: BILINGUAL,
+    });
+    await harness.opened();
+    await formEditor();
+    await editIn(harness, /español/);
+
+    const note = await screen.findByText(/does not include 1 field/);
+    const alert = note.closest<HTMLElement>('[data-language-fields]');
+    if (alert === null) throw new Error('The note is not in its Alert.');
+
+    // Every sentence of the note is in one paragraph.
+    const paragraphs = alert.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(1);
+    expect(paragraphs[0]).toHaveTextContent(
+      'The español form does not include 1 field that the American English form contains: age. Forms in different languages can contain different fields.',
+    );
+    // The Alert's compact density: the content is centred beside the small
+    // icon, as in the other small notices of the stage editor.
+    expect(alert).toHaveClass('items-center');
+    expect(alert).not.toHaveClass('items-start');
+    expect(alert.querySelector(':scope > [aria-hidden="true"]')).toHaveClass(
+      'size-7',
+    );
+  });
+
   it('lists the attributes as a list, under the menu of the language that it compares', async () => {
     const NAME = fixtureVariableId(
       { entity: 'node', typeName: 'person' },

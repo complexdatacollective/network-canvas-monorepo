@@ -49,7 +49,7 @@ export const dateResolutionMessages = defineMessages({
  * attributes it asks about.
  *
  * Whole phrases with both parts named, never a connecting word concatenated
- * onto a label: "Person where Age" and "Ego has EgoName" put the entity, the
+ * onto a label: "Person where Age" and "Participant has EgoName" put the entity, the
  * connector and the attribute in an order English happens to use, and a
  * translator has to be free to move all three.
  *

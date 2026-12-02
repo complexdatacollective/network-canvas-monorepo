@@ -105,6 +105,7 @@ export default function ColumnMappingSection() {
 
   const mappingRule = useColumnMappingRule({
     resourceId,
+    subject,
     columns: rosterColumns.columns,
     problem: rosterColumns.problem,
     mappingIsCurrent,

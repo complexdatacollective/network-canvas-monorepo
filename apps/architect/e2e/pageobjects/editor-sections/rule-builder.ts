@@ -88,7 +88,7 @@ async function selectAttribute(
   attributeName: string,
 ): Promise<void> {
   // Scoped to the field rather than named: the picker's own label is the
-  // entity it is about ('Node attribute', 'Ego attribute'), and this helper
+  // entity it is about ('Node attribute', 'Participant attribute'), and this helper
   // serves both. A rule builder offers no creation, so this only ever chooses.
   await chooseAttribute(
     dialog.locator('[data-field-name="options.attribute"]'),
@@ -123,7 +123,7 @@ async function addEgoRule(
   const dialog = ruleDialog(host);
 
   await host.getByRole('button', { name: ADD_RULE_BUTTONS.skipLogic }).click();
-  await dialog.getByRole('radio', { name: /^Ego -/ }).click();
+  await dialog.getByRole('radio', { name: /^Participant -/ }).click();
   await selectAttribute(dialog, spec.variableName);
   await dialog
     .getByRole('combobox', { name: 'Operator' })

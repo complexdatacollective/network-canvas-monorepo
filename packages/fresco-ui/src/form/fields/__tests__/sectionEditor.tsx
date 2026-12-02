@@ -89,6 +89,7 @@ function FieldView({
   content,
   selected,
   empty,
+  remove,
 }: RichTextFieldBlockViewProps) {
   const openSettings = useContext(OpenSettings);
   return (
@@ -110,6 +111,14 @@ function FieldView({
       )}
       {content}
       <div data-testid="control">Answer here</div>
+      {/* What a consumer's control that removes the field calls. */}
+      <button
+        type="button"
+        hidden
+        data-testid={`remove-${attributes.fieldId}`}
+        {...blockActionProps}
+        onClick={remove}
+      />
     </div>
   );
 }

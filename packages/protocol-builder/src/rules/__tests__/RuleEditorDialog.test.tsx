@@ -104,7 +104,10 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     label: 'Node - match a node type or one of its attributes.',
     value: 'node',
   },
-  { label: 'Ego - match one of the ego attributes.', value: 'ego' },
+  {
+    label: 'Participant - match one of the participant’s attributes.',
+    value: 'ego',
+  },
 ];
 
 /**
@@ -251,12 +254,12 @@ const buildEgoRuleUpTo = async (
 ) => {
   await user.click(
     screen.getByRole('radio', {
-      name: 'Ego - match one of the ego attributes.',
+      name: 'Participant - match one of the participant’s attributes.',
     }),
   );
   await chooseAttributeById(
     user,
-    await waitFor(() => attributeField('Ego attribute')),
+    await waitFor(() => attributeField('Participant attribute')),
     EGO_NAME,
   );
   await user.selectOptions(

@@ -49,6 +49,10 @@ import {
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 import { fieldTextFor, type FormFieldDraft } from './formDocumentValue.ts';
 
+// The drawing of a field in a cell of the translation table that shows the
+// text of a form, which this editor draws in a cell that edits it: a host
+// that shows the text draws its fields with it, so the two look the same.
+
 /**
  * The Field button of the editor's toolbar, which puts in a field without an
  * attribute and opens the attribute list beside the button.

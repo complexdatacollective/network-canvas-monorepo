@@ -416,6 +416,7 @@ describe('Protocol Summary form text', () => {
       type: 'text',
       component: 'Text',
       stages: [],
+      hits: [],
     },
   ];
 

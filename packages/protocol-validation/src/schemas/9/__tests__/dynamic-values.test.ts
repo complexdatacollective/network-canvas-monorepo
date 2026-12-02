@@ -24,9 +24,11 @@ import {
   conditionsContextOf,
   dynamicValueArgumentsAt,
   dynamicValueNameFor,
+  dynamicValuePlacedRoleAt,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueStatus,
+  dynamicValueWithheldRolesAt,
   type LabelledDynamicValueRole,
   optionCaseKey,
   type ParsedDynamicValuePath,
@@ -1657,5 +1659,114 @@ describe('the conditions that a site reads', () => {
     });
     expect(stage.conditions?.get(CONDITION)).toEqual({});
     expect(definitions.conditions?.get(CONDITION)).toEqual({});
+  });
+});
+
+/**
+ * Architect lists a node that a stage offers only in another setting,
+ * disabled with the reason (design §21.3), and describes the node that a
+ * prompt is placing (design §21.1). Both come from the site context, so a
+ * stage whose context stopped reporting them would lose the disabled Node
+ * group or the description of the Label in the Insert attribute menu.
+ */
+describe('the nodes that a prompt withholds or places', () => {
+  const PROMPT = ['prompts', 0, 'text'];
+  const contextAt = (
+    protocol: Protocol,
+    id: string,
+    sitePath: (string | number)[],
+    site: 'stageText' | 'prompt' | 'formField',
+  ) =>
+    dynamicValueContextFor({
+      codebook: protocol.codebook,
+      stage: stageIn(protocol, id),
+      sitePath,
+      site,
+    });
+  const binIn = (id: string, interactionMode: 'drag' | 'select' | undefined) =>
+    editing(id, (stage) => {
+      stage.behaviours =
+        interactionMode === undefined ? undefined : { interactionMode };
+    });
+
+  for (const id of ['ordinalBin', 'categoricalBin']) {
+    describe(id, () => {
+      it('withholds the node from a prompt set to drag and drop, and places none', () => {
+        for (const mode of ['drag', undefined] as const) {
+          const context = contextAt(binIn(id, mode), id, PROMPT, 'prompt');
+          expect([...(context.withheldRoles ?? new Map())]).toEqual([
+            ['node', 'placesByDragging'],
+          ]);
+          expect(context.roles.has('node')).toBe(false);
+          expect(context.placedRole).toBeUndefined();
+        }
+      });
+
+      it('offers a prompt set to tap to place the node being placed, and withholds nothing', () => {
+        const context = contextAt(binIn(id, 'select'), id, PROMPT, 'prompt');
+        expect(context.withheldRoles?.size).toBe(0);
+        expect(context.roles.has('node')).toBe(true);
+        expect(context.placedRole).toBe('node');
+      });
+
+      it('withholds and places nothing outside the prompts', () => {
+        for (const mode of ['drag', 'select'] as const) {
+          const context = contextAt(
+            binIn(id, mode),
+            id,
+            ['introductionPanel', 'text'],
+            'stageText',
+          );
+          expect(context.withheldRoles?.size).toBe(0);
+          expect(context.placedRole).toBeUndefined();
+        }
+      });
+    });
+  }
+
+  it('places the node that a Geospatial prompt asks about, and withholds nothing', () => {
+    const protocol = editing('geospatial', () => undefined);
+    const context = contextAt(protocol, 'geospatial', PROMPT, 'prompt');
+    expect(context.placedRole).toBe('node');
+    expect(context.withheldRoles?.size).toBe(0);
+  });
+
+  it('withholds and places nothing on a stage that places no node', () => {
+    for (const id of ['sociogram', 'dyadCensus', 'oneToMany']) {
+      const context = contextAt(
+        editing(id, () => undefined),
+        id,
+        PROMPT,
+        'prompt',
+      );
+      expect(context.withheldRoles?.size).toBe(0);
+      expect(context.placedRole).toBeUndefined();
+    }
+  });
+
+  it('reads the setting alone, at every site', () => {
+    const dragging = {
+      type: 'OrdinalBin',
+      behaviours: { interactionMode: 'drag' },
+    };
+    const tapping = {
+      type: 'CategoricalBin',
+      behaviours: { interactionMode: 'select' },
+    };
+    const sites = ['stageText', 'formField', 'codebookDefinition'] as const;
+    expect([...dynamicValueWithheldRolesAt(dragging, 'prompt')]).toEqual([
+      ['node', 'placesByDragging'],
+    ]);
+    expect(dynamicValuePlacedRoleAt(tapping, 'prompt')).toBe('node');
+    expect(dynamicValuePlacedRoleAt({ type: 'Geospatial' }, 'prompt')).toBe(
+      'node',
+    );
+    for (const site of sites) {
+      expect(dynamicValueWithheldRolesAt(dragging, site).size).toBe(0);
+      expect(dynamicValuePlacedRoleAt(tapping, site)).toBeUndefined();
+      expect(
+        dynamicValuePlacedRoleAt({ type: 'Geospatial' }, site),
+      ).toBeUndefined();
+    }
   });
 });

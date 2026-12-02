@@ -158,7 +158,7 @@ function StoryAssetView({
       <ImageIcon aria-hidden className="size-10 opacity-50" />
       <span className="sr-only">{attributes.assetId}</span>
       {(hovered || (selected && active)) && (
-        <BlockTab selected={selected && active}>
+        <BlockTab selected={selected && active} placement="inside">
           <BlockSettingsButton name="Image settings" />
         </BlockTab>
       )}
@@ -1288,22 +1288,23 @@ export const CopyBetweenLanguages: Story = {
 
 /**
  * A stand-in for Architect's field view whose settings stay open while the
- * field is selected, as Architect's do, drawn where the toolbar's link
- * popover opens (under the "Add link" button), so the two overlap.
+ * field is selected, as Architect's do, drawn where the toolbar's emoji
+ * popover opens (under the "Insert emoji" button), so the two overlap. (A
+ * link cannot go on a selected field, so its button is unavailable then.)
  */
 function FieldWithSettingsView(props: RichTextFieldBlockViewProps) {
   const { selected, element } = props;
   // Looked for while selected: the toolbar is drawn by then.
-  const linkButton = selected
-    ? (element()?.ownerDocument.querySelector('[aria-label="Add link"]') ??
+  const toolbarButton = selected
+    ? (element()?.ownerDocument.querySelector('[aria-label="Insert emoji"]') ??
       null)
     : null;
   return (
     <>
       <StoryFieldView {...props} />
-      <Popover open={selected && linkButton !== null}>
+      <Popover open={selected && toolbarButton !== null}>
         <PopoverContent
-          anchor={linkButton}
+          anchor={toolbarButton}
           side="bottom"
           align="start"
           aria-label="Stand-in popup"
@@ -1319,8 +1320,8 @@ function FieldWithSettingsView(props: RichTextFieldBlockViewProps) {
 /**
  * The popup opened last is drawn on top, whenever each was mounted. A
  * stand-in popup here stays open while a field is selected; the toolbar's
- * link popover, mounted with the editor (before it) and kept mounted while it
- * is closed, opens after it, and is drawn over it where the two overlap.
+ * emoji popover, mounted with the editor (before it) and kept mounted while
+ * it is closed, opens after it, and is drawn over it where the two overlap.
  */
 export const LastOpenedPopupOnTop: Story = {
   render: () => (
@@ -1344,24 +1345,24 @@ export const LastOpenedPopupOnTop: Story = {
       name: 'Stand-in popup',
     });
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Add link' }));
-    const link = await page.findByRole('dialog', { name: 'Add link' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert emoji' }));
+    const emoji = await page.findByRole('dialog', { name: 'Insert emoji' });
 
     await waitFor(() => {
-      const box = link.getBoundingClientRect();
+      const box = emoji.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      // Both are open, and the settings are under the link popover there.
+      // Both are open, and the settings are under the emoji popover there.
       const under = settings.getBoundingClientRect();
       expect(settings).toBeVisible();
       expect(
         x > under.left && x < under.right && y > under.top && y < under.bottom,
-        'the settings reach the middle of the link popover',
+        'the settings reach the middle of the emoji popover',
       ).toBe(true);
-      const hit = link.ownerDocument.elementFromPoint(x, y);
+      const hit = emoji.ownerDocument.elementFromPoint(x, y);
       expect(
-        hit !== null && link.contains(hit),
-        'the link popover is drawn on top there',
+        hit !== null && emoji.contains(hit),
+        'the emoji popover is drawn on top there',
       ).toBe(true);
     });
   },
@@ -1498,10 +1499,11 @@ export const BlockFramesAtRest: Story = {
 
 /**
  * The pointer over any block shows its handle in the gutter before it, 40px
- * before its start, and draws no frame round it; a field and a file also
- * show their tab (the field's attribute and settings button), and the
- * attribute keeps clear of the tab's rounded end. Nothing in the document
- * moves.
+ * before the start of its line (a file's too, which is narrower than its
+ * line), and draws no frame round it; a field and a file also
+ * show their tab (the field's attribute and settings button): a field's on
+ * its frame's top edge, a picture's inside its top corner. The attribute
+ * keeps clear of the tab's rounded end. Nothing in the document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1524,13 +1526,23 @@ export const BlockFramesOnHover: Story = {
       ).toBeNull();
       const box = block.getBoundingClientRect();
       const grip = handle.getBoundingClientRect();
-      await expect(Math.round(box.left - grip.left), name).toBe(40);
+      // Before the start of the block's line, however narrow a file on it.
+      const line = (
+        block.closest('[data-node-view-wrapper]') ?? block
+      ).getBoundingClientRect();
+      await expect(Math.round(line.left - grip.left), name).toBe(40);
       const tab = editor.querySelector('[data-block-tab]');
-      if (name === 'field' || name === 'file') {
+      if (name === 'field') {
         await expect(tab, `${name} has a tab`).not.toBeNull();
         // On the frame's top edge, outside the block.
         await expect(tab?.getBoundingClientRect().bottom).toBeLessThan(
           box.top + 2,
+        );
+      } else if (name === 'file') {
+        await expect(tab, `${name} has a tab`).not.toBeNull();
+        // Inside the picture's top corner, off the block above.
+        await expect(tab?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          box.top,
         );
       } else {
         await expect(tab, `${name} has no tab`).toBeNull();
@@ -1764,7 +1776,8 @@ export const ArrowOffABlock: Story = {
  * Dragging a block by its handle, straight down: a copy of the block alone
  * follows the pointer, and the document shows at once where it would go, the
  * blocks around making room, while what it holds stays as it was. Letting go
- * moves it there; one Undo puts it back.
+ * moves it there, below a file, where its tab stands inside it, off the
+ * file; one Undo puts it back.
  */
 export const DragShowsWhereTheBlockGoes: Story = {
   // Not centred: the editor stays where it is as the drag changes its height.
@@ -1777,6 +1790,31 @@ export const DragShowsWhereTheBlockGoes: Story = {
     const { field, file } = blocksOf(editor);
     const before = blockTypes(documentIn(canvasElement));
     const fileTop = file.getBoundingClientRect().top;
+    const page = canvasElement.ownerDocument;
+
+    // Picked up and held where it is: it stays, and its tab goes while the
+    // copy is held.
+    const start = (await handleOf(editor, field)).getBoundingClientRect();
+    await pickUpByHandle(editor, field, {
+      x: start.left + 40,
+      y: start.top + start.height / 2,
+    });
+    await waitFor(() =>
+      expect(host?.querySelector('[data-block-drag-preview]')).not.toBeNull(),
+    );
+    await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
+    const heldTab = field.querySelector('[data-block-tab]');
+    await expect(
+      heldTab === null || getComputedStyle(heldTab).display === 'none',
+    ).toBe(true);
+    page.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    pointer('pointerup', page, start.left, start.top);
+    await waitFor(() =>
+      expect(host?.querySelector('[data-block-drag-preview]')).toBeNull(),
+    );
+
     const handle = (await handleOf(editor, field)).getBoundingClientRect();
     const fileBox = file.getBoundingClientRect();
 
@@ -1822,10 +1860,219 @@ export const DragShowsWhereTheBlockGoes: Story = {
     );
     await expect(host?.querySelector('[data-block-drag-preview]')).toBeNull();
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-
+    // Right below the file now, the field's tab stands inside its own
+    // bottom corner, on its control: off the file, and off its question.
+    const placed = blocksOf(editor).field;
+    pointAt(placed);
+    const tab = await waitFor(() => {
+      const found = placed.querySelector('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
+      return found;
+    });
+    const tabBox = tab.getBoundingClientRect();
+    const question = placed.querySelector('[data-field-text]');
+    if (question === null) throw new Error('No question');
+    await expect(tabBox.top).toBeGreaterThan(
+      file.getBoundingClientRect().bottom,
+    );
+    await expect(tabBox.top).toBeGreaterThanOrEqual(
+      question.getBoundingClientRect().bottom,
+    );
+    await expect(tabBox.bottom).toBeLessThanOrEqual(
+      placed.getBoundingClientRect().bottom,
+    );
+    // The field after it, which follows no file, has its tab above it.
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement))).toEqual(before),
+    );
+    const back = blocksOf(editor).field;
+    pointAt(back);
+    const above = await waitFor(() => {
+      const found = back.querySelector('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
+      return found;
+    });
+    await expect(above.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      back.getBoundingClientRect().top,
+    );
+  },
+};
+
+/**
+ * The page the editor is on has bars of its own over its content (as
+ * Architect's top bar and its floating bar of actions, at z-20): a block's
+ * tab, and the copy of a block being dragged, go under them, never over.
+ */
+export const UnderTheBarsOfThePage: Story = {
+  parameters: { layout: 'padded' },
+  render: () => (
+    <>
+      <div
+        data-testid="page-bar"
+        className="bg-primary fixed inset-x-0 top-0 z-20"
+      />
+      <FormEditor initial={everyBlock} />
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = canvasElement.ownerDocument;
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const host = editor.closest('[data-block-frames-host]');
+    const bar = canvas.getByTestId('page-bar');
+    const { field } = blocksOf(editor);
+    // The bar reaches down to just above the field: the field's tab, which
+    // stands above the field, is under it.
+    bar.style.height = `${field.getBoundingClientRect().top - 4}px`;
+    const coveredBy = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return page.elementFromPoint(
+        box.left + box.width / 2,
+        Math.min(
+          box.top + box.height / 2,
+          bar.getBoundingClientRect().bottom - 2,
+        ),
+      );
+    };
+    pointAt(field);
+    const tab = await waitFor(() => {
+      const found = field.querySelector('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
+      return found;
+    });
+    await expect(tab.getBoundingClientRect().top).toBeLessThan(
+      bar.getBoundingClientRect().bottom,
+    );
+    await expect(coveredBy(tab)).toBe(bar);
+
+    // Picked up and moved up under the bar: the copy goes under it too.
+    // The copy cannot be reached by the pointer (nor is it in the way of
+    // anything), so it is made reachable to find what is drawn on top
+    // where it is.
+    const barBottom = bar.getBoundingClientRect().bottom;
+    await pickUpByHandle(editor, field, {
+      x: field.getBoundingClientRect().left + 100,
+      y: barBottom - 20,
+    });
+    const preview = host?.querySelector('[data-block-drag-preview]');
+    if (!(preview instanceof HTMLElement)) throw new Error('No preview');
+    await expect(preview.getBoundingClientRect().top).toBeLessThan(
+      barBottom - 20,
+    );
+    preview.inert = false;
+    preview.style.pointerEvents = 'auto';
+    await expect(coveredBy(preview)).toBe(bar);
+    preview.style.pointerEvents = 'none';
+    preview.inert = true;
+
+    page.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    pointer('pointerup', page, 0, 0);
+    await waitFor(() =>
+      expect(host?.querySelector('[data-block-drag-preview]')).toBeNull(),
+    );
+  },
+};
+
+const longParagraph =
+  'Before the interview starts, please find a quiet place where you can talk for about an hour, and have your calendar from the last month beside you, since several of the questions ask about the people you met.';
+
+/**
+ * Text picked up by its handle is drawn on a card 8px larger than it on
+ * each side, so that it reads as a thing held: the text keeps its own
+ * width, and breaks its lines where the block does, and stays exactly
+ * where the pointer holds it.
+ */
+export const TextPickedUpOnACard: Story = {
+  parameters: { layout: 'padded' },
+  render: () => (
+    <FormEditor
+      initial={{
+        type: 'doc',
+        content: [
+          paragraph(words(longParagraph)),
+          paragraph(words('After it.')),
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = canvasElement.ownerDocument;
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    await page.fonts.ready;
+    const host = editor.closest('[data-block-frames-host]');
+    const block = editor.querySelector(':scope > p');
+    if (!(block instanceof HTMLElement)) throw new Error('No paragraph');
+    const original = block.getBoundingClientRect();
+    /** Where each word's line starts: the words that begin a line. */
+    const lineStarts = (element: Element): string[] => {
+      const text = element.firstChild?.firstChild ?? element.firstChild;
+      if (text === null || text.nodeType !== Node.TEXT_NODE) {
+        throw new Error('No text');
+      }
+      const content = text.textContent ?? '';
+      const starts: string[] = [];
+      let lastTop: number | undefined;
+      const range = page.createRange();
+      let at = 0;
+      for (const word of content.split(' ')) {
+        range.setStart(text, at);
+        range.setEnd(text, at + word.length);
+        const { top } = range.getBoundingClientRect();
+        if (lastTop === undefined || top > lastTop + 2) starts.push(word);
+        lastTop = top;
+        at += word.length + 1;
+      }
+      return starts;
+    };
+    const breaks = lineStarts(block);
+    await expect(breaks.length).toBeGreaterThan(1);
+
+    const grip = (await handleOf(editor, block, 'top')).getBoundingClientRect();
+    const from = {
+      x: grip.left + grip.width / 2,
+      y: grip.top + grip.height / 2,
+    };
+    const to = { x: from.x + 60, y: from.y + 140 };
+    await pickUpByHandle(editor, block, to, 'top');
+    const preview = host?.querySelector('[data-block-drag-preview]');
+    if (!(preview instanceof HTMLElement)) throw new Error('No preview');
+    const card = getComputedStyle(preview);
+    await expect([
+      card.paddingTop,
+      card.paddingRight,
+      card.paddingBottom,
+      card.paddingLeft,
+    ]).toEqual(['8px', '8px', '8px', '8px']);
+    await expect(preview.getBoundingClientRect().width).toBeCloseTo(
+      original.width + 16,
+      0,
+    );
+    const copy = preview.querySelector('p');
+    if (copy === null) throw new Error('No copy of the paragraph');
+    const copied = copy.getBoundingClientRect();
+    await expect(copied.width).toBeCloseTo(original.width, 0);
+    // Held from the handle, before the text: the text starts at the
+    // pointer, and is as far below it as the handle's middle was below the
+    // text's top.
+    await expect(copied.left).toBeCloseTo(to.x, 0);
+    await expect(copied.top - to.y).toBeCloseTo(original.top - from.y, 0);
+    // Its lines break where the block's do: not balanced, as text that is
+    // not being edited otherwise is.
+    for (const each of [copy, ...copy.querySelectorAll('*')]) {
+      await expect(getComputedStyle(each).textWrapStyle).toBe('auto');
+    }
+    await expect(lineStarts(copy)).toEqual(breaks);
+
+    page.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    pointer('pointerup', page, to.x, to.y);
+    await waitFor(() =>
+      expect(host?.querySelector('[data-block-drag-preview]')).toBeNull(),
     );
   },
 };

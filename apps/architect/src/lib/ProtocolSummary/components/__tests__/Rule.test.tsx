@@ -100,12 +100,12 @@ it.each([
   [
     'ego attribute presence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'EXISTS' } },
-    'Ego has EgoName',
+    'Participant has EgoName',
   ],
   [
     'ego attribute absence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'NOT_EXISTS' } },
-    'Ego without EgoName',
+    'Participant without EgoName',
   ],
   [
     'ego attribute comparison',
@@ -113,7 +113,7 @@ it.each([
       type: 'ego',
       options: { attribute: EGO_AGE, operator: 'GREATER_THAN', value: 30 },
     },
-    'Ego has EgoAge that is greater than 30',
+    'Participant has EgoAge that is greater than 30',
   ],
   [
     'node type presence',

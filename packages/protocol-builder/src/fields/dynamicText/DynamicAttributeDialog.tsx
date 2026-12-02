@@ -196,8 +196,6 @@ export const withTextDefinitions = (
   };
 };
 
-type DraftErrors = Readonly<{ name?: string; value?: string }>;
-
 /**
  * What the dialog changes of an entity type, compared by value: the
  * dynamic attribute `id` (with no empty wording) and the conditions and
@@ -224,7 +222,7 @@ const editedPart = (entityDefinition: EntityDefinition, id: string) => {
  * dynamic attribute of the type already has, or “Label” on a node type.
  * Encoded (`createMessageError`).
  */
-export const dynamicAttributeNameIssue = (
+const dynamicAttributeNameIssue = (
   subject: CodebookSubject,
   entityDefinition: EntityDefinition,
   id: string,
@@ -270,7 +268,7 @@ export const dynamicAttributeNameIssue = (
  * (said by the value's editor in the language that has it). Encoded
  * (`createMessageError`).
  */
-export const dynamicAttributeValueIssue = (
+const dynamicAttributeValueIssue = (
   subject: CodebookSubject,
   entityDefinition: EntityDefinition,
   id: string,
@@ -282,6 +280,45 @@ export const dynamicAttributeValueIssue = (
   return {
     ...(value !== undefined && { value: value.message }),
     showsItself: problems.some((problem) => problem.locale !== undefined),
+  };
+};
+
+/**
+ * What is wrong with the dynamic attribute `id` as `entityDefinition` holds
+ * it, read afresh from the draft each time: its name's problem, its value's
+ * problem (`value`), and whether a problem shows itself in the value's own
+ * editor (`showsItself`). And the entity type with the dynamic attribute
+ * written as it is saved (`written`). `blocks` says whether anything stops
+ * it being saved.
+ */
+export const dynamicAttributeDraftIssues = (
+  subject: CodebookSubject,
+  entityDefinition: EntityDefinition,
+  id: string,
+) => {
+  const draft = dynamicAttributeOf(entityDefinition, id) ?? {
+    name: '',
+    text: {},
+  };
+  const name = dynamicAttributeNameIssue(
+    subject,
+    entityDefinition,
+    id,
+    draft.name,
+  );
+  const written = withDynamicAttribute(entityDefinition, id, {
+    name: normalizeCodebookName(draft.name),
+    text: draft.text,
+  });
+  const valueIssue = dynamicAttributeValueIssue(subject, written, id);
+  return {
+    name,
+    value: valueIssue.value,
+    written,
+    blocks:
+      name !== undefined ||
+      valueIssue.value !== undefined ||
+      valueIssue.showsItself,
   };
 };
 
@@ -357,7 +394,9 @@ function DynamicAttributeDialogBody({
   const [opened] = useState(stored);
   const [entityDefinition, setEntityDefinition] =
     useState<EntityDefinition>(stored);
-  const [errors, setErrors] = useState<DraftErrors>({});
+  // Problems are shown once a save has been tried, and from then on always
+  // as the draft now has them, so a field's message goes as it is fixed.
+  const [submitted, setSubmitted] = useState(false);
   const [refusal, setRefusal] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Cancel, Escape, a press outside and the close button ask before they
@@ -388,29 +427,13 @@ function DynamicAttributeDialogBody({
     // React descendant of the form that it was opened from.
     event.stopPropagation();
     if (busy) return;
-    const nameIssue = dynamicAttributeNameIssue(
+    setSubmitted(true);
+    const { written, blocks } = dynamicAttributeDraftIssues(
       subject,
       entityDefinition,
       id,
-      draft.name,
     );
-    const written = withDynamicAttribute(entityDefinition, id, {
-      name: normalizeCodebookName(draft.name),
-      text: draft.text,
-    });
-    const valueIssue = dynamicAttributeValueIssue(subject, written, id);
-    if (
-      nameIssue !== undefined ||
-      valueIssue.value !== undefined ||
-      valueIssue.showsItself
-    ) {
-      setErrors({
-        ...(nameIssue !== undefined && { name: nameIssue }),
-        ...(valueIssue.value !== undefined && { value: valueIssue.value }),
-      });
-      return;
-    }
-    setErrors({});
+    if (blocks) return;
     setRefusal(undefined);
     setBusy(true);
     try {
@@ -436,8 +459,11 @@ function DynamicAttributeDialogBody({
     message === undefined
       ? undefined
       : (formatMessageError(message, intl) ?? message);
-  const nameError = decode(errors.name);
-  const valueError = decode(errors.value);
+  const issues = submitted
+    ? dynamicAttributeDraftIssues(subject, entityDefinition, id)
+    : undefined;
+  const nameError = decode(issues?.name);
+  const valueError = decode(issues?.value);
 
   return (
     <Dialog

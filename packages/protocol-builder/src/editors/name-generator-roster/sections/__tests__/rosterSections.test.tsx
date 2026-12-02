@@ -909,9 +909,65 @@ describe("a roster stage's data file", () => {
 
     const row = await mappingRow('score');
     const [headingCell] = within(row).getAllByRole('cell');
-    // The first three values that are not empty.
-    expect(headingCell).toHaveTextContent(/^score12, 7, 30$/);
+    // The first two values that are not empty, and an ellipsis for the rest.
+    expect(headingCell).toHaveTextContent(/^score12, 7, …$/);
     expect(within(row).getByRole('combobox')).toHaveAccessibleName(/score$/);
+  });
+
+  /**
+   * A column is stored only in an attribute that can store every one of its
+   * values: a column of names mapped to a number attribute is marked, with
+   * the reason, and the stage cannot be saved until the column is mapped
+   * elsewhere or left out.
+   */
+  it('refuses to save a column mapped to an attribute that cannot store its values', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        dataSource: 'named_roster_data',
+        columnMapping: [{ column: 'nickname', variable: AGE }],
+      }),
+      assets: {
+        named_roster_data: {
+          name: 'Named roster',
+          type: 'network',
+          source: 'named-roster.json',
+        },
+      },
+      assetBytes: {
+        'named-roster.json': JSON.stringify({
+          nodes: [
+            { attributes: { nickname: 'Ama' } },
+            { attributes: { nickname: 'B' } },
+          ],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    const row = await mappingRow('nickname');
+    expect(statusOf(row)).toBe('Cannot be stored');
+    expect(within(row).getByRole('combobox')).toHaveAccessibleDescription(
+      'Some values in this column are not numbers.',
+    );
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getByText(
+        'Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(within(row).getByRole('combobox'));
+    expect(
+      await screen.findByRole('option', { name: /^age/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('nickname'))).toBe('Not included'),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
   });
 
   it('leaves a column out of the nodes when the researcher unmaps it', async () => {

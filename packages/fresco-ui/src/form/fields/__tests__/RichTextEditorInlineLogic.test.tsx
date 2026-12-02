@@ -313,6 +313,120 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
   );
 });
 
+describe('the values and versions an inline logic pill shows', () => {
+  const field = (
+    labels: Readonly<Record<string, string>>,
+    initial: JSONContent,
+  ) => (
+    <RichTextEditorField
+      id="question"
+      name="question"
+      aria-label="Question"
+      singleLine
+      inlineValues={inlineValuesFor(labels)}
+      versions={{ mode: 'settings', onActivate: () => undefined }}
+      value={initial}
+      onChange={() => undefined}
+    />
+  );
+
+  it('draws its values with the values the field is given now, as the values in the line are', async () => {
+    const line = doc(paragraph(value('name'), text(' '), logic()));
+    // The first values cannot name the attribute yet (it is drawn as its id).
+    const { rerender } = render(field({}, line));
+    const textbox = await screen.findByRole('textbox', { name: 'Question' });
+    const inLogic = () =>
+      textbox.querySelector('[data-inline-logic-value="name"]');
+    expect(inLogic()).toHaveTextContent('name');
+
+    rerender(field({ name: 'Name' }, line));
+
+    // The value in the line and the value in the pill both name it, at once.
+    expect(
+      textbox.querySelector('[data-inline-value="name"]'),
+    ).toHaveTextContent('Name');
+    expect(inLogic()).toHaveTextContent('Name');
+  });
+
+  it('draws a value in the pill at the size it is drawn at in the line', async () => {
+    const view = renderHost();
+    const frame = (await view.pill()).querySelector(
+      '[data-inline-logic-value="name"]',
+    );
+    // No size of its own: the value keeps the size its pill is drawn at.
+    expect(frame?.getAttribute('class')).not.toMatch(/text-/);
+  });
+
+  it('lists each wording once, keeping versions that differ in bold or italic', async () => {
+    renderHost(
+      doc(
+        paragraph(
+          logic([
+            { key: 'a', content: [text('happy '), value('name')] },
+            { key: 'b', content: [text('well')] },
+            { key: 'c', content: [text('happy '), value('name')] },
+            { key: 'd', content: [text('well ')] },
+            {
+              key: 'e',
+              content: [{ ...text('well'), marks: [{ type: 'bold' }] }],
+            },
+          ]),
+        ),
+      ),
+    );
+    // A screen reader hears each wording once.
+    const pill = await screen.findByRole('button', {
+      name: 'Logic: happy Name / well',
+    });
+    expect(pill.textContent).toBe('happy Name/well/well');
+    expect(pill.querySelectorAll('strong')).toHaveLength(1);
+    expect(pill.querySelectorAll('[data-inline-logic-version]')).toHaveLength(
+      3,
+    );
+  });
+
+  it('keeps each value, and the logic mark, on a line with the words beside it, and lets the other words wrap', async () => {
+    renderHost(
+      doc(
+        paragraph(
+          logic([
+            {
+              key: 'a',
+              content: [
+                text('Back to the study, '),
+                value('name'),
+                text(' and welcome'),
+              ],
+            },
+            { key: 'b', content: [text('Welcome to the study')] },
+          ]),
+        ),
+      ),
+    );
+    const pill = await screen.findByRole('button', {
+      name: /^Logic: Back to the study/,
+    });
+    // Nothing in the pill is kept from wrapping as a whole version.
+    expect(
+      pill.querySelector('[data-inline-logic-version].whitespace-nowrap'),
+    ).toBeNull();
+    const runs = Array.from(
+      pill.querySelectorAll('[data-inline-logic-together]'),
+    );
+    // The mark with the first word, and the value with the words beside it,
+    // each as one box that moves to the next line whole.
+    expect(runs.map((run) => run.textContent)).toEqual([
+      'Back',
+      'study, Name and',
+    ]);
+    for (const run of runs) expect(run).toHaveClass('inline-block');
+    expect(runs[0]?.querySelector('svg')).not.toBeNull();
+    expect(
+      runs[1]?.querySelector('[data-inline-logic-value="name"]'),
+    ).not.toBeNull();
+  });
+});
+
 describe('the Show fields of inline logic', () => {
   const open = async (view: ReturnType<typeof renderHost>) => {
     await view.user.click(await view.pill());
@@ -681,6 +795,79 @@ describe('insertVersions', () => {
       text('Hello'),
     ]);
     expect(lines?.[3]).toEqual(paragraph(text('World')));
+  });
+
+  it('goes into a field’s question and hint, each of which stays one line', async () => {
+    const view = renderSections({
+      value: doc(fieldBlock('f1', 'v1', 'Are you here?', 'Say yes or no')),
+      versions: { mode: 'settings' },
+    });
+    const editor = await view.editor();
+    const startOf = (part: 'fieldLabel' | 'fieldHint') => {
+      let found = -1;
+      editor.state.doc.descendants((node, position) => {
+        if (node.type.name === part) found = position + 1;
+      });
+      return found;
+    };
+    for (const part of ['fieldLabel', 'fieldHint'] as const) {
+      act(() => {
+        editor.commands.focus();
+        editor.commands.setTextSelection(startOf(part) + 2);
+      });
+      expect(view.insert().canInsertVersions).toBe(true);
+      let element: HTMLElement | null = null;
+      act(() => {
+        element = view.commands().insertVersions({
+          meta: META,
+          versions: VERSIONS,
+          wrapSelection: true,
+        });
+      });
+      expect(element).not.toBeNull();
+    }
+    const field = (editor.getJSON() as JSONContent).content?.[0];
+    const [label, hint] = field?.content ?? [];
+    expect(label?.content?.map((node) => node.type)).toEqual(['versions']);
+    expect(label?.content?.[0]?.attrs?.versions[0].content).toEqual([
+      text('Are you here?'),
+    ]);
+    expect(hint?.content?.[0]?.attrs?.versions[0].content).toEqual([
+      text('Say yes or no'),
+    ]);
+    expect(() => editor.state.doc.check()).not.toThrow();
+
+    // Enter after the logic in the question goes to the hint, and splits
+    // nothing.
+    act(() => {
+      editor.commands.setTextSelection(startOf('fieldLabel') + 1);
+    });
+    press(editor, 'Enter');
+    expect(editor.state.selection.$from.parent.type.name).toBe('fieldHint');
+    expect((editor.getJSON() as JSONContent).content).toHaveLength(1);
+  });
+
+  it('reads a field whose question contains inline logic as valid content', async () => {
+    const view = renderSections({
+      value: doc({
+        ...fieldBlock('f1', 'v1'),
+        content: [
+          {
+            type: 'fieldLabel',
+            content: [logic(), text(' living or deceased?')],
+          },
+          { type: 'fieldHint' },
+        ],
+      }),
+      versions: { mode: 'settings' },
+    });
+    const editor = await view.editor();
+    expect(() => editor.state.doc.check()).not.toThrow();
+    const label = (editor.getJSON() as JSONContent).content?.[0]?.content?.[0];
+    expect(label?.content?.map((node) => node.type)).toEqual([
+      'versions',
+      'text',
+    ]);
   });
 
   it('cannot go in while a block is selected, and says so to the insert tools', async () => {

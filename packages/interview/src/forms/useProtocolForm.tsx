@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { useSelector } from 'react-redux';
 
@@ -186,12 +187,14 @@ function ProtocolFormDocument({
   initialValues,
   autoFocus,
   validationContext,
+  onEmptyChange,
 }: FieldRendering & {
   content: LocalizedString;
   /** The fields the document places, in the language shown. */
   fields: readonly FieldDefinition[];
   shown: RefObject<Set<string>>;
   autoFocus: boolean;
+  onEmptyChange: (empty: boolean) => void;
 }) {
   const fieldContext = useFieldValidationContext(fields, validationContext);
   const byId = useMemo(
@@ -227,6 +230,7 @@ function ProtocolFormDocument({
       allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
       blockImages={assetBlockImages}
       renderField={renderField}
+      onEmptyChange={onEmptyChange}
     />
   );
 }
@@ -500,6 +504,11 @@ export default function useProtocolForm({
   const dynamicValueSources = useDynamicValueSources();
   const stageShowsDynamicValues = useStageShowsDynamicValues();
 
+  // Whether the form shows nothing: its document, read as it is drawn, shows
+  // no field and no words (see `showsNothing`), so every field is hidden by
+  // its logic. Told by the document before it is painted.
+  const [isEmpty, setIsEmpty] = useState(false);
+
   const renderedFields =
     form === undefined ? (
       <ProtocolFormFields
@@ -518,6 +527,7 @@ export default function useProtocolForm({
         initialValues={initialValues}
         autoFocus={autoFocus}
         validationContext={validationContext}
+        onEmptyChange={setIsEmpty}
       />
     );
 
@@ -562,6 +572,13 @@ export default function useProtocolForm({
      * `FormDynamicValues`). Must be rendered inside the form's store.
      */
     formContent: inFormScope(renderedFields),
+    /**
+     * Whether `formContent` shows nothing, because logic hides every field
+     * of the form. The interface then leaves out the card it draws the form
+     * in, but still renders `formContent`, inside the form's store: the
+     * form is submitted as ever, which clears the hidden answers.
+     */
+    isEmpty: form !== undefined && isEmpty,
     coerceValues,
     toAttributePatch,
     componentByVariable,

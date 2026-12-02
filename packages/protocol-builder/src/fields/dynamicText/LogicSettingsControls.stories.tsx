@@ -81,16 +81,40 @@ function Controls({
   );
 }
 
-function Harness({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
+/** A rule that the condition of `AN_IF` has where its rules are only read. */
+const KNOWN_RULES = {
+  [KNOWN]: {
+    about: 'node',
+    rules: [
+      {
+        id: testId('story/rule/name'),
+        type: 'node',
+        options: {
+          type: PERSON,
+          attribute: testVariableId('name'),
+          operator: 'EXISTS',
+        },
+      },
+    ],
+  },
+};
+
+function Harness({
+  readOnly = false,
+  definitionsOnlyRead = false,
+}: Readonly<{ readOnly?: boolean; definitionsOnlyRead?: boolean }>) {
   const [definitions, setDefinitions] = useState<TextDefinitions>({
-    conditions: { [KNOWN]: { rules: [] } },
+    conditions: definitionsOnlyRead ? KNOWN_RULES : { [KNOWN]: { rules: [] } },
     functions: {},
   });
-  const owner: EditorOwner = {
-    owner: { kind: 'stage' },
-    definitions,
-    writeDefinitions: (update) => setDefinitions(update),
-  };
+  // Where the owner's definitions are only read, it cannot write them.
+  const owner: EditorOwner = definitionsOnlyRead
+    ? { owner: { kind: 'stage' }, definitions }
+    : {
+        owner: { kind: 'stage' },
+        definitions,
+        writeDefinitions: (update) => setDefinitions(update),
+      };
   return (
     <ProtocolLocalizationProvider
       localization={{ defaultLocale: 'en', locales: ['en'] }}
@@ -156,5 +180,35 @@ export const ReadOnly: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Add else if' }),
     ).toBeNull();
+  },
+};
+
+/**
+ * Where the owner's definitions are only read (an owner without
+ * `writeDefinitions`, as in a pill's popover in Architect's translation
+ * table, or the default Label's fixed logic), the text can still be edited
+ * but its logic cannot: the logic and its rules are shown, and nothing
+ * offers to change them.
+ */
+export const DefinitionsOnlyRead: Story = {
+  args: { definitionsOnlyRead: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const logic = await canvas.findByRole('combobox', { name: /Logic/ });
+    await expect(logic).toHaveTextContent('If … else');
+    await expect(logic).toHaveAttribute('data-readonly');
+    // The rule is read from the owner's definitions.
+    await expect(await canvas.findByRole('listitem')).toHaveTextContent(/Name/);
+    for (const name of [/^Edit rule/, /^Delete rule/]) {
+      await expect(canvas.getByRole('button', { name })).toBeDisabled();
+    }
+    await expect(
+      canvas.queryByRole('button', { name: 'Add else if' }),
+    ).toBeNull();
+    // Every control that could change a rule is disabled.
+    for (const button of canvas.queryAllByRole('button')) {
+      if (button.closest('[role="toolbar"]') !== null) continue;
+      await expect(button).toBeDisabled();
+    }
   },
 };

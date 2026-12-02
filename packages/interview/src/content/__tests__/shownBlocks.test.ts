@@ -7,7 +7,7 @@ import {
   readContentDocument,
 } from '@codaco/protocol-validation';
 
-import { shownBlocks } from '../shownBlocks';
+import { shownBlocks, showsNothing } from '../shownBlocks';
 
 const OUTER = 'c0a8e4b2-1d3f-4e5a-8b6c-7d8e9f0a1b2c';
 const INNER = 'c0a8e4b2-1d3f-4e5a-8b6c-7d8e9f0a1b2d';
@@ -66,5 +66,40 @@ describe('shownBlocks', () => {
       { field: 'second' },
       { key: '3', text: 'Outro' },
     ]);
+  });
+});
+
+describe('showsNothing', () => {
+  const nothingShownIn = (document: string, met: readonly string[] = []) =>
+    showsNothing(
+      shownBlocks(readContentDocument(document).nodes, inputsWhere(met)),
+      'en',
+    );
+  const hidden = `{${condition(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {}}`;
+
+  it('is true of a document whose logic shows no version with anything in it', () => {
+    expect(nothingShownIn(hidden)).toBe(true);
+  });
+
+  it('is false once the logic shows a field', () => {
+    expect(nothingShownIn(hidden, [OUTER])).toBe(false);
+  });
+
+  it('counts words outside the logic as something to see', () => {
+    expect(nothingShownIn(['A few words', hidden].join('\n\n'))).toBe(false);
+  });
+
+  it('counts words in the version shown as something to see', () => {
+    expect(
+      nothingShownIn(
+        `{${condition(OUTER)}, select, true {${fieldBlockMarkdown('first')}} other {Nothing to ask}}`,
+      ),
+    ).toBe(false);
+  });
+
+  it('does not count link reference definitions, which are not drawn', () => {
+    expect(
+      nothingShownIn([hidden, '[site]: https://example.com'].join('\n\n')),
+    ).toBe(true);
   });
 });

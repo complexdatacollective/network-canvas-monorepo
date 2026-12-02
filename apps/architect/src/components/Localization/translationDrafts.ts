@@ -38,11 +38,14 @@ import { getProtocol } from '~/selectors/protocol';
 
 import {
   cellValue,
+  hasWordingBy,
   pathKey,
   readCellValue,
   type TextPath,
   translationFieldName,
   useStablePath,
+  withoutWordingBy,
+  withWordingBy,
 } from './cellNames';
 import { fieldsLeftOut, formFieldsAt, formVariables } from './formTranslations';
 import {
@@ -434,6 +437,19 @@ const recheckLeftCells = (formStore: FormStoreApi, except?: string) => {
 };
 
 /**
+ * The fields of the cells of dynamic attributes' (and Labels') wording into
+ * which the popover of the cell whose field is `writer` wrote wording that
+ * they still keep as its.
+ */
+const cellsWordedBy = (
+  state: ReturnType<FormStoreApi['getState']>,
+  writer: string,
+): string[] =>
+  [...state.fields.keys()].filter((fieldName) =>
+    hasWordingBy(readCellValue(state.getFieldState(fieldName)?.value), writer),
+  );
+
+/**
  * One cell, held in the translation table's form until the table is saved:
  * the translation it shows, whether it differs from what the protocol has
  * (its translation, or the logic its editor changed), and why it cannot be
@@ -462,6 +478,11 @@ export const useTranslationDraft = ({
   const text = field === undefined ? stored : readCellValue(field.value).text;
   const changed =
     field !== undefined && !isEqual(field.value, field.initialValue);
+  // Wording that this cell's popovers wrote into other rows, which those
+  // rows show as unsaved, is this cell's to take back too.
+  const wroteWording = useFormStore(
+    (state) => cellsWordedBy(state, name).length > 0,
+  );
   const error =
     field?.meta.isBlurred === true && !field.meta.isValidating
       ? firstError
@@ -521,7 +542,11 @@ export const useTranslationDraft = ({
     }
   };
 
-  /** Writes `next` as the cell's text, keeping the logic it changed. */
+  /**
+   * Writes `next` as the cell's text, keeping the logic it changed. Text
+   * typed in a row replaces the wording that popovers wrote there, so it is
+   * the row's own (see `WordingWrites`).
+   */
   const writeText = (next: string) => {
     const state = formStore.getState();
     const held = readCellValue(state.getFieldState(name)?.value);
@@ -567,9 +592,22 @@ export const useTranslationDraft = ({
     recheckLeftCells(formStore, name);
   };
 
-  /** Puts back what the protocol has: the text, and the logic it changed. */
+  /**
+   * Puts back what the protocol has: the text, the logic it changed, and the
+   * wording its popovers wrote into other rows. A row typed in after a
+   * popover wrote it keeps what was typed.
+   */
   const revert = () => {
     const state = formStore.getState();
+    for (const worded of cellsWordedBy(state, name)) {
+      state.setFieldValue(
+        worded,
+        withoutWordingBy(
+          readCellValue(state.getFieldState(worded)?.value),
+          name,
+        ),
+      );
+    }
     if (state.fields.has(name)) state.resetField(name);
     recheckLeftCells(formStore);
   };
@@ -577,8 +615,10 @@ export const useTranslationDraft = ({
   return {
     name,
     text,
-    /** Whether the cell differs from the protocol: Escape puts it back. */
+    /** Whether the cell differs from the protocol. */
     changed,
+    /** Whether Escape in the cell has anything to put back. */
+    revertible: changed || wroteWording,
     error,
     change,
     leave,
@@ -720,7 +760,8 @@ export const useDefinitionsInTable = (
       const name = translationFieldName(cellPath, cellLocale);
       const state = formStore.getState();
       const was = readCellValue(state.getFieldState(name)?.value);
-      state.setFieldValue(name, cellValue(was.text, logic));
+      // Wording that other cells' popovers wrote here stays theirs.
+      state.setFieldValue(name, { ...was, ...cellValue(was.text, logic) });
       recheckLeftCells(formStore);
     },
     [appStore, cellLocale, cellPath, formStore, words],
@@ -749,4 +790,45 @@ export const useDefinitionsInTable = (
     // `names` follows the protocol, which the stored definitions are read
     // from.
   }, [appStore, cellPath, held, names, stableOwner, write]);
+};
+
+/**
+ * Writes the wording of the row at `path` in `locale`, as the popover that a
+ * pill opens in the cell named `writer` changes it: kept with the row as
+ * that cell's (`withWordingBy`), so the row shows it as unsaved, Save writes
+ * it with the rest of the table, and Escape in the cell that opened the
+ * popover takes it back.
+ */
+export const useWordingWrite = () => {
+  const formStore = useTableForm();
+  const words = useWords();
+  const appStore = useAppStore();
+  return useCallback(
+    (
+      target: Readonly<{ path: TextPath; locale: LocaleTag }>,
+      writer: string,
+      text: string,
+    ) => {
+      const row = findRow(appStore.getState(), target.path);
+      if (row === undefined) return;
+      registerTranslationCell(
+        formStore,
+        row,
+        target.locale,
+        () => appStore.getState(),
+        () => words.current,
+      );
+      const name = translationFieldName(target.path, target.locale);
+      const state = formStore.getState();
+      const was = readCellValue(state.getFieldState(name)?.value);
+      const next = withWordingBy(was, writer, text);
+      if (isEqual(next, was)) return;
+      state.setFieldValue(name, next);
+      if (state.getFieldState(name)?.meta.isBlurred) {
+        void state.validateField(name);
+      }
+      recheckLeftCells(formStore, name);
+    },
+    [appStore, formStore, words],
+  );
 };

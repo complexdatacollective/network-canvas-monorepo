@@ -108,7 +108,9 @@ const withText = (
  * and hint in every language, so that a field which comes back (Undo, a
  * paste, the attribute chosen again) comes back whole; a save leaves out
  * what the form no longer uses (`withoutUnusedTextDefinitions` in
- * `@codaco/protocol-validation`). Fields keep
+ * `@codaco/protocol-validation`), and so do the preview and the reading of
+ * whether the stage has unsaved changes, which read the stage as a save
+ * would write it (`StageDraft`). Fields keep
  * their place in the list; new ones are added at the end, in the order
  * of the document.
  */

@@ -1,8 +1,15 @@
 'use client';
 
-import { Fragment, type ReactNode, useMemo, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
+import { useEnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import { logicInputsFor } from '@codaco/network-query';
 import {
   type LocalizedString,
@@ -13,7 +20,12 @@ import {
 import { useDynamicValueSources } from '../dynamicValues/DynamicValueScope';
 import { LocalizedMarkdown } from '../localization/LocalizedMarkdown';
 import { useResolveLocalizedSource } from '../localization/ProtocolLocalizationProvider';
-import { NO_SOURCES, shownBlocks, withSharedDefinitions } from './shownBlocks';
+import {
+  NO_SOURCES,
+  shownBlocks,
+  showsNothing,
+  withSharedDefinitions,
+} from './shownBlocks';
 
 /** Plain English for screen readers: how the questions shown have changed. */
 const changeAnnouncement = (added: number, removed: number): string =>
@@ -86,6 +98,12 @@ type ContentDocumentProps = Readonly<{
     fieldId: string,
     placement: Readonly<{ first: boolean }>,
   ) => ReactNode;
+  /**
+   * Told, before the document is painted and again whenever that changes,
+   * whether the blocks it shows leave nothing to see (see `showsNothing`),
+   * so that what is drawn around it can be left out.
+   */
+  onEmptyChange?: (empty: boolean) => void;
 }>;
 
 /**
@@ -100,20 +118,28 @@ export function ContentDocument({
   allowedElements,
   blockImages,
   renderField,
+  onEmptyChange,
 }: ContentDocumentProps) {
   const resolveSource = useResolveLocalizedSource();
   const sources = useDynamicValueSources();
+  // In a container with a title of its own (a dialog, a side panel), the
+  // text's headings sit below that title.
+  const headingsBelow = useEnclosingHeadingLevel();
   const { text, locale } = resolveSource(value);
   const { nodes } = readContentDocument(text);
   const hasLogic = useMemo(() => logicBlocksIn(nodes).length > 0, [nodes]);
 
-  const blocks = useMemo(
-    () =>
-      withSharedDefinitions(
-        shownBlocks(nodes, logicInputsFor(sources ?? NO_SOURCES, locale)),
-        locale,
-      ),
+  const shown = useMemo(
+    () => shownBlocks(nodes, logicInputsFor(sources ?? NO_SOURCES, locale)),
     [nodes, sources, locale],
+  );
+  const empty = useMemo(() => showsNothing(shown, locale), [shown, locale]);
+  useLayoutEffect(() => {
+    onEmptyChange?.(empty);
+  }, [empty, onEmptyChange]);
+  const blocks = useMemo(
+    () => withSharedDefinitions(shown, locale),
+    [shown, locale],
   );
   const fieldIds = useMemo(
     () =>
@@ -137,6 +163,7 @@ export function ContentDocument({
           <LocalizedMarkdown
             key={`text:${block.key}`}
             value={block.value}
+            headingsBelow={headingsBelow}
             {...(allowedElements !== undefined && {
               allowedElements: [...allowedElements],
             })}

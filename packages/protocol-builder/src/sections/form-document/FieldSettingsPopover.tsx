@@ -1,5 +1,11 @@
 import { Pencil } from 'lucide-react';
-import { type ReactNode, type RefObject, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
@@ -8,7 +14,15 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import { BlockDeleteButton } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
-import { formFieldPlacement, type Variable } from '@codaco/protocol-validation';
+import Surface from '@codaco/fresco-ui/layout/Surface';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
+import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
+import {
+  formFieldPlacement,
+  isBlankText,
+  type LocalizedString,
+  type Variable,
+} from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
 import { parameterShapeFor } from '../../codebook/variableParameters.ts';
@@ -16,6 +30,8 @@ import {
   buildVariableUsageIndex,
   variableRoleKey,
 } from '../../codebook/variableRoles.ts';
+import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
+import type { Box } from '../../fields/assetBlocks/settingsPlacement.ts';
 import { BlockSettingsPopover } from '../../fields/BlockSettingsPopover.tsx';
 import VariablePickerField, {
   type CreateOptionOutcome,
@@ -24,13 +40,22 @@ import {
   VariablePill,
   variablePillKindOf,
 } from '../../fields/VariablePill.tsx';
+import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
-import { resolveTranslation } from '../../localization/localizedText.ts';
+import {
+  localizedFromText,
+  resolveTranslation,
+} from '../../localization/localizedText.ts';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import { controlsForType, isOptionType } from '../collectableTypes.ts';
-import { controlOf, isRecord } from './fieldDefinition.ts';
+import {
+  FieldTrial,
+  fieldPreviewMessages,
+} from '../form-fields/FieldPreviewPane.tsx';
+import { controlOf, fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
 import { FieldOptionsDialog } from './FieldOptionsDialog.tsx';
 import {
+  FIELD_PICKER_UNAVAILABLE_DISPLAY,
   fieldAttributeGroup,
   roleMapFor,
   useFormDocumentEnvironment,
@@ -93,6 +118,27 @@ function useOtherStagesUsing(variableId: string): readonly string[] {
 }
 
 /**
+ * The link in the Input control's hint, to the documentation about input
+ * controls. At module scope, so that it keeps one identity across renders.
+ */
+const renderInputControlsLink = (chunks: ReactNode) => (
+  <NativeLink
+    key="inputControls"
+    href={protocolAuthoringLinks.inputControls}
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    {chunks}
+  </NativeLink>
+);
+
+/** The field whose settings button is `button`: its question, hint and control. */
+const fieldBlockOf = (button: HTMLElement): readonly Box[] => {
+  const field = button.closest('[data-field-block]');
+  return field === null ? [] : [field.getBoundingClientRect()];
+};
+
+/**
  * The settings button of a field (in its block's tab) and the field's
  * settings, attached to the button: the attribute that it collects, the
  * attribute's input control, options, control settings and validation,
@@ -151,6 +197,7 @@ export function FieldSettingsPopover({
       fieldAttributeGroup({
         intl,
         subject: stage.subject,
+        codebook: stage.protocolContext.codebook,
         variables: environment.variables,
         roleMap,
         rules: stage.rules,
@@ -161,6 +208,7 @@ export function FieldSettingsPopover({
       }),
     [
       environment.fields,
+      stage.protocolContext.codebook,
       stage.rules,
       stage.subject,
       environment.variables,
@@ -191,12 +239,52 @@ export function FieldSettingsPopover({
       )
     : [];
   // An attribute with a list of answers (a categorical or ordinal one, or a
-  // Boolean one with labels for yes and no) has options; a date or a number
-  // has only the settings of its control.
-  const hasOptions = optionLabels.length > 0 || isOptionType(variable.type);
+  // Boolean one, whose dialog edits the labels of its two answers) has
+  // options; a date or a number has only the settings of its control.
+  const hasOptions =
+    optionLabels.length > 0 ||
+    isOptionType(variable.type) ||
+    variable.type === 'boolean';
   const hasSettings =
     component !== undefined &&
     parameterShapeFor(variable.type, component) !== null;
+  const typeLabel = variableTypeLabel(variable.type);
+
+  // The field as the participant answers it, to try in the settings: its
+  // question and hint in the language being edited, and the attribute's
+  // control, options, settings and validation.
+  const entry = environment.fields.find((field) => field.id === fieldId);
+  const trialQuestion = entry?.prompt;
+  const trialLabel: LocalizedString | undefined =
+    environment.localization === undefined
+      ? undefined
+      : trialQuestion !== undefined &&
+          !isBlankText(
+            resolveTranslation(
+              trialQuestion,
+              environment.localization,
+              environment.locale,
+            ).text,
+          )
+        ? trialQuestion
+        : localizedFromText(
+            environment.localization,
+            intl.formatMessage(fieldPreviewMessages.placeholderQuestion),
+          );
+  const trialDefinition =
+    trialLabel === undefined
+      ? undefined
+      : fieldDefinitionOf(
+          variableId,
+          variable,
+          showValidationHints,
+          trialLabel,
+        );
+  const trialField =
+    trialDefinition === undefined || entry?.hint === undefined
+      ? trialDefinition
+      : { ...trialDefinition, hint: entry.hint };
+  const trialHeadingId = useId();
 
   // The other languages whose forms contain this field, with a document of
   // their own or the one that they fall back to: its settings are shared
@@ -248,6 +336,9 @@ export function FieldSettingsPopover({
         open={open}
         onOpenChange={onOpenChange}
         select={selectKeepingFocus}
+        // The field itself stays in sight (its question, hint and control),
+        // so that each change shows on it: the settings stand under it.
+        keepOut={fieldBlockOf}
         hidden={optionsOpen || newAttribute.editor !== null}
         {...(panelRef !== undefined && { panelRef })}
         popupProps={{ 'data-field-settings': fieldId }}
@@ -271,7 +362,8 @@ export function FieldSettingsPopover({
               component={VariablePickerField}
               label={intl.formatMessage(messages.attributeLabel)}
               hint={intl.formatMessage(messages.attributeHint)}
-              options={attributeGroup.options}
+              groups={[attributeGroup]}
+              unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
               onCreateOption={startCreate}
               {...(nameScope !== undefined && { nameScope })}
               value={variableId}
@@ -298,7 +390,13 @@ export function FieldSettingsPopover({
                 name={`${fieldId}-control`}
                 component={SelectField}
                 label={intl.formatMessage(messages.inputControlLabel)}
-                hint={intl.formatMessage(messages.inputControlHint)}
+                hint={intl.formatMessage(messages.inputControlHint, {
+                  variableType:
+                    typeLabel === undefined
+                      ? variable.type
+                      : intl.formatMessage(typeLabel),
+                  link: renderInputControlsLink,
+                })}
                 options={controls}
                 value={component}
                 {...(controlRefusal === undefined
@@ -321,11 +419,9 @@ export function FieldSettingsPopover({
                 }}
               />
             )}
-            {(isOptionType(variable.type) ||
-              variable.type === 'boolean' ||
-              hasSettings) && (
+            {(hasOptions || hasSettings) && (
               <div className="mb-8 flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center justify-between gap-4">
                   <div>
                     <h3 className="font-heading text-base font-bold">
                       {intl.formatMessage(
@@ -383,7 +479,32 @@ export function FieldSettingsPopover({
                 update({ showValidationHints: next === true })
               }
             />
-            <Alert variant="info">
+            {trialField !== undefined &&
+              environment.localization !== undefined && (
+                <section aria-labelledby={trialHeadingId} className="mb-8">
+                  <h3
+                    id={trialHeadingId}
+                    className="font-heading text-base font-bold"
+                  >
+                    {intl.formatMessage(fieldPreviewMessages.title)}
+                  </h3>
+                  <p className="text-sm text-current/70">
+                    {intl.formatMessage(fieldPreviewMessages.description)}
+                  </p>
+                  <ThemedRegion theme="interview" className="mt-3 rounded-lg">
+                    <Surface noContainer spacing="sm" shadow="none">
+                      <FieldTrial
+                        subject={stage.subject}
+                        field={trialField}
+                        identity={variableId}
+                        localization={environment.localization}
+                        locale={environment.locale}
+                      />
+                    </Surface>
+                  </ThemedRegion>
+                </section>
+              )}
+            <Alert variant="info" density="compact">
               <AlertDescription>{note}</AlertDescription>
             </Alert>
             <div className="flex justify-end">

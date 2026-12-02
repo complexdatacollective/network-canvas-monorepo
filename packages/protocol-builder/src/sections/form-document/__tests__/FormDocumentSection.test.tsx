@@ -105,6 +105,29 @@ describe('the form section', () => {
     expect(saved?.stageDocument.form).toEqual(fixtureForm('ego-form-1'));
   });
 
+  // The approved mockups draw a form's editor straight under the section's
+  // description, and label it only under a name generator's Dialog title.
+  // The label stays the editor's name for a screen reader either way.
+  it('names the editor of an ego form only for a screen reader', async () => {
+    const ego = renderStageEditor({
+      stageId: 'ego-form-1',
+      sections: <FormDocumentSection subject="ego" />,
+    });
+    await ego.opened();
+    await formEditor();
+    expect(screen.getByText('Form content')).toHaveClass('sr-only');
+  });
+
+  it('labels the editor below a name generator’s Dialog title', async () => {
+    const nameGenerator = renderStageEditor({
+      stageId: 'name-generator-1',
+      sections: <FormDocumentSection subject="node" hasTitle />,
+    });
+    await nameGenerator.opened();
+    await formEditor();
+    expect(screen.getByText('Form content')).not.toHaveClass('sr-only');
+  });
+
   it('writes the question typed into a field', async () => {
     const harness = renderStageEditor({
       stageId: 'alter-form-1',

@@ -1,5 +1,5 @@
 import { isEqual } from 'es-toolkit';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
@@ -21,7 +21,10 @@ import {
   type CodebookSubject,
   type ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
 import {
@@ -761,18 +764,48 @@ export function useWhereTheAnswerLands(
  *
  * Memoised on the definition the protocol context holds, so it changes exactly
  * when the codebook does rather than on every render.
+ *
+ * `undefined` until the protocol has been read, for the participant as for a
+ * node or edge type: an absent participant section is an empty one only once
+ * the read has said it is absent (`codebookDocument`). Before then, an editor
+ * would open the participant as empty, and saving it would delete what the
+ * participant has.
  */
 export function useCodebookSectionDocument(
   subject: CodebookSubject | undefined,
 ): SectionDoc | undefined {
   const protocolContext = useProtocolContext();
+  const read = useProtocolReading().status === 'read';
   return useMemo(
     () =>
-      subject === undefined
+      subject === undefined || (subject.entity === 'ego' && !read)
         ? undefined
         : codebookDocument(protocolContext, subject),
-    [protocolContext, subject],
+    [protocolContext, subject, read],
   );
+}
+
+/**
+ * The section document a codebook editor opens against: the live one
+ * (`useCodebookSectionDocument`) while it exists, and otherwise the first one
+ * that the editor saw, kept for the case where the section goes. A
+ * collaborator deleting the type takes the document away under a researcher
+ * who is mid-edit; what they have on screen is still their own work, so it
+ * stays, and the save is refused for the reason it is actually refused.
+ *
+ * `undefined` until the protocol has been read, so an editor mounts with the
+ * stored section rather than with the empty one that a protocol still being
+ * read has.
+ */
+export function useOpenedCodebookSectionDocument(
+  subject: CodebookSubject | undefined,
+): SectionDoc | undefined {
+  const liveDocument = useCodebookSectionDocument(subject);
+  const [openedDocument, setOpenedDocument] = useState(liveDocument);
+  if (openedDocument === undefined && liveDocument !== undefined) {
+    setOpenedDocument(liveDocument);
+  }
+  return liveDocument ?? openedDocument;
 }
 
 /** Which control the cache currently says an attribute is collected with. */

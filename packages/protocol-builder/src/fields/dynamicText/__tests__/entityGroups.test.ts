@@ -75,12 +75,19 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s attributes, dynamic attributes and functions, then the interview’s, then the functions about no entity', () => {
+  it('lists each entity’s Label, attributes, dynamic attributes and functions, then the interview’s, then the functions about no entity', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
       ),
     ).toEqual([
+      {
+        id: 'node-label',
+        entity: 'Node',
+        label: 'Label',
+        options: ['Label'],
+        action: undefined,
+      },
       {
         id: 'node-attributes',
         entity: 'Node',
@@ -92,7 +99,7 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'node-dynamic',
         entity: 'Node',
         label: 'Dynamic attributes',
-        options: ['Label', 'Nickname'],
+        options: ['Nickname'],
         action: undefined,
       },
       {
@@ -139,6 +146,78 @@ describe('the groups of the Insert attribute menu', () => {
         action: undefined,
       },
     ]);
+  });
+
+  it('opens a node’s group with its Label, saying what it is, and the node being placed as that node', () => {
+    const [first] = entityGroups(enIntl, sourceAt(), {
+      values: true,
+      functions: true,
+    });
+    expect(first).toMatchObject({
+      id: 'node-label',
+      labelHidden: true,
+      options: [{ label: 'Label', description: 'Text shown on the node' }],
+    });
+
+    const placing = sourceAt();
+    const [placed] = entityGroups(
+      enIntl,
+      {
+        ...placing,
+        entities: placing.entities.map((entity) =>
+          entity.role === 'node' ? { ...entity, placed: true } : entity,
+        ),
+      },
+      { values: true, functions: true },
+    );
+    expect(placed?.options[0]?.description).toBe(
+      'Text shown on the node being placed',
+    );
+  });
+
+  it('lists a node that the stage offers only in another setting, first, with its Label disabled and the reason', () => {
+    const groups = entityGroups(enIntl, sourceAt(['ego']), {
+      values: true,
+      functions: true,
+      withheld: [
+        {
+          role: 'node',
+          entity: 'node',
+          type: PERSON,
+          withheld: 'placesByDragging',
+        },
+      ],
+    });
+    expect(groups[0]).toMatchObject({
+      id: 'node-label',
+      entity: { id: 'node', label: 'Node' },
+      options: [
+        {
+          label: 'Label',
+          unavailableReason:
+            'Available when Placing nodes is set to Tap to place',
+        },
+      ],
+    });
+    // Nothing else of the node is offered: no attributes, no functions.
+    expect(
+      groups.filter((group) => group.entity?.id === 'node').map((g) => g.id),
+    ).toEqual(['node-label']);
+    // Without values (the rule editor) it is not listed.
+    expect(
+      entityGroups(enIntl, sourceAt(['ego']), {
+        values: false,
+        functions: true,
+        withheld: [
+          {
+            role: 'node',
+            entity: 'node',
+            type: PERSON,
+            withheld: 'placesByDragging',
+          },
+        ],
+      }).some((group) => group.entity?.id === 'node'),
+    ).toBe(false);
   });
 
   it('draws a node’s heading in the colour of its type', () => {
@@ -188,6 +267,7 @@ describe('the groups of the Insert attribute menu', () => {
       functions: false,
     });
     expect(groups.map((group) => group.id)).toEqual([
+      'node-label',
       'node-attributes',
       'node-dynamic',
       'ego-attributes',

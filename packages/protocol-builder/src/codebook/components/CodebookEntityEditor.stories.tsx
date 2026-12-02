@@ -641,11 +641,18 @@ export const Participant: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The description ends with a link to the documentation article, so the
+    // paragraph's own text is matched from its start.
     await expect(
       canvas.getByText(
-        'Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.',
+        /^Values that the participant has, which the text of any stage can show\. Each one stands on its own, such as a name or a short phrase\./,
       ),
     ).toBeVisible();
+    await expect(
+      canvas.getByRole('link', {
+        name: 'documentation article about dynamic attributes',
+      }),
+    ).toHaveAttribute('target', '_blank');
     await expect(
       canvas.getByRole('list', { name: 'Dynamic attributes' }),
     ).toHaveTextContent('Mood');

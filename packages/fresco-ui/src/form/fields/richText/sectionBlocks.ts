@@ -291,6 +291,33 @@ const placeBlock = (
 };
 
 /**
+ * A block moved up or down by the researcher (`moved`), or one that could
+ * not move that way, since it is already at the top or the bottom of the
+ * document: said by the transaction that moves it, or by one that changes
+ * nothing, so that the move can be announced (see `BlockFrameLayer`).
+ */
+export type BlockMove = Readonly<{ direction: 'up' | 'down'; moved: boolean }>;
+
+const BLOCK_MOVE = 'blockMove';
+
+const isBlockMove = (value: unknown): value is BlockMove =>
+  typeof value === 'object' &&
+  value !== null &&
+  'direction' in value &&
+  (value.direction === 'up' || value.direction === 'down') &&
+  'moved' in value &&
+  typeof value.moved === 'boolean';
+
+const markBlockMove = (tr: Transaction, move: BlockMove): Transaction =>
+  tr.setMeta(BLOCK_MOVE, move);
+
+/** The move of a block that `tr` makes, or says could not be made. */
+export const blockMoveOf = (tr: Transaction): BlockMove | null => {
+  const given: unknown = tr.getMeta(BLOCK_MOVE);
+  return isBlockMove(given) ? given : null;
+};
+
+/**
  * Moves the block at `position` to `target`, a position between two blocks
  * (in the document or in a logic block's branch), as one edit that is undone
  * on its own, and selects it there: what a block dropped by its handle does
@@ -304,6 +331,7 @@ export const moveBlockTo = (
   const tr = view.state.tr;
   const bias = target > position ? 1 : -1;
   if (placeBlock(tr, position, target, bias, 'node') === null) return false;
+  markBlockMove(tr, { direction: bias === 1 ? 'down' : 'up', moved: true });
   view.dispatch(closeHistory(endBlockDrag(tr)).scrollIntoView());
   return true;
 };
@@ -312,6 +340,9 @@ export const moveBlockTo = (
  * Moves the selected block (or the block the caret is in) one step up or
  * down, as one edit, keeping what was selected. Mod-Shift-ArrowUp and
  * Mod-Shift-ArrowDown: the keyboard's way of dragging a block by its handle.
+ * A block already at the top or the bottom of the document stays where it
+ * is, and the transaction says so (`blockMoveOf`), as a move says where the
+ * block went, so that either can be announced.
  */
 export const moveBlock = (
   state: EditorState,
@@ -322,8 +353,11 @@ export const moveBlock = (
   if (found === null) return false;
   const { pos: position, node } = found;
   const target = moveTarget(state.doc, position, node.nodeSize, direction);
-  if (target === null) return false;
   if (dispatch === undefined) return true;
+  if (target === null) {
+    dispatch(markBlockMove(state.tr, { direction, moved: false }));
+    return true;
+  }
   const { selection } = state;
   const tr = state.tr;
   const placed = placeBlock(
@@ -336,7 +370,7 @@ export const moveBlock = (
       : { offset: selection.from - position },
   );
   if (placed === null) return false;
-  dispatch(tr.scrollIntoView());
+  dispatch(markBlockMove(tr, { direction, moved: true }).scrollIntoView());
   return true;
 };
 
@@ -356,11 +390,36 @@ const isWrittenIn = (target: EventTarget | null, container: Node): boolean => {
 };
 
 /**
+ * The keys that work on the document's blocks, as `aria-keyshortcuts` names
+ * them, since the handle and the frames that do the same with the pointer
+ * are hidden from assistive technology: Escape selects the block the caret
+ * is in, Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move it, and Mod-Shift-F
+ * puts in a field where the document has fields. Mod is Meta on Apple's
+ * platforms and Control elsewhere, as ProseMirror reads it.
+ */
+const blockKeyShortcuts = (state: EditorState): string => {
+  const mod =
+    typeof navigator !== 'undefined' &&
+    /Mac|iP(hone|[oa]d)/.test(navigator.platform)
+      ? 'Meta'
+      : 'Control';
+  return [
+    'Escape',
+    `${mod}+Shift+ArrowUp`,
+    `${mod}+Shift+ArrowDown`,
+    ...(state.schema.nodes.fieldBlock === undefined ? [] : [`${mod}+Shift+F`]),
+  ].join(' ');
+};
+
+/**
  * What every block of a document shares where blocks have frames (see
  * `BlockFrameLayer`):
  *
  * - Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move the selected block, or the
- *   block the caret is in, one step up or down (`moveBlock`).
+ *   block the caret is in, one step up or down (`moveBlock`). The editor
+ *   names them, with Escape and a field's Mod-Shift-F, in its
+ *   `aria-keyshortcuts` (`blockKeyShortcuts`), and the frames announce each
+ *   move (`BlockFrameLayer`).
  * - Escape in a block's text selects the block (a field's question and hint
  *   have their own Escape). It is not spent: what the editor stands in may
  *   act on it too.
@@ -411,6 +470,11 @@ export const DocumentBlocks = Extension.create({
       new Plugin({
         key: new PluginKey('documentBlocks'),
         props: {
+          // The keys that select, move and put in blocks, named for
+          // assistive technology, as the handle is hidden from it.
+          attributes: (state) => ({
+            'aria-keyshortcuts': blockKeyShortcuts(state),
+          }),
           handleDOMEvents: {
             // ProseMirror lets the browser drag a selected node from any
             // press inside it, which would carry the whole block (a logic

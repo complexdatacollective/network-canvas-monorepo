@@ -497,6 +497,12 @@ type JoinedSlidesProps = {
   ) => ReactNode;
   /** The person shown, first or changed to, can now be answered. */
   onSettled: () => void;
+  /**
+   * The answers shown ask nothing, because logic hides every question of
+   * the form: the card and the join to it are left out, and the person is
+   * shown alone. The answers are still rendered, so that they are saved.
+   */
+  empty?: boolean;
 };
 
 /**
@@ -521,6 +527,7 @@ export default function JoinedSlides({
   renderHeader,
   renderAnswers,
   onSettled,
+  empty = false,
 }: JoinedSlidesProps) {
   const scrollAreaRef = useRef<HTMLElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
@@ -788,6 +795,7 @@ export default function JoinedSlides({
               className={cx(
                 'absolute inset-0 size-full overflow-visible',
                 joinFill,
+                empty && 'hidden',
               )}
               style={{ opacity: beside ? 1 : joinFade }}
             >
@@ -826,6 +834,7 @@ export default function JoinedSlides({
         <Surface
           noContainer
           className="tablet-portrait:min-w-lg w-full max-w-2xl shrink-0"
+          hidden={empty}
           spacing="lg"
           shadow="lg"
         >

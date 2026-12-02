@@ -25,6 +25,7 @@ import {
 } from 'react';
 
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
+import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { insertSection, SECTION_GROUP } from './sectionBlocks';
 
@@ -88,6 +89,13 @@ export type RichTextLogicBlockViewProps = Readonly<{
    */
   update: (meta: unknown, branches: readonly RichTextLogicBranch[]) => void;
   remove: () => void;
+  /**
+   * Takes back a block just put in, as if it had never been: when nothing
+   * outside it has changed since, the document and its undo history return
+   * to what they were before it was put in, so Undo does not bring it back
+   * (see `takeBackInsertion`). Otherwise the block is removed, as `remove`.
+   */
+  takeBack: () => void;
   /** Selects the whole block, with the keyboard in the text. */
   select: () => void;
   /**
@@ -217,10 +225,17 @@ export const insertLogicBlock = (
   editor: Editor,
   meta: unknown,
   branches: readonly RichTextLogicBranch[],
-): number | null =>
-  branches.length === 0
-    ? null
-    : insertSection(editor, logicBlockContent(meta, branches), 'node');
+): number | null => {
+  if (branches.length === 0) return null;
+  const before = editor.state;
+  const position = insertSection(
+    editor,
+    logicBlockContent(meta, branches),
+    'node',
+  );
+  if (position !== null) recordInsertion(editor, before, position);
+  return position;
+};
 
 /**
  * Rewrites the logic block at `position` with new logic and branches, as one
@@ -361,6 +376,18 @@ function LogicBlockView({
             }}
             remove={() => {
               if (!editable) return;
+              deleteNode();
+              editor.view.focus();
+            }}
+            takeBack={() => {
+              if (!editable) return;
+              const position = getPos();
+              if (
+                position !== undefined &&
+                takeBackInsertion(editor, position)
+              ) {
+                return;
+              }
               deleteNode();
               editor.view.focus();
             }}

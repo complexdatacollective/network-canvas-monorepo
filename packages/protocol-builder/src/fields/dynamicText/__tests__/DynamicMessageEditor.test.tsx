@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import {
@@ -25,6 +25,19 @@ import {
   type TextDefinitions,
 } from '../editorEnvironment.ts';
 import type { DynamicMessageSite } from '../messageSite.ts';
+
+/**
+ * Holds the clock still, so that each edit is undone on its own only where
+ * the test moves it on (`separateInHistory`): the history groups edits made
+ * within half a second of each other into one.
+ */
+const holdTheClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+};
+const separateInHistory = () => vi.setSystemTime(Date.now() + 1000);
 
 const ENGLISH: ProtocolLocalization = { defaultLocale: 'en', locales: ['en'] };
 const LOCALE: LocaleTag = 'en';
@@ -65,6 +78,8 @@ const EGO_DYNAMIC_ATTRIBUTES = { [NICKNAME_ID]: { name: 'Nickname' } };
 type Held = {
   message: string;
   conditions: Readonly<Record<string, unknown>>;
+  /** Writes the stage's conditions, as a rule saved in the settings does. */
+  setConditions: (conditions: Readonly<Record<string, unknown>>) => void;
 };
 
 type HostOptions = Readonly<{
@@ -103,7 +118,7 @@ const renderHost = ({
   owner,
 }: HostOptions) => {
   const held: { current: Held } = {
-    current: { message, conditions: {} },
+    current: { message, conditions: {}, setConditions: () => undefined },
   };
   const onMessageChange = vi.fn();
   const writeDefinitions = vi.fn();
@@ -116,10 +131,15 @@ const renderHost = ({
       conditions: {},
       functions: {},
     });
+    // Handed to the test whole, as the stage's own conditions are written.
+    const [writeConditions] = useState(
+      () => (next: Readonly<Record<string, unknown>>) => setConditions(next),
+    );
     useLayoutEffect(() => {
       held.current = {
         message: text,
         conditions: owner === undefined ? conditions : definitions.conditions,
+        setConditions: writeConditions,
       };
     });
     const site: DynamicMessageSite = {
@@ -442,6 +462,63 @@ describe('a logic block', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('is taken out again when its settings close before it has a rule', async () => {
+    const { user, held } = renderHost({
+      message: 'Intro',
+      multiLine: true,
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.click(screen.getByRole('button', { name: 'Logic block' }));
+    await screen.findByRole('dialog', { name: 'Logic block settings' });
+    await waitFor(() =>
+      expect(held.current.message).toMatch(/\{condition_\w+, select,/),
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Logic block settings' }),
+      ).toBeNull(),
+    );
+    await waitFor(() => expect(held.current.message).toBe('Intro'));
+    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+  });
+
+  it('taken out again is not brought back by Undo or Redo, which step through the edits made before it', async () => {
+    const { user, held } = renderHost({
+      message: 'Intro',
+      multiLine: true,
+      allowEgoRules: true,
+    });
+    holdTheClock();
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.keyboard('Oh! ');
+    const typed = await waitFor(() => {
+      expect(held.current.message).toContain('Oh!');
+      return held.current.message;
+    });
+    separateInHistory();
+    await user.click(screen.getByRole('button', { name: 'Logic block' }));
+    await screen.findByRole('dialog', { name: 'Logic block settings' });
+    await waitFor(() =>
+      expect(held.current.message).toMatch(/\{condition_\w+, select,/),
+    );
+    separateInHistory();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(held.current.message).toBe(typed));
+
+    await user.click(editor);
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(held.current.message).toBe('Intro'));
+    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await waitFor(() => expect(held.current.message).toBe(typed));
+    expect(editor.querySelector('[data-logic-block]')).toBeNull();
+  });
+
   it('is put in from the toolbar with its settings open', async () => {
     const { user, held } = renderHost({ message: 'Intro', multiLine: true });
     const editor = await screen.findByRole('textbox');
@@ -668,12 +745,129 @@ describe('inline logic', () => {
     expect(
       within(settings).getByRole('textbox', { name: 'Show: If' }),
     ).toHaveTextContent('Hello there');
+  });
 
-    // Undo takes it back, as one edit.
+  it('is taken out again, with the words that it wrapped put back, when its settings close before it has a rule', async () => {
+    const { user, held } = renderHost({
+      message: 'Hello there',
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await screen.findByRole('dialog', { name: 'Logic' });
+    await waitFor(() =>
+      expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
+    );
+
     await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    );
+    await waitFor(() => expect(held.current.message).toBe('Hello there'));
+    expect(editor).toHaveTextContent('Hello there');
+    expect(editor.querySelector('[data-versions-pill]')).toBeNull();
+  });
+
+  it('taken out again is not brought back by Undo or Redo, which step through the edits made before it', async () => {
+    const { user, held } = renderHost({
+      message: 'Hello there',
+      allowEgoRules: true,
+    });
+    holdTheClock();
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.keyboard('Oh! ');
+    const typed = await waitFor(() => {
+      expect(held.current.message).toContain('Oh!');
+      return held.current.message;
+    });
+    separateInHistory();
+    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await screen.findByRole('dialog', { name: 'Logic' });
+    await waitFor(() =>
+      expect(held.current.message).toMatch(/^\{condition_\w+, select,/),
+    );
+    separateInHistory();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(held.current.message).toBe(typed));
+
     await user.click(editor);
     await user.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(held.current.message).toBe('Hello there'));
+    expect(editor.querySelector('[data-versions-pill]')).toBeNull();
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    await waitFor(() => expect(held.current.message).toBe(typed));
+    expect(editor.querySelector('[data-versions-pill]')).toBeNull();
+  });
+
+  it('stays when its settings close once it has a rule', async () => {
+    const { user, held } = renderHost({
+      message: 'Hello there',
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    await screen.findByRole('dialog', { name: 'Logic' });
+    const conditionId = await waitFor(() => {
+      const [written] = Object.keys(held.current.conditions);
+      expect(written).toBeDefined();
+      return written ?? '';
+    });
+    // Its first rule is saved.
+    act(() => {
+      held.current.setConditions({
+        [conditionId]: {
+          rules: [
+            {
+              id: 'rule-1',
+              type: 'ego',
+              options: { attribute: MOOD_ID, operator: 'EXISTS' },
+            },
+          ],
+        },
+      });
+    });
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    );
+    expect(held.current.message).toMatch(
+      /^\{condition_\w+, select, true \{Hello there\} other \{\}\}$/,
+    );
+  });
+
+  it('that the text already had stays when its settings close without rules, which they say it needs', async () => {
+    const { user, held } = renderHost({
+      message: IF_ELSE,
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(await logicPill(editor));
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    expect(
+      within(settings).getByText('Add at least one rule.'),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    );
+    expect(held.current.message).toBe(IF_ELSE);
+  });
+
+  it('just put in does not say that it needs a rule', async () => {
+    const { user } = renderHost({
+      message: 'Hello there',
+      allowEgoRules: true,
+    });
+    const editor = await screen.findByRole('textbox');
+    await user.click(editor);
+    await user.click(screen.getByRole('button', { name: 'Logic' }));
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    expect(within(settings).queryByText('Add at least one rule.')).toBeNull();
   });
 
   it('wraps only what is selected, which becomes its first version', async () => {

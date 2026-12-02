@@ -79,6 +79,13 @@ export const RenameAndClose: Story = {
     await expect(
       popover.getByText('Dynamic attribute of person nodes'),
     ).toBeVisible();
+    // The name and what it belongs to are above what scrolls in the
+    // popover, so that they stay in sight.
+    await expect(
+      popover
+        .getByRole('heading', { name: 'Nickname' })
+        .closest('[data-pill-popover-heading]'),
+    ).not.toBeNull();
     await expect(
       popover.getByText(
         'Changes apply everywhere that this dynamic attribute is used.',

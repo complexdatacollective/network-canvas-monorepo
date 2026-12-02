@@ -408,7 +408,7 @@ export const authorsDateSettingsFromField = async (
     const create = findCreateRow(picker);
     if (create === null) throw new Error('No create row for "met_on".');
     await harness.user.click(create);
-    return within(picker).findByRole('button', { name: /^Date/ });
+    return within(picker).findByRole('menuitem', { name: /^Date/ });
   });
   await harness.user.keyboard('When did you first meet?');
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');

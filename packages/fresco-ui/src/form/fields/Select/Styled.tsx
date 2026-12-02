@@ -36,6 +36,17 @@ type SelectProps = FieldValueProps<string | number> &
   > &
   VariantProps<typeof selectWrapperVariants>;
 
+/** The colour that an option stands for, drawn before its label. */
+function ColorDot({ color }: Readonly<{ color: string }>) {
+  return (
+    <span
+      aria-hidden
+      className="size-3 shrink-0 rounded-full"
+      style={{ backgroundColor: color }}
+    />
+  );
+}
+
 function SelectField(props: SelectProps) {
   const {
     options,
@@ -148,11 +159,20 @@ function SelectField(props: SelectProps) {
                 String(opt.value) === String(currentValue),
             );
             if (!option) return currentValue;
-            return typeof option.label === 'string' ? (
-              option.label
+            const label =
+              typeof option.label === 'string' ? (
+                option.label
+              ) : (
+                <span {...presentationalTextProps(option.label)}>
+                  {option.label.text}
+                </span>
+              );
+            return option.color === undefined ? (
+              label
             ) : (
-              <span {...presentationalTextProps(option.label)}>
-                {option.label.text}
+              <span className="flex min-w-0 items-center gap-2">
+                <ColorDot color={option.color} />
+                <span className="min-w-0 truncate">{label}</span>
               </span>
             );
           }}
@@ -189,6 +209,9 @@ function SelectField(props: SelectProps) {
                     'aria-describedby': `${descriptionId}-${index}`,
                   })}
                 >
+                  {option.color !== undefined && (
+                    <ColorDot color={option.color} />
+                  )}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <Select.ItemText
                       className={cx(

@@ -18,6 +18,13 @@ const readHeadings = async (
 const TEXT = { type: 'text' };
 const NUMBER = { type: 'number' };
 
+/** What a column of numbers can be stored in, besides text. */
+const NUMBERS = ['number', 'scalar'];
+/** What a column of whole dates or months can be stored in, besides text. */
+const DATES = ['datetime'];
+/** What a column with no values can be stored in: anything. */
+const ANYTHING = ['number', 'scalar', 'boolean', 'datetime', 'layout'];
+
 const cafe = `caf${String.fromCharCode(0xe9)}`;
 const cafeDecomposed = `cafe${String.fromCharCode(0x301)}`;
 
@@ -120,19 +127,42 @@ describe('readDataFileColumns', () => {
         kind: 'csv',
       }),
     ).resolves.toEqual([
-      { heading: 'name', inferredType: TEXT, sampleValues: ['Ann', 'Bo'] },
-      { heading: 'age', inferredType: NUMBER, sampleValues: ['30', '4.5'] },
+      {
+        heading: 'name',
+        inferredType: TEXT,
+        sampleValues: ['Ann', 'Bo'],
+        storableTypes: [],
+        optionValues: ['Ann', 'Bo'],
+      },
+      {
+        heading: 'age',
+        inferredType: NUMBER,
+        sampleValues: ['30', '4.5'],
+        storableTypes: NUMBERS,
+        // A CSV cell is read as JSON for an option, as the interview reads it.
+        optionValues: [30, 4.5],
+      },
       {
         heading: 'born',
         inferredType: { type: 'datetime', resolution: 'full' },
         sampleValues: ['1990-04-02', '1985-12-31'],
+        storableTypes: DATES,
+        optionValues: ['1990-04-02', '1985-12-31'],
       },
       {
         heading: 'started',
         inferredType: { type: 'datetime', resolution: 'month' },
         sampleValues: ['2020-01', '2021-11'],
+        storableTypes: DATES,
+        optionValues: ['2020-01', '2021-11'],
       },
-      { heading: 'empty', inferredType: TEXT, sampleValues: [] },
+      {
+        heading: 'empty',
+        inferredType: TEXT,
+        sampleValues: [],
+        storableTypes: ANYTHING,
+        optionValues: [],
+      },
     ]);
   });
 
@@ -148,14 +178,34 @@ describe('readDataFileColumns', () => {
     await expect(
       readDataFileColumns({ content: JSON.stringify(network), kind: 'json' }),
     ).resolves.toEqual([
-      { heading: 'name', inferredType: TEXT, sampleValues: ['Ann', 'Bo'] },
-      { heading: 'age', inferredType: NUMBER, sampleValues: ['30', '31.5'] },
+      {
+        heading: 'name',
+        inferredType: TEXT,
+        sampleValues: ['Ann', 'Bo'],
+        storableTypes: [],
+        optionValues: ['Ann', 'Bo'],
+      },
+      {
+        heading: 'age',
+        inferredType: NUMBER,
+        sampleValues: ['30', '31.5'],
+        storableTypes: NUMBERS,
+        optionValues: [30, 31.5],
+      },
       // A JSON string is text even when it is spelled as a number.
-      { heading: 'code', inferredType: TEXT, sampleValues: ['42', '7'] },
+      {
+        heading: 'code',
+        inferredType: TEXT,
+        sampleValues: ['42', '7'],
+        storableTypes: [],
+        optionValues: ['42', '7'],
+      },
       {
         heading: 'born',
         inferredType: { type: 'datetime', resolution: 'full' },
         sampleValues: ['1990-04-02', '1991-05-03'],
+        storableTypes: DATES,
+        optionValues: ['1990-04-02', '1991-05-03'],
       },
     ]);
   });
@@ -230,11 +280,29 @@ describe('collectDataFileColumns', () => {
     // that no stage creates nodes from is not read.
     expect(columns).toEqual({
       roster: [
-        { heading: 'name', inferredType: TEXT, sampleValues: ['Ann'] },
-        { heading: 'age', inferredType: NUMBER, sampleValues: ['30'] },
+        {
+          heading: 'name',
+          inferredType: TEXT,
+          sampleValues: ['Ann'],
+          storableTypes: [],
+          optionValues: ['Ann'],
+        },
+        {
+          heading: 'age',
+          inferredType: NUMBER,
+          sampleValues: ['30'],
+          storableTypes: NUMBERS,
+          optionValues: [30],
+        },
       ],
       panelFile: [
-        { heading: 'service', inferredType: TEXT, sampleValues: ['Clinic'] },
+        {
+          heading: 'service',
+          inferredType: TEXT,
+          sampleValues: ['Clinic'],
+          storableTypes: [],
+          optionValues: ['Clinic'],
+        },
       ],
     });
   });
@@ -261,7 +329,15 @@ describe('collectDataFileColumns', () => {
     );
 
     expect(columns).toEqual({
-      b: [{ heading: 'fromB', inferredType: NUMBER, sampleValues: ['1'] }],
+      b: [
+        {
+          heading: 'fromB',
+          inferredType: NUMBER,
+          sampleValues: ['1'],
+          storableTypes: NUMBERS,
+          optionValues: [1],
+        },
+      ],
     });
   });
 
@@ -272,7 +348,15 @@ describe('collectDataFileColumns', () => {
     );
 
     expect(columns).toEqual({
-      roster: [{ heading: 'name', inferredType: TEXT, sampleValues: ['Ann'] }],
+      roster: [
+        {
+          heading: 'name',
+          inferredType: TEXT,
+          sampleValues: ['Ann'],
+          storableTypes: [],
+          optionValues: ['Ann'],
+        },
+      ],
     });
   });
 });

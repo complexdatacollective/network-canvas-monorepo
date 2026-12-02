@@ -1215,6 +1215,71 @@ describe('SlidesForm moving on from a complete form', () => {
     );
   });
 
+  // Logic can hide every question of a person's form. That person is shown
+  // without the card, and their answers are still saved, which clears the
+  // hidden ones.
+  it('draws no card for a person whose form logic hides every question, and still saves them', async () => {
+    const closeness = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: CLOSENESS_VAR,
+    });
+    const everyFieldHidden: TitlelessForm = {
+      content: {
+        en: `{${closeness}, select, missing {} ${optionCaseKey(VERY_CLOSE)} {${fieldBlockMarkdown(testId('field-2'))}} other {}}`,
+      },
+      fields: [
+        {
+          id: testId('field-2'),
+          variable: asEntityAttributeReference(NOTE_VAR),
+          prompt: { en: 'Why are you close?' },
+        },
+      ],
+    };
+    const { updateItem, next } = renderClosenessSlides(
+      [
+        {
+          [entityPrimaryKeyProperty]: 'person-1',
+          type: PERSON_TYPE,
+          [entityAttributesProperty]: {
+            [CLOSENESS_VAR]: 1,
+            [NOTE_VAR]: 'Old note',
+          },
+        },
+        {
+          [entityPrimaryKeyProperty]: 'person-2',
+          type: PERSON_TYPE,
+          [entityAttributesProperty]: { [CLOSENESS_VAR]: 2 },
+        },
+      ],
+      0,
+      'top',
+      everyFieldHidden,
+    );
+    const slideForm = await waitFor(() => {
+      const found = document.querySelector('form');
+      expect(found).not.toBeNull();
+      return found as HTMLFormElement;
+    });
+    expect(screen.getByTestId('slide-header')).toHaveTextContent('person-1');
+    expect(screen.getByTestId('slide-header')).toBeVisible();
+    expect(slideForm).not.toBeVisible();
+    await waitFor(() => expect(slideForm.closest('[inert]')).toBeNull());
+
+    await act(() => next());
+
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith(
+        'person-1',
+        expect.objectContaining({ unset: [NOTE_VAR] }),
+      ),
+    );
+    // The next person's form asks a question, so their card is drawn.
+    expect(
+      await screen.findByRole('textbox', { name: /Why are you close/ }),
+    ).toBeVisible();
+  });
+
   it('stays on the person when an answer already given is changed', async () => {
     fakeTheClock();
     const { updateItem } = renderClosenessSlides([

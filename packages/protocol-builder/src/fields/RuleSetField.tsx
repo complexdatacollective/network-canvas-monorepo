@@ -5,7 +5,9 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import type { ArrayFieldDensity } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
@@ -48,9 +50,9 @@ const RULE_TYPE_LABELS = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.ruleSet.targetEgo',
-    defaultMessage: 'Ego - match one of the ego attributes.',
+    defaultMessage: 'Participant - match one of the participant’s attributes.',
     description:
-      'Choice offered when a researcher starts a rule: the rule will be about the ego — the interview participant themselves — and about one of the attributes recorded for them.',
+      'Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
 
@@ -147,6 +149,11 @@ export type RuleSetFieldProps = CreateFormFieldProps<
      * for more than one rule.
      */
     joinLabel?: string;
+    /**
+     * How much room the rules take (`RuleList`): `'compact'` for the rules
+     * of logic, inside its settings, where each rule is one line.
+     */
+    density?: ArrayFieldDensity;
   }
 >;
 
@@ -186,6 +193,7 @@ function RuleSetControl({
   targets,
   targetLabels,
   joinLabel,
+  density = 'default',
   disabled = false,
   readOnly = false,
   'aria-labelledby': ariaLabelledBy,
@@ -258,7 +266,10 @@ function RuleSetControl({
       // to ignore. The field's own "Required" marker is in the description
       // above, which is where it is read.
       aria-invalid={ariaInvalid}
-      className="flex min-w-0 flex-col gap-8"
+      className={cx(
+        'flex min-w-0 flex-col',
+        density === 'compact' ? 'gap-4' : 'gap-8',
+      )}
     >
       <RuleList
         rules={rules}
@@ -271,6 +282,7 @@ function RuleSetControl({
         hasError={ariaInvalid === true}
         disabled={disabled}
         readOnly={readOnly}
+        density={density}
       />
 
       {rules.length > (joinLabel === undefined ? 1 : 0) && (

@@ -115,7 +115,7 @@ export const missingVersionsOf = (
  * protocol's default language, for a text that can contain logic, which only
  * text kept as a message can. Undefined in the default language itself.
  */
-const sourceOf = (
+export const sourceOf = (
   row: TranslationRow,
   locale: LocaleTag,
   defaultLocale: LocaleTag,

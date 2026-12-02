@@ -108,6 +108,8 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
         roster: textColumns('name', 'Nickname', 'email').map((column) => ({
           ...column,
           sampleValues: [expect.any(String)],
+          storableTypes: [],
+          optionValues: [expect.any(String)],
         })),
       });
 

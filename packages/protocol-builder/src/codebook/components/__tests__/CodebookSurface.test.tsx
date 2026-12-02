@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LABEL_DEFINITION_KEY } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
@@ -228,5 +229,57 @@ describe('CodebookSurface', () => {
     expect(
       screen.queryByRole('list', { name: 'Knows dynamic attributes' }),
     ).toBeNull();
+  });
+
+  it('opens the editor to the Label or the dynamic attribute that a row names', async () => {
+    const user = userEvent.setup();
+    const onEditEntity = vi.fn();
+    const MOOD = testId('dynamic-attribute/mood');
+    const GREETING = testId('dynamic-attribute/greeting');
+    render(
+      <CodebookSurface
+        context={{
+          ...context,
+          codebook: {
+            ...context.codebook,
+            node: {
+              [PERSON]: nodeTypeFixture({
+                name: 'Person',
+                dynamicAttributes: {
+                  [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+                },
+              }),
+            },
+            ego: {
+              dynamicAttributes: {
+                [GREETING]: { name: 'Greeting', text: { en: 'Hello' } },
+              },
+            },
+          },
+        }}
+        onEditEntity={onEditEntity}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit the Label of Person' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith(
+      { entity: 'node', type: PERSON },
+      LABEL_DEFINITION_KEY,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith(
+      { entity: 'node', type: PERSON },
+      MOOD,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Greeting' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith({ entity: 'ego' }, GREETING);
   });
 });

@@ -23,9 +23,15 @@ import {
   type MessageNode,
   type MessageSwitch,
   messageStructure,
+  printMessageStructure,
   readInlineLogic,
 } from '@codaco/protocol-validation';
-import { isRecord } from '@codaco/shared-consts';
+import {
+  distinctReadings,
+  isRecord,
+  keepWithWords,
+  type WordPieces,
+} from '@codaco/shared-consts';
 
 import {
   asConditionDraft,
@@ -45,7 +51,11 @@ import {
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
-import { type LogicSubject, logicOptionLabel } from './logicOptions.ts';
+import {
+  logicMessages,
+  type LogicSubject,
+  logicOptionLabel,
+} from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor } from './valueNaming.ts';
 import { logicVersionLabel } from './versionLabels.ts';
@@ -55,6 +65,9 @@ const VALUE_MARK = 0xf0000;
 
 /** The property a value's place is recorded under once markdown is read. */
 const VALUE_PROPERTY = 'dataDynamicValue';
+
+/** The property of a run of a version that is kept together. */
+const TOGETHER_PROPERTY = 'dataInlineLogicTogether';
 
 /**
  * Splits the text the markdown was read into at each character holding a
@@ -95,8 +108,60 @@ const splitValueMarks = (node: unknown): void => {
   });
 };
 
+const isValueSpan = (node: unknown): boolean =>
+  isRecord(node) &&
+  node.type === 'element' &&
+  isRecord(node.properties) &&
+  typeof node.properties[VALUE_PROPERTY] === 'string';
+
+const HAST_PIECES: WordPieces<unknown> = {
+  text: (node) =>
+    isRecord(node) && node.type === 'text' && typeof node.value === 'string'
+      ? node.value
+      : undefined,
+  kept: isValueSpan,
+  slice: (node, text) => (isRecord(node) ? { ...node, value: text } : node),
+};
+
+/**
+ * Keeps each value of a version of inline logic on a line with the word
+ * before it and the word after it (`keepWithWords`), as the pill's editor
+ * does: each run kept together is drawn as one box (`SummaryValueSpan`).
+ */
+const keepValuesWithWords = (node: unknown): void => {
+  if (!isRecord(node) || !Array.isArray(node.children)) return;
+  node.children.forEach(keepValuesWithWords);
+  if (!node.children.some(isValueSpan)) return;
+  node.children = keepWithWords(node.children, HAST_PIECES).flatMap((run) =>
+    run.together
+      ? [
+          {
+            type: 'element',
+            tagName: 'span',
+            properties: { [TOGETHER_PROPERTY]: '' },
+            children: [...run.pieces],
+          },
+        ]
+      : run.pieces,
+  );
+};
+
 const valueMarkPlugin = () => splitValueMarks;
+const keepValuesWithWordsPlugin = () => keepValuesWithWords;
 const SUMMARY_REHYPE_PLUGINS = [valueMarkPlugin];
+const PILL_REHYPE_PLUGINS = [valueMarkPlugin, keepValuesWithWordsPlugin];
+
+/**
+ * A run of a version of inline logic that is kept together: one box, which
+ * moves to the next line whole when it does not fit at the end of a line,
+ * and wraps at its spaces only when it is wider than a whole line, so it
+ * never pushes a narrow column or table cell wider.
+ */
+const TogetherRun = ({ children }: Readonly<{ children?: ReactNode }>) => (
+  <span data-inline-logic-together="" className="inline-block">
+    {children}
+  </span>
+);
 
 /**
  * How markdown spread over several lines is drawn: which elements it keeps
@@ -135,6 +200,9 @@ function SummaryValueSpan({
   children?: ReactNode;
 }>) {
   const shownValue = useContext(SummaryValueContext);
+  if (node?.properties?.[TOGETHER_PROPERTY] !== undefined) {
+    return <TogetherRun>{children}</TogetherRun>;
+  }
   const index = node?.properties?.[VALUE_PROPERTY];
   if (typeof index !== 'string') return <span>{children}</span>;
   // A character past the values is the author's own, kept as is.
@@ -159,25 +227,42 @@ const wholeSwitch = (
 };
 
 /**
+ * What a version of inline logic reads as, for listing each wording once
+ * (`distinctReadings`): its text as written, markdown included, so that two
+ * versions that differ only in bold or italic are both listed, with spaces
+ * read as one. A version that shows nothing reads as `''`.
+ */
+const versionReading = (nodes: readonly MessageNode[]): string =>
+  isBlankStructure(nodes)
+    ? ''
+    : printMessageStructure(nodes).replace(/\s+/g, ' ').trim();
+
+/**
  * The pill of inline logic, as its editor draws it: the logic mark, then
- * each version that shows something, separated by slashes, each drawn by
- * `renderVersion`.
+ * each version that shows something, each wording once, separated by
+ * slashes, each drawn by `renderVersion`, which keeps the mark (`lead`, for
+ * the first version) and each value with their words, as the editor does.
  */
 function InlineLogicSummaryPill({
   versions,
   renderVersion,
 }: Readonly<{
   versions: readonly (readonly MessageNode[])[];
-  renderVersion: (nodes: readonly MessageNode[]) => ReactNode;
+  renderVersion: (nodes: readonly MessageNode[], lead?: ReactNode) => ReactNode;
 }>) {
-  const shown = versions.filter((nodes) => !isBlankStructure(nodes));
+  const shown = distinctReadings(versions, versionReading);
   return (
     <span data-inline-logic-summary="" className={inlineLogicPillLookClasses()}>
-      <InlineLogicPillMark />
+      {shown.length === 0 && <InlineLogicPillMark />}
       {shown.map((nodes, index) => (
         <Fragment key={index}>
           {index > 0 && <InlineLogicPillSeparator />}
-          {renderVersion(nodes)}
+          <span data-inline-logic-version="">
+            {renderVersion(
+              nodes,
+              index === 0 ? <InlineLogicPillMark /> : undefined,
+            )}
+          </span>
         </Fragment>
       ))}
     </span>
@@ -233,48 +318,61 @@ export function MessageNodesSummary({
   const allowedElements = [...elements.allowedElements, 'span'];
   const labelLanguage = useInterfaceLanguage();
 
+  /**
+   * Draws a level of a message. In a pill of inline logic (`inPill`), each
+   * value stays on a line with its words, and `lead` (the logic mark) with
+   * the first word.
+   */
   function render(
     levelNodes: readonly MessageNode[],
     plural: string | undefined,
     inPill = false,
+    lead?: ReactNode,
   ): ReactNode {
     const whole =
       versionLabel === undefined ? undefined : wholeSwitch(levelNodes);
     if (whole !== undefined && versionLabel !== undefined) {
       return (
-        <span data-versions-summary="" className="flex flex-col gap-1.5">
-          {whole.versions.map((version) => (
-            <span
-              key={version.key}
-              data-version-summary={version.key}
-              className="flex flex-col"
-            >
-              {/* The interface's words, inside the protocol's text. */}
+        <>
+          {lead}
+          <span data-versions-summary="" className="flex flex-col gap-1.5">
+            {whole.versions.map((version) => (
               <span
-                {...labelLanguage}
-                className="text-xs font-semibold text-current/70"
+                key={version.key}
+                data-version-summary={version.key}
+                className="flex flex-col"
               >
-                {versionLabel(whole, version.key)}
+                {/* The interface's words, inside the protocol's text. */}
+                <span
+                  {...labelLanguage}
+                  className="text-xs font-semibold text-current/70"
+                >
+                  {versionLabel(whole, version.key)}
+                </span>
+                <span
+                  className={
+                    wholeSwitch(version.nodes)
+                      ? 'border-s border-current/20 ps-3'
+                      : undefined
+                  }
+                >
+                  {render(
+                    version.nodes,
+                    whole.type === 'plural' ? whole.argument : undefined,
+                  )}
+                </span>
               </span>
-              <span
-                className={
-                  wholeSwitch(version.nodes)
-                    ? 'border-s border-current/20 ps-3'
-                    : undefined
-                }
-              >
-                {render(
-                  version.nodes,
-                  whole.type === 'plural' ? whole.argument : undefined,
-                )}
-              </span>
-            </span>
-          ))}
-        </span>
+            ))}
+          </span>
+        </>
       );
     }
-    const held: (string | MessageSwitch)[] = [];
+    const held: (string | MessageSwitch | Readonly<{ lead: ReactNode }>)[] = [];
     let source = '';
+    if (lead !== undefined) {
+      source += String.fromCodePoint(VALUE_MARK);
+      held.push({ lead });
+    }
     for (const node of levelNodes) {
       if (node.kind === 'text') {
         source += node.text;
@@ -295,6 +393,7 @@ export function MessageNodesSummary({
       const piece = held[index];
       if (piece === undefined) return undefined;
       if (typeof piece === 'string') return pill(valuePill(piece), at);
+      if ('lead' in piece) return <Fragment key={at}>{piece.lead}</Fragment>;
       const logic = inlineLogic ? readInlineLogic(piece) : undefined;
       if (logic !== undefined) {
         return (
@@ -303,7 +402,9 @@ export function MessageNodesSummary({
             versions={inlineLogicVersions(logic).versions.map(({ content }) =>
               inlineContentNodes(content),
             )}
-            renderVersion={(version) => render(version, undefined, true)}
+            renderVersion={(version, versionLead) =>
+              render(version, undefined, true, versionLead)
+            }
           />
         );
       }
@@ -319,7 +420,9 @@ export function MessageNodesSummary({
                 ? [...LABEL_MARKDOWN.allowedElements, 'span']
                 : allowedElements
             }
-            rehypePlugins={SUMMARY_REHYPE_PLUGINS}
+            rehypePlugins={
+              inPill ? PILL_REHYPE_PLUGINS : SUMMARY_REHYPE_PLUGINS
+            }
             components={{ ...elements.components, span: SummaryValueSpan }}
             blockImages={inPill ? undefined : elements.blockImages}
           >
@@ -328,14 +431,68 @@ export function MessageNodesSummary({
         </SummaryValueContext>
       );
     }
-    return Array.from(source).map(
-      (character, index) =>
-        shown((character.codePointAt(0) ?? 0) - VALUE_MARK, index) ?? character,
+    // Words, and the position among the values of each value.
+    const pieces: (string | number)[] = [];
+    for (const character of source) {
+      const index = (character.codePointAt(0) ?? 0) - VALUE_MARK;
+      const last = pieces.at(-1);
+      if (index >= 0 && index < held.length) pieces.push(index);
+      else if (typeof last === 'string')
+        pieces[pieces.length - 1] = last + character;
+      else pieces.push(character);
+    }
+    const drawPiece = (piece: string | number, at: number): ReactNode =>
+      typeof piece === 'number' ? shown(piece, at) : piece;
+    if (!inPill) return pieces.map(drawPiece);
+    return keepWithWords(pieces, {
+      text: (piece) => (typeof piece === 'string' ? piece : undefined),
+      kept: (piece) => typeof piece === 'number',
+      slice: (_piece, text) => text,
+    }).map((run, at) =>
+      run.together ? (
+        <TogetherRun key={at}>{run.pieces.map(drawPiece)}</TogetherRun>
+      ) : (
+        <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
+      ),
     );
   }
 
   return <>{render(nodes, undefined)}</>;
 }
+
+/**
+ * Whether a branch of a logic block shows nothing: no content, or only lines
+ * with no words, as an empty branch is drawn in its editor (one empty
+ * paragraph, `emptyBranchText`).
+ */
+const isEmptyContent = (content: ContentNodes): boolean =>
+  content.every(
+    (node) => node.kind === 'markdown' && isBlankStructure(node.nodes),
+  );
+
+/** The key of a branch, under the keys of the branches it is inside. */
+const branchPath = (within: string, key: string) =>
+  within === '' ? key : `${within}/${key}`;
+
+/**
+ * The branches of the logic blocks of `nodes` that show something, by
+ * `branchPath`.
+ */
+const filledBranches = (
+  nodes: ContentNodes,
+  within = '',
+  into = new Set<string>(),
+): ReadonlySet<string> => {
+  for (const node of nodes) {
+    if (node.kind !== 'logic') continue;
+    for (const branch of branchesOfLogic(node.logic)) {
+      const path = branchPath(within, branch.key);
+      if (!isEmptyContent(branch.content)) into.add(path);
+      filledBranches(branch.content, path, into);
+    }
+  }
+  return into;
+};
 
 /**
  * One translation of text with values, read-only, for a place that shows
@@ -354,6 +511,8 @@ export function DynamicMessageSummary({
   blockMarkdown,
   fieldSummary,
   logicChooses = 'content',
+  source,
+  untranslatedVersion,
 }: Readonly<{
   message: string;
   /** Whether the words are markdown, drawn here with their formatting. */
@@ -375,6 +534,14 @@ export function DynamicMessageSummary({
   site: Pick<DynamicMessageSite, 'context' | 'conditions'>;
   /** How a field of a form is drawn, for the text of a form. */
   fieldSummary?: (fieldId: string) => ReactNode;
+  /**
+   * The text that this one translates (the protocol's default language): a
+   * version of its logic that shows nothing here but something there is
+   * drawn as `untranslatedVersion`, not as a version that shows nothing.
+   */
+  source?: string;
+  /** What a version waiting for its translation is drawn as (see `source`). */
+  untranslatedVersion?: ReactNode;
 }>) {
   const intl = useAppIntl();
   const { localization } = useEditingLanguage();
@@ -444,7 +611,33 @@ export function DynamicMessageSummary({
     });
   };
 
-  const renderNodes = (nodes: ContentNodes): ReactNode =>
+  // The versions of the source's logic that show something.
+  const sourceDocument =
+    source === undefined || untranslatedVersion === undefined
+      ? undefined
+      : editableContentDocument(source);
+  const filledInSource =
+    sourceDocument === undefined ? undefined : filledBranches(sourceDocument);
+
+  // A version that shows nothing says so, as its editor does, or, where the
+  // text it translates shows something there, that it waits for its
+  // translation.
+  const emptyVersion = (path: string): ReactNode =>
+    filledInSource?.has(path) === true ? (
+      <span data-untranslated-version="" className="text-current/60 italic">
+        {untranslatedVersion}
+      </span>
+    ) : (
+      <span
+        {...labelLanguage}
+        data-empty-version=""
+        className="text-current/60 italic"
+      >
+        {intl.formatMessage(logicMessages.emptyBranch)}
+      </span>
+    );
+
+  const renderNodes = (nodes: ContentNodes, within = ''): ReactNode =>
     nodes.map((node, index) => {
       switch (node.kind) {
         case 'markdown':
@@ -510,7 +703,14 @@ export function DynamicMessageSummary({
                         Math.max(rowIndex, 0),
                       )}
                     </span>
-                    <div>{renderNodes(branch.content)}</div>
+                    <div className="min-w-0">
+                      {isEmptyContent(branch.content)
+                        ? emptyVersion(branchPath(within, branch.key))
+                        : renderNodes(
+                            branch.content,
+                            branchPath(within, branch.key),
+                          )}
+                    </div>
                   </div>
                 );
               })}

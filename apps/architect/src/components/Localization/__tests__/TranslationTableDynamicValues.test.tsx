@@ -699,15 +699,21 @@ describe('TranslationTable: inline logic', () => {
 
     const french = questionCell(0, 'French');
     const td = french.closest('td');
-    // The same rules and versions, with none of the English words.
+    // The same rules and versions, with none of the English words: each
+    // version that has words in English waits for its translation.
     expect(td?.querySelector('[data-starting-translation]')).not.toBeNull();
     expect(versionsIn(french)).toEqual([
-      expect.stringMatching(/^If: .*Sam/),
-      expect.stringMatching(/^Else if: .*Alex/),
-      'Otherwise',
+      expect.stringMatching(/^If: .*Sam.*Not translated yet\.$/),
+      expect.stringMatching(/^Else if: .*Alex.*Not translated yet\.$/),
+      'OtherwiseNot translated yet.',
     ]);
     expect(td).not.toHaveTextContent('Is your name still');
-    expect(td).toHaveTextContent('Shown in English');
+    // No tag names a language: none of the English wording is drawn. A
+    // screen reader still hears what participants see.
+    expect(
+      within(td as HTMLElement).queryByText('Shown in English'),
+    ).toBeNull();
+    expect(td).toHaveTextContent('Participants see it in English');
     expect(
       within(rowOfCell(french)).getByText('Needs translation'),
     ).toBeInTheDocument();

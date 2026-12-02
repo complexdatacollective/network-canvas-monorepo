@@ -83,6 +83,49 @@ describe('copying between editors (one language’s document to another’s)', (
     expect(json(editor)).toEqual(englishForm);
   });
 
+  it('carries the inline logic in a field’s question and hint', async () => {
+    const inlineLogic = (words: string): JSONContent => ({
+      type: 'versions',
+      attrs: {
+        label: 'Logic',
+        summary: null,
+        meta: { logic: 'condition', condition: 'c1' },
+        versions: [
+          { key: 'true', label: 'If', content: [text(words)] },
+          { key: 'other', label: 'Otherwise', content: [] },
+        ],
+      },
+    });
+    const form = doc({
+      ...field('f1', 'living'),
+      content: [
+        {
+          type: 'fieldLabel',
+          content: [inlineLogic('Are you'), text(' living or deceased?')],
+        },
+        { type: 'fieldHint', content: [inlineLogic('Your own answer')] },
+      ],
+    });
+    const english = renderSections({
+      value: form,
+      versions: { mode: 'settings' },
+    });
+    const html = copyAll(await english.editor());
+    cleanup();
+
+    const spanish = renderSections({
+      value: doc(paragraph()),
+      versions: { mode: 'settings' },
+    });
+    const editor = await spanish.editor();
+    act(() => {
+      editor.commands.selectAll();
+    });
+    paste(editor, html);
+
+    expect(json(editor)).toEqual(form);
+  });
+
   it('pastes a copy beside a field it repeats as a new, indeterminate field', async () => {
     const english = renderSections({
       value: doc(field('f1', 'first_name', 'What is your first name?')),

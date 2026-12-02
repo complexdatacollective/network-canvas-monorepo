@@ -330,6 +330,75 @@ describe('moving any block from the keyboard', () => {
   });
 });
 
+describe('announcing a block moved from the keyboard', () => {
+  /** What the polite live region outside the editor says now. */
+  const said = () =>
+    [...document.body.querySelectorAll('[role="status"][aria-live="polite"]')]
+      .map((region) => region.textContent ?? '')
+      .filter((words) => words !== '');
+
+  it('says what moved and where it is now, in English', async () => {
+    const view = renderSections({
+      value: doc(
+        paragraph(text('One')),
+        paragraph(text('Two')),
+        field('f1', 'age', 'How old?'),
+      ),
+    });
+    const editor = await view.editor();
+    caretAt(editor, 6);
+
+    down(editor);
+    expect(said()).toEqual(['Paragraph moved down, position 3 of 3.']);
+    const region = document.body.querySelector('[role="status"]');
+    expect(region?.getAttribute('lang')).toBe('en');
+    // Outside the frames, which are hidden from assistive technology.
+    expect(region?.closest('[aria-hidden]')).toBeNull();
+
+    selectField(editor, 'f1');
+    up(editor);
+    expect(said()).toEqual(['Field moved up, position 1 of 3.']);
+  });
+
+  it('says a block at the top or the bottom cannot move further, and changes nothing', async () => {
+    const view = renderSections({
+      value: doc(paragraph(text('One')), paragraph(text('Two'))),
+    });
+    const editor = await view.editor();
+    const before = json(editor);
+    caretAt(editor, 2);
+
+    up(editor);
+    expect(said()).toEqual(['The paragraph is already at the top.']);
+    expect(json(editor)).toEqual(before);
+
+    caretAt(editor, 7);
+    down(editor);
+    expect(said()).toEqual(['The paragraph is already at the bottom.']);
+    expect(json(editor)).toEqual(before);
+  });
+
+  it('names the keys that select, move and put in blocks on the editor', async () => {
+    const view = renderSections({ value: doc(paragraph(text('One'))) });
+    const editor = await view.editor();
+    // Mod is Control in jsdom, as `navigator.platform` is empty.
+    expect(editor.view.dom.getAttribute('aria-keyshortcuts')).toBe(
+      'Escape Control+Shift+ArrowUp Control+Shift+ArrowDown Control+Shift+F',
+    );
+  });
+
+  it('names no key for a field where the document has no fields', async () => {
+    const view = renderSections({
+      fieldBlocks: null,
+      value: doc(paragraph(text('One'))),
+    });
+    const editor = await view.editor();
+    expect(editor.view.dom.getAttribute('aria-keyshortcuts')).toBe(
+      'Escape Control+Shift+ArrowUp Control+Shift+ArrowDown',
+    );
+  });
+});
+
 describe('dragging a block by its handle', () => {
   it('shows where the block would go without changing the document', async () => {
     const view = renderSections({
@@ -416,5 +485,71 @@ describe('dragging a block by its handle', () => {
       editor.commands.undo();
     });
     expect(json(editor)).toEqual(before);
+  });
+});
+
+describe('the block after a file', () => {
+  const file = (assetId: string) => ({
+    type: 'assetBlock',
+    attrs: { assetId },
+  });
+  /** The blocks marked as after a file: a field by its id, a logic block, a paragraph by its text. */
+  const marked = (editor: Editor): string[] =>
+    Array.from(
+      editor.view.dom.querySelectorAll('[data-follows-file]'),
+      (each) => {
+        if (each.matches('.node-fieldBlock')) {
+          return `field ${each.querySelector('[data-testid^="field-"]')?.getAttribute('data-testid')}`;
+        }
+        if (each.matches('.node-logicBlock')) return 'logic block';
+        return each.textContent ?? '';
+      },
+    );
+
+  it('is marked, in the document and in a branch, and only that block', async () => {
+    const view = renderSections({
+      value: doc(
+        paragraph(text('Before')),
+        file('one'),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Between')),
+        file('two'),
+        logic(
+          IF,
+          branch(
+            'if',
+            field('f2', 'name', 'Name?'),
+            file('three'),
+            field('f3', 'town', 'Town?'),
+          ),
+          branch('else', paragraph(text('Else'))),
+        ),
+      ),
+    });
+    const editor = await view.editor();
+    // The field after the first file, and the logic block after the second;
+    // in the branch, the field after its file, and not the field first in
+    // it, which follows no file.
+    expect(marked(editor)).toEqual([
+      'field field-f1',
+      'logic block',
+      'field field-f3',
+    ]);
+  });
+
+  it('is marked again as blocks move', async () => {
+    const view = renderSections({
+      value: doc(
+        file('one'),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Last')),
+      ),
+    });
+    const editor = await view.editor();
+    expect(marked(editor)).toEqual(['field field-f1']);
+    selectField(editor, 'f1');
+    down(editor);
+    // The field moved below the paragraph, which now follows the file.
+    expect(marked(editor)).toEqual(['Last']);
   });
 });

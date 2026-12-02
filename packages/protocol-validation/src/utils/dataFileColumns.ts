@@ -1,12 +1,14 @@
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import {
-  isIsoDate,
-  isValidDateAtResolution,
-} from '../schemas/9/variables/date-resolution.ts';
+  dataFileColumnValues,
+  type DataFileColumnValues,
+  dataFileDateResolution,
+  type DataFileKind,
+  isDataFileNumber,
+  isEmptyDataFileValue,
+} from './dataFileAnswers.ts';
 import { readRosterCsv } from './readRosterCsv.ts';
-
-type DataFileKind = 'csv' | 'json';
 
 /** A data file whose content cannot be read as its kind of file. */
 export class DataFileColumnsError extends Error {
@@ -34,17 +36,21 @@ export type InferredColumnType =
   | Readonly<{ type: 'datetime'; resolution: 'full' | 'month' }>;
 
 /**
- * One column of a data file: its heading, the type of its values, and the
- * first few of its values that are not empty (`sampleValues`), which help a
- * researcher recognise the column. The values come from the file, so they
- * may identify participants: a host that carries them treats them as it
- * treats the file's content.
+ * One column of a data file: its heading, the type of its values, the first
+ * few of its values that are not empty (`sampleValues`), which help a
+ * researcher recognise the column, and what its values can be stored in
+ * (`storableTypes` and `optionValues`, from `dataFileColumnValues`), so that
+ * it is mapped only to an attribute that can store them. The values come from
+ * the file, so they may identify participants: a host that carries them
+ * treats them as it treats the file's content.
  */
-export type DataFileColumn = Readonly<{
-  heading: string;
-  inferredType: InferredColumnType;
-  sampleValues: readonly string[];
-}>;
+export type DataFileColumn = Readonly<
+  {
+    heading: string;
+    inferredType: InferredColumnType;
+    sampleValues: readonly string[];
+  } & DataFileColumnValues
+>;
 
 /** How many of a column's values `DataFileColumn.sampleValues` gives. */
 const SAMPLE_VALUE_COUNT = 3;
@@ -52,50 +58,12 @@ const SAMPLE_VALUE_COUNT = 3;
 const TEXT: InferredColumnType = Object.freeze({ type: 'text' });
 const NUMBER: InferredColumnType = Object.freeze({ type: 'number' });
 
-// A decimal number written out in full: digits with an optional sign, decimal
-// point and exponent. Not hexadecimal, not `Infinity`, and nothing before or
-// after it.
-const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-
-const isEmptyValue = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  (typeof value === 'string' && value.trim() === '');
-
-/**
- * Whether a value of a column is a number: a JSON number, or, in a CSV file,
- * whose values are all text, text that is a whole decimal number such as
- * `42`, `-3.5` or `1e3`. The interview reads such text with `Number` when it
- * is stored in a number attribute. A value too large to be finite is not a
- * number.
- */
-const isNumberValue = (value: unknown, kind: DataFileKind): boolean => {
-  if (typeof value === 'number') return Number.isFinite(value);
-  return (
-    kind === 'csv' &&
-    typeof value === 'string' &&
-    DECIMAL_NUMBER.test(value.trim()) &&
-    Number.isFinite(Number(value))
-  );
-};
-
-/**
- * The resolution of a value that is a date as a datetime attribute stores it,
- * or `undefined` for any other value.
- */
-const dateResolutionOf = (value: unknown): 'full' | 'month' | undefined => {
-  if (typeof value !== 'string') return undefined;
-  if (isIsoDate(value)) return 'full';
-  if (isValidDateAtResolution(value, 'month')) return 'month';
-  return undefined;
-};
-
 /**
  * The type of a new attribute for a column of a data file, from the column's
  * values (`kind` is the kind of file that they were read from).
  *
  * Empty values (an empty string, only spaces, or no value) are ignored. If
- * every value that is not empty is a number (`isNumberValue`), the type is
+ * every value that is not empty is a number (`isDataFileNumber`), the type is
  * number; if every such value is a date that a datetime attribute stores,
  * all at the same resolution (YYYY-MM-DD, or YYYY-MM), the type is datetime
  * at that resolution; otherwise the type is text. A column with no values but empty
@@ -105,13 +73,18 @@ export const inferColumnType = (
   values: readonly unknown[],
   kind: DataFileKind,
 ): InferredColumnType => {
-  const present = values.filter((value) => !isEmptyValue(value));
+  const present = values.filter((value) => !isEmptyDataFileValue(value));
   if (present.length === 0) return TEXT;
-  if (present.every((value) => isNumberValue(value, kind))) return NUMBER;
+  if (present.every((value) => isDataFileNumber(value, kind))) return NUMBER;
 
-  const resolutions = new Set(present.map(dateResolutionOf));
+  // A year on its own is a number, so only whole dates and months are left.
+  const resolutions = new Set(present.map(dataFileDateResolution));
   const [resolution] = resolutions;
-  if (resolutions.size === 1 && resolution !== undefined) {
+  if (
+    resolutions.size === 1 &&
+    resolution !== undefined &&
+    resolution !== 'year'
+  ) {
     return { type: 'datetime', resolution };
   }
   return TEXT;
@@ -129,7 +102,7 @@ const sampleValuesOf = (values: readonly unknown[]): string[] => {
   const samples: string[] = [];
   for (const value of values) {
     if (samples.length === SAMPLE_VALUE_COUNT) break;
-    if (!isEmptyValue(value)) samples.push(sampleText(value));
+    if (!isEmptyDataFileValue(value)) samples.push(sampleText(value));
   }
   return samples;
 };
@@ -149,6 +122,7 @@ const typedColumns = (
       heading,
       inferredType: inferColumnType(values, kind),
       sampleValues: sampleValuesOf(values),
+      ...dataFileColumnValues(values, kind),
     };
   });
 

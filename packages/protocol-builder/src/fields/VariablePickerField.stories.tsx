@@ -488,7 +488,10 @@ export const Groups: Story = {
       ...listbox.querySelectorAll('[data-attribute-group]'),
     ].map((group) => group.getAttribute('data-attribute-group'));
     await expect(headings).toEqual(['node', 'ego', 'interview']);
-    await expect(within(listbox).getByText('Node attributes')).toBeVisible();
+    // Headed by entity, as the Insert attribute menu heads them.
+    await expect(
+      within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
+    ).toBeVisible();
 
     // An attribute that cannot be used stays in its own group, with its
     // reason shown and read as its description, before anything is chosen.

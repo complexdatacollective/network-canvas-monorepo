@@ -17,6 +17,7 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { testId } from '../../testing/testId.ts';
+import { hostBarsStyle } from '../assetBlocks/settingsPlacement.ts';
 
 const NAME_GIVEN = testId('story/condition/inline-name-given');
 
@@ -164,5 +165,91 @@ export const PuttingInLogic: Story = {
     await expect(
       editor.querySelector('[data-versions-pill]'),
     ).toHaveTextContent('Welcome back');
+  },
+};
+
+// The bars of a host such as Architect's stage editor: a title along the top
+// of the window, and the bar that saves the stage along its bottom.
+const COVERED = { top: 60, bottom: 330 } as const;
+
+/**
+ * In a host whose own bars cover the top and bottom of the window, the
+ * settings keep clear of both, with the room between them as their most:
+ * what does not fit scrolls under their heading, which stays in sight, and
+ * Delete logic, at their end, can be scrolled to and pressed. Tab moves round
+ * their own controls, and never out of them to the page.
+ */
+export const KeptClearOfTheHostsBars: Story = {
+  render: (args) => (
+    <div
+      style={hostBarsStyle({
+        top: `${COVERED.top}px`,
+        bottom: `${COVERED.bottom}px`,
+      })}
+    >
+      <FieldStoryHost {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const { settings } = await openSettings(canvasElement);
+    const popup = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Logic' },
+    );
+    const window = canvasElement.ownerDocument.defaultView;
+    if (window === null) throw new Error('No window');
+    const room = {
+      top: COVERED.top + 8,
+      bottom: window.innerHeight - COVERED.bottom - 8,
+    };
+    const viewport = await waitFor(() => {
+      const found = popup.querySelector('.scroll-area-viewport');
+      if (!(found instanceof HTMLElement)) throw new Error('No viewport yet');
+      return found;
+    });
+    await waitFor(() => {
+      const box = popup.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(100);
+      expect(box.top).toBeGreaterThanOrEqual(room.top - 0.5);
+      expect(box.bottom).toBeLessThanOrEqual(room.bottom + 0.5);
+      // Taller than the room: they scroll within.
+      expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+    });
+
+    const remove = settings.getByRole('button', { name: 'Delete logic' });
+    viewport.scrollTop = viewport.scrollHeight;
+    await waitFor(() => {
+      const shown = viewport.getBoundingClientRect();
+      const at = remove.getBoundingClientRect();
+      expect(at.top).toBeGreaterThanOrEqual(shown.top - 0.5);
+      expect(at.bottom).toBeLessThanOrEqual(shown.bottom + 0.5);
+      const pressed = canvasElement.ownerDocument.elementFromPoint(
+        at.left + at.width / 2,
+        at.top + at.height / 2,
+      );
+      expect(remove.contains(pressed)).toBe(true);
+    });
+    // Scrolled to their end, the heading is still in sight, above what
+    // scrolls.
+    const heading = within(popup).getByText('Logic', {
+      selector: '[data-pill-popover-heading] *',
+    });
+    await expect(viewport.contains(heading)).toBe(false);
+    const headingAt = heading.getBoundingClientRect();
+    await expect(headingAt.top).toBeGreaterThanOrEqual(
+      popup.getBoundingClientRect().top,
+    );
+    await expect(headingAt.bottom).toBeLessThanOrEqual(
+      viewport.getBoundingClientRect().top,
+    );
+
+    // Tab from their last control goes round to their first, and Shift+Tab
+    // back to the last: never out to the page.
+    remove.focus();
+    await userEvent.tab();
+    await expect(popup.contains(document.activeElement)).toBe(true);
+    await expect(remove).not.toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(remove).toHaveFocus();
   },
 };

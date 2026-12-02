@@ -73,18 +73,29 @@ describe('Codebook while another tab owns the protocol', () => {
     const addAttributeButtons = screen.getAllByRole('button', {
       name: 'Add attribute',
     });
+    // Every node type lists its Label, which opens the type's editor.
+    const labelRows = screen.getAllByRole('button', {
+      name: /^Edit the Label of /,
+    });
     expect(editButtons.length).toBeGreaterThan(1);
     expect(deleteButtons.length).toBeGreaterThan(1);
     expect(addAttributeButtons.length).toBeGreaterThan(2);
+    expect(labelRows.length).toBeGreaterThan(1);
     for (const button of [
       ...editButtons,
       ...deleteButtons,
       ...addAttributeButtons,
+      ...labelRows,
     ]) {
       expect(button).toBeDisabled();
     }
 
-    for (const button of [createNode, createEdge, ...editButtons]) {
+    for (const button of [
+      createNode,
+      createEdge,
+      ...editButtons,
+      ...labelRows,
+    ]) {
       fireEvent.click(button);
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -98,28 +98,32 @@ export function LanguageFieldsAlert({
     defaultLanguage: languageName(defaultLocale),
   };
 
+  // One short paragraph, as a small notice (the ruling: "Flag differences
+  // with a small Alert").
   return (
-    <Alert variant="info" data-language-fields="">
+    <Alert variant="info" density="compact" data-language-fields="">
       <AlertDescription>
-        {missing.length > 0 && (
-          <p>
-            {intl.formatMessage(messages.languageFieldsMissing, {
-              ...languages,
-              count: missing.length,
-              attributes: <span key="pills">{pills(missing)}</span>,
-            })}
-          </p>
-        )}
-        {extra.length > 0 && (
-          <p>
-            {intl.formatMessage(messages.languageFieldsExtra, {
-              ...languages,
-              count: extra.length,
-              attributes: <span key="pills">{pills(extra)}</span>,
-            })}
-          </p>
-        )}
-        <p>{intl.formatMessage(messages.languageFieldsAllowed)}</p>
+        <p>
+          {missing.length > 0 && (
+            <>
+              {intl.formatMessage(messages.languageFieldsMissing, {
+                ...languages,
+                count: missing.length,
+                attributes: <span key="pills">{pills(missing)}</span>,
+              })}{' '}
+            </>
+          )}
+          {extra.length > 0 && (
+            <>
+              {intl.formatMessage(messages.languageFieldsExtra, {
+                ...languages,
+                count: extra.length,
+                attributes: <span key="pills">{pills(extra)}</span>,
+              })}{' '}
+            </>
+          )}
+          {intl.formatMessage(messages.languageFieldsAllowed)}
+        </p>
       </AlertDescription>
     </Alert>
   );

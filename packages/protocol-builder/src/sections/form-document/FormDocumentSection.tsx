@@ -149,6 +149,11 @@ export default function FormDocumentSection({
         subject={subject}
         rules={rules}
         label={intl.formatMessage(messages.contentLabel)}
+        // Drawn only below the Dialog title of a name generator. Elsewhere
+        // the editor is all that the section contains, so its heading names
+        // it: the label stays only as its name for a screen reader and for
+        // the list of problems.
+        labelHidden={!hasTitle}
         placeholder={intl.formatMessage(messages.contentPlaceholder)}
         required={NO_FIELDS}
         {...contentValidation}

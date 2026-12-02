@@ -8,6 +8,7 @@ import {
   cloneElement,
   createContext,
   isValidElement,
+  type KeyboardEvent,
   type ReactNode,
   useContext,
   useId,
@@ -266,7 +267,62 @@ type PopoverContentProps = Omit<
      * that holds a list of options takes `xs`, as menus and comboboxes do.
      */
     spacing?: SurfaceVariants['spacing'];
+    /**
+     * Tab and Shift+Tab move round the popup's own controls, from the last
+     * back to the first and the other way, and never leave it: Escape, or a
+     * press outside it, closes it, and `finalFocus` says where focus goes
+     * then. For a popup with no `PopoverTrigger`, placed by `anchor` alone
+     * (at the caret, at a pill in text): Base UI has no trigger to hand focus
+     * on to past its edges, so Tab would otherwise leave focus on the page's
+     * body with the popup still open.
+     */
+    keepsFocus?: boolean;
   };
+
+// What Tab can stop on: a control or a box that takes focus, enabled, shown,
+// and not hidden from the keyboard.
+const TAB_STOP =
+  'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable]:not([contenteditable="false"])';
+
+const tabStopsIn = (popup: HTMLElement): HTMLElement[] =>
+  Array.from(popup.querySelectorAll<HTMLElement>(TAB_STOP)).filter(
+    (stop) =>
+      stop.tabIndex >= 0 &&
+      !stop.matches(':disabled') &&
+      stop.closest('[inert], [aria-hidden="true"], [hidden]') === null &&
+      // Drawn: not in a box that is not displayed or is hidden. (Where the
+      // browser cannot tell, as in a test's document, it is counted.)
+      (typeof stop.checkVisibility !== 'function' ||
+        stop.checkVisibility({ visibilityProperty: true })),
+  );
+
+/** Tab inside a popup that `keepsFocus`: round its controls, never out. */
+const keepFocusIn = (event: KeyboardEvent<HTMLElement>) => {
+  if (
+    event.key !== 'Tab' ||
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  ) {
+    return;
+  }
+  const popup = event.currentTarget;
+  const active = popup.ownerDocument.activeElement;
+  // A popup of its own opened from this one (a list) handles its own keys.
+  if (active !== popup && !popup.contains(active)) return;
+  const stops = tabStopsIn(popup);
+  const first = stops.at(0);
+  const last = stops.at(-1);
+  if (first === undefined || last === undefined) {
+    event.preventDefault();
+    return;
+  }
+  if (event.shiftKey ? active === first || active === popup : active === last) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+};
 
 function PopoverContent({
   children,
@@ -281,6 +337,8 @@ function PopoverContent({
   collisionPadding,
   collisionBoundary,
   spacing = 'md',
+  keepsFocus = false,
+  onKeyDown,
   ...props
 }: PopoverContentProps) {
   const { mounted } = usePopoverContext();
@@ -323,6 +381,10 @@ function PopoverContent({
                 />
               }
               {...props}
+              onKeyDown={(event, ...rest) => {
+                onKeyDown?.(event, ...rest);
+                if (keepsFocus) keepFocusIn(event);
+              }}
             >
               {children}
             </BasePopover.Popup>

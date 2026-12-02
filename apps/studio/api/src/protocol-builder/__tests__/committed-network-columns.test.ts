@@ -47,16 +47,22 @@ describe('the columns of a committed network data file', () => {
         heading: 'surname',
         inferredType: { type: 'text' },
         sampleValues: ['Lovelace'],
+        storableTypes: [],
+        optionValues: ['Lovelace'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' },
         sampleValues: ['36'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36],
       },
       {
         heading: 'joined',
         inferredType: { type: 'datetime', resolution: 'month' },
         sampleValues: ['1833-06'],
+        storableTypes: ['datetime'],
+        optionValues: ['1833-06'],
       },
     ]);
   });

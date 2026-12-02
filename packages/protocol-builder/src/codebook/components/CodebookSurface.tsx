@@ -15,14 +15,21 @@ import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
-import DynamicAttributeList from './DynamicAttributeList.tsx';
+import DynamicAttributeList, {
+  matchingDynamicAttributes,
+} from './DynamicAttributeList.tsx';
 
 type EntityKind = CodebookSubject['entity'];
 
 export type CodebookSurfaceProps = Readonly<{
   context: ProtocolBuilderProtocolContext;
   onCreateEntity?(entity: EntityKind): void;
-  onEditEntity?(subject: CodebookSubject): void;
+  /**
+   * Opens the editor of an entity type, or of the participant; `focus` names
+   * the definition to open it to (`LABEL_DEFINITION_KEY` for a node type's
+   * Label, or a dynamic attribute's id), as `CodebookEntityEditor` takes it.
+   */
+  onEditEntity?(subject: CodebookSubject, focus?: string): void;
   onCreateVariable?(subject: CodebookSubject): void;
   onEditVariable?(subject: CodebookSubject, variableId: string): void;
 }>;
@@ -286,9 +293,17 @@ function EntityCard({
           </div>
 
           <DynamicAttributeList
-            entity={subject.entity}
             name={name}
             definition={definition}
+            matches={matchingDynamicAttributes(definition, {
+              entity: subject.entity,
+              search: '',
+              unusedOnly: false,
+              intl,
+            })}
+            {...(onEditEntity === undefined
+              ? {}
+              : { onEdit: (key: string) => onEditEntity(subject, key) })}
           />
         </div>
       </Surface>

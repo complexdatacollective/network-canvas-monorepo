@@ -243,13 +243,13 @@ describe('the rule set field', () => {
     await openRuleEditor(user);
     await user.click(
       screen.getByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     );
 
     const picker = await openAttributePicker(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
     );
     expect(
       within(picker).getByRole('option', { name: 'EgoName' }),
@@ -660,7 +660,7 @@ describe('a stored rule that does not say what it is about', () => {
 
       expect(
         screen.getByText(
-          'This rule does not say whether it is about a node, an edge, or the ego. Edit or delete the rule.',
+          'This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.',
         ),
       ).toBeInTheDocument();
       expect(

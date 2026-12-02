@@ -180,7 +180,7 @@ describe('TranslationTable', () => {
     ).toHaveLength(1);
   });
 
-  it('names the placeholders and versions of the default label of a node by the functions that it uses', () => {
+  it('draws the default label of a node as text with inline logic: one If … else, with the functions that it uses', () => {
     renderTable();
 
     const row = rowHeaders()
@@ -193,17 +193,19 @@ describe('TranslationTable', () => {
       'Find attribute (name)',
       'Find attribute (label)',
       'Node number',
-      // Each version is headed by the rule that chooses it, as the cases of
-      // inline logic are.
-      'If Find attribute (name) has an answer',
-      'If Find attribute (name) has no answer',
-      'If Find attribute (label) has an answer',
-      'If Find attribute (label) has no answer',
+      // One If … else, as any text with inline logic is drawn: each version
+      // headed by the rule that chooses it, the second as Else if.
+      'If … else',
+      'If: Find attribute (name) has an answer',
+      'Else if: Find attribute (label) has an answer',
+      'Otherwise',
     ]) {
       expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
         0,
       );
     }
+    // Not a nested version for each case of each answer.
+    expect(within(english).queryByText(/has no answer/)).toBeNull();
     // Not the names that validation messages give the same arguments.
     expect(within(row).queryByText('Question label')).toBeNull();
     expect(within(row).queryByText(/other question/)).toBeNull();

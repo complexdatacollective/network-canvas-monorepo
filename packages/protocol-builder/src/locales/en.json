@@ -339,21 +339,9 @@
     "defaultMessage": "Answers from earlier stages",
     "description": "Heading of a group in an attribute list inside a form, above the attributes whose values were recorded before this form."
   },
-  "protocolBuilder.attributeGroups.edge": {
-    "defaultMessage": "Edge attributes",
-    "description": "Heading of a group in an attribute list, above the attributes of the edge (the relationship between two nodes) that the text or form refers to."
-  },
-  "protocolBuilder.attributeGroups.ego": {
-    "defaultMessage": "Ego attributes",
-    "description": "Heading of a group in an attribute list, above the attributes of the participant (the ego) of the interview."
-  },
   "protocolBuilder.attributeGroups.formAnswers": {
     "defaultMessage": "Answers on this form",
     "description": "Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form."
-  },
-  "protocolBuilder.attributeGroups.node": {
-    "defaultMessage": "Node attributes",
-    "description": "Heading of a group in an attribute list, above the attributes of the node (the person or thing) that the text or form refers to."
   },
   "protocolBuilder.attributeGroups.placeholders": {
     "defaultMessage": "Placeholders",
@@ -1415,6 +1403,10 @@
     "defaultMessage": "Attributes of {type} nodes",
     "description": "Heading of the group of attributes in the list that opens from a row of the table that maps the columns of a data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
+  "protocolBuilder.columnMapping.cannotBeStored": {
+    "defaultMessage": "Cannot be stored",
+    "description": "Badge on a row whose column is mapped to an attribute that cannot store some of the column’s values, for example a column of names mapped to a Number attribute. The reason is shown under the row’s attribute control."
+  },
   "protocolBuilder.columnMapping.columnHeading": {
     "defaultMessage": "Column in the data file",
     "description": "Heading of the first column of the table that maps the columns of a data file to attributes. Each row of the table is one column of the file."
@@ -1503,9 +1495,17 @@
     "defaultMessage": "Type",
     "description": "Label of the control beside an attribute that was just created for a column of a data file, which chooses what kind of answer the attribute records."
   },
+  "protocolBuilder.columnMapping.unstorableValues": {
+    "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not true or false.} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} layout {Some values in this column are not positions with an x value and a y value.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
+    "description": "Shown beside an attribute in a row’s attribute list that cannot be chosen, and under a row’s attribute control, when the attribute cannot store some of the values in the column of the data file. type is the kind of attribute: number (a Number or scalar attribute), boolean (a Boolean attribute), datetime (a Date attribute; YYYY-MM-DD, YYYY-MM and YYYY are the date formats and are not translated), layout (a position on the canvas), options (an attribute whose answers are chosen from a list of options) or other."
+  },
   "protocolBuilder.columnMapping.usedByColumn": {
     "defaultMessage": "Already used by the <code>{column}</code> column",
     "description": "Shown beside an attribute in a row’s attribute list that cannot be chosen, because another column of the data file is already stored in it. column is that column’s heading and is not translated; the code tags show it in a monospaced font."
+  },
+  "protocolBuilder.columnMapping.valuesCannotBeStored": {
+    "defaultMessage": "Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.",
+    "description": "Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why."
   },
   "protocolBuilder.columnMapping.waitingDescription": {
     "defaultMessage": "Select a node type and a data file to map the columns of the data file to attributes.",
@@ -1812,8 +1812,8 @@
     "description": "Button beside one dynamic attribute in the list, which deletes it."
   },
   "protocolBuilder.dynamicAttributesSection.description": {
-    "defaultMessage": "{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}}",
-    "description": "Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview."
+    "defaultMessage": "{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.",
+    "description": "Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
   },
   "protocolBuilder.dynamicAttributesSection.edit": {
     "defaultMessage": "Edit",
@@ -2043,6 +2043,14 @@
     "defaultMessage": "Interview",
     "description": "Heading in the list of what can be inserted into text, above the facts about the interview itself that text can show, such as the interview ID and the protocol name."
   },
+  "protocolBuilder.entityGroups.labelDescription": {
+    "defaultMessage": "Text shown on the node",
+    "description": "Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text that the interview shows on the node."
+  },
+  "protocolBuilder.entityGroups.labelDescriptionPlaced": {
+    "defaultMessage": "Text shown on the node being placed",
+    "description": "Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text that the interview shows on the node that the participant is placing."
+  },
   "protocolBuilder.entityGroups.node": {
     "defaultMessage": "Node",
     "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the node (the person or thing) that the text refers to."
@@ -2050,6 +2058,10 @@
   "protocolBuilder.entityGroups.participant": {
     "defaultMessage": "Participant",
     "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the participant (the person being interviewed)."
+  },
+  "protocolBuilder.entityGroups.placesByDragging": {
+    "defaultMessage": "Available when Placing nodes is set to Tap to place",
+    "description": "Shown under the Label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node."
   },
   "protocolBuilder.entityGroups.secondNode": {
     "defaultMessage": "Second node",
@@ -2205,11 +2217,11 @@
   },
   "protocolBuilder.fieldPreview.checkResponse": {
     "defaultMessage": "Check response",
-    "description": "Button inside the preview of a form field that submits the researcher’s trial answer so the attribute’s validation rules run against it."
+    "description": "Button inside the interactive preview of a field (in the settings of a form field or a Network Composer field) that submits the researcher’s trial answer so that the attribute’s validation rules run against it."
   },
   "protocolBuilder.fieldPreview.description": {
     "defaultMessage": "Try the field as a participant. Use Check response to test its current validation rules.",
-    "description": "Explains what the preview beside a form field’s settings is for: it can be answered, and answering it runs the rules the attribute carries. \"Check response\" is the button below it, named by the checkResponse message."
+    "description": "Explains what the interactive preview in a field’s settings (a form field’s, or a Network Composer field’s) is for: it can be answered, and answering it runs the validation rules of the attribute. \"Check response\" is the button below it, named by the checkResponse message."
   },
   "protocolBuilder.fieldPreview.empty": {
     "defaultMessage": "Select an attribute and input control to preview this field.",
@@ -2225,7 +2237,7 @@
   },
   "protocolBuilder.fieldPreview.title": {
     "defaultMessage": "Interactive preview",
-    "description": "Accessible name and heading of the half of the form-field dialog that shows the question as the participant will meet it."
+    "description": "Heading of the part of a field’s settings where the researcher can answer the field as the participant would: beside the settings of a Network Composer field, and in the settings of a field of a form."
   },
   "protocolBuilder.finishSession.closingScreenDescription": {
     "defaultMessage": "Write what participants read before they finish the interview. Start it with a heading.",
@@ -2448,8 +2460,8 @@
     "description": "Shown under a field that cannot be chosen, in the list of fields that can be added to the text of a form in the translation table, because the text in this language already contains it."
   },
   "protocolBuilder.formDocument.inputControlHint": {
-    "defaultMessage": "How the participant answers this question.",
-    "description": "Guidance under the Input control of a field."
+    "defaultMessage": "How the participant answers this question. The list contains only the input controls for {variableType} attributes, because the type of an attribute cannot be changed after it is created. For more about each input control, see the <link>documentation</link>.",
+    "description": "Guidance under the Input control of a field. variableType is the name of the attribute’s type, already translated (for example “Boolean” or “Text”). The link is a tag inside the sentence, so that a translator can move the link text with its clause; it opens the documentation page about input controls."
   },
   "protocolBuilder.formDocument.inputControlLabel": {
     "defaultMessage": "Input control",
@@ -2572,7 +2584,7 @@
     "description": "Second sentence of the note in the settings of a field, naming the other stages that use the attribute. stages is the names of those stages, each in quotation marks, as a list. count is how many there are."
   },
   "protocolBuilder.formDocument.validationHintsHint": {
-    "defaultMessage": "Shows the rules under the question before the participant answers, for example “Must choose at least 1 option.”",
+    "defaultMessage": "Shows the participant the rules that their answer must follow. The rules appear under the question.",
     "description": "Guidance under the Show validation hints switch of a field."
   },
   "protocolBuilder.formDocument.validationHintsLabel": {
@@ -2742,6 +2754,10 @@
   "protocolBuilder.functions.nodeTypeLabel": {
     "defaultMessage": "Node type",
     "description": "Label of the control in the settings of the function Number of nodes where the researcher chooses the node type whose nodes it counts."
+  },
+  "protocolBuilder.functions.nodeTypePlaceholder": {
+    "defaultMessage": "Choose a node type",
+    "description": "Shown in the node type control of the settings of the function Number of nodes before the researcher has chosen the node type whose nodes it counts."
   },
   "protocolBuilder.functions.nodeTypeRequired": {
     "defaultMessage": "Choose a node type.",
@@ -3155,6 +3171,10 @@
     "defaultMessage": "Logic",
     "description": "Heading of the popover where the settings of logic inside a sentence are edited: wording that changes with the case, such as “Are you” for the participant and “Is this person” for anyone else. Also the toolbar button that puts such logic into text."
   },
+  "protocolBuilder.inlineLogic.wordingOnly": {
+    "defaultMessage": "Only the wording of each case can be changed here.",
+    "description": "Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed: for example the logic of the default label of nodes, which Network Canvas supplies."
+  },
   "protocolBuilder.integerField.notAWholeNumber": {
     "defaultMessage": "This has to be a whole number of people.",
     "description": "Refusal shown against a box that counts people when the researcher has typed something that is not a whole number — a decimal on its way to being one, or a stray character. Every control this rule guards counts people, which is why the sentence names them rather than saying \"a whole number\"."
@@ -3313,15 +3333,15 @@
   },
   "protocolBuilder.labelSection.defaultExplanation": {
     "defaultMessage": "This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.",
-    "description": "Explains the default label in the label section of the node type editor. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
+    "description": "Explains the default label in the label section of the node type editor and in the printable protocol summary. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
   },
   "protocolBuilder.labelSection.defaultSummary": {
     "defaultMessage": "Shows the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”.",
     "description": "Summary of the default label, shown while the label section is collapsed. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
   },
   "protocolBuilder.labelSection.description": {
-    "defaultMessage": "Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed.",
-    "description": "Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show."
+    "defaultMessage": "Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed. For more information, see the <docs>documentation article about node labels</docs>.",
+    "description": "Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show. The docs tag wraps the link text that opens the documentation article about node labels in a new tab."
   },
   "protocolBuilder.labelSection.logicHint": {
     "defaultMessage": "Select the logic to see or change its versions.",
@@ -3599,6 +3619,10 @@
     "defaultMessage": "When the twin is the participant",
     "description": "Heading over the version of a message used when the twin it is about is the participant themself."
   },
+  "protocolBuilder.localizedMessage.findPlaceholder": {
+    "defaultMessage": "Find a placeholder…",
+    "description": "Placeholder in the search box at the top of the list of placeholders that wording supplied by Network Canvas can contain."
+  },
   "protocolBuilder.localizedMessage.placeholderAnchor": {
     "defaultMessage": "Name of the person they are added to",
     "description": "Name of the placeholder, inserted into a message, that shows the name of the person a new family member is added to."
@@ -3662,6 +3686,10 @@
   "protocolBuilder.localizedMessage.placeholderMax": {
     "defaultMessage": "Maximum",
     "description": "Name of the placeholder, inserted into a validation message, that shows the largest length, number, date or count allowed."
+  },
+  "protocolBuilder.localizedMessage.placeholderMenu": {
+    "defaultMessage": "Placeholder",
+    "description": "Button in the toolbar above wording that Network Canvas supplies, such as the messages of a roster. It opens the list of placeholders that the wording can contain, such as the name of the node type or a number, which the interview fills in."
   },
   "protocolBuilder.localizedMessage.placeholderMin": {
     "defaultMessage": "Minimum",
@@ -7797,71 +7825,71 @@
   },
   "protocolBuilder.ruleDescription.egoContains": {
     "defaultMessage": "that contains",
-    "description": "Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoDoesNotContain": {
     "defaultMessage": "that does not contain",
-    "description": "Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoExactly": {
     "defaultMessage": "that is exactly equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoExcludes": {
     "defaultMessage": "that excludes",
-    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoExists": {
     "defaultMessage": "has",
-    "description": "Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person where Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person where Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoGreaterThan": {
     "defaultMessage": "that is greater than",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoGreaterThanOrEqual": {
     "defaultMessage": "that is greater than or equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoIncludes": {
     "defaultMessage": "that includes",
-    "description": "Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoLabel": {
-    "defaultMessage": "Ego",
-    "description": "What a rule about the interview participant themselves is said to be about. \"Ego\" is the network-research term for that participant, as opposed to the alters they name. Reads as the subject of the rule sentence: \"Ego has Age\"."
+    "defaultMessage": "Participant",
+    "description": "What a rule about the interview participant themselves (the ego, as opposed to the alters they name) is said to be about. Reads as the subject of the rule sentence: \"Participant has Age\". Matches the name of the participant in the Insert attribute menu."
   },
   "protocolBuilder.ruleDescription.egoLessThan": {
     "defaultMessage": "that is less than",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoLessThanOrEqual": {
     "defaultMessage": "that is less than or equal to",
-    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoNot": {
     "defaultMessage": "that is not",
-    "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoNotExists": {
     "defaultMessage": "without",
-    "description": "Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person without Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads \"Person without Age\". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsEquals": {
     "defaultMessage": "that has selected options equal to",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsGreaterThan": {
     "defaultMessage": "that has selected options greater than",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsLessThan": {
     "defaultMessage": "that has selected options less than",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.egoOptionsNotEquals": {
     "defaultMessage": "that has selected options not equal to",
-    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Ego has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
+    "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". English uses a relative clause here where the alter voice does not."
   },
   "protocolBuilder.ruleDescription.encryptedFunction": {
     "defaultMessage": "This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.",
@@ -7936,7 +7964,7 @@
     "description": "Shown on a rule’s row in the rule list when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records."
   },
   "protocolBuilder.ruleDescription.problemMissingEgo": {
-    "defaultMessage": "This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.",
+    "defaultMessage": "This rule refers to the participant, but this protocol no longer defines any participant attributes. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleDescription.problemMissingFunction": {
@@ -7956,8 +7984,8 @@
     "description": "Shown on a rule’s row in the rule list when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted."
   },
   "protocolBuilder.ruleDescription.problemUnknownTarget": {
-    "defaultMessage": "This rule does not say whether it is about a node, an edge, or the ego. Edit or delete the rule.",
-    "description": "Shown on a rule’s row in the rule list when the rule never recorded what it is about. Node and edge are the two kinds of thing in a network; ego is the interview participant themselves."
+    "defaultMessage": "This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.",
+    "description": "Shown on a rule’s row in the rule list when the rule never recorded what it is about. Node and edge are the two kinds of thing in a network; the participant is the person being interviewed (the ego)."
   },
   "protocolBuilder.ruleDescription.problemUnusableDateImpossible": {
     "defaultMessage": "This rule compares its attribute against “{value}”, which is not a date on the calendar. Edit or delete the rule.",
@@ -8012,7 +8040,7 @@
     "description": "Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEgo": {
-    "defaultMessage": "This rule is about the ego, which these rules cannot ask about. Edit or delete the rule.",
+    "defaultMessage": "This rule is about the participant, which these rules cannot ask about. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedNode": {
@@ -8084,19 +8112,19 @@
     "description": "Label of the control where a researcher chooses which kind of edge — which kind of relationship between network members — a rule is about."
   },
   "protocolBuilder.ruleEditor.egoAttributeEmpty": {
-    "defaultMessage": "This protocol has no ego attributes a rule can compare.",
+    "defaultMessage": "This protocol has no participant attributes that a rule can compare.",
     "description": "Shown in place of the attribute list when the protocol records nothing about the ego — the interview participant themselves — that a rule could compare."
   },
   "protocolBuilder.ruleEditor.egoAttributeHint": {
-    "defaultMessage": "Select the ego attribute this rule will be based on.",
+    "defaultMessage": "Select the participant attribute that this rule will be based on.",
     "description": "Guidance under the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about."
   },
   "protocolBuilder.ruleEditor.egoAttributeLabel": {
-    "defaultMessage": "Ego attribute",
-    "description": "Label of the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about."
+    "defaultMessage": "Participant attribute",
+    "description": "Label of the control where a researcher chooses which attribute of the participant (the person being interviewed, the ego) a rule asks about."
   },
   "protocolBuilder.ruleEditor.egoOperatorHint": {
-    "defaultMessage": "Select the operator that will be used to compare the ego attribute to the value.",
+    "defaultMessage": "Select the operator that will be used to compare the participant attribute to the value.",
     "description": "Guidance under the comparison control, for a rule about the ego — the interview participant themselves."
   },
   "protocolBuilder.ruleEditor.egoRegExpHint": {
@@ -8119,13 +8147,17 @@
     "defaultMessage": "Select the operator that will be used to compare the entity type to the value.",
     "description": "Guidance under the comparison control, for a rule about whether anything of a node or edge type is in the interview network at all."
   },
+  "protocolBuilder.ruleEditor.findFunction": {
+    "defaultMessage": "Find a function…",
+    "description": "Placeholder in the search box above the list of functions in the rule editor, from which a researcher chooses the function whose result a rule compares. A function is a calculation that Network Canvas provides."
+  },
   "protocolBuilder.ruleEditor.functionLabel": {
     "defaultMessage": "Function",
     "description": "Label of the control in the rule editor where a researcher chooses the function whose result the rule compares."
   },
   "protocolBuilder.ruleEditor.functionOperatorHint": {
-    "defaultMessage": "Choose how the result of the function is compared. A function has no answer when it finds nothing, such as Find attribute when no attribute’s name contains the text that it looks for.",
-    "description": "Guidance under the comparison control, for a rule that compares the result of a function, such as Node number or Find attribute."
+    "defaultMessage": "Choose how the result of the function is compared. A function has no answer when it finds nothing.",
+    "description": "Guidance under the comparison control, for a rule that compares the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is."
   },
   "protocolBuilder.ruleEditor.functionSection": {
     "defaultMessage": "Function",
@@ -8208,7 +8240,7 @@
     "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted and the rule records no identifier to name."
   },
   "protocolBuilder.ruleEditor.refuseMissingEgo": {
-    "defaultMessage": "This protocol no longer defines any ego attributes, so this rule cannot be about the ego. Choose another target.",
+    "defaultMessage": "This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another target.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityType": {
@@ -8236,7 +8268,7 @@
     "description": "Refusal shown on the target control when the rule is about an edge — a relationship between network members — and this kind of rule set is not allowed to ask about one."
   },
   "protocolBuilder.ruleEditor.refuseTargetEgo": {
-    "defaultMessage": "These rules cannot ask about the ego. Choose another target.",
+    "defaultMessage": "These rules cannot ask about the participant. Choose another target.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them."
   },
   "protocolBuilder.ruleEditor.refuseTargetNode": {
@@ -8336,15 +8368,15 @@
     "description": "Action that commits the rule being built and closes the rule editor dialog."
   },
   "protocolBuilder.ruleEditor.targetFunction": {
-    "defaultMessage": "Function - compare the result of a function, such as Node number.",
-    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides, such as Node number or Find attribute."
+    "defaultMessage": "Function - compare the result of a function.",
+    "description": "Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEdgeLabel": {
     "defaultMessage": "Edge (not offered in this rule set)",
     "description": "The choice shown, and disabled, when a stored rule is about an edge — a relationship between two network members — and this rule set does not build edge rules."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEgoLabel": {
-    "defaultMessage": "Ego (not offered in this rule set)",
+    "defaultMessage": "Participant (not offered in this rule set)",
     "description": "The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set does not build ego rules."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedNodeLabel": {
@@ -8440,8 +8472,8 @@
     "description": "Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value."
   },
   "protocolBuilder.ruleSet.targetEgo": {
-    "defaultMessage": "Ego - match one of the ego attributes.",
-    "description": "Choice offered when a researcher starts a rule: the rule will be about the ego — the interview participant themselves — and about one of the attributes recorded for them."
+    "defaultMessage": "Participant - match one of the participant’s attributes.",
+    "description": "Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them."
   },
   "protocolBuilder.ruleSet.targetNode": {
     "defaultMessage": "Node - match a node type or one of its attributes.",
@@ -8498,6 +8530,14 @@
   "protocolBuilder.schemaProblem.invalidValue": {
     "defaultMessage": "{fieldLabel} holds a value this stage does not offer.",
     "description": "Shown beside one section of a stage editor when a control holds something that is not one of the choices this kind of stage allows. fieldLabel is the control’s own name and starts the sentence."
+  },
+  "protocolBuilder.schemaProblem.logicRulesRefused": {
+    "defaultMessage": "{fieldLabel} contains logic with a rule that cannot be used. Open the logic to correct its rules.",
+    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence."
+  },
+  "protocolBuilder.schemaProblem.logicWithoutRules": {
+    "defaultMessage": "{fieldLabel} contains logic that has no rules. Add a rule to the logic, or delete the logic.",
+    "description": "Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) whose “If” has no rules, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence."
   },
   "protocolBuilder.schemaProblem.notMultipleOf": {
     "defaultMessage": "{fieldLabel} holds a number that is not one of the steps this stage allows.",
@@ -9251,9 +9291,17 @@
     "defaultMessage": "None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.",
     "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list."
   },
+  "protocolBuilder.variablePicker.noneAvailableCreateInPlace": {
+    "defaultMessage": "None of these attributes can be used here. Type a name above to create a new attribute.",
+    "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list. The reason that each attribute cannot be used is shown beneath it."
+  },
   "protocolBuilder.variablePicker.noneAvailableField": {
     "defaultMessage": "None of the existing attributes can be used here. Open the list to see why.",
     "description": "Shown under an attribute control while nothing is chosen, when the codebook has attributes but none of them can be chosen for this setting. Opening the list shows each attribute with the reason it cannot be used."
+  },
+  "protocolBuilder.variablePicker.noneAvailableInPlace": {
+    "defaultMessage": "None of these attributes can be used here.",
+    "description": "Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control does not allow an attribute to be created. The reason that each attribute cannot be used is shown beneath it."
   },
   "protocolBuilder.variablePicker.placeholder": {
     "defaultMessage": "Select an attribute",

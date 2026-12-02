@@ -6,6 +6,7 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { MessageRule } from '@codaco/fresco-ui/form/validation/helpers';
 import {
+  columnCanBeStoredIn,
   matchColumnsToVariables,
   type Variables,
 } from '@codaco/protocol-validation';
@@ -53,11 +54,21 @@ const messages = defineMessages({
     description:
       'Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) whose file could not be read, so its columns could not be mapped.',
   },
+  valuesCannotBeStored: {
+    id: 'protocolBuilder.columnMapping.valuesCannotBeStored',
+    defaultMessage:
+      'Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.',
+    description:
+      'Refusal shown under the table that maps the columns of a data file to attributes, when a column is mapped to an attribute whose type cannot store some of the column’s values, for example a column of names mapped to a Number attribute. Each such row is marked in the table and says why.',
+  },
 });
 
 const MISSING_COLUMNS = createMessageError(messages.missingColumns);
 const STILL_READING = createMessageError(messages.stillReading);
 const FILE_UNREADABLE = createMessageError(messages.fileUnreadable);
+const VALUES_CANNOT_BE_STORED = createMessageError(
+  messages.valuesCannotBeStored,
+);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -176,6 +187,31 @@ export const mappingForReplacedFile = (
     }),
     ...kept.filter(({ column }) => !inFile.has(column)),
   ];
+};
+
+/**
+ * The columns of a mapping whose attribute cannot store every one of their
+ * values (`columnCanBeStoredIn`), such as a column of names mapped to a
+ * number attribute. An entry whose column the file does not have, or whose
+ * attribute does not exist, is not judged here.
+ */
+export const columnsWithUnstorableValues = (
+  mapping: readonly ColumnMappingEntry[],
+  columns: readonly DataFileColumn[],
+  variables: Readonly<Variables>,
+): string[] => {
+  const byHeading = new Map(columns.map((column) => [column.heading, column]));
+  return mapping.flatMap(({ column, variable }) => {
+    const read = byHeading.get(column);
+    const target = Object.hasOwn(variables, variable)
+      ? variables[variable]
+      : undefined;
+    return read !== undefined &&
+      target !== undefined &&
+      !columnCanBeStoredIn(read, target)
+      ? [column]
+      : [];
+  });
 };
 
 /** The columns that a mapping names and the data file does not have. */
@@ -323,6 +359,8 @@ export function useMaintainedColumnMapping({
 type ColumnMappingRuleInputs = Readonly<{
   /** The data file whose columns are mapped; `undefined` while none is. */
   resourceId: string | undefined;
+  /** The node type whose attributes the columns are mapped to. */
+  subject: CodebookSubject | undefined;
   /** The columns of the data file, once it has been read. */
   columns: readonly DataFileColumn[] | undefined;
   /** Why the data file could not be read, in the host's own words. */
@@ -343,7 +381,9 @@ type ColumnMappingRuleInputs = Readonly<{
  *   file or node type, or no mapping at all, is refused, saying that the file
  *   is still being read or that it could not be read.
  * - Once the columns are known, a mapping that names a column the file does
- *   not have is refused.
+ *   not have is refused, and so is a mapping that stores a column in an
+ *   attribute that cannot store all of its values
+ *   (`columnsWithUnstorableValues`).
  *
  * Nothing is judged while no data file is chosen. One identity, reading what
  * it judges when it is asked: a field's rules are registered once, and the
@@ -352,10 +392,18 @@ type ColumnMappingRuleInputs = Readonly<{
 export function useColumnMappingRule(
   inputs: ColumnMappingRuleInputs,
 ): MessageRule {
-  const live = useLatest(inputs);
+  const protocolContext = useProtocolContext();
+  const live = useLatest({ ...inputs, protocolContext });
   return useCallback<MessageRule>(
     (value) => {
-      const { resourceId, columns, problem, mappingIsCurrent } = live();
+      const {
+        resourceId,
+        subject,
+        columns,
+        problem,
+        mappingIsCurrent,
+        protocolContext: context,
+      } = live();
       if (resourceId === undefined) return undefined;
       const mapping = readColumnMapping(value);
       if (columns === undefined) {
@@ -363,11 +411,21 @@ export function useColumnMappingRule(
         return problem === undefined ? STILL_READING : FILE_UNREADABLE;
       }
       if (mapping === undefined) return undefined;
-      return missingColumns(
+      if (
+        missingColumns(
+          mapping,
+          columns.map(({ heading }) => heading),
+        ).length > 0
+      ) {
+        return MISSING_COLUMNS;
+      }
+      if (subject === undefined) return undefined;
+      return columnsWithUnstorableValues(
         mapping,
-        columns.map(({ heading }) => heading),
+        columns,
+        variablesForSubject(context, subject),
       ).length > 0
-        ? MISSING_COLUMNS
+        ? VALUES_CANNOT_BE_STORED
         : undefined;
     },
     [live],

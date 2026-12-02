@@ -106,6 +106,8 @@ type LogicBlockSettingsProps = Readonly<{
   onAsking: (asking: boolean) => void;
   /** Closes the settings, once the block they belong to is deleted. */
   onClose: () => void;
+  /** Whether the block was put in as the settings opened. */
+  justPutIn?: boolean;
 }>;
 
 /**
@@ -123,6 +125,7 @@ export function LogicBlockSettings({
   fieldScope,
   onAsking,
   onClose,
+  justPutIn = false,
 }: LogicBlockSettingsProps) {
   const intl = useAppIntl();
   const removeBlock = useLogicBlockRemoval(
@@ -132,7 +135,7 @@ export function LogicBlockSettings({
   );
   const confirmDrop = useVersionDropConfirmation('content', onAsking);
   const environment = useDynamicTextEnvironment();
-  const { editable, locale } = environment;
+  const { changesLogic, locale } = environment;
 
   const apply = async (
     next: LogicBlockState,
@@ -162,6 +165,7 @@ export function LogicBlockSettings({
         name="logic-block"
         subject="content"
         state={state}
+        justPutIn={justPutIn}
         apply={(next, written) => void apply(next, written)}
         {...(formScope !== undefined && { formScope })}
       />
@@ -172,7 +176,7 @@ export function LogicBlockSettings({
           </AlertDescription>
         </Alert>
       )}
-      {editable && (
+      {changesLogic && (
         <div className="flex justify-end">
           <BlockDeleteButton
             onClick={async () => {

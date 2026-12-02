@@ -29,10 +29,12 @@ const sameDrawing = (
     one.ratio === other.ratio);
 
 /**
- * Where `box` draws its file. An image or video held to a height is drawn
- * inside an element as wide as the page, so its picture is narrower than its
- * element, and sits in the middle of it. Nothing
- * until the file has said how large it is.
+ * Where `box` draws its file. An image held to a height is drawn inside an
+ * element as wide as the page, so its picture is narrower than its element,
+ * and sits in the middle of it. A video's element is as large as its
+ * picture (`assetBlockMediaVariants`), so that its frame goes round its
+ * controls too, and the same sum gives the element itself. Nothing until the
+ * file has said how large it is.
  */
 const drawnFileIn = (box: HTMLElement): DrawnFile | undefined => {
   const media = box.querySelector('img, video, audio');
@@ -82,6 +84,9 @@ export function useDrawnFile(
     const box = ref.current;
     if (box === null) return undefined;
     const measure = () => {
+      // Not drawn at all (its block is taken out of the page while it is
+      // dragged): it is drawn as it was when it comes back.
+      if (box.getClientRects().length === 0) return;
       const next = drawnFileIn(box);
       setDrawn((current) => (sameDrawing(current, next) ? current : next));
     };

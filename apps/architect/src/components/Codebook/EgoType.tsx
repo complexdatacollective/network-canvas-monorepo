@@ -5,10 +5,13 @@ import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import DynamicAttributeList from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
+import DynamicAttributeList, {
+  hasDynamicAttributeMatch,
+} from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
+import { filterEntityType } from './filterEntityType';
 import { getEntityProperties } from './helpers';
 import Variables from './Variables';
 const messages = defineMessages({
@@ -58,7 +61,7 @@ type EgoTypeProps = {
   search?: string;
   unusedOnly?: boolean;
   onAddVariable?: (entity: 'ego') => void;
-  onEditEntity?: (entity: 'ego') => void;
+  onEditEntity?: (entity: 'ego', type?: string, focus?: string) => void;
 };
 const EgoType = ({
   name = 'Ego',
@@ -72,16 +75,19 @@ const EgoType = ({
   const intl = useAppIntl();
   const readOnly = useProtocolReadOnly();
   const variableArray = Object.values(variables);
-  const term = search.trim().toLowerCase();
-  const filteredVariables = variableArray.filter((variable) => {
-    if (unusedOnly && variable.inUse) {
-      return false;
-    }
-    if (term && !variable.name.toLowerCase().includes(term)) {
-      return false;
-    }
-    return true;
-  });
+  // The participant has no type name for the search to match.
+  const { variables: filteredVariables, dynamicAttributes } = filterEntityType(
+    variableArray,
+    {
+      name: '',
+      inUse: true,
+      search,
+      unusedOnly,
+      entity: 'ego',
+      definition,
+      intl,
+    },
+  );
   return (
     <div className="py-5">
       <div className="flex flex-wrap justify-end gap-2">
@@ -103,18 +109,25 @@ const EgoType = ({
       </div>
       {filteredVariables.length > 0 ? (
         <Variables variables={filteredVariables} entity="ego" />
-      ) : (
+      ) : variableArray.length === 0 ? (
         <Paragraph emphasis="muted" className="mt-5">
-          {variableArray.length === 0
-            ? intl.formatMessage(messages.noEgoAttributesYet)
-            : intl.formatMessage(messages.noEgoAttributesMatchTheCurrent)}
+          {intl.formatMessage(messages.noEgoAttributesYet)}
         </Paragraph>
+      ) : (
+        // Nothing matches only when no dynamic attribute matches either.
+        !hasDynamicAttributeMatch(dynamicAttributes) && (
+          <Paragraph emphasis="muted" className="mt-5">
+            {intl.formatMessage(messages.noEgoAttributesMatchTheCurrent)}
+          </Paragraph>
+        )
       )}
       <div className="mt-5">
         <DynamicAttributeList
-          entity="ego"
           name={name}
           definition={definition}
+          matches={dynamicAttributes}
+          disabled={readOnly}
+          onEdit={(key) => onEditEntity?.('ego', undefined, key)}
         />
       </div>
     </div>
@@ -129,7 +142,7 @@ type EgoOwnProps = {
   search?: string;
   unusedOnly?: boolean;
   onAddVariable?: (entity: 'ego') => void;
-  onEditEntity?: (entity: 'ego') => void;
+  onEditEntity?: (entity: 'ego', type?: string, focus?: string) => void;
 };
 const ConnectedEgoType = compose<
   EgoTypeProps,

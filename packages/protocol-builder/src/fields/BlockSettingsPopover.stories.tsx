@@ -167,3 +167,84 @@ export const StayingPutAsTheyGrow: Story = {
     });
   },
 };
+
+/**
+ * A block in a page that scrolls inside a frame 400 pixels tall, whose
+ * settings are taller than the frame and start with a long note, with their
+ * first control under it.
+ */
+function BlockWithLongSettings({ select }: Readonly<{ select: () => void }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      data-testid="frame"
+      dir="ltr"
+      className="overflow-y-auto"
+      style={{ width: 1000, height: 400 }}
+    >
+      <div style={{ height: 40 }} />
+      <div
+        className="bg-surface-1 relative ms-10 h-24 w-72 rounded-sm"
+        {...blockBoxProps(true)}
+      >
+        <BlockTab selected>
+          <BlockSettingsPopover
+            name="Field settings"
+            open={open}
+            onOpenChange={setOpen}
+            select={select}
+          >
+            <div className="flex w-72 flex-col">
+              <p data-testid="first-line">What the settings say first.</p>
+              <div style={{ height: 600 }} />
+              <label className="flex flex-col gap-1">
+                Description
+                <input className="text-own-direction rounded border px-2" />
+              </label>
+            </div>
+          </BlockSettingsPopover>
+        </BlockTab>
+      </div>
+      <div className="h-[800px]" />
+    </div>
+  );
+}
+
+/**
+ * Settings cut short to fit, whose first control is below what is in sight:
+ * they open shown from their start, with the first control taking focus
+ * without scrolling them, and stay so as they are placed.
+ */
+export const OpenedFromTheirStart: Story = {
+  render: (args) => <BlockWithLongSettings {...args} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Field settings' }),
+    );
+    const settings = await page.findByRole('dialog', {
+      name: 'Field settings',
+    });
+    const viewport = await waitFor(() => {
+      const found = settings.querySelector('.scroll-area-viewport');
+      if (!(found instanceof HTMLElement)) throw new Error('No viewport yet');
+      return found;
+    });
+    await waitFor(() => {
+      expect(settings).toHaveAttribute('data-scrolls', 'true');
+      expect(within(settings).getByRole('textbox')).toHaveFocus();
+    });
+    // Given a few frames to be placed, they are still at their start, with
+    // their first line in sight.
+    for (let frame = 0; frame < 10; frame += 1) {
+      await new Promise((settle) => requestAnimationFrame(settle));
+      await expect(viewport.scrollTop).toBe(0);
+    }
+    const firstLine = within(settings)
+      .getByTestId('first-line')
+      .getBoundingClientRect();
+    const shown = viewport.getBoundingClientRect();
+    await expect(firstLine.top).toBeGreaterThanOrEqual(shown.top);
+    await expect(firstLine.bottom).toBeLessThanOrEqual(shown.bottom);
+  },
+};

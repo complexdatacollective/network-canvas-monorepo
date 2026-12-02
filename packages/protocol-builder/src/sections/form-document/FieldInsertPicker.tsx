@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 
+import { useBackToSearch } from '../../fields/useBackToSearch.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import VariablePickerList, {
   type VariablePickerGroup,
@@ -10,6 +11,7 @@ import VariablePickerList, {
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
 import {
+  FIELD_PICKER_UNAVAILABLE_DISPLAY,
   type FieldBlockHandle,
   type FieldPickerTarget,
   fieldAttributeGroup,
@@ -35,8 +37,8 @@ type FieldInsertPickerProps = Readonly<{
 /**
  * The attribute list of a new field, which stands beside the Field button
  * (or, for a field put in with the keyboard, beside the new block): the
- * attributes of the form's subject, those that cannot be chosen dimmed in
- * place with the reason under them, and a row that creates an attribute from
+ * attributes of the form's subject, those that cannot be chosen after them
+ * (`FIELD_PICKER_UNAVAILABLE_DISPLAY`), and a row that creates an attribute from
  * the name typed in its search box, followed by a step that asks for the
  * type of the new attribute.
  *
@@ -75,6 +77,7 @@ function StagePickerList({
       fieldAttributeGroup({
         intl,
         subject: stage.subject,
+        codebook: stage.protocolContext.codebook,
         variables: environment.variables,
         roleMap,
         rules: stage.rules,
@@ -87,6 +90,7 @@ function StagePickerList({
       intl,
       message,
       roleMap,
+      stage.protocolContext.codebook,
       stage.rules,
       stage.subject,
     ],
@@ -187,6 +191,15 @@ function PickerList({
     onClose('dismissed');
   };
 
+  // A press in the new block itself (on its question, to type it) closes the
+  // list and leaves the block, still without an attribute, with the caret
+  // where the press put it: its pill opens the list again.
+  const leaveForBlock = () => {
+    if (settled.current) return;
+    settled.current = true;
+    onClose('dismissed');
+  };
+
   const newAttribute = useNewFieldAttribute(creation?.createAttribute, (id) =>
     choose(id),
   );
@@ -203,22 +216,26 @@ function PickerList({
 
   // The keyboard goes back to the search box as the type step closes (the
   // step itself takes it as it opens).
-  const popup = useRef<HTMLDivElement>(null);
-  const backToSearch = useRef(false);
-  useEffect(() => {
-    if (creating !== undefined) return;
-    if (backToSearch.current) {
-      backToSearch.current = false;
-      popup.current?.querySelector<HTMLElement>('input')?.focus();
-    }
-  }, [creating]);
+  const { container: searchContainer, back: backToSearch } = useBackToSearch(
+    creating !== undefined,
+  );
 
   return (
     <>
       <Popover
         open={open}
-        onOpenChange={(next) => {
-          if (!next) dismiss();
+        onOpenChange={(next, details) => {
+          if (next) return;
+          const pressed = details.event.target;
+          if (
+            details.reason === 'outside-press' &&
+            pressed instanceof Node &&
+            block()?.element()?.contains(pressed) === true
+          ) {
+            leaveForBlock();
+            return;
+          }
+          dismiss();
         }}
       >
         <PopoverContent
@@ -226,6 +243,7 @@ function PickerList({
           side="bottom"
           align={target.origin === 'toolbar' ? 'center' : 'start'}
           aria-labelledby={nameId}
+          keepsFocus
           finalFocus={false}
           spacing="xs"
           className="w-[28rem] max-w-full"
@@ -237,11 +255,12 @@ function PickerList({
               ? 'Attribute of the field'
               : 'Attribute of the new field'}
           </span>
-          <div ref={popup} className="contents">
+          <div ref={searchContainer} className="contents">
             {creating === undefined ? (
               <VariablePickerList
                 aria-labelledby={nameId}
                 groups={[group]}
+                unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
                 onSelect={choose}
                 {...(creation !== undefined && {
                   onCreateOption: startCreate,
@@ -267,7 +286,7 @@ function PickerList({
                 name={creating}
                 refusal={newAttribute.refusal}
                 onBack={() => {
-                  backToSearch.current = true;
+                  backToSearch();
                   setCreating(undefined);
                 }}
                 onChoose={(type) => void newAttribute.createAs(creating, type)}

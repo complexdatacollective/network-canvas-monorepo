@@ -713,7 +713,7 @@ describe('the attribute slots', () => {
     ]) {
       expect(offered).not.toContain(bound);
     }
-    expect(reasonIn(picker, FM_NAME)).toBe(
+    expect(await reasonIn(harness, picker, FM_NAME)).toBe(
       'This Family Pedigree stage already uses this attribute, so a form field cannot also collect it.',
     );
   });
@@ -2512,7 +2512,7 @@ describe('the nomination prompts', () => {
     const picker = await newFieldPicker(harness);
 
     expect(offeredIn(picker)).not.toContain(HEART_DISEASE);
-    expect(reasonIn(picker, HEART_DISEASE)).toBe(
+    expect(await reasonIn(harness, picker, HEART_DISEASE)).toBe(
       'This Family Pedigree stage already uses this attribute, so a form field cannot also collect it.',
     );
   });

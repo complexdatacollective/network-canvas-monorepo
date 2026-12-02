@@ -499,7 +499,10 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     label: 'Node - match a node type or one of its attributes.',
     value: 'node',
   },
-  { label: 'Ego - match one of the ego attributes.', value: 'ego' },
+  {
+    label: 'Participant - match one of the participant’s attributes.',
+    value: 'ego',
+  },
 ];
 
 /** The rule builder, open on a new rule, inside a real stage editor. */
@@ -538,13 +541,13 @@ describe('the sites Architect refused creation at stay creation-free', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     );
 
     await expectCreationFree(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
       'The rule builder’s ego attribute',
     );
   });

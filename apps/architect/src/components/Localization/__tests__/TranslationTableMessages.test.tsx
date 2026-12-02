@@ -128,7 +128,7 @@ describe('TranslationTable: texts with versions', () => {
     );
   });
 
-  it('is edited as other text is, with the Attribute menu, and saved when the table is saved', async () => {
+  it('is edited as other text is, with the Placeholder menu, and saved when the table is saved', async () => {
     const { store, user } = renderTable();
 
     await user.click(messageCell('French'));
@@ -136,7 +136,7 @@ describe('TranslationTable: texts with versions', () => {
     // A translation can word the text its own way: here one phrase that
     // names everyone, the participant included.
     await user.type(text, 'Frères et sœurs de ');
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await user.click(screen.getByRole('button', { name: 'Placeholder' }));
     await user.click(await screen.findByRole('option', { name: /^Name/ }));
     await waitFor(() =>
       expect(text.querySelector('[data-inline-value="name"]')).not.toBeNull(),

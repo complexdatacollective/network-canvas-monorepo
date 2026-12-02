@@ -42,20 +42,37 @@ export const endBlockDrag = (tr: Transaction): Transaction =>
 
 /**
  * What a block looks like where it would go: a copy of it as it is drawn,
- * faded, with nothing in it to reach or to read out (its tab, its ids, its
- * text are a copy's), and spaced as the block itself is.
+ * faded, with nothing in it to reach, to read out or to hear (its tab, the
+ * corner that resizes a picture, its ids, its text are a copy's, and a
+ * player in it is silent), and spaced as the block itself is.
  */
 export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   const copy = element.cloneNode(true);
   if (!(copy instanceof HTMLElement)) return document.createElement('div');
   copy.style.removeProperty('display');
   copy.classList.remove('ProseMirror-selectednode');
-  for (const tab of copy.querySelectorAll('[data-block-tab]')) tab.remove();
+  for (const drawnOver of copy.querySelectorAll(
+    '[data-block-tab], [data-asset-block-controls]',
+  )) {
+    drawnOver.remove();
+  }
+  for (const player of copy.querySelectorAll('video, audio')) {
+    if (!(player instanceof HTMLMediaElement)) continue;
+    player.muted = true;
+    player.autoplay = false;
+  }
   for (const each of [copy, ...copy.querySelectorAll('[id]')]) {
     each.removeAttribute('id');
   }
   for (const each of [copy, ...copy.querySelectorAll('[contenteditable]')]) {
     each.setAttribute('contenteditable', 'false');
+  }
+  // Its lines break where the block's do: the browser balances the lines of
+  // text that is not being edited (`text-pretty`), and not of text that is.
+  for (const each of [copy, ...copy.querySelectorAll('*')]) {
+    if (each instanceof HTMLElement) {
+      each.style.setProperty('text-wrap-style', 'auto');
+    }
   }
   copy.setAttribute('aria-hidden', 'true');
   copy.inert = true;
@@ -65,8 +82,9 @@ export const copyOfBlock = (element: HTMLElement): HTMLElement => {
 /**
  * Shows what dropping the block being dragged would do, without doing it: the
  * block is taken out of where it is, and a faded copy of it stands where it
- * would go, so the blocks around both places move as they would. Nothing is
- * shown while it would stay where it is.
+ * would go, so the blocks around both places move as they would. While it
+ * would stay where it is, it stays, marked as picked up
+ * (`data-block-lifted`).
  */
 export const blockDragPlugin = () =>
   new Plugin<BlockDrag | null>({
@@ -83,10 +101,19 @@ export const blockDragPlugin = () =>
     props: {
       decorations: (state) => {
         const drag = BLOCK_DRAG.getState(state) ?? null;
-        if (drag === null || drag.to === null) return null;
+        if (drag === null) return null;
         const { from, to } = drag;
         const node = state.doc.nodeAt(from);
         if (node === null) return null;
+        // Picked up, where it would stay: it is marked, so that what its
+        // view draws over it (its tab) goes while the copy is held.
+        if (to === null) {
+          return DecorationSet.create(state.doc, [
+            Decoration.node(from, from + node.nodeSize, {
+              'data-block-lifted': '',
+            }),
+          ]);
+        }
         return DecorationSet.create(state.doc, [
           Decoration.node(from, from + node.nodeSize, {
             'style': 'display: none',

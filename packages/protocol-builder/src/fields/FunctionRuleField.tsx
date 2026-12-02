@@ -48,6 +48,12 @@ const messages = defineMessages({
     description:
       'Button under the settings of a function chosen in the rule editor, which goes back to the list of functions without choosing it.',
   },
+  searchPlaceholder: {
+    id: 'protocolBuilder.ruleEditor.findFunction',
+    defaultMessage: 'Find a function…',
+    description:
+      'Placeholder in the search box above the list of functions in the rule editor, from which a researcher chooses the function whose result a rule compares. A function is a calculation that Network Canvas provides.',
+  },
   noFunctions: {
     id: 'protocolBuilder.ruleEditor.noFunctions',
     defaultMessage:
@@ -59,6 +65,9 @@ const messages = defineMessages({
 
 /** The accessible name of the list of functions: English. */
 const LIST_LABEL = 'Functions';
+
+/** The accessible name of the search box above it: English. */
+const SEARCH_LABEL = 'Find a function';
 
 type FunctionRuleFieldProps = CreateFormFieldProps<
   string,
@@ -197,6 +206,8 @@ export default function FunctionRuleField({
         aria-label={LIST_LABEL}
         groups={groups}
         emptyMessage={intl.formatMessage(messages.noFunctions)}
+        searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
+        searchLabel={SEARCH_LABEL}
         optionPill={(option) => ({
           name: presentationalTextValue(option.label),
           kind: 'function',

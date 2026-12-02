@@ -106,4 +106,23 @@ describe('a stage as a save writes it', () => {
       (saved.form as typeof submitted.form).fields.map(({ id }) => id),
     ).toEqual([ASKED]);
   });
+
+  // What a new field that was dismissed before it was given an attribute
+  // leaves in the form: its entry, kept so that Undo can bring the block
+  // back, with no attribute and no block in any language's document.
+  it('leaves out a field whose block is in no document', () => {
+    const DISMISSED = testId('field/dismissed');
+    const saved = stageAsSaved(
+      IDENTITY,
+      {
+        ...submitted,
+        form: {
+          ...submitted.form,
+          fields: [...submitted.form.fields, { id: DISMISSED }],
+        },
+      },
+      { localization: undefined, staged: {} },
+    );
+    expect(saved).toEqual(submitted);
+  });
 });

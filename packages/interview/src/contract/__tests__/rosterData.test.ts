@@ -232,19 +232,27 @@ describe('parseExternalNetworkAsset', () => {
     expect(node?.[entityAttributesProperty]).toEqual({});
   });
 
-  it('rejects a malformed number in a column mapped to a number attribute', async () => {
-    await expect(
-      parse('Name,Age\nAda,not-a-number\n', PEOPLE_MAPPING),
-    ).rejects.toThrow();
+  // A value that its attribute cannot store is left out, as a blank cell is,
+  // so one bad cell never stops the roster from loading.
+  it('leaves out a malformed number in a column mapped to a number attribute, and keeps the row', async () => {
+    const [node] = await parse('Name,Age\nAda,not-a-number\n', PEOPLE_MAPPING);
+
+    expect(node?.[entityAttributesProperty]).toEqual({ [NAME]: 'Ada' });
   });
 
-  it('rejects an arbitrary object in a column mapped to a layout attribute', async () => {
-    await expect(
-      parse('Name,Position\nAda,"{""unexpected"":true}"\n', [
+  it('leaves out an arbitrary object in a column mapped to a layout attribute, and keeps a position', async () => {
+    const nodes = await parse(
+      'Name,Position\nAda,"{""unexpected"":true}"\nGrace,"{""x"":0.5,""y"":0.25}"\n',
+      [
         { column: 'Name', variable: NAME },
         { column: 'Position', variable: POSITION },
-      ]),
-    ).rejects.toThrow();
+      ],
+    );
+
+    expect(nodes.map((node) => node[entityAttributesProperty])).toEqual([
+      { [NAME]: 'Ada' },
+      { [NAME]: 'Grace', [POSITION]: { x: 0.5, y: 0.25 } },
+    ]);
   });
 
   describe('with names a researcher may now choose', () => {
@@ -563,7 +571,7 @@ describe('collectRosterExternalData', () => {
     expect(brokenCleanup).toHaveBeenCalledTimes(1);
   });
 
-  it('does not expose a partial pool when a later row has an invalid value', async () => {
+  it('keeps every row when a later row has a value that its attribute cannot store', async () => {
     stubFetch({
       'stub://roster': 'Name,Age\nAda,36\nGrace,not-a-number\n',
     });
@@ -571,7 +579,6 @@ describe('collectRosterExternalData', () => {
     const resolveAsset: ResolveRosterAsset = vi
       .fn()
       .mockResolvedValue(resolved('roster', { cleanup }));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = await collectRosterExternalData({
       stages: [rosterStage('stage-ngr', 'roster')],
@@ -579,7 +586,11 @@ describe('collectRosterExternalData', () => {
       resolveAsset,
     });
 
-    expect(result).toEqual({});
+    expect(
+      result[testId('stage-ngr')]?.map(
+        (node) => node[entityAttributesProperty],
+      ),
+    ).toEqual([{ [NAME]: 'Ada', [AGE]: 36 }, { [NAME]: 'Grace' }]);
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 

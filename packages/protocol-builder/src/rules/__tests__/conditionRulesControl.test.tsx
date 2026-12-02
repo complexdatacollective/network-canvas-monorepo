@@ -81,7 +81,7 @@ const addEgoNameRule = async (user: ReturnType<typeof userEvent.setup>) => {
   );
   await chooseAttributeById(
     user,
-    await waitFor(() => attributeField('Ego attribute')),
+    await waitFor(() => attributeField('Participant attribute')),
     EGO_NAME,
   );
   await user.selectOptions(
@@ -117,9 +117,41 @@ describe('the Match of a condition’s rules', () => {
 });
 
 /**
+ * The rules of logic are drawn in its settings, which are narrow: each rule
+ * is one line, with small edit and delete buttons, and a handle to reorder
+ * the rules only once there is an order to change.
+ */
+describe('the rules of logic, drawn compactly', () => {
+  const reorderHandles = () =>
+    screen.queryAllByRole('button', { name: /^Reorder item/ });
+
+  it('offers to reorder the rules only once there are two', async () => {
+    const user = userEvent.setup();
+    renderControl({
+      aboutChoices: [],
+      codebook: testCodebook,
+      subject: undefined,
+      allowEgoRules: true,
+    });
+
+    await addEgoNameRule(user);
+    expect(reorderHandles()).toHaveLength(0);
+    expect(
+      screen.getByRole('button', { name: /^Edit rule:/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^Delete rule:/ }),
+    ).toBeInTheDocument();
+
+    await addEgoNameRule(user);
+    expect(reorderHandles()).toHaveLength(2);
+  });
+});
+
+/**
  * A logic block or dynamic attribute gives a piped value a version for when
  * it is missing through a rule that asks whether the attribute has an answer:
- * "If: Ego has first_name", otherwise the wording without it.
+ * "If: Participant has first_name", otherwise the wording without it.
  */
 describe('the rules of a logic block', () => {
   it('can ask whether one of the participant’s attributes has an answer', async () => {
@@ -140,7 +172,7 @@ describe('the rules of a logic block', () => {
     );
     await chooseAttributeById(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
       EGO_NAME,
     );
 

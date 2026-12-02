@@ -46,7 +46,6 @@ import { useMessageDocument } from '../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../markdown/markdownAdapter.ts';
 import { attributeGroupMessages } from './attributeGroups.ts';
 import {
-  ATTRIBUTE_MENU_LABEL,
   AttributeMenuButton,
   useAttributeMenuState,
 } from './dynamicText/AttributeMenuButton.tsx';
@@ -63,6 +62,18 @@ import VariablePickerList, {
 import { type VariablePillProps, variablePillSpec } from './VariablePill.tsx';
 
 const messages = defineMessages({
+  placeholderMenu: {
+    id: 'protocolBuilder.localizedMessage.placeholderMenu',
+    defaultMessage: 'Placeholder',
+    description:
+      'Button in the toolbar above wording that Network Canvas supplies, such as the messages of a roster. It opens the list of placeholders that the wording can contain, such as the name of the node type or a number, which the interview fills in.',
+  },
+  findPlaceholder: {
+    id: 'protocolBuilder.localizedMessage.findPlaceholder',
+    defaultMessage: 'Find a placeholder…',
+    description:
+      'Placeholder in the search box at the top of the list of placeholders that wording supplied by Network Canvas can contain.',
+  },
   required: {
     id: 'protocolBuilder.localizedMessage.required',
     defaultMessage: 'Required in this wording',
@@ -379,9 +390,15 @@ type SuppliedWordingEntry = Readonly<{
   required?: (place: readonly RichTextVersionPlace[]) => boolean;
 }>;
 
+/** The name of the placeholder menu: screen-reader text, in English. */
+const PLACEHOLDER_MENU_LABEL = 'Insert a placeholder';
+
+/** The name of its search box: screen-reader text, in English. */
+const PLACEHOLDER_SEARCH_LABEL = 'Find a placeholder';
+
 /**
- * The Attribute menu of wording supplied by Network Canvas, as in any other
- * text: each placeholder under "Placeholders", and each choice and number
+ * The Placeholder menu of wording supplied by Network Canvas, drawn as the
+ * Attribute menu of any other text: each placeholder under "Placeholders", and each choice and number
  * that the wording can change with under "Choices and numbers", which puts
  * in a version for each of its cases or plural forms.
  */
@@ -424,21 +441,26 @@ function SuppliedWordingMenu({
   const pillOf = (value: string): VariablePillProps => {
     const entry = entries.find((each) => each.value === value);
     const name = entry?.label ?? value;
-    return entry?.group === 'switch'
-      ? { name, kind: 'dynamic', ...language }
-      : placeholderPill(name, language);
+    // As the text draws it: a placeholder, whether it is a value, a
+    // choice or a number.
+    return placeholderPill(name, language);
   };
   return (
     <AttributeMenuButton
       insert={insert}
       state={state}
+      label={intl.formatMessage(messages.placeholderMenu)}
+      menuLabel={PLACEHOLDER_MENU_LABEL}
       {...(required.size > 0 && {
         missing: intl.formatMessage(messages.requiredMissing),
       })}
     >
       <VariablePickerList
-        aria-label={ATTRIBUTE_MENU_LABEL}
+        aria-label={PLACEHOLDER_MENU_LABEL}
         groups={groups}
+        searchPlaceholder={intl.formatMessage(messages.findPlaceholder)}
+        searchLabel={PLACEHOLDER_SEARCH_LABEL}
+        fillsHeight
         optionPill={(option) => pillOf(option.value)}
         onSelect={(value) => {
           const entry = entries.find((each) => each.value === value);

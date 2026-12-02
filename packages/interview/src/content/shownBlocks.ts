@@ -166,3 +166,23 @@ export const withSharedDefinitions = (
     return { ...block, value };
   });
 };
+
+/**
+ * Whether the blocks a document shows leave nothing to see: no field, and no
+ * run of markdown with anything in it but white space and link reference
+ * definitions, which are not drawn. A form whose every field logic hides
+ * shows nothing, and is drawn without the card around it.
+ */
+export const showsNothing = (
+  blocks: readonly ShownBlock[],
+  locale: LocaleTag,
+): boolean =>
+  blocks.every((block) => {
+    if (block.kind === 'field') return false;
+    const text = block.value[locale] ?? '';
+    return (
+      definitionsIn(text)
+        .reduce((rest, definition) => rest.replace(definition, ''), text)
+        .trim() === ''
+    );
+  });

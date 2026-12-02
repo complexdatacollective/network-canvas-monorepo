@@ -17,6 +17,8 @@ import {
   NodeSelection,
   Plugin,
   PluginKey,
+  Selection,
+  type SelectionBookmark,
   TextSelection,
 } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
@@ -43,6 +45,7 @@ import { INLINE_VALUE_NODE } from './inlineValueNode';
 import { oneLineContentOf } from './oneLine';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { insertSection, SECTION_GROUP } from './sectionBlocks';
+import { VERSIONS_NODE } from './versionsNode';
 
 export const FIELD_BLOCK_NODE = 'fieldBlock';
 export const FIELD_LABEL_NODE = 'fieldLabel';
@@ -198,7 +201,7 @@ const fieldBlockAttributesOf = (
  * A new field block, with an empty label and hint where blocks have text
  * (`RichTextFieldBlocks.text`).
  */
-export const newFieldBlock = (
+const newFieldBlock = (
   attrs: Readonly<{ fieldId: string; variable: string }>,
   text: RichTextFieldBlockText,
 ): RichTextFieldBlockContent => ({
@@ -209,6 +212,116 @@ export const newFieldBlock = (
   }),
 });
 
+/**
+ * Where the selection was when each field block still waiting for its first
+ * attribute or words was put in, by field id, mapped through every edit
+ * since. Removing such a block puts the selection back there (see
+ * `removeFieldBlock`). A block is forgotten once it has an attribute or
+ * text, or is gone.
+ */
+type InsertedFrom = ReadonlyMap<string, SelectionBookmark>;
+
+const INSERTED_FROM = new PluginKey<InsertedFrom>('fieldBlockInsertedFrom');
+
+type InsertedFromMeta = Readonly<{
+  fieldId: string;
+  bookmark: SelectionBookmark;
+}>;
+
+const isInsertedFromMeta = (meta: unknown): meta is InsertedFromMeta =>
+  typeof meta === 'object' &&
+  meta !== null &&
+  'fieldId' in meta &&
+  typeof meta.fieldId === 'string' &&
+  'bookmark' in meta;
+
+/** Whether a field block has neither an attribute nor any words. */
+const isUntouched = (node: ProseMirrorNode): boolean =>
+  fieldBlockAttributesOf(node.attrs).variable === '' &&
+  (node.isLeaf ||
+    (node.firstChild?.content.size === 0 &&
+      node.lastChild?.content.size === 0));
+
+const insertedFromPlugin = () =>
+  new Plugin<InsertedFrom>({
+    key: INSERTED_FROM,
+    state: {
+      init: () => new Map(),
+      apply: (tr, value, _oldState, newState) => {
+        const recorded: unknown = tr.getMeta(INSERTED_FROM);
+        if (!tr.docChanged && !isInsertedFromMeta(recorded)) return value;
+        const next = new Map(
+          [...value].map(([fieldId, bookmark]) => [
+            fieldId,
+            bookmark.map(tr.mapping),
+          ]),
+        );
+        if (isInsertedFromMeta(recorded)) {
+          next.set(recorded.fieldId, recorded.bookmark);
+        }
+        if (!tr.docChanged || next.size === 0) return next;
+        const waiting = new Set<string>();
+        newState.doc.descendants((node) => {
+          if (node.type.name !== FIELD_BLOCK_NODE) return true;
+          if (isUntouched(node)) {
+            waiting.add(fieldBlockAttributesOf(node.attrs).fieldId);
+          }
+          return false;
+        });
+        for (const fieldId of next.keys()) {
+          if (!waiting.has(fieldId)) next.delete(fieldId);
+        }
+        return next;
+      },
+    },
+  });
+
+/**
+ * Puts a new field block in at the caret (see `insertSection`), with the
+ * caret in its question, and remembers where the selection was, which its
+ * removal before it has an attribute or words puts back. Gives back where
+ * the block went, or null when it could not go in.
+ */
+export const insertFieldBlock = (
+  editor: Editor,
+  attrs: Readonly<{ fieldId: string; variable: string }>,
+  text: RichTextFieldBlockText,
+): number | null => {
+  if (!editor.isEditable) return null;
+  const meta: InsertedFromMeta = {
+    fieldId: attrs.fieldId,
+    bookmark: editor.state.selection.getBookmark(),
+  };
+  editor.view.dispatch(
+    editor.state.tr.setMeta(INSERTED_FROM, meta).setMeta('addToHistory', false),
+  );
+  return insertSection(editor, newFieldBlock(attrs, text), 'text');
+};
+
+/**
+ * Removes the field block at `position`, as one edit, and puts the
+ * selection where it was when the block was put in, if the block is still
+ * as it was then (see `insertFieldBlock`); otherwise at the end of the line
+ * before it, so that what is typed next never goes into the field after it.
+ */
+const removeFieldBlock = (editor: Editor, position: number) => {
+  const { state } = editor;
+  const node = state.doc.nodeAt(position);
+  if (node?.type.name !== FIELD_BLOCK_NODE) return;
+  const tr = state.tr.delete(position, position + node.nodeSize);
+  const bookmark = isUntouched(node)
+    ? INSERTED_FROM.getState(state)?.get(
+        fieldBlockAttributesOf(node.attrs).fieldId,
+      )
+    : undefined;
+  tr.setSelection(
+    bookmark === undefined
+      ? Selection.near(tr.doc.resolve(tr.mapping.map(position)), -1)
+      : bookmark.map(tr.mapping).resolve(tr.doc),
+  );
+  editor.view.dispatch(tr.scrollIntoView());
+};
+
 const isFieldText = (node: ProseMirrorNode): boolean =>
   node.type.name === FIELD_LABEL_NODE || node.type.name === FIELD_HINT_NODE;
 
@@ -218,7 +331,6 @@ function FieldBlockView({
   editor,
   getPos,
   updateAttributes,
-  deleteNode,
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(FieldBlocksContext);
   const frame = useRef<HTMLElement>(null);
@@ -230,7 +342,8 @@ function FieldBlockView({
     node.isLeaf ||
     (node.firstChild?.content.size === 0 && node.lastChild?.content.size === 0);
   const content = node.isLeaf ? null : (
-    <NodeViewContent data-field-text="" className="flex flex-col gap-1" />
+    // The hint right under the label, as the interview draws them.
+    <NodeViewContent data-field-text="" className="flex flex-col" />
   );
   return (
     <NodeViewWrapper
@@ -256,8 +369,9 @@ function FieldBlockView({
             if (editable) updateAttributes(changes);
           }}
           remove={() => {
-            if (!editable) return;
-            deleteNode();
+            const position = getPos();
+            if (!editable || position === undefined) return;
+            removeFieldBlock(editor, position);
             editor.view.focus();
           }}
           select={() => {
@@ -286,7 +400,9 @@ const FIELD_BLOCK_CLASSES =
   'relative rounded-sm outline-offset-4 data-indeterminate:outline-2 data-indeterminate:outline-current/30 data-indeterminate:outline-dashed';
 
 // The label looks as the interview's field label does, the hint as its hint.
-// An empty one shows its placeholder (`data-placeholder`, set below).
+// An empty one shows its placeholder (`data-placeholder`, set below). An
+// empty hint that shows none takes no room, as a field without a hint takes
+// none in the interview (`data-collapsed`).
 const LABEL_CLASSES = cx(
   headingVariants({ level: 'label', margin: 'none' }),
   'min-h-lh',
@@ -295,32 +411,100 @@ const LABEL_CLASSES = cx(
 );
 
 const HINT_CLASSES = cx(
-  'min-h-lh text-sm text-current/70',
+  'text-sm text-current/70 data-collapsed:h-0 data-collapsed:overflow-hidden',
   PLACEHOLDER_CLASSES,
 );
 
-const PLACEHOLDERS = new PluginKey('fieldBlockPlaceholders');
+/**
+ * Whether the researcher is working in the field (see
+ * `setFieldBlocksWriting`): only then is the field the caret is in being
+ * written, and its empty hint shows its placeholder.
+ */
+const PLACEHOLDERS = new PluginKey<boolean>('fieldBlockPlaceholders');
 
+/**
+ * Tells the field blocks whether the researcher is working in the field that
+ * holds them: its text, or something it shows over the page, such as a
+ * field's settings. A field whose caret was never placed shows no field as
+ * being written.
+ */
+export const setFieldBlocksWriting = (editor: Editor, writing: boolean) => {
+  if (editor.isDestroyed || PLACEHOLDERS.getState(editor.state) === writing) {
+    return;
+  }
+  editor.view.dispatch(
+    editor.state.tr
+      .setMeta(PLACEHOLDERS, writing)
+      .setMeta('addToHistory', false),
+  );
+};
+
+/**
+ * Where the field block being written starts: the one that the selection is
+ * in, or that is selected, while the researcher is working in the field, or
+ * else one just put in and still untouched (its attribute is being chosen).
+ * Undefined when no field is being written.
+ */
+const activeFieldBlockAt = (state: EditorState): number | undefined => {
+  const { selection } = state;
+  const writing = PLACEHOLDERS.getState(state) === true;
+  const justInserted = (node: ProseMirrorNode) =>
+    isUntouched(node) &&
+    INSERTED_FROM.getState(state)?.has(
+      fieldBlockAttributesOf(node.attrs).fieldId,
+    ) === true;
+  if (
+    selection instanceof NodeSelection &&
+    selection.node.type.name === FIELD_BLOCK_NODE
+  ) {
+    return writing || justInserted(selection.node) ? selection.from : undefined;
+  }
+  const { $from } = selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === FIELD_BLOCK_NODE) {
+      return writing || justInserted(node) ? $from.before(depth) : undefined;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * An empty label always shows its placeholder: a field needs a question. An
+ * empty hint shows its own only while the field is being written (the caret
+ * is in it, or it is selected), and otherwise takes no room.
+ */
 const placeholderDecorations = (
   state: EditorState,
   source: FieldBlocksSource,
 ): DecorationSet => {
   const blocks = source.current();
   if (blocks === undefined) return DecorationSet.empty;
+  const active = activeFieldBlockAt(state);
   const decorations: Decoration[] = [];
   state.doc.descendants((node, position) => {
-    if (!isFieldText(node)) return true;
-    if (node.content.size === 0) {
-      decorations.push(
-        Decoration.node(position, position + node.nodeSize, {
-          'data-placeholder':
-            node.type.name === FIELD_LABEL_NODE
-              ? blocks.labelPlaceholder
-              : blocks.hintPlaceholder,
-        }),
-      );
+    if (node.type.name === FIELD_BLOCK_NODE) {
+      node.forEach((part, offset) => {
+        if (part.content.size > 0) return;
+        const from = position + 1 + offset;
+        const label = part.type.name === FIELD_LABEL_NODE;
+        decorations.push(
+          Decoration.node(
+            from,
+            from + part.nodeSize,
+            label || active === position
+              ? {
+                  'data-placeholder': label
+                    ? blocks.labelPlaceholder
+                    : blocks.hintPlaceholder,
+                }
+              : { 'data-collapsed': '' },
+          ),
+        );
+      });
+      return false;
     }
-    return false;
+    return true;
   });
   return DecorationSet.create(state.doc, decorations);
 };
@@ -475,6 +659,10 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *
  * Text pasted into a label or hint arrives as one line.
  *
+ * A label or hint holds what a line of the editor holds besides text: its
+ * values (`inlineValues`) and its inline logic (`versions`), each only where
+ * the editor has it, with bold and italic as its only marks.
+ *
  * With no text (`text: 'none'`, see `RichTextFieldBlocks.text`) the block is
  * an atom, without a label or hint: the caret moves past it, and only its
  * Enter and Mod-Shift-F remain. A block pasted from a field whose blocks have
@@ -484,11 +672,22 @@ export const createFieldBlockNodes = (
   source: FieldBlocksSource,
   {
     inlineValues,
+    versions,
     text,
-  }: Readonly<{ inlineValues: boolean; text: RichTextFieldBlockText }>,
+  }: Readonly<{
+    inlineValues: boolean;
+    versions: boolean;
+    text: RichTextFieldBlockText;
+  }>,
 ): AnyExtension[] => {
   const hasText = text === 'editable';
-  const lineContent = inlineValues ? `(text | ${INLINE_VALUE_NODE})*` : 'text*';
+  // Only the node types the editor registers: an expression naming one it
+  // does not have cannot be made into a schema.
+  const lineContent = `(${[
+    'text',
+    ...(inlineValues ? [INLINE_VALUE_NODE] : []),
+    ...(versions ? [VERSIONS_NODE] : []),
+  ].join(' | ')})*`;
 
   const FieldLabel = TiptapNode.create({
     name: FIELD_LABEL_NODE,
@@ -653,10 +852,10 @@ export const createFieldBlockNodes = (
           const blocks = source.current();
           if (blocks === undefined || !editor.isEditable) return false;
           const fieldId = blocks.createId();
-          const position = insertSection(
+          const position = insertFieldBlock(
             editor,
-            newFieldBlock({ fieldId, variable: '' }, text),
-            'text',
+            { fieldId, variable: '' },
+            text,
           );
           if (position === null) return true;
           const element = editor.view.nodeDOM(position);
@@ -674,8 +873,16 @@ export const createFieldBlockNodes = (
       const { schema } = this.editor;
       return [
         uniqueFieldsPlugin(source, hasText),
-        new Plugin({
+        insertedFromPlugin(),
+        new Plugin<boolean>({
           key: PLACEHOLDERS,
+          state: {
+            init: () => false,
+            apply: (tr, writing) => {
+              const told: unknown = tr.getMeta(PLACEHOLDERS);
+              return typeof told === 'boolean' ? told : writing;
+            },
+          },
           props: {
             decorations: (state) => placeholderDecorations(state, source),
             handleKeyDown: (view, event) => {

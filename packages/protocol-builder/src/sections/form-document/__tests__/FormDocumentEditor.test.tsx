@@ -214,3 +214,37 @@ describe('a form copied between a stage editor and the translation table', () =>
     });
   });
 });
+
+describe('a form in a cell of the translation table', () => {
+  it('draws each field as its question and hint only, with no control, as the cell draws it when it is not edited', async () => {
+    renderEditor({
+      editing: { kind: 'translation' },
+      message: FORM,
+      locale: 'es',
+    });
+    const editor = await formEditor();
+    await waitFor(() =>
+      expect(editor.querySelectorAll('[data-field-block]')).toHaveLength(2),
+    );
+    const blocks = [...editor.querySelectorAll('[data-field-block]')];
+    expect(
+      blocks.map(
+        (block) =>
+          block.querySelector('[data-field-question]')?.textContent ?? null,
+      ),
+    ).toEqual(['¿Cuántos años tienes?', '¿Dónde vives?']);
+    // The hint the field has only in English is shown in English, muted, as
+    // participants reading Spanish see it.
+    const hint = blocks[0]?.querySelector('[data-field-hint-text] [lang]');
+    expect(hint).toHaveAttribute('lang', 'en');
+    expect(hint).toHaveTextContent('In years');
+    // Nothing is answered here: no field draws its control.
+    for (const block of blocks) {
+      expect(
+        block.querySelector(
+          'input, textarea, select, [role="spinbutton"], [role="checkbox"], [role="radio"], [role="combobox"]',
+        ),
+      ).toBeNull();
+    }
+  });
+});

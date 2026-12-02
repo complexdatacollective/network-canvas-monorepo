@@ -269,6 +269,11 @@ export const variablePillClassNames = ({
       // In a line of text: no height of its own, line-height 1 and the
       // baseline of its name, so the line it sits in keeps its height.
       inline && 'items-baseline p-px align-baseline text-[0.86em] leading-none',
+      // A thin edge of the surface colour around a pill in a line of text:
+      // unseen on the surfaces where text usually sits, it keeps the pill's
+      // accent ring and mark apart from a coloured background of the same
+      // colour (a text attribute's blue on an info Alert).
+      inline && !dashed && 'ring-surface ring-1',
       className,
     ),
     body: cx(

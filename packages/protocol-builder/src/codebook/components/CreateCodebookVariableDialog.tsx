@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
@@ -7,7 +5,7 @@ import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { documentWithRebasedVariable } from '../editing.ts';
-import { useCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
 import { createVariableTitle } from './VariableEditor.tsx';
 import VariableEditorDialog from './VariableEditorDialog.tsx';
@@ -58,11 +56,9 @@ function CreateVariableDialog({
   const protocolContext = useProtocolContext();
   const writeSection = useCodebookSectionWrite();
   const { subject, variableId } = session;
-  const liveDocument = useCodebookSectionDocument(subject);
   // Kept for the case where the type is deleted under an open editor: the
   // draft stays on screen and the save says why it was refused.
-  const [openedDocument] = useState(liveDocument);
-  const document = liveDocument ?? openedDocument;
+  const document = useOpenedCodebookSectionDocument(subject);
 
   if (document === undefined) return null;
 

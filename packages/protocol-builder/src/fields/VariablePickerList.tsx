@@ -20,7 +20,7 @@ import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { fuzzyFilter } from '@codaco/fresco-ui/utils/fuzzyMatch';
+import { fuzzyMatchScore } from '@codaco/fresco-ui/utils/fuzzyMatch';
 import type { VariableType } from '@codaco/protocol-validation';
 import {
   normalizeCodebookName,
@@ -46,13 +46,19 @@ import {
 } from './VariablePill.tsx';
 
 /**
- * A titled group of attributes ("Node attributes", "Ego attributes"…). The
- * headings come from `attributeGroups.ts`, so every list names its groups in
- * the same words.
+ * A titled group of attributes. The headings come from `attributeGroups.ts`,
+ * and a list that groups by entity draws the entity's heading with
+ * `entityHeading`, so every list names its groups in the same words.
  */
 export type VariablePickerGroup = Readonly<{
   id: string;
   label: string;
+  /**
+   * Whether `label` is only said by a screen reader, not drawn: the group of
+   * a node's Label, which opens its entity's groups under the entity's own
+   * heading.
+   */
+  labelHidden?: boolean;
   options: readonly VariablePickerOption[];
   /**
    * The entity that the group is part of (the Insert attribute menu's
@@ -122,6 +128,12 @@ export type VariablePickerListProps = Readonly<{
   /** Said when there are no attributes at all and none may be created. */
   'emptyMessage'?: string;
   /**
+   * Whether the list, drawn in place, takes the height that its container
+   * leaves it rather than a fixed most (a popover that is itself limited to
+   * the room on screen, such as the Attribute menu's).
+   */
+  'fillsHeight'?: boolean;
+  /**
    * The trigger that opens the list in its own popup, as a `Combobox.Trigger`.
    * Absent: the list is drawn in place, open, for a caller that puts it inside
    * its own popover (the Attribute menu, the field picker).
@@ -134,7 +146,10 @@ export type VariablePickerListProps = Readonly<{
    * and on Escape. A list drawn in place asks to close in the same moments.
    */
   'onOpenChange'?: (open: boolean) => void;
-  /** Names the list; `aria-label` "Attributes" when neither is given. */
+  /**
+   * Names the list, and its popup or place; `aria-label` "Attributes" when
+   * neither is given.
+   */
   'aria-labelledby'?: string;
   'aria-label'?: string;
 }>;
@@ -177,6 +192,19 @@ const messages = defineMessages({
       'None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.',
     description:
       'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list.',
+  },
+  noneAvailableInPlace: {
+    id: 'protocolBuilder.variablePicker.noneAvailableInPlace',
+    defaultMessage: 'None of these attributes can be used here.',
+    description:
+      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control does not allow an attribute to be created. The reason that each attribute cannot be used is shown beneath it.',
+  },
+  noneAvailableCreateInPlace: {
+    id: 'protocolBuilder.variablePicker.noneAvailableCreateInPlace',
+    defaultMessage:
+      'None of these attributes can be used here. Type a name above to create a new attribute.',
+    description:
+      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list. The reason that each attribute cannot be used is shown beneath it.',
   },
   noMatches: {
     id: 'protocolBuilder.variablePicker.noMatches',
@@ -247,6 +275,16 @@ const CREATE_VALUE = '\u0000create';
  */
 export const VARIABLE_PICKER_POPUP_MARKER = 'data-attribute-picker-popup';
 
+/**
+ * Base UI's `Combobox.Root` hands `autoHighlight: 'always'` (highlight the
+ * first row as soon as the list opens) on to the combobox under it, which
+ * documents it, but types the prop as a boolean.
+ */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Base UI 1.9 forwards 'always' to AriaCombobox; ComboboxRoot narrows its type
+const HIGHLIGHT_FIRST_ON_OPEN = { autoHighlight: 'always' } as unknown as {
+  autoHighlight: boolean;
+};
+
 const ITEM_CLASSES = cx(
   dropdownItemVariants(),
   'items-start gap-2 py-1.5',
@@ -311,6 +349,7 @@ type CreateState =
 type Section = Readonly<{
   id: string;
   label?: string;
+  labelHidden?: boolean;
   rows: readonly VariablePickerOption[];
   entity?: VariablePickerGroup['entity'];
   action?: VariablePickerGroup['action'];
@@ -351,6 +390,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     nameScope,
     newVariableType,
     emptyMessage,
+    fillsHeight = false,
     trigger,
     onOpenChange,
     'aria-labelledby': ariaLabelledBy,
@@ -396,26 +436,57 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   );
 
   const sections = useMemo<readonly Section[]>(() => {
-    const filtered = (list: readonly VariablePickerOption[], ordered = false) =>
-      fuzzyFilter(
-        ordered
-          ? list
-          : list.toSorted((first, second) =>
-              first.label.localeCompare(second.label, intl.locale),
-            ),
-        query,
-        (option) => option.label,
-        intl.locale,
-      );
+    // An option matches by its own name, or by its entity's heading and its
+    // name together, so "node label" and "participant name" find what they
+    // name (design §21.2). Best match first; equal matches keep their order.
+    const filtered = (
+      list: readonly VariablePickerOption[],
+      ordered: boolean,
+      entity: string | undefined,
+    ) => {
+      const given = ordered
+        ? list
+        : list.toSorted((first, second) =>
+            first.label.localeCompare(second.label, intl.locale),
+          );
+      if (query.trim() === '') return given;
+      return given
+        .flatMap((option, index) => {
+          const scores = [
+            fuzzyMatchScore(query, option.label, intl.locale),
+            entity === undefined
+              ? undefined
+              : fuzzyMatchScore(
+                  query,
+                  `${entity} ${option.label}`,
+                  intl.locale,
+                ),
+          ].filter((score) => score !== undefined);
+          return scores.length === 0
+            ? []
+            : [{ option, index, score: Math.min(...scores) }];
+        })
+        .toSorted((first, second) =>
+          first.score === second.score
+            ? first.index - second.index
+            : first.score - second.score,
+        )
+        .map(({ option }) => option);
+    };
     const searching = query.trim() !== '';
     // A group with nothing that matches the search is left out; a group with
     // an action is shown for it while nothing is searched for.
     return [
-      { id: '', rows: filtered(options) },
+      { id: '', rows: filtered(options, false, undefined) },
       ...groups.map((group): Section => ({
         id: group.id,
         label: group.label,
-        rows: filtered(group.options, group.ordered),
+        ...(group.labelHidden === true && { labelHidden: true }),
+        rows: filtered(
+          group.options,
+          group.ordered === true,
+          group.entity?.label,
+        ),
         ...(group.entity !== undefined && { entity: group.entity }),
         ...(group.action !== undefined &&
           !searching && {
@@ -572,9 +643,11 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     const showsReason = isUnavailable && (inPlace || revealed === option.value);
     const rowTypeId = `${scopeId}-${option.value}-type`;
     const rowReasonId = `${scopeId}-${option.value}-reason`;
+    const rowDescriptionId = `${scopeId}-${option.value}-description`;
     const typeDescription = typeDescriptionFor(option.type);
     const describedBy =
       [
+        option.description === undefined ? undefined : rowDescriptionId,
         typeDescription === undefined ? undefined : rowTypeId,
         showsReason ? rowReasonId : undefined,
       ]
@@ -606,6 +679,19 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             <Check aria-hidden className="size-5" />
           </Combobox.ItemIndicator>
         </span>
+        {option.description !== undefined && (
+          // What the attribute is, beside it: read as the row's description.
+          <span
+            id={rowDescriptionId}
+            aria-hidden
+            className={cx(
+              'ps-1 pb-1 text-xs text-current/70',
+              isUnavailable && 'opacity-50',
+            )}
+          >
+            {option.description}
+          </span>
+        )}
         {typeDescription !== undefined && (
           <span id={rowTypeId} hidden lang="en">
             {typeDescription}
@@ -757,6 +843,14 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     if (query.trim() === '') {
       if (anyAvailable) return undefined;
       if (everyOption.length > 0) {
+        // In place, each attribute's reason is already shown beneath it.
+        if (inPlace) {
+          return intl.formatMessage(
+            onCreateOption === undefined
+              ? messages.noneAvailableInPlace
+              : messages.noneAvailableCreateInPlace,
+          );
+        }
         return intl.formatMessage(
           onCreateOption === undefined
             ? messages.noneAvailable
@@ -783,11 +877,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const hasRows = offersCreate || sections.length > 0;
   // The create hint stands for the create row while there is no name to
   // create: shown once there are attributes to search, which the invitation to
-  // create the first one does for an empty list.
+  // create the first one does for an empty list, and the note that none can
+  // be used does when it says how to create one.
   const showsCreateHint =
     onCreateOption !== undefined &&
     query.trim() === '' &&
-    everyOption.length > 0;
+    everyOption.length > 0 &&
+    anyAvailable;
 
   const actionRow = (section: Section) => {
     const { action } = section;
@@ -836,6 +932,11 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     if (section.label === undefined) {
       return <Fragment key="ungrouped">{rows.map(attributeRow)}</Fragment>;
     }
+    const subheading = section.labelHidden !== true && (
+      <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
+        {section.label}
+      </span>
+    );
     return (
       <Combobox.Group
         key={section.id}
@@ -876,9 +977,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   {entity.label}
                 </span>
               )}
-              <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
-                {section.label}
-              </span>
+              {subheading}
             </div>
           </>
         )}
@@ -936,16 +1035,24 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       {hasRows && (
         <Combobox.List
           id={listId}
+          // The listbox's own name, the list's: screen-reader text, which
+          // stays English.
+          aria-labelledby={ariaLabelledBy}
+          aria-label={
+            ariaLabelledBy === undefined
+              ? (ariaLabel ?? 'Attributes')
+              : undefined
+          }
           className="flex min-h-0 flex-col outline-none"
         >
           {/*
             `role="group"`: ScrollArea's viewport is focusable, and a listbox
-            may only contain options and groups.
+            may only contain options and groups. Unnamed, so the listbox's
+            name is not said twice.
           */}
           <ScrollArea
             role="group"
-            aria-label="Attributes"
-            className="max-h-80 min-h-0"
+            className={fillsHeight && inline ? 'min-h-0' : 'max-h-80 min-h-0'}
             viewportClassName="flex flex-col px-2 pt-0 pb-2"
           >
             {createRow()}
@@ -998,7 +1105,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           if (highlighted !== revealed) setRevealed(undefined);
         }}
         inline={inline}
-        autoHighlight
+        // Drawn in place (a menu), the first row is highlighted as the list
+        // opens, so Enter chooses it at once (design §21.2).
+        {...(inline ? HIGHLIGHT_FIRST_ON_OPEN : { autoHighlight: true })}
         filter={null}
       >
         {inline ? (

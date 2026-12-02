@@ -91,8 +91,12 @@ function InteractiveCodebookSurface() {
       <CodebookSurface
         context={CONTEXT}
         onCreateEntity={(entity) => setLastAction(`Create ${entity} entity.`)}
-        onEditEntity={(subject) =>
-          setLastAction(`Edit ${subjectName(subject)}.`)
+        onEditEntity={(subject, focus) =>
+          setLastAction(
+            focus === undefined
+              ? `Edit ${subjectName(subject)}.`
+              : `Edit ${subjectName(subject)}, opened to ${focus}.`,
+          )
         }
         onCreateVariable={(subject) =>
           setLastAction(`Create an attribute for ${subjectName(subject)}.`)

@@ -305,6 +305,7 @@ export {
   type DynamicValueSiteContext,
   type DynamicValueStatus,
   type DynamicValueVariable,
+  type DynamicValueWithholding,
   dynamicValueArgumentsAt,
   dynamicValueCaseOf,
   dynamicValueNameFor,
@@ -635,6 +636,10 @@ export {
   ColumnMappingSchema,
   findColumnMappingProblems,
 } from './schemas/9/common/data-file-columns.ts';
+export {
+  columnCanBeStoredIn,
+  dataFileAnswer,
+} from './utils/dataFileAnswers.ts';
 export {
   collectDataFileColumns,
   dataFileAssetIds,

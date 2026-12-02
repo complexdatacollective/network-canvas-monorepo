@@ -72,8 +72,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The name is checked: “Label” and an attribute's name are refused. A new
- * name and a value create the dynamic attribute and insert it.
+ * The name is checked: “Label” and an attribute's name are refused. Each
+ * problem goes as soon as its field is fixed. A new name and a value create
+ * the dynamic attribute and insert it.
  */
 export const CreateAndInsert: Story = {
   play: async ({ canvasElement }) => {
@@ -115,11 +116,23 @@ export const CreateAndInsert: Story = {
 
     await userEvent.clear(name);
     await userEvent.type(name, 'Nickname');
+    // A problem goes as soon as the field it is about is fixed, before the
+    // next press of the button.
+    await waitFor(() =>
+      expect(
+        dialog.queryByText(
+          'An attribute or a dynamic attribute named “age” already exists.',
+        ),
+      ).toBeNull(),
+    );
     await userEvent.click(submit);
     await expect(await dialog.findByText('Enter a value.')).toBeVisible();
 
     await userEvent.click(dialog.getByRole('textbox', { name: /Value/ }));
     await userEvent.keyboard('Pal');
+    await waitFor(() =>
+      expect(dialog.queryByText('Enter a value.')).toBeNull(),
+    );
     await userEvent.click(submit);
     await waitFor(() =>
       expect(canvas.getByTestId('inserted')).toHaveTextContent(

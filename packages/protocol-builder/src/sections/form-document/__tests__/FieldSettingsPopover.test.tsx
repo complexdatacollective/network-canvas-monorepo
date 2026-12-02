@@ -1,8 +1,9 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
+import { protocolAuthoringLinks } from '../../../interfaces/documentation.ts';
 import {
   attributeField,
   chooseAttributeById,
@@ -300,6 +301,35 @@ describe('the attribute picker in the settings of a field', () => {
     await closeAttributePicker(harness.user);
   });
 
+  // As the Field button's list does (`FIELD_PICKER_UNAVAILABLE_DISPLAY`):
+  // under the entity that the form is about, with the Insert attribute
+  // menu's words.
+  it('heads its attributes as the Field button’s list does: the node, then Attributes', async () => {
+    const { harness, editor } = await openForm();
+    await openFieldSettings(harness, editor, AGE_FIELD);
+    const popup = await openAttributePicker(harness.user, await pickerIn());
+
+    const heading = popup.querySelector<HTMLElement>(
+      '[data-entity-heading="node"]',
+    );
+    expect(heading).toHaveTextContent(/^Node$/);
+    expect(within(popup).getByText('Attributes')).toBeInTheDocument();
+    // The attributes that can be chosen come before the heading of those
+    // that cannot.
+    const age = popup.querySelector<HTMLElement>(
+      `[role="option"][data-attribute-id="${AGE}"]`,
+    );
+    const unavailable = within(popup).getByText('Not available here');
+    expect(
+      age !== null &&
+        Boolean(
+          age.compareDocumentPosition(unavailable) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+    ).toBe(true);
+    await closeAttributePicker(harness.user);
+  });
+
   it('creates a new attribute from a name typed in its search box, then its type', async () => {
     const { harness, editor } = await openForm();
     await openFieldSettings(harness, editor, AGE_FIELD);
@@ -308,7 +338,9 @@ describe('the attribute picker in the settings of a field', () => {
     // The settings ask for the type of the new attribute.
     const settings = await fieldSettings();
     await settings.findByText(/New attribute:/);
-    await harness.user.click(settings.getByRole('button', { name: /^Number/ }));
+    await harness.user.click(
+      settings.getByRole('menuitem', { name: /^Number/ }),
+    );
 
     // Back to the settings, with the field collecting the new attribute.
     await waitFor(() =>
@@ -340,7 +372,7 @@ describe('the keyboard in the settings of a field', () => {
   });
 });
 
-describe('the settings of a field whose attribute has no options', () => {
+describe('the settings of a field whose attribute has options', () => {
   const FLAGGED = fixtureVariableId(
     { entity: 'node', typeName: 'person' },
     'flagged',
@@ -383,21 +415,94 @@ describe('the settings of a field whose attribute has no options', () => {
     return { harness, editor: await formEditor() };
   };
 
-  it('name the settings of its control, not its options', async () => {
+  // The dialog of a Boolean attribute edits the labels of its two answers,
+  // which are its options, whether or not it has stored labels.
+  it('call the answers of a Boolean attribute its options', async () => {
     const { harness, editor } = await openWith();
 
     const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
     expect(
-      settings.getByRole('heading', { name: 'Control settings' }),
+      settings.getByRole('heading', { name: 'Options' }),
     ).toBeInTheDocument();
-    expect(settings.queryByRole('heading', { name: 'Options' })).toBeNull();
     expect(
-      settings.getByRole('button', { name: 'Edit control settings' }),
+      settings.queryByRole('heading', { name: 'Control settings' }),
+    ).toBeNull();
+    expect(
+      settings.getByRole('button', { name: 'Edit options' }),
     ).toBeInTheDocument();
 
     const options = await openFieldSettings(harness, editor, CONTACT_FIELD);
     expect(
       options.getByRole('heading', { name: 'Options' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the guidance in the settings of a field', () => {
+  it('say which input controls are listed, and link to their documentation', async () => {
+    const { harness, editor } = await openForm();
+    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
+
+    const link = settings.getByRole('link', { name: 'documentation' });
+    expect(link).toHaveAttribute('href', protocolAuthoringLinks.inputControls);
+    expect(link.closest('p, div')).toHaveTextContent(
+      'How the participant answers this question. The list contains only the input controls for Number attributes, because the type of an attribute cannot be changed after it is created. For more about each input control, see the documentation.',
+    );
+  });
+
+  // The rules of a number are not the rules of a list of options.
+  it('describe validation hints without the example of another control', async () => {
+    const { harness, editor } = await openForm();
+    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
+
+    expect(
+      settings.getByText(
+        'Shows the participant the rules that their answer must follow. The rules appear under the question.',
+      ),
+    ).toBeInTheDocument();
+    expect(settings.queryByText(/Must choose at least 1 option/)).toBeNull();
+  });
+});
+
+describe('the interactive preview in the settings of a field', () => {
+  it('checks an answer against the attribute’s validation as it is set here', async () => {
+    const { harness, editor } = await openForm();
+    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
+    const preview = within(
+      settings.getByRole('region', { name: 'Interactive preview' }),
+    );
+    const check = preview.getByRole('button', { name: 'Check response' });
+    const answer = preview.getByRole('spinbutton', {
+      name: 'How old are they?',
+    });
+
+    // No rules yet: an empty answer passes.
+    await harness.user.click(check);
+    expect(answer).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Requiring an answer here is what the preview checks next.
+    await harness.user.click(
+      settings.getByRole('switch', { name: /^Validation/ }),
+    );
+    await harness.user.click(
+      await settings.findByRole('switch', { name: 'Required answer' }),
+    );
+    await harness.user.click(check);
+    await waitFor(() =>
+      expect(
+        preview.getByRole('spinbutton', { name: 'How old are they?' }),
+      ).toHaveAttribute('aria-invalid', 'true'),
+    );
+
+    await harness.user.type(
+      preview.getByRole('spinbutton', { name: 'How old are they?' }),
+      '42',
+    );
+    await harness.user.click(check);
+    await waitFor(() =>
+      expect(
+        preview.getByRole('spinbutton', { name: 'How old are they?' }),
+      ).not.toHaveAttribute('aria-invalid', 'true'),
+    );
   });
 });

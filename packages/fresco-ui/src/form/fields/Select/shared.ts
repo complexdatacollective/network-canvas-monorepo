@@ -46,6 +46,12 @@ export type SelectOption = {
    * shows no description.
    */
   description?: string;
+  /**
+   * A colour that the option stands for (a node type's), drawn as a dot
+   * before the label in the styled select's list and trigger. Any CSS colour.
+   * The native select shows no colour.
+   */
+  color?: string;
   disabled?: boolean;
 };
 

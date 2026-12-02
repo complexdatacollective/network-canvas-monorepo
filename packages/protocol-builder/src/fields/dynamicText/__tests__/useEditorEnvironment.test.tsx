@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import {
   codebookDefinitionValueContext,
+  dynamicValueContextFor,
   type DynamicValueRole,
   type DynamicValueSiteContext,
 } from '@codaco/protocol-validation';
@@ -75,6 +76,15 @@ const siteAboutNode = (
     allowEgoRules: false,
   },
 });
+
+/** `siteAboutNode`, whose conditions the site itself can write with `set`. */
+const siteWithSetConditions = (
+  set: (next: Readonly<Record<string, unknown>>) => void,
+): DynamicMessageSite => {
+  const site = siteAboutNode();
+  if (site.conditions === undefined) throw new Error('no conditions');
+  return { ...site, conditions: { ...site.conditions, set } };
+};
 
 describe('useEditorEnvironment', () => {
   it('redraws the pills when a dynamic attribute of the codebook is renamed', () => {
@@ -225,6 +235,53 @@ describe('the owner of the text', () => {
     ).toBeUndefined();
   });
 
+  it('whose definitions are only read lets the text change, but not its logic', () => {
+    const conditions = { [IS_CLOSE]: { about: 'node', rules: [] } };
+    const owner: EditorOwner = {
+      owner: { kind: 'stage' },
+      definitions: { conditions, functions: {} },
+    };
+    const set = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useEditorEnvironment({
+          // The site could write conditions; the owner above it decides.
+          site: siteWithSetConditions(set),
+          locale: 'en',
+          readOnly: false,
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <EditorOwnerContext value={owner}>
+            {wrapper({ children })}
+          </EditorOwnerContext>
+        ),
+      },
+    );
+    const { environment } = result.current;
+    expect(environment.editable).toBe(true);
+    expect(environment.changesLogic).toBe(false);
+    expect(environment.conditions.values).toBe(conditions);
+    expect(environment.conditions.set).toBeUndefined();
+    expect(environment.conditions.writes).toBe(false);
+    expect(environment.writeDefinitions).toBeUndefined();
+  });
+
+  it('changes logic where it writes its definitions, or where none is given', () => {
+    const { result } = renderOwned({ conditions: {}, functions: {} });
+    expect(result.current.environment.changesLogic).toBe(true);
+    const unowned = renderHook(
+      () =>
+        useEditorEnvironment({
+          site: siteAboutNode(),
+          locale: 'en',
+          readOnly: false,
+        }),
+      { wrapper },
+    );
+    expect(unowned.result.current.environment.changesLogic).toBe(true);
+  });
+
   it('is the stage or the codebook entity type of the site where nothing above the editor gives one, and is then not written', () => {
     const at = (site: DynamicMessageSite) =>
       renderHook(
@@ -265,5 +322,93 @@ describe('the entities in context', () => {
       { role: 'dyadTarget', entity: 'node', type: 'person' },
       { role: 'ego', entity: 'ego' },
     ]);
+  });
+});
+
+/**
+ * The prompt of a stage of `type` about nodes of the type `person`, as the
+ * protocol's site context reads it, with `behaviours`.
+ */
+const promptOf = (
+  type: string,
+  behaviours?: Readonly<Record<string, unknown>>,
+): DynamicMessageSite => ({
+  context: dynamicValueContextFor({
+    codebook: {
+      node: {
+        person: nodeTypeFixture({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
+      },
+    },
+    stage: {
+      id: 'stage',
+      type,
+      label: 'Stage',
+      subject: { entity: 'node', type: 'person' },
+      ...(behaviours !== undefined && { behaviours }),
+      prompts: [{ id: 'prompt', text: { en: 'Where?' } }],
+    },
+    sitePath: ['prompts', 0, 'text'],
+    site: 'prompt',
+  }),
+});
+
+/**
+ * What the Insert attribute menu reads at a prompt (design §21.1, §21.3):
+ * the node being placed, described as such, or the node that another
+ * setting offers, which the menu lists disabled with the reason.
+ */
+describe('the nodes at a prompt', () => {
+  const environmentAt = (site: DynamicMessageSite) =>
+    renderHook(
+      () => useEditorEnvironment({ site, locale: 'en', readOnly: false }),
+      { wrapper },
+    ).result.current.environment;
+
+  for (const type of ['OrdinalBin', 'CategoricalBin']) {
+    it(`withholds the node from a ${type} prompt set to drag and drop`, () => {
+      for (const behaviours of [{ interactionMode: 'drag' }, undefined]) {
+        const environment = environmentAt(promptOf(type, behaviours));
+        expect(environment.withheldEntities).toEqual([
+          {
+            role: 'node',
+            entity: 'node',
+            type: 'person',
+            withheld: 'placesByDragging',
+          },
+        ]);
+        expect(environment.entities.map(({ role }) => role)).toEqual(['ego']);
+      }
+    });
+
+    it(`offers the node being placed at a ${type} prompt set to tap to place`, () => {
+      const environment = environmentAt(
+        promptOf(type, { interactionMode: 'select' }),
+      );
+      expect(environment.withheldEntities).toEqual([]);
+      expect(environment.entities).toEqual([
+        { role: 'node', entity: 'node', type: 'person', placed: true },
+        { role: 'ego', entity: 'ego' },
+      ]);
+    });
+  }
+
+  it('offers the node being placed at a Geospatial prompt', () => {
+    const environment = environmentAt(promptOf('Geospatial'));
+    expect(environment.withheldEntities).toEqual([]);
+    expect(environment.entities).toEqual([
+      { role: 'node', entity: 'node', type: 'person', placed: true },
+      { role: 'ego', entity: 'ego' },
+    ]);
+  });
+
+  it('marks no node placed, and withholds none, where no node is placed', () => {
+    const environment = environmentAt(siteAboutNode());
+    expect(environment.withheldEntities).toEqual([]);
+    expect(environment.entities).toEqual([{ role: 'node', entity: 'node' }]);
   });
 });

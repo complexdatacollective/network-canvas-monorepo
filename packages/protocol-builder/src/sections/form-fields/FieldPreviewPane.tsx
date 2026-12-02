@@ -24,6 +24,7 @@ import {
   type ComponentType,
   ComponentTypesKeys,
   isBlankText,
+  type LocaleTag,
   type LocalizedString,
   messageShowsValues,
   type Variable,
@@ -44,6 +45,7 @@ import { EditingLanguageSwitcher } from '../../localization/EditingLanguageSwitc
 import {
   asLocalizedString,
   localizedFromText,
+  type ProtocolLocalization,
 } from '../../localization/localizedText.ts';
 import {
   useEditingLanguage,
@@ -66,25 +68,25 @@ import {
 import { FieldControlLanguage } from '../form-document/FieldControlLanguage.tsx';
 import { NEW_VARIABLE } from './inventedAttribute.ts';
 
-const messages = defineMessages({
+export const fieldPreviewMessages = defineMessages({
   title: {
     id: 'protocolBuilder.fieldPreview.title',
     defaultMessage: 'Interactive preview',
     description:
-      'Accessible name and heading of the half of the form-field dialog that shows the question as the participant will meet it.',
+      'Heading of the part of a field’s settings where the researcher can answer the field as the participant would: beside the settings of a Network Composer field, and in the settings of a field of a form.',
   },
   description: {
     id: 'protocolBuilder.fieldPreview.description',
     defaultMessage:
       'Try the field as a participant. Use Check response to test its current validation rules.',
     description:
-      'Explains what the preview beside a form field’s settings is for: it can be answered, and answering it runs the rules the attribute carries. "Check response" is the button below it, named by the checkResponse message.',
+      'Explains what the interactive preview in a field’s settings (a form field’s, or a Network Composer field’s) is for: it can be answered, and answering it runs the validation rules of the attribute. "Check response" is the button below it, named by the checkResponse message.',
   },
   checkResponse: {
     id: 'protocolBuilder.fieldPreview.checkResponse',
     defaultMessage: 'Check response',
     description:
-      'Button inside the preview of a form field that submits the researcher’s trial answer so the attribute’s validation rules run against it.',
+      'Button inside the interactive preview of a field (in the settings of a form field or a Network Composer field) that submits the researcher’s trial answer so that the attribute’s validation rules run against it.',
   },
   empty: {
     id: 'protocolBuilder.fieldPreview.empty',
@@ -293,6 +295,115 @@ function PreviewField({
   return children(withScaleLabelValueNames(field, (argument) => argument));
 }
 
+/**
+ * A field that the researcher can answer as the participant would, with a
+ * Check response button that runs the attribute's validation rules on the
+ * answer. Everything that the interview decides about a field is decided
+ * here by `@codaco/interview`'s own `ProtocolField` (the control, its
+ * parameters and the validation adapter), against the codebook as the editor
+ * shows it, so a trial cannot disagree with the interview. Used beside the
+ * settings of a Network Composer field (`FieldPreviewPane`) and in the
+ * settings of a field of a form (`FieldSettingsPopover`).
+ */
+export function FieldTrial({
+  subject,
+  field,
+  identity,
+  localization,
+  locale,
+}: Readonly<{
+  subject: CodebookSubject | undefined;
+  field: ProtocolFieldDefinition;
+  /**
+   * Which attribute is tried. A change of attribute, or of the type and
+   * control that the interview resolves a field from, starts the trial answer
+   * again.
+   */
+  identity: string;
+  localization: ProtocolLocalization;
+  locale: LocaleTag;
+}>) {
+  const intl = useAppIntl();
+  const localize = useLocalizedText();
+  const protocolContext = useProtocolContext();
+  const network = useMemo(() => createInitialNetwork(), []);
+  const label = localize(field.label).text;
+
+  const validationContext = useMemo(
+    () =>
+      subject === undefined
+        ? undefined
+        : {
+            codebook: protocolContext.codebook,
+            network,
+            stageSubject: subject,
+            variableLabels: { [field.variable]: label },
+          },
+    [field.variable, label, network, protocolContext.codebook, subject],
+  );
+
+  // Text that shows dynamic values has nothing to fill them in with here:
+  // there is no participant and no stage, and the interview's resolver
+  // cannot format a value it was not given. Each value is shown as the pill
+  // the editor shows instead.
+  const withValues = (text: LocalizedString | undefined): ReactNode =>
+    text !== undefined && messageShowsValues(localize(text).text) ? (
+      <DynamicTextPreview value={text} render={<span />} />
+    ) : undefined;
+  const labelWithValues = withValues(field.label);
+  const hintWithValues = withValues(field.hint);
+
+  return (
+    // Keyed on the attribute being tried and the pairing the interview
+    // resolves a control from, so switching any of them starts the trial
+    // answer again rather than handing a value authored for one field to
+    // another. The pairing alone cannot tell one attribute from another: two
+    // numbers collected by the same control resolve to the same field, and the
+    // answer typed for the first would be checked against the second's rules
+    // under the second's label.
+    <Form
+      key={`${identity}:${field.type}:${field.component}`}
+      onSubmit={passPreviewValidation}
+    >
+      <InterviewI18nProvider>
+        <FieldControlLanguage
+          localization={localization}
+          locale={locale}
+          interfaceText={protocolContext.interfaceText}
+        >
+          {/* Re-parents the participant's own popups (a scale's value
+              bubble, a date picker) into the region that carries the
+              previewed language and direction. */}
+          <PortalContainerProvider>
+            <PreviewField field={field}>
+              {(previewed) => (
+                <ProtocolField
+                  field={previewed}
+                  name="preview-value"
+                  {...(labelWithValues === undefined
+                    ? {}
+                    : { label: labelWithValues })}
+                  {...(hintWithValues === undefined
+                    ? {}
+                    : { hint: hintWithValues })}
+                  {...(validationContext === undefined
+                    ? {}
+                    : { validationContext })}
+                />
+              )}
+            </PreviewField>
+          </PortalContainerProvider>
+        </FieldControlLanguage>
+      </InterviewI18nProvider>
+      <div className="flex justify-end">
+        <Button type="submit">
+          {intl.formatMessage(fieldPreviewMessages.checkResponse)}
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
 export default function FieldPreviewPane({
   subject,
   mode = 'form',
@@ -323,7 +434,6 @@ export default function FieldPreviewPane({
     subject === undefined
       ? undefined
       : variablesForSubject(protocolContext, subject);
-  const network = useMemo(() => createInitialNetwork(), []);
 
   // An attribute being invented is a `variable` the codebook does not hold:
   // the create sentinel is spelled outside the alphabet an attribute's record
@@ -388,8 +498,8 @@ export default function FieldPreviewPane({
     ? asLocalizedString(authored)
     : undefined;
   const caption: LocalizedString | string =
-    authoredCopy ?? intl.formatMessage(messages.placeholderQuestion);
-  const label = typeof caption === 'string' ? caption : localize(caption).text;
+    authoredCopy ??
+    intl.formatMessage(fieldPreviewMessages.placeholderQuestion);
   const hint = asLocalizedString(draft.hint);
   const languages =
     localization === undefined || locale === undefined
@@ -408,19 +518,6 @@ export default function FieldPreviewPane({
   // keystroke.
   const previewIdentity =
     codebookVariable === undefined ? INVENTED_ATTRIBUTE : previewVariableId;
-
-  const validationContext = useMemo(
-    () =>
-      subject === undefined
-        ? undefined
-        : {
-            codebook: protocolContext.codebook,
-            network,
-            stageSubject: subject,
-            variableLabels: { [previewVariableId]: label },
-          },
-    [label, network, previewVariableId, protocolContext.codebook, subject],
-  );
 
   // The composer's field carries its own settings and the codebook's stand
   // behind them; everywhere else the schema keys them on the attribute's own
@@ -507,17 +604,6 @@ export default function FieldPreviewPane({
           Reflect.get(field.parameters, 'maxLabel'),
         ]
       : [];
-  // Text that shows dynamic values has nothing to fill them in with here:
-  // there is no participant and no stage, and the interview's resolver
-  // cannot format a value it was not given. Each value is shown as the pill
-  // the editor shows instead.
-  const withValues = (text: LocalizedString | undefined): ReactNode =>
-    text !== undefined && messageShowsValues(localize(text).text) ? (
-      <DynamicTextPreview value={text} render={<span />} />
-    ) : undefined;
-  const labelWithValues = withValues(authoredCopy);
-  const hintWithValues = withValues(hint);
-
   const shownTexts = [
     authoredCopy,
     hint,
@@ -529,17 +615,17 @@ export default function FieldPreviewPane({
     <section aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Heading id={headingId} level="h3" margin="none">
-          {intl.formatMessage(messages.title)}
+          {intl.formatMessage(fieldPreviewMessages.title)}
         </Heading>
         <EditingLanguageSwitcher values={shownTexts} />
       </div>
       <Paragraph className="mt-2 max-w-[65ch]">
-        {intl.formatMessage(messages.description)}
+        {intl.formatMessage(fieldPreviewMessages.description)}
       </Paragraph>
       {codebookVariable !== undefined && (
         <Alert variant="info" className="mt-4">
           <AlertDescription>
-            {intl.formatMessage(messages.sharedAttribute)}
+            {intl.formatMessage(fieldPreviewMessages.sharedAttribute)}
           </AlertDescription>
         </Alert>
       )}
@@ -548,57 +634,16 @@ export default function FieldPreviewPane({
           {field === null || languages === undefined ? (
             <div className="flex min-h-56 items-center justify-center text-center">
               <Paragraph className="max-w-[36ch]" margin="none">
-                {intl.formatMessage(messages.empty)}
+                {intl.formatMessage(fieldPreviewMessages.empty)}
               </Paragraph>
             </div>
           ) : (
-            // Keyed on the attribute being previewed and the pairing the
-            // interview resolves a control from, so switching any of them
-            // starts the trial answer again rather than handing a value
-            // authored for one field to another. The pairing alone cannot tell
-            // one attribute from another: two numbers collected by the same
-            // control resolve to the same field, and the answer typed for the
-            // first would be checked against the second's rules under the
-            // second's label.
-            <Form
-              key={`${previewIdentity}:${field.type}:${field.component}`}
-              onSubmit={passPreviewValidation}
-            >
-              <InterviewI18nProvider>
-                <FieldControlLanguage
-                  {...languages}
-                  interfaceText={protocolContext.interfaceText}
-                >
-                  {/* Re-parents the participant's own popups — a scale's
-                          value bubble, a date picker — into the region that
-                          carries the previewed language and direction. */}
-                  <PortalContainerProvider>
-                    <PreviewField field={field}>
-                      {(previewed) => (
-                        <ProtocolField
-                          field={previewed}
-                          name="preview-value"
-                          {...(labelWithValues === undefined
-                            ? {}
-                            : { label: labelWithValues })}
-                          {...(hintWithValues === undefined
-                            ? {}
-                            : { hint: hintWithValues })}
-                          {...(validationContext === undefined
-                            ? {}
-                            : { validationContext })}
-                        />
-                      )}
-                    </PreviewField>
-                  </PortalContainerProvider>
-                </FieldControlLanguage>
-              </InterviewI18nProvider>
-              <div className="flex justify-end">
-                <Button type="submit">
-                  {intl.formatMessage(messages.checkResponse)}
-                </Button>
-              </div>
-            </Form>
+            <FieldTrial
+              subject={subject}
+              field={field}
+              identity={previewIdentity}
+              {...languages}
+            />
           )}
         </Surface>
       </ThemedRegion>

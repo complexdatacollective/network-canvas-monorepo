@@ -1406,11 +1406,15 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         heading: 'surname',
         inferredType: { type: 'text' },
         sampleValues: ['Lovelace', 'Hopper'],
+        storableTypes: [],
+        optionValues: ['Lovelace', 'Hopper'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' },
         sampleValues: ['36', '85'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36, 85],
       },
     ]);
     await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
@@ -1470,11 +1474,15 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         heading: 'surname',
         inferredType: { type: 'text' },
         sampleValues: ['Lovelace', 'Hopper'],
+        storableTypes: [],
+        optionValues: ['Lovelace', 'Hopper'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' },
         sampleValues: ['36', '85'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36, 85],
       },
     ]);
     await call(

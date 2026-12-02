@@ -204,8 +204,8 @@ export type ConditionRulesControlProps = ConditionScope &
 
 /**
  * The rules of one “If” of a dynamic attribute or a logic block: the rule
- * builder that filters and skip logic use, with “Match” (all rules or any
- * rule) under it and, for text that refers to more than one node, which of
+ * builder that filters and skip logic use, in its compact form (one line for
+ * each rule), with “Match” (all rules or any rule) under it and, for text that refers to more than one node, which of
  * them the rules are asked of. The rules are a condition of the stage (or of
  * a node type's label), kept beside the text.
  */
@@ -234,8 +234,10 @@ export function ConditionRulesControl({
     [about, allowEgoRules],
   );
   return (
-    // Each field is spaced by its own margin.
-    <div>
+    // Each field is spaced by its own margin, and the rules as a whole by
+    // the same margin from whatever follows them (an Else if's Remove
+    // button, a case's Show field).
+    <div className="not-last:mb-8">
       {aboutChoices.length > 1 && (
         <UnconnectedField
           name={`${name}-about`}
@@ -263,6 +265,8 @@ export function ConditionRulesControl({
             aboutEdge={about === 'edge'}
             participantRules={mayBeParticipant(about, participantRoles)}
             joinLabel={intl.formatMessage(messages.match)}
+            // One line for each rule, as the settings of logic are narrow.
+            density="compact"
             readOnly={readOnly}
             value={
               condition.rules.length === 0

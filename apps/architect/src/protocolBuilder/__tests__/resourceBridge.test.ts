@@ -55,11 +55,15 @@ describe('inspecting a network data file', () => {
         heading: 'surname',
         inferredType: { type: 'text' },
         sampleValues: ['Lovelace', 'Hopper'],
+        storableTypes: [],
+        optionValues: ['Lovelace', 'Hopper'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' },
         sampleValues: ['36', '85'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36, 85],
       },
     ]);
     expect(variableNames && Redacted.value(variableNames)).toEqual([

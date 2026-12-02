@@ -1,17 +1,20 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  type ColorReference,
   DYNAMIC_VALUE_ROLES,
   type DynamicValueRole,
+  type DynamicValueWithholding,
+  dynamicValueNameFor,
   type FunctionKind,
+  isLabelledDynamicValueRole,
 } from '@codaco/protocol-validation';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
-import { protocolColor } from '../../protocolColor.ts';
 import {
   attributeGroupMessages,
   entityGroupMessages,
+  entityHeading,
+  nodeTypeColor,
 } from '../attributeGroups.ts';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../VariablePickerList.tsx';
@@ -20,6 +23,7 @@ import type { DynamicAttributeOwner } from './codebookDefinitionSlot.ts';
 import type {
   EditorEntity,
   FunctionSettingsSource,
+  WithheldEntity,
 } from './editorEnvironment.ts';
 import {
   CONTEXT_FREE_FUNCTIONS,
@@ -31,6 +35,8 @@ import {
   TODAY,
 } from './functionCatalog.ts';
 import { textValueChoices } from './FunctionPopover.tsx';
+import { entityRank } from './useEditorEnvironment.ts';
+import { valueNamingMessages } from './valueNaming.ts';
 
 const messages = defineMessages({
   createDynamicAttribute: {
@@ -70,19 +76,40 @@ const messages = defineMessages({
     description:
       'Shown under an entry in the attribute list of a text editor that cannot be chosen. The entry is a yes-or-no attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
   },
+  labelDescription: {
+    id: 'protocolBuilder.entityGroups.labelDescription',
+    defaultMessage: 'Text shown on the node',
+    description:
+      'Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text that the interview shows on the node.',
+  },
+  labelDescriptionPlaced: {
+    id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
+    defaultMessage: 'Text shown on the node being placed',
+    description:
+      'Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text that the interview shows on the node that the participant is placing.',
+  },
+  placesByDragging: {
+    id: 'protocolBuilder.entityGroups.placesByDragging',
+    defaultMessage: 'Available when Placing nodes is set to Tap to place',
+    description:
+      'Shown under the Label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node.',
+  },
 });
 
-/** The heading of each entity in context. */
-const ENTITY_HEADINGS = {
-  node: entityGroupMessages.node,
-  focal: entityGroupMessages.focal,
-  dyadSource: entityGroupMessages.firstNode,
-  dyadTarget: entityGroupMessages.secondNode,
-  edge: entityGroupMessages.edge,
-  edgeFrom: entityGroupMessages.firstNode,
-  edgeTo: entityGroupMessages.secondNode,
-  ego: entityGroupMessages.ego,
-} as const satisfies Record<DynamicValueRole, unknown>;
+/** Why an entity that the stage offers in another setting is not offered. */
+const withheldReason = (
+  intl: IntlShape,
+  withheld: DynamicValueWithholding,
+): string => {
+  switch (withheld) {
+    case 'placesByDragging':
+      return intl.formatMessage(messages.placesByDragging);
+    default: {
+      const unhandled: never = withheld;
+      throw new Error('Unhandled withholding', { cause: unhandled });
+    }
+  }
+};
 
 /** Marks a row that chooses a function, before its settings are chosen. */
 const FUNCTION_ROW = '\u0000function';
@@ -191,6 +218,11 @@ export type EntityGroupsOptions = Readonly<{
    * codebook's editors offer it (`CodebookDefinitionSlot`).
    */
   createDynamicAttribute?: (owner: DynamicAttributeOwner) => void;
+  /**
+   * The entities that the stage offers in another setting, listed in their
+   * place with their Label disabled and the reason (design §21.3).
+   */
+  withheld?: readonly WithheldEntity[];
 }>;
 
 /** The order of the values in the Interview group. */
@@ -201,11 +233,13 @@ const INTERVIEW_ORDER: readonly string[] = [
 ];
 
 /**
- * The groups of the Insert attribute menu (design §6): for each entity in
- * context, its attributes, then its dynamic attributes (the Label first,
- * then the others by name, then the row that creates one), then the
- * functions read on it; then the interview attributes, then the functions
- * that are about no entity (Number of nodes, Today's date). Without
+ * The groups of the Insert attribute menu (design §6, §21): for each entity
+ * in context, its Label (for a node, first, with what it is), then its
+ * attributes, then its other dynamic attributes (by name, then the row that
+ * creates one), then the functions read on it; then the interview
+ * attributes, then the functions that are about no entity (Number of nodes,
+ * Today's date). An entity that the stage offers in another setting is
+ * listed in its place with its Label disabled and the reason. Without
  * `values`, the same groups with the functions alone, for the rule editor.
  * A value that cannot be shown stays in its place, with the reason.
  */
@@ -216,6 +250,7 @@ export const entityGroups = (
     values,
     functions: offersFunctions,
     createDynamicAttribute,
+    withheld = [],
   }: EntityGroupsOptions,
 ): VariablePickerGroup[] => {
   const choicesOf = (
@@ -225,30 +260,73 @@ export const entityGroups = (
     source.choices.filter(
       (choice) => choice.role === role && kinds.includes(choice.kind),
     );
-  const nodeTypeOf = (type: string | undefined) =>
-    type === undefined ? undefined : source.codebook?.node?.[type];
-  const groups = source.entities.flatMap((entity): VariablePickerGroup[] => {
-    const nodeType =
-      entity.entity === 'node' ? nodeTypeOf(entity.type) : undefined;
-    const color =
-      typeof nodeType?.color === 'string'
-        ? protocolColor(nodeType.color as ColorReference)
-        : undefined;
-    const heading = {
-      id: entity.role,
-      label: intl.formatMessage(ENTITY_HEADINGS[entity.role]),
-      ...(color !== undefined && { color }),
-    };
+  const labelGroup = (
+    entity: EditorEntity,
+    heading: NonNullable<VariablePickerGroup['entity']>,
+    options: readonly VariablePickerOption[],
+  ): VariablePickerGroup[] =>
+    options.length === 0
+      ? []
+      : [
+          {
+            id: `${entity.role}-label`,
+            label: intl.formatMessage(valueNamingMessages.label),
+            labelHidden: true,
+            entity: heading,
+            ordered: true,
+            options,
+          },
+        ];
+  const withheldGroups = (entity: WithheldEntity): VariablePickerGroup[] => {
+    if (!values || !isLabelledDynamicValueRole(entity.role)) return [];
+    const heading = entityHeading(
+      intl,
+      entity.role,
+      nodeTypeColor(source.codebook, entity.type),
+    );
+    return labelGroup(entity, heading, [
+      {
+        value: dynamicValueNameFor({ kind: 'label', role: entity.role }),
+        label: intl.formatMessage(valueNamingMessages.label),
+        unavailableReason: withheldReason(intl, entity.withheld),
+      },
+    ]);
+  };
+  const ordered = [
+    ...source.entities.map((entity) => ({ entity, withheld: undefined })),
+    ...withheld.map((entity) => ({ entity, withheld: entity })),
+  ].toSorted(
+    (first, second) =>
+      entityRank(first.entity.role) - entityRank(second.entity.role),
+  );
+  const groups = ordered.flatMap(({ entity, withheld: withheldEntity }) => {
+    if (withheldEntity !== undefined) return withheldGroups(withheldEntity);
+    const heading = entityHeading(
+      intl,
+      entity.role,
+      entity.entity === 'node'
+        ? nodeTypeColor(source.codebook, entity.type)
+        : undefined,
+    );
+    const label = values
+      ? choicesOf(entity.role, ['label']).map((choice) => ({
+          ...optionOf(intl, source, choice),
+          description: intl.formatMessage(
+            entity.placed === true
+              ? messages.labelDescriptionPlaced
+              : messages.labelDescription,
+          ),
+        }))
+      : [];
     const attributes = values
       ? choicesOf(entity.role, ['attribute']).map((choice) =>
           optionOf(intl, source, choice),
         )
       : [];
     const dynamicAttributes = values
-      ? [
-          ...choicesOf(entity.role, ['label']),
-          ...choicesOf(entity.role, ['dynamicAttribute']),
-        ].map((choice) => optionOf(intl, source, choice))
+      ? choicesOf(entity.role, ['dynamicAttribute']).map((choice) =>
+          optionOf(intl, source, choice),
+        )
       : [];
     const creation = values ? creationOf(intl, source, entity) : undefined;
     const functions = offersFunctions
@@ -257,6 +335,7 @@ export const entityGroups = (
         )
       : [];
     return [
+      ...labelGroup(entity, heading, label),
       ...(attributes.length > 0
         ? [
             {

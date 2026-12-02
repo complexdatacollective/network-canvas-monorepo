@@ -1,25 +1,17 @@
 import { toPairs } from 'es-toolkit/compat';
 import { useContext } from 'react';
 
-import type { Variable } from '@codaco/protocol-validation';
-
 import Entity from './Entity';
 import SummaryContext from './SummaryContext';
 
-type NodeOrEdgeType = {
-  color?: string;
-  icon?: string;
-  name: string;
-  variables?: Record<string, Variable>;
-};
-
+/**
+ * The codebook: the participant, then each node type and each edge type,
+ * each with its Label (node types), its dynamic attributes and its
+ * attributes.
+ */
 const Codebook = () => {
   const { protocol } = useContext(SummaryContext);
-  const codebook: {
-    node?: Record<string, NodeOrEdgeType>;
-    edge?: Record<string, NodeOrEdgeType>;
-    ego?: { variables?: Record<string, Variable> };
-  } = protocol.codebook;
+  const codebook = protocol.codebook;
 
   const nodes = toPairs(codebook.node ?? {});
   const edges = toPairs(codebook.edge ?? {});
@@ -27,13 +19,29 @@ const Codebook = () => {
   return (
     <div>
       {codebook.ego && (
-        <Entity entity="ego" variables={codebook.ego.variables} />
+        <Entity
+          entity="ego"
+          variables={codebook.ego.variables}
+          definition={codebook.ego}
+        />
       )}
       {nodes.map(([id, node]) => (
-        <Entity key={id} entity="node" type={id} variables={node.variables} />
+        <Entity
+          key={id}
+          entity="node"
+          type={id}
+          variables={node.variables}
+          definition={node}
+        />
       ))}
       {edges.map(([id, edge]) => (
-        <Entity key={id} entity="edge" type={id} variables={edge.variables} />
+        <Entity
+          key={id}
+          entity="edge"
+          type={id}
+          variables={edge.variables}
+          definition={edge}
+        />
       ))}
     </div>
   );

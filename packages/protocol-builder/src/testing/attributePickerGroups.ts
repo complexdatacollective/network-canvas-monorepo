@@ -5,8 +5,8 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  attributeGroupMessages,
   entityGroupMessages,
+  entityHeading,
 } from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
@@ -46,7 +46,8 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
   return [
     {
       id: 'node',
-      label: intl.formatMessage(attributeGroupMessages.node),
+      label: intl.formatMessage(entityGroupMessages.attributes),
+      entity: entityHeading(intl, 'node', undefined),
       options: [
         { value: 'name', label: 'name', type: 'text' },
         { value: 'gender', label: 'gender', type: 'categorical' },
@@ -63,7 +64,8 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
     },
     {
       id: 'ego',
-      label: intl.formatMessage(attributeGroupMessages.ego),
+      label: intl.formatMessage(entityGroupMessages.attributes),
+      entity: entityHeading(intl, 'ego', undefined),
       options: [
         {
           value: 'first_name',

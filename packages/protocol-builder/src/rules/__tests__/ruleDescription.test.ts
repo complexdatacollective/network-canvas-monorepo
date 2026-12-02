@@ -166,12 +166,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Ego',
+      label: 'Participant',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Ego has EgoName that is exactly equal to Alex',
+      'Participant has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -249,7 +249,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Ego has EgoName');
+      expect(description.text).toBe('Participant has EgoName');
       expect(description.attributePresence).toBe(true);
     });
 

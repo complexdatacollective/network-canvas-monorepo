@@ -101,9 +101,12 @@ export const DefaultLabel: Story = {
     const canvas = within(canvasElement);
     const dialog = await openPill(canvasElement, 'Label of a node type');
     const popover = within(dialog);
-    await expect(
-      popover.getByRole('heading', { name: /Label of person nodes/ }),
-    ).toBeVisible();
+    const heading = popover.getByRole('heading', {
+      name: /Label of person nodes/,
+    });
+    await expect(heading).toBeVisible();
+    // Above what scrolls in the popover, so that it stays in sight.
+    await expect(heading.closest('[data-pill-popover-heading]')).not.toBeNull();
     await expect(popover.getByText('Default label')).toBeVisible();
     await expect(
       popover.getByText(/This is the label of every person node/),
@@ -208,11 +211,12 @@ export const EndOfAnEdge: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openPill(canvasElement, 'Choose a node type');
     const popover = within(dialog);
-    await expect(
-      popover.getByRole('heading', {
-        name: 'Which node type’s label do you want to edit?',
-      }),
-    ).toBeVisible();
+    const heading = popover.getByRole('heading', {
+      name: 'Which node type’s label do you want to edit?',
+    });
+    await expect(heading).toBeVisible();
+    // Above what scrolls in the popover, so that it stays in sight.
+    await expect(heading.closest('[data-pill-popover-heading]')).not.toBeNull();
     await expect(
       await popover.findByText(/The first node of a knows edge can be a node/),
     ).toBeVisible();

@@ -1,13 +1,21 @@
 import { ArrowRight } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { firstSettingsControlIn } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import { Popover } from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -29,7 +37,11 @@ import {
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
+import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { functionRoleOf } from '../../localization/dynamicValueCatalog.ts';
+import { useHasProtocolBuilderHost } from '../../state/context.ts';
+import { nodeTypeColor } from '../attributeGroups.ts';
+import EntityTypePickerField from '../EntityTypePickerField.tsx';
 import { IntegerFieldControl } from '../IntegerField.tsx';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
 import VariablePickerField from '../VariablePickerField.tsx';
@@ -49,6 +61,10 @@ import {
   initialsOf,
   TODAY,
 } from './functionCatalog.ts';
+import {
+  PillPopoverContent,
+  PillPopoverHeading,
+} from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
 const messages = defineMessages({
@@ -187,6 +203,12 @@ const messages = defineMessages({
     defaultMessage: 'Node type',
     description:
       'Label of the control in the settings of the function Number of nodes where the researcher chooses the node type whose nodes it counts.',
+  },
+  nodeTypePlaceholder: {
+    id: 'protocolBuilder.functions.nodeTypePlaceholder',
+    defaultMessage: 'Choose a node type',
+    description:
+      'Shown in the node type control of the settings of the function Number of nodes before the researcher has chosen the node type whose nodes it counts.',
   },
   nodeTypeRequired: {
     id: 'protocolBuilder.functions.nodeTypeRequired',
@@ -533,6 +555,7 @@ export function FunctionSettings({
   refuses,
   readOnly = false,
   showProblems = true,
+  headingAbove = false,
 }: Readonly<{
   kind: CatalogFunction;
   role: DynamicValueRole | undefined;
@@ -544,11 +567,35 @@ export function FunctionSettings({
   readOnly?: boolean;
   /** Whether a setting that is missing says so. */
   showProblems?: boolean;
+  /**
+   * Whether the name of the function is drawn above what scrolls, in the
+   * heading of the pill's popover that the settings are in
+   * (`PillPopoverHeading`).
+   */
+  headingAbove?: boolean;
 }>) {
   const intl = useAppIntl();
   const id = useId();
   const entity = source.entities.find((each) => each.role === role);
   const nodeTypes = Object.entries(source.codebook?.node ?? {});
+  // In a stage editor, the node type is chosen as every node type of the
+  // stage editor is; elsewhere (a codebook's own text), from a list of the
+  // codebook's types, each with its colour.
+  const hasHost = useHasProtocolBuilderHost();
+  const stageForm = useContext(StageEditorFormContext);
+  const choosesTypeInStage = hasHost && stageForm !== null;
+  /** What the node type's control takes, whichever control it is. */
+  const nodeTypeField = {
+    name: `${id}-nodeType`,
+    label: intl.formatMessage(messages.nodeTypeLabel),
+    value: draft.nodeType,
+    readOnly,
+    onChange: (next: unknown) =>
+      onDraftChange({
+        ...draft,
+        nodeType: typeof next === 'string' ? next : '',
+      }),
+  };
   const nodeTypeName = (type: string | undefined) => {
     const name =
       type === undefined ? undefined : source.codebook?.node?.[type]?.name;
@@ -591,13 +638,20 @@ export function FunctionSettings({
     }
   })();
   const parameters = FUNCTION_CATALOG[kind].parameters;
+  const heading = (
+    <Heading level="h4" margin="none" id={`${id}-title`}>
+      {functionName(intl, kind)}
+    </Heading>
+  );
 
   return (
     // Each field is spaced by its own margin.
     <div data-function-settings={kind}>
-      <Heading level="h4" margin="none" id={`${id}-title`}>
-        {functionName(intl, kind)}
-      </Heading>
+      {headingAbove ? (
+        <PillPopoverHeading>{heading}</PillPopoverHeading>
+      ) : (
+        heading
+      )}
       <Paragraph intent="smallText" emphasis="muted">
         {description}
       </Paragraph>
@@ -665,27 +719,36 @@ export function FunctionSettings({
           }
         />
       )}
-      {parameters.includes('nodeType') && (
-        <UnconnectedField
-          name={`${id}-nodeType`}
-          label={intl.formatMessage(messages.nodeTypeLabel)}
-          component={NativeSelectField}
-          options={nodeTypes.map(([type, definition]) => ({
-            value: type,
-            label: typeof definition.name === 'string' ? definition.name : type,
-          }))}
-          value={draft.nodeType}
-          readOnly={readOnly}
-          errors={errorsOf('nodeType')}
-          showErrors={showProblems && problems.nodeType !== undefined}
-          onChange={(next: unknown) =>
-            onDraftChange({
-              ...draft,
-              nodeType: typeof next === 'string' ? next : '',
-            })
-          }
-        />
-      )}
+      {parameters.includes('nodeType') &&
+        (choosesTypeInStage ? (
+          <UnconnectedField
+            {...nodeTypeField}
+            errors={errorsOf('nodeType')}
+            showErrors={showProblems && problems.nodeType !== undefined}
+            component={EntityTypePickerField}
+            entityType="node"
+            // A function counts the nodes of a type that the protocol
+            // already has: there is nothing here to make a type for.
+            allowCodebookEditing={false}
+          />
+        ) : (
+          <UnconnectedField
+            {...nodeTypeField}
+            errors={errorsOf('nodeType')}
+            showErrors={showProblems && problems.nodeType !== undefined}
+            component={SelectField}
+            placeholder={intl.formatMessage(messages.nodeTypePlaceholder)}
+            options={nodeTypes.map(([type, definition]) => {
+              const color = nodeTypeColor(source.codebook, type);
+              return {
+                value: type,
+                label:
+                  typeof definition.name === 'string' ? definition.name : type,
+                ...(color !== undefined && { color }),
+              };
+            })}
+          />
+        ))}
       {(kind === 'firstLetters' || kind === 'initials') && (
         <Paragraph intent="smallText" emphasis="muted">
           {intl.formatMessage(messages.example, {
@@ -792,10 +855,19 @@ export function FunctionInsertStep({
   const [draft, setDraft] = useState(() => initialDraft(kind, source));
   const [tried, setTried] = useState(false);
   const use = functionUseOfDraft(kind, role, draft);
+  // The step takes the keyboard on its first setting as it opens, in place
+  // of the list's search box, which goes with the list.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (form.current !== null) firstSettingsControlIn(form.current)?.focus();
+  }, []);
   return (
     <form
-      // As wide as the list's popover, which it is drawn in.
-      className="w-full p-3"
+      ref={form}
+      // As wide as the list's popover, which it is drawn in, up to a width
+      // that its sentences read well at; it scrolls within the room that the
+      // popover has on screen.
+      className="min-h-0 w-full max-w-96 overflow-y-auto p-3"
       onSubmit={(event) => {
         event.preventDefault();
         // The step is drawn in the menu's popover, outside the page's own
@@ -814,7 +886,8 @@ export function FunctionInsertStep({
         source={source}
         showProblems={tried}
       />
-      <div className="flex justify-end gap-2">
+      {/* Spaced here: the settings' last field or note has no margin. */}
+      <div className="mt-6 flex justify-end gap-2">
         <Button type="button" size="sm" variant="text" onClick={onBack}>
           {intl.formatMessage(messages.back)}
         </Button>
@@ -857,10 +930,8 @@ export function FunctionPopover({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverContent
+      <PillPopoverContent
         anchor={anchor}
-        side="bottom"
-        align="start"
         aria-label={functionName(intl, kind)}
         className="w-[min(28rem,90vw)]"
       >
@@ -880,7 +951,7 @@ export function FunctionPopover({
             },
           })}
         />
-      </PopoverContent>
+      </PillPopoverContent>
     </Popover>
   );
 }
@@ -948,9 +1019,11 @@ function FunctionPopoverSettings({
         source={source}
         {...(refuses !== undefined && { refuses })}
         readOnly={!editable}
+        headingAbove
       />
       {onRemove !== undefined && environment.editable && (
-        <div className="border-outline flex justify-end border-t pt-3">
+        // Spaced here: the settings' last field or note has no margin.
+        <div className="border-outline mt-4 flex justify-end border-t pt-3">
           <RemoveFromWordingButton onRemove={onRemove} />
         </div>
       )}

@@ -1,9 +1,10 @@
 import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
@@ -19,6 +20,7 @@ import {
   DynamicAttributeDialog,
   dynamicAttributeOf,
 } from '../fields/dynamicText/DynamicAttributeDialog.tsx';
+import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -35,9 +37,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.dynamicAttributesSection.description',
     defaultMessage:
-      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}}',
+      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.',
     description:
-      'Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview.',
+      'Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab.',
   },
   none: {
     id: 'protocolBuilder.dynamicAttributesSection.none',
@@ -89,6 +91,20 @@ const messages = defineMessages({
       'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name.',
   },
 });
+
+/** The link to the documentation article about dynamic attributes. */
+const descriptionTags = {
+  docs: (chunks: ReactNode) => (
+    <NativeLink
+      key="docs"
+      href={protocolAuthoringLinks.dynamicAttributes}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+};
 
 type EntityDefinition = Readonly<Record<string, unknown>>;
 
@@ -191,18 +207,26 @@ type DialogSession = Readonly<{
  * type's Label has a section of its own), each opened in the dialog that
  * edits its name and value (`DynamicAttributeDialog`), and deleted unless
  * text shows it. A new one is created in the same dialog. Every change is
- * part of the editor's draft, saved with the entity type.
+ * part of the editor's draft, saved with the entity type. Opened to one of
+ * them (`focus`), its dialog opens at once.
  */
 export default function DynamicAttributesSection({
   subject,
   draft,
   onDraftChange,
   disabled,
+  focus,
 }: CodebookDefinitionSectionProps) {
   const intl = useAppIntl();
   const { codebook, orderedStages } = useProtocolContext();
   const localizedText = useLocalizedText();
-  const [session, setSession] = useState<DialogSession | null>(null);
+  // Opened to one of the dynamic attributes (from the codebook's list), its
+  // dialog opens with the editor.
+  const [session, setSession] = useState<DialogSession | null>(() =>
+    focus !== undefined && dynamicAttributeOf(draft, focus) !== undefined
+      ? { key: '0', mode: 'edit', id: focus, open: true }
+      : null,
+  );
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
   );
@@ -247,6 +271,7 @@ export default function DynamicAttributesSection({
       title={intl.formatMessage(messages.title)}
       description={intl.formatMessage(messages.description, {
         entity: subject.entity,
+        ...descriptionTags,
       })}
     >
       {dynamicAttributes.length === 0 ? (

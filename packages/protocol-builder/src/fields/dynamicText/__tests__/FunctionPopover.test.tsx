@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -183,6 +183,15 @@ describe('the settings step of the Insert attribute menu', () => {
     );
     return { onStageSubmit, onInsert, user: userEvent.setup() };
   };
+
+  it('takes the keyboard on its first setting as it opens', async () => {
+    renderStep();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: /Text to look for/ }),
+      ).toHaveFocus(),
+    );
+  });
 
   it('inserts the function with Insert, without submitting the form around the text', async () => {
     const { onStageSubmit, onInsert, user } = renderStep();

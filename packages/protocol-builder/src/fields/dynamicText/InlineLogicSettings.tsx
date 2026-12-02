@@ -1,4 +1,3 @@
-import { Split } from 'lucide-react';
 import { useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -8,11 +7,12 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
   BlockDeleteButton,
+  LogicIcon,
   type RichTextInsertTools,
   RichTextVersionField,
   type RichTextVersionsHandle,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { Popover } from '@codaco/fresco-ui/Popover';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
@@ -30,6 +30,10 @@ import {
   useVersionDropConfirmation,
   writeConditionsTo,
 } from './LogicSettingsControls.tsx';
+import {
+  PillPopoverContent,
+  PillPopoverHeading,
+} from './PillPopoverContent.tsx';
 import { inlineLogicLabels } from './versionLabels.ts';
 
 const messages = defineMessages({
@@ -57,6 +61,12 @@ const messages = defineMessages({
       'The rules are the same in every language. Each language has its own cases and wording: a translation can add or remove cases where its grammar needs them.',
     description:
       'Note in the settings of logic inside a sentence. The rules decide which wording is shown; the cases are the alternatives, each with its wording.',
+  },
+  wordingOnly: {
+    id: 'protocolBuilder.inlineLogic.wordingOnly',
+    defaultMessage: 'Only the wording of each case can be changed here.',
+    description:
+      'Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed: for example the logic of the default label of nodes, which Network Canvas supplies.',
   },
   remove: {
     id: 'protocolBuilder.inlineLogic.remove',
@@ -103,6 +113,8 @@ type InlineLogicSettingsProps = Readonly<{
   onAsking: (asking: boolean) => void;
   /** Closes the settings, once the logic they belong to is deleted. */
   onClose: () => void;
+  /** Whether the logic was put in as the settings opened. */
+  justPutIn: boolean;
 }>;
 
 /**
@@ -117,6 +129,7 @@ function InlineLogicSettings({
   handle,
   onAsking,
   onClose,
+  justPutIn,
 }: InlineLogicSettingsProps) {
   const intl = useAppIntl();
   const { confirm } = useDialog();
@@ -193,6 +206,7 @@ function InlineLogicSettings({
         name="inline-logic"
         subject="wording"
         state={state}
+        justPutIn={justPutIn}
         apply={(next, written) => void apply(next, written)}
         cases={{
           keys,
@@ -202,10 +216,14 @@ function InlineLogicSettings({
       />
       <Alert variant="info">
         <AlertDescription>
-          {intl.formatMessage(messages.languages)}
+          {intl.formatMessage(
+            environment.changesLogic || !environment.editable
+              ? messages.languages
+              : messages.wordingOnly,
+          )}
         </AlertDescription>
       </Alert>
-      {environment.editable && (
+      {environment.changesLogic && (
         <div className="flex justify-end">
           <BlockDeleteButton onClick={() => void remove()}>
             {intl.formatMessage(messages.remove)}
@@ -229,10 +247,13 @@ export function InlineLogicPopover({
   handle,
   open,
   onOpenChange,
+  justPutIn = false,
 }: Readonly<{
   handle: RichTextVersionsHandle;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Whether the logic was put in as the popover opened. */
+  justPutIn?: boolean;
 }>) {
   const intl = useAppIntl();
   // Set while the settings ask a question over themselves.
@@ -247,25 +268,22 @@ export function InlineLogicPopover({
         onOpenChange(next);
       }}
     >
-      <PopoverContent
-        anchor={handle.element()}
-        side="bottom"
-        align="start"
-        aria-label={title}
-        className="max-h-[80vh] overflow-y-auto"
-      >
-        <div className="mb-4 flex items-center gap-2">
-          <Split aria-hidden className="text-info size-5 shrink-0 rotate-90" />
-          <span className="text-lg font-bold">{title}</span>
-        </div>
+      <PillPopoverContent anchor={handle.element()} aria-label={title}>
+        <PillPopoverHeading>
+          <div className="flex items-center gap-2">
+            <LogicIcon className="text-info size-5 shrink-0" />
+            <span className="text-lg font-bold">{title}</span>
+          </div>
+        </PillPopoverHeading>
         <InlineLogicSettings
           handle={handle}
           onAsking={(next) => {
             asking.current = next;
           }}
           onClose={() => onOpenChange(false)}
+          justPutIn={justPutIn}
         />
-      </PopoverContent>
+      </PillPopoverContent>
     </Popover>
   );
 }

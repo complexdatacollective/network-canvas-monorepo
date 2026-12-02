@@ -2,9 +2,10 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
+import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import {
   ConditionsSchema,
   createProtocolObjectId,
@@ -128,25 +129,40 @@ const renderDocument = (
   extra: {
     blockImages?: MarkdownBlockImages;
     renderField?: (id: string) => ReactNode;
+    onEmptyChange?: (empty: boolean) => void;
+    /** Draws the document in a container whose title is this heading. */
+    under?: 'h2';
   } = {},
 ) => {
   const reduxStore = store();
+  const drawn = (answers: Record<string, unknown>): ReactNode => (
+    <Scope ego={answers}>
+      <ContentDocument
+        value={{ en: message }}
+        allowedElements={['h1', 'h2', 'h3', 'p', 'em', 'strong', 'a']}
+        {...(extra.blockImages !== undefined && {
+          blockImages: extra.blockImages,
+        })}
+        {...(extra.renderField !== undefined && {
+          renderField: extra.renderField,
+        })}
+        {...(extra.onEmptyChange !== undefined && {
+          onEmptyChange: extra.onEmptyChange,
+        })}
+      />
+    </Scope>
+  );
   const tree = (answers: Record<string, unknown>) => (
     <TestProtocolLocalization>
       <Provider store={reduxStore}>
         <StageDynamicValues stage={stage}>
-          <Scope ego={answers}>
-            <ContentDocument
-              value={{ en: message }}
-              allowedElements={['h1', 'p', 'em', 'strong', 'a']}
-              {...(extra.blockImages !== undefined && {
-                blockImages: extra.blockImages,
-              })}
-              {...(extra.renderField !== undefined && {
-                renderField: extra.renderField,
-              })}
-            />
-          </Scope>
+          {extra.under === undefined ? (
+            drawn(answers)
+          ) : (
+            <EnclosingHeadingLevel level={extra.under}>
+              {drawn(answers)}
+            </EnclosingHeadingLevel>
+          )}
         </StageDynamicValues>
       </Provider>
     </TestProtocolLocalization>
@@ -375,6 +391,46 @@ describe('ContentDocument', () => {
       'https://example.com/study',
     );
     expect(screen.queryByText(/\[page\]/)).toBeNull();
+  });
+
+  it('tells its container when the logic leaves nothing to see, before it is painted', () => {
+    const message = `{${status}, select, missing {} ${optionCaseKey(EMPLOYED)} {${fieldBlockMarkdown(EMPLOYER_FIELD)}} other {}}`;
+    const onEmptyChange = vi.fn();
+    const { answer } = renderDocument(
+      message,
+      {},
+      { renderField: fieldInput, onEmptyChange },
+    );
+    expect(onEmptyChange).toHaveBeenLastCalledWith(true);
+
+    answer({ [STATUS]: ['employed'] });
+    expect(onEmptyChange).toHaveBeenLastCalledWith(false);
+
+    answer({ [STATUS]: ['student'] });
+    expect(onEmptyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('draws the headings as written at the top of a page', () => {
+    renderDocument('# Your family\n\n## Health', {});
+    expect(
+      screen.getByRole('heading', { name: 'Your family', level: 1 }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Health', level: 2 }),
+    ).toBeVisible();
+  });
+
+  // A side panel's or a dialog's title is the panel's top heading. The
+  // researcher's headings are drawn below it, and no larger than a title.
+  it('draws the headings below the title of the container it is in', () => {
+    renderDocument('# Your family\n\n## Health', {}, { under: 'h2' });
+    const family = screen.getByRole('heading', { name: 'Your family' });
+    const health = screen.getByRole('heading', { name: 'Health' });
+    expect(family.tagName).toBe('H3');
+    expect(health.tagName).toBe('H4');
+    expect(family).toHaveClass('text-lg');
+    expect(health).toHaveClass('text-lg');
+    expect(health).not.toHaveClass('text-2xl');
   });
 
   it('has no status message for a document without logic', () => {

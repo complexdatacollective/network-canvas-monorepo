@@ -165,15 +165,29 @@ export const offeredIn = (picker: HTMLElement): string[] =>
     .filter((row) => row.dataset.unavailable === undefined)
     .flatMap((row) => row.dataset.attributeId ?? []);
 
-/** Why the list will not let `attributeId` be chosen, as shown under it. */
-export const reasonIn = (picker: HTMLElement, attributeId: string): string => {
+/**
+ * Why the list will not let `attributeId` be chosen. A field picker shows the
+ * reason once the attribute is chosen (`FIELD_PICKER_UNAVAILABLE_DISPLAY`),
+ * so it is chosen first.
+ */
+export const reasonIn = async (
+  harness: Harness,
+  picker: HTMLElement,
+  attributeId: string,
+): Promise<string> => {
   const row = pickerRows(picker).find(
     (candidate) => candidate.dataset.attributeId === attributeId,
   );
   if (row?.dataset.unavailable === undefined) {
     throw new Error(`The list does not refuse "${attributeId}".`);
   }
-  return row.querySelector('[id$="-reason"]')?.textContent ?? '';
+  await harness.user.click(row);
+  const reason = await waitFor(() => {
+    const shown = row.querySelector('[id$="-reason"]');
+    if (shown === null) throw new Error('The list shows no reason.');
+    return shown;
+  });
+  return reason.textContent ?? '';
 };
 
 /**

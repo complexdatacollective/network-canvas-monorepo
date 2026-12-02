@@ -1129,6 +1129,7 @@
     "@tiptap/core": "^3.32.0",
     "@tiptap/extension-bullet-list": "^3.32.0",
     "@tiptap/extension-heading": "^3.32.0",
+    "@tiptap/extension-horizontal-rule": "^3.32.0",
     "@tiptap/extension-ordered-list": "^3.32.0",
     "@tiptap/extension-paragraph": "^3.32.0",
     "@tiptap/extension-placeholder": "^3.32.0",

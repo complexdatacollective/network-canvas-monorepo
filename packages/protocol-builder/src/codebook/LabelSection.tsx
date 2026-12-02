@@ -1,6 +1,6 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { ChevronDown, RotateCcw } from 'lucide-react';
-import { createElement, useId, useMemo, useState } from 'react';
+import { createElement, type ReactNode, useId, useMemo, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -10,6 +10,7 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Surface, { useSurfaceDepth } from '@codaco/fresco-ui/layout/Surface';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import {
   EnclosingHeadingLevel,
   headingTagBelow,
@@ -29,8 +30,10 @@ import {
 } from '../fields/dynamicText/CodebookTextField.tsx';
 import { DynamicMessageSummary } from '../fields/dynamicText/DynamicMessageSummary.tsx';
 import type { TextDefinitions } from '../fields/dynamicText/editorEnvironment.ts';
+import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import { defaultLabelMessages } from './components/DynamicAttributeList.tsx';
 import {
   labelEditing,
   type LabelEditing,
@@ -57,9 +60,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.labelSection.description',
     defaultMessage:
-      'Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed.',
+      'Every node of this type shows this label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. Every node type has a label. It cannot be deleted or renamed. For more information, see the <docs>documentation article about node labels</docs>.',
     description:
-      'Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show.',
+      'Explains the label section of the node type editor. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
   },
   defaultSummary: {
     id: 'protocolBuilder.labelSection.defaultSummary',
@@ -73,13 +76,6 @@ const messages = defineMessages({
     defaultMessage: 'Select the logic to see or change its versions.',
     description:
       'Guidance under the editor of the default label, whose wording is inline logic: wording that changes with the node’s answers. Selecting it opens its settings.',
-  },
-  defaultExplanation: {
-    id: 'protocolBuilder.labelSection.defaultExplanation',
-    defaultMessage:
-      'This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.',
-    description:
-      'Explains the default label in the label section of the node type editor. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language.',
   },
   placeholder: {
     id: 'protocolBuilder.labelSection.placeholder',
@@ -108,6 +104,20 @@ const messages = defineMessages({
       'Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated.',
   },
 });
+
+/** The link to the documentation article about node labels. */
+const descriptionTags = {
+  docs: (chunks: ReactNode) => (
+    <NativeLink
+      key="docs"
+      href={protocolAuthoringLinks.nodeLabelling}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+};
 
 /** The node type's name, for a sentence that names it. */
 const typeNameOf = (draft: Readonly<Record<string, unknown>>): string =>
@@ -222,21 +232,28 @@ export function NodeLabelTextField({
  * The Label section of the node type editor: the label that every node of
  * the type shows. It starts collapsed while the type uses the default Label
  * (with a summary of what the default shows), and expanded when the Label is
- * the type's own; collapsing it never changes the Label. "Use the default
- * label" puts the default back, after a question.
+ * the type's own, or when the editor was opened to it (`focus`); collapsing
+ * it never changes the Label. "Use the default label" puts the default back,
+ * after a question.
  */
 export default function LabelSection({
   subject,
   draft,
   onDraftChange,
   disabled,
+  focus,
 }: CodebookDefinitionSectionProps) {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
   const { editingLocale } = useEditingLanguage();
   const defaultWording = useDefaultNodeLabelWording();
   const editing = labelEditing(draft, defaultWording);
-  const [open, setOpen] = useState(() => !editing.isDefault);
+  // Opened to the Label (from the codebook's list of dynamic attributes), it
+  // starts expanded, whichever Label the type uses; the editor's dialog
+  // starts with focus in it (`CodebookEntityEditor`).
+  const [open, setOpen] = useState(
+    () => !editing.isDefault || focus === LABEL_DEFINITION_KEY,
+  );
   const titleId = useId();
   const descriptionId = useId();
   const editorId = useId();
@@ -294,7 +311,7 @@ export default function LabelSection({
               emphasis="muted"
               className="mt-2 mb-0!"
             >
-              {intl.formatMessage(messages.description)}
+              {intl.formatMessage(messages.description, descriptionTags)}
             </Paragraph>
             {!open && editing.isDefault && (
               <Paragraph className="mt-2 mb-0!">
@@ -355,7 +372,9 @@ export default function LabelSection({
                   </Paragraph>
                   <Alert variant="info" appearance="soft" density="compact">
                     <AlertDescription>
-                      {intl.formatMessage(messages.defaultExplanation)}
+                      {intl.formatMessage(
+                        defaultLabelMessages.defaultExplanation,
+                      )}
                     </AlertDescription>
                   </Alert>
                 </>

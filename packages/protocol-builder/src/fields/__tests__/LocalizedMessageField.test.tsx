@@ -227,14 +227,14 @@ describe('LocalizedMessageField', () => {
     });
   });
 
-  it('offers what the setting declares in the Attribute menu, a placeholder as a value and a choice or a number as wording', async () => {
+  it('offers what the setting declares in the Placeholder menu, a placeholder as a value and a choice or a number as wording', async () => {
     const user = userEvent.setup();
     renderItem({ en: 'Add parents' });
     await findLine();
 
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await user.click(screen.getByRole('button', { name: 'Placeholder' }));
     const menu = await screen.findByRole('dialog', {
-      name: 'Insert an attribute',
+      name: 'Insert a placeholder',
     });
     const groupOf = (heading: string) => {
       const group = within(menu).getByRole('group', { name: heading });
@@ -249,13 +249,13 @@ describe('LocalizedMessageField', () => {
     ]);
   });
 
-  it('inserts a placeholder from the Attribute menu, and from a typed {', async () => {
+  it('inserts a placeholder from the Placeholder menu, and from a typed {', async () => {
     const user = userEvent.setup();
     renderItem({ en: 'Parents of ' });
     const line = await findLine();
 
     await user.click(line);
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await user.click(screen.getByRole('button', { name: 'Placeholder' }));
     await user.click(await screen.findByRole('option', { name: /^Name/ }));
     await waitFor(() =>
       expect(line.querySelectorAll('[data-inline-value="name"]')).toHaveLength(
@@ -273,13 +273,13 @@ describe('LocalizedMessageField', () => {
     expect(line).not.toHaveTextContent('{');
   });
 
-  it('inserts wording for each case from the Attribute menu', async () => {
+  it('inserts wording for each case from the Placeholder menu', async () => {
     const user = userEvent.setup();
     renderItem({ en: 'Add parents' });
     const line = await findLine();
 
     await user.click(line);
-    await user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await user.click(screen.getByRole('button', { name: 'Placeholder' }));
     await user.click(
       await screen.findByRole('option', {
         name: /^Whether it is about the participant/,
@@ -294,7 +294,7 @@ describe('LocalizedMessageField', () => {
     ).toBeInTheDocument();
   });
 
-  describe('inserting a switch from the Attribute menu', () => {
+  describe('inserting a switch from the Placeholder menu', () => {
     /** The keys of the versions the field shows, in order. */
     const versionKeys = () =>
       screen
@@ -313,7 +313,7 @@ describe('LocalizedMessageField', () => {
       );
       const line = await findLine();
       await user.click(line);
-      await user.click(screen.getByRole('button', { name: 'Attribute' }));
+      await user.click(screen.getByRole('button', { name: 'Placeholder' }));
       await user.click(await screen.findByRole('option', { name: option }));
       await waitFor(() => expect(versionKeys().length).toBeGreaterThan(0));
     };
@@ -338,7 +338,7 @@ describe('LocalizedMessageField', () => {
 
   describe('marking a required placeholder that the text leaves out', () => {
     const attributeButton = () =>
-      screen.getByRole('button', { name: 'Attribute' });
+      screen.getByRole('button', { name: 'Placeholder' });
     const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
       await user.click(attributeButton());
       return screen.findByRole('listbox');

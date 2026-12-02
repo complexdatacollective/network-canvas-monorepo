@@ -118,18 +118,56 @@ export const AFunctionWithSettings: Story = {
       editor.querySelector('[data-inline-value^="function_"]'),
     ).toBeNull();
 
-    const nodeType = menu.getByRole('combobox', { name: /Node type/ });
-    const [first] = within(nodeType)
-      .getAllByRole<HTMLOptionElement>('option')
-      .filter((option) => option.value !== '');
+    const nodeType = menu.getByRole('radiogroup', { name: /Node type/ });
+    const [first] = within(nodeType).getAllByRole('radio');
     if (first === undefined) throw new Error('The protocol has no node type.');
-    await userEvent.selectOptions(nodeType, first.value);
+    await userEvent.click(first);
     await userEvent.click(menu.getByRole('button', { name: 'Insert' }));
     await waitFor(async () => {
       await expect(
         editor.querySelector('[data-inline-value^="function_"]'),
       ).not.toBeNull();
     });
+  },
+};
+
+/**
+ * A function's settings take the keyboard on their first setting. Tab moves
+ * round the menu's own controls and never out of it, and Back returns to the
+ * list with the keyboard in its search box.
+ */
+export const BackToTheList: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await awaitPassiveEffects();
+
+    const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
+    await userEvent.click(editor);
+    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    const popover = await body.findByRole('dialog', {
+      name: 'Insert an attribute',
+    });
+    const menu = within(popover);
+    await userEvent.click(
+      menu.getByRole('option', { name: /Number of nodes \(node type\)/ }),
+    );
+    // The node type is the first setting: its first choice takes the
+    // keyboard.
+    const nodeType = menu.getByRole('radiogroup', { name: /Node type/ });
+    await waitFor(() =>
+      expect(nodeType.contains(document.activeElement)).toBe(true),
+    );
+
+    const insert = menu.getByRole('button', { name: 'Insert' });
+    insert.focus();
+    await userEvent.tab();
+    await expect(popover.contains(document.activeElement)).toBe(true);
+    await userEvent.tab({ shift: true });
+    await expect(insert).toHaveFocus();
+
+    await userEvent.click(menu.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(menu.getByRole('combobox')).toHaveFocus());
   },
 };
 

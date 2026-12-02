@@ -9,6 +9,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import CloseButton from '@codaco/fresco-ui/CloseButton';
 import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
+import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 
 type PersonDrawerProps = {
   open: boolean;
@@ -113,7 +114,11 @@ export default function PersonDrawer({
                 data-testid="pedigree-person-panel-body"
                 className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-6"
               >
-                {children}
+                {/* The title above is an `h2`, so a heading in the panel,
+                    such as one in the researcher's text, sits below it. */}
+                <EnclosingHeadingLevel level="h2">
+                  {children}
+                </EnclosingHeadingLevel>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-current/10 p-4">
                 {footer}

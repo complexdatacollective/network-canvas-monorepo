@@ -2,7 +2,11 @@
 
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { NodeSelection } from '@tiptap/pm/state';
+import {
+  type EditorState,
+  NodeSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { GripVertical } from 'lucide-react';
 import {
@@ -19,9 +23,17 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { cx } from '../../../utils/cva';
 import { blockDragOf, copyOfBlock, showBlockDrag } from './blockDrag';
-import { holdsSections, moveBlockTo, selectedBlockOf } from './sectionBlocks';
+import {
+  blockAtSelection,
+  type BlockMove,
+  blockMoveOf,
+  holdsSections,
+  moveBlockTo,
+  selectedBlockOf,
+} from './sectionBlocks';
 
 /**
  * Block frames: what the editor draws round the block under the pointer and
@@ -214,28 +226,64 @@ export const blockBoxProps = (boxed: boolean) =>
   }) as const;
 
 /**
- * The tab of a block with settings: on the top edge of its frame, at the
- * block's end, outside the block, so that it covers the block above rather
- * than its own. It holds what the block's consumer puts in it (a field's
- * attribute, the settings button, `BlockSettingsButton`). The first button
- * in it is what Tab from the selected block moves to, and what Enter on the
- * selected block presses (`data-block-action`). Drawn by the block's view
- * while its frame shows, inside the element the frame is drawn round.
+ * Where a block's tab stands, so that it never covers a control of its own
+ * block or of the block above:
+ *
+ * - `above`: on the top edge of its frame, at the block's end, outside the
+ *   block, so that it covers the block above rather than its own. Right
+ *   after a file (a picture's resize corner, a video's controls, an audio
+ *   player) it stands inside the block's bottom end corner instead, on the
+ *   end of what the block draws last: for a field, the participant's
+ *   control, which the editor draws only as a picture of it. The file marks
+ *   the block after it (`data-follows-file`), and only the tab of that
+ *   block's own view moves, not a tab inside the blocks it contains.
+ * - `inside`: inside the top end corner of the block, for a picture or a
+ *   video, which have no controls there.
+ * - `beside`: beside the block's end, level with its middle, for an audio
+ *   player, which is controls from end to end.
+ */
+export type BlockTabPlacement = 'above' | 'inside' | 'beside';
+
+/**
+ * The tab of a block with settings, placed as `placement` says. It holds
+ * what the block's consumer puts in it (a field's attribute, the settings
+ * button, `BlockSettingsButton`). The first button in it is what Tab from
+ * the selected block moves to, and what Enter on the selected block presses
+ * (`data-block-action`). Drawn by the block's view while its frame shows,
+ * inside the element the frame is drawn round.
  *
  * What starts the tab other than a block's own round button (a field's
  * attribute) keeps clear of its rounded end.
  */
 export function BlockTab({
   selected,
+  placement = 'above',
   children,
-}: Readonly<{ selected: boolean; children: ReactNode }>) {
+}: Readonly<{
+  selected: boolean;
+  placement?: BlockTabPlacement;
+  children: ReactNode;
+}>) {
   return (
     <div
       contentEditable={false}
       data-block-tab=""
+      data-placement={placement}
       className={cx(
-        'bg-input elevation-low pointer-events-auto absolute inset-e-3.5 bottom-[calc(100%+2px)] z-20 flex items-center gap-1 rounded-full border-2 p-0.5 select-none',
+        // Over everything the document draws (its own layers go up to
+        // z-10), and under the bars of the page the editor is on, which
+        // stand at z-20 and above.
+        'bg-input elevation-low pointer-events-auto absolute z-15 flex items-center gap-1 rounded-full border-2 p-0.5 select-none',
         '[&>:first-child:not([data-block-button])]:ms-1.5',
+        // A block's view draws its tab as a child of its own root, which
+        // is the child of the block's line (`[data-node-view-wrapper]`).
+        placement === 'above' &&
+          'inset-e-3.5 bottom-[calc(100%+2px)] [[data-follows-file]>[data-node-view-wrapper]>*>&]:bottom-0',
+        // A block being dragged shows only where it would go.
+        '[[data-block-lifted]_&]:hidden',
+        placement === 'inside' && 'inset-e-3.5 top-2',
+        placement === 'beside' &&
+          'inset-s-[calc(100%+0.5rem)] top-1/2 -translate-y-1/2',
         selected ? 'border-primary' : 'border-current/30',
       )}
     >
@@ -279,14 +327,25 @@ const FRAME_SHAPES = {
 /** The handle's size: 26 × 34 pixels, 40 pixels before the block. */
 const HANDLE = { width: 26, height: 34, before: 40 } as const;
 
-/** What a block's frame is drawn round: its file, or the whole block. */
+/**
+ * The line a block stands on: the element its view draws, or the block's own
+ * element. As wide as the text, whatever is drawn on it.
+ */
+const lineOf = (block: DrawnBlock): HTMLElement => {
+  const wrapper = block.dom.querySelector(':scope > [data-node-view-wrapper]');
+  return wrapper instanceof HTMLElement ? wrapper : block.dom;
+};
+
+/**
+ * What a block's frame is drawn round: its file, which can be narrower than
+ * its line, or the whole block.
+ */
 const boxOf = (block: DrawnBlock): HTMLElement => {
   if (block.node.isAtom) {
     const box = block.dom.querySelector('[data-block-box]');
     if (box instanceof HTMLElement) return box;
   }
-  const wrapper = block.dom.querySelector(':scope > [data-node-view-wrapper]');
-  return wrapper instanceof HTMLElement ? wrapper : block.dom;
+  return lineOf(block);
 };
 
 const shapeOf = (block: DrawnBlock, box: HTMLElement): FrameShape => {
@@ -358,19 +417,22 @@ const handleOf = (
   const box = boxOf(block);
   const shape = shapeOf(block, box);
   const drawn = box.getBoundingClientRect();
-  // The start of the line, in the direction of the block's own text.
+  // The start of the block's line, in the direction of its own text: every
+  // block's handle stands in the same gutter, a file's too, however narrow
+  // the file is drawn.
+  const line = lineOf(block).getBoundingClientRect();
   const rightToLeft = getComputedStyle(block.dom).direction === 'rtl';
   const left = rightToLeft
-    ? drawn.right + HANDLE.before - HANDLE.width
-    : drawn.left - HANDLE.before;
+    ? line.right + HANDLE.before - HANDLE.width
+    : line.left - HANDLE.before;
   // Level with the top of a boxed block; centred on the first line of text.
-  const line = shape.boxed ? null : firstLineOf(view, block);
+  const text = shape.boxed ? null : firstLineOf(view, block);
   const middle =
-    line === null
+    text === null
       ? shape.boxed
         ? drawn.top + HANDLE.height / 2
         : (drawn.top + drawn.bottom) / 2
-      : (line.top + line.bottom) / 2;
+      : (text.top + text.bottom) / 2;
   return {
     left: left - origin.left,
     top: middle - HANDLE.height / 2 - origin.top,
@@ -537,6 +599,57 @@ type HandleDrag = {
 /** How far the pointer moves on a handle before it drags the block. */
 const DRAG_THRESHOLD = 5;
 
+/** How far the card a dragged text block is drawn on reaches past its text. */
+const PREVIEW_INSET = 8;
+
+/**
+ * What a block is called when its move is announced. Read only by a screen
+ * reader, so plain English.
+ */
+const BLOCK_NAMES: Readonly<Record<string, string>> = {
+  paragraph: 'paragraph',
+  heading: 'heading',
+  bulletList: 'list',
+  orderedList: 'list',
+  horizontalRule: 'thematic break',
+  fieldBlock: 'field',
+  logicBlock: 'logic block',
+};
+
+const nameOf = (view: EditorView, pos: number, node: ProseMirrorNode) => {
+  const named = BLOCK_NAMES[node.type.name];
+  if (named !== undefined) return named;
+  // A file is called what its view draws.
+  const dom = view.nodeDOM(pos);
+  const media =
+    dom instanceof HTMLElement ? dom.querySelector('img, video, audio') : null;
+  if (media instanceof HTMLImageElement) return 'image';
+  if (media instanceof HTMLVideoElement) return 'video';
+  if (media instanceof HTMLAudioElement) return 'audio';
+  return 'block';
+};
+
+/**
+ * What a screen reader says after `move`, in `state` as it leaves the
+ * selected block: what moved and where it is now among the blocks beside
+ * it, or that it is already at the top or the bottom.
+ */
+const announcementOf = (
+  view: EditorView,
+  state: EditorState,
+  move: BlockMove,
+): string | null => {
+  const block = blockAtSelection(state);
+  if (block === null) return null;
+  const name = nameOf(view, block.pos, block.node);
+  if (!move.moved) {
+    return `The ${name} is already at the ${move.direction === 'up' ? 'top' : 'bottom'}.`;
+  }
+  const $block = state.doc.resolve(block.pos);
+  const Name = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  return `${Name} moved ${move.direction}, position ${$block.index() + 1} of ${$block.parent.childCount}.`;
+};
+
 const FRAME_CLASSES =
   'pointer-events-none absolute z-10 border-2 data-boxed:rounded-[calc(var(--radius-sm)+4px)] not-data-boxed:rounded-sm';
 
@@ -555,8 +668,10 @@ const FRAME_CLASSES =
  * for it. Letting go moves it there, as one edit; Escape, or letting go where
  * it would not move, leaves it where it was. Near the top or bottom of what
  * scrolls the editor, the drag scrolls it. The keyboard's way is
- * Mod-Shift-ArrowUp and Mod-Shift-ArrowDown on the selected block, so the
- * handle is hidden from assistive technology and out of the Tab order.
+ * Mod-Shift-ArrowUp and Mod-Shift-ArrowDown on the selected block, which the
+ * editor names in its `aria-keyshortcuts`, so the handle is hidden from
+ * assistive technology and out of the Tab order. Every move, either way, is
+ * announced in a polite live region outside the hidden layer.
  */
 export function BlockFrameLayer({
   editor,
@@ -570,14 +685,36 @@ export function BlockFrameLayer({
   const pointer = useRef<Readonly<{ x: number; y: number }> | null>(null);
   const latestActive = useRef(active);
 
+  // Each move of a block, by the keyboard or by its handle, is announced,
+  // since the handle and the frames are hidden from assistive technology.
+  const { announce } = useAccessibilityAnnouncements();
+  useEffect(() => {
+    const onTransaction = ({
+      transaction,
+    }: Readonly<{ transaction: Transaction }>) => {
+      const move = blockMoveOf(transaction);
+      if (move === null || editor.isDestroyed) return;
+      const said = announcementOf(editor.view, editor.state, move);
+      if (said !== null) announce(said);
+    };
+    editor.on('transaction', onTransaction);
+    return () => {
+      editor.off('transaction', onTransaction);
+    };
+  }, [announce, editor]);
+
   const hoverAt = useCallback(
     (x: number, y: number, target: EventTarget | null) => {
       if (editor.isDestroyed) return;
       const { view } = editor;
       if (blockDragOf(view.state) !== null) return;
       const element = target instanceof Element ? target : null;
-      // The handle belongs to the block it stands beside.
-      if (element?.closest('[data-block-handle]')) return;
+      // The handle belongs to the block it stands beside, and the corner that
+      // resizes a picture to the picture: while either is held, the pointer
+      // stays over that block, wherever it goes.
+      if (element?.closest('[data-block-handle], [data-asset-block-resize]')) {
+        return;
+      }
       const tab = element?.closest('[data-block-tab]') ?? null;
       if (tab !== null) {
         const selected = selectedBlockOf(view.state);
@@ -756,25 +893,50 @@ export function BlockFrameLayer({
     const origin = originOf(container);
     // Measured as it is drawn before the drag changes anything.
     const blocks = measureBlocks(view, view.state.doc, 0, origin);
-    const box = boxOf({ pos: drag.position, node, dom });
+    const block = { pos: drag.position, node, dom };
+    const box = boxOf(block);
     const drawn = box.getBoundingClientRect();
-    // The block alone: none of what is drawn over it or around it.
-    const preview = copyOfBlock(box);
+    // The block alone, as it is drawn: a copy of its line, none of what is
+    // drawn over it or around it, cut to what its frame goes round, so that
+    // a file is the picture or the player itself.
+    const line = lineOf(block);
+    const lineBox = line.getBoundingClientRect();
+    const copy = copyOfBlock(line);
+    Object.assign(copy.style, {
+      position: 'relative',
+      margin: '0',
+      width: `${lineBox.width}px`,
+      left: `${lineBox.left - drawn.left}px`,
+      top: `${lineBox.top - drawn.top}px`,
+    });
+    // Text, which has no edge of its own, stands on a card a little larger
+    // than it; a block with a shape of its own is the card.
+    const inset = shapeOf(block, box).boxed ? 0 : PREVIEW_INSET;
+    const preview = document.createElement('div');
     preview.setAttribute('data-block-drag-preview', '');
-    preview.classList.add('bg-input', 'elevation-high', 'rounded-sm');
+    preview.setAttribute('aria-hidden', 'true');
+    preview.inert = true;
+    preview.className =
+      'bg-input elevation-high box-border overflow-hidden rounded-sm';
     // Fixed, so that the editor's own edges do not cut it off, and placed
-    // from the pointer's coordinates, which are physical. Stated on the
-    // element, over whatever placing the block's own classes give it.
+    // from the pointer's coordinates, which are physical.
     Object.assign(preview.style, {
       position: 'fixed',
       left: '0',
       top: '0',
-      margin: '0',
-      zIndex: '30',
+      // As the tabs and the handle are: over the document, and under the
+      // bars of the page the editor is on.
+      zIndex: '15',
       pointerEvents: 'none',
       opacity: '0.9',
+      padding: `${inset}px`,
+      width: `${drawn.width + inset * 2}px`,
     });
-    preview.style.width = `${drawn.width}px`;
+    // Cut to the file, where the line is more than its file.
+    if (line !== box) {
+      preview.style.height = `${drawn.height + inset * 2}px`;
+    }
+    preview.append(copy);
     own.append(preview);
     // At 0, 0 of what it is fixed to: the window, unless something round
     // the editor is transformed.
@@ -784,10 +946,13 @@ export function BlockFrameLayer({
       blocks,
       preview,
       previewOrigin: { left: placedAt.left, top: placedAt.top },
-      // Where on the block the pointer holds it, kept as it moves.
+      // Where on the copy the pointer holds it, kept as it moves: the
+      // block stays under the pointer, inside the card's edge.
       grab: {
-        left: Math.min(Math.max(drag.startX - drawn.left, 0), drawn.width),
-        top: Math.min(Math.max(drag.startY - drawn.top, 0), drawn.height),
+        left:
+          inset + Math.min(Math.max(drag.startX - drawn.left, 0), drawn.width),
+        top:
+          inset + Math.min(Math.max(drag.startY - drawn.top, 0), drawn.height),
       },
       scroller: scrollerOf(container),
       to: null,
@@ -965,7 +1130,7 @@ export function BlockFrameLayer({
           data-block-handle=""
           onClick={selectHandled}
           onPointerDown={pressHandle}
-          className="pointer-events-auto absolute z-20 flex h-8.5 w-6.5 cursor-grab touch-none items-center justify-center rounded-xs bg-current/8 text-current/70 hover:bg-current/15 active:cursor-grabbing"
+          className="pointer-events-auto absolute z-15 flex h-8.5 w-6.5 cursor-grab touch-none items-center justify-center rounded-xs bg-current/8 text-current/70 hover:bg-current/15 active:cursor-grabbing"
           style={{ left: handle.left, top: handle.top }}
         >
           <GripVertical aria-hidden className="pointer-events-none size-4.5" />

@@ -352,17 +352,25 @@ describe('editing the text of a form in the translation table', () => {
     // Listed by name, as the stage editor lists them.
     expect(rows.map((row) => row.dataset.attributeId)).toEqual(['age', 'name']);
     const [age, name] = rows;
+    if (age === undefined || name === undefined) {
+      throw new Error('The list does not offer age and name.');
+    }
+    // Listed after the others, under "Not available here", saying why once
+    // it is chosen.
+    const reason = 'This field is already in the form in this language.';
     expect(name).toHaveAttribute('aria-disabled', 'true');
-    expect(name).toHaveTextContent(
-      'This field is already in the form in this language.',
+    expect(name.closest('[role="group"]')).toHaveTextContent(
+      'Not available here',
     );
+    expect(name).not.toHaveTextContent(reason);
+    await user.click(name);
+    await waitFor(() => expect(name).toHaveTextContent(reason));
     expect(age).not.toHaveAttribute('aria-disabled', 'true');
     // New attributes are made in the stage editor.
     expect(
       within(picker).queryByRole('button', { name: /Create/ }),
     ).not.toBeInTheDocument();
 
-    if (age === undefined) throw new Error('The list does not offer age.');
     await user.click(age);
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),

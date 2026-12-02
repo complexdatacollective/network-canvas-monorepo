@@ -108,7 +108,7 @@ export function ConditionVersions({
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
   const { scope } = environment.conditions;
-  const readOnly = !environment.editable;
+  const readOnly = !environment.changesLogic;
   return (
     // Spaced by the margins of the fields in it, as every list of fields is,
     // with the same space below each version and below the whole.

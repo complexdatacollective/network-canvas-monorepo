@@ -129,6 +129,8 @@ describe('readRosterFacts', () => {
           heading,
           inferredType: { type: 'text' },
           sampleValues: [value],
+          storableTypes: [],
+          optionValues: [value],
         })),
       });
     });
@@ -144,6 +146,8 @@ describe('readRosterFacts', () => {
             heading: 'name',
             inferredType: { type: 'text' },
             sampleValues: ['Ada', 'Grace'],
+            storableTypes: [],
+            optionValues: ['Ada', 'Grace'],
           },
         ],
       });

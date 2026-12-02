@@ -115,6 +115,7 @@ const EgoFormInner = (props: EgoFormProps) => {
 
   const {
     formContent,
+    isEmpty,
     toAttributePatch,
     componentByVariable,
     fieldComponents,
@@ -280,7 +281,11 @@ const EgoFormInner = (props: EgoFormProps) => {
         onScroll={restartNudgeTimer}
       >
         <div className="interface mx-auto max-w-[80ch]">
-          <Surface spacing="lg" shadow="lg">
+          {/* A form whose every field logic hides shows nothing, and is
+              drawn without its card. It is still rendered, and submitted
+              when the participant moves on, which clears the hidden
+              answers. */}
+          <Surface spacing="lg" shadow="lg" hidden={isEmpty}>
             <FormWithoutProvider onSubmit={handleSubmitForm}>
               {formContent}
             </FormWithoutProvider>

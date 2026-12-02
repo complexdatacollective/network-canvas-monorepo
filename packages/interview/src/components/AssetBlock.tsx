@@ -8,6 +8,8 @@ import {
   assetBlockAudioRowVariants,
   assetBlockMediaVariants,
   assetBlockSpacingVariants,
+  assetBlockVideoStyle,
+  videoRatioOf,
 } from '@codaco/fresco-ui/assetBlockLayout';
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
 import Spinner from '@codaco/fresco-ui/Spinner';
@@ -71,9 +73,11 @@ function getMediaMimeType(
 // collapse to the browser-default ~150px and every size would mask identically.
 // Pin the empty element to the height its size band implies (the same bands
 // assetBlockMediaVariants caps to) so the masked screenshot reflects the real
-// video footprint. Sizeless videos fall back to a 16:9 box.
+// video footprint, as wide as the page, since an empty element has no picture
+// to take its width from. Sizeless videos fall back to a 16:9 box.
 function getE2EVideoBoxClass(size: AssetBlockSize | undefined): string {
   return cx(
+    'w-full',
     size === 'small' && 'h-48',
     size === 'medium' && 'h-96',
     size === 'large' && 'h-[60vh]',
@@ -122,6 +126,9 @@ function VideoPlayer({
   loop: boolean;
 }) {
   const [state, setState] = useState<MediaLoadState>('loading');
+  // The video's shape, which its width at each size comes from
+  // (`assetBlockMediaVariants`).
+  const [ratio, setRatio] = useState<number | undefined>(undefined);
   const captureException = useCaptureException();
 
   // Disable autoPlay and preload to prevent browser crashes in headless E2E tests.
@@ -157,12 +164,16 @@ function VideoPlayer({
         playsInline
         preload={isE2E ? 'none' : 'auto'}
         className={cx(
-          assetBlockMediaVariants({ size }),
+          assetBlockMediaVariants({ kind: 'video', size }),
           isE2E && getE2EVideoBoxClass(size),
           (state === 'loading' && !isE2E) || state === 'error'
             ? 'invisible h-0'
             : '',
         )}
+        style={assetBlockVideoStyle(ratio)}
+        onLoadedMetadata={(event) =>
+          setRatio(videoRatioOf(event.currentTarget))
+        }
         onLoadedData={() => setState('loaded')}
         onError={(e) => {
           setState('error');

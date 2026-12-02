@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type {
   Codebook,
   DynamicValueRole,
+  DynamicValueWithholding,
   Functions,
   FunctionUse,
   LocaleTag,
@@ -66,8 +67,11 @@ export type EditorOwner = Readonly<{
   definitions: TextDefinitions;
   /**
    * Writes the owner's definitions, given what they are now. Absent where
-   * they cannot be written. A condition or a function that no text uses any
-   * more stays until the owner is saved (`withoutUnusedTextDefinitions`).
+   * they are only read: the texts beneath it can then change only the
+   * wording of their logic, never its rules or cases
+   * (`DynamicTextEnvironment.changesLogic`). A condition or a function that
+   * no text uses any more stays until the owner is saved
+   * (`withoutUnusedTextDefinitions`).
    */
   writeDefinitions?: (
     update: (current: TextDefinitions) => TextDefinitions,
@@ -85,7 +89,17 @@ export type EditorEntity = Readonly<{
   role: DynamicValueRole;
   entity: 'node' | 'edge' | 'ego';
   type?: string;
+  /** Whether it is the node that the stage is placing while the text shows. */
+  placed?: true;
 }>;
+
+/**
+ * An entity that the stage offers in another setting but not here, with the
+ * reason (`dynamicValueWithheldRolesAt`): the Insert attribute menu lists it,
+ * disabled, so the researcher learns which setting offers it.
+ */
+export type WithheldEntity = EditorEntity &
+  Readonly<{ withheld: DynamicValueWithholding }>;
 
 /**
  * What the settings of a function can choose from: the values that its
@@ -141,6 +155,8 @@ export type DynamicTextEnvironment = Readonly<{
   writeDefinitions?: EditorOwner['writeDefinitions'];
   /** The entities in context, in the order in which the text names them. */
   entities: readonly EditorEntity[];
+  /** The entities that the stage offers in another setting, with why. */
+  withheldEntities?: readonly WithheldEntity[];
   codebook: Readonly<Codebook> | undefined;
   /** Whether the text is a form's, whose logic blocks can contain fields. */
   isForm: boolean;
@@ -152,6 +168,13 @@ export type DynamicTextEnvironment = Readonly<{
   formFieldVariable?: (fieldId: string) => string | undefined;
   /** Whether the text can be changed. */
   editable: boolean;
+  /**
+   * Whether its logic can be changed too, and new logic put in: the kind of
+   * each logic, its rules and its cases. Not where the owner's definitions
+   * are only read (an `EditorOwner` without `writeDefinitions`): there only
+   * the wording of each case can be changed.
+   */
+  changesLogic: boolean;
   /** A translatable string in the language being edited, with its fallback. */
   labelText: (label: unknown) => string;
   /** A condition's rules as one phrase, or empty for one with none. */

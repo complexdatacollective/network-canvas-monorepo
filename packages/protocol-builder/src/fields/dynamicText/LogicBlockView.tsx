@@ -1,13 +1,14 @@
-import { Plus, Split } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import type {
-  RichTextLogicBlocks,
-  RichTextLogicBlockViewProps,
-  RichTextLogicBranchLabelProps,
+import {
+  LogicIcon,
+  type RichTextLogicBlocks,
+  type RichTextLogicBlockViewProps,
+  type RichTextLogicBranchLabelProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
@@ -28,7 +29,8 @@ import {
   logicBlockMessages,
   LogicBlockSettings,
 } from './LogicBlockPopover.tsx';
-import { logicOptionLabel } from './logicOptions.ts';
+import { logicMessages, logicOptionLabel } from './logicOptions.ts';
+import { logicWithoutRules } from './LogicSettingsControls.tsx';
 import { logicVersionLabel } from './versionLabels.ts';
 
 const messages = defineMessages({
@@ -43,12 +45,6 @@ const messages = defineMessages({
     defaultMessage: 'Add a version for each number form of {language}',
     description:
       'Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, as a block copied from another language can. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”.',
-  },
-  emptyBranch: {
-    id: 'protocolBuilder.logicBlock.emptyBranch',
-    defaultMessage: 'Nothing is shown.',
-    description:
-      'Shown in a branch of a logic block that has no content: in that case, the participant sees nothing in its place.',
   },
 });
 
@@ -65,6 +61,7 @@ function LogicBlockView({
   editable,
   update,
   remove,
+  takeBack,
   selectKeepingFocus,
   fieldScope,
   branchesWithContent,
@@ -78,12 +75,21 @@ function LogicBlockView({
   const [openings, setOpenings] = useState(0);
   // Set while the settings ask a question over themselves.
   const asking = useRef(false);
+  // Whether the block was put in from the toolbar as its settings opened,
+  // until they close.
+  const [justPutIn, setJustPutIn] = useState(false);
   const state = logicBlockStateOf(meta, branches);
 
   const setSettingsOpen = (next: boolean) => {
     if (!next && asking.current) return;
     if (next && !open) setOpenings((count) => count + 1);
     setOpen(next);
+    if (next || !justPutIn) return;
+    setJustPutIn(false);
+    // A block whose rules were never written is taken back as its settings
+    // close, as cancelling the rules of new logic leaves nothing: a
+    // condition with no rules cannot be saved. Undo does not bring it back.
+    if (logicWithoutRules(state, environment.conditions.values)) takeBack();
   };
   const openSettings = () => setSettingsOpen(true);
   const pill =
@@ -125,25 +131,33 @@ function LogicBlockView({
           return;
         }
         setPendingLogicBlock(null);
+        setJustPutIn(true);
         openSettings();
       }}
       className="flex flex-col"
       data-logic-block={state.option}
     >
+      {/*
+        The heading wraps rather than cutting off what decides the block: in
+        a narrow editor the kind of logic and its attribute's pill go onto
+        the next line, and the settings button stays at the end.
+      */}
       <div
         contentEditable={false}
         className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
       >
-        <Split aria-hidden className="text-info size-4 shrink-0 rotate-90" />
-        <span className="text-info font-bold">
+        <LogicIcon className="text-info size-4 shrink-0" />
+        <span className="text-info shrink-0 font-bold">
           {intl.formatMessage(logicBlockMessages.title)}
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="truncate">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>
             {logicOptionLabel(intl, state.option, 'content')}
             {pill === null ? '' : ':'}
           </span>
-          {pill}
+          {pill !== null && (
+            <span className="max-w-full min-w-0 shrink-0">{pill}</span>
+          )}
         </span>
         <BlockSettingsPopover
           name="Logic block settings"
@@ -162,12 +176,17 @@ function LogicBlockView({
             onAsking={(next) => {
               asking.current = next;
             }}
-            onClose={() => setSettingsOpen(false)}
+            onClose={() => {
+              // The block is gone already.
+              setJustPutIn(false);
+              setOpen(false);
+            }}
+            justPutIn={justPutIn}
           />
         </BlockSettingsPopover>
       </div>
       {content}
-      {editable && missingAnswers.length > 0 && (
+      {editable && environment.changesLogic && missingAnswers.length > 0 && (
         <div contentEditable={false} className="px-3 pb-2 select-none">
           <Button
             size="sm"
@@ -179,7 +198,7 @@ function LogicBlockView({
           </Button>
         </div>
       )}
-      {editable && missingNumbers.length > 0 && (
+      {editable && environment.changesLogic && missingNumbers.length > 0 && (
         <div contentEditable={false} className="px-3 pb-2 select-none">
           <Button
             size="sm"
@@ -232,6 +251,6 @@ export const useLogicBlocks = (): RichTextLogicBlocks => {
   return {
     View: LogicBlockView,
     BranchLabel: LogicBranchLabel,
-    emptyBranchText: intl.formatMessage(messages.emptyBranch),
+    emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
   };
 };

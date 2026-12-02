@@ -10,6 +10,7 @@ import {
   type FunctionUse,
 } from '@codaco/protocol-validation';
 
+import { useBackToSearch } from '../useBackToSearch.ts';
 import VariablePickerList from '../VariablePickerList.tsx';
 import {
   ATTRIBUTE_MENU_LABEL,
@@ -52,6 +53,11 @@ export function AttributeMenu({
   const state = useAttributeMenuState(insert);
   const environment = useDynamicTextEnvironment();
   const [step, setStep] = useState<FunctionStep | undefined>(undefined);
+  // The keyboard goes back to the search box as a function's settings go
+  // back to the list (the settings take it as they open).
+  const { container: searchContainer, back: backToSearch } = useBackToSearch(
+    step !== undefined,
+  );
   const { writeDefinitions } = environment;
   // A menu that closes forgets the function whose settings it showed.
   // Adjusted while rendering, as React documents for state that follows
@@ -74,44 +80,49 @@ export function AttributeMenu({
 
   return (
     <AttributeMenuButton insert={insert} state={state}>
-      {step === undefined ? (
-        <AttributeList
-          label={ATTRIBUTE_MENU_LABEL}
-          onSelect={(name) => {
-            const row = parseFunctionRow(name);
-            if (row === undefined) {
+      <div ref={searchContainer} className="contents">
+        {step === undefined ? (
+          <AttributeList
+            label={ATTRIBUTE_MENU_LABEL}
+            onSelect={(name) => {
+              const row = parseFunctionRow(name);
+              if (row === undefined) {
+                state.setMenuOpen(false);
+                commands.insertInlineValue(
+                  counted !== undefined && name === counted.name
+                    ? counted.valueId
+                    : name,
+                );
+                return;
+              }
+              if (FUNCTION_CATALOG[row.kind].parameters.length > 0) {
+                setStep(row);
+                return;
+              }
+              // A function with no settings goes in at once.
+              const use = functionUseOfDraft(row.kind, row.role, {});
               state.setMenuOpen(false);
-              commands.insertInlineValue(
-                counted !== undefined && name === counted.name
-                  ? counted.valueId
-                  : name,
-              );
-              return;
-            }
-            if (FUNCTION_CATALOG[row.kind].parameters.length > 0) {
-              setStep(row);
-              return;
-            }
-            // A function with no settings goes in at once.
-            const use = functionUseOfDraft(row.kind, row.role, {});
-            state.setMenuOpen(false);
-            if (use !== undefined) insertFunction(use);
-          }}
-          onClose={close}
-          onCreated={(valueName) => commands.insertInlineValue(valueName)}
-        />
-      ) : (
-        <FunctionInsertStep
-          kind={step.kind}
-          role={step.role}
-          source={settingsSourceOf(environment)}
-          onBack={() => setStep(undefined)}
-          onInsert={(use) => {
-            insertFunction(use);
-            close();
-          }}
-        />
-      )}
+              if (use !== undefined) insertFunction(use);
+            }}
+            onClose={close}
+            onCreated={(valueName) => commands.insertInlineValue(valueName)}
+          />
+        ) : (
+          <FunctionInsertStep
+            kind={step.kind}
+            role={step.role}
+            source={settingsSourceOf(environment)}
+            onBack={() => {
+              backToSearch();
+              setStep(undefined);
+            }}
+            onInsert={(use) => {
+              insertFunction(use);
+              close();
+            }}
+          />
+        )}
+      </div>
     </AttributeMenuButton>
   );
 }
@@ -166,6 +177,9 @@ function AttributeList({
     // A function is stored with the owner of the text, so one can be
     // inserted only where the owner can be written.
     functions: environment.writeDefinitions !== undefined,
+    ...(environment.withheldEntities !== undefined && {
+      withheld: environment.withheldEntities,
+    }),
     ...(createDynamicAttribute !== undefined &&
       environment.editable && {
         createDynamicAttribute: (owner) =>
@@ -184,6 +198,7 @@ function AttributeList({
       opensStep={opensFunctionSettings}
       searchPlaceholder={intl.formatMessage(searchMessages.placeholder)}
       searchLabel={SEARCH_LABEL}
+      fillsHeight
       onSelect={onSelect}
       onOpenChange={(next) => {
         if (!next) onClose();

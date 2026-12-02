@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   assetBlockAudioRowVariants,
   assetBlockMediaVariants,
+  assetBlockVideoStyle,
+  videoRatioOf,
 } from './assetBlockLayout';
 
 /**
@@ -36,6 +38,67 @@ describe('assetBlockMediaVariants', () => {
         className: 'rounded',
       }),
     ).toBe('w-full object-contain max-h-96 rounded');
+  });
+});
+
+describe('assetBlockMediaVariants for a video', () => {
+  const RATIO = 'var(--asset-block-ratio,16/9)';
+  it.each([
+    [
+      'small',
+      `object-contain max-w-full max-h-48 mx-auto block h-auto w-[min(100%,calc(var(--spacing)*48*${RATIO}))]`,
+    ],
+    [
+      'medium',
+      `object-contain max-w-full max-h-96 mx-auto block h-auto w-[min(100%,calc(var(--spacing)*96*${RATIO}))]`,
+    ],
+    [
+      'large',
+      `object-contain max-w-full max-h-[60vh] mx-auto block h-auto w-[min(100%,calc(60vh*${RATIO}))]`,
+    ],
+  ] as const)(
+    'draws a %s video as large as an image, its element no larger than its picture: %s',
+    (size, expected) => {
+      expect(assetBlockMediaVariants({ kind: 'video', size })).toBe(expected);
+    },
+  );
+
+  it('leaves a video with no size as wide as the page', () => {
+    expect(assetBlockMediaVariants({ kind: 'video' })).toBe(
+      'w-full object-contain max-w-full',
+    );
+  });
+
+  it('draws a video being resized to the height it is dragged to', () => {
+    expect(assetBlockMediaVariants({ kind: 'video', dragged: true })).toBe(
+      `object-contain max-w-full max-h-(--asset-block-dragged-height) mx-auto block h-auto w-[min(100%,calc(var(--asset-block-dragged-height)*${RATIO}))]`,
+    );
+  });
+});
+
+describe('videoRatioOf', () => {
+  const video = (width: number, height: number) =>
+    Object.defineProperties(document.createElement('video'), {
+      videoWidth: { value: width },
+      videoHeight: { value: height },
+    });
+
+  it('is the width over the height of a video that has said how large it is', () => {
+    expect(videoRatioOf(video(640, 360))).toBeCloseTo(16 / 9);
+  });
+
+  it('is unknown until then', () => {
+    expect(videoRatioOf(video(0, 0))).toBeUndefined();
+  });
+});
+
+describe('assetBlockVideoStyle', () => {
+  it('gives a known ratio to the video', () => {
+    expect(assetBlockVideoStyle(2)).toEqual({ '--asset-block-ratio': '2' });
+  });
+
+  it('gives nothing while the ratio is unknown', () => {
+    expect(assetBlockVideoStyle(undefined)).toBeUndefined();
   });
 });
 

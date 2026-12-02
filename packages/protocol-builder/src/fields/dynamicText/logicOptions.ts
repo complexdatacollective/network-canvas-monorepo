@@ -123,6 +123,12 @@ export const logicMessages = defineMessages({
     description:
       'Why the logic for singular or plural numbers cannot be chosen: no number attribute is available where the text is shown.',
   },
+  emptyBranch: {
+    id: 'protocolBuilder.logicBlock.emptyBranch',
+    defaultMessage: 'Nothing is shown.',
+    description:
+      'Shown in a branch of a logic block that has no content: in that case, the participant sees nothing in its place.',
+  },
 });
 
 /** What the Logic control calls `option`, for wording or for content. */

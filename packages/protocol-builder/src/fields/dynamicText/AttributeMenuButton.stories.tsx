@@ -81,11 +81,17 @@ export const FromTheButton: Story = {
     await userEvent.click(editor);
     await userEvent.keyboard('Say ');
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Attribute' }));
+    const button = canvas.getByRole('button', { name: 'Attribute' });
+    await userEvent.click(button);
     const menu = within(
       await body.findByRole('dialog', { name: ATTRIBUTE_MENU_LABEL }),
     );
+    // The button is the menu's trigger: filled as the other menu buttons of
+    // the toolbar are while their menus are open.
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(button).toHaveAttribute('data-popup-open');
     await userEvent.click(menu.getByRole('button', { name: 'Say hello' }));
+    await waitFor(() => expect(button).not.toHaveAttribute('data-popup-open'));
 
     await waitFor(() => expect(editor).toHaveTextContent(/^Say hello$/));
     await waitFor(() => expect(editor).toHaveFocus());
@@ -104,9 +110,18 @@ export const FromABrace: Story = {
     const editor = await canvas.findByRole('textbox', { name: 'Prompt' });
     await userEvent.click(editor);
     await userEvent.keyboard('Hi {{');
-    const menu = within(
-      await body.findByRole('dialog', { name: ATTRIBUTE_MENU_LABEL }),
-    );
+    const popup = await body.findByRole('dialog', {
+      name: ATTRIBUTE_MENU_LABEL,
+    });
+    const menu = within(popup);
+    // Tab stays in the menu, round its own controls: never out of it to the
+    // toolbar or the page.
+    const hello = menu.getByRole('button', { name: 'Say hello' });
+    hello.focus();
+    await userEvent.tab();
+    await expect(hello).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(hello).toHaveFocus();
     // Chosen, it takes the brace's place.
     await userEvent.click(menu.getByRole('button', { name: 'Say hello' }));
     await waitFor(() => expect(editor).toHaveTextContent(/^Hi hello$/));

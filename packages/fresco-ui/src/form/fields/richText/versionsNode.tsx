@@ -37,6 +37,7 @@ import {
 } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { distinctReadings } from '@codaco/shared-consts';
 
 import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import {
@@ -56,6 +57,8 @@ import { emojiMenuItems, loadEmoji } from './emojiMenu';
 import type { RichTextEmojiMenuItem } from './EmojiMenuList';
 import { emojiSuggestionsShowing } from './emojiSuggestionState';
 import { contentInSchema, readableContent } from './fitToSchema';
+import { redrawWithInlineValues } from './inlineValueNode';
+import { takeBackInsertion } from './insertionTakeBack';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -130,8 +133,6 @@ type NestedEditing = Readonly<{
    * element in `'settings'` mode, which shows its versions' values.
    */
   valueSpec?: (id: string) => DOMOutputSpec | undefined;
-  /** Changes whenever what any value is drawn as changes. */
-  valuesVersion?: string;
   /** What the field gives a version's Show field (`RichTextVersionField`). */
   versionField?: VersionFieldSupport;
 }>;
@@ -205,6 +206,15 @@ export type RichTextVersionsHandle = Readonly<{
   update: (change: RichTextVersionsChange) => void;
   /** Deletes the element, as one undoable edit, with the caret where it was. */
   remove: () => void;
+  /**
+   * Takes back an element just put in around `wrapped` (a line's inline
+   * content, the words that it wrapped), as if it had never been: when
+   * nothing outside it has changed since, the document and its undo history
+   * return to what they were before it was put in, so Undo does not bring it
+   * back (see `takeBackInsertion`). Otherwise `wrapped` goes where the
+   * element is, in its place, as one undoable edit, with the caret after it.
+   */
+  takeBack: (wrapped: readonly JSONContent[]) => void;
   /** Selects the element in its line and gives the line the keyboard. */
   select: () => void;
 }>;
@@ -515,7 +525,7 @@ const versionClasses = cx('contents');
 // the baseline of the version's first line.
 // In a field too narrow for the label beside a line of words, the label sits
 // above its line instead (see the grid's own classes).
-const versionLabelClasses = cx('py-1 select-none @max-sm/rich-text:pb-0');
+const versionLabelClasses = cx('py-1 select-none @max-lg/rich-text:pb-0');
 // Inside another version the rows are always stacked, so the whole message
 // reads as an outline: a case, then what it shows, indented under it.
 const nestedVersionLabelClasses = cx('py-1 pb-0 select-none');
@@ -903,7 +913,10 @@ function VersionRowsView({
       data-versions-element=""
       data-expanded={expanded || undefined}
       data-always-open={alwaysOpen || undefined}
-      className="mx-0.5"
+      // Space between the pill and the words beside it. Open, the versions
+      // take the whole width of the line when their rows stack, and a margin
+      // would push them past its edge.
+      className={expanded ? undefined : 'mx-0.5'}
     >
       {!alwaysOpen && (
         <>
@@ -974,11 +987,14 @@ function VersionRowsView({
           // out of the field.
           'max-w-full grid-cols-[fit-content(16rem)_minmax(0,1fr)] items-start gap-x-3 gap-y-2 align-baseline',
           // The field's text area is the container. Its width, not the
-          // window's, decides when the rows stack; inside a version they
-          // always do, for the room each level of nesting would take.
+          // window's, decides when the rows stack: below 32rem (a cell of a
+          // table, a narrow window), where a label beside its line would
+          // leave the line too little room for its words and values. Inside
+          // a version they always stack, for the room each level of nesting
+          // would take.
           insideVersion
             ? 'w-full grid-cols-[minmax(0,1fr)] gap-y-1'
-            : '@max-sm/rich-text:w-full @max-sm/rich-text:grid-cols-[minmax(0,1fr)] @max-sm/rich-text:gap-y-1',
+            : '@max-lg/rich-text:w-full @max-lg/rich-text:grid-cols-[minmax(0,1fr)] @max-lg/rich-text:gap-y-1',
           'border-primary/40 bg-primary/5 rounded-sm border border-dashed',
           insideVersion ? 'px-2 py-1.5' : 'px-3 py-2',
           // With no pill to show it, the element being selected in the line
@@ -1096,6 +1112,23 @@ const createVersionsHandle = ({
       );
       editor.view.focus();
     },
+    takeBack: (wrapped) => {
+      const at = position();
+      const node = at === undefined ? null : editor.state.doc.nodeAt(at);
+      if (at === undefined || node === null || !editor.isEditable) return;
+      if (takeBackInsertion(editor, at)) return;
+      const { schema } = editor;
+      const nodes = readableContent(
+        contentInSchema(wrapped, schema),
+        schema,
+      ).map((each) => schema.nodeFromJSON(each));
+      const tr = editor.state.tr.replaceWith(at, at + node.nodeSize, nodes);
+      const after = nodes.reduce((end, each) => end + each.nodeSize, at);
+      editor.view.dispatch(
+        tr.setSelection(TextSelection.create(tr.doc, after)).scrollIntoView(),
+      );
+      editor.view.focus();
+    },
     select: () => {
       const at = position();
       if (at === undefined) return;
@@ -1110,35 +1143,39 @@ const createVersionsHandle = ({
   return handle;
 };
 
-/** A value in an inline logic pill, drawn as the field draws values. */
-function DrawnValue({ id }: { id: string }) {
+/**
+ * A value in an inline logic pill, drawn as the field draws values: as the
+ * frame mounts, and again whenever what values are drawn as changes, at the
+ * same moment as the values in the text (`redrawWithInlineValues`), once
+ * the field gives its newest values. Drawing it again from a render of the
+ * pill would read the values of the render before, which the field has not
+ * yet replaced (an attribute that exists would be drawn as deleted).
+ */
+function DrawnValue({ id, editor }: { id: string; editor: Editor }) {
   const nested = useContext(NestedEditingContext);
   const spec = nested?.valueSpec;
-  const version = nested?.valuesVersion;
   const tokenLabel = nested?.tokenLabel;
-  // Drawn as the frame mounts, and again whenever what values are drawn as
-  // changes (`version`), which gives the callback a new identity.
   const draw = useCallback(
     (frame: HTMLSpanElement | null) => {
-      if (frame === null) return;
-      frame.dataset.drawn = version ?? '';
-      const drawn = spec?.(id);
-      if (drawn === undefined) {
-        frame.textContent = tokenLabel?.(id) ?? id;
-        return;
-      }
-      frame.replaceChildren(
-        DOMSerializer.renderSpec(frame.ownerDocument, drawn).dom,
-      );
+      if (frame === null) return undefined;
+      const fill = () => {
+        const drawn = spec?.(id);
+        if (drawn === undefined) {
+          frame.textContent = tokenLabel?.(id) ?? id;
+          return;
+        }
+        frame.replaceChildren(
+          DOMSerializer.renderSpec(frame.ownerDocument, drawn).dom,
+        );
+      };
+      fill();
+      return redrawWithInlineValues(editor, fill);
     },
-    [id, spec, version, tokenLabel],
+    [editor, id, spec, tokenLabel],
   );
+  // At the size the value is drawn at anywhere else, inside logic or not.
   return (
-    <span
-      ref={draw}
-      data-inline-logic-value={id}
-      className="mx-0.5 inline text-[0.8em]"
-    />
+    <span ref={draw} data-inline-logic-value={id} className="mx-0.5 inline" />
   );
 }
 
@@ -1209,10 +1246,10 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
     [attributes.versions, valueWords],
   );
   // What a screen reader calls the pill: what the consumer calls the logic,
-  // then every version it shows, in full.
+  // then every version it shows, in full, each wording once.
   const accessibleName = useMemo(() => {
-    const shown = attributes.versions
-      .map((version) =>
+    const shown = distinctReadings(
+      attributes.versions.map((version) =>
         inlineLogicPreviewText(
           inlineLogicVersionPreview(
             version.key,
@@ -1222,8 +1259,9 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
           ),
           valueWords,
         ),
-      )
-      .filter((text) => text !== '');
+      ),
+      (text) => text,
+    );
     const label = attributes.label.trim();
     if (shown.length === 0) return label;
     return label === '' ? shown.join(' / ') : `${label}: ${shown.join(' / ')}`;
@@ -1291,7 +1329,7 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
         <InlineLogicPillContent
           versions={previews}
           fallback={attributes.summary ?? attributes.label}
-          renderValue={(id) => <DrawnValue id={id} />}
+          renderValue={(id) => <DrawnValue id={id} editor={editor} />}
         />
       </span>
     </NodeViewWrapper>

@@ -3,7 +3,7 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { Popover } from '@codaco/fresco-ui/Popover';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
@@ -17,11 +17,11 @@ import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
 import type { ValuePopoverProps } from './codebookDefinitionSlot.ts';
+import { definitionPopoverMessages } from './definitionPopoverMessages.ts';
 import {
   DynamicAttributeFields,
-  dynamicAttributeNameIssue,
+  dynamicAttributeDraftIssues,
   dynamicAttributeOf,
-  dynamicAttributeValueIssue,
   typeNameIn,
   withDynamicAttribute,
   withTextDefinitions,
@@ -30,24 +30,11 @@ import {
   type TextDefinitions,
   useDynamicTextEnvironment,
 } from './editorEnvironment.ts';
+import {
+  PillPopoverContent,
+  PillPopoverHeading,
+} from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
-
-const messages = defineMessages({
-  of: {
-    id: 'protocolBuilder.dynamicAttributePopover.of',
-    defaultMessage:
-      '{entity, select, node {Dynamic attribute of {type} nodes} edge {Dynamic attribute of {type} edges} other {Dynamic attribute of the participant}}',
-    description:
-      'Second line of the heading of the settings of a dynamic attribute that its pill in text opens, saying what it belongs to. entity is node, edge or ego (the participant); type is the name of the node or edge type, such as “Person” or “Knows”.',
-  },
-  appliesEverywhere: {
-    id: 'protocolBuilder.dynamicAttributePopover.appliesEverywhere',
-    defaultMessage:
-      'Changes apply everywhere that this dynamic attribute is used.',
-    description:
-      'Note in the settings of a dynamic attribute that its pill in text opens: the dynamic attribute belongs to the codebook, so a change shows in every text that shows it.',
-  },
-});
 
 /** What the settings of a codebook definition opened from a pill say. */
 const codebookDefinitionPopoverMessages = defineMessages({
@@ -182,8 +169,9 @@ function DynamicAttributeSettings({
   // change made elsewhere meanwhile is not one of them.
   const [opened] = useState(stored);
   const [entityDefinition, setEntityDefinition] = useState(stored);
-  const [nameError, setNameError] = useState<string>();
-  const [valueError, setValueError] = useState<string>();
+  // Problems are shown once closing has been refused for them, and from then
+  // on always as the draft now has them (see `dynamicAttributeDraftIssues`).
+  const [submitted, setSubmitted] = useState(false);
   const [refusal, setRefusal] = useState<string>();
   const draft = dynamicAttributeOf(entityDefinition, id) ?? {
     name: '',
@@ -205,24 +193,13 @@ function DynamicAttributeSettings({
   // may close.
   const commit = async (): Promise<boolean> => {
     if (!editable || entityDefinition === opened) return true;
-    const issue = dynamicAttributeNameIssue(
+    const { written, blocks } = dynamicAttributeDraftIssues(
       subject,
       entityDefinition,
       id,
-      draft.name,
     );
-    const written = withDynamicAttribute(entityDefinition, id, {
-      name: normalizeCodebookName(draft.name),
-      text: draft.text,
-    });
-    const valueIssue = dynamicAttributeValueIssue(subject, written, id);
-    setNameError(issue);
-    setValueError(valueIssue.value);
-    if (
-      issue !== undefined ||
-      valueIssue.value !== undefined ||
-      valueIssue.showsItself
-    ) {
+    if (blocks) {
+      setSubmitted(true);
       return false;
     }
     const outcome = await saveDynamicAttribute(
@@ -245,6 +222,12 @@ function DynamicAttributeSettings({
     if (await commit()) onOpenChange(false);
   };
 
+  const issues = submitted
+    ? dynamicAttributeDraftIssues(subject, entityDefinition, id)
+    : undefined;
+  const nameError = issues?.name;
+  const valueError = issues?.value;
+
   return (
     <Popover
       open={open}
@@ -253,31 +236,34 @@ function DynamicAttributeSettings({
         else void close();
       }}
     >
-      <PopoverContent
+      <PillPopoverContent
         anchor={anchor}
-        side="bottom"
-        align="start"
         aria-labelledby={headingId}
-        className="max-h-[80vh] w-[min(32rem,90vw)] overflow-y-auto"
+        className="w-[min(32rem,90vw)]"
       >
         <div data-dynamic-attribute-popover={id}>
-          <Heading id={headingId} level="h4" margin="none">
-            {draft.name === '' ? storedName : draft.name}
-          </Heading>
-          <Paragraph intent="smallText" emphasis="muted" margin="none">
-            {intl.formatMessage(messages.of, {
-              entity: subject.entity,
-              type: typeName,
-            })}
-          </Paragraph>
+          <PillPopoverHeading>
+            <Heading id={headingId} level="h4" margin="none">
+              {draft.name === '' ? storedName : draft.name}
+            </Heading>
+            <Paragraph intent="smallText" emphasis="muted" margin="none">
+              {intl.formatMessage(
+                definitionPopoverMessages.dynamicAttributeOf,
+                {
+                  entity: subject.entity,
+                  type: typeName,
+                },
+              )}
+            </Paragraph>
+          </PillPopoverHeading>
           <Alert
             variant="info"
             appearance="soft"
             density="compact"
-            className="my-4"
+            className="mb-4"
           >
             <AlertDescription>
-              {intl.formatMessage(messages.appliesEverywhere)}
+              {intl.formatMessage(definitionPopoverMessages.appliesEverywhere)}
             </AlertDescription>
           </Alert>
           <DynamicAttributeFields
@@ -325,7 +311,7 @@ function DynamicAttributeSettings({
             </div>
           )}
         </div>
-      </PopoverContent>
+      </PillPopoverContent>
     </Popover>
   );
 }

@@ -140,4 +140,43 @@ describe('Popover', () => {
     expect(props?.collisionPadding).toBeUndefined();
     expect(props?.collisionBoundary).toBeUndefined();
   });
+
+  /**
+   * A popup placed by `anchor` alone has no trigger for Base UI to hand focus
+   * on to past its edges: Tab would leave focus on the page's body with the
+   * popup still open.
+   */
+  it('keeps Tab among its own controls when it keepsFocus', async () => {
+    const user = userEvent.setup();
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    render(
+      <>
+        <button type="button">Before</button>
+        <Popover open>
+          <PopoverContent anchor={anchor} aria-label="Picker" keepsFocus>
+            <button type="button">First</button>
+            <button type="button" disabled>
+              Unavailable
+            </button>
+            <button type="button">Last</button>
+          </PopoverContent>
+        </Popover>
+        <button type="button">After</button>
+      </>,
+    );
+    const popup = await screen.findByRole('dialog', { name: 'Picker' });
+    const first = within(popup).getByRole('button', { name: 'First' });
+    const last = within(popup).getByRole('button', { name: 'Last' });
+
+    last.focus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(first).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Picker' })).toBeInTheDocument();
+    anchor.remove();
+  });
 });

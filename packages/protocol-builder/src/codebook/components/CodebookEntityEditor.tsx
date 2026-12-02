@@ -32,6 +32,7 @@ import {
   EdgeColorSequence,
   NodeColorSequence,
   type NodeShapeReference,
+  LABEL_DEFINITION_KEY,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -458,6 +459,8 @@ const unavailableImageIssue = (
 type CodebookEntityFieldsProps = Readonly<{
   subject: CodebookSubject;
   draft: CodebookEntityDraft;
+  /** The definition the editor was opened to (`CodebookDefinitionSectionProps`). */
+  focus?: string;
   /**
    * Changes the draft, given it as it is at the moment of the change, so
    * that changes made one after another before the next render all count.
@@ -478,6 +481,7 @@ type CodebookEntityFieldsProps = Readonly<{
 function CodebookEntityFields({
   subject,
   draft,
+  focus,
   onUpdate,
   errors = {},
   disabled = false,
@@ -491,6 +495,7 @@ function CodebookEntityFields({
     draft,
     onDraftChange: onUpdate,
     disabled,
+    ...(focus === undefined ? {} : { focus }),
   };
   const dynamicAttributes = DynamicAttributesSection !== undefined && (
     <DynamicAttributesSection {...definitionProps} />
@@ -714,6 +719,11 @@ type CommonEditorProps = Readonly<{
   /** Disables editing and submission without discarding the current draft. */
   readOnly?: boolean;
   /**
+   * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a node
+   * type's Label, or the id of a dynamic attribute.
+   */
+  focus?: string;
+  /**
    * Writes the section, and answers with what became of it.
    *
    * `promote` names the files imported while the editor was open, such as a
@@ -773,6 +783,7 @@ export default function CodebookEntityEditor(props: CodebookEntityEditorProps) {
 function EntityEditor({
   dialog,
   subject,
+  focus,
   initialDraft,
   existingEntityNames,
   readOnly = false,
@@ -964,6 +975,7 @@ function EntityEditor({
       <CodebookEntityFields
         subject={subject}
         draft={draft}
+        {...(focus === undefined ? {} : { focus })}
         onUpdate={setDraft}
         errors={errors}
         disabled={interactionDisabled}
@@ -1025,6 +1037,18 @@ function EntityEditor({
         {...(dialog.finalFocus === undefined
           ? {}
           : { finalFocus: dialog.finalFocus })}
+        // Opened to a node type's Label, the dialog starts in its editor
+        // (the Label section opens expanded for it). The one place that
+        // focus is put there: the dialog decides where focus starts, and an
+        // editor that took focus itself would race it.
+        {...(focus === LABEL_DEFINITION_KEY
+          ? {
+              initialFocus: () =>
+                formRef.current?.querySelector<HTMLElement>(
+                  '[data-label-section] [contenteditable="true"]',
+                ) ?? true,
+            }
+          : {})}
         footer={actions}
       >
         {form()}

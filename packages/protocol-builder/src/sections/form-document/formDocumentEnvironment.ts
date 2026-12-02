@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { MessageDescriptor, IntlShape } from '@codaco/app-i18n/messages';
 import type {
+  Codebook,
   InterfaceText,
   LocaleTag,
   Variables,
@@ -18,7 +19,11 @@ import {
   buildVariableRoleMap,
   type VariableRoleMap,
 } from '../../codebook/variableRoles.ts';
-import { attributeGroupMessages } from '../../fields/attributeGroups.ts';
+import {
+  entityGroupMessages,
+  entityHeading,
+  nodeTypeColor,
+} from '../../fields/attributeGroups.ts';
 import type { DynamicMessageSite } from '../../fields/dynamicText/messageSite.ts';
 import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
@@ -177,21 +182,35 @@ export function useFormStageEnvironment(): FormDocumentStageEnvironment {
   return editing;
 }
 
-/** The heading of the group of attributes that a form about `subject` lists. */
-const subjectGroupLabel = (
+/**
+ * The entity under which the field picker of a form about `subject` lists
+ * its attributes, as the Insert attribute menu names it (Participant, Node,
+ * Edge), with the node type's colour where `codebook` is given.
+ */
+const subjectHeading = (
+  intl: IntlShape,
   subject: CodebookSubject | undefined,
-): MessageDescriptor =>
-  subject?.entity === 'ego'
-    ? attributeGroupMessages.ego
-    : subject?.entity === 'edge'
-      ? attributeGroupMessages.edge
-      : attributeGroupMessages.node;
+  codebook: Readonly<Codebook> | undefined,
+): NonNullable<VariablePickerGroup['entity']> => {
+  if (subject?.entity === 'ego') return entityHeading(intl, 'ego', undefined);
+  if (subject?.entity === 'edge') return entityHeading(intl, 'edge', undefined);
+  return entityHeading(intl, 'node', nodeTypeColor(codebook, subject?.type));
+};
 
 /** The role map, read once for every list that a form editor draws. */
 export const roleMapFor = (
   protocolContext: ProtocolBuilderProtocolContext,
   answeredFor: string | undefined,
 ): VariableRoleMap => buildVariableRoleMap(protocolContext, answeredFor);
+
+/**
+ * Where every field picker of a form (a new field's list and the Attribute
+ * picker in a field's settings) lists an attribute that cannot be chosen:
+ * after those that can, under "Not available here", with its reason shown
+ * once it is chosen. One value, so that the two pickers of the same choice
+ * cannot differ.
+ */
+export const FIELD_PICKER_UNAVAILABLE_DISPLAY = 'grouped' as const;
 
 /**
  * The attributes that a field of the form can collect, as one group of the
@@ -205,6 +224,7 @@ export const roleMapFor = (
 export const fieldAttributeGroup = ({
   intl,
   subject,
+  codebook,
   variables,
   roleMap,
   rules,
@@ -213,14 +233,21 @@ export const fieldAttributeGroup = ({
 }: Readonly<{
   intl: IntlShape;
   subject: CodebookSubject | undefined;
+  /** The protocol's codebook, for the colour of the node type's heading. */
+  codebook: Readonly<Codebook> | undefined;
   variables: Readonly<Variables>;
   roleMap: VariableRoleMap;
   rules: FormAttributeRules;
   taken: Iterable<string>;
   held: string | undefined;
 }>): VariablePickerGroup => {
-  const label = intl.formatMessage(subjectGroupLabel(subject));
-  if (subject === undefined) return { id: 'attributes', label, options: [] };
+  // Headed as the Insert attribute menu heads the same attributes: the
+  // entity, then "Attributes" (design §21.5).
+  const label = intl.formatMessage(entityGroupMessages.attributes);
+  const entity = subjectHeading(intl, subject, codebook);
+  if (subject === undefined) {
+    return { id: 'attributes', label, entity, options: [] };
+  }
   const pool = attributeChoices(
     variables,
     isCollectableType,
@@ -247,7 +274,7 @@ export const fieldAttributeGroup = ({
     intl.formatMessage(attributeAvailabilityMessages.sameStageField),
     held,
   );
-  return { id: 'attributes', label, options };
+  return { id: 'attributes', label, entity, options };
 };
 
 /**

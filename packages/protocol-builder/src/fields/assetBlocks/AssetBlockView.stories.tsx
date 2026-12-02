@@ -415,6 +415,11 @@ type Layout = Readonly<{
   left: number;
   /** The picture's size: a square, as tall as the size holds it to. */
   size: 'medium' | 'large';
+  /**
+   * How wide the picture's column is, where it is narrower than the size
+   * holds the picture to: the square is then as tall as it is wide.
+   */
+  wide?: number;
 }>;
 
 // How tall each size holds a picture to (`assetBlockMediaVariants`) in a
@@ -426,12 +431,18 @@ const SIZE_PIXELS = { medium: 384, large: 540 } as const;
  * says: where its settings fit beside their button is what the stories that
  * use it are about. The settings of a picture are 628 pixels wide and about
  * 390 tall, and stand 10 pixels from their button, which is 40 pixels square,
- * at the picture's end and over its top. Under or over the button, their end
+ * inside the picture's top end corner. Under or over the button, their end
  * is at the end of the picture, where their arrow, which points at the
- * button's middle, keeps them; beside it, their top is 52 pixels above the
+ * button's middle, keeps them; beside it, their top is 10 pixels below the
  * picture's.
  */
-const placedIn = ({ frame, above, left, size }: Layout): Story['render'] =>
+const placedIn = ({
+  frame,
+  above,
+  left,
+  size,
+  wide = SIZE_PIXELS[size],
+}: Layout): Story['render'] =>
   function Placed(args) {
     return (
       <div
@@ -441,7 +452,7 @@ const placedIn = ({ frame, above, left, size }: Layout): Story['render'] =>
         style={{ width: frame.wide, height: frame.tall }}
       >
         <div style={{ height: above }} />
-        <div style={{ marginLeft: left, width: SIZE_PIXELS[size] }}>
+        <div style={{ marginLeft: left, width: wide }}>
           <DrawnBlock {...args} attributes={{ ...args.attributes, size }} />
         </div>
         <div className="h-[800px]" />
@@ -539,7 +550,8 @@ export const SettingsAboveTheButton: Story = {
 /**
  * Where they would come to the corner below the button and do not fit
  * above it, they open at the end of the line: the right, in text that reads
- * left to right.
+ * left to right. Beside the button they end above the corner of a picture
+ * 450 pixels tall, which they would come to below it.
  */
 export const SettingsAtTheEndOfTheLine: Story = {
   tags: ONE_DIRECTION,
@@ -547,7 +559,8 @@ export const SettingsAtTheEndOfTheLine: Story = {
     frame: { wide: 1200, tall: 900 },
     above: 80,
     left: 40,
-    size: 'medium',
+    size: 'large',
+    wide: 450,
   }),
   play: opensOn('right', 'small'),
 };
@@ -1080,5 +1093,272 @@ export const ResizedByDragging: Story = {
         ),
       ).toBeLessThanOrEqual(1),
     );
+  },
+};
+
+/** A pointer event at (`x`, `y`) of the window, as a mouse sends it. */
+const pointerAt = (
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  on: EventTarget,
+  x: number,
+  y: number,
+) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+    }),
+  );
+
+const middleOf = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
+};
+
+/**
+ * A small picture, selected, in the middle of its line. Its drag handle
+ * stands in the gutter at the start of the line, 40 pixels before it, where
+ * every block's handle does, and not beside the picture; its tab stands
+ * inside the picture's top corner, off the block above. While its resize
+ * corner is dragged, the pointer stays over the picture, wherever it goes.
+ * Dragged by the handle, the copy that follows the pointer is the picture
+ * itself, cut to it, without the corner that resizes it.
+ */
+export const MovedByItsHandle: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.ownerDocument;
+    const { block, image } = await waitFor(() => {
+      const found =
+        canvasElement.querySelector<HTMLElement>('[data-asset-block]');
+      const media = found?.querySelector('img');
+      if (found === null || media === null || media === undefined) {
+        throw new Error('No picture yet');
+      }
+      if (!isDrawn(media)) throw new Error('The picture is not drawn yet');
+      return { block: found, image: media };
+    });
+    await userEvent.click(image);
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+    const host = block.closest('[data-block-frames-host]');
+    if (host === null) throw new Error('No frames');
+    const box = await waitFor(() => {
+      const found = block.querySelector('[data-block-boxed]');
+      if (found === null) throw new Error('No picture drawn');
+      return found;
+    });
+    const picture = box.getBoundingClientRect();
+    const line = block.getBoundingClientRect();
+    // Small, so much narrower than its line.
+    await expect(picture.width).toBeLessThan(line.width - 100);
+
+    const over = middleOf(box);
+    pointerAt('pointermove', image, over.x, over.y);
+    const grip = await waitFor(() => {
+      const found = host.querySelector<HTMLElement>('[data-block-handle]');
+      if (found === null) throw new Error('No handle');
+      return found;
+    });
+    await expect(
+      Math.round(line.left - grip.getBoundingClientRect().left),
+    ).toBe(40);
+    const handleTop = grip.getBoundingClientRect().top;
+
+    const tab = block.querySelector('[data-block-tab]');
+    if (tab === null) throw new Error('No tab');
+    const tabBox = tab.getBoundingClientRect();
+    await expect(tabBox.top).toBeGreaterThanOrEqual(picture.top);
+    await expect(tabBox.right).toBeLessThanOrEqual(picture.right);
+
+    // The resize corner dragged down, below the picture, over the text
+    // after it: the handle stays beside the picture.
+    const corner = within(block).getByRole('slider', { name: 'Display size' });
+    await dragHandle(corner, { x: 0, y: 160 }, { release: false });
+    await expect(grip.isConnected).toBe(true);
+    await expect(grip.getBoundingClientRect().top).toBe(handleTop);
+    corner.dispatchEvent(
+      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
+    );
+    await expect(block).toHaveAttribute('data-selected');
+
+    // Picked up by the handle.
+    pointerAt('pointermove', image, over.x, over.y);
+    const held = await waitFor(() => {
+      const found = host.querySelector('[data-block-handle]');
+      if (found === null) throw new Error('No handle');
+      return found;
+    });
+    const from = middleOf(held);
+    pointerAt('pointerdown', held, from.x, from.y);
+    for (let step = 1; step <= 6; step += 1) {
+      pointerAt('pointermove', page, from.x + step * 4, from.y - step * 12);
+    }
+    const preview = await waitFor(() => {
+      const found = host.querySelector('[data-block-drag-preview]');
+      if (!(found instanceof HTMLElement)) throw new Error('No preview');
+      return found;
+    });
+    await expect(preview.querySelector('img')).not.toBeNull();
+    await expect(preview.querySelector('[data-asset-block-resize]')).toBeNull();
+    await expect(preview.querySelector('[data-block-tab]')).toBeNull();
+    const copied = preview.getBoundingClientRect();
+    await expect(copied.width).toBeCloseTo(picture.width, 0);
+    await expect(copied.height).toBeCloseTo(picture.height, 0);
+    // The picture, drawn in the middle of its element, is in the middle of
+    // the copy: the copy shows the picture and nothing beside it.
+    const copiedImage = preview.querySelector('img');
+    if (copiedImage === null) throw new Error('No picture in the copy');
+    const shown = middleOf(copiedImage);
+    const middle = middleOf(preview);
+    await expect(shown.x).toBeCloseTo(middle.x, 0);
+    await expect(shown.y).toBeCloseTo(middle.y, 0);
+
+    // Escape puts it down where it was.
+    page.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    pointerAt('pointerup', page, from.x, from.y);
+    await waitFor(() =>
+      expect(host.querySelector('[data-block-drag-preview]')).toBeNull(),
+    );
+  },
+};
+
+// A video drawn as a page draws one. Without a file, so that it never plays:
+// it says it is 640 by 320 pixels, and keeps that shape, as a file of that
+// size would once it loaded.
+const VideoView = createAssetBlockView({
+  useAsset: () => ({ kind: 'video', name: 'walkthrough.mp4' }),
+  Preview: ({ name, className }) => (
+    // oxlint-disable-next-line jsx-a11y/media-has-caption -- a stand-in with no file
+    <video
+      aria-label={name}
+      className={className}
+      style={{ aspectRatio: '2' }}
+      ref={(video) => {
+        if (video === null) return;
+        Object.defineProperties(video, {
+          videoWidth: { value: 640, configurable: true },
+          videoHeight: { value: 320, configurable: true },
+        });
+        video.dispatchEvent(new Event('loadedmetadata'));
+      }}
+    />
+  ),
+});
+
+/** Clicks `video` at `y`, and says whether the click was let through. */
+const clickAt = (video: HTMLVideoElement, y: number): boolean => {
+  const { left, width } = video.getBoundingClientRect();
+  return video.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      clientX: left + width / 2,
+      clientY: y,
+    }),
+  );
+};
+
+/**
+ * A click on a video's picture, in a field that can be changed, selects the
+ * block without starting or stopping the video; the bar of controls along
+ * its bottom still works, and so does a click on a video that cannot be
+ * changed.
+ */
+export const ClickOnAVideosPicture: Story = {
+  render: (args) => (
+    <div className="w-[600px]">
+      <div data-testid="editable">
+        <VideoView {...args} />
+      </div>
+      <div data-testid="read-only">
+        <VideoView {...args} editable={false} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const videoIn = (testId: string) => {
+      const found = within(canvasElement)
+        .getByTestId(testId)
+        .querySelector('video');
+      if (found === null) throw new Error(`No video in ${testId}`);
+      return found;
+    };
+    const editable = videoIn('editable');
+    const { top, bottom } = editable.getBoundingClientRect();
+    await expect(bottom - top).toBeGreaterThan(PLAYER_CONTROLS_HEIGHT + 20);
+    // The picture: the click does not reach the player.
+    await expect(clickAt(editable, top + 10)).toBe(false);
+    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT - 2)).toBe(
+      false,
+    );
+    // The bar of controls: it does.
+    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT + 2)).toBe(
+      true,
+    );
+    await expect(clickAt(editable, bottom - 4)).toBe(true);
+    // Where nothing can be changed, a click is the player's.
+    const readOnly = videoIn('read-only');
+    await expect(
+      clickAt(readOnly, readOnly.getBoundingClientRect().top + 10),
+    ).toBe(true);
+  },
+};
+
+/**
+ * A video held to a size is drawn as large as an image of the same shape:
+ * as tall as the size, and no wider than the page, even where the file is
+ * smaller than that (this one is 640 by 320 pixels). Its element is exactly
+ * its picture, so that its frame, its corner and its controls are all the
+ * picture's.
+ */
+export const VideoAtEverySize: Story = {
+  args: { selected: false },
+  render: (args) => (
+    <div className="w-[900px]">
+      {(['small', 'medium', 'large'] as const).map((size) => (
+        <div key={size} data-testid={size}>
+          <VideoView {...args} attributes={{ ...args.attributes, size }} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.ownerDocument.defaultView;
+    if (page === null) throw new Error('No window');
+    const heights = { small: 192, medium: 384, large: page.innerHeight * 0.6 };
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const block = within(canvasElement).getByTestId(size);
+      const video = block.querySelector('video');
+      if (video === null) throw new Error(`No ${size} video`);
+      await waitFor(() => {
+        const drawn = video.getBoundingClientRect();
+        const width = Math.min(900, heights[size] * 2);
+        expect(drawn.width, `${size} width`).toBeCloseTo(width, 0);
+        expect(drawn.height, `${size} height`).toBeCloseTo(width / 2, 0);
+        // Centred on its line.
+        const line = block.getBoundingClientRect();
+        expect(drawn.left - line.left).toBeCloseTo(line.right - drawn.right, 0);
+        // What its frame goes round is the element itself.
+        const box = block.querySelector('[data-block-box]');
+        if (box === null) throw new Error(`${size} is not drawn`);
+        const framed = box.getBoundingClientRect();
+        expect(framed.width).toBeCloseTo(drawn.width, 0);
+        expect(framed.height).toBeCloseTo(drawn.height, 0);
+      });
+    }
   },
 };

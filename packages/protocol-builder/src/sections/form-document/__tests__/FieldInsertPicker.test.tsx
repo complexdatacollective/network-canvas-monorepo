@@ -113,6 +113,33 @@ describe('the attribute list of a new field', () => {
     ).not.toBeNull();
   });
 
+  it('keeps the new field when its own question is pressed, and closes the list', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, FIRST_FIELD.id);
+    await harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}');
+    const picker = await insertPicker();
+    const newBlock = blockFor(
+      editor,
+      picker.getAttribute('data-field-insert-picker') ?? '',
+    );
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    // Pressed to type the question: a press outside the list, but in the
+    // block the list is for.
+    const question = newBlock.querySelector<HTMLElement>('[data-field-label]');
+    if (question === null) throw new Error('The new field has no question.');
+    await harness.user.click(question);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    expect(fieldBlocks(editor)).toHaveLength(3);
+    expect(newBlock.isConnected).toBe(true);
+  });
+
   it('takes away the new field when it is dismissed untouched', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
@@ -131,24 +158,54 @@ describe('the attribute list of a new field', () => {
     expect(saved?.stageDocument.form).toEqual(FIXTURE_FORM);
   });
 
-  it('dims each attribute that cannot be chosen, with the reason under it', async () => {
+  // As the Attribute picker in a field's settings does
+  // (`FIELD_PICKER_UNAVAILABLE_DISPLAY`): an attribute that cannot be chosen
+  // is listed under "Not available here", and says why once it is chosen.
+  it('lists each attribute that cannot be chosen after the others, saying why once it is chosen', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, FIRST_FIELD.id);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
 
+    const reason = 'Another field on this stage already uses this attribute.';
     const taken = await attributeRow('relationship_to_ego');
     expect(taken).toHaveAttribute('aria-disabled', 'true');
-    expect(taken).toHaveTextContent(
-      'Another field on this stage already uses this attribute.',
+    expect(taken.closest('[role="group"]')).toHaveTextContent(
+      'Not available here',
     );
+    expect(taken).not.toHaveTextContent(reason);
+    await harness.user.click(taken);
+    await waitFor(() => expect(taken).toHaveTextContent(reason));
+
     const layout = await attributeRow('layout');
     expect(layout).toHaveAttribute('aria-disabled', 'true');
-    expect(layout).toHaveTextContent(
-      'A form cannot collect Layout attributes.',
+    await harness.user.click(layout);
+    await waitFor(() =>
+      expect(layout).toHaveTextContent(
+        'A form cannot collect Layout attributes.',
+      ),
     );
     const age = await attributeRow('age');
     expect(age).not.toHaveAttribute('aria-disabled', 'true');
+    expect(age.closest('[role="group"]')).not.toHaveTextContent(
+      'Not available here',
+    );
+  });
+
+  it('heads the attributes as the Insert attribute menu does: the node, with its type colour', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+
+    const picker = await insertPicker();
+    const heading = picker.querySelector<HTMLElement>(
+      '[data-entity-heading="node"]',
+    );
+    expect(heading).toHaveTextContent(/^Node$/);
+    const dot = heading?.querySelector<HTMLElement>('span');
+    expect(dot?.style.backgroundColor).toMatch(/\S/);
+    expect(within(picker).getByText('Attributes')).toBeInTheDocument();
   });
 
   it('gives the new field the attribute chosen, which the save writes', async () => {
@@ -257,7 +314,7 @@ const createIn = async (
   );
   // jsdom puts no space between the type's name and its description.
   await harness.user.click(
-    await within(await insertPicker()).findByRole('button', {
+    await within(await insertPicker()).findByRole('menuitem', {
       name: new RegExp(`^${type}`),
     }),
   );
@@ -387,6 +444,73 @@ describe('a new attribute that a name and a type finish', () => {
     expect(await within(added).findByText('nickname')).toBeVisible();
   });
 
+  it('moves between the types with the arrow keys, as one stop for Tab', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    const picker = await insertPicker();
+    await waitFor(() =>
+      expect(within(picker).getByRole('combobox')).toHaveFocus(),
+    );
+    await harness.user.keyboard('nickname');
+    await within(picker).findByRole('option', { name: /Create “nickname”/ });
+    await harness.user.keyboard('{ArrowDown}{Enter}');
+
+    const type = (name: RegExp) =>
+      within(picker).getByRole('menuitem', { name });
+    await waitFor(() => expect(type(/^Text/)).toHaveFocus());
+    await harness.user.keyboard('{ArrowDown}');
+    expect(type(/^Number/)).toHaveFocus();
+    await harness.user.keyboard('{End}');
+    expect(type(/^Scalar/)).toHaveFocus();
+    await harness.user.keyboard('{ArrowDown}');
+    expect(type(/^Text/)).toHaveFocus();
+    await harness.user.keyboard('{ArrowUp}');
+    expect(type(/^Scalar/)).toHaveFocus();
+    await harness.user.keyboard('{Home}');
+    expect(type(/^Text/)).toHaveFocus();
+    // Only the row the arrows are on is a stop for Tab.
+    expect(type(/^Text/)).toHaveAttribute('tabindex', '0');
+    expect(type(/^Number/)).toHaveAttribute('tabindex', '-1');
+    // The rows are one list of choices, which is named by its heading.
+    expect(
+      within(picker).getByRole('menu', { name: /nickname/ }),
+    ).toContainElement(type(/^Text/));
+
+    // One row is highlighted at a time, and it is the row with focus:
+    // whether the arrow keys or the pointer moved there.
+    const highlighted = () =>
+      within(picker)
+        .getAllByRole('menuitem')
+        .filter((row) => row.hasAttribute('data-highlighted'));
+    expect(highlighted()).toEqual([type(/^Text/)]);
+    await harness.user.hover(type(/^Ordinal/));
+    expect(type(/^Ordinal/)).toHaveFocus();
+    expect(highlighted()).toEqual([type(/^Ordinal/)]);
+    await harness.user.keyboard('{ArrowDown}');
+    expect(type(/^Scalar/)).toHaveFocus();
+    expect(highlighted()).toEqual([type(/^Scalar/)]);
+  });
+
+  it('keeps Tab inside the list, which has no button to hand focus back to', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    const picker = await insertPicker();
+    const search = within(picker).getByRole('combobox');
+    await waitFor(() => expect(search).toHaveFocus());
+
+    // The search box is its only stop for Tab (the arrow keys move in the
+    // list under it): Tab and Shift+Tab go round to it, never out to the
+    // page.
+    await harness.user.tab({ shift: true });
+    expect(search).toHaveFocus();
+    await harness.user.tab();
+    expect(search).toHaveFocus();
+  });
+
   it('can be made with the keyboard alone', async () => {
     const { harness, editor } = await openForm();
     if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
@@ -401,7 +525,7 @@ describe('a new attribute that a name and a type finish', () => {
     await harness.user.keyboard('{ArrowDown}{Enter}');
 
     // The type step takes the keyboard, and Back gives it to the search box.
-    const text = await within(picker).findByRole('button', { name: /^Text/ });
+    const text = await within(picker).findByRole('menuitem', { name: /^Text/ });
     await waitFor(() => expect(text).toHaveFocus());
     await harness.user.keyboard('{Shift>}{Tab}{/Shift}{Enter}');
     await waitFor(() =>
@@ -412,7 +536,7 @@ describe('a new attribute that a name and a type finish', () => {
     await harness.user.keyboard('{ArrowDown}{Enter}');
     await waitFor(() =>
       expect(
-        within(picker).getByRole('button', { name: /^Text/ }),
+        within(picker).getByRole('menuitem', { name: /^Text/ }),
       ).toHaveFocus(),
     );
     await harness.user.keyboard('{Enter}');

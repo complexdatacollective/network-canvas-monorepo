@@ -550,7 +550,7 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
     expect(offered).toContain(personVariable('flagged'));
     expect(offered).not.toContain(FREE_ATTRIBUTE);
     // Listed, with the prompt that stamps it.
-    expect(reasonIn(after, FREE_ATTRIBUTE)).toBe(
+    expect(await reasonIn(harness, after, FREE_ATTRIBUTE)).toBe(
       'Prompt 1 on this stage assigns a value to this attribute, so it cannot also be collected here.',
     );
   });

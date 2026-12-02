@@ -124,6 +124,20 @@ const stageMessages = defineMessages({
     description:
       'Stands in for the name of a control in the sentences above, when the thing the protocol refused about the stage is not on screen at all — no part of the editor edits it. Reads as, for example, “A setting this editor does not show has no value, and this stage needs one.” A stage is one step of an interview.',
   },
+  logicWithoutRules: {
+    id: 'protocolBuilder.schemaProblem.logicWithoutRules',
+    defaultMessage:
+      '{fieldLabel} contains logic that has no rules. Add a rule to the logic, or delete the logic.',
+    description:
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) whose “If” has no rules, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+  },
+  logicRulesRefused: {
+    id: 'protocolBuilder.schemaProblem.logicRulesRefused',
+    defaultMessage:
+      '{fieldLabel} contains logic with a rule that cannot be used. Open the logic to correct its rules.',
+    description:
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+  },
   unrecognised: {
     id: 'protocolBuilder.schemaProblem.unrecognised',
     defaultMessage: '{fieldLabel} holds something this stage cannot use.',
@@ -179,6 +193,29 @@ const SCHEMA_PROBLEM_COPY: Readonly<
 });
 
 /**
+ * The codes of the problems that the editor finds in a stage itself, beside
+ * those of its schema: a problem with the rules of logic, filed under the
+ * text that contains the logic (`stageProblems`), since no field edits the
+ * rules on their own.
+ */
+export const EDITOR_PROBLEM_CODES = Object.freeze({
+  /** Logic whose “If” has no rules. */
+  logicWithoutRules: 'logic_without_rules',
+  /** Logic with a rule that the schema refuses. */
+  logicRulesRefused: 'logic_rules_refused',
+});
+
+const EDITOR_PROBLEM_COPY: Readonly<Record<string, SchemaProblemCopy>> =
+  Object.freeze({
+    [EDITOR_PROBLEM_CODES.logicWithoutRules]: authored(
+      stageMessages.logicWithoutRules,
+    ),
+    [EDITOR_PROBLEM_CODES.logicRulesRefused]: authored(
+      stageMessages.logicRulesRefused,
+    ),
+  });
+
+/**
  * The same record, read by a code the type system cannot vouch for.
  *
  * Issues arrive from more than one validator, so a code arrives
@@ -186,9 +223,10 @@ const SCHEMA_PROBLEM_COPY: Readonly<
  * asserting the string INTO the union, which would let an unknown code read an
  * entry that is not there and hand back `undefined` as if it were copy.
  */
-const COPY_BY_CODE: ReadonlyMap<string, SchemaProblemCopy> = new Map(
-  Object.entries(SCHEMA_PROBLEM_COPY),
-);
+const COPY_BY_CODE: ReadonlyMap<string, SchemaProblemCopy> = new Map([
+  ...Object.entries(SCHEMA_PROBLEM_COPY),
+  ...Object.entries(EDITOR_PROBLEM_COPY),
+]);
 
 /**
  * What the outline says about one schema problem, in the vocabulary of the

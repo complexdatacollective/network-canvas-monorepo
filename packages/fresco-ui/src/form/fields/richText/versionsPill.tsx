@@ -4,6 +4,12 @@ import { Braces, Split } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 
 import {
+  distinctReadings,
+  keepWithWords,
+  type WordPieces,
+} from '@codaco/shared-consts';
+
+import {
   type PresentationalText,
   presentationalTextValue,
 } from '../../../PresentationalText';
@@ -70,23 +76,32 @@ export const inlineLogicPillLookClasses = (className?: string) =>
  * The classes of the pill that inline logic is drawn as in an editor (a set
  * of versions whose settings the consumer opens: `RichTextVersionsOptions`,
  * mode `'settings'`): its look, and how it shows that it can be activated
- * and is selected.
+ * and is selected. The ring of a selected pill stays inside the pill's
+ * margin (no offset, as wide as the margin), so it never covers the
+ * characters on either side.
  */
 export const inlineLogicPillClasses = (className?: string) =>
   inlineLogicPillLookClasses(
     cx(
       'cursor-pointer',
-      'data-selected:outline-info data-selected:outline-2 data-selected:outline-offset-2',
+      'data-selected:outline-info data-selected:outline-2 data-selected:outline-offset-0',
       className,
     ),
   );
 
+/**
+ * The icon of logic, wherever logic is shown or put in: the toolbar's Logic
+ * and Logic block buttons, a logic block's heading, the heading of inline
+ * logic's settings and the mark of its pill. Always upright, so that every
+ * one of them looks the same. Decorative: what it marks is named beside it.
+ */
+export const LogicIcon = ({ className }: { className?: string }) => (
+  <Split aria-hidden className={className} />
+);
+
 /** The logic mark at the start of an inline logic pill. */
 export const InlineLogicPillMark = () => (
-  <Split
-    aria-hidden
-    className="text-info me-1 inline-block size-[0.9em] align-[-0.1em]"
-  />
+  <LogicIcon className="text-info me-1 inline-block size-[0.9em] align-[-0.1em]" />
 );
 
 /** The slash between two versions in an inline logic pill. */
@@ -193,10 +208,63 @@ export const inlineLogicPreviewText = (
     .trim()}${preview.cut ? '…' : ''}`;
 
 /**
+ * What a version's preview looks like in the pill, for `distinctReadings`:
+ * its words with their bold and italic (spaces read as one, and none at
+ * either end), its values, the sets of versions inside it, and whether it is
+ * cut short. Two versions that differ only in bold or italic look different,
+ * so both are listed. A version with no parts reads as `''`.
+ */
+export const inlineLogicVersionLook = (
+  preview: InlineLogicVersionPreview,
+): string => {
+  if (preview.parts.length === 0) return '';
+  const looks: InlineLogicPart[] = [];
+  for (const part of preview.parts) {
+    const last = looks.at(-1);
+    if (
+      part.kind === 'text' &&
+      last?.kind === 'text' &&
+      last.bold === part.bold &&
+      last.italic === part.italic
+    ) {
+      looks[looks.length - 1] = { ...last, text: last.text + part.text };
+    } else {
+      looks.push(part);
+    }
+  }
+  const lastAt = looks.length - 1;
+  return JSON.stringify([
+    looks.map((part, at) => {
+      if (part.kind !== 'text') return part;
+      let text = part.text.replace(/\s+/g, ' ');
+      if (at === 0) text = text.trimStart();
+      if (at === lastAt) text = text.trimEnd();
+      return { ...part, text };
+    }),
+    preview.cut,
+  ]);
+};
+
+type PillPiece =
+  | InlineLogicPart
+  | Readonly<{ kind: 'mark' }>
+  | Readonly<{ kind: 'fallback'; text: string }>;
+
+const PILL_PIECES: WordPieces<PillPiece> = {
+  text: (piece) => ('text' in piece ? piece.text : undefined),
+  // The logic mark is kept with the first word, as a value is.
+  kept: (piece) => piece.kind === 'value' || piece.kind === 'mark',
+  slice: (piece, text) => ('text' in piece ? { ...piece, text } : piece),
+};
+
+/**
  * The pill's contents: the logic mark, then each version that shows
- * something, separated by slashes. A version's values are drawn by
- * `renderValue`. With no version that shows anything, `fallback` (what the
- * versions depend on) stands in their place.
+ * something, each wording once (`distinctReadings`), separated by slashes. A
+ * version's values are drawn by `renderValue`. The pill wraps like the words
+ * around it, except that each value stays on a line with the word before it
+ * and the word after it, and the mark with the first word
+ * (`keepWithWords`). With no version that shows anything, `fallback` (what
+ * the versions depend on) stands in their place.
  */
 export const InlineLogicPillContent = ({
   versions,
@@ -207,37 +275,73 @@ export const InlineLogicPillContent = ({
   fallback: PresentationalText;
   renderValue: (id: string) => ReactNode;
 }) => {
-  const shown = versions.filter((version) => version.parts.length > 0);
+  const shown = distinctReadings(versions, inlineLogicVersionLook);
+  const drawPiece = (piece: PillPiece, at: number): ReactNode => {
+    if (piece.kind === 'mark') return <InlineLogicPillMark key={at} />;
+    if (piece.kind === 'value') {
+      return <Fragment key={at}>{renderValue(piece.id)}</Fragment>;
+    }
+    if (piece.kind === 'fallback' || piece.kind === 'nested') {
+      return (
+        <span
+          key={at}
+          className={piece.kind === 'fallback' ? 'italic opacity-70' : 'italic'}
+        >
+          {piece.text}
+        </span>
+      );
+    }
+    const text = piece.italic ? <em>{piece.text}</em> : piece.text;
+    return piece.bold ? (
+      <strong key={at}>{text}</strong>
+    ) : (
+      <Fragment key={at}>{text}</Fragment>
+    );
+  };
+  const draw = (pieces: readonly PillPiece[]) =>
+    keepWithWords(pieces, PILL_PIECES).map((run, at) =>
+      run.together ? (
+        // One box: it moves to the next line whole when it does not fit at
+        // the end of a line, and wraps at its spaces only when it is wider
+        // than a whole line, so it never pushes a narrow column wider.
+        <span key={at} data-inline-logic-together="" className="inline-block">
+          {run.pieces.map(drawPiece)}
+        </span>
+      ) : (
+        <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
+      ),
+    );
+  if (shown.length === 0) {
+    return (
+      <>
+        {draw([
+          { kind: 'mark' },
+          { kind: 'fallback', text: presentationalTextValue(fallback) },
+        ])}
+      </>
+    );
+  }
   return (
     <>
-      <InlineLogicPillMark />
-      {shown.length === 0 && (
-        <span className="italic opacity-70">
-          {presentationalTextValue(fallback)}
-        </span>
-      )}
       {shown.map((version, index) => (
         <Fragment key={version.key}>
           {index > 0 && <InlineLogicPillSeparator />}
-          {version.parts.map((part, at) => {
-            if (part.kind === 'value') {
-              return <Fragment key={at}>{renderValue(part.id)}</Fragment>;
-            }
-            if (part.kind === 'nested') {
-              return (
-                <span key={at} className="italic">
-                  {part.text}
-                </span>
-              );
-            }
-            const text = part.italic ? <em>{part.text}</em> : part.text;
-            return part.bold ? (
-              <strong key={at}>{text}</strong>
-            ) : (
-              <Fragment key={at}>{text}</Fragment>
-            );
-          })}
-          {version.cut && '…'}
+          <span data-inline-logic-version="">
+            {draw([
+              ...(index === 0 ? [{ kind: 'mark' } as const] : []),
+              ...version.parts,
+              ...(version.cut
+                ? [
+                    {
+                      kind: 'text',
+                      text: '…',
+                      bold: false,
+                      italic: false,
+                    } as const,
+                  ]
+                : []),
+            ])}
+          </span>
         </Fragment>
       ))}
     </>

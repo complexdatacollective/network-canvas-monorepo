@@ -4,6 +4,7 @@ import type { Variables } from '@codaco/protocol-validation';
 
 import {
   automaticColumnMapping,
+  columnsWithUnstorableValues,
   mappingForReplacedFile,
   missingColumns,
   readColumnMapping,
@@ -132,5 +133,56 @@ describe('readColumnMapping', () => {
       ]),
     ).toEqual([{ column: 'name', variable: 'name-id' }]);
     expect(readColumnMapping(undefined)).toBeUndefined();
+  });
+});
+
+describe('columnsWithUnstorableValues', () => {
+  const column = (
+    heading: string,
+    storableTypes: readonly (
+      | 'number'
+      | 'scalar'
+      | 'boolean'
+      | 'datetime'
+      | 'layout'
+    )[],
+    optionValues?: readonly string[],
+  ) => ({
+    heading,
+    inferredType: { type: 'text' as const },
+    sampleValues: [],
+    storableTypes,
+    ...(optionValues === undefined ? {} : { optionValues }),
+  });
+
+  it('names each column whose attribute cannot store all of its values', () => {
+    expect(
+      columnsWithUnstorableValues(
+        [
+          { column: 'nickname', variable: 'age-id' },
+          { column: 'years', variable: 'age-id' },
+          { column: 'name', variable: 'name-id' },
+        ],
+        [
+          column('nickname', [], ['Ama', 'B']),
+          column('years', ['number', 'scalar']),
+          column('name', []),
+        ],
+        variables,
+      ),
+    ).toEqual(['nickname']);
+  });
+
+  it('leaves out an entry whose column or attribute does not exist', () => {
+    expect(
+      columnsWithUnstorableValues(
+        [
+          { column: 'gone', variable: 'age-id' },
+          { column: 'nickname', variable: 'deleted-id' },
+        ],
+        [column('nickname', [])],
+        variables,
+      ),
+    ).toEqual([]);
   });
 });

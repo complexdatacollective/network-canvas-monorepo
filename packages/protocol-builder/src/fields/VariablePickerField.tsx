@@ -75,6 +75,11 @@ export type VariablePickerOption = Readonly<{
    * `unavailableReason` is.
    */
   marker?: string;
+  /**
+   * A second line under the attribute, read as its description: what it is
+   * where the name alone does not say (the Label: "Text shown on the node").
+   */
+  description?: string;
 }>;
 
 export type VariablePickerFieldProps = CreateFormFieldProps<

@@ -367,6 +367,23 @@ describe('a form document', () => {
     expect(Object.fromEntries(written.fieldTexts)).toEqual(fields);
   });
 
+  it('writes the inline logic in a field’s question and hint back into its prompt and hint', () => {
+    const withLogic: Record<string, FieldText> = {
+      [FIELD_1]: {
+        variable: 'v1',
+        showValidationHints: false,
+        prompt: `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`,
+        hint: `Answer {${CONDITION_B}, select, false {for them} other {for yourself}}`,
+      },
+    };
+    const written = roundTrip(
+      fieldBlockMarkdown(FIELD_1),
+      DOCUMENT,
+      (fieldId) => withLogic[fieldId],
+    );
+    expect(Object.fromEntries(written.fieldTexts)).toEqual(withLogic);
+  });
+
   it('shows a field that the form does not list as an indeterminate block', () => {
     const document = messageToDocument(
       fieldBlockMarkdown(FIELD_2),

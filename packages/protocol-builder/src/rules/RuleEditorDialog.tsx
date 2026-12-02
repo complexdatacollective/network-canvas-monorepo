@@ -216,10 +216,9 @@ const messages = defineMessages({
   },
   targetFunction: {
     id: 'protocolBuilder.ruleEditor.targetFunction',
-    defaultMessage:
-      'Function - compare the result of a function, such as Node number.',
+    defaultMessage: 'Function - compare the result of a function.',
     description:
-      'Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides, such as Node number or Find attribute.',
+      'Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is.',
   },
   functionSection: {
     id: 'protocolBuilder.ruleEditor.functionSection',
@@ -243,9 +242,9 @@ const messages = defineMessages({
   functionOperatorHint: {
     id: 'protocolBuilder.ruleEditor.functionOperatorHint',
     defaultMessage:
-      'Choose how the result of the function is compared. A function has no answer when it finds nothing, such as Find attribute when no attribute’s name contains the text that it looks for.',
+      'Choose how the result of the function is compared. A function has no answer when it finds nothing.',
     description:
-      'Guidance under the comparison control, for a rule that compares the result of a function, such as Node number or Find attribute.',
+      'Guidance under the comparison control, for a rule that compares the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is.',
   },
   refuseMissingFunction: {
     id: 'protocolBuilder.ruleEditor.refuseMissingFunction',
@@ -358,19 +357,21 @@ const messages = defineMessages({
   },
   egoAttributeLabel: {
     id: 'protocolBuilder.ruleEditor.egoAttributeLabel',
-    defaultMessage: 'Ego attribute',
+    defaultMessage: 'Participant attribute',
     description:
-      'Label of the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about.',
+      'Label of the control where a researcher chooses which attribute of the participant (the person being interviewed, the ego) a rule asks about.',
   },
   egoAttributeHint: {
     id: 'protocolBuilder.ruleEditor.egoAttributeHint',
-    defaultMessage: 'Select the ego attribute this rule will be based on.',
+    defaultMessage:
+      'Select the participant attribute that this rule will be based on.',
     description:
       'Guidance under the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about.',
   },
   egoAttributeEmpty: {
     id: 'protocolBuilder.ruleEditor.egoAttributeEmpty',
-    defaultMessage: 'This protocol has no ego attributes a rule can compare.',
+    defaultMessage:
+      'This protocol has no participant attributes that a rule can compare.',
     description:
       'Shown in place of the attribute list when the protocol records nothing about the ego — the interview participant themselves — that a rule could compare.',
   },
@@ -419,7 +420,7 @@ const messages = defineMessages({
   egoOperatorHint: {
     id: 'protocolBuilder.ruleEditor.egoOperatorHint',
     defaultMessage:
-      'Select the operator that will be used to compare the ego attribute to the value.',
+      'Select the operator that will be used to compare the participant attribute to the value.',
     description:
       'Guidance under the comparison control, for a rule about the ego — the interview participant themselves.',
   },
@@ -509,7 +510,7 @@ const messages = defineMessages({
   refuseTargetEgo: {
     id: 'protocolBuilder.ruleEditor.refuseTargetEgo',
     defaultMessage:
-      'These rules cannot ask about the ego. Choose another target.',
+      'These rules cannot ask about the participant. Choose another target.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them.',
   },
@@ -586,7 +587,7 @@ const messages = defineMessages({
   refuseMissingEgo: {
     id: 'protocolBuilder.ruleEditor.refuseMissingEgo',
     defaultMessage:
-      'This protocol no longer defines any ego attributes, so this rule cannot be about the ego. Choose another target.',
+      'This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another target.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more.',
   },
@@ -775,7 +776,7 @@ const RULE_TARGET_NOT_OFFERED_LABELS = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.ruleEditor.targetNotOfferedEgoLabel',
-    defaultMessage: 'Ego (not offered in this rule set)',
+    defaultMessage: 'Participant (not offered in this rule set)',
     description:
       'The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set does not build ego rules.',
   },

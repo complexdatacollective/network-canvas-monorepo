@@ -6,15 +6,23 @@ import {
   type Editor,
   Extension,
   getSchema,
+  InputRule,
   Node as TiptapNode,
 } from '@tiptap/core';
 import { BulletList } from '@tiptap/extension-bullet-list';
 import { Heading } from '@tiptap/extension-heading';
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
 import { OrderedList } from '@tiptap/extension-ordered-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Placeholder } from '@tiptap/extension-placeholder';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { redoDepth, undoDepth } from '@tiptap/pm/history';
-import { type DOMOutputSpec, Fragment, Slice } from '@tiptap/pm/model';
+import {
+  type DOMOutputSpec,
+  Fragment,
+  type Node as ProseMirrorNode,
+  Slice,
+} from '@tiptap/pm/model';
 import {
   AllSelection,
   type EditorState,
@@ -22,6 +30,8 @@ import {
   Plugin,
   PluginKey,
   Selection,
+  type SelectionBookmark,
+  type Transaction,
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import {
@@ -81,6 +91,16 @@ import { textEntryDirection } from '../textEntryDirection';
 import { getInputState } from '../utils/getInputState';
 import InputField from './InputField';
 import {
+  blockAllowedAt,
+  lineAtGap,
+  linesAllowedAt,
+  markAllowedAt,
+  MarksOnLine,
+  readAt,
+  whereBlockAllowed,
+  whereLinesAllowed,
+} from './richText/allowedHere';
+import {
   AssetBlockFieldContext,
   AssetBlockNode,
   insertAssetBlock,
@@ -120,7 +140,8 @@ import {
   createFieldBlockNodes,
   type FieldBlocksSource,
   FieldBlocksContext,
-  newFieldBlock,
+  insertFieldBlock as insertFieldBlockInto,
+  setFieldBlocksWriting,
   type RichTextFieldBlocks,
   type RichTextFieldBlockText,
 } from './richText/fieldBlockNode';
@@ -133,6 +154,7 @@ import {
   redrawInlineValues,
   type RichTextInlineValues,
 } from './richText/inlineValueNode';
+import { recordInsertion } from './richText/insertionTakeBack';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -152,11 +174,7 @@ import {
   oneLineContentOf,
   oneLineDocumentOf,
 } from './richText/oneLine';
-import {
-  DocumentBlocks,
-  insertSection,
-  SECTION_GROUP,
-} from './richText/sectionBlocks';
+import { DocumentBlocks, SECTION_GROUP } from './richText/sectionBlocks';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
 import {
   activateOnceDrawn,
@@ -325,6 +343,7 @@ export {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
   InlineLogicPillSeparator,
+  LogicIcon,
 } from './richText/versionsPill';
 
 const swallowKeystroke = () => true;
@@ -772,12 +791,32 @@ function createCustomExtensions({
   const holdsSections =
     !singleLine && (fieldBlocks !== undefined || logicBlocks !== undefined);
   const CustomParagraph = Paragraph.extend({
+    addCommands() {
+      const { setParagraph, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(setParagraph && { setParagraph: whereLinesAllowed(setParagraph) }),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return ['p', { ...HTMLAttributes, class: paragraphClasses }, 0];
     },
   });
 
+  // A command that changes the line into a heading or a list runs only where
+  // the line can be changed (`linesAllowedAt`), whether its toolbar button or
+  // its keys ask for it.
   const CustomHeading = Heading.extend({
+    addCommands() {
+      const { setHeading, toggleHeading, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(setHeading && { setHeading: whereLinesAllowed(setHeading) }),
+        ...(toggleHeading && {
+          toggleHeading: whereLinesAllowed(toggleHeading),
+        }),
+      };
+    },
     renderHTML({ node, HTMLAttributes }): DOMOutputSpec {
       const level = typeof node.attrs.level === 'number' ? node.attrs.level : 1;
       const classMap: Record<number, string> = {
@@ -803,6 +842,15 @@ function createCustomExtensions({
   // Spaced as the interview spaces a list (`listVariants`), with the room
   // for the markers inside the list, so that its frame takes them in.
   const CustomBulletList = BulletList.extend({
+    addCommands() {
+      const { toggleBulletList, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(toggleBulletList && {
+          toggleBulletList: whereLinesAllowed(toggleBulletList),
+        }),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return [
         'ul',
@@ -816,6 +864,15 @@ function createCustomExtensions({
   });
 
   const CustomOrderedList = OrderedList.extend({
+    addCommands() {
+      const { toggleOrderedList, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(toggleOrderedList && {
+          toggleOrderedList: whereLinesAllowed(toggleOrderedList),
+        }),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return [
         'ol',
@@ -847,9 +904,8 @@ function createCustomExtensions({
       orderedList: false,
       code: false,
       codeBlock: false,
-      horizontalRule: enableThematicBreak
-        ? { HTMLAttributes: { class: 'my-4 border-current/30' } }
-        : false,
+      // Added below, as a rule only where blocks can be.
+      horizontalRule: false,
       link: enableLinks
         ? {
             openOnClick: false,
@@ -880,6 +936,7 @@ function createCustomExtensions({
     CustomParagraph,
     ReadSelectionBeforeKeys,
     GapCaret,
+    MarksOnLine,
   ];
 
   // Blocks have frames and handles (see `BlockFrameLayer`) in a document
@@ -894,6 +951,7 @@ function createCustomExtensions({
       extensions.push(
         ...createFieldBlockNodes(fieldBlocks, {
           inlineValues: inlineValues !== undefined,
+          versions,
           text: fieldBlockText,
         }),
       );
@@ -946,6 +1004,35 @@ function createCustomExtensions({
 
   if (enableOrderedList) {
     extensions.push(CustomOrderedList);
+  }
+
+  // Drawn by the theme's own rule for `hr`, as the interview draws it.
+  if (enableThematicBreak) {
+    extensions.push(
+      HorizontalRule.extend({
+        addCommands() {
+          const { setHorizontalRule, ...rest } = this.parent?.() ?? {};
+          return {
+            ...rest,
+            ...(setHorizontalRule && {
+              setHorizontalRule: whereBlockAllowed(setHorizontalRule),
+            }),
+          };
+        },
+        // Typing `---` makes a rule only where the command could.
+        addInputRules() {
+          return (this.parent?.() ?? []).map(
+            (rule) =>
+              new InputRule({
+                find: rule.find,
+                handler: (props) =>
+                  blockAllowedAt(props.state) ? rule.handler(props) : null,
+                undoable: rule.undoable,
+              }),
+          );
+        },
+      }),
+    );
   }
 
   if (placeholder !== undefined) {
@@ -1006,12 +1093,15 @@ const selectInsertedVersions = (
   if (found !== undefined) editor.chain().focus().setNodeSelection(found).run();
 };
 
+/** What is read of a text to find where something can go in it. */
+type TextState = Pick<EditorState, 'schema' | 'doc' | 'selection'>;
+
 /**
  * Where the first line of the text starts: the first line of its own, outside
  * its sections (a form's fields, logic blocks), that a set of versions can go
  * in. Undefined where it has none.
  */
-const firstVersionsLineOf = (state: EditorState): number | undefined => {
+const firstVersionsLineOf = (state: TextState): number | undefined => {
   const type = state.schema.nodes[VERSIONS_NODE];
   if (type === undefined) return undefined;
   let found: number | undefined;
@@ -1036,7 +1126,7 @@ const firstVersionsLineOf = (state: EditorState): number | undefined => {
  * whether the command can run (`RichTextInsertState.canInsertVersions`).
  */
 const versionsInsertRange = (
-  state: EditorState,
+  state: TextState,
   wrap: boolean,
 ): { from: number; to: number } | null => {
   const type = state.schema.nodes[VERSIONS_NODE];
@@ -1079,7 +1169,13 @@ const insertVersionsInto = (
   const { state } = into;
   const type = state.schema.nodes[VERSIONS_NODE];
   const wrap = insert.wrapSelection === true;
-  const range = versionsInsertRange(state, wrap);
+  // At a gap, on the line that typing there makes (see `lineAtGap`).
+  const tr = state.tr;
+  lineAtGap(tr);
+  const range = versionsInsertRange(
+    { schema: state.schema, doc: tr.doc, selection: tr.selection },
+    wrap,
+  );
   if (type === undefined || range === null || insert.versions.length === 0) {
     return null;
   }
@@ -1087,7 +1183,7 @@ const insertVersionsInto = (
   // ProseMirror types `toJSON()` as `any`; a fragment's JSON is a list of
   // JSONContent nodes, or null when it is empty.
   const wrapped: JSONContent[] | null = wrap
-    ? state.doc.slice(from, to).content.toJSON()
+    ? tr.doc.slice(from, to).content.toJSON()
     : null;
   const wrappedLine =
     wrapped === null ? null : oneLineContentOf(wrapped, state.schema);
@@ -1105,10 +1201,83 @@ const insertVersionsInto = (
     })),
   });
   if (activate) activateOnceDrawn(node);
-  const tr = state.tr.replaceWith(from, to, node);
+  tr.replaceWith(from, to, node);
   tr.setSelection(NodeSelection.create(tr.doc, from));
   into.view.dispatch(tr.scrollIntoView());
+  recordInsertion(into, state, from);
   return from;
+};
+
+/**
+ * Whether the document ends in a block that holds no line of its own (a
+ * field, a logic block, a file, a rule), after which a line can be typed:
+ * where ProseMirror's gap cursor can stand at its end.
+ */
+const endsInBlock = (doc: ProseMirrorNode): boolean => {
+  if (doc.contentMatchAt(doc.childCount).defaultType?.isTextblock !== true) {
+    return false;
+  }
+  for (let node = doc.lastChild; node !== null; node = node.lastChild) {
+    if (
+      (node.childCount === 0 && !node.inlineContent) ||
+      node.isAtom ||
+      node.type.spec.isolating === true
+    ) {
+      return true;
+    }
+    if (node.inlineContent) return false;
+  }
+  return false;
+};
+
+/**
+ * The end of the document, as a caret: at the end of its last line, or,
+ * after a last block that holds no line of its own, between that block and
+ * the end, where typing makes a line (see `GapCaret`).
+ */
+const endOf = (doc: ProseMirrorNode): Selection =>
+  endsInBlock(doc)
+    ? new GapCursor(doc.resolve(doc.content.size))
+    : Selection.atEnd(doc);
+
+/**
+ * The editors whose caret has been placed: each that has had focus, or whose
+ * selection was set (a field selected for the researcher, say) other than
+ * by the editor itself (`NOT_PLACED`). Until then its caret is wherever the
+ * editor put it.
+ */
+const caretPlaced = new WeakSet<Editor>();
+
+/** Marks a transaction whose selection nobody placed (see `caretPlaced`). */
+const NOT_PLACED = 'caretNotPlaced';
+
+const notePlacedCaret = (editor: Editor, tr: Transaction) => {
+  if (tr.selectionSet && tr.getMeta(NOT_PLACED) !== true) {
+    caretPlaced.add(editor);
+  }
+};
+
+/**
+ * Puts the caret that nobody placed (see `caretPlaced`) at the end of the
+ * document (`endOf`), as the editor opens and whenever the host replaces its
+ * document. The toolbar shows what can be done there, and a button pressed
+ * before the text is first clicked acts there: in every text the same
+ * controls are available, and what goes in goes in at the end. A caret the
+ * researcher placed stays where they left it.
+ */
+const placeUnplacedCaret = (editor: Editor) => {
+  if (editor.isDestroyed || editor.view.hasFocus() || caretPlaced.has(editor)) {
+    return;
+  }
+  const { state } = editor;
+  const end = endOf(state.doc);
+  if (state.selection.eq(end)) return;
+  editor.view.dispatch(
+    state.tr
+      .setSelection(end)
+      .setMeta('addToHistory', false)
+      .setMeta(NOT_PLACED, true),
+  );
 };
 
 /**
@@ -1122,9 +1291,13 @@ const insertVersionsInto = (
  * unavailable until the next edit.
  */
 const showHostDocument = (editor: Editor, content: JSONContent | null) => {
-  const replace = editor.chain().setMeta('addToHistory', false);
+  const replace = editor
+    .chain()
+    .setMeta('addToHistory', false)
+    .setMeta(NOT_PLACED, true);
   if (content === null) replace.clearContent(false).run();
   else replace.setContent(content, { emitUpdate: false }).run();
+  placeUnplacedCaret(editor);
   if (undoDepth(editor.state) === 0 && redoDepth(editor.state) === 0) return;
   const { plugins } = editor.state;
   // Taken out and put back, the history starts again empty; every other
@@ -1211,11 +1384,6 @@ const defaultToolbarOptions: Required<ToolbarOptions> = {
 };
 
 type ChangeMode = 'blur' | 'input';
-
-type EditorSelectionRange = {
-  from: number;
-  to: number;
-};
 
 /**
  * The editor's lines of text, each laid out by its own first letter: its
@@ -1541,7 +1709,7 @@ export default function RichTextEditorField({
   // it rather than on the line around it.
   const [versionEditor, setVersionEditor] = useState<Editor | null>(null);
   const changeModeRef = useRef(changeMode);
-  const linkSelectionRef = useRef<EditorSelectionRange | null>(null);
+  const linkSelectionRef = useRef<SelectionBookmark | null>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
   const [linkHref, setLinkHref] = useState('');
   const [linkValidationMessage, setLinkValidationMessage] = useState('');
@@ -1949,7 +2117,6 @@ export default function RichTextEditorField({
       mode: versionsMode,
       onActivate: activateVersions,
       valueSpec,
-      valuesVersion: inlineValuesProp?.version,
       versionField,
     }),
     [
@@ -1962,7 +2129,6 @@ export default function RichTextEditorField({
       versionsMode,
       activateVersions,
       valueSpec,
-      inlineValuesProp?.version,
       versionField,
     ],
   );
@@ -2003,7 +2169,10 @@ export default function RichTextEditorField({
         });
       },
       onCreate: ({ editor: created }) => {
-        if (!autoFocus) return;
+        if (!autoFocus) {
+          placeUnplacedCaret(created);
+          return;
+        }
         const active = document.activeElement;
         const focusMovedOn =
           active !== null &&
@@ -2036,7 +2205,11 @@ export default function RichTextEditorField({
 
         unemittedDocumentRef.current = updated;
       },
-      onFocus: () => {
+      onTransaction: ({ editor: changed, transaction }) => {
+        notePlacedCaret(changed, transaction);
+      },
+      onFocus: ({ editor: focused }) => {
+        caretPlaced.add(focused);
         setVersionEditor(null);
       },
       onBlur: ({ editor: blurEditor }) => {
@@ -2059,32 +2232,61 @@ export default function RichTextEditorField({
   useLayoutEffect(() => {
     sharedHistory.attach(editor);
   }, [sharedHistory, editor]);
+  // The fields show which of them is being written only while the
+  // researcher is working in the field.
+  useLayoutEffect(() => {
+    if (editor !== null && offersFieldBlocks) {
+      setFieldBlocksWriting(editor, isActive);
+    }
+  }, [editor, offersFieldBlocks, isActive]);
 
   const target =
     versionEditor !== null && !versionEditor.isDestroyed
       ? versionEditor
       : editor;
 
-  // Track editor state changes to update toolbar button states
+  // Track editor state changes to update toolbar button states. Read from
+  // the editor being written in now, not the one the hook was last told of:
+  // told of a version's editor as the caret moves into it, the hook keeps
+  // the field's own editor until the version's next transaction.
   const editorState = useEditorState({
     editor: target,
-    selector: ({ editor: e }) => ({
-      isBold: e?.isActive('bold') ?? false,
-      isItalic: e?.isActive('italic') ?? false,
-      isH1: e?.isActive('heading', { level: 1 }) ?? false,
-      isH2: e?.isActive('heading', { level: 2 }) ?? false,
-      isH3: e?.isActive('heading', { level: 3 }) ?? false,
-      isH4: e?.isActive('heading', { level: 4 }) ?? false,
-      isLink: e?.isActive('link') ?? false,
-      isBulletList: e?.isActive('bulletList') ?? false,
-      isOrderedList: e?.isActive('orderedList') ?? false,
-      // Where the caret is, a set of versions can go in (see
-      // `insertVersions`).
-      canPlaceVersions:
-        e !== null && !e.isDestroyed
-          ? versionsInsertRange(e.state, false) !== null
-          : false,
-    }),
+    selector: () => {
+      const e = target;
+      return {
+        isBold: e?.isActive('bold') ?? false,
+        isItalic: e?.isActive('italic') ?? false,
+        isH1: e?.isActive('heading', { level: 1 }) ?? false,
+        isH2: e?.isActive('heading', { level: 2 }) ?? false,
+        isH3: e?.isActive('heading', { level: 3 }) ?? false,
+        isH4: e?.isActive('heading', { level: 4 }) ?? false,
+        isLink: e?.isActive('link') ?? false,
+        isBulletList: e?.isActive('bulletList') ?? false,
+        isOrderedList: e?.isActive('orderedList') ?? false,
+        // Where the caret is, a set of versions can go in (see
+        // `insertVersions`).
+        canPlaceVersions:
+          e !== null && !e.isDestroyed
+            ? versionsInsertRange(readAt(e.state), false) !== null
+            : false,
+        // What the schema allows at the selection, which decides the
+        // toolbar's controls as it decides their commands and keys (see
+        // `allowedHere`): changing the lines (text style, lists), putting a
+        // block in (a rule), and each mark.
+        linesAllowed:
+          e !== null && !e.isDestroyed ? linesAllowedAt(e.state) : false,
+        blockAllowed:
+          e !== null && !e.isDestroyed ? blockAllowedAt(e.state) : false,
+        boldAllowed:
+          e !== null && !e.isDestroyed ? markAllowedAt(e.state, 'bold') : false,
+        italicAllowed:
+          e !== null && !e.isDestroyed
+            ? markAllowedAt(e.state, 'italic')
+            : false,
+        linkAllowed:
+          e !== null && !e.isDestroyed ? markAllowedAt(e.state, 'link') : false,
+      };
+    },
   });
   // The field's editor keeps the history, of edits in its versions too.
   const historyState = useEditorState({
@@ -2316,7 +2518,7 @@ export default function RichTextEditorField({
         if (into === null || !offersFieldBlocks) return null;
         return elementAt(
           into,
-          insertSection(into, newFieldBlock(attrs, fieldBlockText), 'text'),
+          insertFieldBlockInto(into, attrs, fieldBlockText),
         );
       },
       insertLogicBlock: (meta, branches) => {
@@ -2407,9 +2609,14 @@ export default function RichTextEditorField({
   }
 
   const actOn = target ?? editor;
-  // A version's line is a single line of inline text, so headings, lists and
-  // rules only apply to the text around it.
-  const blocksEditable = actOn === editor;
+  // Sections and files go into the field's own text, not a version's line.
+  const inFieldText = actOn === editor;
+  // Headings and lists, only where the lines at the selection can be changed
+  // into them: not a version's line, a field's question or its hint, and not
+  // a selected block that is not a line, such as a field. A rule, wherever a
+  // block can go in: not in those lines, but after a selected field.
+  const linesUnavailable = isDisabled || !editorState.linesAllowed;
+  const ruleUnavailable = isDisabled || !editorState.blockAllowed;
 
   const activeHeadingLevel = (): HeadingLevel | undefined => {
     if (editorState.isH1) return 1;
@@ -2427,9 +2634,9 @@ export default function RichTextEditorField({
 
   const prepareLinkPopoverState = () => {
     const previousHref = actOn.getAttributes('link').href;
-    const { from, to } = actOn.state.selection;
-
-    linkSelectionRef.current = { from, to };
+    // As a bookmark, so that a caret between blocks (a gap) comes back as
+    // that, not as a text caret where there is no line.
+    linkSelectionRef.current = actOn.state.selection.getBookmark();
     setLinkHref(typeof previousHref === 'string' ? previousHref : '');
     setIsEditingExistingLink(typeof previousHref === 'string');
     setLinkValidationMessage('');
@@ -2454,7 +2661,10 @@ export default function RichTextEditorField({
     const chain = actOn.chain().focus();
 
     if (selection) {
-      chain.setTextSelection(selection);
+      chain.command(({ tr }) => {
+        tr.setSelection(selection.resolve(tr.doc));
+        return true;
+      });
     }
 
     if (extendLinkRange) {
@@ -2590,8 +2800,9 @@ export default function RichTextEditorField({
     : [];
 
   // Nothing in a field that cannot be edited changes its text, and neither
-  // does the style of a line inside a version, which is a line of words.
-  const textStyleUnavailable = isDisabled || !blocksEditable;
+  // does the style of a line that cannot be a block of its own, such as a
+  // version's or a field's question.
+  const textStyleUnavailable = linesUnavailable;
   const pickTextStyle = (level: HeadingLevel | undefined) => {
     // The editor is asked as well as this render: a list that is closing is
     // still drawn for a moment as it was when it was open, and a choice made
@@ -2618,7 +2829,7 @@ export default function RichTextEditorField({
       <ToolbarToggleButton
         key="bullet"
         className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={linesUnavailable}
         value="bullet"
         lang="en"
         aria-label="Bullet list"
@@ -2630,7 +2841,7 @@ export default function RichTextEditorField({
       <ToolbarToggleButton
         key="ordered"
         className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={linesUnavailable}
         value="ordered"
         lang="en"
         aria-label="Numbered list"
@@ -2640,6 +2851,9 @@ export default function RichTextEditorField({
     ),
   ];
 
+  // A link, only on words that can carry one: not in a field's question or
+  // hint.
+  const linkUnavailable = isDisabled || !editorState.linkAllowed;
   // What goes in at the caret: a link on the words selected, a rule between
   // two blocks, an emoji.
   const insertItems = [
@@ -2649,7 +2863,7 @@ export default function RichTextEditorField({
         // Closed by the render that makes the field unavailable, not
         // by the effect that follows it: an effect leaves one commit
         // in which the panel is on screen with its controls live.
-        open={isLinkPopoverOpen && !isDisabled}
+        open={isLinkPopoverOpen && !linkUnavailable}
         onOpenChange={setLinkPopoverOpen}
       >
         {/*
@@ -2658,10 +2872,10 @@ export default function RichTextEditorField({
           as available while every one of its siblings is not:
           `aria-disabled="false"`, undimmed, and ready to open on a press.
         */}
-        <PopoverTrigger asChild disabled={isDisabled}>
+        <PopoverTrigger asChild disabled={linkUnavailable}>
           <ToolbarButton
             className={toolbarButtonStyles}
-            disabled={isDisabled}
+            disabled={linkUnavailable}
             lang="en"
             aria-label={editorState.isLink ? 'Edit link' : 'Add link'}
             // No `aria-pressed`: PopoverTrigger makes this a
@@ -2764,7 +2978,7 @@ export default function RichTextEditorField({
       <ToolbarButton
         key="thematicBreak"
         className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={ruleUnavailable}
         lang="en"
         aria-label="Thematic break"
         onClick={() => actOn.chain().focus().setHorizontalRule().run()}
@@ -2783,7 +2997,7 @@ export default function RichTextEditorField({
           <ToolbarButton
             key={kind}
             className={toolbarButtonStyles}
-            disabled={isDisabled || !blocksEditable}
+            disabled={isDisabled || !inFieldText}
             lang="en"
             aria-label={label}
             onClick={() => void pickAssetBlock(kind)}
@@ -2796,7 +3010,7 @@ export default function RichTextEditorField({
   const insertState: RichTextInsertState = {
     commands,
     canInsertSections:
-      !isDisabled && (offersFieldBlocks || offersLogicBlocks) && blocksEditable,
+      !isDisabled && (offersFieldBlocks || offersLogicBlocks) && inFieldText,
     canInsertVersions:
       !isDisabled && offersVersions && editorState.canPlaceVersions,
     editable: !isDisabled,
@@ -2822,10 +3036,14 @@ export default function RichTextEditorField({
     formattingToolbarGroup({
       offered: { bold: options.bold, italic: options.italic },
       active: { bold: editorState.isBold, italic: editorState.isItalic },
-      disabled: isDisabled,
+      disabled:
+        isDisabled || (!editorState.boldAllowed && !editorState.italicAllowed),
       toggle: (mark) => {
-        if (mark === 'bold') actOn.chain().focus().toggleBold().run();
-        else actOn.chain().focus().toggleItalic().run();
+        if (mark === 'bold') {
+          if (editorState.boldAllowed) actOn.chain().focus().toggleBold().run();
+        } else if (editorState.italicAllowed) {
+          actOn.chain().focus().toggleItalic().run();
+        }
       },
     }),
     {

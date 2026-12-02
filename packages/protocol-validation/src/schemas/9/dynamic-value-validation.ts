@@ -17,8 +17,10 @@ import {
   type DynamicValueVariable,
   dynamicValueAbsentRolesAt,
   dynamicValueParticipantRolesAt,
+  dynamicValuePlacedRoleAt,
   dynamicValueRolesAt,
   dynamicValueStatus,
+  dynamicValueWithheldRolesAt,
   functionsContextOf,
   parseDynamicValueName,
 } from './dynamic-values.ts';
@@ -178,6 +180,8 @@ export const dynamicValueContextFor = ({
   return {
     roles: dynamicValueRolesAt(valueStage, site, form),
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
+    withheldRoles: dynamicValueWithheldRolesAt(valueStage, site),
+    ...withPlacedRole(dynamicValuePlacedRoleAt(valueStage, site)),
     participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),
     conditions: conditionsContextOf(
       isRecord(stage) ? stage.conditions : undefined,
@@ -196,6 +200,12 @@ export const dynamicValueContextFor = ({
       variablesOf(codebook, roleSubjectOf(role, stageSubject)),
   };
 };
+
+/** `placedRole` as the field of a site context, when there is one. */
+const withPlacedRole = (
+  placedRole: DynamicValueRole | undefined,
+): Pick<DynamicValueSiteContext, 'placedRole'> =>
+  placedRole === undefined ? {} : { placedRole };
 
 /** `functions` as the field of a site context, when there are any. */
 const withFunctions = (

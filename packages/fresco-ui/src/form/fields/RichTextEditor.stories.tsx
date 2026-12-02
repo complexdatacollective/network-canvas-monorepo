@@ -11,6 +11,7 @@ import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
+import { cx } from '../../utils/cva';
 import Field from '../Field/Field';
 import Form from '../Form';
 import SubmitButton from '../SubmitButton';
@@ -1050,10 +1051,19 @@ const valueMenu: RichTextInsertTools = {
   render: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
 };
 
-function EditorWithValue({ initial }: { initial: JSONContent | undefined }) {
+function EditorWithValue({
+  initial,
+  narrow = false,
+}: {
+  initial: JSONContent | undefined;
+  /** A field narrower than 32rem, such as a cell of a table. */
+  narrow?: boolean;
+}) {
   const [value, setValue] = useState(initial);
   return (
-    <div className="flex w-[560px] flex-col gap-4">
+    <div
+      className={cx('flex flex-col gap-4', narrow ? 'w-[26rem]' : 'w-[560px]')}
+    >
       <RichTextEditorField
         id="versions-editor"
         name="versions-editor"
@@ -1290,6 +1300,52 @@ export const WholeMessageVersionsOpen: Story = {
     await waitFor(() =>
       expect(JSON.stringify(valueOf(canvasElement))).toContain('this person'),
     );
+  },
+};
+
+/**
+ * In a field narrower than 32rem, such as a cell of Architect's translation
+ * table, each version's label sits above its line rather than beside it, so
+ * that the line has the whole width of the field for its words and values,
+ * and nothing passes the field's edge.
+ */
+export const VersionsStackInANarrowField: Story = {
+  render: () => (
+    <EditorWithValue
+      narrow
+      initial={{
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [nameVersions] }],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+    const known = await canvas.findByRole('textbox', {
+      name: 'When Name is known',
+    });
+    const group = canvas.getByRole('group', { name: 'Whether Name is known' });
+    const label = [...group.querySelectorAll('[aria-hidden]')].find(
+      (element) => element.textContent === 'When Name is known',
+    );
+    if (label === undefined) throw new Error('No label');
+    // The label is above its line, not beside it.
+    await waitFor(() =>
+      expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        known.getBoundingClientRect().top + 1,
+      ),
+    );
+    // Nothing passes the field's edge.
+    const edge = editor.getBoundingClientRect().right;
+    await expect(group.getBoundingClientRect().right).toBeLessThanOrEqual(
+      edge + 0.5,
+    );
+    for (const value of group.querySelectorAll('[data-inline-value]')) {
+      await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
+        edge + 0.5,
+      );
+    }
   },
 };
 

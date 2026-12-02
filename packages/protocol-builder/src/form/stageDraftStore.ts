@@ -7,7 +7,7 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { useStandingStageNameProposal } from '../naming/useStandingStageNameProposal.ts';
-import { stageDocument, stageFieldsOf } from '../stageDocument.ts';
+import { stageDocument } from '../stageDocument.ts';
 import { useStageEdit } from '../stageEdit.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
@@ -16,15 +16,19 @@ import {
   type StagedCodebook,
 } from '../state/stagedCodebook.ts';
 import { standingSharedWord } from './sharedWordingDraft.ts';
+import { stageAsSaved } from './stageAsSaved.ts';
 import { useStageEditorForm } from './stageEditorContext.ts';
 
 /** The open stage editor's work, as a save would write it. */
 export type StageDraft = Readonly<{
   /**
-   * The stage as it stands on screen, whole — identity included — so a
-   * preview or a rescue download builds the protocol the researcher is
-   * looking at. Not checked against the schema: mid-edit it may not satisfy
-   * it, so a reader validates the protocol it builds from this.
+   * The stage as a save would write it (`stageAsSaved`), whole — identity
+   * included — so a preview or a rescue download builds the protocol that
+   * saving would store. Read through the same function as a save, so what
+   * the form keeps only for Undo (a form field whose block has left every
+   * document, for one) neither refuses a preview nor reaches the protocol.
+   * Not checked against the schema: mid-edit it may not satisfy it, so a
+   * reader validates the protocol it builds from this.
    */
   stage: SectionDoc;
   /**
@@ -42,8 +46,11 @@ export type StageDraft = Readonly<{
    * Whether it holds anything the protocol does not: work the researcher would
    * lose by leaving.
    *
-   * A deep comparison against the document the editor opened on, so undoing
-   * an edit by hand reads as nothing to lose again. Left out of it:
+   * A deep comparison of the stage as a save would write it with the
+   * document the editor opened on, read the same way, so undoing an edit by
+   * hand reads as nothing to lose again, and so does an edit that only left
+   * something a save leaves out (a new form field dismissed before it was
+   * given an attribute). Left out of it:
    * - a name the editor proposed that nobody has touched, which nobody chose;
    * - Network Canvas's wording for a shared entry the stage is the first to
    *   use, which the protocol gains anyway.
@@ -93,10 +100,20 @@ export function useStageDraftStore(): StageDraftStore | undefined {
   return useMemo(() => {
     if (committedFields === undefined) return undefined;
 
+    // The opened document read as a save would write it, as the draft is, so
+    // that a save's own changes to it are not counted as the researcher's.
+    const committed = stageAsSaved(identity, committedFields, {
+      localization,
+      staged: NOTHING_STAGED,
+    });
+
     const read = (): StageDraft => {
-      const draft = liveDraft();
       const words = pendingSharedWording();
       const codebook = stagedCodebook?.read() ?? NOTHING_STAGED;
+      const draft = stageAsSaved(identity, liveDraft(), {
+        localization,
+        staged: codebook,
+      });
       // A shared word a save would write is the researcher's to lose where it
       // differs from what the protocol shows for it: their change to a word
       // it holds, or their own wording for one the stage is the first to use.
@@ -117,10 +134,8 @@ export function useStageDraftStore(): StageDraftStore | undefined {
           reworded ||
           Object.keys(codebook).length > 0 ||
           !isEqualDeep(
-            withoutAbsent(
-              withoutProposal(stageFieldsOf(draft), committedFields),
-            ),
-            withoutAbsent(committedFields),
+            withoutAbsent(withoutProposal(draft, committed)),
+            withoutAbsent(committed),
           ),
         editing,
       };

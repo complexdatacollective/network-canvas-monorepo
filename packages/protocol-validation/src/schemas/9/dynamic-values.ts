@@ -283,6 +283,45 @@ export const dynamicValueAbsentRolesAt = (
     site === 'prompt' && placesOneNodeAtATime(stage) ? ['node'] : [],
   );
 
+/**
+ * Why a site does not offer a role that its stage offers in another setting:
+ * a bin stage set to drag and drop places many nodes at once, so its prompt
+ * has no single node being placed (design §21.3).
+ */
+export type DynamicValueWithholding = 'placesByDragging';
+
+/**
+ * The roles that a site would show in another setting of its stage, each
+ * with the reason it does not show them now. Architect lists them, disabled
+ * with the reason, so the researcher learns which setting offers them;
+ * nothing else offers or accepts them (design §18).
+ */
+export const dynamicValueWithheldRolesAt = (
+  stage: DynamicValueStage,
+  site: DynamicValueSite,
+): ReadonlyMap<DynamicValueRole, DynamicValueWithholding> =>
+  new Map<DynamicValueRole, DynamicValueWithholding>(
+    site === 'prompt' &&
+      BIN_STAGE_TYPES.has(stage.type) &&
+      !placesByTapping(stage)
+      ? [['node', 'placesByDragging']]
+      : [],
+  );
+
+/**
+ * The role whose node the stage is placing while text at the site shows, if
+ * any: the node that a Geospatial stage, or a bin stage set to tap to place,
+ * asks its prompt about.
+ */
+export const dynamicValuePlacedRoleAt = (
+  stage: DynamicValueStage,
+  site: DynamicValueSite,
+): DynamicValueRole | undefined =>
+  site === 'prompt' &&
+  (stage.type === 'Geospatial' || placesOneNodeAtATime(stage))
+    ? 'node'
+    : undefined;
+
 /** Variable types a dynamic value can be. */
 export const DYNAMIC_VALUE_VARIABLE_TYPES: ReadonlySet<VariableType> =
   new Set<VariableType>([
@@ -441,6 +480,17 @@ export type DynamicValueSiteContext = Readonly<{
    * shows (`dynamicValueAbsentRolesAt`); absent, every role is on screen.
    */
   absentRoles?: ReadonlySet<DynamicValueRole>;
+  /**
+   * Roles not among `roles` that the stage offers in another setting, with
+   * the reason (`dynamicValueWithheldRolesAt`). Only for Architect to say
+   * why; a value of one of them is not available here.
+   */
+  withheldRoles?: ReadonlyMap<DynamicValueRole, DynamicValueWithholding>;
+  /**
+   * The role whose node the stage is placing while the text shows
+   * (`dynamicValuePlacedRoleAt`), if any.
+   */
+  placedRole?: DynamicValueRole;
   /**
    * The roles among `roles` whose node may be the participant
    * (`dynamicValueParticipantRolesAt`); absent, none is.

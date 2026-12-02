@@ -100,13 +100,19 @@ const require = createRequire(import.meta.url);
 const template =
   require('@codaco/protocols/templates/eco-genetic-relationship-maps') as Template;
 
-const pedigree = template.stages.find(
+const foundPedigree = template.stages.find(
   (stage): stage is PedigreeStage => stage.type === 'FamilyPedigree',
 );
-const finish = template.stages.find((stage) => stage.type === 'FinishSession');
-if (!pedigree || !finish) {
+const foundFinish = template.stages.find(
+  (stage) => stage.type === 'FinishSession',
+);
+if (!foundPedigree || !foundFinish) {
   throw new Error('The CEGRM template has no Family Pedigree stage');
 }
+// Declared after the check so the narrowed types reach the hoisted
+// functions below.
+const pedigree: PedigreeStage = foundPedigree;
+const finish: TemplateStage = foundFinish;
 
 const { nameAttribute, sexAssignedAtBirthAttribute, egoAttribute } =
   pedigree.nodeConfiguration;
@@ -145,7 +151,16 @@ const parentOf = (
  * The template's Family Pedigree stage, with the participant, their unnamed
  * mother and their father Tom.
  */
-function interview({ mumSavedLabel }: { mumSavedLabel?: string } = {}) {
+function interview({
+  mumSavedLabel,
+  participantName,
+  contentBefore,
+}: {
+  mumSavedLabel?: string;
+  participantName?: string;
+  /** Researcher's markdown placed before the form's questions. */
+  contentBefore?: string;
+} = {}) {
   const now = new Date(2026, 0, 1);
   const network: NcNetwork = {
     ego: {
@@ -156,6 +171,9 @@ function interview({ mumSavedLabel }: { mumSavedLabel?: string } = {}) {
       person('ego', {
         [egoAttribute]: true,
         [sexAssignedAtBirthAttribute]: ['female'],
+        ...(participantName === undefined
+          ? {}
+          : { [nameAttribute]: participantName }),
       }),
       person('mum', {
         [egoAttribute]: false,
@@ -186,7 +204,12 @@ function interview({ mumSavedLabel }: { mumSavedLabel?: string } = {}) {
     network,
     protocol: {
       ...template,
-      stages: [pedigree, finish],
+      stages: [
+        contentBefore === undefined
+          ? pedigree
+          : withContentBefore(pedigree, contentBefore),
+        finish,
+      ],
       importedAt: now,
       isPreview: false,
       isPending: false,
@@ -196,6 +219,24 @@ function interview({ mumSavedLabel }: { mumSavedLabel?: string } = {}) {
   render(<StoryInterviewShell rawPayload={SuperJSON.stringify(payload)} />, {
     wrapper: WithoutMotion,
   });
+}
+
+/** The stage, with `markdown` added before its form's questions. */
+function withContentBefore(
+  stage: PedigreeStage,
+  markdown: string,
+): PedigreeStage {
+  const form = stage.form as { content: { en: string } } & Record<
+    string,
+    unknown
+  >;
+  return {
+    ...stage,
+    form: {
+      ...form,
+      content: { ...form.content, en: `${markdown}\n\n${form.content.en}` },
+    },
+  };
 }
 
 function WithoutMotion({ children }: { children: ReactNode }) {
@@ -218,6 +259,12 @@ const panel = () => screen.getByTestId('pedigree-person-panel');
 /** The panel's words as they read on screen, spaces collapsed. */
 const panelText = () => (panel().textContent ?? '').replace(/\s+/g, ' ').trim();
 
+/**
+ * The panel's words exactly as rendered. A value that resolves to nothing
+ * leaves a doubled space here, which `panelText` would hide.
+ */
+const rawPanelText = () => panel().textContent ?? '';
+
 async function openPanelOf(id: string) {
   await screen.findAllByTestId('pedigree-person');
   const user = userEvent.setup();
@@ -234,9 +281,21 @@ describe('the CEGRM template’s questions about each person', () => {
     await openPanelOf('ego');
 
     await waitFor(() =>
-      expect(panelText()).toContain('Are you living or deceased?'),
+      expect(rawPanelText()).toContain('Are you living or deceased?'),
     );
-    expect(panelText()).toContain('What year were you born?');
+    expect(rawPanelText()).toContain('What year were you born?');
+  });
+
+  it('does not name the participant, even when their name has an answer', async () => {
+    interview({ participantName: 'Alice' });
+    await openPanelOf('ego');
+
+    await waitFor(() =>
+      expect(rawPanelText()).toContain('Are you living or deceased?'),
+    );
+    expect(rawPanelText()).toContain('What year were you born?');
+    expect(panelText()).not.toContain('Are you Alice');
+    expect(panelText()).not.toContain('were you Alice');
   });
 
   it('calls a named relative by their name', async () => {
@@ -254,9 +313,9 @@ describe('the CEGRM template’s questions about each person', () => {
     await openPanelOf('mum');
 
     await waitFor(() =>
-      expect(panelText()).toContain('Is this person living or deceased?'),
+      expect(rawPanelText()).toContain('Is this person living or deceased?'),
     );
-    expect(panelText()).toContain('What year was this person born?');
+    expect(rawPanelText()).toContain('What year was this person born?');
   });
 
   it('calls a relative holding a label saved on an earlier visit "this person"', async () => {
@@ -283,5 +342,29 @@ describe('the CEGRM template’s questions about each person', () => {
     await waitFor(() =>
       expect(panelText()).toContain('Is this person living or deceased?'),
     );
+  });
+});
+
+describe('headings in the researcher’s text in the panel', () => {
+  it('sit below the panel’s title, no larger than it', async () => {
+    interview({ contentBefore: '# Health\n\nSome words.\n\n## Diet' });
+    await openPanelOf('ego');
+
+    const health = await within(panel()).findByText('Health');
+    const diet = within(panel()).getByText('Diet');
+
+    // The panel's title is its only `h2`; the text's `#` is an `h3` and its
+    // `##` an `h4`, both at the size of the title.
+    const topHeadings = within(panel()).getAllByRole('heading', { level: 2 });
+    expect(topHeadings).toHaveLength(1);
+    expect(
+      screen
+        .getByTestId('pedigree-person-panel-body')
+        .querySelectorAll('h1, h2'),
+    ).toHaveLength(0);
+    expect(health.tagName).toBe('H3');
+    expect(diet.tagName).toBe('H4');
+    expect(health).toHaveClass('text-lg');
+    expect(diet).toHaveClass('text-lg');
   });
 });

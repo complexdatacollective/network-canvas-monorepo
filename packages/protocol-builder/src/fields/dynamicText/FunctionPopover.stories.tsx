@@ -136,6 +136,12 @@ export const FindAttribute: Story = {
     const popover = within(
       await body.findByRole('dialog', { name: 'Find attribute' }),
     );
+    // Above what scrolls in the popover, so that it stays in sight.
+    await expect(
+      popover
+        .getByRole('heading', { name: 'Find attribute' })
+        .closest('[data-pill-popover-heading]'),
+    ).not.toBeNull();
     const search = popover.getByRole('textbox', { name: /Text to look for/ });
     await expect(search).toHaveValue('name');
     // The attribute named exactly "name" first, then the others; read once

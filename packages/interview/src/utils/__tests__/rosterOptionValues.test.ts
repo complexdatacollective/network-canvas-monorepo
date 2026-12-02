@@ -143,10 +143,11 @@ describe('roster option values renamed by the schema 9 upgrade', () => {
     });
   });
 
-  it('keeps text that names no option as it is', () => {
-    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Middle' })).toEqual({
-      [LIKES]: ['Maybe'],
-      [RANK]: 'Middle',
+  it('leaves out text that names no option, and keeps the rest of the row', () => {
+    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Middle' })).toEqual({});
+    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Low' })).toEqual({
+      [RANK]: 'Low',
     });
+    expect(read('roster.json', { [LIKES]: ['Yes', 'Maybe'] })).toEqual({});
   });
 });

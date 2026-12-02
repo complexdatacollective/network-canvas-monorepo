@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -10,7 +10,6 @@ import {
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
@@ -21,7 +20,7 @@ import {
   documentWithEntityProperties,
   entityPropertiesAbsentFrom,
 } from '../editing.ts';
-import { useCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import { useCodebookSectionWrite, useCreateCodebookEntity } from '../writes.ts';
 import CodebookEntityEditor from './CodebookEntityEditor.tsx';
 
@@ -120,18 +119,26 @@ export function newEntityDraft(
  * the write.
  */
 export type CodebookEntityEditorSession = Readonly<
-  | {
-      key: string;
-      entity: RuleEntityTarget;
-      typeId: string;
-      mode: 'create' | 'edit';
-    }
-  | {
-      key: string;
-      /** The participant, who is only ever edited. */
-      entity: 'ego';
-      mode: 'edit';
-    }
+  (
+    | {
+        key: string;
+        entity: RuleEntityTarget;
+        typeId: string;
+        mode: 'create' | 'edit';
+      }
+    | {
+        key: string;
+        /** The participant, who is only ever edited. */
+        entity: 'ego';
+        mode: 'edit';
+      }
+  ) & {
+    /**
+     * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a
+     * node type's Label, or the id of a dynamic attribute.
+     */
+    focus?: string;
+  }
 >;
 
 export type CodebookEntityEditorDialogProps = Readonly<{
@@ -181,23 +188,11 @@ function EntityEditorDialog({
     [entity, typeId],
   );
 
-  const liveDocument = useCodebookSectionDocument(
+  // Undefined until the protocol has been read, so the editor never opens
+  // the participant as empty and then deletes what it has on save.
+  const editedDocument = useOpenedCodebookSectionDocument(
     mode === 'edit' ? subject : undefined,
   );
-  /*
-    The section the edit opened against, kept for the case where it goes. A
-    collaborator deleting the type takes the document away under a researcher
-    who is mid-edit; what they have on screen is still their own work, so it
-    stays, and the save is refused for the reason it is actually refused.
-  */
-  const [openedDocument] = useState(liveDocument);
-  // A protocol need not have the participant's section yet: its first write
-  // creates it (`useCodebookSectionWrite`).
-  const [noEgoSection] = useState((): SectionDoc => ({}));
-  const editedDocument =
-    liveDocument ??
-    openedDocument ??
-    (entity === 'ego' ? noEgoSection : undefined);
   // A node type may be stored without an icon, and the editor requires one:
   // the draft opens with the default so an unrelated change can be saved.
   const editedDraft = useMemo(
@@ -290,6 +285,7 @@ function EntityEditorDialog({
       sessionKey={session.key}
       dialog={dialog}
       subject={subject}
+      {...(session.focus === undefined ? {} : { focus: session.focus })}
       initialDraft={editedDraft}
       authoritativeDocument={editedDocument}
       readOnly={readOnly}

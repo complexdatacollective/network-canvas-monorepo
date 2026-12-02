@@ -16,6 +16,12 @@ export type CodebookDefinitionSectionProps = Readonly<{
     update: (draft: CodebookEntityDraft) => CodebookEntityDraft,
   ) => void;
   disabled: boolean;
+  /**
+   * The definition that the editor was opened to: `LABEL_DEFINITION_KEY`
+   * for a node type's Label, which opens expanded, or the id of a dynamic
+   * attribute, whose dialog opens with the editor.
+   */
+  focus?: string;
 }>;
 
 /**

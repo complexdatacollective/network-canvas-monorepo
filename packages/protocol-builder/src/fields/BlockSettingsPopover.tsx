@@ -22,10 +22,11 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
   type Box,
-  COVERED_PROBE_STYLE,
+  COVERED_PROBE_PROPS,
+  playerControlsIn,
   scrollerOf,
   SETTINGS_COLLISIONS,
-  SETTINGS_OFFSET,
+  SETTINGS_MARGIN,
   useSettingsPlacement,
 } from './assetBlocks/settingsPlacement.ts';
 
@@ -91,8 +92,12 @@ type BlockSettingsPopoverProps = Readonly<{
   onOpenChange: (open: boolean) => void;
   /** Selects the block: pressing its settings button does, as it opens them. */
   select: () => void;
-  /** The parts of the block the settings never cover, read as they open. */
-  keepOut?: () => readonly Box[];
+  /**
+   * The parts of the block the settings never cover, read from the settings
+   * button as they open. The controls of every media player in the text are
+   * never covered either, whichever block they are in.
+   */
+  keepOut?: (button: HTMLElement) => readonly Box[];
   /**
    * Hidden, not closed, while something they opened is shown over them (a
    * resource browser, a dialog): what they opened belongs to them.
@@ -110,8 +115,9 @@ type BlockSettingsPopoverProps = Readonly<{
  * settings, attached to the button. They open only from the button (or Enter
  * on the selected block, which presses it), on the first side of the button
  * where they fit (`settingsPlacement`), never covering the parts of the block
- * in `keepOut`. Opening them selects the block and moves focus to their first
- * control; Escape closes them and gives focus back to the button.
+ * in `keepOut` or any media player's controls. Opening them selects the block
+ * and moves focus to their first control, with the settings shown from their
+ * start; Escape closes them and gives focus back to the button.
  */
 export function BlockSettingsPopover({
   name,
@@ -128,6 +134,11 @@ export function BlockSettingsPopover({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const coveredRef = useRef<HTMLSpanElement>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
+  // Whether the researcher has scrolled the settings, or moved in them,
+  // since they opened: until then they are shown from their start, wherever
+  // they are placed.
+  const untouched = useRef(true);
+  const drawnPanel = useRef<HTMLElement | null>(null);
   // Read at the button as the settings open: the page they keep inside, and
   // the direction of the block's text, whose end the button is at.
   const [scroller, setScroller] = useState<Element | undefined>(undefined);
@@ -144,9 +155,35 @@ export function BlockSettingsPopover({
     panel,
     scroller,
     probeRef: coveredRef,
-    ...(keepOut !== undefined && { keepOut }),
+    keepOut: (button) => [
+      ...playerControlsIn(button.ownerDocument),
+      ...(keepOut?.(button) ?? []),
+    ],
     direction,
+    onPlaced: () => {
+      const viewport = drawnPanel.current;
+      if (viewport !== null && untouched.current) viewport.scrollTop = 0;
+    },
   });
+  // Until the researcher scrolls the settings or moves in them, they are
+  // shown from their start, as they open and as they are placed (which can
+  // move them to another side, or cut them short, after focus has gone in).
+  useLayoutEffect(() => {
+    if (!open || panel === null) {
+      untouched.current = true;
+      return undefined;
+    }
+    const touched = () => {
+      untouched.current = false;
+    };
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const event of events) {
+      panel.addEventListener(event, touched, { passive: true });
+    }
+    return () => {
+      for (const event of events) panel.removeEventListener(event, touched);
+    };
+  }, [open, panel]);
 
   return (
     <Popover
@@ -196,23 +233,30 @@ export function BlockSettingsPopover({
         // while its settings are open, and pressed by Enter on the block.
         render={<BlockSettingsButton name={name} />}
       />
-      <span
-        ref={coveredRef}
-        aria-hidden
-        className="invisible absolute size-0"
-        style={COVERED_PROBE_STYLE}
-      />
+      <span ref={coveredRef} {...COVERED_PROBE_PROPS} />
       <PopoverContent
         side={placement.side}
         align={placement.align}
-        sideOffset={SETTINGS_OFFSET}
+        sideOffset={placement.offset}
         collisionAvoidance={SETTINGS_COLLISIONS}
-        collisionPadding={placement.clearance}
-        collisionBoundary={scroller}
-        aria-labelledby={nameId}
-        initialFocus={() =>
-          panel === null ? true : (firstSettingsControlIn(panel) ?? true)
+        // Until they are first placed, inside the page, clear of its edges;
+        // then inside the room chosen for them.
+        collisionPadding={
+          placement.boundary === undefined ? SETTINGS_MARGIN : 0
         }
+        collisionBoundary={placement.boundary ?? scroller}
+        aria-labelledby={nameId}
+        // The first control takes focus without scrolling the settings:
+        // they are first drawn where they will not stay, and often shorter,
+        // and a scroll made to show the control there would stay after they
+        // are placed, hiding what comes before it.
+        initialFocus={() => {
+          const drawn = drawnPanel.current;
+          const control = drawn === null ? null : firstSettingsControlIn(drawn);
+          if (control === null) return true;
+          control.focus({ preventScroll: true });
+          return false;
+        }}
         // No taller than the room left clear of the window's edges, and
         // scrolled within, so that every setting can be reached in a short
         // window.
@@ -232,6 +276,7 @@ export function BlockSettingsPopover({
         <ScrollArea
           ref={(drawn: HTMLElement | null) => {
             setPanel(drawn);
+            drawnPanel.current = drawn;
             if (panelRef !== undefined) panelRef.current = drawn;
           }}
           className="min-h-0"

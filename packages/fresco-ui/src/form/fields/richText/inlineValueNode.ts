@@ -1,4 +1,4 @@
-import { Node as TiptapNode } from '@tiptap/core';
+import { type Editor, Node as TiptapNode } from '@tiptap/core';
 import {
   type DOMOutputSpec,
   DOMSerializer,
@@ -70,9 +70,10 @@ export type InlineValuesSource = Readonly<{
 const ATTRIBUTE = 'data-inline-value';
 
 // Ring drawn round the value while it is the selection, whatever the
-// consumer draws it as.
+// consumer draws it as. It stays inside the value's margin (no offset, as
+// wide as the margin), so it never covers the characters on either side.
 const FRAME_CLASSES =
-  'mx-0.5 inline cursor-pointer rounded-full outline-offset-2 data-selected:outline-2 data-selected:outline-primary';
+  'mx-0.5 inline cursor-pointer rounded-full outline-offset-0 data-selected:outline-2 data-selected:outline-primary';
 
 const idOf = (node: ProseMirrorNode): string =>
   typeof node.attrs.id === 'string' ? node.attrs.id : '';
@@ -99,9 +100,39 @@ const fillFrame = (
  */
 const DRAWN_VALUES = new WeakMap<InlineValuesSource, Set<() => void>>();
 
+const drawnValuesOf = (source: InlineValuesSource) => {
+  const drawn = DRAWN_VALUES.get(source) ?? new Set();
+  DRAWN_VALUES.set(source, drawn);
+  return drawn;
+};
+
 /** Draws every value from `source` again, as the consumer now draws it. */
 export const redrawInlineValues = (source: InlineValuesSource) => {
   for (const redraw of DRAWN_VALUES.get(source) ?? []) redraw();
+};
+
+/** The source each editor that holds inline values draws them from. */
+const SOURCE_OF_EDITOR = new WeakMap<Editor, InlineValuesSource>();
+
+/**
+ * Draws again, with every value of `editor`'s source, a value that the
+ * editor shows outside a value of its own text (a value inside the pill of
+ * inline logic): `redraw` runs whenever what values are drawn as changes,
+ * at the same moment as the values in the text, once the source gives the
+ * newest values. Returns what stops it. In an editor that holds no inline
+ * values, nothing is redrawn.
+ */
+export const redrawWithInlineValues = (
+  editor: Editor,
+  redraw: () => void,
+): (() => void) => {
+  const source = SOURCE_OF_EDITOR.get(editor);
+  if (source === undefined) return () => undefined;
+  const drawn = drawnValuesOf(source);
+  drawn.add(redraw);
+  return () => {
+    drawn.delete(redraw);
+  };
 };
 
 /**
@@ -208,8 +239,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
         frame.className = FRAME_CLASSES;
         fillFrame(frame, source, idOf(node));
         const redraw = () => fillFrame(frame, source, idOf(node));
-        const drawn = DRAWN_VALUES.get(source) ?? new Set();
-        DRAWN_VALUES.set(source, drawn);
+        const drawn = drawnValuesOf(source);
         drawn.add(redraw);
         return {
           dom: frame,
@@ -237,6 +267,10 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
           },
         };
       };
+    },
+
+    onBeforeCreate() {
+      SOURCE_OF_EDITOR.set(this.editor, source);
     },
 
     addKeyboardShortcuts() {

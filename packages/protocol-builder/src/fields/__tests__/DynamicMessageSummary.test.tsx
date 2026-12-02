@@ -34,6 +34,11 @@ const CONDITION = dynamicValueNameFor({
   conditionId: '11111111-1111-4111-8111-111111111111',
 });
 
+const CONDITION_2 = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: '22222222-2222-4222-8222-222222222222',
+});
+
 const renderSummary = (message: string, markdown: boolean, multiline = false) =>
   render(
     <ProtocolLocalizationProvider localization={ENGLISH}>
@@ -269,6 +274,50 @@ describe('DynamicMessageSummary of a page with a logic block', () => {
     expect(summary).toHaveTextContent(/^Before.*After$/);
   });
 
+  it('says that a branch with no content shows nothing, as the editor does', () => {
+    const { getByTestId } = renderSummary(
+      `Before\n\n{${TEAM}, select, missing {} other {Thanks.}}\n\nAfter`,
+      true,
+      true,
+    );
+    const branches = getByTestId('summary').querySelectorAll(
+      '[data-branch-summary]',
+    );
+    expect([...branches].map((branch) => branch.textContent)).toEqual([
+      'If not knownNothing is shown.',
+      'Any other answerThanks.',
+    ]);
+    // In the interface's language, and marked as no text of the protocol's.
+    const empty = branches[0]?.querySelector('[data-empty-version]');
+    expect(empty).toHaveClass('italic');
+  });
+
+  it('draws a branch that has words in the text it translates as waiting for its translation', () => {
+    const { getByTestId } = render(
+      <ProtocolLocalizationProvider localization={ENGLISH}>
+        <div data-testid="summary">
+          <DynamicMessageSummary
+            message={`{${TEAM}, select, missing {} other {}}`}
+            markdown
+            multiline
+            locale={LOCALE}
+            site={SITE}
+            source={`{${TEAM}, select, missing {} other {Thanks.}}`}
+            untranslatedVersion="Not translated yet."
+          />
+        </div>
+      </ProtocolLocalizationProvider>,
+    );
+    const branches = getByTestId('summary').querySelectorAll(
+      '[data-branch-summary]',
+    );
+    // Empty in the source too: nothing is shown, in any language.
+    expect([...branches].map((branch) => branch.textContent)).toEqual([
+      'If not knownNothing is shown.',
+      'Any other answerNot translated yet.',
+    ]);
+  });
+
   it('shows the `#` of a number block’s version as the value it counts', () => {
     const { getByTestId } = renderSummary(
       `{${TEAM}, select, missing {None.} other {{${TEAM}, plural, one {# team} other {# teams}}}}`,
@@ -305,6 +354,55 @@ describe('DynamicMessageSummary of inline logic', () => {
     ).toBeInTheDocument();
     expect(summary).toHaveTextContent(/^Hello you\/name!$/);
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
+  });
+
+  it('lists each wording once, keeping versions that differ in bold or italic', () => {
+    const { getByTestId } = renderSummary(
+      `About you, {${CONDITION}, select, true {friend} other {{${CONDITION_2}, select, true {**friend**} other {friend }}}}`,
+      true,
+    );
+    const pill = getByTestId('summary').querySelector(
+      '[data-inline-logic-summary]',
+    );
+    expect(pill).toHaveTextContent(/^friend\/friend$/);
+    expect(pill?.querySelectorAll('strong')).toHaveLength(1);
+
+    const plain = renderSummary(
+      `Hi {${CONDITION}, select, false {there} other {there}}`,
+      false,
+    );
+    expect(
+      plain
+        .getAllByTestId('summary')[1]
+        ?.querySelector('[data-inline-logic-summary]'),
+    ).toHaveTextContent(/^there$/);
+  });
+
+  it('keeps each value, and the logic mark, on a line with the words beside it, as the editor does', () => {
+    for (const markdown of [true, false]) {
+      const { getAllByTestId, unmount } = renderSummary(
+        `Hi {${CONDITION}, select, true {Back to the study, {name} and welcome} other {Welcome to the study}}`,
+        markdown,
+      );
+      const pill = getAllByTestId('summary')[0]?.querySelector(
+        '[data-inline-logic-summary]',
+      );
+      // Nothing in the pill is kept from wrapping as a whole version.
+      expect(
+        pill?.querySelector('[data-inline-logic-version].whitespace-nowrap'),
+      ).toBeNull();
+      const runs = Array.from(
+        pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
+      );
+      expect(runs.map((run) => run.textContent)).toEqual([
+        'Back',
+        'study, name and',
+      ]);
+      for (const run of runs) expect(run).toHaveClass('inline-block');
+      expect(runs[0]?.querySelector('svg')).not.toBeNull();
+      expect(runs[1]?.querySelector('data[value="name"]')).not.toBeNull();
+      unmount();
+    }
   });
 
   it('draws it in plain text too', () => {

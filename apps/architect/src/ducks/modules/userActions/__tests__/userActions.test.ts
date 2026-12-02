@@ -190,11 +190,15 @@ const ROSTER_COLUMNS = {
       heading: 'name',
       inferredType: { type: 'text' },
       sampleValues: ['Ada', 'Grace'],
+      storableTypes: [],
+      optionValues: ['Ada', 'Grace'],
     },
     {
       heading: 'age',
       inferredType: { type: 'number' },
       sampleValues: ['36', '45'],
+      storableTypes: ['number', 'scalar'],
+      optionValues: [36, 45],
     },
   ],
 };

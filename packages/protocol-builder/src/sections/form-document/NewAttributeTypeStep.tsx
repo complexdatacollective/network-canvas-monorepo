@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -156,10 +156,32 @@ export function NewAttributeTypeStep({
   refusal: string | undefined;
 }>) {
   const intl = useAppIntl();
+  const titleId = useId();
+  const rows = useRef<HTMLDivElement>(null);
+  // The highlighted row: the one that the arrow keys move from, that has
+  // focus, that Tab stops on (one stop for the list, as a menu has), and
+  // that the pointer is over when it moves. One row at a time is
+  // highlighted, however it got there.
+  const [current, setCurrent] = useState(0);
+  const moveTo = (index: number) => {
+    const items =
+      rows.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const count = items?.length ?? 0;
+    if (count === 0) return;
+    const next = ((index % count) + count) % count;
+    setCurrent(next);
+    items?.[next]?.focus({ preventScroll: true });
+  };
   const firstType = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    firstType.current?.focus();
+    firstType.current?.focus({ preventScroll: true });
   }, []);
+  const KEY_MOVES: Readonly<Record<string, (at: number) => number>> = {
+    ArrowDown: (at) => at + 1,
+    ArrowUp: (at) => at - 1,
+    Home: () => 0,
+    End: () => -1,
+  };
   return (
     <div className="flex flex-col gap-2 p-2" data-type-step="">
       <div className="flex items-start gap-2">
@@ -171,7 +193,7 @@ export function NewAttributeTypeStep({
           onClick={onBack}
         />
         <div>
-          <p className="font-heading font-bold">
+          <p id={titleId} className="font-heading font-bold">
             {intl.formatMessage(messages.newAttributeTitle, {
               name: (
                 <span
@@ -189,29 +211,55 @@ export function NewAttributeTypeStep({
           </p>
         </div>
       </div>
-      <ul className="flex flex-col">
+      {/* The arrow keys move between the rows, as they do in the list of
+          attributes before this step. */}
+      <div
+        ref={rows}
+        role="menu"
+        // Focus is on its rows, never on the list itself.
+        tabIndex={-1}
+        aria-labelledby={titleId}
+        aria-orientation="vertical"
+        className="flex flex-col"
+        onKeyDown={(event) => {
+          const move = KEY_MOVES[event.key];
+          if (move === undefined) return;
+          event.preventDefault();
+          moveTo(move(current));
+        }}
+      >
         {COLLECTABLE_TYPES.map(({ value, label }, index) => (
-          <li key={value}>
-            <button
-              ref={index === 0 ? firstType : undefined}
-              type="button"
-              className={cx(
-                dropdownItemVariants(),
-                'flex w-full items-start gap-3 text-start',
-              )}
-              onClick={() => onChoose(value)}
-            >
-              <VariableKindMark kind={value} className="mt-0.5" />
-              <span className="flex flex-col">
-                <span className="font-bold">{intl.formatMessage(label)}</span>
-                <span className="text-sm text-current/70">
-                  {intl.formatMessage(TYPE_DESCRIPTIONS[value])}
-                </span>
+          <button
+            key={value}
+            ref={index === 0 ? firstType : undefined}
+            type="button"
+            role="menuitem"
+            tabIndex={index === current ? 0 : -1}
+            data-highlighted={index === current || undefined}
+            className={cx(
+              dropdownItemVariants(),
+              // The highlight is the row's fill, and the pointer moves it:
+              // a row the pointer rests on is not filled while the arrow
+              // keys have moved the highlight on.
+              'not-data-selected:not-data-checked:hover:bg-transparent not-data-selected:not-data-checked:hover:text-current',
+              'flex w-full items-start gap-3 text-start',
+            )}
+            onPointerMove={() => {
+              if (index !== current) moveTo(index);
+            }}
+            onFocus={() => setCurrent(index)}
+            onClick={() => onChoose(value)}
+          >
+            <VariableKindMark kind={value} className="mt-0.5" />
+            <span className="flex flex-col">
+              <span className="font-bold">{intl.formatMessage(label)}</span>
+              <span className="text-sm text-current/70">
+                {intl.formatMessage(TYPE_DESCRIPTIONS[value])}
               </span>
-            </button>
-          </li>
+            </span>
+          </button>
         ))}
-      </ul>
+      </div>
       {refusal !== undefined && (
         <p role="alert" className="text-destructive text-sm">
           {refusal}

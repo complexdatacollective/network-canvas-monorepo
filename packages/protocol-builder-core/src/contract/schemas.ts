@@ -655,15 +655,26 @@ export const InferredColumnTypeSchema = Schema.Union([
 
 /**
  * One column of a network data file: its heading, spelled exactly as the
- * interview reads it, the type inferred from its values, and its first few
- * values that are not empty, which help a researcher recognise it. The
- * values may identify participants; an inspection redacts its `columns` as a
- * whole, so they never reach a log.
+ * interview reads it, the type inferred from its values, its first few
+ * values that are not empty, which help a researcher recognise it, and what
+ * its values can be stored in (protocol-validation's `dataFileColumnValues`):
+ * the types that can store every value (`storableTypes`), and the different
+ * option values that the values name (`optionValues`, missing when there are
+ * too many or a value cannot name an option). A column is mapped only to an
+ * attribute that can store its values (`columnCanBeStoredIn`). The values may
+ * identify participants; an inspection redacts its `columns` as a whole, so
+ * they never reach a log.
  */
 export const DataFileColumnSchema = Schema.Struct({
   heading: Schema.String,
   inferredType: InferredColumnTypeSchema,
   sampleValues: Schema.Array(Schema.String),
+  storableTypes: Schema.Array(
+    Schema.Literals(['number', 'scalar', 'boolean', 'datetime', 'layout']),
+  ),
+  optionValues: Schema.optionalKey(
+    Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+  ),
 });
 
 export const ResourceInspectionSchema = Schema.Struct({

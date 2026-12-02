@@ -119,8 +119,10 @@ export const formDocumentMessages = defineMessages({
   },
   inputControlHint: {
     id: 'protocolBuilder.formDocument.inputControlHint',
-    defaultMessage: 'How the participant answers this question.',
-    description: 'Guidance under the Input control of a field.',
+    defaultMessage:
+      'How the participant answers this question. The list contains only the input controls for {variableType} attributes, because the type of an attribute cannot be changed after it is created. For more about each input control, see the <link>documentation</link>.',
+    description:
+      'Guidance under the Input control of a field. variableType is the name of the attribute’s type, already translated (for example “Boolean” or “Text”). The link is a tag inside the sentence, so that a translator can move the link text with its clause; it opens the documentation page about input controls.',
   },
   optionsLabel: {
     id: 'protocolBuilder.formDocument.optionsLabel',
@@ -166,7 +168,7 @@ export const formDocumentMessages = defineMessages({
   validationHintsHint: {
     id: 'protocolBuilder.formDocument.validationHintsHint',
     defaultMessage:
-      'Shows the rules under the question before the participant answers, for example “Must choose at least 1 option.”',
+      'Shows the participant the rules that their answer must follow. The rules appear under the question.',
     description: 'Guidance under the Show validation hints switch of a field.',
   },
   sharedNote: {

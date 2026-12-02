@@ -14,12 +14,10 @@ import {
   type RichTextFieldBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Skeleton } from '@codaco/fresco-ui/Skeleton';
-import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { InterviewI18nProvider, ProtocolFieldControl } from '@codaco/interview';
 import type { LocalizedString, Variable } from '@codaco/protocol-validation';
 
-import { DynamicMessageSummary } from '../../fields/dynamicText/DynamicMessageSummary.tsx';
 import {
   VariablePill,
   variablePillKindOf,
@@ -28,6 +26,7 @@ import { useLatest } from '../../state/useLatest.ts';
 import { FieldControlLanguage } from './FieldControlLanguage.tsx';
 import { fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
 import { FieldSettingsPopover } from './FieldSettingsPopover.tsx';
+import { FieldTextInTable } from './FieldTextInTable.tsx';
 import {
   useFormDocumentEnvironment,
   useFormStageEnvironment,
@@ -40,53 +39,6 @@ const isRequired = (variable: Readonly<Variable> | undefined): boolean => {
     variable === undefined ? undefined : Reflect.get(variable, 'validation');
   return isRecord(rules) && rules.required === true;
 };
-
-// The question looks as the interview's field label does (and as the block's
-// own question does in the stage editor).
-const FIELD_LABEL_CLASSES = headingVariants({ level: 'label', margin: 'none' });
-
-/**
- * A field's question and hint in the translation table, as the participant
- * reads them; they are translated in rows of their own. A field without a
- * question in this language says so.
- */
-function FieldTextInTable({
-  question,
-  hint,
-}: Readonly<{ question: string | undefined; hint: string | undefined }>) {
-  const intl = useAppIntl();
-  const { site, locale } = useFormDocumentEnvironment();
-  const shown = (message: string) => (
-    <DynamicMessageSummary
-      message={message}
-      markdown
-      multiline={false}
-      locale={locale}
-      site={site}
-    />
-  );
-  return (
-    <div
-      className="flex flex-col gap-1 select-none"
-      data-field-text-in-table=""
-    >
-      <div className={FIELD_LABEL_CLASSES} data-field-question="">
-        {question === undefined || question === '' ? (
-          <span className="text-current/60 italic">
-            {intl.formatMessage(messages.tableLabelPlaceholder)}
-          </span>
-        ) : (
-          shown(question)
-        )}
-      </div>
-      {hint !== undefined && hint !== '' && (
-        <div className="text-sm text-current/70" data-field-hint-text="">
-          {shown(hint)}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** A stand-in for the control while the field has no attribute. */
 function ControlSkeleton() {
@@ -337,7 +289,6 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
     // Enter on the selected field: this only adds the pointer's way.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      className="flex flex-col gap-4"
       data-field-required={isRequired(variable) || undefined}
       data-field-block={fieldId}
       onClick={selectFromClick}
@@ -376,7 +327,8 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
           )}
         </BlockTab>
       )}
-      <div id={labelId} className="min-w-0">
+      {/* Spaced from the control as the interview spaces a field's label. */}
+      <div id={labelId} className="mb-2 min-w-0">
         {content}
       </div>
       <FieldControlPreview
@@ -391,17 +343,17 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
 /**
  * A field of a form in the translation table: its question and hint as the
  * participant reads them in this language (they are translated in rows of
- * their own; the block contains no text), and the control. While the pointer
- * is over it, or it is selected, its tab shows the attribute's pill. A field
- * is moved, put in and taken out here; its attribute and settings are
- * changed in the stage editor. A field that has no attribute yet opens the
- * list of the form's fields.
+ * their own; the block contains no text), drawn as the cell draws them when
+ * it is not being edited (`FieldTextInTable`), with no control: nothing is
+ * answered here. While the pointer is over it, or it is selected, its tab
+ * shows the attribute's pill. A field is moved, put in and taken out here;
+ * its attribute and settings are changed in the stage editor. A field that
+ * has no attribute yet opens the list of the form's fields.
  */
 export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
   const { attributes, selected, hovered, editable, active, select } = props;
   const environment = useFormDocumentEnvironment();
   const { fieldId } = attributes;
-  const labelId = useId();
   const { variable, indeterminate, missing, openPicker } = useFieldBlock(props);
   const showsTab = editable && (hovered || (selected && active));
 
@@ -417,7 +369,6 @@ export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
     // pointer's way.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      className="flex flex-col gap-4"
       data-field-required={isRequired(variable) || undefined}
       data-field-block={fieldId}
       onClick={selectFromClick}
@@ -434,16 +385,12 @@ export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
           />
         </BlockTab>
       )}
-      <div id={labelId} className="min-w-0">
-        <FieldTextInTable
-          question={entry?.prompt?.[environment.locale]}
-          hint={entry?.hint?.[environment.locale]}
-        />
-      </div>
-      <FieldControlPreview
-        attributes={attributes}
-        variable={variable}
-        labelId={labelId}
+      <FieldTextInTable
+        question={entry?.prompt}
+        hint={entry?.hint}
+        locale={environment.locale}
+        localization={environment.localization}
+        site={environment.site}
       />
     </div>
   );

@@ -787,6 +787,7 @@ function PanelColumnMapping({
   }, []);
   const mappingRule = useColumnMappingRule({
     resourceId,
+    subject,
     columns,
     problem,
     mappingIsCurrent,

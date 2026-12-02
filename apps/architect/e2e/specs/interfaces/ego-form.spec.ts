@@ -124,7 +124,7 @@ test('a refused save names the field whose question is missing, and goes to it',
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill('age');
   await picker.getByRole('option', { name: 'Create “age”' }).click();
-  await picker.getByRole('button', { name: /^Number\b/ }).click();
+  await picker.getByRole('menuitem', { name: /^Number\b/ }).click();
   await expect(picker).toBeHidden();
   await expect(fieldBlocks(form)).toHaveCount(2);
 

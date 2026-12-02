@@ -89,16 +89,22 @@ describe('getNetworkColumns', () => {
         heading: 'surname',
         inferredType: { type: 'text' },
         sampleValues: ['Lovelace'],
+        storableTypes: [],
+        optionValues: ['Lovelace'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' },
         sampleValues: ['36'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36],
       },
       {
         heading: 'born',
         inferredType: { type: 'datetime', resolution: 'full' },
         sampleValues: ['1815-12-10'],
+        storableTypes: ['datetime'],
+        optionValues: ['1815-12-10'],
       },
     ]);
     await expect(getNetworkVariables('roster')).resolves.toEqual([

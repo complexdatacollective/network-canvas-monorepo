@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Codebook } from '@codaco/protocol-validation';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
-import { testTypeId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { withCodebookTypes } from '../externalData';
 
 const PERSON = testTypeId('person');
@@ -12,6 +12,8 @@ const AGE = testVariableId('age');
 const SCORE = testVariableId('score');
 const STUDENT = testVariableId('student');
 const BORN = testVariableId('born');
+const SPOT = testVariableId('spot');
+const PET = testVariableId('pet');
 
 const variables: NonNullable<
   NonNullable<Codebook['node']>[string]['variables']
@@ -21,6 +23,15 @@ const variables: NonNullable<
   [SCORE]: { name: 'score', type: 'scalar' },
   [STUDENT]: { name: 'student', type: 'boolean' },
   [BORN]: { name: 'born', type: 'datetime' },
+  [SPOT]: { name: 'spot', type: 'layout' },
+  [PET]: {
+    name: 'pet',
+    type: 'categorical',
+    options: [
+      { id: testId('cat'), label: { en: 'Cat' }, value: 'cat' },
+      { id: testId('dog'), label: { en: 'Dog' }, value: 'dog' },
+    ],
+  },
 };
 
 const node = (attributes: NcNode[typeof entityAttributesProperty]): NcNode => ({
@@ -55,6 +66,32 @@ describe('withCodebookTypes', () => {
 
   it('reads a number column as text when its attribute is text', () => {
     expect(typed('roster.csv', { [NAME]: '42' })).toEqual({ [NAME]: '42' });
+  });
+
+  it('leaves out a value that its attribute cannot store, so the rest of the roster still loads', () => {
+    expect(
+      typed('roster.csv', {
+        [NAME]: 'Ama',
+        [AGE]: 'Ama',
+        [SCORE]: 'high',
+        [STUDENT]: 'yes',
+        [BORN]: 'soon',
+        [SPOT]: 'Ama',
+        [PET]: '["cat","fish"]',
+      }),
+    ).toEqual({ [NAME]: 'Ama' });
+    expect(
+      typed('roster.json', { [AGE]: '36', [SPOT]: 'Ama', [PET]: ['fish'] }),
+    ).toEqual({});
+  });
+
+  it('reads a position and the options that a value names', () => {
+    expect(
+      typed('roster.csv', { [SPOT]: '{"x":0.5,"y":0.25}', [PET]: '["cat"]' }),
+    ).toEqual({ [SPOT]: { x: 0.5, y: 0.25 }, [PET]: ['cat'] });
+    expect(
+      typed('roster.json', { [SPOT]: { x: 1, y: 2 }, [PET]: ['dog'] }),
+    ).toEqual({ [SPOT]: { x: 1, y: 2 }, [PET]: ['dog'] });
   });
 
   it('leaves out a blank CSV cell, which is no answer', () => {

@@ -130,7 +130,7 @@ type EntityTypeProps = {
   inUse?: boolean;
   search?: string;
   unusedOnly?: boolean;
-  onEditEntity?: (entity: Entity, type?: string) => void;
+  onEditEntity?: (entity: Entity, type?: string, focus?: string) => void;
   onAddVariable?: (entity: Entity, type?: string) => void;
   variables?: Record<string, Variable>;
   /** The type's codebook entry, whose Label and dynamic attributes are listed. */
@@ -160,10 +160,19 @@ const EntityType = ({
   // Apply the codebook's "Show unused only" / search filters at the variable
   // level (mirroring EgoType) so a type stays visible when it itself matches
   // or merely contains matching variables.
-  const { visible, variables: filteredVariables } = filterEntityType(
-    variableArray,
-    { name, inUse, search, unusedOnly },
-  );
+  const {
+    visible,
+    variables: filteredVariables,
+    dynamicAttributes,
+  } = filterEntityType(variableArray, {
+    name,
+    inUse,
+    search,
+    unusedOnly,
+    entity,
+    definition,
+    intl,
+  });
   const handleEdit = useCallback(() => {
     onEditEntity?.(entity, type);
   }, [entity, onEditEntity, type]);
@@ -329,9 +338,11 @@ const EntityType = ({
       </div>
       <div className="mt-5">
         <DynamicAttributeList
-          entity={entity}
           name={name}
           definition={definition}
+          matches={dynamicAttributes}
+          disabled={readOnly}
+          onEdit={(key) => onEditEntity?.(entity, type, key)}
         />
       </div>
     </Section>
@@ -354,7 +365,7 @@ type OwnProps = StateProps & {
   usage: UsageItem[];
   search?: string;
   unusedOnly?: boolean;
-  onEditEntity?: (entity: Entity, type?: string) => void;
+  onEditEntity?: (entity: Entity, type?: string, focus?: string) => void;
   onAddVariable?: (entity: Entity, type?: string) => void;
 };
 const ConnectedEntityType = compose<

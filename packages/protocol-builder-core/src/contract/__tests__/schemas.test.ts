@@ -177,11 +177,15 @@ describe("a data file's columns on the wire", () => {
         heading: 'name',
         inferredType: { type: 'text' as const },
         sampleValues: ['Ada', 'Grace'],
+        storableTypes: [],
+        optionValues: ['Ada', 'Grace'],
       },
       {
         heading: 'age',
         inferredType: { type: 'number' as const },
         sampleValues: ['36'],
+        storableTypes: ['number' as const, 'scalar' as const],
+        optionValues: [36],
       },
       {
         heading: 'joined',
@@ -190,6 +194,8 @@ describe("a data file's columns on the wire", () => {
           resolution: 'month' as const,
         },
         sampleValues: [],
+        // Too many values to list as options.
+        storableTypes: ['datetime' as const],
       },
     ];
     const { decoded } = overJson(ResourceInspectionSchema, {
@@ -209,6 +215,7 @@ describe("a data file's columns on the wire", () => {
             heading: 'role',
             inferredType: { type: 'categorical' },
             sampleValues: [],
+            storableTypes: [],
           },
         ],
       }),
@@ -221,6 +228,7 @@ describe("a data file's columns on the wire", () => {
             heading: 'born',
             inferredType: { type: 'datetime' },
             sampleValues: [],
+            storableTypes: [],
           },
         ],
       }),
@@ -233,6 +241,8 @@ describe("a data file's columns on the wire", () => {
             heading: 'born',
             inferredType: { type: 'number' },
             sampleValues: ['1990'],
+            storableTypes: ['number', 'scalar', 'datetime'],
+            optionValues: [1990],
           },
         ],
       }),
@@ -241,7 +251,41 @@ describe("a data file's columns on the wire", () => {
     expect(
       accepts(Schema.toCodecJson(ResourceInspectionSchema), {
         descriptor: encodedDescriptor,
-        columns: [{ heading: 'born', inferredType: { type: 'number' } }],
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'number' },
+            storableTypes: [],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a column that does not say which attribute types can store its values', () => {
+    const encodedDescriptor = { ...descriptor, name: 'Roster' };
+    const column = {
+      heading: 'name',
+      inferredType: { type: 'text' },
+      sampleValues: ['Ada'],
+    };
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [column],
+      }),
+    ).toBe(false);
+    // Text and location store any value, so they are never listed.
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ ...column, storableTypes: ['text'] }],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ ...column, storableTypes: [], optionValues: [{}] }],
       }),
     ).toBe(false);
   });

@@ -389,10 +389,27 @@ export const MoveFieldIntoLogicBranch: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
 
-    // A logic block after the first field.
+    // A logic block after the first field, with content for each answer:
+    // one with rules that were never written is taken out as its settings
+    // close.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
-    await body.findByRole('dialog', { name: 'Logic block settings' });
+    const settings = await body.findByRole('dialog', {
+      name: 'Logic block settings',
+    });
+    await userEvent.click(
+      within(settings).getByRole('combobox', { name: 'Logic' }),
+    );
+    await userEvent.click(
+      await body.findByRole('option', {
+        name: /^Different content for each answer/,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-logic-block="answers"]'),
+      ).not.toBeNull(),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(

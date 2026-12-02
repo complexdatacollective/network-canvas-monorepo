@@ -33,6 +33,7 @@ import {
   type FunctionRuleSource,
   type TextDefinitions,
   type TextOwner,
+  type WithheldEntity,
 } from './editorEnvironment.ts';
 import { functionsOf, functionUseAddition } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
@@ -56,18 +57,48 @@ const ENTITY_ORDER: readonly DynamicValueRole[] = [
   'ego',
 ];
 
+/** The entity of `role` at a site, with its codebook type. */
+const entityOf = (
+  context: DynamicValueSiteContext,
+  role: DynamicValueRole,
+): EditorEntity => {
+  const type = context.entityTypeOf?.(role);
+  return {
+    role,
+    entity: role === 'ego' ? 'ego' : role === 'edge' ? 'edge' : 'node',
+    ...(type !== undefined && { type }),
+    ...(context.placedRole === role && { placed: true }),
+  };
+};
+
 /** The entities in context at a site, with their codebook types. */
 export const entitiesInContext = (
   context: DynamicValueSiteContext,
 ): EditorEntity[] =>
-  ENTITY_ORDER.filter((role) => context.roles.has(role)).map((role) => {
-    const type = context.entityTypeOf?.(role);
-    return {
-      role,
-      entity: role === 'ego' ? 'ego' : role === 'edge' ? 'edge' : 'node',
-      ...(type !== undefined && { type }),
-    };
+  ENTITY_ORDER.filter((role) => context.roles.has(role)).map((role) =>
+    entityOf(context, role),
+  );
+
+/**
+ * The entities that a site's stage offers in another setting, with the
+ * reason that they are not offered here, in the order of `ENTITY_ORDER`.
+ */
+const withheldEntitiesOf = (
+  context: DynamicValueSiteContext,
+): WithheldEntity[] =>
+  ENTITY_ORDER.flatMap((role) => {
+    const withheld = context.withheldRoles?.get(role);
+    return withheld === undefined || context.roles.has(role)
+      ? []
+      : [{ ...entityOf(context, role), withheld }];
   });
+
+/**
+ * Where the entity of `role` comes in the order in which the text names the
+ * entities in context.
+ */
+export const entityRank = (role: DynamicValueRole): number =>
+  ENTITY_ORDER.indexOf(role);
 
 /** Who a text at a site belongs to, where nothing above the editor says. */
 const ownerOfSite = (context: DynamicValueSiteContext): TextOwner => {
@@ -128,14 +159,20 @@ export function useEditorEnvironment({
     functions: context.functions ?? NOTHING,
   };
   const conditionValues = definitions.conditions;
+  // An owner whose definitions are only read: the text's logic is read from
+  // them and only its wording can be changed.
+  const ownerOnlyRead =
+    givenOwner !== null && givenOwner.writeDefinitions === undefined;
+  const editable = !readOnly && disabled !== true;
   const writeDefinitions =
     readOnly || disabled === true ? undefined : givenOwner?.writeDefinitions;
-  const setConditions = readOnly
-    ? undefined
-    : writeDefinitions === undefined
-      ? site.conditions?.set
-      : (next: Readonly<Record<string, unknown>>) =>
-          writeDefinitions((current) => ({ ...current, conditions: next }));
+  const setConditions =
+    readOnly || ownerOnlyRead
+      ? undefined
+      : writeDefinitions === undefined
+        ? site.conditions?.set
+        : (next: Readonly<Record<string, unknown>>) =>
+            writeDefinitions((current) => ({ ...current, conditions: next }));
   const subject = site.conditions?.subject;
   const codebook = site.conditions?.codebook;
   const aboutChoices = conditionAboutChoices(context, subject);
@@ -215,6 +252,7 @@ export function useEditorEnvironment({
     definitions,
     ...(writeDefinitions !== undefined && { writeDefinitions }),
     entities,
+    withheldEntities: withheldEntitiesOf(context),
     codebook,
     conditions: {
       values: conditionValues,
@@ -224,7 +262,8 @@ export function useEditorEnvironment({
     },
     isForm: formFieldVariable !== undefined,
     ...(formFieldVariable !== undefined && { formFieldVariable }),
-    editable: !readOnly && disabled !== true,
+    editable,
+    changesLogic: editable && !ownerOnlyRead,
     labelText,
     sentenceOf,
     conditionSentence: (conditionId) =>

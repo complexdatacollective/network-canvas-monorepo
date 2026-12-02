@@ -164,6 +164,27 @@ export const writeConditionsTo = (
 };
 
 /**
+ * Whether logic chooses by rules (“If … else” or “If not … else”) and none
+ * of its “If” rows has a rule in `conditions` (the owner's): logic that
+ * cannot be saved, as a condition needs at least one rule. Logic just put in
+ * is like this until its first rule is saved, and closing its settings
+ * before then takes it out again, as cancelling the rules would.
+ */
+export const logicWithoutRules = (
+  state: LogicBlockState,
+  conditions: Readonly<Record<string, unknown>>,
+): boolean =>
+  (state.option === 'if' || state.option === 'ifNot') &&
+  state.conditionVersions.every(
+    ({ conditionId }) =>
+      asConditionDraft(
+        Object.hasOwn(conditions, conditionId)
+          ? conditions[conditionId]
+          : undefined,
+      ).rules.length === 0,
+  );
+
+/**
  * Asks before a change to logic deletes versions that contain something:
  * content (a logic block) or wording (inline logic), as `subject` says.
  * Resolves to whether the change may go ahead. `onAsking` is told while the
@@ -248,6 +269,12 @@ type LogicSettingsControlsProps = Readonly<{
   formScope?: FormAnswerScope;
   /** For logic whose versions are written in its settings. */
   cases?: LogicCases;
+  /**
+   * Whether the logic was put in as these settings opened. Its rows' problems
+   * are then shown only once their rules have been changed here; otherwise
+   * the problems of the rows that it already had are shown at once.
+   */
+  justPutIn?: boolean;
 }>;
 
 /**
@@ -259,9 +286,12 @@ type LogicSettingsControlsProps = Readonly<{
  * have a version of their own. With `cases`, each version is drawn under its
  * case, as inline logic writes its versions in its settings.
  *
- * A condition version's problem (no rules, say) is shown once its rules
- * have been changed here, as a form shows a field's problem once the field
- * has been changed: logic just put in is not met with errors.
+ * A condition version's problem (no rules, say) is shown at once for a row
+ * that the logic already had as its settings opened, since that problem
+ * already stops the stage from being saved. For a row added here, and for
+ * logic just put in, it is shown once the row's rules have been changed, as
+ * a form shows a field's problem once the field has been changed: logic just
+ * put in is not met with errors.
  */
 export function LogicSettingsControls({
   name,
@@ -270,13 +300,25 @@ export function LogicSettingsControls({
   apply,
   formScope,
   cases,
+  justPutIn = false,
 }: LogicSettingsControlsProps) {
   const intl = useAppIntl();
   const environment = useDynamicTextEnvironment();
-  const { choices, editable } = environment;
-  const readOnly = !editable;
+  const { choices, changesLogic } = environment;
+  // Where only the wording can be changed, the logic is shown, not offered
+  // for change; each case's wording (`cases`) stays editable.
+  const readOnly = !changesLogic;
   // The condition versions whose rules have been changed here.
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // The condition versions that the logic had as its settings opened.
+  const [hadAtOpening] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        justPutIn
+          ? []
+          : state.conditionVersions.map(({ conditionId }) => conditionId),
+      ),
+  );
   const availability = {
     writesConditions: environment.conditions.writes,
     choices,
@@ -297,7 +339,12 @@ export function LogicSettingsControls({
   );
   const rowProblems = Object.fromEntries(
     state.conditionVersions.flatMap((conditionVersion) => {
-      if (!touched.has(conditionVersion.conditionId)) return [];
+      if (
+        !touched.has(conditionVersion.conditionId) &&
+        !hadAtOpening.has(conditionVersion.conditionId)
+      ) {
+        return [];
+      }
       const problem = conditionProblem(
         versionConditions[conditionVersion.conditionId] ?? { rules: [] },
         environment.conditions.scope,

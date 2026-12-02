@@ -6,6 +6,7 @@ import {
   type Box,
   KEEP_OUT_CLEARANCE,
   PLAYER_CONTROLS_HEIGHT,
+  playerControlsIn,
   SETTINGS_OFFSET,
   settingsKeptOn,
   settingsPlacement,
@@ -56,8 +57,8 @@ const drawnAt = (
     const left = clamp(end - wide, room.left, room.right - wide);
     const top =
       side === 'bottom'
-        ? button.bottom + SETTINGS_OFFSET
-        : button.top - SETTINGS_OFFSET - settings.tall;
+        ? button.bottom + placement.offset
+        : button.top - placement.offset - settings.tall;
     if (!placement.scrolls) {
       return { top, bottom: top + settings.tall, left, right: left + wide };
     }
@@ -71,7 +72,7 @@ const drawnAt = (
         }
       : {
           top: Math.max(top, room.top),
-          bottom: button.top - SETTINGS_OFFSET,
+          bottom: button.top - placement.offset,
           left,
           right: left + wide,
         };
@@ -81,12 +82,14 @@ const drawnAt = (
     ? button.right + SETTINGS_OFFSET
     : button.left - SETTINGS_OFFSET - wide;
   const middle = (button.top + button.bottom) / 2;
+  // Cut short to the room where they scroll, and moved up or down into it.
+  const tall = Math.min(settings.tall, room.bottom - room.top);
   const top = clamp(
     Math.min(button.top, middle - ARROW_INSET),
     room.top,
-    room.bottom - settings.tall,
+    room.bottom - tall,
   );
-  return { top, bottom: top + settings.tall, left, right: left + wide };
+  return { top, bottom: top + tall, left, right: left + wide };
 };
 
 /** How far apart two boxes are: 0 where they touch or overlap. */
@@ -111,6 +114,7 @@ describe('where a block’s settings stand beside its settings button', () => {
   it('stand below the button where they fit there', () => {
     expect(settingsPlacement(buttonAt(fitsUnder), SETTINGS, ROOM)).toEqual({
       side: 'bottom',
+      offset: SETTINGS_OFFSET,
       room: ROOM,
       scrolls: false,
     });
@@ -123,6 +127,7 @@ describe('where a block’s settings stand beside its settings button', () => {
   it('stand above the button where they fit only there', () => {
     expect(settingsPlacement(buttonAt(fitsOver), SETTINGS, ROOM)).toEqual({
       side: 'top',
+      offset: SETTINGS_OFFSET,
       room: ROOM,
       scrolls: false,
     });
@@ -167,13 +172,19 @@ describe('where a block’s settings stand beside its settings button', () => {
     // Below a button high in the room.
     expect(settingsPlacement(buttonAt(300), huge, ROOM)).toEqual({
       side: 'bottom',
+      offset: SETTINGS_OFFSET,
       room: ROOM,
       scrolls: true,
     });
     // Above a button low in it, with no room under it at all.
     expect(
       settingsPlacement(buttonAt(ROOM.bottom - BUTTON), huge, ROOM),
-    ).toEqual({ side: 'top', room: ROOM, scrolls: true });
+    ).toEqual({
+      side: 'top',
+      offset: SETTINGS_OFFSET,
+      room: ROOM,
+      scrolls: true,
+    });
   });
 });
 
@@ -187,7 +198,7 @@ const CORNER_OUT = 3;
 
 const blockAt = (
   file: Box,
-  kind: 'picture' | 'video' | 'audio',
+  kind: 'picture' | 'video' | 'audio' | 'field',
   direction: 'ltr' | 'rtl' = 'ltr',
 ) => {
   const tabTop = file.top - 38;
@@ -204,6 +215,9 @@ const blockAt = (
     left: x - CORNER_SIZE / 2,
     right: x + CORNER_SIZE / 2,
   };
+  // A field's settings never cover the field: its question, hint and
+  // control, under the tab.
+  if (kind === 'field') return { button, keepOut: [file] };
   const keepOut: Box[] = [corner];
   if (kind === 'video') {
     keepOut.push({ ...file, top: file.bottom - PLAYER_CONTROLS_HEIGHT });
@@ -227,7 +241,12 @@ describe('a block’s settings and the parts of the block they never cover', () 
     expect(settingsPlacement(button, short, ROOM).side).toBe('bottom');
     // Below the button, they would cover the bar: they stand above it.
     const placement = settingsPlacement(button, short, ROOM, keepOut);
-    expect(placement).toEqual({ side: 'top', room: ROOM, scrolls: false });
+    expect(placement).toEqual({
+      side: 'top',
+      offset: SETTINGS_OFFSET,
+      room: ROOM,
+      scrolls: false,
+    });
     const drawn = drawnAt(placement, button, short);
     for (const part of keepOut) {
       expect(distanceBetween(drawn, part)).toBeGreaterThanOrEqual(
@@ -238,12 +257,14 @@ describe('a block’s settings and the parts of the block they never cover', () 
 
   it('stop short of what they never cover, and scroll, where every side would cover it', () => {
     // The page no wider than the block, and no room above the tab: no side
-    // is clear of the corner and the controls.
+    // is clear of the corner and the controls. At the start of the line the
+    // settings can move up to the top of the page, so they are tallest there.
     const narrow: Box = { top: 150, bottom: 700, left: 440, right: 1010 };
     const { button, keepOut } = blockAt(file, 'video');
     const placement = settingsPlacement(button, SETTINGS, narrow, keepOut);
-    expect(placement).toMatchObject({ side: 'bottom', scrolls: true });
+    expect(placement).toMatchObject({ side: 'start', scrolls: true });
     const controlsTop = file.bottom - PLAYER_CONTROLS_HEIGHT;
+    expect(placement.room.top).toBe(narrow.top);
     expect(placement.room.bottom).toBe(controlsTop - KEEP_OUT_CLEARANCE);
     const drawn = drawnAt(placement, button, SETTINGS);
     for (const part of keepOut) {
@@ -256,7 +277,7 @@ describe('a block’s settings and the parts of the block they never cover', () 
   // Every place in the window, every block width and height, each kind of
   // file and each direction, and settings as wide as a block or much
   // narrower.
-  it('never cover the corner or a player’s controls, wherever the block is and whatever its size', () => {
+  it('never cover the corner, a player’s controls or the field they configure, wherever the block is and whatever its size', () => {
     const misses: string[] = [];
     const pages: readonly Box[] = [
       { top: 72, bottom: 642, left: 0, right: 1280 },
@@ -270,7 +291,12 @@ describe('a block’s settings and the parts of the block they never cover', () 
         for (let wide = 200; wide <= 1200; wide += 100) {
           for (let tall = 60; tall <= 560; tall += 50) {
             for (let top = -tall; top <= 720; top += 15) {
-              for (const kind of ['picture', 'video', 'audio'] as const) {
+              for (const kind of [
+                'picture',
+                'video',
+                'audio',
+                'field',
+              ] as const) {
                 for (const direction of ['ltr', 'rtl'] as const) {
                   const left = (page.left + page.right - wide) / 2;
                   const { button, keepOut } = blockAt(
@@ -331,5 +357,141 @@ describe('a block’s settings as they change height', () => {
     const kept = settingsKeptOn('bottom', button, SETTINGS, ROOM, [corner]);
     expect(kept.room.bottom).toBe(corner.top - KEEP_OUT_CLEARANCE);
     expect(kept.scrolls).toBe(true);
+  });
+});
+
+describe('a field’s settings and the field they configure', () => {
+  // A field whose settings button stands in the tab on its top edge.
+  const field: Box = { top: 300, bottom: 420, left: 400, right: 1100 };
+  const settings: Size = { wide: 576, tall: 400 };
+
+  it('stand under the field, pointing up at the button, where they fit there', () => {
+    const { button, keepOut } = blockAt(field, 'field');
+    // Without the field to keep clear of, they would cover it.
+    const over = settingsPlacement(button, settings, ROOM);
+    expect(over.side).toBe('bottom');
+    expect(distanceBetween(drawnAt(over, button, settings), field)).toBe(0);
+    const placement = settingsPlacement(button, settings, ROOM, keepOut);
+    expect(placement).toEqual({
+      side: 'bottom',
+      offset: field.bottom + SETTINGS_OFFSET - button.bottom,
+      room: ROOM,
+      scrolls: false,
+    });
+    const drawn = drawnAt(placement, button, settings);
+    expect(drawn.top).toBe(field.bottom + SETTINGS_OFFSET);
+    expect(distanceBetween(drawn, field)).toBeGreaterThanOrEqual(
+      SETTINGS_OFFSET,
+    );
+  });
+
+  it('stand above the button where the field leaves no room under it', () => {
+    const low: Box = { top: 560, bottom: 800, left: 400, right: 1100 };
+    const { button, keepOut } = blockAt(low, 'field');
+    const placement = settingsPlacement(button, settings, ROOM, keepOut);
+    expect(placement).toMatchObject({ side: 'top', scrolls: false });
+    expect(
+      distanceBetween(drawnAt(placement, button, settings), low),
+    ).toBeGreaterThanOrEqual(SETTINGS_OFFSET);
+  });
+
+  it('keep the same distance as they change height', () => {
+    const { button, keepOut } = blockAt(field, 'field');
+    const tall: Size = { wide: 576, tall: 2000 };
+    const kept = settingsKeptOn('bottom', button, tall, ROOM, keepOut);
+    expect(kept.offset).toBe(field.bottom + SETTINGS_OFFSET - button.bottom);
+    expect(kept.scrolls).toBe(true);
+  });
+});
+
+describe('settings that fit on no side', () => {
+  // A tall video, its settings taller than any side of its button has room
+  // for (the 27 November ruling: they may open on any side of the button).
+  const video: Box = { top: 150, bottom: 640, left: 446, right: 1240 };
+  const tall: Size = { wide: 620, tall: 770 };
+  const room: Box = { top: 96, bottom: 840, left: 0, right: 1440 };
+
+  it('stand on the side that shows the most of them', () => {
+    const { button, keepOut } = blockAt(video, 'video');
+    const placement = settingsPlacement(button, tall, room, keepOut);
+    // Below the button they would have from its tab to the player's
+    // controls; at the start of the line, from the top of the room.
+    expect(placement).toMatchObject({ side: 'start', scrolls: true });
+    const drawn = drawnAt(placement, button, tall);
+    const controlsTop = video.bottom - PLAYER_CONTROLS_HEIGHT;
+    expect(drawn.top).toBe(room.top);
+    expect(drawn.bottom).toBe(controlsTop - KEEP_OUT_CLEARANCE);
+    expect(drawn.bottom - drawn.top).toBeGreaterThan(
+      controlsTop - KEEP_OUT_CLEARANCE - (button.bottom + SETTINGS_OFFSET),
+    );
+    for (const part of keepOut) {
+      expect(distanceBetween(drawn, part)).toBeGreaterThanOrEqual(
+        KEEP_OUT_CLEARANCE,
+      );
+    }
+  });
+
+  it('stay under or over the button where the start of the line is too narrow for them', () => {
+    const { button, keepOut } = blockAt(video, 'video');
+    const narrow: Box = { ...room, left: 600 };
+    expect(settingsPlacement(button, tall, narrow, keepOut).side).toBe(
+      'bottom',
+    );
+  });
+});
+
+describe('the media players that settings never cover', () => {
+  // Draws `element` at `box`, as the browser would lay it out.
+  const drawAt = (element: Element, box: Box) => {
+    element.getBoundingClientRect = () =>
+      DOMRect.fromRect({
+        x: box.left,
+        y: box.top,
+        width: box.right - box.left,
+        height: box.bottom - box.top,
+      });
+  };
+
+  it('are the bar of each video’s controls and the whole of each audio player, in any block', () => {
+    document.body.innerHTML = `
+      <div data-asset-block=""><video></video></div>
+      <div data-asset-block=""><audio></audio></div>
+      <div data-settings=""><video></video></div>
+    `;
+    const [video, audio, preview] = document.querySelectorAll('video, audio');
+    const videoBox: Box = { top: 100, bottom: 450, left: 446, right: 1000 };
+    const audioBox: Box = { top: 470, bottom: 524, left: 446, right: 1000 };
+    drawAt(video!, videoBox);
+    drawAt(audio!, audioBox);
+    // A player shown in the settings themselves is not in the text.
+    drawAt(preview!, { top: 0, bottom: 100, left: 0, right: 100 });
+    expect(playerControlsIn(document)).toEqual([
+      { ...videoBox, top: videoBox.bottom - PLAYER_CONTROLS_HEIGHT },
+      audioBox,
+    ]);
+  });
+
+  it('keep an audio block’s settings off the controls of the video above it', () => {
+    // The audio block's tab sits over the bottom of the video above it.
+    const videoControls: Box = {
+      top: 450 - PLAYER_CONTROLS_HEIGHT,
+      bottom: 450,
+      left: 446,
+      right: 1000,
+    };
+    const audio: Box = { top: 470, bottom: 524, left: 446, right: 1000 };
+    const { button, keepOut } = blockAt(audio, 'audio');
+    const settings: Size = { wide: 628, tall: 271 };
+    const placement = settingsPlacement(button, settings, ROOM, [
+      ...keepOut,
+      videoControls,
+    ]);
+    const drawn = drawnAt(placement, button, settings);
+    expect(distanceBetween(drawn, videoControls)).toBeGreaterThanOrEqual(
+      SETTINGS_OFFSET,
+    );
+    expect(distanceBetween(drawn, audio)).toBeGreaterThanOrEqual(
+      SETTINGS_OFFSET,
+    );
   });
 });

@@ -40,15 +40,22 @@ type Covered = Readonly<{ top: number; bottom: number }>;
 const UNCOVERED: Covered = { top: 0, bottom: 0 };
 
 /**
- * The style of the element the host's bars are read from (`COVERED_TOP`,
- * `COVERED_BOTTOM`): an element under the block, which inherits them, that
- * resolves each as one of its margins, since a custom property is read back
- * as the text it was given. `useSettingsPlacement` reads it as `probeRef`.
+ * The element the host's bars are read from (`COVERED_TOP`,
+ * `COVERED_BOTTOM`), drawn by whatever stands over the page beside the
+ * editor (a block's settings, a pill's popover) where it inherits them: in
+ * the editor, outside the popup, which is drawn elsewhere. It resolves each
+ * as one of its margins, since a custom property is read back as the text it
+ * was given. `useSettingsPlacement` reads it as `probeRef`, and
+ * `hostClearanceAt` reads it.
  */
-export const COVERED_PROBE_STYLE: CSSProperties = {
-  marginTop: `var(${COVERED_TOP}, 0px)`,
-  marginBottom: `var(${COVERED_BOTTOM}, 0px)`,
-};
+export const COVERED_PROBE_PROPS = {
+  'aria-hidden': true,
+  'className': 'invisible absolute size-0',
+  'style': {
+    marginTop: `var(${COVERED_TOP}, 0px)`,
+    marginBottom: `var(${COVERED_BOTTOM}, 0px)`,
+  } satisfies CSSProperties,
+} as const;
 
 const pixelsIn = (length: string): number => {
   const pixels = Number.parseFloat(length);
@@ -98,6 +105,20 @@ const clearanceOf = (covered: Covered): Covered => ({
   bottom: covered.bottom + SETTINGS_MARGIN,
 });
 
+/**
+ * How far a popover opened from a pill in text keeps from each edge of the
+ * window, as Base UI's `collisionPadding`: `SETTINGS_MARGIN`, and past the
+ * host's bars at the top and bottom, as a block's settings keep. `probe` is
+ * drawn with `COVERED_PROBE_PROPS`.
+ */
+export const hostClearanceAt = (
+  probe: HTMLElement | null,
+): Readonly<{ top: number; bottom: number; left: number; right: number }> => ({
+  ...clearanceOf(coveredAt(probe)),
+  left: SETTINGS_MARGIN,
+  right: SETTINGS_MARGIN,
+});
+
 /** A part of the window, as `getBoundingClientRect` measures it. */
 export type Box = Readonly<{
   top: number;
@@ -130,18 +151,44 @@ export const KEEP_OUT_CLEARANCE = 12;
  */
 export const PLAYER_CONTROLS_HEIGHT = 56;
 
+/**
+ * What of every media player in the text on `page` a block's settings never
+ * cover, whichever block they belong to: the bar of controls along the
+ * bottom of each video, and all of each audio player.
+ */
+export const playerControlsIn = (page: ParentNode): Box[] =>
+  Array.from(
+    page.querySelectorAll('[data-asset-block] video, [data-asset-block] audio'),
+    (player) => {
+      const { top, bottom, left, right } = player.getBoundingClientRect();
+      return player.tagName === 'VIDEO'
+        ? {
+            top: Math.max(top, bottom - PLAYER_CONTROLS_HEIGHT),
+            bottom,
+            left,
+            right,
+          }
+        : { top, bottom, left, right };
+    },
+  ).filter((part) => part.bottom > part.top && part.right > part.left);
+
 /** The sides of the settings button, in the order they are tried. */
 export type SettingsSide = 'bottom' | 'top' | 'end' | 'start';
 
 const SIDES: readonly SettingsSide[] = ['bottom', 'top', 'end', 'start'];
 
 /**
- * Which side of the settings button the settings stand on, and the part of
- * the window they keep inside. `scrolls` where they fit on no side and are cut
- * short, to be scrolled within.
+ * Which side of the settings button the settings stand on, how far from the
+ * button, and the part of the window they keep inside. `scrolls` where they
+ * fit on no side and are cut short, to be scrolled within.
+ *
+ * `offset` is `SETTINGS_OFFSET`, except under a button that stands on a part
+ * of what the settings never cover (the field that a field's settings
+ * configure): there it takes them past that part, to stand under it.
  */
 export type SettingsPlacement = Readonly<{
   side: SettingsSide;
+  offset: number;
   room: Box;
   scrolls: boolean;
 }>;
@@ -176,39 +223,98 @@ const linedUpWith = (edge: number, middle: number, towards: 1 | -1): number =>
     ? Math.max(edge, middle + ARROW_INSET)
     : Math.min(edge, middle - ARROW_INSET);
 
+/** The parts of `keepOut` that settings from `left` to `right` come near across. */
+const partsAcross = (
+  keepOut: readonly Box[],
+  left: number,
+  right: number,
+): readonly Box[] =>
+  keepOut.filter(
+    (part) =>
+      part.left < right + SETTINGS_OFFSET &&
+      part.right > left - SETTINGS_OFFSET,
+  );
+
+/**
+ * Where the top of settings under `button` comes, across `parts`:
+ * `SETTINGS_OFFSET` under the button, or, where that is on one of `parts`
+ * (the field whose settings button stands on its top edge, an audio player
+ * under its tab), as far under that part, and past each part that then
+ * follows. The settings then stand under what they never cover, with their
+ * arrow pointing up at the button.
+ */
+const topBelow = (button: Box, parts: readonly Box[]): number => {
+  let top = button.bottom + SETTINGS_OFFSET;
+  for (;;) {
+    const on = parts.filter(
+      (part) =>
+        part.top - SETTINGS_OFFSET < top && part.bottom + SETTINGS_OFFSET > top,
+    );
+    if (on.length === 0) return top;
+    top = Math.max(...on.map((part) => part.bottom)) + SETTINGS_OFFSET;
+  }
+};
+
+/**
+ * Where the left edge of settings `wide` under or over `button` comes: lined
+ * up with the button's end, and moved along the line to stay inside `room`.
+ */
+const leftUnder = (
+  button: Box,
+  wide: number,
+  room: Box,
+  direction: 'ltr' | 'rtl',
+): number => {
+  const across = (button.left + button.right) / 2;
+  const end =
+    direction === 'rtl'
+      ? linedUpWith(button.left, across, -1) + wide
+      : linedUpWith(button.right, across, 1);
+  return clamp(end - wide, room.left, room.right - wide);
+};
+
+/** Where the left edge of settings `wide` beside `button` on `side` comes. */
+const leftBeside = (
+  side: 'end' | 'start',
+  button: Box,
+  wide: number,
+  direction: 'ltr' | 'rtl',
+): number =>
+  (side === 'end') === (direction === 'ltr')
+    ? button.right + SETTINGS_OFFSET
+    : button.left - SETTINGS_OFFSET - wide;
+
 /**
  * Where settings `wide` and `tall` would stand on `side` of `button`, as
- * the popover puts them: under or over it lined up with its end and moved
- * along the line to stay inside `room`; beside it lined up with its top and
- * moved up or down to stay inside `room`. Null where they do not fit there.
+ * the popover puts them, and how far from the button: under or over it lined
+ * up with its end and moved along the line to stay inside `room` (under it,
+ * past a part of `keepOut` that the button stands on, `topBelow`); beside it
+ * lined up with its top and moved up or down to stay inside `room`. Null
+ * where they do not fit there.
  */
 const standingOn = (
   side: SettingsSide,
   button: Box,
   { wide, tall }: Readonly<{ wide: number; tall: number }>,
   room: Box,
+  keepOut: readonly Box[],
   direction: 'ltr' | 'rtl',
-): Box | null => {
-  const across = (button.left + button.right) / 2;
+): Readonly<{ box: Box; offset: number }> | null => {
   if (side === 'bottom' || side === 'top') {
     if (wide > room.right - room.left) return null;
-    const end =
-      direction === 'rtl'
-        ? linedUpWith(button.left, across, -1) + wide
-        : linedUpWith(button.right, across, 1);
-    const left = clamp(end - wide, room.left, room.right - wide);
+    const left = leftUnder(button, wide, room, direction);
     const top =
       side === 'bottom'
-        ? button.bottom + SETTINGS_OFFSET
+        ? topBelow(button, partsAcross(keepOut, left, left + wide))
         : button.top - SETTINGS_OFFSET - tall;
     if (top < room.top || top + tall > room.bottom) return null;
-    return { top, bottom: top + tall, left, right: left + wide };
+    return {
+      box: { top, bottom: top + tall, left, right: left + wide },
+      offset: side === 'bottom' ? top - button.bottom : SETTINGS_OFFSET,
+    };
   }
   if (tall > room.bottom - room.top) return null;
-  const onTheRight = (side === 'end') === (direction === 'ltr');
-  const left = onTheRight
-    ? button.right + SETTINGS_OFFSET
-    : button.left - SETTINGS_OFFSET - wide;
+  const left = leftBeside(side, button, wide, direction);
   if (left < room.left || left + wide > room.right) return null;
   const down = (button.top + button.bottom) / 2;
   const top = clamp(
@@ -216,18 +322,111 @@ const standingOn = (
     room.top,
     room.bottom - tall,
   );
-  return { top, bottom: top + tall, left, right: left + wide };
+  return {
+    box: { top, bottom: top + tall, left, right: left + wide },
+    offset: SETTINGS_OFFSET,
+  };
 };
+
+/**
+ * The part of `room` that settings `wide` across have on `side` of `button`
+ * where they are cut short to fit, and how far from the button they stand:
+ * from where they start to `KEEP_OUT_CLEARANCE` short of the first part of
+ * `keepOut` that they would reach. Under the button they start past a part it
+ * stands on (`topBelow`); over it, they stop `KEEP_OUT_CLEARANCE` short of a
+ * part above it; beside it, they start at `from` (the top of the room where
+ * they are first placed, where they stand once they are open), or past a
+ * part above the button's middle.
+ */
+const roomCutOn = (
+  side: SettingsSide,
+  button: Box,
+  wide: number,
+  room: Box,
+  keepOut: readonly Box[],
+  direction: 'ltr' | 'rtl',
+  from = room.top,
+): Readonly<{ room: Box; offset: number }> => {
+  if (side === 'bottom' || side === 'top') {
+    const across = Math.min(wide, room.right - room.left);
+    const left = leftUnder(button, across, room, direction);
+    const parts = partsAcross(keepOut, left, left + across);
+    if (side === 'top') {
+      const edge = button.top - SETTINGS_OFFSET;
+      const top = Math.max(
+        room.top,
+        ...parts
+          .filter((part) => part.top < edge)
+          .map((part) => part.bottom + KEEP_OUT_CLEARANCE),
+      );
+      return { room: { ...room, top }, offset: SETTINGS_OFFSET };
+    }
+    const top = topBelow(button, parts);
+    const bottom = Math.min(
+      room.bottom,
+      ...parts
+        .filter((part) => part.bottom > top)
+        .map((part) => part.top - KEEP_OUT_CLEARANCE),
+    );
+    return { room: { ...room, bottom }, offset: top - button.bottom };
+  }
+  const left = leftBeside(side, button, wide, direction);
+  const parts = partsAcross(keepOut, left, left + wide);
+  const middle = (button.top + button.bottom) / 2;
+  const top = Math.max(
+    room.top,
+    from,
+    ...parts
+      .filter((part) => part.bottom <= middle)
+      .map((part) => part.bottom + KEEP_OUT_CLEARANCE),
+  );
+  const bottom = Math.min(
+    room.bottom,
+    ...parts
+      .filter((part) => part.bottom > top)
+      .map((part) => part.top - KEEP_OUT_CLEARANCE),
+  );
+  return { room: { ...room, top, bottom }, offset: SETTINGS_OFFSET };
+};
+
+/**
+ * How tall settings cut short to `room` on `side` of `button` can be: the
+ * room's height under or beside the button, and from its top to the button
+ * over it.
+ */
+const heightCutTo = (
+  side: SettingsSide,
+  button: Box,
+  room: Box,
+  offset: number,
+): number => {
+  if (side === 'bottom') return room.bottom - (button.bottom + offset);
+  if (side === 'top') return button.top - offset - room.top;
+  return room.bottom - room.top;
+};
+
+/**
+ * Whether settings that fill `room` beside `button` still point at it: their
+ * arrow, which the popover keeps `ARROW_INSET` in from their corners, lies
+ * against the button.
+ */
+const arrowReaches = (button: Box, room: Box): boolean =>
+  room.top + ARROW_INSET + ARROW_WIDE / 2 <= button.bottom &&
+  room.bottom - ARROW_INSET - ARROW_WIDE / 2 >= button.top;
 
 /**
  * Where a block's settings stand beside its settings button: on the first
  * side of the button where the whole of them fits in `room` (below it, above
  * it, at the end of the line, at its start), skipping a side where they would
  * cover any of `keepOut` (a player's controls, the corner that resizes a
- * picture). Where no side has room, they are cut short and scroll within,
- * on whichever of the sides below and above the button has more room for
- * them: below it, over the top of the block, they stop `KEEP_OUT_CLEARANCE`
- * short of whatever of `keepOut` is below them.
+ * picture, the field they configure). Below a button that stands on a part
+ * of `keepOut`, they stand under that part (`topBelow`).
+ *
+ * Where no side has room, they are cut short and scroll within, on whichever
+ * side gives them the most height: they stop `KEEP_OUT_CLEARANCE` short of
+ * whatever of `keepOut` is in their way, and beside the button they may move
+ * up to the top of the room, as long as their arrow still reaches it. On a
+ * tie, the first side in the order above is used.
  *
  * `room` is the part of the window they may stand in, `settings` how wide
  * and how tall the whole of them is, and `direction` that of the block's
@@ -241,44 +440,73 @@ export const settingsPlacement = (
   direction: 'ltr' | 'rtl' = 'ltr',
 ): SettingsPlacement => {
   for (const side of SIDES) {
-    const box = standingOn(side, button, settings, room, direction);
-    if (box !== null && !keepOut.some((part) => comesNear(box, part))) {
+    const standing = standingOn(
+      side,
+      button,
+      settings,
+      room,
+      keepOut,
+      direction,
+    );
+    if (
+      standing !== null &&
+      !keepOut.some((part) => comesNear(standing.box, part))
+    ) {
       // Beside the button, the room starts where they do, so that the
       // popover, which moves them along the button's side to keep them in
       // the room, keeps their top there as they grow (`settingsKeptOn`).
       return {
         side,
+        offset: standing.offset,
         room:
           side === 'bottom' || side === 'top'
             ? room
-            : { ...room, top: box.top },
+            : { ...room, top: standing.box.top },
         scrolls: false,
       };
     }
   }
-  const top = button.bottom + SETTINGS_OFFSET;
-  const wide = Math.min(settings.wide, room.right - room.left);
-  const across = (button.left + button.right) / 2;
-  const end =
-    direction === 'rtl'
-      ? linedUpWith(button.left, across, -1) + wide
-      : linedUpWith(button.right, across, 1);
-  const left = clamp(end - wide, room.left, room.right - wide);
-  // Whatever of `keepOut` they would come near across, below their top.
-  const below = keepOut
-    .filter(
-      (part) =>
-        part.bottom > top &&
-        part.left < left + wide + SETTINGS_OFFSET &&
-        part.right > left - SETTINGS_OFFSET,
-    )
-    .map((part) => part.top - KEEP_OUT_CLEARANCE);
-  const bottom = Math.min(room.bottom, ...below);
-  // Above the button, nothing of the block is in their way: what they keep
-  // clear of is below its top.
-  const roomAbove = button.top - SETTINGS_OFFSET - room.top;
-  if (roomAbove > bottom - top) return { side: 'top', room, scrolls: true };
-  return { side: 'bottom', room: { ...room, bottom }, scrolls: true };
+  // Below the button always has a height, even where it has none to give.
+  const below = roomCutOn(
+    'bottom',
+    button,
+    settings.wide,
+    room,
+    keepOut,
+    direction,
+  );
+  let best: SettingsPlacement = { side: 'bottom', ...below, scrolls: true };
+  let bestTall = heightCutTo('bottom', button, below.room, below.offset);
+  for (const side of SIDES) {
+    if (side === 'bottom') continue;
+    // Beside the button, only where they fit across.
+    if (side === 'end' || side === 'start') {
+      const left = leftBeside(side, button, settings.wide, direction);
+      if (left < room.left || left + settings.wide > room.right) continue;
+    }
+    const cut = roomCutOn(
+      side,
+      button,
+      settings.wide,
+      room,
+      keepOut,
+      direction,
+    );
+    // Beside the button, as far up and down as their arrow still points at
+    // it from.
+    if (
+      (side === 'end' || side === 'start') &&
+      !arrowReaches(button, cut.room)
+    ) {
+      continue;
+    }
+    const tall = heightCutTo(side, button, cut.room, cut.offset);
+    if (tall > bestTall) {
+      best = { side, ...cut, scrolls: true };
+      bestTall = tall;
+    }
+  }
+  return best;
 };
 
 /**
@@ -286,10 +514,10 @@ export const settingsPlacement = (
  * section in them opened or closed): on the side they opened on, with the
  * edge that faces the button where it was. They grow away from the button,
  * and are cut short and scroll within where the room on that side ends, or
- * where something in `keepOut` below them begins (`KEEP_OUT_CLEARANCE` short
- * of it). Moving them to another side, or cutting them short to fit the room
- * of another, would move the control the researcher has just used out from
- * under the pointer.
+ * where something in `keepOut` in their way begins (`KEEP_OUT_CLEARANCE`
+ * short of it). Moving them to another side, or cutting them short to fit the
+ * room of another, would move the control the researcher has just used out
+ * from under the pointer.
  *
  * Beside the button, their top stays at `standingTop`, where they stand now:
  * the room they keep inside starts there, so that the popover, which moves
@@ -305,76 +533,68 @@ export const settingsKeptOn = (
   direction: 'ltr' | 'rtl' = 'ltr',
   standingTop?: number,
 ): SettingsPlacement => {
-  if (side === 'top') {
-    const roomAbove = button.top - SETTINGS_OFFSET - room.top;
-    return { side, room, scrolls: settings.tall > roomAbove };
-  }
-  const wide = Math.min(settings.wide, room.right - room.left);
-  const across = (button.left + button.right) / 2;
-  let left: number;
-  let top: number;
-  if (side === 'bottom') {
-    const end =
-      direction === 'rtl'
-        ? linedUpWith(button.left, across, -1) + wide
-        : linedUpWith(button.right, across, 1);
-    left = clamp(end - wide, room.left, room.right - wide);
-    top = button.bottom + SETTINGS_OFFSET;
-  } else {
-    const onTheRight = (side === 'end') === (direction === 'ltr');
-    left = onTheRight
-      ? button.right + SETTINGS_OFFSET
-      : button.left - SETTINGS_OFFSET - wide;
-    top = Math.max(
-      standingTop ??
-        linedUpWith(button.top, (button.top + button.bottom) / 2, -1),
-      room.top,
-    );
-  }
-  // Whatever of `keepOut` they would come near across, below their top.
-  const below = keepOut
-    .filter(
-      (part) =>
-        part.bottom > top &&
-        part.left < left + wide + SETTINGS_OFFSET &&
-        part.right > left - SETTINGS_OFFSET,
-    )
-    .map((part) => part.top - KEEP_OUT_CLEARANCE);
-  const bottom = Math.min(room.bottom, ...below);
+  const cut = roomCutOn(
+    side,
+    button,
+    settings.wide,
+    room,
+    keepOut,
+    direction,
+    standingTop ??
+      linedUpWith(button.top, (button.top + button.bottom) / 2, -1),
+  );
   return {
     side,
-    room: { ...room, ...(side !== 'bottom' && { top }), bottom },
-    scrolls: settings.tall > bottom - top,
+    ...cut,
+    scrolls: settings.tall > heightCutTo(side, button, cut.room, cut.offset),
   };
 };
 
 /**
- * How far in from each edge of what the page is shown in (`shownBy`) the
- * popover keeps, to stay inside `room`: its `collisionPadding`.
+ * The part of the window that the settings keep inside, as the popover is
+ * told it: its collision boundary, with no padding, so that the popover keeps
+ * them inside the room itself. (Given as padding inside a larger boundary,
+ * the room would also hold back how far the popover moves them along the
+ * side of the button, which Base UI limits by half that padding.)
  */
-type Clearance = Box;
+type Boundary = Readonly<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}>;
 
 /**
  * Where the settings stand, as the popover is told: the side of the button
  * (a physical side: the end of the line is the right in left-to-right text),
- * which edge of them lines up with the button, what they keep clear of the
- * page's edges, and whether they are cut short to be scrolled within.
+ * which edge of them lines up with the button, how far from it they stand,
+ * the part of the window they keep inside (none until they are first
+ * placed), and whether they are cut short to be scrolled within.
  */
 type SettingsLayout = Readonly<{
   side: 'top' | 'bottom' | 'left' | 'right';
   align: 'start' | 'end';
-  clearance: Clearance;
+  /** How far from the button they stand (`SettingsPlacement`'s `offset`). */
+  offset: number;
+  boundary: Boundary | undefined;
   scrolls: boolean;
 }>;
+
+const sameBoundary = (one: Boundary | undefined, other: Boundary | undefined) =>
+  one === other ||
+  (one !== undefined &&
+    other !== undefined &&
+    one.x === other.x &&
+    one.y === other.y &&
+    one.width === other.width &&
+    one.height === other.height);
 
 const sameLayout = (one: SettingsLayout, other: SettingsLayout) =>
   one.side === other.side &&
   one.align === other.align &&
+  one.offset === other.offset &&
   one.scrolls === other.scrolls &&
-  one.clearance.top === other.clearance.top &&
-  one.clearance.bottom === other.clearance.bottom &&
-  one.clearance.left === other.clearance.left &&
-  one.clearance.right === other.clearance.right;
+  sameBoundary(one.boundary, other.boundary);
 
 /** The popover's side for `side` of a button at the end of a line in `direction`. */
 const physicalSide = (
@@ -414,12 +634,20 @@ type SettingsPlacementSource = Readonly<{
   panel: HTMLElement | null;
   /** What the page scrolls in (`scrollerOf`). */
   scroller: Element | undefined;
-  /** Where the host's bars are read (`COVERED_PROBE_STYLE`). */
+  /** Where the host's bars are read (`COVERED_PROBE_PROPS`). */
   probeRef: RefObject<HTMLElement | null>;
-  /** The parts of the block that the settings never cover, read as they open. */
-  keepOut?: () => readonly Box[];
+  /**
+   * The parts of the page that the settings never cover, read from the
+   * settings button as they open.
+   */
+  keepOut?: (button: HTMLElement) => readonly Box[];
   /** The direction of the block's text. */
   direction: 'ltr' | 'rtl';
+  /**
+   * Told each time the settings are placed somewhere new: as they open, and
+   * as they move to another side or are cut short to another height.
+   */
+  onPlaced?: () => void;
 }>;
 
 /**
@@ -437,16 +665,20 @@ export function useSettingsPlacement({
   probeRef,
   keepOut,
   direction,
+  onPlaced,
 }: SettingsPlacementSource): SettingsLayout {
   const [layout, setLayout] = useState<SettingsLayout>({
     side: 'bottom',
     align: 'end',
-    clearance: { ...clearanceOf(UNCOVERED), left: 0, right: 0 },
+    offset: SETTINGS_OFFSET,
+    boundary: undefined,
     scrolls: false,
   });
   const latestKeepOut = useRef(keepOut);
+  const latestOnPlaced = useRef(onPlaced);
   useLayoutEffect(() => {
     latestKeepOut.current = keepOut;
+    latestOnPlaced.current = onPlaced;
   });
   useLayoutEffect(() => {
     if (!open || panel === null) return undefined;
@@ -456,6 +688,8 @@ export function useSettingsPlacement({
     // is chosen again.
     let standing: SettingsSide | undefined;
     let moved = true;
+    // Where they were last placed, since they opened.
+    let placed: SettingsLayout | undefined;
     const measure = () => {
       frame = undefined;
       const button = buttonRef.current;
@@ -469,8 +703,8 @@ export function useSettingsPlacement({
         top: shown.top + covered.top,
         bottom: shown.bottom - covered.bottom,
       };
-      const keptOut = latestKeepOut.current?.() ?? [];
-      const { side, room, scrolls } =
+      const keptOut = latestKeepOut.current?.(button) ?? [];
+      const { side, offset, room, scrolls } =
         moved || standing === undefined
           ? settingsPlacement(at, size, roomShown, keptOut, direction)
           : settingsKeptOn(
@@ -489,15 +723,20 @@ export function useSettingsPlacement({
       const next: SettingsLayout = {
         side: physicalSide(side, direction),
         align: side === 'top' || side === 'bottom' ? 'end' : 'start',
+        offset,
         scrolls,
-        clearance: {
-          top: room.top - shown.top,
-          bottom: shown.bottom - room.bottom,
-          left: room.left - shown.left,
-          right: shown.right - room.right,
+        boundary: {
+          x: room.left,
+          y: room.top,
+          width: Math.max(room.right - room.left, 0),
+          height: Math.max(room.bottom - room.top, 0),
         },
       };
       setLayout((current) => (sameLayout(current, next) ? current : next));
+      if (placed === undefined || !sameLayout(placed, next)) {
+        placed = next;
+        latestOnPlaced.current?.();
+      }
     };
     const schedule = () => {
       frame ??= requestAnimationFrame(measure);

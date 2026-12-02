@@ -1,4 +1,3 @@
-import { Split } from 'lucide-react';
 import {
   type ReactNode,
   type RefObject,
@@ -16,7 +15,9 @@ import RichTextEditorField, {
   type RichTextFieldBlocks,
   type RichTextInlineValues,
   type RichTextInsertState,
+  type RichTextVersion,
   type RichTextVersionsHandle,
+  LogicIcon,
   ToolbarButton,
   toolbarLabelledButtonStyles,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
@@ -36,6 +37,7 @@ import {
   documentToMessage,
   type FieldText,
   type InlineLogicLabels,
+  inlineLogicMetaOf,
   type MessageDocumentFormat,
   messageToDocument,
 } from '../../localization/messageDocument.ts';
@@ -54,7 +56,11 @@ import {
 } from './codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from './editorEnvironment.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
-import { inlineLogicChange, versionWithoutValue } from './inlineLogicModel.ts';
+import {
+  inlineLogicChange,
+  inlineLogicStateOf,
+  versionWithoutValue,
+} from './inlineLogicModel.ts';
 import {
   InlineLogicPopover,
   inlineLogicTitle,
@@ -67,10 +73,16 @@ import {
 } from './logicBlockModel.ts';
 import { useLogicBlocks } from './LogicBlockView.tsx';
 import { firstAvailableLogicOption } from './logicOptions.ts';
-import { writeConditionsTo } from './LogicSettingsControls.tsx';
+import {
+  logicWithoutRules,
+  writeConditionsTo,
+} from './LogicSettingsControls.tsx';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 import { inlineLogicLabels } from './versionLabels.ts';
+
+// What a host that edits only wording (the translation table) gives the
+// Label and dynamic attribute pills of this editor to open: their wording.
 
 const messages = defineMessages({
   logicBlock: {
@@ -206,6 +218,15 @@ type OpenValue = Readonly<{
   anchor: HTMLElement;
   placedIn: 'text' | Readonly<{ logic: RichTextVersionsHandle; key: string }>;
 }>;
+/**
+ * Inline logic that the Logic tool has just put in, and the words that it
+ * wrapped (`RichTextVersionsInsert.wrapSelection`), until its settings close.
+ */
+type PutInLogic = Readonly<{
+  handle: RichTextVersionsHandle;
+  wrapped: RichTextVersion['content'];
+}>;
+
 const EMPTY_DOCUMENT: RichTextContent = {
   type: 'doc',
   content: [{ type: 'paragraph' }],
@@ -273,6 +294,10 @@ export function DynamicMessageEditor({
   const [openLogic, setOpenLogic] = useState<RichTextVersionsHandle | null>(
     null,
   );
+  // Set by the Logic tool while the logic that it puts in is being drawn,
+  // whose settings then open (`versions.onActivate`).
+  const puttingInLogic = useRef(false);
+  const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);
   const [openValue, setOpenValue] = useState<OpenValue | null>(null);
 
   const { environment, naming, choices, pillLabelsKey } = useEditorEnvironment({
@@ -286,7 +311,6 @@ export function DynamicMessageEditor({
         : (fieldId: string) => fields.fieldText(fieldId)?.variable,
   });
   const conditionValues = environment.conditions.values;
-  const setConditions = environment.conditions.set;
   const writesConditions = environment.conditions.writes;
   const { setPendingLogicBlock } = environment;
 
@@ -391,11 +415,9 @@ export function DynamicMessageEditor({
     });
     const { meta, branches } = logicBlockOf(state, locale);
     const element = commands.current?.insertLogicBlock(meta, branches) ?? null;
-    // The text is changed first and the stage after it, as the field hands
+    // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
-    if (Object.keys(written).length > 0) {
-      setConditions?.({ ...conditionValues, ...written });
-    }
+    if (element !== null) writeConditionsTo(environment, written);
     setPendingLogicBlock(element);
   };
 
@@ -412,10 +434,10 @@ export function DynamicMessageEditor({
     );
   };
 
-  const logicOption = firstAvailableLogicOption(intl, {
-    writesConditions,
-    choices,
-  });
+  // New logic only where logic can be changed (`changesLogic`).
+  const logicOption = environment.changesLogic
+    ? firstAvailableLogicOption(intl, { writesConditions, choices })
+    : undefined;
 
   // Wraps the line, or what is selected, in new inline logic whose first
   // version contains it; its settings open as it is drawn.
@@ -433,34 +455,61 @@ export function DynamicMessageEditor({
       written[added.conditionVersion.conditionId] = added.condition;
       return added.conditionVersion;
     });
+    puttingInLogic.current = true;
     const element = insert.commands.insertVersions({
       ...inlineLogicChange(state, locale, logicLabels),
       wrapSelection: true,
     });
+    if (element === null) {
+      puttingInLogic.current = false;
+      return;
+    }
     // The text is changed first and the owner after it, as the field hands
     // the editor its own document back only while it writes the message.
-    if (element !== null) writeConditionsTo(environment, written);
+    writeConditionsTo(environment, written);
   };
 
+  // Closes the settings of inline logic. Logic just put in whose rules were
+  // never written is taken back, with the words that it wrapped put back, as
+  // cancelling the rules of new logic leaves nothing: a condition with no
+  // rules cannot be saved. Undo does not bring it back.
+  const closeLogic = (handle: RichTextVersionsHandle) => {
+    setOpenLogic(null);
+    if (putInLogic === null) return;
+    setPutInLogic(null);
+    if (putInLogic.handle !== handle) return;
+    const attributes = handle.attributes();
+    const meta = inlineLogicMetaOf(attributes?.meta);
+    if (attributes === undefined || meta === undefined) return;
+    const state = inlineLogicStateOf(
+      meta,
+      attributes.versions.map(({ key }) => key),
+    );
+    if (logicWithoutRules(state, conditionValues)) {
+      handle.takeBack(putInLogic.wrapped);
+    }
+  };
+
+  // Attribute, then Field, then the two kinds of logic side by side.
   const renderInsertTools = (insert: RichTextInsertState) => (
     <>
       <AttributeMenu insert={insert} />
+      {fields?.insertTool(insert)}
       <ToolbarButton
         className={toolbarLabelledButtonStyles}
         disabled={!insert.canInsertVersions || logicOption === undefined}
         onClick={() => insertInlineLogic(insert)}
       >
-        <Split aria-hidden className="rotate-90" />
+        <LogicIcon />
         {intl.formatMessage(inlineLogicTitle)}
       </ToolbarButton>
-      {fields?.insertTool(insert)}
       {multiLine && (
         <ToolbarButton
           className={toolbarLabelledButtonStyles}
           disabled={!insert.canInsertSections || logicOption === undefined}
           onClick={insertLogicBlock}
         >
-          <Split aria-hidden className="rotate-90" />
+          <LogicIcon />
           {intl.formatMessage(messages.logicBlock)}
         </ToolbarButton>
       )}
@@ -497,8 +546,16 @@ export function DynamicMessageEditor({
           inlineValues={inlineValues}
           versions={{
             mode: 'settings',
-            onActivate: (_meta, _element, _position, handle) =>
-              setOpenLogic(handle),
+            onActivate: (_meta, _element, _position, handle) => {
+              if (puttingInLogic.current) {
+                puttingInLogic.current = false;
+                setPutInLogic({
+                  handle,
+                  wrapped: handle.attributes()?.versions[0]?.content ?? [],
+                });
+              }
+              setOpenLogic(handle);
+            },
           }}
           insertTools={{ label: insertToolsLabel, render: renderInsertTools }}
           {...(multiLine && { logicBlocks })}
@@ -519,8 +576,9 @@ export function DynamicMessageEditor({
             handle={openLogic}
             open
             onOpenChange={(next) => {
-              if (!next) setOpenLogic(null);
+              if (!next) closeLogic(openLogic);
             }}
+            justPutIn={putInLogic?.handle === openLogic}
           />
         )}
         {openValue !== null && (
