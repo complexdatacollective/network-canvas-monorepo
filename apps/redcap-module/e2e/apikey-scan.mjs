@@ -11,7 +11,16 @@ import { unzipSync, strFromU8 } from 'fflate';
 
 import { env, REDCAP_LOCAL_DIR, sql } from './lib.mjs';
 
-const [pid, ...keyFiles] = process.argv.slice(2);
+const [pidArg, ...keyFiles] = process.argv.slice(2);
+// The project id goes into a regular expression, SQL and file paths below, so
+// accept only a whole number.
+if (!/^\d+$/.test(pidArg ?? '')) {
+  console.error(
+    'usage: node e2e/apikey-scan.mjs <pid> <key file> [<more key files>...]',
+  );
+  process.exit(2);
+}
+const pid = Number(pidArg);
 const keys = keyFiles
   .map((f) => fs.readFileSync(f, 'utf8').trim())
   .filter(Boolean);
@@ -69,7 +78,7 @@ const files = execFileSync(
   .filter(Boolean);
 const deleted = new Map(
   sql(
-    `select stored_name, delete_date is not null from redcap_edocs_metadata where project_id = ${Number(pid)}`,
+    `select stored_name, delete_date is not null from redcap_edocs_metadata where project_id = ${pid}`,
   )
     .split('\n')
     .filter(Boolean)
@@ -101,7 +110,7 @@ for (const f of files) {
 const stored = [];
 const setting = (key) =>
   sql(
-    `select s.value from redcap_external_module_settings s join redcap_external_modules m on m.external_module_id = s.external_module_id where s.project_id = ${Number(pid)} and m.directory_prefix = 'network_canvas' and s.\`key\` = '${key}'`,
+    `select s.value from redcap_external_module_settings s join redcap_external_modules m on m.external_module_id = s.external_module_id where s.project_id = ${pid} and m.directory_prefix = 'network_canvas' and s.\`key\` = '${key}'`,
   );
 const describe = (where, json) => {
   try {
@@ -168,7 +177,7 @@ if (fileDoc) {
 console.log(
   JSON.stringify(
     {
-      pid: Number(pid),
+      pid,
       keysChecked: keys.length,
       databaseRowsWithPlainKey: dbHits,
       filesWithPlainKey: fileHits,

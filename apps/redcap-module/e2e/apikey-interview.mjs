@@ -15,7 +15,7 @@ import { chromium } from 'playwright';
 
 import { driveSilos } from './drive-silos.mjs';
 import { quickAdd } from './drive.mjs';
-import { BASE, api, loadProject, signIn } from './lib.mjs';
+import { BASE, api, isMapboxHost, loadProject, signIn } from './lib.mjs';
 
 const [state, shots, mode, rec, n, keyFile, otherKeyFile] =
   process.argv.slice(2);
@@ -51,14 +51,14 @@ const mapbox = {
 };
 page.on('request', (r) => {
   const u = new URL(r.url());
-  if (!u.hostname.endsWith('mapbox.com')) return;
+  if (!isMapboxHost(u.hostname)) return;
   mapbox.requests++;
   const t = u.searchParams.get('access_token');
   if (t === key) mapbox.withThisKey++;
   else if (t) mapbox.otherKey++;
 });
 page.on('response', (r) => {
-  if (!/mapbox\.com/.test(new URL(r.url()).hostname)) return;
+  if (!isMapboxHost(new URL(r.url()).hostname)) return;
   mapbox.statuses[r.status()] = (mapbox.statuses[r.status()] ?? 0) + 1;
   if (r.status() >= 400) mapbox.failed++;
 });

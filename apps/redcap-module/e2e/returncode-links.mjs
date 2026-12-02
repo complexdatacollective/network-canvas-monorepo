@@ -58,7 +58,7 @@ for (const rec of records) {
   await page.context().close();
   out.push({
     record: rec,
-    response: row.replace('\t', ' / '),
+    response: row.replaceAll('\t', ' / '),
     opens: what,
     progressSavesWhileOpen: saves,
   });

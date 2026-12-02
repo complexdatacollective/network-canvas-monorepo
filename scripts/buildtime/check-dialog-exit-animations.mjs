@@ -71,6 +71,10 @@ const PERMANENTLY_OPEN = new Map([
     'apps/interviewer/src/components/AppErrorBoundary.tsx',
     'The app has crashed; this dialog is the whole screen and never closes.',
   ],
+  [
+    'apps/redcap-module/host/src/App.tsx',
+    'The interview was saved from another window, so this window can no longer save; the dialog cannot be dismissed and its only action reloads the page.',
+  ],
 ]);
 
 const repoRoot = (cwd) =>
@@ -286,7 +290,7 @@ const main = () => {
 
   console.log(
     `Dialog exit check passed: ${tracked.length} tracked source files scanned; ` +
-      `the only permanently open surfaces are the ${PERMANENTLY_OPEN.size} crash screens.`,
+      `the only permanently open surfaces are the ${PERMANENTLY_OPEN.size} listed in PERMANENTLY_OPEN.`,
   );
 };
 

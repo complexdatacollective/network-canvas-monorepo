@@ -113,7 +113,7 @@ async function importFile(path, label) {
 }
 
 // v1: two choice variables with values REDCap could keep and values it could not.
-let s = await importFile(files[0], 'v1');
+await importFile(files[0], 'v1');
 await shot('05-imported');
 let m = await meta();
 out.v1 = {
@@ -159,7 +159,7 @@ check(
 );
 
 // v2: options reversed, one added first, one removed: codes keep their meaning.
-s = await importFile(files[1], 'v2');
+await importFile(files[1], 'v2');
 m = await meta();
 out.v2 = {
   closeness: m.person_closeness?.select_choices_or_calculations,
@@ -198,14 +198,14 @@ const imported = await api(project, {
 check('own field added', Number(imported) === dict.length + 1, imported);
 
 // v3 deletes closeness; v4 creates a variable with the same name.
-s = await importFile(files[2], 'v3');
+await importFile(files[2], 'v3');
 m = await meta();
 check(
   'v3 closeness field removed',
   !m.person_closeness,
   Object.keys(m).filter((f) => f.startsWith('person_close')),
 );
-s = await importFile(files[3], 'v4');
+await importFile(files[3], 'v4');
 m = await meta();
 const closeFields = Object.keys(m).filter((f) => f.startsWith('person_close'));
 out.v4 = {
@@ -259,7 +259,7 @@ check(
 page = await context.newPage();
 watch(page);
 ({ frame } = await A.openArchitect(page, pid));
-s = await A.waitForState(frame, (x) => x.status?.upToDate, {
+const s = await A.waitForState(frame, (x) => x.status?.upToDate, {
   what: 'up to date',
 });
 check(

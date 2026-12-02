@@ -77,7 +77,7 @@ function display(
   if (Array.isArray(value)) return value.map(label).join(', ');
   if (v.choices && value !== undefined) return label(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object' && value !== null) return JSON.stringify(value);
+  if (typeof value === 'object') return JSON.stringify(value);
   return value;
 }
 

@@ -232,9 +232,13 @@ const choicesPhrase = (codes: string[]) =>
     ? `The choice with code ${codes[0]} is`
     : `The choices with codes ${codes.join(', ')} are`;
 
+// A label's comparison key: its words without markup, case or punctuation. The
+// second replacement removes any '<' or '>' that the tag pattern leaves behind
+// (an unclosed or nested tag), so no part of a tag can remain.
 const choiceLabelKey = (label: string) =>
   label
     .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '')
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9 ]/g, '');

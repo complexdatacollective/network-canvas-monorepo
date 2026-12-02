@@ -153,6 +153,13 @@ export async function mailpitWait(to, subjectRe, { timeout = 150000 } = {}) {
   }
 }
 
+// Mapbox serves maps from mapbox.com and its subdomains (api.mapbox.com and
+// others). Compare the whole host name, so that a host such as notmapbox.com
+// is not counted.
+export function isMapboxHost(hostname) {
+  return hostname === 'mapbox.com' || hostname.endsWith('.mapbox.com');
+}
+
 export function linksIn(html) {
   return [...html.matchAll(/href="([^"]+)"/g)].map((m) =>
     m[1].replace(/&amp;/g, '&'),

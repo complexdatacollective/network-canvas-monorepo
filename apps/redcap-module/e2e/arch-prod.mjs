@@ -115,7 +115,7 @@ await page.waitForTimeout(500);
 await shot('21-prod-opened');
 
 // 2. Add a variable: held while Draft Mode is off.
-let s = await editAndSave(frame, 'add nickname (draft off)', async () => {
+await editAndSave(frame, 'add nickname (draft off)', async () => {
   await A.openStage(frame, 'About each person');
   await A.addFormField(frame, {
     variableName: 'nickname',
@@ -129,7 +129,7 @@ await shot('22-prod-held-draft-off');
 // 3. "Enter Draft Mode and write the changes" in the status bar.
 let t = Date.now();
 await A.clickAction(page, 'enter-draft');
-s = await A.waitForState(
+let s = await A.waitForState(
   frame,
   (x) => x.status?.draftMode === 1 && x.status?.sync?.outcome === 'drafted',
   { what: 'drafted' },
@@ -138,7 +138,7 @@ record('entered Draft Mode and wrote the draft', s, { wallMs: Date.now() - t });
 await shot('23-prod-drafted');
 
 // 4. Another change while the draft is open goes straight into the draft.
-s = await editAndSave(frame, 'add notes (draft on)', async () => {
+await editAndSave(frame, 'add notes (draft on)', async () => {
   await A.openStage(frame, 'About you');
   await A.addFormField(frame, {
     variableName: 'notes',
@@ -175,7 +175,7 @@ record('published', s, {
 await shot('29-prod-published');
 
 // 6. A change that needs an administrator: remove "close" (it has data).
-s = await editAndSave(frame, 'remove close field from the form', async () => {
+await editAndSave(frame, 'remove close field from the form', async () => {
   await A.openStage(frame, 'About each person');
   const sec = A.section(frame, 'Form configuration');
   const rows = sec.getByRole('listitem');
@@ -194,7 +194,7 @@ out.deletableAttributes = await del.evaluateAll((bs) =>
   bs.map((b) => b.getAttribute('aria-label') || b.textContent),
 );
 await shot('30-prod-codebook-close-unused');
-s = await editAndSave(frame, 'delete attribute close', async () => {
+await editAndSave(frame, 'delete attribute close', async () => {
   await del.first().click();
   const dialog = frame.getByRole('dialog');
   if (await dialog.count())
@@ -221,19 +221,15 @@ await shot('35-prod-redcap-awaiting-review');
 // 7. While the draft waits for review, field changes are refused.
 ({ frame } = await A.openArchitect(page, pid));
 await shot('36-prod-waiting-for-review');
-s = await editAndSave(
-  frame,
-  'add met_where while waiting for review',
-  async () => {
-    await A.openStage(frame, 'About each person');
-    await A.addFormField(frame, {
-      variableName: 'met_where',
-      promptText: 'Where did you meet this person?',
-      inputControl: 'Text Input',
-    });
-    await A.finishEditing(frame);
-  },
-);
+await editAndSave(frame, 'add met_where while waiting for review', async () => {
+  await A.openStage(frame, 'About each person');
+  await A.addFormField(frame, {
+    variableName: 'met_where',
+    promptText: 'Where did you meet this person?',
+    inputControl: 'Text Input',
+  });
+  await A.finishEditing(frame);
+});
 await shot('37-prod-refused-while-review');
 
 // 8. An administrator approves the draft on REDCap's own page.
@@ -270,7 +266,7 @@ s = await A.waitForState(
 record('drafted met_where', s, { wallMs: Date.now() - t });
 out.thirdSubmit = await submitDraft('42-prod');
 ({ frame } = await A.openArchitect(page, pid));
-s = await A.waitForState(
+await A.waitForState(
   frame,
   (x) =>
     x.status?.draftMode === 0 && x.status?.canPublish && !x.status?.pending,

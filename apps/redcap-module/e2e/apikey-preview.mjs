@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 
 import * as A from './architect-lib.mjs';
-import { loadProject, signIn } from './lib.mjs';
+import { isMapboxHost, loadProject, signIn } from './lib.mjs';
 
 const [state, shots, label, n, keyFile] = process.argv.slice(2);
 const { pid } = loadProject(state);
@@ -19,12 +19,12 @@ const context = await browser.newContext({
 const mapbox = { requests: 0, withThisKey: 0, statuses: {} };
 context.on('request', (r) => {
   const u = new URL(r.url());
-  if (!u.hostname.endsWith('mapbox.com')) return;
+  if (!isMapboxHost(u.hostname)) return;
   mapbox.requests++;
   if (u.searchParams.get('access_token') === key) mapbox.withThisKey++;
 });
 context.on('response', (r) => {
-  if (new URL(r.url()).hostname.endsWith('mapbox.com'))
+  if (isMapboxHost(new URL(r.url()).hostname))
     mapbox.statuses[r.status()] = (mapbox.statuses[r.status()] ?? 0) + 1;
 });
 const page = await context.newPage();
