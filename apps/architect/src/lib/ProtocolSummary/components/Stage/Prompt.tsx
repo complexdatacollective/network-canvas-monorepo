@@ -188,6 +188,12 @@ const extraMessages = defineMessages({
     description:
       "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about).",
   },
+  censusNodeTypes: {
+    id: 'architect.summary.prompt.censusNodeTypes',
+    defaultMessage: 'Node types',
+    description:
+      "Row label in the table of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value is the prompt's node types: the participant is asked about pairs of nodes of these types.",
+  },
   dyadCensusPairs: {
     id: 'architect.summary.prompt.dyadCensusPairs',
     defaultMessage: 'Pairs that the participant is asked about',
@@ -561,10 +567,11 @@ const DyadCensusPair = ({
 };
 
 /**
- * The pairs of node types that a Dyad Census or Tie-Strength Census prompt
- * asks about, each with the number of questions that the participant answers
- * about each pair of nodes.
- * Pairs that the edge type's allowed connections exclude are left out.
+ * The node types of a Dyad Census or Tie-Strength Census prompt, and the pairs
+ * of them that it asks about, each with the number of questions that the
+ * participant answers about each pair of nodes. Pairs that the edge type's
+ * allowed connections exclude are left out, so a node type in no such pair
+ * appears only among the node types.
  */
 const dyadCensusRows = (
   stageType: string | undefined,
@@ -572,20 +579,27 @@ const dyadCensusRows = (
   codebook: CurrentProtocol['codebook'],
   intl: IntlShape,
 ): ReactNode[][] => {
-  const edgeType = prompt.createEdge;
-  if (
-    (stageType !== 'DyadCensus' && stageType !== 'TieStrengthCensus') ||
-    typeof edgeType !== 'string'
-  ) {
+  if (stageType !== 'DyadCensus' && stageType !== 'TieStrengthCensus') {
     return [];
   }
-  const asked = getCensusTypePairs(
-    codebook,
-    edgeType,
-    stringsOf(prompt.nodeTypes),
-  ).filter(({ questions }) => questions !== 'none');
-  if (asked.length === 0) return [];
+  const nodeTypes = stringsOf(prompt.nodeTypes);
+  const nodeTypeRows =
+    nodeTypes.length > 0
+      ? [
+          [
+            intl.formatMessage(extraMessages.censusNodeTypes),
+            nodeTypeBadges('census-node-types', nodeTypes),
+          ],
+        ]
+      : [];
+  const edgeType = prompt.createEdge;
+  if (typeof edgeType !== 'string') return nodeTypeRows;
+  const asked = getCensusTypePairs(codebook, edgeType, nodeTypes).filter(
+    ({ questions }) => questions !== 'none',
+  );
+  if (asked.length === 0) return nodeTypeRows;
   return [
+    ...nodeTypeRows,
     [
       intl.formatMessage(extraMessages.dyadCensusPairs),
       <UnorderedList key="dyad-census-pairs">

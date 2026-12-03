@@ -4051,6 +4051,10 @@
     "defaultMessage": "Bucket sort order",
     "description": "Row label in a prompt's table in the printable protocol summary; its value lists how nodes are sorted in the bucket of nodes not yet placed."
   },
+  "architect.summary.prompt.censusNodeTypes": {
+    "defaultMessage": "Node types",
+    "description": "Row label in the table of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value is the prompt's node types: the participant is asked about pairs of nodes of these types."
+  },
   "architect.summary.prompt.createsedge": {
     "defaultMessage": "Creates edge",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge type the prompt creates when participants connect two nodes."

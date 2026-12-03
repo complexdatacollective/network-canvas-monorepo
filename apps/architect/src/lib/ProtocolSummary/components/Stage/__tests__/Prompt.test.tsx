@@ -541,4 +541,19 @@ describe('Protocol Summary Dyad Census prompt', () => {
 
     expect(screen.queryByText(PAIRS)).not.toBeInTheDocument();
   });
+
+  it.each(['DyadCensus', 'TieStrengthCensus'])(
+    'prints the node types of a %s prompt, including those in no pair that it asks about',
+    (stageType) => {
+      renderDyadCensusPrompt(VISITS, [PLACE], stageType);
+
+      expect(rowLabelled('Node types')).toHaveTextContent('Place');
+    },
+  );
+
+  it('prints no census node types on a One to Many Dyad Census prompt', () => {
+    renderDyadCensusPrompt(KNOWS, [PERSON], 'OneToManyDyadCensus');
+
+    expect(screen.queryByText('Node types')).not.toBeInTheDocument();
+  });
 });
