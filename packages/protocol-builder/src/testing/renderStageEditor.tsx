@@ -22,7 +22,11 @@ import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import { stageWithoutSuppliedText } from '@codaco/interview/supplied-wording';
-import { type Codebook, type StageType } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  creationIndex,
+  type StageType,
+} from '@codaco/protocol-validation';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import {
@@ -1259,23 +1263,33 @@ function seededSections(
       ...seeded.fields,
     };
     sections[sectionId({ kind: 'stageOrder' })] = {
-      stages: stageOrderWith(base, seeded.id),
+      stages: stageOrderWith(base, seeded),
     };
   }
   sections[sectionId({ kind: 'assets' })] = assetManifest;
   return sections;
 }
 
-/** The interview's stage order, with the edited stage in it exactly once. */
+/**
+ * The interview's stage order, with the edited stage in it exactly once: where
+ * the fixture has it, or where a host would put a new stage of its type
+ * (`creationIndex`), so the protocol around it is one a host would store.
+ */
 function stageOrderWith(
   sections: Readonly<Record<string, SectionDoc>>,
-  stageId: string,
+  seeded: SeededStage,
 ): string[] {
   const order = sections[sectionId({ kind: 'stageOrder' })]?.stages;
   const stages = Array.isArray(order)
     ? order.filter((entry): entry is string => typeof entry === 'string')
     : [];
-  return stages.includes(stageId) ? stages : [...stages, stageId];
+  if (stages.includes(seeded.id)) return stages;
+  const types = stages.map((stageId) => {
+    const type = sections[sectionId({ kind: 'stage', stageId })]?.type;
+    return { type: typeof type === 'string' ? type : '' };
+  });
+  const at = creationIndex(types, { type: seeded.type }, undefined);
+  return [...stages.slice(0, at), seeded.id, ...stages.slice(at)];
 }
 
 /** What a round trip did to the stage, one path per difference. */

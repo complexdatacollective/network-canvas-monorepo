@@ -170,12 +170,12 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a finish stage, so no participant can reach it.',
       },
       {
         path: ['stages', 3],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a finish stage, so no participant can reach it.',
       },
     ]);
   });
@@ -198,7 +198,7 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a finish stage, so no participant can reach it.',
       },
     ]);
   });

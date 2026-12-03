@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
+import { fixtureVariableId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
+import { testId } from '../../../testing/testId.ts';
 import PageContentSection from '../PageContentSection.tsx';
 
 const SHORT = testId('condition/returning');
-const RETURNING = testVariableId('returning');
+// An ego attribute the fixture protocol has, so the condition's rule is one
+// the protocol accepts.
+const RETURNING = fixtureVariableId('ego', 'ego_name');
 
 const openEditor = () => ({
   stageId: 'information-1' as const,

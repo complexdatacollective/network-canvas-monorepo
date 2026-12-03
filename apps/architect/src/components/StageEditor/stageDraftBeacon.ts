@@ -42,9 +42,9 @@ type StageDraftBeacon = Readonly<{
   dirty: boolean;
   /**
    * The stage as a save would write it (protocol-builder's
-   * `StageDraft.stage`), whole — identity included — so a preview, the
-   * check that enables Preview, and a rescue download build the protocol that
-   * saving would store.
+   * `StageDraft.stage`), whole — identity included — so a rescue download
+   * builds the protocol that saving would store. (Preview reads the editor's
+   * own check of the draft, not this.)
    */
   stage: Stage | undefined;
   /**

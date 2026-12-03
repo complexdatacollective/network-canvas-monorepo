@@ -36,10 +36,11 @@ export type OutlineFieldRegistration = Readonly<{
    * only thing that can mark a control invalid: a control that resolves its
    * own value against the rest of the protocol — a skip destination whose
    * stage has gone, a disease mapping whose attribute a collaborator deleted —
-   * reports the problem itself and the save is still taken, because a draft is
-   * allowed to be invalid across sections. Without this the outline told a
-   * researcher that section was finished while the control inside it was
-   * showing them why it is not.
+   * reports the problem itself, beside its value. The protocol refuses such a
+   * value as well, so the editor's check refuses the save for it; this flag is
+   * what the outline reads while the control is showing it. Without this the
+   * outline told a researcher that section was finished while the control
+   * inside it was showing them why it is not.
    */
   invalid: boolean;
 }>;

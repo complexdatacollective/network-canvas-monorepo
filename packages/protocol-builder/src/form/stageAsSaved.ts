@@ -3,10 +3,9 @@ import {
   dynamicValueReferencesIn,
   type LocalizationDeclaration,
   optionIdFromCaseKey,
-  removedOptionIds,
   stageSchema,
-  withoutRemovedOptionVersions,
   withoutUnusedTextDefinitions,
+  withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
@@ -94,18 +93,16 @@ function withoutVersionsForStagedRemovals(
 ): StageFormDraft {
   const sections = Object.values(staged).map(({ edited }) => edited);
   if (sections.length === 0) return fields;
-  const removed = removedOptionIds(
+  const protocol: Readonly<{ stages: readonly SectionDoc[] }> = {
+    stages: [{ ...fields, id: identity.id, type: identity.type }],
+  };
+  const kept = withoutVersionsForRemovedOptions(
+    protocol,
     [optionsTheTextChooses(identity, fields)],
     sections,
   );
-  if (removed.size === 0) return fields;
-  let protocol: Readonly<{ stages: readonly SectionDoc[] }> = {
-    stages: [{ ...fields, id: identity.id, type: identity.type }],
-  };
-  for (const [variableId, optionIds] of removed) {
-    protocol = withoutRemovedOptionVersions(protocol, variableId, optionIds);
-  }
-  const [stage] = protocol.stages;
+  if (kept === protocol) return fields;
+  const [stage] = kept.stages;
   if (stage === undefined) return fields;
   const { id: _id, type: _type, ...pruned } = stage;
   return pruned;

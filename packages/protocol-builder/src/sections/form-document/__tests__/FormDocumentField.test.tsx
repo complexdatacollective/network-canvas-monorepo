@@ -16,6 +16,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  giveAgeAControl,
   blockFor,
   controlTriggerOf,
   editIn,
@@ -71,6 +72,7 @@ describe('a form that has no field in one language', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
 
     expect(await harness.submit()).toBeNull();
@@ -102,6 +104,7 @@ describe('a form that has no field in one language', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
     await editIn(harness, /español/);
 
@@ -127,6 +130,7 @@ describe('the note about fields that differ between languages', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
     await editIn(harness, /español/);
 
@@ -144,6 +148,7 @@ describe('the note about fields that differ between languages', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
     await editIn(harness, /español/);
 
@@ -186,6 +191,7 @@ describe('the note about fields that differ between languages', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
     await editIn(harness, /español/);
 
@@ -207,6 +213,7 @@ describe('the note about fields that differ between languages', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
 
     expect(screen.queryByText(/does not include/)).toBeNull();
@@ -227,6 +234,7 @@ describe('saving the form', () => {
       }),
     );
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
 
     expect(await harness.submit()).toBeNull();
@@ -246,6 +254,7 @@ describe('saving the form', () => {
       }),
     );
     await harness.opened();
+    giveAgeAControl(harness);
     await formEditor();
 
     expect(await harness.submit()).toBeNull();
@@ -265,6 +274,7 @@ describe('saving the form', () => {
       }),
     );
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
 
     expect(await harness.submit()).toBeNull();
@@ -305,6 +315,7 @@ describe('saving the form', () => {
       }),
     );
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
 
     expect(await harness.submit()).toBeNull();
@@ -334,6 +345,7 @@ describe('saving the form', () => {
       }),
     );
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
     const componentOf = (
       codebook: ReturnType<typeof harness.hostCodebook>,

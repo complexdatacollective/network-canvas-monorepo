@@ -4,12 +4,13 @@ import { and, eq } from 'drizzle-orm';
 import { Effect, Redacted } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ASSET_KEY_PLACEHOLDER } from '@codaco/studio-sync/protocol-document';
+
 import { NOT_REFUSED } from '../../__tests__/support/database.ts';
 import { testCipher } from '../../__tests__/support/secrets.ts';
 import { Transaction } from '../../db/tenant.ts';
 import { SecretUnreadableError } from '../../secrets/envelope.ts';
 import {
-  ASSET_KEY_PLACEHOLDER,
   assetsSectionHoldsNoKeys,
   openAssetKey,
   sealAssetKeys,

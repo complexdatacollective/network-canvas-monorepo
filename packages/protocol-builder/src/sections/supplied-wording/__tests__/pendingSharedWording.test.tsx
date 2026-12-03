@@ -512,6 +512,20 @@ function withTheFirstCreateAnswerLost(): Readonly<{
   };
 }
 
+/**
+ * A copy of a stage's prompts with ids of their own: every id in a protocol
+ * has to be unique, so a second map stage made from the fixture's cannot
+ * reuse its prompt ids.
+ */
+const promptsWithIdsOfTheirOwn = (prompts: unknown, owner: string): unknown =>
+  Array.isArray(prompts)
+    ? prompts.map((prompt: unknown, index) =>
+        typeof prompt === 'object' && prompt !== null
+          ? { ...prompt, id: testId(`${owner}/prompt-${index}`) }
+          : prompt,
+      )
+    : prompts;
+
 describe('a new stage saved with its shared words, whose answer is lost', () => {
   it('is added once when the researcher saves again after the protocol has taken its words', async () => {
     const transport = withTheFirstCreateAnswerLost();
@@ -525,6 +539,7 @@ describe('a new stage saved with its shared words, whose answer is lost', () => 
         position: 1,
         fields: {
           ...map.fields,
+          prompts: promptsWithIdsOfTheirOwn(map.fields.prompts, 'new-map'),
           mapOptions: { ...mapOptions, allowSearch: true },
         },
       },
@@ -615,6 +630,7 @@ const collaboratorSaves = (
     harness.host.store.applyAsCollaborator(other, {
       ...map,
       id: testId('geospatial-2'),
+      prompts: promptsWithIdsOfTheirOwn(map.prompts, 'geospatial-2'),
       mapOptions: { ...options, allowSearch: true },
     });
     harness.host.store.applyAsCollaborator(order, {
@@ -1188,6 +1204,7 @@ describe('a shared word held with a stage whose save was refused', () => {
           position: 1,
           fields: {
             ...map.fields,
+            prompts: promptsWithIdsOfTheirOwn(map.fields.prompts, 'new-map'),
             mapOptions: { ...mapOptions, allowSearch: true },
           },
         },

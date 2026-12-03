@@ -1,6 +1,12 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
+import { sectionId } from '@codaco/studio-sync/taxonomy';
+
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import type { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 
 type Harness = ReturnType<typeof renderStageEditor>;
@@ -254,4 +260,37 @@ export const openControlMenu = async (
 ) => {
   await harness.user.click(controlTriggerOf(editor, fieldId));
   return controlMenu();
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Gives the fixture's `age` attribute the input control a form needs.
+ *
+ * The fixture collects `age` on no form, so it has no control, and the
+ * protocol refuses a form field whose attribute has none. A test that puts
+ * `age` on a form and saves calls this first, as a collaborator's revision
+ * would arrive: read what it changed with `waitFor`/`findBy`.
+ */
+export const giveAgeAControl = (harness: Harness): void => {
+  const person = fixtureTypeId('node', 'person');
+  const age = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+  const section =
+    harness.protocolSections()[
+      sectionId({ kind: 'codebookNode', typeId: person })
+    ];
+  const variables = isRecord(section?.variables) ? section.variables : {};
+  const held = variables[age];
+  harness.receiveCodebookUpdate({
+    node: {
+      [person]: {
+        ...section,
+        variables: {
+          ...variables,
+          [age]: { ...(isRecord(held) ? held : {}), component: 'Number' },
+        },
+      },
+    },
+  });
 };

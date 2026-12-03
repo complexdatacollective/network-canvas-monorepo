@@ -1351,6 +1351,10 @@
     "defaultMessage": "Combines a dyad census with an ordinal attribute to simultaneously capture the strength of ties between alters.",
     "description": "Description of the interview interface in the New Stage chooser."
   },
+  "architect.issues.elsewhereHeading": {
+    "defaultMessage": "Problems that your changes cause in other parts of the protocol",
+    "description": "Heading of the second list in the Issues panel of the stage editor. The list names problems in other stages, the codebook or the protocol’s settings that the unsaved changes to this stage would cause. These changes cannot be saved until the problems are fixed."
+  },
   "architect.issues.issues": {
     "defaultMessage": "Issues ({issueCount, number})",
     "description": "Label of the toolbar button, and heading of the list it opens, showing how many problems must be fixed in the open stage. issueCount is that number."
@@ -2187,6 +2191,10 @@
     "defaultMessage": "Preview",
     "description": "Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here."
   },
+  "architect.projectNav.stageEditorNav.previewChecking": {
+    "defaultMessage": "Checking this stage for problems…",
+    "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while the editor checks the stage for the first time after it opens, which takes a moment. The button is unavailable until the check finishes. A stage is one step of an interview."
+  },
   "architect.projectNav.stageEditorNav.previewNeedsFinishing": {
     "defaultMessage": "Finish this stage before you preview it.",
     "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage is not finished yet, for example because a required setting is empty. A stage is one step of an interview."
@@ -2194,6 +2202,10 @@
   "architect.projectNav.stageEditorNav.previewNeedsFixes": {
     "defaultMessage": "Fix the problems listed under Issues before you preview this stage.",
     "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems."
+  },
+  "architect.projectNav.stageEditorNav.previewProtocolProblems": {
+    "defaultMessage": "This protocol has problems outside this stage, so it cannot be previewed.",
+    "description": "Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because parts of the protocol other than this stage have problems that were there before the stage was opened. Architect refuses changes that leave a protocol with problems, so this appears only for a protocol that was stored with problems. A stage is one step of an interview."
   },
   "architect.projectNav.stageEditorNav.previewSettings": {
     "defaultMessage": "Preview settings",
@@ -3503,10 +3515,6 @@
     "defaultMessage": "Download a Copy",
     "description": "Button in the dialog asking what to do with unsaved stage changes after the other tab closed. Downloads a copy of the protocol including the unsaved stage changes; the dialog then asks again."
   },
-  "architect.stageEditor.stageEditor.cannotPreview": {
-    "defaultMessage": "Cannot Preview",
-    "description": "Title of the dialog shown when the protocol, with the stage being edited, is invalid and so cannot be previewed. The body shows the technical validation error."
-  },
   "architect.stageEditor.stageEditor.discardChangesAndLeave": {
     "defaultMessage": "Discard Changes and Leave",
     "description": "Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the timeline."
@@ -3519,17 +3527,9 @@
     "defaultMessage": "Failed to open preview",
     "description": "Fallback body of the Preview Failed dialog, used when the error gives no more specific reason that could be shown instead."
   },
-  "architect.stageEditor.stageEditor.noProtocolLoaded": {
-    "defaultMessage": "No protocol loaded",
-    "description": "Body of the Preview Error dialog, shown when the preview was requested but there is no open protocol to preview."
-  },
   "architect.stageEditor.stageEditor.oK": {
     "defaultMessage": "OK",
     "description": "Button that dismisses the Stage not found dialog."
-  },
-  "architect.stageEditor.stageEditor.previewError": {
-    "defaultMessage": "Preview Error",
-    "description": "Title of the error dialog shown when the Preview button is pressed but no protocol is loaded."
   },
   "architect.stageEditor.stageEditor.previewFailed": {
     "defaultMessage": "Preview Failed",
@@ -3561,7 +3561,7 @@
   },
   "architect.stageEditor.stageEditorChrome.oK": {
     "defaultMessage": "OK",
-    "description": "Button that closes the dialog shown when the interview preview cannot start from the stage editor, either because no protocol is loaded or because the stage has errors."
+    "description": "Button that closes the dialog shown when the interview preview cannot open from the stage editor, because the browser blocked its window or opening it failed."
   },
   "architect.stageEditor.stageEditorPage.otherTab": {
     "defaultMessage": "Another tab",

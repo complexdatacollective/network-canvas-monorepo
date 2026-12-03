@@ -201,7 +201,9 @@ const skipLogicOf = (value: string) => ({
         id: testId('rule-1'),
         options: {
           operator: 'CONTAINS',
-          attribute: '3377af3f-3c79-41da-9b0b-6570fb519b93',
+          // The fixture's ego name: a rule must name an attribute the
+          // codebook has, or the protocol refuses the save.
+          attribute: '63dd79a3-4154-52ad-b515-fb3cc8d24811',
           value,
         },
       },

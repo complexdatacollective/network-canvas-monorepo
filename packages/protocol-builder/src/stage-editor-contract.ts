@@ -2,6 +2,10 @@ import type { ComponentType, ReactNode } from 'react';
 
 import type { StageType } from '@codaco/protocol-validation';
 
+import type {
+  StageCheck,
+  StageElsewhereStore,
+} from './form/stageCheck/stageCheckStore.ts';
 import type { SectionKey } from './sections/sectionKeys.ts';
 import { STAGE_TYPES } from './stage-types.ts';
 
@@ -121,6 +125,18 @@ export type StageEditorActionContext = Readonly<{
   sections: StageSectionsStore;
   /** The refusals no section answers for: the other half of `sections`. */
   problems: StageProblemsStore;
+  /**
+   * The editor's one check of the draft, which Save also obeys: a host's
+   * Preview is available exactly when the last result is previewable, and
+   * launches what `settle` answers for the draft on screen.
+   */
+  check: StageCheck;
+  /**
+   * The problems the draft causes outside the open stage (in another stage,
+   * the codebook or the protocol's settings), which a save is refused for
+   * like the rest. No section answers for them, so a host lists them itself.
+   */
+  elsewhere: StageElsewhereStore;
 }>;
 
 export type StageEditorActions = (
@@ -180,3 +196,13 @@ export function missingStageEditors(
 }
 
 export { STAGE_TYPES } from './stage-types.ts';
+export type {
+  StageCheck,
+  StageCheckSnapshot,
+  StageElsewhereStore,
+} from './form/stageCheck/stageCheckStore.ts';
+export type { StageCheckResult } from './form/stageCheck/checkStageDraft.ts';
+export type {
+  ElsewhereProblem,
+  ElsewherePlace,
+} from './form/stageCheck/classifyProblem.ts';

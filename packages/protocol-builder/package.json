@@ -45,6 +45,7 @@
     "./fields/variableNameRules": "./src/fields/variableNameRules.ts",
     "./form/protocolObjectRow": "./src/form/protocolObjectRow.ts",
     "./form/stageDraftStore": "./src/form/stageDraftStore.ts",
+    "./form/stageCheck/stageDraftProtocol": "./src/form/stageCheck/stageDraftProtocol.ts",
     "./form/stageEditorContext": "./src/form/stageEditorContext.ts",
     "./form/stageSections": "./src/form/stageSections.ts",
     "./interfaces/StageTypeImage": "./src/interfaces/StageTypeImage.tsx",

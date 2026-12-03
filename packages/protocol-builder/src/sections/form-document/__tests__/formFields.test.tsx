@@ -14,6 +14,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  giveAgeAControl,
   attributeRow,
   blockFor,
   caretAtEndOfFirstParagraph,
@@ -100,6 +101,7 @@ const openForm = async (
     localization: BILINGUAL,
   });
   await harness.opened();
+  giveAgeAControl(harness);
   const editor = await formEditor();
   return { harness, editor };
 };
@@ -488,6 +490,7 @@ describe('a problem in the form in another language', () => {
       header: () => <ProblemRow />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     expect(await harness.submit()).toBeNull();
     await waitFor(() => expect(editingLanguage()).toHaveTextContent(/español/));
     await editIn(harness, /English/);

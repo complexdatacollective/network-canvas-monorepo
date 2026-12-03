@@ -1,8 +1,8 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import {
+  creationIndex,
   findTimelineStructureProblems,
-  isFinishSessionStage,
   type SkipLogicDestination,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -50,28 +50,6 @@ export const isLastFinishStage = (
     stage.type === 'FinishSession' ? [stage.id] : [],
   );
   return finishStageIds.length === 1 && finishStageIds[0] === stageId;
-};
-
-/**
- * Where a stage being created is inserted. Finish stages sit together at the
- * end of the interview, so a stage that is not one never goes after the first
- * finish stage, where no participant could reach it: a position at or past
- * that stage puts it just before. A finish stage goes where it was asked for
- * among the others, and otherwise at the end.
- */
-export const creationIndex = (
-  stages: readonly Pick<Stage, 'type'>[],
-  stage: Pick<Stage, 'type'>,
-  index: number | undefined,
-) => {
-  const requested = index ?? stages.length;
-  const firstFinish = stages.findIndex(isFinishSessionStage);
-  if (isFinishSessionStage(stage)) {
-    return firstFinish !== -1 && requested >= firstFinish
-      ? Math.min(requested, stages.length)
-      : stages.length;
-  }
-  return firstFinish === -1 ? requested : Math.min(requested, firstFinish);
 };
 
 export const getFamilyPedigreeDependentStages = <

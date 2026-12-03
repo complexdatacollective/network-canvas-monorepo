@@ -1,4 +1,5 @@
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { withPlaceholderAssetKeyEntries } from '@codaco/studio-sync/protocol-document';
 import {
   assertSectionValid,
   SectionValidationFailedError,
@@ -11,10 +12,7 @@ import {
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { NoAuditTransactionOperation } from '../audit/transaction-policy.ts';
-import {
-  assetsSectionHoldsNoKeys,
-  withPlaceholderAssetKeyEntries,
-} from './asset-keys.ts';
+import { assetsSectionHoldsNoKeys } from './asset-keys.ts';
 
 type SyncTransactionOperation =
   | Exclude<

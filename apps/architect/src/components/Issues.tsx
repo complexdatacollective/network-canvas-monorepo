@@ -4,6 +4,7 @@ import type React from 'react';
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -21,6 +22,8 @@ import {
 import { focusStageSection } from '@codaco/protocol-builder/form/stageSections';
 import { useGoToProblem } from '@codaco/protocol-builder/localization/ProtocolLocalization';
 import type {
+  ElsewhereProblem,
+  StageElsewhereStore,
   StageProblemsStore,
   StageSection,
   StageSectionsStore,
@@ -39,6 +42,13 @@ const messages = defineMessages({
     description:
       'Complete presentation message. Preserve authored values; the translator controls spacing and punctuation.',
   },
+  elsewhereHeading: {
+    id: 'architect.issues.elsewhereHeading',
+    defaultMessage:
+      'Problems that your changes cause in other parts of the protocol',
+    description:
+      'Heading of the second list in the Issues panel of the stage editor. The list names problems in other stages, the codebook or the protocol’s settings that the unsaved changes to this stage would cause. These changes cannot be saved until the problems are fixed.',
+  },
   issues: {
     id: 'architect.issues.issues',
     defaultMessage: 'Issues ({issueCount, number})',
@@ -51,6 +61,11 @@ type UseIssuesToolbarControlResult = {
   control: React.ReactNode;
   openIssues: () => void;
   hasIssues: boolean;
+  /**
+   * Whether the list is on screen with at least one problem in it: what a
+   * message that sends the researcher to it can rely on.
+   */
+  listed: boolean;
 };
 
 /** What each errored field looks like on screen, keyed by the store's key. */
@@ -105,6 +120,15 @@ const NO_SECTIONS: StageSectionsStore = {
   getServerSnapshot: () => NO_SECTION_LIST,
 };
 
+const NO_PROBLEMS_ELSEWHERE: readonly ElsewhereProblem[] = [];
+
+/** For a host whose editor reports no problems outside the stage. */
+const NOWHERE_ELSE: StageElsewhereStore = {
+  subscribe: () => () => undefined,
+  getSnapshot: () => NO_PROBLEMS_ELSEWHERE,
+  getServerSnapshot: () => NO_PROBLEMS_ELSEWHERE,
+};
+
 // The page offers nothing to subscribe to; see `getTargets` for when it is read.
 const subscribeToNothing = () => () => undefined;
 
@@ -123,6 +147,12 @@ export function useIssuesToolbarControl(
    * Listed with the rest, so that every refusal has a row that leads to it.
    */
   sections: StageSectionsStore = NO_SECTIONS,
+  /**
+   * The problems the stage's unsaved changes cause elsewhere in the protocol:
+   * listed at once, in a group of their own, because a save is refused for
+   * them and no part of this editor answers for them.
+   */
+  elsewhere: StageElsewhereStore = NOWHERE_ELSE,
 ): UseIssuesToolbarControlResult {
   const intl = useAppIntl();
   // The stage form's field errors are already flat and keyed by field name.
@@ -145,6 +175,22 @@ export function useIssuesToolbarControl(
     sections.subscribe,
     sections.getSnapshot,
     sections.getServerSnapshot,
+  );
+  const elsewhereSnapshot = useSyncExternalStore(
+    elsewhere.subscribe,
+    elsewhere.getSnapshot,
+    elsewhere.getServerSnapshot,
+  );
+  // Decoded here, like every other row, so a row already on screen follows a
+  // change of language.
+  const elsewhereIssues = useMemo(
+    () =>
+      elsewhereSnapshot.map(({ key, placeName, problem }) => ({
+        id: `elsewhere:${key}`,
+        place: formatMessageError(placeName, intl) ?? placeName,
+        issue: formatMessageError(problem, intl) ?? problem,
+      })),
+    [elsewhereSnapshot, intl],
   );
   const flatIssues = useMemo(
     () =>
@@ -182,13 +228,16 @@ export function useIssuesToolbarControl(
       })),
     [fieldErrors, intl, sectionSnapshot, stageProblems],
   );
-  const hasIssues = flatIssues.length > 0;
+  const hasIssues = flatIssues.length > 0 || elsewhereIssues.length > 0;
   // What the editor reports before any save: the problems that no field
-  // states, which are what keep a stage from being previewed or saved.
+  // states, the field errors on screen, and the problems the changes cause
+  // elsewhere, which are what keep a stage from being previewed or saved.
   const reported =
     stageProblems.length > 0 ||
+    elsewhereIssues.length > 0 ||
+    Object.keys(fieldErrors).length > 0 ||
     sectionSnapshot.some((section) => section.problems.length > 0);
-  const issueCount = flatIssues.length;
+  const issueCount = flatIssues.length + elsewhereIssues.length;
 
   const [open, setOpen] = useState(false);
 
@@ -306,6 +355,7 @@ export function useIssuesToolbarControl(
    * Nothing notifies of a change to the page itself; the reads at those
    * moments are what keep the rows current.
    */
+  const elsewhereHeadingId = useId();
   const [readTargets] = useState(createTargetsReader);
   const getTargets = useCallback(
     () => readTargets(flatIssues),
@@ -337,7 +387,11 @@ export function useIssuesToolbarControl(
           </ToolbarButton>
         }
       >
-        <div className="flex flex-col">
+        {/*
+          One count for both lists, so the rows are numbered as the
+          control counts them.
+        */}
+        <div className="flex flex-col [counter-reset:issue]">
           <div className="flex items-center gap-4 px-5 py-2.5">
             <TriangleAlert className="size-4 shrink-0" aria-hidden />
             <span className="text-sm font-semibold tracking-wider uppercase">
@@ -345,37 +399,38 @@ export function useIssuesToolbarControl(
             </span>
           </div>
           <hr className="my-0" />
-          <ol className="m-0 list-none overflow-y-auto p-0 [counter-reset:issue]">
-            {map(flatIssues, ({ id, field, section, issue, refusal }) => {
-              // Row identity (`id`) and the field it is about are separate:
-              // several rows can share one field, and the target below is
-              // resolved once per field.
-              const target = field === undefined ? null : targets[field];
-              // The frame below names a field or a section, and a refusal
-              // about the stage as a whole has neither.
-              const named =
-                section?.title ??
-                (field === undefined
-                  ? undefined
-                  : // The name on screen, and the store's own key only when
-                    // the field is nowhere to be found — at which point the
-                    // key is all there is to tell one row from another.
-                    (target?.label ?? field));
-              const detail =
-                named === undefined
-                  ? issue
-                  : intl.formatMessage(messages.issueDetail, {
-                      field: named,
-                      issue,
-                      fieldLabel: (children) => <span>{children}</span>,
-                    });
-              return (
-                <li
-                  key={id}
-                  data-testid="issue"
-                  className="hover:bg-surface-2 m-0 bg-transparent p-0 transition-colors duration-300 ease-in-out"
-                >
-                  {/*
+          {flatIssues.length > 0 && (
+            <ol className="m-0 list-none overflow-y-auto p-0">
+              {map(flatIssues, ({ id, field, section, issue, refusal }) => {
+                // Row identity (`id`) and the field it is about are separate:
+                // several rows can share one field, and the target below is
+                // resolved once per field.
+                const target = field === undefined ? null : targets[field];
+                // The frame below names a field or a section, and a refusal
+                // about the stage as a whole has neither.
+                const named =
+                  section?.title ??
+                  (field === undefined
+                    ? undefined
+                    : // The name on screen, and the store's own key only when
+                      // the field is nowhere to be found — at which point the
+                      // key is all there is to tell one row from another.
+                      (target?.label ?? field));
+                const detail =
+                  named === undefined
+                    ? issue
+                    : intl.formatMessage(messages.issueDetail, {
+                        field: named,
+                        issue,
+                        fieldLabel: (children) => <span>{children}</span>,
+                      });
+                return (
+                  <li
+                    key={id}
+                    data-testid="issue"
+                    className="hover:bg-surface-2 m-0 bg-transparent p-0 transition-colors duration-300 ease-in-out"
+                  >
+                    {/*
                     Three shapes, because a row can promise three different
                     things. A field with an id worth naming is an in-page LINK
                     to it, which is what a row has always looked like. A field
@@ -388,47 +443,87 @@ export function useIssuesToolbarControl(
                     and it went nowhere when taken. A refusal about no field
                     at all takes that last shape too: nowhere to send anybody.
                   */}
-                  {section !== undefined ? (
-                    <button
-                      type="button"
-                      onClick={(e) =>
-                        handleClickSection(e, section.id, refusal)
-                      }
-                      className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
-                    >
-                      {detail}
-                    </button>
-                  ) : field === undefined ||
-                    target === null ||
-                    target === undefined ? (
+                    {section !== undefined ? (
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleClickSection(e, section.id, refusal)
+                        }
+                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                      >
+                        {detail}
+                      </button>
+                    ) : field === undefined ||
+                      target === null ||
+                      target === undefined ? (
+                      <span className="block w-full px-5 py-2.5 before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]">
+                        {detail}
+                      </span>
+                    ) : target.anchorId === undefined ? (
+                      <button
+                        type="button"
+                        onClick={(e) => handleClickIssue(e, field, refusal)}
+                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                      >
+                        {detail}
+                      </button>
+                    ) : (
+                      <a
+                        href={`#${target.anchorId}`}
+                        onClick={(e) => handleClickIssue(e, field, refusal)}
+                        className="block w-full px-5 py-2.5 no-underline before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                      >
+                        {detail}
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {elsewhereIssues.length > 0 && (
+            <>
+              {flatIssues.length > 0 && <hr className="my-0" />}
+              <div className="px-5 py-2.5">
+                <span id={elsewhereHeadingId} className="text-sm font-semibold">
+                  {intl.formatMessage(messages.elsewhereHeading)}
+                </span>
+              </div>
+              {/*
+                Plain rows, which lead nowhere: going to the other stage
+                would leave this editor, and because the save is refused the
+                change that causes the problem would be lost with it. The row
+                says where the problem is; it is fixed here, by changing what
+                causes it.
+              */}
+              <ol
+                aria-labelledby={elsewhereHeadingId}
+                className="m-0 list-none overflow-y-auto p-0"
+              >
+                {elsewhereIssues.map(({ id, place, issue }) => (
+                  <li
+                    key={id}
+                    data-testid="issue-elsewhere"
+                    className="m-0 bg-transparent p-0"
+                  >
                     <span className="block w-full px-5 py-2.5 before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]">
-                      {detail}
+                      {intl.formatMessage(messages.issueDetail, {
+                        field: place,
+                        issue,
+                        fieldLabel: (children) => <span>{children}</span>,
+                      })}
                     </span>
-                  ) : target.anchorId === undefined ? (
-                    <button
-                      type="button"
-                      onClick={(e) => handleClickIssue(e, field, refusal)}
-                      className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
-                    >
-                      {detail}
-                    </button>
-                  ) : (
-                    <a
-                      href={`#${target.anchorId}`}
-                      onClick={(e) => handleClickIssue(e, field, refusal)}
-                      className="block w-full px-5 py-2.5 no-underline before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
-                    >
-                      {detail}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
         </div>
       </ToolbarPopover>
     );
   }, [
+    elsewhereHeadingId,
+    elsewhereIssues,
     flatIssues,
     handleClickIssue,
     handleClickSection,
@@ -441,5 +536,5 @@ export function useIssuesToolbarControl(
     intl,
   ]);
 
-  return { control, openIssues, hasIssues };
+  return { control, openIssues, hasIssues, listed: control !== null };
 }

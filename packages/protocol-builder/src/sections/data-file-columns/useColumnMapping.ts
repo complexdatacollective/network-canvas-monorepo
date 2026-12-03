@@ -20,6 +20,7 @@ import {
   useCreateCodebookVariable,
 } from '../../codebook/useCodebookVariableEdits.ts';
 import { useCodebookSectionWrite } from '../../codebook/writes.ts';
+import { useRecheckWhenChanged } from '../../form/useRecheckWhenChanged.ts';
 import {
   type ProtocolBuilderProtocolContext,
   variablesForSubject,
@@ -394,6 +395,10 @@ export function useColumnMappingRule(
 ): MessageRule {
   const protocolContext = useProtocolContext();
   const live = useLatest({ ...inputs, protocolContext });
+  // The columns arrive, or the read fails, without the form changing, so the
+  // editor's check of the draft is asked to judge the mapping again.
+  useRecheckWhenChanged(inputs.columns);
+  useRecheckWhenChanged(inputs.problem);
   return useCallback<MessageRule>(
     (value) => {
       const {

@@ -15,6 +15,7 @@ import type {
   OptionGetter,
 } from '../../../form/arrayFields/MultiSelect.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
 import type { DataFileColumn } from '../../../resources/types.ts';
 import { useDataFileColumns } from '../../../sections/data-file-columns/useColumnMapping.ts';
@@ -582,6 +583,9 @@ export function useOrphanedColumnChoices(
   const liveOrphans = useLiveOrphans(values);
   const nameOf = useAttributeNameOf();
   useFocusAfterVanishing(path, values);
+  // The data file's columns arrive without the form changing, so the
+  // editor's check of the draft is asked to judge the refusal below again.
+  useRecheckWhenChanged(values);
 
   const refusal = useCallback<MessageRule>(
     (value) =>

@@ -93,8 +93,9 @@ describe('the editor for a form about each person', () => {
    */
   it('keeps a filter the stage already has', async () => {
     const harness = renderStageEditor({
+      // The fixture's own stage, so its field ids are not used twice.
       stage: {
-        id: testId('alter-form-filtered'),
+        id: fixtureStageId('alter-form-1'),
         type: 'AlterForm',
         fields: {
           ...loadFixtureStage('alter-form-1').fields,

@@ -11,12 +11,22 @@ import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { loadFixtureStage } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 
-/** A new stage with the fields of one the protocol already holds, so it can be saved as it is. */
+/**
+ * A new stage with the fields of one the protocol already holds, so it can be
+ * saved as it is: its prompt gets an id of its own, because every id in a
+ * protocol has to be unique.
+ */
 const ADDED_STAGE = {
   type: 'NameGeneratorQuickAdd',
   position: 0,
-  fields: loadFixtureStage('name-generator-quick-add-1').fields,
+  fields: {
+    ...loadFixtureStage('name-generator-quick-add-1').fields,
+    prompts: [
+      { id: testId('added-prompt'), text: { 'en-US': 'Quickly add people' } },
+    ],
+  },
 } as const;
 
 type Harness = ReturnType<typeof renderStageEditor>;

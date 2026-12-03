@@ -21,12 +21,25 @@ function isStringArray(value: unknown): value is string[] {
   );
 }
 
+/** How `assembleProtocolSections` treats a stage order that does not match the stages. */
+type AssemblyOptions = Readonly<{
+  /**
+   * Leave out a stage the order names but the sections do not hold, and a
+   * stage the order does not name, rather than refusing the protocol. For a
+   * reader that has to judge a protocol whatever state it is in (the stage
+   * editor's check), where a broken order is a problem of the protocol and
+   * not a reason to judge nothing.
+   */
+  tolerateStageOrder?: boolean;
+}>;
+
 /**
  * Assemble the client-safe section model into a protocol-shaped document.
  * Callers must run the canonical protocol schema before treating it as valid.
  */
 export function assembleProtocolSections(
   sections: Readonly<Record<string, SectionDoc>>,
+  { tolerateStageOrder = false }: AssemblyOptions = {},
 ): Record<string, unknown> {
   let settings: SectionDoc | undefined;
   let stageOrder: string[] | undefined;
@@ -71,17 +84,18 @@ export function assembleProtocolSections(
     throw new ProtocolAssemblyError('missing stageOrder section');
   }
 
-  const stages = stageOrder.map((stageId) => {
+  const stages = stageOrder.flatMap((stageId) => {
     const doc = stageDocs.get(stageId);
     if (doc === undefined) {
+      if (tolerateStageOrder) return [];
       throw new ProtocolAssemblyError(
         `stageOrder names missing stage ${stageId}`,
       );
     }
     stageDocs.delete(stageId);
-    return doc;
+    return [doc];
   });
-  if (stageDocs.size > 0) {
+  if (stageDocs.size > 0 && !tolerateStageOrder) {
     throw new ProtocolAssemblyError(
       `stages missing from stageOrder: ${[...stageDocs.keys()].join(', ')}`,
     );
@@ -117,4 +131,43 @@ function isLocalizationDeclaration(
   return (
     typeof value.defaultLocale === 'string' && isStringArray(value.locales)
   );
+}
+
+/**
+ * What a document carries in place of an `apikey` asset's value while it is
+ * validated.
+ *
+ * A host that keeps key values out of its section documents (Studio seals
+ * them apart) serves an `apikey` entry with no `value`, and the schema
+ * requires a non-empty one. What validation checks is the protocol's shape,
+ * not the key's content, so it runs against a copy carrying this instead.
+ */
+export const ASSET_KEY_PLACEHOLDER = 'studio-asset-key';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A bare `assets` section document with every withheld API key's value filled
+ * in with the placeholder, for validation. Shallow copies only what it
+ * rewrites, and returns the document unchanged when it has no withheld key —
+ * so a document that never held one still hashes to what it did.
+ *
+ * Every path that validates a STORED assets section goes through here, the
+ * stage editor's check included, because the shared `AssetsSectionSchema`
+ * requires an `apikey` entry's `value` and a stored entry may have none. The
+ * filled copy is never written anywhere.
+ */
+export function withPlaceholderAssetKeyEntries(
+  assetsDoc: SectionDoc,
+): SectionDoc {
+  let filled: SectionDoc | undefined;
+  for (const [assetId, entry] of Object.entries(assetsDoc)) {
+    if (!isRecord(entry) || entry.type !== 'apikey') continue;
+    if (typeof entry.value === 'string' && entry.value.length > 0) continue;
+    filled ??= { ...assetsDoc };
+    filled[assetId] = { ...entry, value: ASSET_KEY_PLACEHOLDER };
+  }
+  return filled ?? assetsDoc;
 }

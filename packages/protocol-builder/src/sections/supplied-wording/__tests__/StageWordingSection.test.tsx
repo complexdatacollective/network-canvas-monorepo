@@ -335,10 +335,12 @@ describe('a protocol whose default language has no built-in wording', () => {
   });
 
   it('saves the stage without the shared wording it has not touched', async () => {
+    // The fixture's text is in American English, so the protocol still has
+    // that language for the stage's own text to be in.
     const harness = renderStageEditor({
       stageId: fixtureStageId('network-composer-1'),
       sections: <ComposerWording />,
-      localization: { defaultLocale: 'en-GB', locales: ['en-GB'] },
+      localization: { defaultLocale: 'en-GB', locales: ['en-GB', 'en-US'] },
     });
     await screen.findByRole('textbox', { name: 'Name box placeholder' });
 

@@ -148,6 +148,18 @@ const stageMessages = defineMessages({
     description:
       'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
   },
+  elsewhereNothingThere: {
+    id: 'protocolBuilder.schemaProblem.elsewhereNothingThere',
+    defaultMessage: 'A required setting has no value.',
+    description:
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview.',
+  },
+  elsewhereUnusable: {
+    id: 'protocolBuilder.schemaProblem.elsewhereUnusable',
+    defaultMessage: 'A setting has a value that is not allowed.',
+    description:
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview.',
+  },
   unrecognised: {
     id: 'protocolBuilder.schemaProblem.unrecognised',
     defaultMessage: '{fieldLabel} holds something this stage cannot use.',
@@ -205,8 +217,8 @@ const SCHEMA_PROBLEM_COPY: Readonly<
 /**
  * The codes of the problems that the editor finds in a stage itself, beside
  * those of its schema: a problem with the rules of logic, filed under the
- * text that contains the logic (`stageProblems`), since no field edits the
- * rules on their own.
+ * text that contains the logic (`withConditionProblemsAtTheirText`), since no
+ * field edits the rules on their own.
  */
 export const EDITOR_PROBLEM_CODES = Object.freeze({
   /** Logic whose “If” has no rules. */
@@ -277,6 +289,25 @@ export function unattributedProblemSentence(problem: SchemaProblem): string {
   return problemSentence(problem, {
     messageError: createMessageError(stageMessages.unnamedSetting),
   });
+}
+
+/**
+ * The sentence for a problem outside the stage being edited, which a host
+ * lists after the name of the place where it is (another stage, the codebook,
+ * the protocol's settings). The sentences above are about the open stage and a
+ * control in it, so they are not used here: the validator's own message, which
+ * is written about the thing that is wrong, or else a sentence about a setting
+ * in that place.
+ */
+export function elsewhereProblemSentence(problem: SchemaProblem): string {
+  if (COPY_BY_CODE.get(problem.code)?.kind === 'theValidatorsOwn') {
+    return problem.message;
+  }
+  return createMessageError(
+    problem.absent
+      ? stageMessages.elsewhereNothingThere
+      : stageMessages.elsewhereUnusable,
+  );
 }
 
 function problemSentence(

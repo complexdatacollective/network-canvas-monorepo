@@ -11,6 +11,7 @@ import { useContext, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createMessageError } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import FormStoreProvider, {
@@ -23,6 +24,8 @@ import {
   useEditingLanguage,
 } from '@codaco/protocol-builder/localization/ProtocolLocalization';
 import type {
+  ElsewhereProblem,
+  StageElsewhereStore,
   StageProblemsStore,
   StageSection,
   StageSectionsStore,
@@ -773,5 +776,114 @@ describe('<Issues /> focus', () => {
       expect(screen.getByTestId('editing-language')).toHaveTextContent('en');
       expect(screen.getByRole('textbox', { name: 'Content' })).toHaveFocus();
     });
+  });
+});
+
+/**
+ * The problems the stage's unsaved changes cause in another part of the
+ * protocol. A save is refused for them, and no part of the editor answers for
+ * them, so they are listed at once, in a group of their own.
+ */
+describe('<Issues /> problems elsewhere', () => {
+  const CATEGORICAL_BIN = createMessageError(
+    {
+      id: 'issuesTest.placeStage',
+      defaultMessage: 'Stage {position, number}: {stageName}',
+    },
+    { position: 12, stageName: 'Categorical Bin' },
+  );
+
+  const elsewhereStore = (
+    problems: readonly ElsewhereProblem[],
+  ): StageElsewhereStore => ({
+    subscribe: () => () => undefined,
+    getSnapshot: () => problems,
+    getServerSnapshot: () => problems,
+  });
+
+  const TOO_MANY_BINS: ElsewhereProblem = {
+    key: 'too-many-bins',
+    place: {
+      kind: 'stage',
+      stageId: 'categorical-bin',
+      position: 12,
+      label: 'Categorical Bin',
+    },
+    placeName: CATEGORICAL_BIN,
+    problem: 'A Categorical Bin can show at most 10 bins.',
+  };
+
+  function ElsewhereHarness({
+    elsewhere,
+  }: Readonly<{ elsewhere: readonly ElsewhereProblem[] }>) {
+    const { control } = useIssuesToolbarControl(
+      problemsStore(),
+      undefined,
+      elsewhereStore(elsewhere),
+    );
+    return control ? (
+      <SegmentedToolbar aria-label="Stage editor actions">
+        {control}
+      </SegmentedToolbar>
+    ) : null;
+  }
+
+  it('lists them before any save, under their own heading, naming where each is', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    expect(
+      await screen.findByText(
+        'Problems that your changes cause in other parts of the protocol',
+      ),
+    ).toBeVisible();
+    const [row] = screen.getAllByTestId('issue-elsewhere');
+    expect(row).toHaveTextContent(
+      'Stage 12: Categorical Bin - A Categorical Bin can show at most 10 bins.',
+    );
+    // Going to the other stage would leave this one, and lose the change that
+    // causes the problem with it: the row leads nowhere.
+    expect(within(row as HTMLElement).queryByRole('link')).toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+  });
+
+  it('is the only list when nothing inside the stage is listed, named by its heading', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    const lists = await screen.findAllByRole('list');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toHaveAccessibleName(
+      'Problems that your changes cause in other parts of the protocol',
+    );
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+  });
+
+  it('counts them with the problems inside the stage', async () => {
+    const view = renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    act(() => {
+      view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
+      view.reportRefusedSubmit();
+    });
+
+    expect(
+      await screen.findByRole('button', { name: 'Issues (4)' }),
+    ).toBeVisible();
+    expect(screen.getAllByTestId('issue')).toHaveLength(3);
+    expect(screen.getAllByTestId('issue-elsewhere')).toHaveLength(1);
+    expect(
+      screen.getByRole('list', {
+        name: 'Problems that your changes cause in other parts of the protocol',
+      }),
+    ).toContainElement(screen.getByTestId('issue-elsewhere'));
   });
 });

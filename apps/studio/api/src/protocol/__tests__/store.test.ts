@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import { ASSET_KEY_PLACEHOLDER } from '@codaco/studio-sync/protocol-document';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 import {
@@ -18,7 +19,7 @@ import {
 import { TestDatabase } from '../../__tests__/support/database.ts';
 import { testCipher } from '../../__tests__/support/secrets.ts';
 import { type ScopeOptions, Transaction } from '../../db/tenant.ts';
-import { ASSET_KEY_PLACEHOLDER, openAssetKey } from '../asset-keys.ts';
+import { openAssetKey } from '../asset-keys.ts';
 import {
   DraftStructureError,
   addCodebookEntity,

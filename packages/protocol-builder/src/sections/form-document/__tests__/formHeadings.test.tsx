@@ -56,12 +56,14 @@ const openWithForm = (
   stageId: 'name-generator-1' | 'ego-form-1',
   before: string,
 ) => {
-  const { type, fields } = loadFixtureStage(stageId);
+  const { id, type, fields } = loadFixtureStage(stageId);
   const form = fields.form as Readonly<{
     content: Readonly<Record<string, string>>;
   }>;
   return renderStageEditor({
+    // The fixture's own stage, so its field ids are not used twice.
     stage: {
+      id,
       type,
       fields: {
         ...fields,

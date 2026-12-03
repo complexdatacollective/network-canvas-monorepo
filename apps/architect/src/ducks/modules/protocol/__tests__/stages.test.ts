@@ -13,7 +13,6 @@ import type { AppDispatch } from '~/ducks/store';
 import { commitStage } from '../commitStage';
 import reducer, {
   actionCreators,
-  creationIndex,
   getFamilyPedigreeNodeTypeChangeBlock,
   getInvalidSkipDestinationReferences,
   getSkipDestinationDependentStages,
@@ -262,8 +261,10 @@ describe('protocol.stages', () => {
       });
 
       it('adds another finish stage among the finish stages, or at the end', () => {
+        // Where every host puts it (`creationIndex`): never before the first
+        // finish stage, and at the end when no place is asked for.
         const added = { ...finish, id: SECOND_FINISH_ID };
-        for (const index of [undefined, 0, 2, 10]) {
+        for (const index of [undefined, 4, 10]) {
           expect(
             ids(
               reducer(
@@ -273,14 +274,16 @@ describe('protocol.stages', () => {
             ),
           ).toEqual(['3', '9', '5', FINISH_ID, SECOND_FINISH_ID]);
         }
-        expect(
-          ids(
-            reducer(
-              withFinish,
-              commitStage({ stageId: null, stage: added, index: 3 }),
+        for (const index of [0, 2, 3]) {
+          expect(
+            ids(
+              reducer(
+                withFinish,
+                commitStage({ stageId: null, stage: added, index }),
+              ),
             ),
-          ),
-        ).toEqual(['3', '9', '5', SECOND_FINISH_ID, FINISH_ID]);
+          ).toEqual(['3', '9', '5', SECOND_FINISH_ID, FINISH_ID]);
+        }
       });
 
       it('moves stages around before the finish stage', () => {
@@ -582,31 +585,5 @@ describe('protocol.stages', () => {
       const moved = reducer(mockStages, actionCreators.moveStage(2, 0));
       expect(moved.map(({ id }) => id)).toEqual(['5', '3', '9']);
     });
-  });
-});
-
-describe('creationIndex', () => {
-  const stages = [
-    { type: 'Information' },
-    { type: 'NameGenerator' },
-    { type: 'FinishSession' },
-    { type: 'FinishSession' },
-  ] as const;
-
-  // The timeline's trailing add control asks for the very end.
-  it('adds a finish stage asked for at the end after the existing endings', () => {
-    expect(
-      creationIndex(stages, { type: 'FinishSession' }, stages.length),
-    ).toBe(4);
-  });
-
-  it('adds any other stage asked for at the end before the first ending', () => {
-    expect(creationIndex(stages, { type: 'Information' }, stages.length)).toBe(
-      2,
-    );
-  });
-
-  it('adds a finish stage where it was asked for among the endings', () => {
-    expect(creationIndex(stages, { type: 'FinishSession' }, 3)).toBe(3);
   });
 });

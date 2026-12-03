@@ -761,7 +761,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       return result.success
         ? undefined
         : result.error.issues.find((issue) =>
-            issue.message.includes('the interface supports at most'),
+            issue.message.includes(
+              `but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen`,
+            ),
           );
     };
 
@@ -785,6 +787,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
         0,
         'variable',
       ]);
+    });
+
+    it('names the prompt and the attribute in words a researcher uses', () => {
+      expect(binLimitIssue(CATEGORICAL_BIN_MAX_BINS + 1, false)?.message).toBe(
+        `Prompt 1 would show ${CATEGORICAL_BIN_MAX_BINS + 1} bins for the options of the attribute "Category", but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen. The bin for other answers counts towards this limit when it is turned on.`,
+      );
     });
 
     it('counts the other bin towards the limit', () => {

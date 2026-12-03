@@ -113,6 +113,12 @@ describe('the module graph under the registry', () => {
           ),
         ),
       ].toSorted(),
-    ).toEqual(['sections/sectionKeys.ts', 'stage-types.ts']);
+    ).toEqual([
+      'form/stageCheck/checkStageDraft.ts',
+      'form/stageCheck/classifyProblem.ts',
+      'form/stageCheck/stageCheckStore.ts',
+      'sections/sectionKeys.ts',
+      'stage-types.ts',
+    ]);
   });
 });

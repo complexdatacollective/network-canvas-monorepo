@@ -40,7 +40,7 @@ import {
   setTranslation,
   setTranslations,
 } from './protocol/localeOperations';
-import { withoutVersionsForRemovedOptions } from './protocol/removedOptionVersions';
+import { withoutVersionsForCodebookChange } from './protocol/removedOptionVersions';
 import stages from './protocol/stages';
 import { definitionAsStored } from './protocol/utils/helpers';
 
@@ -342,7 +342,7 @@ const activeProtocolReducer = (
   const kept =
     state === undefined || state === null || setActiveProtocol.match(action)
       ? next
-      : withoutVersionsForRemovedOptions(state, next);
+      : withoutVersionsForCodebookChange(state, next);
   return withoutSuppliedWording(kept);
 };
 

@@ -768,7 +768,10 @@ describe('a stage being created', () => {
                 },
               ],
             },
-            destination: { type: 'stage', stageId: 'geospatial-1' },
+            destination: {
+              type: 'stage',
+              stageId: fixtureStageId('geospatial-1'),
+            },
           },
         },
       },

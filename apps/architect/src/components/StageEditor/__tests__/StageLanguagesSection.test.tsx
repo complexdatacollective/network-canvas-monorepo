@@ -94,19 +94,25 @@ const savedTarget: StageEditTarget = {
   sectionId: sectionId({ kind: 'stage', stageId: STAGE_ID }),
 };
 
-const chromeFor =
-  (stageId: string | null) =>
-  ({ formId, readOnly, sections, problems }: StageEditorActionContext) => (
-    <StageEditorChrome
-      formId={formId}
-      readOnly={readOnly}
-      sections={sections}
-      problems={problems}
-      outlineHost={null}
-      stageId={stageId}
-      onCancel={() => undefined}
-    />
-  );
+const chrome = ({
+  formId,
+  readOnly,
+  sections,
+  problems,
+  check,
+  elsewhere,
+}: StageEditorActionContext) => (
+  <StageEditorChrome
+    formId={formId}
+    readOnly={readOnly}
+    sections={sections}
+    problems={problems}
+    check={check}
+    elsewhere={elsewhere}
+    outlineHost={null}
+    onCancel={() => undefined}
+  />
+);
 
 const headerFor = (stageId: string | null) => () => (
   <StageEditorHeader stageId={stageId} />
@@ -119,14 +125,13 @@ function Editor({
 }: Readonly<{ store: ArchitectStore; target?: StageEditTarget }>) {
   const { adapter } = useArchitectClient(store, 'Another tab');
   const stageId = 'sectionId' in target ? STAGE_ID : null;
-  const actions = useMemo(() => chromeFor(stageId), [stageId]);
   const header = useMemo(() => headerFor(stageId), [stageId]);
   return (
     <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
       <StageEditor
         target={target}
         formId={FORM_ID}
-        actions={actions}
+        actions={chrome}
         header={header}
         registry={architectStageEditors}
       />

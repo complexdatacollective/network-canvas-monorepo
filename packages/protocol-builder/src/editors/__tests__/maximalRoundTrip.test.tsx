@@ -114,6 +114,8 @@ type MaximalStage = Readonly<{
    * covers the sections that come after it.
    */
   settle?: () => Promise<unknown>;
+  /** Files the stage shows that the fixture protocol does not contain. */
+  assets?: Readonly<Record<string, SectionDoc>>;
   /** Puts in place what the stage needs that the fixture protocol lacks. */
   prepare?: (harness: StageEditorHarness) => void;
   /** Opens what holds fields only while it is open, once the editor is up. */
@@ -187,7 +189,10 @@ const EVERY_STAGE = {
         {
           id: testId('consented-rule'),
           type: 'ego',
-          options: { attribute: testVariableId('consent'), operator: 'EXISTS' },
+          options: {
+            attribute: fixtureVariableId('ego', 'ego_name'),
+            operator: 'EXISTS',
+          },
         },
       ],
     },
@@ -227,6 +232,9 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       skipLogic,
       conditions: EVERY_STAGE.conditions,
       functions: EVERY_STAGE.functions,
+    },
+    assets: {
+      rubberduck: { name: 'Regions map', type: 'image', source: 'map.png' },
     },
     settle: stageName,
   },
@@ -386,6 +394,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NameGeneratorQuickAdd',
     type: 'NameGeneratorQuickAdd',
+    stageId: fixtureStageId('name-generator-quick-add-1'),
     fields: fixtureMaximal('name-generator-quick-add-1', {
       ...EVERY_STAGE,
       behaviours: { minNodes: 1, maxNodes: 6 },
@@ -417,11 +426,13 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NameGeneratorRoster',
     type: 'NameGeneratorRoster',
+    stageId: fixtureStageId('name-generator-roster-1'),
     fields: fixtureMaximal('name-generator-roster-1', EVERY_STAGE),
   },
   {
     interfaceName: 'LanguageChooser',
     type: 'LanguageChooser',
+    stageId: fixtureStageId('language-chooser-1'),
     fields: fixtureMaximal('language-chooser-1', EVERY_STAGE),
   },
   {
@@ -429,6 +440,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     // interview ends at a finish stage.
     interfaceName: 'FinishSession',
     type: 'FinishSession',
+    stageId: fixtureStageId('finish'),
     fields: fixtureMaximal('finish', {
       interviewScript: EVERY_STAGE.interviewScript,
       conditions: EVERY_STAGE.conditions,
@@ -438,6 +450,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'Sociogram',
     type: 'Sociogram',
+    stageId: fixtureStageId('sociogram-1'),
     fields: fixtureMaximal('sociogram-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -446,6 +459,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NetworkComposer',
     type: 'NetworkComposer',
+    stageId: fixtureStageId('network-composer-1'),
     fields: fixtureMaximal('network-composer-1', {
       ...EVERY_STAGE,
       nodeForm: {
@@ -466,7 +480,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
         {
           id: testId('composer-edge-1'),
           subject: { entity: 'edge', type: KNOWS },
-          label: { en: 'Connection' },
+          label: { 'en-US': 'Connection' },
           form: {
             fields: [
               {
@@ -484,6 +498,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'DyadCensus',
     type: 'DyadCensus',
+    stageId: fixtureStageId('dyad-census-1'),
     fields: fixtureMaximal('dyad-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -492,6 +507,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'TieStrengthCensus',
     type: 'TieStrengthCensus',
+    stageId: fixtureStageId('tie-strength-census-1'),
     fields: fixtureMaximal('tie-strength-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -500,6 +516,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'OneToManyDyadCensus',
     type: 'OneToManyDyadCensus',
+    stageId: fixtureStageId('one-to-many-dyad-census-1'),
     fields: fixtureMaximal('one-to-many-dyad-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -508,6 +525,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'OrdinalBin',
     type: 'OrdinalBin',
+    stageId: fixtureStageId('ordinal-bin-1'),
     fields: fixtureMaximal('ordinal-bin-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -518,6 +536,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'CategoricalBin',
     type: 'CategoricalBin',
+    stageId: fixtureStageId('categorical-bin-1'),
     fields: fixtureMaximal('categorical-bin-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -530,6 +549,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'Narrative',
     // A narrative has no filter of its own: each preset narrows the network
     // for itself, so the first preset carries one.
+    stageId: fixtureStageId('narrative-1'),
     fields: fixtureMaximal('narrative-1', {
       ...EVERY_STAGE,
       presets: narrativePresetsOfFixture().map((preset, index) =>
@@ -540,6 +560,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'Geospatial',
     type: 'Geospatial',
+    stageId: fixtureStageId('geospatial-1'),
     fields: fixtureMaximal('geospatial-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -616,6 +637,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NarrativePedigree',
     type: 'NarrativePedigree',
+    stageId: fixtureStageId('narrative-pedigree-1'),
     fields: fixtureMaximal('narrative-pedigree-1', {
       ...EVERY_STAGE,
       showAtRiskStatuses: true,
@@ -631,6 +653,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'Anonymisation',
     type: 'Anonymisation',
+    stageId: fixtureStageId('anonymisation-1'),
     fields: fixtureMaximal('anonymisation-1', EVERY_STAGE),
   },
 ];
@@ -795,6 +818,7 @@ describe('a maximal stage of each interface', () => {
       stageId,
       fields,
       settle,
+      assets,
       prepare,
       reveal,
       unowned = [],
@@ -807,6 +831,7 @@ describe('a maximal stage of each interface', () => {
           type,
           fields,
         },
+        ...(assets === undefined ? {} : { assets }),
       });
       prepare?.(harness);
       await (settle ?? stageName)();

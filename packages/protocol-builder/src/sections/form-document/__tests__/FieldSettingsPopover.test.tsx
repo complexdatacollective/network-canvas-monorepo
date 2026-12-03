@@ -22,6 +22,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  giveAgeAControl,
   blockFor,
   caretInQuestion,
   controlTriggerOf,
@@ -70,6 +71,7 @@ const openForm = async () => {
     sections: <FormDocumentSection subject="node" />,
   });
   await harness.opened();
+  giveAgeAControl(harness);
   const editor = await formEditor();
   return { harness, editor };
 };
@@ -98,6 +100,7 @@ describe('the languages named in a field’s settings', () => {
       localization: BILINGUAL,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
     return openFieldSettings(harness, editor, AGE_FIELD);
   };
@@ -440,6 +443,7 @@ describe('the settings of a field whose attribute has options', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     return { harness, editor: await formEditor() };
   };
 
@@ -588,6 +592,7 @@ describe('the settings of a field whose control has settings', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     act(() =>
       harness.receiveCodebookUpdate({ node: { [PERSON]: personWithDate() } }),
     );

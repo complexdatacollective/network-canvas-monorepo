@@ -41,7 +41,7 @@ const hasGitHubToken = !!process.env.GITHUB_TOKEN;
  * the researcher removes values in the schema 8 Architect before upgrading.
  */
 const EXPECTED_REFUSALS: Readonly<Record<string, string>> = {
-  'FGZ_SeBeMi_Protocol_version_1.9.netcanvas': `but the interface supports at most ${CATEGORICAL_BIN_MAX_BINS}.`,
+  'FGZ_SeBeMi_Protocol_version_1.9.netcanvas': `but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen.`,
 };
 
 const protocolFiles = hasGitHubToken

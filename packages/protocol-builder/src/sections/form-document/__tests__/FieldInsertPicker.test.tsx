@@ -13,6 +13,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  giveAgeAControl,
   attributeRow,
   blockFor,
   controlMenu,
@@ -69,6 +70,7 @@ const openForm = async () => {
     sections: <FormDocumentSection subject="node" />,
   });
   await harness.opened();
+  giveAgeAControl(harness);
   const editor = await formEditor();
   return { harness, editor };
 };
@@ -305,6 +307,7 @@ describe('the attribute list of a new field', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
 
     // Selected, the field shows its tab, with the button that chooses one.
@@ -424,6 +427,7 @@ describe('a new attribute of a type with options', () => {
       sections: <FormDocumentSection subject="ego" />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     // The protocol has asked the participant nothing yet, so it has no
     // section for the participant's attributes.
     act(() => harness.receiveCodebookUpdate({ ego: null }));
@@ -633,6 +637,7 @@ describe('the attribute list of a field whose input control was chosen first', (
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
+    giveAgeAControl(harness);
     const editor = await formEditor();
     await selectField(harness, editor, UNFINISHED);
     await harness.user.click(

@@ -1,15 +1,18 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, render, screen } from '@testing-library/react';
+import { type ReactNode, useContext } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
-import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
+import FormStoreProvider, {
+  FormStoreContext,
+} from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
   StageProblemsStore,
   StageSection,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
 
 import { ActionToolbarProvider } from './ActionToolbar';
 import { StageEditorToolbar } from './StageEditorNav';
@@ -44,22 +47,30 @@ const sectionsStore: StageSectionsStore = {
   getServerSnapshot: () => NO_SECTIONS,
 };
 
+type FormStoreApi = NonNullable<React.ContextType<typeof FormStoreContext>>;
+
 const renderToolbar = ({
-  isStageInvalid,
+  previewBlock,
   problems = NO_PROBLEMS,
 }: {
-  isStageInvalid: boolean;
+  previewBlock: PreviewBlock | undefined;
   problems?: readonly string[];
 }) => {
   const store = configureStore({ reducer: () => ({}) });
+  let form: FormStoreApi | undefined;
+  const Probe = () => {
+    form = useContext(FormStoreContext) ?? undefined;
+    return null;
+  };
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
       <FormStoreProvider>
+        <Probe />
         <ActionToolbarProvider>{children}</ActionToolbarProvider>
       </FormStoreProvider>
     </Provider>
   );
-  return render(
+  const view = render(
     <StageEditorToolbar
       formId="stage-form"
       readOnly={false}
@@ -68,28 +79,36 @@ const renderToolbar = ({
       onCancel={() => undefined}
       onPreview={() => undefined}
       previewLabel="Preview"
-      isStageInvalid={isStageInvalid}
+      previewBlock={previewBlock}
       isOpeningPreview={false}
     />,
     { wrapper: Wrapper },
   );
+  return {
+    ...view,
+    form: () => {
+      if (form === undefined) throw new Error('no form store');
+      return form.getState();
+    },
+  };
 };
 
+const previewButton = () => screen.getByRole('button', { name: 'Preview' });
+
 /**
- * Preview is unavailable while the stage cannot be previewed, and says why:
- * the button gives no other sign of it, so a researcher who could not press
- * it was told nothing.
+ * Preview is unavailable while the editor's check refuses the stage, and says
+ * why, from the check's own answer: the button gives no other sign of it, so a
+ * researcher who could not press it was told nothing.
  */
 describe('the Preview button', () => {
-  it('says to fix the problems listed under Issues when the stage has problems', () => {
+  it('says to fix the problems listed under Issues when the check refuses what is listed', () => {
     renderToolbar({
-      isStageInvalid: true,
+      previewBlock: { reason: 'refused' },
       problems: ['This wording is shown under a title.'],
     });
 
-    const preview = screen.getByRole('button', { name: 'Preview' });
-    expect(preview).toHaveAttribute('aria-disabled', 'true');
-    expect(preview).toHaveAccessibleDescription(
+    expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(previewButton()).toHaveAccessibleDescription(
       'Fix the problems listed under Issues before you preview this stage.',
     );
     expect(
@@ -97,21 +116,70 @@ describe('the Preview button', () => {
     ).toBeInTheDocument();
   });
 
-  it('says to finish the stage when nothing is listed', () => {
-    renderToolbar({ isStageInvalid: true });
+  it('says to finish the stage when the check refuses what is not listed yet', () => {
+    renderToolbar({ previewBlock: { reason: 'refused' } });
 
-    const preview = screen.getByRole('button', { name: 'Preview' });
-    expect(preview).toHaveAttribute('aria-disabled', 'true');
-    expect(preview).toHaveAccessibleDescription(
+    expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(previewButton()).toHaveAccessibleDescription(
       'Finish this stage before you preview it.',
     );
   });
 
-  it('says nothing more while the stage can be previewed', () => {
-    renderToolbar({ isStageInvalid: false });
+  it('says to fix the problems listed under Issues for a field error on screen before any save', () => {
+    // A new stage with a value the field's own rule refuses: the check shows
+    // the error at its field at once, so it is listed, and the tooltip says so.
+    const view = renderToolbar({ previewBlock: { reason: 'refused' } });
+    act(() =>
+      view.form().setErrors({
+        formErrors: [],
+        fieldErrors: { label: ['Enter a shorter name.'] },
+      }),
+    );
 
-    const preview = screen.getByRole('button', { name: 'Preview' });
-    expect(preview).not.toHaveAttribute('aria-disabled');
-    expect(preview).toHaveAccessibleDescription('');
+    expect(
+      screen.getByRole('button', { name: 'Issues (1)' }),
+    ).toBeInTheDocument();
+    expect(previewButton()).toHaveAccessibleDescription(
+      'Fix the problems listed under Issues before you preview this stage.',
+    );
+  });
+
+  it('says the stage is being checked before the first check finishes', () => {
+    renderToolbar({ previewBlock: { reason: 'checking' } });
+
+    expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(previewButton()).toHaveAccessibleDescription(
+      'Checking this stage for problems…',
+    );
+  });
+
+  it('says the rest of the protocol has problems when only those stand in the way', () => {
+    renderToolbar({ previewBlock: { reason: 'standing' } });
+
+    expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(previewButton()).toHaveAccessibleDescription(
+      'This protocol has problems outside this stage, so it cannot be previewed.',
+    );
+  });
+
+  it('gives the check’s own reason when nothing could be checked', () => {
+    renderToolbar({
+      previewBlock: {
+        reason: 'unchecked',
+        message: 'The protocol could not be read.',
+      },
+    });
+
+    expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(previewButton()).toHaveAccessibleDescription(
+      'The protocol could not be read.',
+    );
+  });
+
+  it('says nothing more while the stage can be previewed', () => {
+    renderToolbar({ previewBlock: undefined });
+
+    expect(previewButton()).not.toHaveAttribute('aria-disabled');
+    expect(previewButton()).toHaveAccessibleDescription('');
   });
 });

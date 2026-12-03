@@ -452,7 +452,7 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('composer-edge-2'),
             subject: { entity: 'edge', type: FAMILY_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
             form: {
               fields: [
                 {
@@ -530,7 +530,7 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('gone-1'),
             subject: { entity: 'edge', type: FORMER_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
         ],
       }),
@@ -593,12 +593,12 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('knows-entry'),
             subject: { entity: 'edge', type: KNOWS },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
           {
             id: testId('family-entry'),
             subject: { entity: 'edge', type: FAMILY_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
         ],
       }),
@@ -1655,7 +1655,7 @@ describe('inventing the attribute a connection form records', () => {
         {
           id: testId('composer-edge-1'),
           subject: { entity: 'edge', type },
-          label: { en: 'Connection' },
+          label: { 'en-US': 'Connection' },
           form: {
             fields: [
               {

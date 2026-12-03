@@ -74,7 +74,7 @@ function CensusPromptEditor() {
         name="createEdge"
         label="Edge type"
         component={InputField}
-        initialValue="knows"
+        initialValue={KNOWS}
       />
     </>
   );

@@ -261,18 +261,20 @@ const reopenSaved = (
  * chosen, or when the attribute is deleted from the codebook. `nickname` is
  * not an attribute of the node type at all, so it is named by its id.
  */
+const lostColumnCardOptions = {
+  additionalProperties: [
+    {
+      id: testId('card-nickname'),
+      variable: 'nickname',
+      label: { 'en-US': 'Nickname' },
+    },
+  ],
+};
+
 const rosterNamingALostColumn = () =>
   rosterWith({
     ...ROSTER_DATA,
-    cardOptions: {
-      additionalProperties: [
-        {
-          id: testId('card-nickname'),
-          variable: 'nickname',
-          label: { 'en-US': 'Nickname' },
-        },
-      ],
-    },
+    cardOptions: lostColumnCardOptions,
     sortOptions: {
       sortOrder: [
         {
@@ -1282,8 +1284,13 @@ describe("what a roster's cards show", () => {
    * goes through once they are both answered.
    */
   it('saves once the card detail is pointed at a column the file has', async () => {
+    // Only the card detail names the lost column, so fixing it is the whole
+    // of what the save waits for.
     const harness = renderStageEditor({
-      stage: rosterNamingALostColumn(),
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        cardOptions: lostColumnCardOptions,
+      }),
       sections: <CardDisplaySection />,
     });
 

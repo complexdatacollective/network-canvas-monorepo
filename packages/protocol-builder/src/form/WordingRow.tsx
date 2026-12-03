@@ -31,7 +31,7 @@ export type WordingSetting = Readonly<{
  * setting in the stage's schema (`stageTextSiteAt`): what the stage's text
  * can show, and the contextual attributes of its wording, such as the name
  * of the stage's node type, some of which it must show. Saving the stage
- * checks every language against the same rules (`stageProblems`).
+ * checks every language against the same rules (`checkStageDraft`).
  */
 export function WordingRow({
   setting,

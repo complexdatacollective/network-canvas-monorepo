@@ -427,6 +427,7 @@ export { findDynamicAttributeProblems } from './schemas/9/dynamic-attribute-vali
 export {
   removedOptionIds,
   withoutRemovedOptionVersions,
+  withoutVersionsForRemovedOptions,
 } from './localization/removedOptionVersions.ts';
 // The conditions text chooses its wording by: a stage's, or a codebook
 // entity type's.
@@ -570,6 +571,7 @@ export {
   resolveAddedText,
 } from './schemas/9/added-text.ts';
 export {
+  creationIndex,
   findTimelineStructureProblems,
   isFinishSessionStage,
   type TimelineStructureProblem,

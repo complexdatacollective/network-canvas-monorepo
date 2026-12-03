@@ -440,7 +440,7 @@ describe('userActions', () => {
       expect(result.payload).toEqual({
         status: 'validation-error',
         message: expect.stringContaining(
-          'This stage comes after the finish stage at position 1, so no participant can reach it.',
+          'This stage comes after a finish stage, so no participant can reach it.',
         ),
       });
       expect(setActiveProtocol).not.toHaveBeenCalled();

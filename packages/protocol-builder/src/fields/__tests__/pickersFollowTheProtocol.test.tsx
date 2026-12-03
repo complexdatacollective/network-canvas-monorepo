@@ -6,6 +6,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { addFamilyMemberVariables } from '../../editors/family-pedigree/__tests__/pedigreeFixtures.ts';
 import { REQUIRED } from '../../form/requiredField.ts';
 import {
   type CodebookSubject,
@@ -34,7 +35,6 @@ const ORGANISATION = testTypeId('organisation');
 const NOMINATED_EARLY = testVariableId('nominated_early');
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
-const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const FM_NAME = fixtureVariableId(
   { entity: 'node', typeName: 'family member' },
   'fm_name',
@@ -43,6 +43,11 @@ const FM_NAME = fixtureVariableId(
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 
 const PERSON_SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const FAMILY_MEMBER_SUBJECT: CodebookSubject = {
+  entity: 'node',
+  type: FAMILY_MEMBER,
+};
+const FM_NICKNAME = testVariableId('fm_nickname');
 
 /**
  * Every attribute the people this stage collects have, unnarrowed.
@@ -52,18 +57,20 @@ const PERSON_SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
  * because it is about what the choice is FOR. What is under test here is the
  * picker, so nothing is ruled out.
  */
-function AttributePicker() {
+function AttributePicker({
+  subject = PERSON_SUBJECT,
+}: Readonly<{ subject?: CodebookSubject }>) {
   const protocolContext = useProtocolContext();
   const options = useMemo(
     () =>
-      Object.entries(variablesForSubject(protocolContext, PERSON_SUBJECT)).map(
+      Object.entries(variablesForSubject(protocolContext, subject)).map(
         ([value, variable]) => ({
           value,
           label: variable.name,
           type: variable.type,
         }),
       ),
-    [protocolContext],
+    [protocolContext, subject],
   );
   return (
     <Field<typeof VariablePickerField>
@@ -151,8 +158,10 @@ describe('the entity type picker', () => {
   });
 
   it('saves the type the researcher picked, as the subject the schema stores', async () => {
+    // A census names no attribute of the people it asks about, so it is still
+    // a stage the protocol accepts when they are family members instead.
     const harness = renderStageEditor({
-      stageId: fixtureStageId('name-generator-1'),
+      stageId: fixtureStageId('dyad-census-1'),
       sections: subjectPicker,
     });
 
@@ -219,16 +228,26 @@ describe('the attribute picker', () => {
   });
 
   it('saves the attribute the researcher picked', async () => {
+    // The pedigree names its family members with a text attribute of their
+    // own type, so the picker offers those, and one more of them to choose.
     const harness = renderStageEditor({
       stageId: fixtureStageId('family-pedigree-1'),
-      sections: <AttributePicker />,
+      sections: <AttributePicker subject={FAMILY_MEMBER_SUBJECT} />,
     });
 
     await harness.opened();
+    addFamilyMemberVariables(harness, {
+      [FM_NICKNAME]: { name: 'fm_nickname', type: 'text', component: 'Text' },
+    });
+    await awaitOfferedAttributes(
+      harness.user,
+      attributeField('Attribute this question records'),
+      (offered) => expect(offered).toContain(FM_NICKNAME),
+    );
     await chooseAttributeById(
       harness.user,
       attributeField('Attribute this question records'),
-      AGE,
+      FM_NICKNAME,
     );
     const saved = await harness.submit();
 
@@ -238,7 +257,7 @@ describe('the attribute picker', () => {
           | Record<string, unknown>
           | undefined
       )?.nameAttribute,
-    ).toBe(AGE);
+    ).toBe(FM_NICKNAME);
   });
 
   it('reports a stored attribute nothing offers rather than blanking the control', async () => {
@@ -330,11 +349,9 @@ describe('the stage destination picker', () => {
     });
     await waitFor(() => expect(picker).toHaveAttribute('aria-invalid', 'true'));
     // Reported, not corrected: where the interview goes next is the
-    // researcher's decision, and the stage still holds what they chose.
-    const saved = await harness.submit();
-    expect(
-      (saved?.stageDocument.skipLogic as Record<string, unknown> | undefined)
-        ?.destination,
-    ).toEqual({ type: 'stage', stageId: testId('no-such-stage') });
+    // researcher's decision. A picker that corrected it would leave a stage
+    // the save accepts; this one is still refused until they choose again.
+    expect(await harness.submit()).toBeNull();
+    expect(picker).toHaveAttribute('aria-invalid', 'true');
   });
 });

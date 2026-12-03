@@ -10,10 +10,11 @@ import {
   TeamId,
 } from '@codaco/studio-contract/schema/ids';
 import { ProtocolDraft } from '@codaco/studio-contract/schema/protocol';
+import { ASSET_KEY_PLACEHOLDER } from '@codaco/studio-sync/protocol-document';
 
 import { type Studio } from '../app.ts';
 import { TenantScope } from '../db/tenant.ts';
-import { ASSET_KEY_PLACEHOLDER, openAssetKey } from '../protocol/asset-keys.ts';
+import { openAssetKey } from '../protocol/asset-keys.ts';
 import { ObjectStore } from '../storage/object-store.ts';
 import { testDb } from './support/database.ts';
 import { asTheEditorShowsIt } from './support/messages.ts';

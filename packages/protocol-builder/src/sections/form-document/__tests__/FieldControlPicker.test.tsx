@@ -13,6 +13,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  giveAgeAControl,
   blockFor,
   caretInQuestion,
   controlMenu,
@@ -108,6 +109,7 @@ const openForm = async (
     ...options,
   });
   await harness.opened();
+  giveAgeAControl(harness);
   const editor = await formEditor();
   return { harness, editor };
 };
@@ -342,6 +344,7 @@ describe('the input control of a field with an attribute', () => {
       locale: 'es',
     });
     await harness.opened();
+    giveAgeAControl(harness);
     const trigger = await waitFor(() => {
       const found = document.querySelector<HTMLElement>(
         `[data-field-id="${RELATIONSHIP_FIELD}"] [data-field-control-trigger]`,

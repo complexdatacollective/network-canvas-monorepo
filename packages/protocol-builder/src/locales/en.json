@@ -8431,6 +8431,14 @@
     "defaultMessage": "Enter a value...",
     "description": "Placeholder inside the empty control where a researcher enters the value a rule compares an attribute against."
   },
+  "protocolBuilder.schemaProblem.elsewhereNothingThere": {
+    "defaultMessage": "A required setting has no value.",
+    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview."
+  },
+  "protocolBuilder.schemaProblem.elsewhereUnusable": {
+    "defaultMessage": "A setting has a value that is not allowed.",
+    "description": "Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview."
+  },
   "protocolBuilder.schemaProblem.invalidElement": {
     "defaultMessage": "{fieldLabel} holds an entry this stage cannot use.",
     "description": "Shown beside one section of a stage editor when one entry of a collection is not something the stage accepts. fieldLabel is the control’s own name and starts the sentence."
@@ -8595,6 +8603,14 @@
     "defaultMessage": "Custom shape {position, number}",
     "description": "Name used for a custom node shape the researcher has not named yet, in the node-shape picker. position counts the custom shapes from 1. A custom shape is an SVG image the researcher added to draw nodes of this type."
   },
+  "protocolBuilder.shell.elsewhereLead": {
+    "defaultMessage": "{count, plural, one {Your changes to this stage cause the following problem in another part of the protocol, so the stage was not saved.} other {Your changes to this stage cause the following problems in other parts of the protocol, so the stage was not saved.}}",
+    "description": "Shown above a stage editor’s fields when the save was not attempted because the unsaved changes to the stage would cause problems outside it. It comes just before those problems, which are listed one per item, each after the name of the part of the protocol that it is in. count is how many there are. A stage is one step of an interview."
+  },
+  "protocolBuilder.shell.elsewhereProblem": {
+    "defaultMessage": "{place} — {problem}",
+    "description": "Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon."
+  },
   "protocolBuilder.shell.formUnavailableRefusal": {
     "defaultMessage": "This stage could not be saved because its form is no longer available. Reopen the stage and try again.",
     "description": "Shown above a stage editor’s fields when a save arrives after the editor’s own form has been taken down, so there are no values left to save."
@@ -8621,7 +8637,7 @@
   },
   "protocolBuilder.shell.sectionProblem": {
     "defaultMessage": "{sectionTitle}: {problem}",
-    "description": "Shown above a stage editor’s fields, once for each thing the protocol refused about the stage, when the save was not attempted. sectionTitle is the name of the section of the editor that holds the value; problem is a whole sentence saying what is wrong with it, already in the reader’s language. Both are given, so this is only the punctuation that joins them."
+    "description": "Shown above a stage editor’s fields, once for each thing the protocol refused about the stage, when the save was not attempted. sectionTitle is the name of the section of the stage editor that contains the setting with the problem; problem is a whole sentence saying what is wrong with it, already in the reader’s language. Both are given, so this is only the punctuation that joins them."
   },
   "protocolBuilder.shell.stageUnavailable": {
     "defaultMessage": "This stage could not be opened. It may have been deleted while you were away. Go back to the interview and choose another one.",
@@ -8870,6 +8886,38 @@
   "protocolBuilder.sortOrder.unsortablePropertyRefusal": {
     "defaultMessage": "This rule points at an attribute that cannot be used to sort. Choose another or delete the rule.",
     "description": "Shown above a prompt’s sort rules when one of them names an attribute that is still in the codebook but holds nothing one network member can be put ahead of another by. Names both ways out, because the rule looks complete and is not."
+  },
+  "protocolBuilder.stageCheck.placeCodebookEgo": {
+    "defaultMessage": "The ego in the codebook",
+    "description": "Names the ego’s part of the codebook in a list of problems that the open stage’s unsaved changes cause. Ego is the glossary term for the participant at the centre of the network."
+  },
+  "protocolBuilder.stageCheck.placeCodebookType": {
+    "defaultMessage": "{typeName} in the codebook",
+    "description": "Names a node type or edge type in the codebook, in a list of problems that the open stage’s unsaved changes cause. typeName is the researcher’s name for the type."
+  },
+  "protocolBuilder.stageCheck.placeResources": {
+    "defaultMessage": "Resources",
+    "description": "Names the protocol’s resources (images, audio, video and data files) in a list of problems that the open stage’s unsaved changes cause. Use the same word as the Resources page of Architect."
+  },
+  "protocolBuilder.stageCheck.placeSettings": {
+    "defaultMessage": "The protocol’s settings",
+    "description": "Names the protocol’s own settings (its languages and shared wording, for example) in a list of problems that the open stage’s unsaved changes cause."
+  },
+  "protocolBuilder.stageCheck.placeStage": {
+    "defaultMessage": "Stage {position, number}: {stageName}",
+    "description": "Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. position is the stage’s place in the interview, counted from 1; stageName is its name in the language being edited. A stage is one step of an interview."
+  },
+  "protocolBuilder.stageCheck.placeStageOrder": {
+    "defaultMessage": "The order of the stages",
+    "description": "Names the order of the interview’s stages in a list of problems that the open stage’s unsaved changes cause."
+  },
+  "protocolBuilder.stageCheck.placeStageUnnamed": {
+    "defaultMessage": "Stage {position, number}",
+    "description": "As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1."
+  },
+  "protocolBuilder.stageCheck.unchecked": {
+    "defaultMessage": "This stage could not be checked because the protocol could not be read. Reopen the stage and try again.",
+    "description": "Shown above a stage editor’s fields when a save is refused, and on the Preview button, because the editor could not read the whole protocol to check the stage. A stage is one step of an interview."
   },
   "protocolBuilder.stageEdit.addFailed": {
     "defaultMessage": "This stage could not be added. Wait a moment and try again.",

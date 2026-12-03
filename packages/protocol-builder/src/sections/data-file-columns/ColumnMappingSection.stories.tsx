@@ -23,13 +23,26 @@ const COMPOSER_NAME = fixtureVariableId(PERSON, 'composerName');
  */
 const { fields: ROSTER_FIELDS } = loadFixtureStage('name-generator-roster-1');
 
+/**
+ * The fixture stage's prompts, with ids of their own: the fixture's stage is
+ * still in the protocol, and every id in a protocol must be unique, so a save
+ * of a copy that kept the ids would be refused.
+ */
+const ROSTER_PROMPTS = Array.isArray(ROSTER_FIELDS.prompts)
+  ? ROSTER_FIELDS.prompts.map((prompt: unknown, index) =>
+      typeof prompt === 'object' && prompt !== null
+        ? { ...prompt, id: testId(`story/roster/prompt-${index}`) }
+        : prompt,
+    )
+  : ROSTER_FIELDS.prompts;
+
 /** The fixture's roster stage with only the settings that a story needs. */
 const rosterStage = (fields: Record<string, unknown>) => ({
   type: 'NameGeneratorRoster' as const,
   fields: {
     label: ROSTER_FIELDS.label,
     subject: ROSTER_FIELDS.subject,
-    prompts: ROSTER_FIELDS.prompts,
+    prompts: ROSTER_PROMPTS,
     dataSource: 'roster_data',
     ...fields,
   },

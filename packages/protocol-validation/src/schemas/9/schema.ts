@@ -1852,7 +1852,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (binCount > CATEGORICAL_BIN_MAX_BINS) {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `CategoricalBin prompt draws ${binCount} bins, but the interface supports at most ${CATEGORICAL_BIN_MAX_BINS}. The "other" bin counts towards the limit when otherVariable is set.`,
+                message: `Prompt ${promptIndex + 1} would show ${binCount} bins for the options of the attribute "${variableNameFor(protocol, stage.subject, prompt.variable)}", but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen. The bin for other answers counts towards this limit when it is turned on.`,
                 path: [
                   'stages',
                   stageIndex,

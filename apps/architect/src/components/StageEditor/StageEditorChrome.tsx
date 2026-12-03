@@ -1,4 +1,11 @@
-import { createElement, useCallback, useEffect, useId, useState } from 'react';
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 
@@ -13,11 +20,12 @@ import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import { useStageDraftStore } from '@codaco/protocol-builder/form/stageDraftStore';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import type {
+  StageCheck,
+  StageElsewhereStore,
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
-import { type Stage, validateProtocol } from '@codaco/protocol-validation';
-import { ensureError } from '@codaco/shared-consts';
+import type { Stage } from '@codaco/protocol-validation';
 import { launchPreview } from '~/components/PreviewHost/launchPreview';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import { useAppDispatch } from '~/ducks/hooks';
@@ -33,14 +41,9 @@ import { toSubmissionError } from '~/i18n/submissionErrors';
 import { getProtocol, getStageIndex } from '~/selectors/protocol';
 import { reportError } from '~/utils/reportError';
 
-import { buildProtocolWithStage } from './buildProtocolWithStage';
 import { registerOpenStage } from './openStageChange';
-import {
-  closeStageDraft,
-  publishStageDraft,
-  readStageDraft,
-  useStageDraft,
-} from './stageDraftBeacon';
+import { previewBlockOf } from './previewBlock';
+import { closeStageDraft, publishStageDraft } from './stageDraftBeacon';
 import StageSectionOutline from './StageSectionOutline';
 import StageTitle from './StageTitle';
 import { hasWalkthrough } from './walkthrough/parseWalkthrough';
@@ -65,25 +68,7 @@ const messages = defineMessages({
     id: 'architect.stageEditor.stageEditorChrome.oK',
     defaultMessage: 'OK',
     description:
-      'Button that closes the dialog shown when the interview preview cannot start from the stage editor, either because no protocol is loaded or because the stage has errors.',
-  },
-  previewError: {
-    id: 'architect.stageEditor.stageEditor.previewError',
-    defaultMessage: 'Preview Error',
-    description:
-      'Title of the error dialog shown when the Preview button is pressed but no protocol is loaded.',
-  },
-  noProtocolLoaded: {
-    id: 'architect.stageEditor.stageEditor.noProtocolLoaded',
-    defaultMessage: 'No protocol loaded',
-    description:
-      'Body of the Preview Error dialog, shown when the preview was requested but there is no open protocol to preview.',
-  },
-  cannotPreview: {
-    id: 'architect.stageEditor.stageEditor.cannotPreview',
-    defaultMessage: 'Cannot Preview',
-    description:
-      'Title of the dialog shown when the protocol, with the stage being edited, is invalid and so cannot be previewed. The body shows the technical validation error.',
+      'Button that closes the dialog shown when the interview preview cannot open from the stage editor, because the browser blocked its window or opening it failed.',
   },
   previewPopupBlocked: {
     id: 'architect.stageEditor.stageEditor.previewPopupBlocked',
@@ -133,10 +118,10 @@ type StageEditorActionsProps = Readonly<{
   problems: StageProblemsStore;
   /** The sections of the stage on screen, as the editor publishes them. */
   sections: StageSectionsStore;
-  /** The stage being edited, or `null` while one is being created. */
-  stageId: string | null;
-  /** Where a stage being created will land in the stage order. */
-  insertAtIndex?: number;
+  /** The editor's one check of the draft, which Preview obeys as Save does. */
+  check: StageCheck;
+  /** The problems the draft causes outside the open stage. */
+  elsewhere: StageElsewhereStore;
   onCancel: () => void;
 }>;
 
@@ -158,9 +143,9 @@ export default function StageEditorChrome({
   readOnly,
   sections,
   problems,
+  check,
+  elsewhere,
   outlineHost,
-  stageId,
-  insertAtIndex,
   onCancel,
 }: StageEditorChromeProps) {
   return (
@@ -175,8 +160,8 @@ export default function StageEditorChrome({
         readOnly={readOnly}
         problems={problems}
         sections={sections}
-        stageId={stageId}
-        {...(insertAtIndex === undefined ? {} : { insertAtIndex })}
+        check={check}
+        elsewhere={elsewhere}
         onCancel={onCancel}
       />
     </>
@@ -240,7 +225,7 @@ function StageDraftPublisher() {
       const { stage, ...draft } = draftStore.getSnapshot();
       publishStageDraft({
         ...draft,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the draft is a plain record that may not satisfy the stage schema mid-edit; every reader validates the protocol built from it (validateProtocol) before relying on it
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the draft is a plain record that may not satisfy the stage schema mid-edit; its one reader that builds a protocol from it (the rescue download) hands over unfinished work on purpose
         stage: stage as unknown as Stage,
       });
     };
@@ -260,14 +245,13 @@ function StageEditorActions({
   readOnly,
   problems,
   sections,
-  stageId,
-  insertAtIndex,
+  check,
+  elsewhere,
   onCancel,
 }: StageEditorActionsProps) {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const { openDialog } = useDialog();
-  const protocol = useSelector(getProtocol);
   const useSyntheticData = useSelector(getPreviewUseSyntheticData);
   const respectSkipLogic = useSelector(getPreviewRespectSkipLogic);
   const { identity } = useStageEditorForm();
@@ -276,90 +260,36 @@ function StageEditorActions({
   const walkthroughPanelOpen = useWalkthroughState(
     (state) => state.open && !state.collapsed,
   );
+  const checked = useSyncExternalStore(
+    check.subscribe,
+    check.getSnapshot,
+    check.getServerSnapshot,
+  );
 
   const [isOpeningPreview, setIsOpeningPreview] = useState(false);
-  // Disabled until the stage is known to be previewable, so Preview cannot be
-  // clicked before the first reading has resolved.
-  const [isStageValid, setIsStageValid] = useState(false);
-
-  const stagePreviewProtocol = useCallback(() => {
-    const { stage, interfaceText, codebook } = readStageDraft();
-    if (protocol === null || stage === undefined) return undefined;
-    return buildProtocolWithStage(
-      protocol,
-      stage,
-      stageId,
-      insertAtIndex,
-      interfaceText,
-      codebook,
-    );
-  }, [insertAtIndex, protocol, stageId]);
 
   /**
+   * Launches the protocol the editor's check accepted for the draft on
+   * screen: the result for exactly that draft, waited for if a check is still
+   * pending, so what is previewed is what was checked. A refused draft opens
+   * the list of problems instead, as a refused save does.
+   *
    * Guarded by a latch of its own rather than by the button's `disabled` — two
-   * clicks in one tick would validate the protocol twice and open two windows.
+   * clicks in one tick would open two windows.
    */
   const runPreview = useCallback(async () => {
-    const previewProtocol = stagePreviewProtocol();
-    if (previewProtocol === undefined) {
-      void openDialog({
-        type: 'acknowledge',
-        intent: 'destructive',
-        title: createElement(AppMessage, { message: messages.previewError }),
-        description: createElement(AppMessage, {
-          message: messages.noProtocolLoaded,
-        }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
-      });
-      return;
-    }
-
-    // As a draft: a preview runs in Architect and hands nothing out.
-    const validationResult = await validateProtocol(previewProtocol, {
-      draft: true,
-    });
-    if (!validationResult.success) {
-      void openDialog({
-        type: 'acknowledge',
-        intent: 'destructive',
-        title: createElement(AppMessage, { message: messages.cannotPreview }),
-        description: ensureError(validationResult.error).message,
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
-      });
-      return;
-    }
-
-    // Clamped to a stage the preview protocol actually has: a stage being
-    // created is inserted at its own position, and a missing or out-of-range
-    // one would start the preview one past the end.
-    const stageId_ = readStageDraft().stage?.id;
-    const index = previewProtocol.stages.findIndex(
-      (stage) => stage.id === stageId_,
-    );
-    const startStage = Math.min(
-      Math.max(index === -1 ? (insertAtIndex ?? 0) : index, 0),
-      previewProtocol.stages.length - 1,
-    );
+    const result = await check.settle({ reveal: true });
+    if (!result.previewable || result.preview === undefined) return;
 
     setIsOpeningPreview(true);
     try {
-      const result = await launchPreview({
-        protocol: previewProtocol,
-        startStage,
+      const launched = await launchPreview({
+        protocol: result.preview.protocol,
+        startStage: result.preview.stageIndex,
         useSyntheticData,
         respectSkipLogic,
       });
-      if (result.kind === 'popup-blocked') {
+      if (launched.kind === 'popup-blocked') {
         void openDialog({
           type: 'acknowledge',
           intent: 'info',
@@ -396,13 +326,7 @@ function StageEditorActions({
     } finally {
       setIsOpeningPreview(false);
     }
-  }, [
-    insertAtIndex,
-    openDialog,
-    respectSkipLogic,
-    stagePreviewProtocol,
-    useSyntheticData,
-  ]);
+  }, [check, openDialog, respectSkipLogic, useSyntheticData]);
   const handlePreview = useSingleFlight(runPreview);
 
   const previewOptionsContent = (
@@ -415,100 +339,36 @@ function StageEditorActions({
   );
 
   return (
-    <>
-      <PreviewValidity
-        buildProtocol={stagePreviewProtocol}
-        onSettled={setIsStageValid}
-      />
-      <StageEditorToolbar
-        formId={formId}
-        readOnly={readOnly}
-        problems={problems}
-        sections={sections}
-        onCancel={onCancel}
-        onPreview={handlePreview}
-        previewLabel={
-          isOpeningPreview
-            ? intl.formatMessage(messages.openingPreview)
-            : intl.formatMessage(messages.preview)
-        }
-        previewOptionsContent={previewOptionsContent}
-        isStageInvalid={!isStageValid}
-        isOpeningPreview={isOpeningPreview}
-        walkthrough={
-          identity !== undefined &&
-          hasWalkthrough(identity.type) &&
-          !walkthroughPanelOpen ? (
-            <WalkthroughToolbarControl
-              key="walkthrough"
-              stage={identity.id}
-              type={identity.type}
-            />
-          ) : undefined
-        }
-      />
-    </>
+    <StageEditorToolbar
+      formId={formId}
+      readOnly={readOnly}
+      problems={problems}
+      sections={sections}
+      elsewhere={elsewhere}
+      onCancel={onCancel}
+      onPreview={handlePreview}
+      previewLabel={
+        isOpeningPreview
+          ? intl.formatMessage(messages.openingPreview)
+          : intl.formatMessage(messages.preview)
+      }
+      previewOptionsContent={previewOptionsContent}
+      previewBlock={previewBlockOf(checked)}
+      isOpeningPreview={isOpeningPreview}
+      walkthrough={
+        identity !== undefined &&
+        hasWalkthrough(identity.type) &&
+        !walkthroughPanelOpen ? (
+          <WalkthroughToolbarControl
+            key="walkthrough"
+            stage={identity.id}
+            type={identity.type}
+          />
+        ) : undefined
+      }
+    />
   );
 }
-
-/**
- * Whether the stage on screen is one the preview could actually run.
- *
- * The whole protocol is validated rather than the form's own `isValid`, which
- * is a strict subset: a side panel with no title, or a malformed filter, is a
- * protocol the preview cannot open even while every mounted control is
- * satisfied — and the form's answer is populated lazily by whichever fields
- * happen to have validated, which would make the button's state depend on
- * where the researcher had clicked.
- *
- * A component of its own so that following the draft — which changes on every
- * keystroke — re-renders this and not the chrome around it.
- */
-function PreviewValidity({
-  buildProtocol,
-  onSettled,
-}: Readonly<{
-  buildProtocol: () => ReturnType<typeof buildProtocolWithStage> | undefined;
-  onSettled: (valid: boolean) => void;
-}>) {
-  const stage = useStageDraft((beacon) => beacon.stage);
-
-  useEffect(() => {
-    if (stage === undefined) {
-      onSettled(false);
-      return undefined;
-    }
-    let cancelled = false;
-    // Debounced, so a protocol is not validated on every keystroke; the button
-    // settles a moment after the researcher stops typing.
-    const handle = setTimeout(() => {
-      const wip = buildProtocol();
-      if (wip === undefined) {
-        if (!cancelled) onSettled(false);
-        return;
-      }
-      const settle = async () => {
-        try {
-          const result = await validateProtocol(wip, { draft: true });
-          if (!cancelled) onSettled(result.success);
-        } catch {
-          if (!cancelled) onSettled(false);
-        }
-      };
-      void settle();
-    }, VALIDATION_DEBOUNCE_MS);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(handle);
-    };
-  }, [buildProtocol, onSettled, stage]);
-
-  return null;
-}
-
-/** Long enough that typing does not validate the protocol per keystroke. */
-const VALIDATION_DEBOUNCE_MS = 200;
 
 function PreviewOptions({
   useSyntheticData,
