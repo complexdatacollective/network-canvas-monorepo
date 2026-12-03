@@ -913,11 +913,11 @@ function stagesFor(shape: CorpusShape): Stage[] {
     id: 'stage-2',
     type: 'DyadCensus',
     label: 'Census',
-    subject,
     prompts: Array.from({ length: shape.censusPrompts }, (_prompt, at) => ({
       id: `c${at + 1}`,
       text: 'Do they know each other?',
       createEdge: 'link',
+      nodeTypes: subject.types,
     })),
   } as unknown as Stage);
 
@@ -926,12 +926,12 @@ function stagesFor(shape: CorpusShape): Stage[] {
       id: 'stage-3',
       type: 'TieStrengthCensus',
       label: 'How close?',
-      subject,
       prompts: [
         {
           id: 't1',
           text: 'How close are they?',
           createEdge: 'link',
+          nodeTypes: subject.types,
           edgeVariable: shape.tieStrengthEdgeId,
           negativeLabel: 'Not at all',
         },

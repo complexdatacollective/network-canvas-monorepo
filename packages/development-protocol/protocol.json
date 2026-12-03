@@ -174,10 +174,6 @@
         "es": "Censo de díadas de uno a muchos"
       },
       "type": "OneToManyDyadCensus",
-      "subject": {
-        "entity": "node",
-        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
-      },
       "prompts": [
         {
           "id": "97256bc5-631c-5ae2-8b7e-18ded744279a",
@@ -515,10 +511,6 @@
         "en": "Dyad Census",
         "es": "Censo de díadas"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
-      },
       "prompts": [
         {
           "id": "e74b1ca7-84de-5f05-b723-e1fffec36624",
@@ -526,7 +518,8 @@
             "en": "Are these people friends?",
             "es": "¿Son amigas estas personas?"
           },
-          "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9"
+          "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
         },
         {
           "id": "f0681525-f8d8-5b10-bf07-0d7a652024de",
@@ -534,14 +527,16 @@
             "en": "Do these people work together?",
             "es": "¿Trabajan juntas estas personas?"
           },
-          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
         },
         {
           "id": "700a5cf1-ec00-4e6b-9bc2-fb34cb0eb8c8",
           "text": {
             "en": "Does {dyadSource_label} go to {dyadTarget_label} for advice?"
           },
-          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4"
+          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
         }
       ]
     },
@@ -564,10 +559,6 @@
         "en": "Tie-Strength Census",
         "es": "Censo de intensidad de vínculos"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
-      },
       "prompts": [
         {
           "id": "b24bb6a8-1ff3-580f-b44d-b1a54c2c9bad",
@@ -576,6 +567,7 @@
             "es": "Pensando en cada par de personas, elige la opción que mejor describa **lo cercanas que son entre sí**."
           },
           "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "edgeVariable": "e343a91f-628d-4175-870c-75429857399e",
           "negativeLabel": {
             "en": "Don't know each other",
@@ -589,6 +581,7 @@
             "es": "¿Con qué frecuencia trabajan juntas estas personas en proyectos importantes?"
           },
           "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "edgeVariable": "bceed163-c123-546a-8c27-675db28e6886",
           "negativeLabel": {
             "en": "Do not work together",

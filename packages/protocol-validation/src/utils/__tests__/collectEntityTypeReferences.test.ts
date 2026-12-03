@@ -46,12 +46,12 @@ const protocol = {
     {
       id: 'dyad',
       type: 'DyadCensus',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p2',
           text: localized('Do they know each other?'),
           createEdge: 'conflict',
+          nodeTypes: ['person'],
         },
       ],
     },

@@ -79,8 +79,13 @@ describe('collectEntityAttributeReferencesFromSchema', () => {
       stages: [
         {
           type: 'TieStrengthCensus',
-          subject: { entity: 'node', types: ['person'] },
-          prompts: [{ createEdge: 'friend', edgeVariable: 'weight' }],
+          prompts: [
+            {
+              createEdge: 'friend',
+              nodeTypes: ['person'],
+              edgeVariable: 'weight',
+            },
+          ],
         },
       ],
       codebook: { node: {} },

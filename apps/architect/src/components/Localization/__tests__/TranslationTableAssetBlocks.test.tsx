@@ -51,12 +51,12 @@ const protocol = testProtocol({
       id: createProtocolObjectId(),
       type: 'DyadCensus',
       label: { en: 'Names', fr: 'Noms' },
-      subject: { entity: 'node', types: [testTypeId('person')] },
       prompts: [
         {
           id: createProtocolObjectId(),
           text: { en: 'Name people ![x](asset:map)' },
           createEdge: testTypeId('knows'),
+          nodeTypes: [testTypeId('person')],
         },
       ],
     },

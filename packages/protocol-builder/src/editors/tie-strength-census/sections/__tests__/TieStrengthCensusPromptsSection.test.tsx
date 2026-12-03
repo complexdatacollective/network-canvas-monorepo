@@ -498,6 +498,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       id: expect.any(String) as unknown as string,
       text: { 'en-US': 'How much trust?' },
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
       edgeVariable: CLOSENESS,
       negativeLabel: { 'en-US': 'Not at all' },
     });
@@ -522,9 +523,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
-    await harness.roundTrip({
-      unowned: ['subject'],
-    });
+    await harness.roundTrip();
   });
 });
 
@@ -567,7 +566,7 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
     ).toBeInTheDocument();
   });
 
-  it('refuses an edge type whose allowed connections change to include no pair on the stage', async () => {
+  it('refuses an edge type whose allowed connections change to include no pair of the prompt’s node types', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(
       screen.getByRole('button', { name: 'Edit prompt' }),
@@ -588,13 +587,13 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
 
     expect(
       await screen.findByText(
-        'The edge type knows cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of knows.',
+        'The edge type knows cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of knows.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('lists the edge types that cannot be used on the stage apart from the others', async () => {
+  it('offers every edge type in the codebook', async () => {
     const harness = renderStageEditor(openSection());
     harness.receiveCodebookUpdate({
       edge: {
@@ -606,16 +605,52 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
 
-    const unusable = within(
-      await screen.findByRole('list', {
-        name: 'Cannot be used on this stage',
-      }),
-    );
     expect(
-      unusable.getByRole('button', {
-        name: 'Edit allowed connections of knows',
-      }),
-    ).toBeInTheDocument();
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
+    expect(screen.getByRole('radio', { name: 'knows' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
+    ).toBeNull();
+  });
+});
+
+const nodeTypesField = () =>
+  within(screen.getByRole('group', { name: 'Node types' }));
+
+describe('the node types of a tie-strength census prompt', () => {
+  it('start as the types of the previous prompt, offered from every node type in the codebook', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+  });
+
+  it('cannot include a node type that the edge type cannot connect, and say why', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+
+    // Ticked before the edge type was chosen, so it can still be unticked.
+    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
+    await waitFor(() =>
+      expect(person).toHaveAccessibleDescription(
+        'An edge of type lives_with cannot connect this node type to any node type.',
+      ),
+    );
+    expect(person).toBeEnabled();
   });
 });
 

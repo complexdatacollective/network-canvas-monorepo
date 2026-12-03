@@ -215,9 +215,13 @@ describe('worstCaseEntityCounts', () => {
         id: 'stage-2',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', types: ['person'] },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -290,9 +294,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -318,10 +326,19 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
+        {
+          id: 'p2',
+          text: 'Are they close?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -436,26 +453,21 @@ describe('worstCaseEntityCounts', () => {
       text: en('Do they know each other?'),
       createEdge: 'knows',
     };
-    const subject: { entity: 'node'; types: string[] } = {
-      entity: 'node',
-      types: ['person', 'place'],
-    };
     const censuses: Record<CensusType, Stage> = {
       DyadCensus: {
         id: testId('stage-census'),
         type: 'DyadCensus',
         label: en('Census'),
-        subject,
-        prompts: [prompt],
+        prompts: [{ ...prompt, nodeTypes: ['person', 'place'] }],
       },
       TieStrengthCensus: {
         id: testId('stage-census'),
         type: 'TieStrengthCensus',
         label: en('Census'),
-        subject,
         prompts: [
           {
             ...prompt,
+            nodeTypes: ['person', 'place'],
             edgeVariable: asEntityAttributeReference('strength'),
             negativeLabel: en('Not at all'),
           },
@@ -465,7 +477,6 @@ describe('worstCaseEntityCounts', () => {
         id: testId('stage-census'),
         type: 'OneToManyDyadCensus',
         label: en('Census'),
-        subject,
         prompts: [
           {
             ...prompt,
@@ -523,9 +534,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-people',
       type: 'DyadCensus',
       label: 'People',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -533,9 +548,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-places',
       type: 'DyadCensus',
       label: 'Places',
-      subject: { entity: 'node', types: ['place'] },
       prompts: [
-        { id: 'p1', text: 'Are these connected?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Are these connected?',
+          createEdge: 'knows',
+          nodeTypes: ['place'],
+        },
       ],
     } as unknown as Stage;
 
@@ -694,7 +713,6 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', types: ['person'] },
       filter: {
         rules: [
           {
@@ -710,7 +728,12 @@ describe('worstCaseEntityCounts', () => {
         ],
       },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -869,9 +892,13 @@ describe('worstCaseEntityCounts with roster rows', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', types: ['person'] },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -978,9 +1005,13 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', types: ['person'] },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -1019,9 +1050,13 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', types: ['person'] },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -1152,9 +1187,13 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1835,9 +1874,13 @@ describe('generateNetwork with a unique variable on a composer edge type', () =>
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -1874,7 +1917,6 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     filter: {
       rules: [
         {
@@ -1890,7 +1932,12 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
       ],
     },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1997,9 +2044,13 @@ describe('generateNetwork with stage order deciding what a stage can reach', () 
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -2106,9 +2157,13 @@ describe('generateNetwork with a census configured to create no edges', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -2205,10 +2260,19 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-      { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
+      {
+        id: 'p2',
+        text: 'Are they close?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 

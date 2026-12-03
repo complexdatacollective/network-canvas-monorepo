@@ -7,14 +7,11 @@
     {
       "createEdge": "id-2",
       "id": "id-3",
+      "nodeTypes": ["id-4"],
       "text": {
         "en": "Do they know each other?"
       }
     }
   ],
-  "subject": {
-    "entity": "node",
-    "types": ["id-4"]
-  },
   "type": "DyadCensus"
 }

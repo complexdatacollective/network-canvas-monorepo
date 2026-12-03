@@ -94,9 +94,9 @@ const EMPTY: EmptyStage = { kind: 'empty' };
 
 // How many of a stage's subject the network must hold for these stages to
 // give the participant something to do: a form, bin, map or canvas needs one
-// person or relationship, and a census one pair of people. Stages that add
-// people (the name generators and the Network Composer) and stages that show
-// no subject are never empty.
+// person or relationship. Stages that add people (the name generators and the
+// Network Composer) and stages that show no subject are never empty. A census
+// has no subject, and is judged by its prompts (`censusHasAStep`).
 const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
   AlterForm: 1,
   AlterEdgeForm: 1,
@@ -105,9 +105,6 @@ const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
   Geospatial: 1,
   Sociogram: 1,
   Narrative: 1,
-  DyadCensus: 2,
-  TieStrengthCensus: 2,
-  OneToManyDyadCensus: 2,
 };
 
 /**
@@ -166,10 +163,11 @@ const oneToManySettings = (
     }),
 });
 
-// Whether any prompt of a census can ask about a pair of `nodes`: its edge
-// type's endpoint rules may allow no pair of the types the network holds. A
-// One-to-Many prompt also needs a node of one of its focal types with
-// somebody to be asked about.
+// Whether any prompt of a census can ask about a pair of `nodes`, each prompt
+// among the nodes of its own node types: its edge type's endpoint rules may
+// allow no pair of the types the network holds. A One-to-Many prompt needs a
+// node of one of its focal types with somebody of its listed types to be
+// asked about.
 const censusHasAStep = (
   stage: RoutableStage,
   codebook: CensusCodebook,
@@ -186,23 +184,36 @@ const censusHasAStep = (
           { createEdge, ...oneToManySettings(prompt) },
           nodes,
         ).length > 0
-      : getCensusSteps(codebook, { createEdge }, nodes).length > 0;
+      : getCensusSteps(
+          codebook,
+          {
+            createEdge,
+            nodeTypes: 'nodeTypes' in prompt ? stringsOf(prompt.nodeTypes) : [],
+          },
+          nodes,
+        ).length > 0;
   });
 
 /**
  * Whether a stage that works with its subjects has none to work with,
  * counting the subjects its interface shows: those of the stage's subject
  * types in the network its filter leaves. A census has nothing to ask when no
- * prompt's edge type allows a pair of those subjects. A Narrative has a filter
- * for each preset instead, and draws only the people placed in a preset's
- * layout; one that lets the participant draw still has something to do on an
- * empty canvas.
+ * prompt's edge type allows a pair of the nodes of the prompt's own node
+ * types in that network. A Narrative has a filter for each preset instead,
+ * and draws only the people placed in a preset's layout; one that lets the
+ * participant draw still has something to do on an empty canvas.
  */
 const hasNothingToAsk = (
   stage: RoutableStage,
   codebook: CensusCodebook,
   network: NcNetwork,
 ): boolean => {
+  if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
+    const visible = stage.filter
+      ? networkFilter(stage.filter)(network)
+      : network;
+    return !censusHasAStep(stage, codebook, visible.nodes);
+  }
   const needed = stage.type ? SUBJECTS_NEEDED[stage.type] : undefined;
   const subject = stage.subject;
   if (needed === undefined || !subject || subject.entity === 'ego') {
@@ -224,12 +235,6 @@ const hasNothingToAsk = (
   }
 
   const visible = stage.filter ? networkFilter(stage.filter)(network) : network;
-  if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
-    const shown = visible.nodes.filter((node) =>
-      subjectTypes.includes(node.type),
-    );
-    return !censusHasAStep(stage, codebook, shown);
-  }
   const entities: readonly (NcNode | NcEdge)[] =
     subject.entity === 'edge' ? visible.edges : visible.nodes;
   let count = 0;

@@ -23,13 +23,16 @@ import Pair from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
-import { getCensusSteps } from '../../selectors/dyad-census';
+import { countCensusSteps, getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
@@ -78,10 +81,8 @@ export default function DyadCensus(props: DyadCensusProps) {
   const [isForwards, setIsForwards] = useState(true);
   const [pairIndex, setPairIndex] = useState(0);
 
-  const {
-    promptIndex,
-    prompt: { createEdge },
-  } = usePrompts<(typeof stage.prompts)[number]>();
+  const { promptIndex, prompt } = usePrompts<(typeof stage.prompts)[number]>();
+  const { createEdge } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
@@ -90,14 +91,16 @@ export default function DyadCensus(props: DyadCensusProps) {
   const stageMetadata = useStageSelector(getStageMetadata);
   const directed = isDirectedEdgeType(codebook, createEdge);
   const pairs = useMemo(
-    () => getCensusSteps(codebook, { createEdge }, nodes),
-    [codebook, createEdge, nodes],
+    () => getCensusSteps(codebook, prompt, nodes),
+    [codebook, prompt, nodes],
   );
   const hasPairs = pairs.length > 0;
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     stage.prompts,
     nodes,
+    countCensusSteps,
   );
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const pair =
     pairIndex >= 0 && pairIndex < pairs.length
@@ -313,6 +316,7 @@ export default function DyadCensus(props: DyadCensusProps) {
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
   const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
+    ...promptValues,
     attributes: {
       dyadSource: fromNode?.[entityAttributesProperty],
       dyadTarget: toNode?.[entityAttributesProperty],

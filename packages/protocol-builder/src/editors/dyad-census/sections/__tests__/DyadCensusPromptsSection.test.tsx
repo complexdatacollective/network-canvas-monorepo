@@ -96,6 +96,7 @@ describe('the questions a dyad census asks about a pair', () => {
     expect(rows[1]?.id).toEqual(expect.any(String));
     expect(rows[1]?.id).not.toBe(rows[0]?.id);
     expect(rows[1]?.createEdge).toBe(FAMILY_EDGE);
+    expect(rows[1]?.nodeTypes).toEqual([PERSON]);
   });
 
   /**
@@ -111,17 +112,18 @@ describe('the questions a dyad census asks about a pair', () => {
         type: 'DyadCensus',
         fields: {
           label: { 'en-US': 'Dyad Census' },
-          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
               id: testId('prompt-a'),
               text: { 'en-US': 'Know each other?' },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
             {
               id: testId('prompt-b'),
               text: { 'en-US': 'Worked together?' },
               createEdge: FAMILY_EDGE,
+              nodeTypes: [PERSON],
             },
           ],
         },
@@ -303,53 +305,40 @@ describe('a prompt whose connection type is no longer in the codebook', () => {
   });
 });
 
-describe('EdgeTypeSection', () => {
-  it('lists edge types with no eligible pair apart from the others', async () => {
+describe('the edge types that a dyad census prompt offers', () => {
+  it('offers every edge type in the codebook', async () => {
     const harness = renderStageEditor(openSection());
-    harness.receiveCodebookUpdate({
-      edge: {
-        [KNOWS]: {
-          name: 'knows',
-          color: 'edge-color-seq-1',
-          directed: true,
-          endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: PERSON }],
-        },
-      },
-    });
-
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
 
     expect(
-      await screen.findByRole('radio', { name: 'family_edge' }),
-    ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.queryByRole('radio', { name: 'knows' })).toBeNull(),
-    );
-    const unusable = within(
-      screen.getByRole('list', { name: 'Cannot be used on this stage' }),
-    );
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
+    for (const name of ['knows', 'family_edge', 'asks_for_advice']) {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    }
     expect(
-      unusable.getByRole('button', {
-        name: 'Edit allowed connections of knows',
-      }),
-    ).toBeInTheDocument();
+      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
+    ).toBeNull();
   });
 });
 
-const twoTypeStage = (createEdge: string) => ({
+const twoTypeStage = (
+  createEdge: string,
+  nodeTypes: string[] = [PERSON, FAMILY_MEMBER],
+) => ({
   stage: {
     id: testId('two-type-dyad-census'),
     type: 'DyadCensus' as const,
     fields: {
       label: { 'en-US': 'People and family' },
-      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       prompts: [
         {
           id: testId('two-type-dyad-census-prompt'),
           text: { 'en-US': 'Does the first person ask the second for advice?' },
           createEdge,
+          nodeTypes,
         },
       ],
     },
@@ -384,7 +373,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes.',
+        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes. Write a question about the two nodes that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.',
       ),
     ).toBeInTheDocument();
   });
@@ -459,7 +448,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
       editor.getByRole('button', { name: 'Save entity' }),
     );
 
-    // Made and selected, though the stage shows only people.
+    // Made and selected, though the prompt asks only about people.
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(
       await screen.findByRole('radio', { name: /Workmate/ }),
@@ -474,7 +463,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
 
     expect(
       await screen.findByText(
-        'The edge type Workmate cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of Workmate.',
+        'The edge type Workmate cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of Workmate.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: /prompt/i })).toBeInTheDocument();
@@ -508,9 +497,152 @@ describe('the pairs that a dyad census prompt asks about', () => {
 
     expect(
       await screen.findByText(
-        'The edge type knows cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of knows.',
+        'The edge type knows cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of knows.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+const nodeTypesField = () =>
+  within(screen.getByRole('group', { name: 'Node types' }));
+
+/**
+ * Each prompt asks about pairs of nodes of its own node types, ticked from
+ * the whole codebook.
+ */
+describe('the node types of a dyad census prompt', () => {
+  const emptyStage = () => ({
+    ...twoTypeStage(KNOWS),
+    stage: {
+      ...twoTypeStage(KNOWS).stage,
+      fields: { label: { 'en-US': 'Dyad Census' }, prompts: [] },
+    },
+  });
+
+  it('are offered from every node type in the codebook', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    const familyMember = nodeTypesField().getByRole('checkbox', {
+      name: 'family member',
+    });
+    expect(familyMember).not.toBeChecked();
+
+    await harness.user.click(familyMember);
+    await waitFor(() =>
+      expect(
+        pairsDiagram().getByText(
+          'Each pair of nodes of type family member is asked about once.',
+        ),
+      ).toBeInTheDocument(),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(prompts(request?.stageDocument ?? {})[0]?.nodeTypes).toEqual([
+      PERSON,
+      FAMILY_MEMBER,
+    ]);
+  });
+
+  it('cannot include a node type that the edge type cannot connect, and say why', async () => {
+    const harness = renderStageEditor(emptyStage());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+
+    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
+    await waitFor(() => expect(person).toBeDisabled());
+    expect(person).toHaveAccessibleDescription(
+      'An edge of type lives_with cannot connect this node type to any node type.',
+    );
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).toBeEnabled();
+  });
+
+  it('are refused when none is chosen', async () => {
+    const harness = renderStageEditor(twoTypeStage(KNOWS, []));
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Choose at least one node type.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('start as the types of the previous prompt on a new prompt', async () => {
+    const harness = renderStageEditor(twoTypeStage(KNOWS));
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+  });
+
+  it('start as none on the first prompt of a codebook with several node types', async () => {
+    const harness = renderStageEditor(emptyStage());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).not.toBeChecked();
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+  });
+
+  it('start as the codebook’s one node type on the first prompt of a codebook with one node type', async () => {
+    const harness = renderStageEditor(emptyStage());
+    harness.receiveCodebookUpdate({ node: { [FAMILY_MEMBER]: null } });
+    // Opened once to see that the codebook has reached the editor, because
+    // a new prompt takes its node types from the codebook as it is opened.
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+    await waitFor(() =>
+      expect(
+        nodeTypesField().queryByRole('checkbox', { name: 'family member' }),
+      ).toBeNull(),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
   });
 });

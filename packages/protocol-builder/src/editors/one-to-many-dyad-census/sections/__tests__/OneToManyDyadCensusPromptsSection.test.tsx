@@ -57,7 +57,6 @@ const twoTypeStage = (prompt: Record<string, unknown>) => ({
     type: 'OneToManyDyadCensus' as const,
     fields: {
       label: { 'en-US': 'One to Many Dyad Census' },
-      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       prompts: [
         {
           id: testId('prompt-two-types'),
@@ -117,11 +116,7 @@ describe('the questions a one-to-many dyad census asks', () => {
   it('saves the stage it opened, unchanged', async () => {
     const harness = renderStageEditor(openSection());
 
-    // The stage's name and the type it asks about belong to sections this
-    // mount does not include.
-    await harness.roundTrip({
-      unowned: ['subject'],
-    });
+    await harness.roundTrip();
   });
 
   it('holds both orders shut until the edge type is chosen', async () => {
@@ -277,30 +272,23 @@ describe('the edge type of a one-to-many prompt', () => {
     );
   });
 
-  it('lists an edge type that cannot be used on the stage apart from the others, with the reason', async () => {
+  it('offers every edge type in the codebook', async () => {
     const harness = renderStageEditor(openSection());
     await editPrompt(harness);
     await screen.findByRole('radio', { name: 'knows' });
 
-    expect(screen.queryByRole('radio', { name: 'lives_with' })).toBeNull();
-    const unusable = within(
-      screen.getByRole('list', { name: 'Cannot be used on this stage' }),
-    );
-    expect(unusable.getByText('lives_with')).toBeInTheDocument();
     expect(
-      unusable.getByText(
-        'Its allowed connections do not include an edge between two nodes of type person.',
-      ),
-    ).toBeInTheDocument();
+      screen.getByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
     expect(
-      unusable.getByRole('button', {
-        name: 'Edit allowed connections of lives_with',
-      }),
-    ).toBeInTheDocument();
+      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
+    ).toBeNull();
   });
 
-  it('refuses the save when the allowed connections of the chosen edge type change so that it connects nothing', async () => {
+  it('refuses the save when the allowed connections of the chosen edge type change so that it connects none of the prompt’s node types', async () => {
     const harness = renderStageEditor(openSection());
+    await editPrompt(harness);
+    await screen.findByRole('group', { name: FOCAL_TYPES });
     harness.receiveCodebookUpdate({
       edge: {
         [KNOWS]: {
@@ -312,13 +300,21 @@ describe('the edge type of a one-to-many prompt', () => {
         },
       },
     });
-    await editPrompt(harness);
-    await screen.findByRole('radio', { name: 'knows' });
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('group', { name: FOCAL_TYPES })).getByRole(
+          'checkbox',
+          { name: 'person' },
+        ),
+      ).toHaveAccessibleDescription(
+        'An edge of type knows cannot connect this node type to any node type.',
+      ),
+    );
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
       await screen.findByText(
-        'The edge type knows cannot connect any two of the node types on this stage. Choose another edge type, or change the allowed connections of knows.',
+        'The edge type knows cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of knows.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -408,8 +404,24 @@ describe('the end of a directed edge that the focal node is at', () => {
 });
 
 describe('the focal and the listed node types of a one-to-many prompt', () => {
-  it('are the stage’s one node type, shown but not chosen, on a stage with one node type', async () => {
+  it('are offered from every node type in the codebook', async () => {
     const harness = renderStageEditor(openSection());
+    await editPrompt(harness);
+
+    expect(
+      await typesAt(FOCAL_TYPES).findByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      typesAt(FOCAL_TYPES).getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+    expect(
+      typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'family member' }),
+    ).toBeEnabled();
+  });
+
+  it('are the codebook’s one node type, shown but not chosen, when the codebook has one node type', async () => {
+    const harness = renderStageEditor(openSection());
+    harness.receiveCodebookUpdate({ node: { [FAMILY_MEMBER]: null } });
     await editPrompt(harness);
     await screen.findByRole('radio', { name: 'knows' });
 
@@ -429,7 +441,31 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
     });
   });
 
-  it('start as every type that works at each end on a new prompt, and say why a type does not work', async () => {
+  it('start as none on the first prompt of a codebook with several node types', async () => {
+    const harness = renderStageEditor({
+      ...twoTypeStage({}),
+      stage: {
+        ...twoTypeStage({}).stage,
+        fields: { label: { 'en-US': 'One to Many Dyad Census' }, prompts: [] },
+      },
+    });
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'knows' }),
+    );
+
+    for (const end of [FOCAL_TYPES, LISTED_TYPES]) {
+      for (const name of ['person', 'family member']) {
+        expect(
+          await typesAt(end).findByRole('checkbox', { name }),
+        ).not.toBeChecked();
+      }
+    }
+  });
+
+  it('start as the types of the previous prompt that work at each end on a new prompt, and say why a type does not work', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
@@ -451,7 +487,7 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
     expect(familyFocal).not.toBeChecked();
     expect(familyFocal).toBeDisabled();
     expect(familyFocal).toHaveAccessibleDescription(
-      'An edge of type asks_for_advice cannot go from this node type to any node type on this stage.',
+      'An edge of type asks_for_advice cannot go from this node type to any node type.',
     );
     expect(
       typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'person' }),

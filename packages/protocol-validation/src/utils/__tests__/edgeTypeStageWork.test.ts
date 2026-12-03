@@ -60,6 +60,46 @@ describe('findStagesWithoutEligibleWork', () => {
     );
   });
 
+  it('judges each census prompt by its own node types', () => {
+    const dyadCensus = protocol.stages.find(
+      (stage) => stage.type === 'DyadCensus',
+    );
+    if (dyadCensus === undefined) throw new Error('No Dyad Census stage.');
+    const [prompt] = dyadCensus.prompts;
+    if (prompt === undefined) throw new Error('No Dyad Census prompt.');
+    const withNodeTypes = (...nodeTypes: string[][]) => ({
+      stages: [
+        {
+          ...dyadCensus,
+          prompts: nodeTypes.map((types, index) => ({
+            ...prompt,
+            id: testId(`dyad prompt ${index}`),
+            nodeTypes: types,
+          })),
+        },
+      ],
+    });
+    const codebook = withEdgeRules(knows, [
+      { sourceType: person, targetType: relative },
+    ]);
+    expect(
+      findStagesWithoutEligibleWork(
+        withNodeTypes([person, relative]),
+        knows,
+        codebook,
+      ),
+    ).toEqual([]);
+    expect(
+      stageIds(
+        findStagesWithoutEligibleWork(
+          withNodeTypes([person, relative], [person]),
+          knows,
+          codebook,
+        ),
+      ),
+    ).toEqual(ids('dyadCensus'));
+  });
+
   it('finds a Family Pedigree whose node type the rules do not allow at both ends', () => {
     const codebook = withEdgeRules(family, [
       { sourceType: person, targetType: relative },
@@ -90,7 +130,6 @@ describe('findUnworkableOneToManyTypes', () => {
     stages: [
       {
         ...oneToMany,
-        subject: { entity: 'node' as const, types: both },
         prompts: fields.map((field, index) => ({
           ...prompt,
           id: promptId(index),
@@ -126,6 +165,8 @@ describe('findUnworkableOneToManyTypes', () => {
           withPrompts(
             {},
             { focalTypes: [person], listedTypes: [person] },
+            { focalTypes: [relative, person], listedTypes: [person] },
+            // No pair at all, which is findStagesWithoutEligibleWork's.
             { focalTypes: [relative], listedTypes: [person] },
           ),
           knows,
@@ -136,7 +177,6 @@ describe('findUnworkableOneToManyTypes', () => {
       [testId('oneToMany'), promptId(0), 'focal', relative],
       [testId('oneToMany'), promptId(0), 'listed', relative],
       [testId('oneToMany'), promptId(2), 'focal', relative],
-      [testId('oneToMany'), promptId(2), 'listed', person],
     ]);
   });
 

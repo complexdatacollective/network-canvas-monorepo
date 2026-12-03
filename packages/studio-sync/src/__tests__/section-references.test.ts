@@ -160,21 +160,21 @@ describe('deleting a node type that a stage is about', () => {
     expect(documents[STAGE_SECTION]).toEqual(before);
   });
 
-  // A stage that lists several types resolves its stage-subject references
+  // A census prompt that lists several types resolves its node references
   // against none of them, and validation refuses any such reference there
   // (see multi-type-stage-references.test.ts in protocol-validation), so
   // dropping the deleted type from the list leaves nothing naming it.
-  it('drops it from a stage that lists other types too', () => {
+  it('drops it from a census prompt that lists other types too', () => {
     const documents = documentsWith({
       id: STAGE,
       type: 'DyadCensus',
       label: { en: 'Pairs' },
-      subject: { entity: 'node', types: [ORG, PLACE] },
       prompts: [
         {
           id: crypto.randomUUID(),
           text: { en: 'Do they know each other?' },
           createEdge: KNOWS,
+          nodeTypes: [ORG, PLACE],
         },
       ],
     });
@@ -182,10 +182,9 @@ describe('deleting a node type that a stage is about', () => {
     const { rewritten, remaining } = deleteOrg(documents);
 
     expect(remaining).toEqual([]);
-    expect(rewritten.get(STAGE_SECTION)?.subject).toEqual({
-      entity: 'node',
-      types: [PLACE],
-    });
+    expect(rewritten.get(STAGE_SECTION)?.prompts).toEqual([
+      expect.objectContaining({ nodeTypes: [PLACE] }),
+    ]);
   });
   const composerEntry = (type: string, name: string) => ({
     id: crypto.randomUUID(),

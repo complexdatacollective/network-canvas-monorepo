@@ -1217,13 +1217,6 @@
       "label": {
         "en": "People Visiting Clinics"
       },
-      "subject": {
-        "entity": "node",
-        "types": [
-          "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
-          "14a93cae-06c6-4d40-9c19-66c9ac434d34"
-        ]
-      },
       "prompts": [
         {
           "id": "888f8040-28ea-465a-915c-5a1812440711",
@@ -1315,24 +1308,22 @@
         "en": "Classmates Dyad Census"
       },
       "type": "DyadCensus",
-      "subject": {
-        "entity": "node",
-        "types": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
-      },
       "prompts": [
         {
           "id": "be867d80-1dce-49ed-984d-5de4ca344d5c",
           "text": {
             "en": "To the best of your knowledge, do {dyadSource_label} and {dyadTarget_label} spend time together outside of class?"
           },
-          "createEdge": "a489e869-2555-4896-a760-2d38046b54f9"
+          "createEdge": "a489e869-2555-4896-a760-2d38046b54f9",
+          "nodeTypes": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
         },
         {
           "id": "33713269-da8c-4596-b972-32551393446b",
           "text": {
             "en": "To the best of your knowledge, does {dyadSource_label} ask {dyadTarget_label} for help with schoolwork?"
           },
-          "createEdge": "df6ff8e9-b20a-4fe7-b293-17ec8b23604f"
+          "createEdge": "df6ff8e9-b20a-4fe7-b293-17ec8b23604f",
+          "nodeTypes": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
         }
       ]
     },

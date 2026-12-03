@@ -617,17 +617,14 @@
       "label": {
         "en-US": "Dyad Census"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
-      },
       "prompts": [
         {
           "id": "d89474db-f2eb-556a-9d0d-30ee4480d2ef",
           "text": {
             "en-US": "Do these two people know each other?"
           },
-          "createEdge": "be546dd6-d6dc-5f85-b821-974abd0845e5"
+          "createEdge": "be546dd6-d6dc-5f85-b821-974abd0845e5",
+          "nodeTypes": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
         }
       ]
     },
@@ -636,10 +633,6 @@
       "type": "OneToManyDyadCensus",
       "label": {
         "en-US": "One to Many Dyad Census"
-      },
-      "subject": {
-        "entity": "node",
-        "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
       },
       "prompts": [
         {
@@ -670,10 +663,6 @@
       "label": {
         "en-US": "Tie-Strength Census"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
-      },
       "prompts": [
         {
           "id": "f0cd168a-7a10-58e8-a2ff-9c718dec9955",
@@ -681,6 +670,7 @@
             "en-US": "How close are these two people?"
           },
           "createEdge": "be546dd6-d6dc-5f85-b821-974abd0845e5",
+          "nodeTypes": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"],
           "edgeVariable": "59ee4723-dbbc-59c7-a3fc-4b082c525299",
           "negativeLabel": {
             "en-US": "Don't know each other"

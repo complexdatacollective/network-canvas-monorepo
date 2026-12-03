@@ -1414,7 +1414,6 @@ describe('an edge type’s direction and allowed connections', () => {
         const prompts =
           sections[stageSection('one-to-many-dyad-census-1')]?.prompts;
         layOver(sections, stageSection('one-to-many-dyad-census-1'), {
-          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
           prompts: (Array.isArray(prompts) ? prompts : []).map(
             (prompt: unknown) =>
               isRecord(prompt)
@@ -1472,7 +1471,6 @@ describe('an edge type’s direction and allowed connections', () => {
         const prompts =
           sections[stageSection('one-to-many-dyad-census-1')]?.prompts;
         layOver(sections, stageSection('one-to-many-dyad-census-1'), {
-          subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
           prompts: (Array.isArray(prompts) ? prompts : []).map(
             (prompt: unknown) => {
               if (!isRecord(prompt)) return prompt;
@@ -1519,10 +1517,11 @@ describe('an edge type’s direction and allowed connections', () => {
     const { dialog, onClose } = await makeDirected(host);
 
     // Each person would be the source of the edges, and no edge may go from
-    // a person to a family member.
+    // a person to a family member. The prompt asks only about those two
+    // types, so the stage would have no pair of nodes to connect at all.
     const alert = await within(dialog).findByText(/Nothing was saved\./);
-    expect(alert.textContent).toMatch(
-      /^With these settings, a prompt on the stage "One to Many Dyad Census" would have a focal node type/,
+    expect(alert.textContent).toBe(
+      'With these allowed connections, the stage "One to Many Dyad Census" would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.',
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(savedDocument(host, edgeSection(KNOWS)).directed).toBe(undefined);

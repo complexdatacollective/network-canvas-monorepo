@@ -469,7 +469,7 @@ describe('Protocol Summary prompt text', () => {
 
 const renderDyadCensusPrompt = (
   createEdge: string,
-  stageNodeTypes: readonly string[],
+  nodeTypes: readonly string[],
   stageType = 'DyadCensus',
 ) =>
   render(
@@ -484,7 +484,7 @@ const renderDyadCensusPrompt = (
         <Prompt
           text={{ en: 'Do these two know each other?' }}
           stageType={stageType}
-          stageNodeTypes={stageNodeTypes}
+          nodeTypes={nodeTypes}
           createEdge={createEdge}
         />
       </SummaryContext.Provider>

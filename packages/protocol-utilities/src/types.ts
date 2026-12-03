@@ -217,6 +217,7 @@ export type DyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
 };
 
 export type OneToManyDyadCensusPromptEntry = {
@@ -255,6 +256,7 @@ export type TieStrengthCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
   edgeVariable: string;
   negativeLabel: TextInput;
 };
@@ -628,6 +630,9 @@ export type AddStageInput = {
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
+  // A census stage has no subject in the protocol: the node types named here
+  // are those its prompts ask about when a prompt does not name its own, and
+  // those its `initialNodes` are of.
   subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];
@@ -770,18 +775,21 @@ export type AddPromptInput = {
 export type AddDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
+  // The node types whose nodes the prompt pairs up. Absent, the node types
+  // the stage's `subject` names.
+  nodeTypes?: string[];
 };
 
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
   // The node types whose nodes take turns as the focal node. Absent, every
-  // node type of the stage that the edge type connects, in the focal role, to
-  // one of the listed node types.
+  // node type the stage's `subject` names that the edge type connects, in the
+  // focal role, to one of the listed node types.
   focalTypes?: string[];
-  // The node types the participant selects from. Absent, every node type of
-  // the stage that the edge type connects, in the focal role, to one of the
-  // focal node types.
+  // The node types the participant selects from. Absent, every node type the
+  // stage's `subject` names that the edge type connects, in the focal role,
+  // to one of the focal node types.
   listedTypes?: string[];
   // With a directed edge type, 'target' makes every focal node the target of
   // the edges the prompt creates. Ignored on an undirected edge type.
@@ -814,6 +822,9 @@ export type AddCategoricalBinPromptInput = {
 export type AddTieStrengthCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
+  // The node types whose nodes the prompt pairs up. Absent, the node types
+  // the stage's `subject` names.
+  nodeTypes?: string[];
   edgeVariable?: string;
   negativeLabel?: TextInput;
 };

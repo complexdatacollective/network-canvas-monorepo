@@ -82,12 +82,13 @@ const oneToManyCensus = {
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
   label: { en: 'Who knows whom' },
-  subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
       id: testId('otm-p1'),
       text: { en: 'Who do they know?' },
       createEdge: KNOWS,
+      focalTypes: [PERSON],
+      listedTypes: [PERSON],
     },
   ],
 };
@@ -96,12 +97,12 @@ const dyadCensus = {
   id: testId('dyad'),
   type: 'DyadCensus',
   label: { en: 'Pairs' },
-  subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
       id: testId('dyad-p1'),
       text: { en: 'Do they know each other?' },
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
     },
   ],
 };

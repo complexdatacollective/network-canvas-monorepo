@@ -15,9 +15,5 @@
       }
     }
   ],
-  "subject": {
-    "entity": "node",
-    "types": ["id-3"]
-  },
   "type": "OneToManyDyadCensus"
 }

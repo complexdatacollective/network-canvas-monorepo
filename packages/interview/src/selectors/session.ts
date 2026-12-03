@@ -88,7 +88,8 @@ export const getCurrentStage = createSelector(
 
 /**
  * Returns the subject for the current stage, or `null` for subjectless stages
- * (Information, Anonymisation, LanguageChooser, FinishSession).
+ * (Information, Anonymisation, LanguageChooser, FinishSession, and the
+ * census stages).
  *
  * This selector must never throw because Redux dispatches trigger synchronous
  * subscription notifications. During stage transitions, components from the
@@ -109,7 +110,11 @@ export const getStageSubject = createSelector(
       // NarrativePedigree has no stage subject: it reads the captured pedigree
       // from the shared network filtered to its source FamilyPedigree stage's
       // node/edge types, so it owns no subject of its own.
-      stage.type === 'NarrativePedigree'
+      stage.type === 'NarrativePedigree' ||
+      // Each census prompt names the node types it asks about.
+      stage.type === 'DyadCensus' ||
+      stage.type === 'TieStrengthCensus' ||
+      stage.type === 'OneToManyDyadCensus'
     ) {
       return null;
     }

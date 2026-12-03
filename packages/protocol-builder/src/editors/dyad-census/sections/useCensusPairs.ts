@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 import { getCensusTypePairs } from '@codaco/protocol-validation/edge-type-rules';
 
 import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
-import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 
 /** The prompt's edge type, when the codebook still has it. */
@@ -19,17 +18,20 @@ export const knownEdgeType = (
     : undefined;
 
 /**
- * The pairs of the stage's node types, and what a census prompt creating
+ * The pairs of the prompt's node types, and what a census prompt creating
  * `edgeType` asks about each.
  */
-export function useCensusPairs(edgeType: string | undefined) {
+export function useCensusPairs(
+  edgeType: string | undefined,
+  nodeTypes: readonly string[],
+) {
   const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
-  return useMemo(
-    () =>
-      edgeType === undefined || stageNodeTypes.length === 0
-        ? undefined
-        : getCensusTypePairs(codebook, edgeType, stageNodeTypes),
-    [codebook, edgeType, stageNodeTypes],
-  );
+  // Keyed by content, because a form value is a new array on each change.
+  const typesKey = nodeTypes.join('\n');
+  return useMemo(() => {
+    const types = typesKey === '' ? [] : typesKey.split('\n');
+    return edgeType === undefined || types.length === 0
+      ? undefined
+      : getCensusTypePairs(codebook, edgeType, types);
+  }, [codebook, edgeType, typesKey]);
 }

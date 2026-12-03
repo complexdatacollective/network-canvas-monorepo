@@ -2164,8 +2164,14 @@ const ruledStages = [
     id: 'stage-ruled-census',
     type: 'DyadCensus',
     label: { en: 'Visits' },
-    subject: { entity: 'node', types: [RULED_PERSON, RULED_VENUE] },
-    prompts: [{ id: 'rc1', text: { en: 'Visits?' }, createEdge: VISITS }],
+    prompts: [
+      {
+        id: 'rc1',
+        text: { en: 'Visits?' },
+        createEdge: VISITS,
+        nodeTypes: [RULED_PERSON, RULED_VENUE],
+      },
+    ],
   },
   {
     id: 'stage-ruled-sociogram',

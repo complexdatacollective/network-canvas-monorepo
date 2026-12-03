@@ -13,7 +13,6 @@ import {
   stagesLeftWithoutWork,
   stagesLeftWithUnworkableOneToManyTypes,
   stagesWithDraft,
-  stageWorkWithDraft,
 } from '../edgeTypeStages.ts';
 
 const EDGE = testTypeId('edge');
@@ -25,7 +24,6 @@ const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
   id,
   type: 'OneToManyDyadCensus',
   label: { 'en-US': id },
-  subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
       id: testId(`${id}/prompt`),
@@ -70,68 +68,56 @@ describe('the stages an edge type edit inside a stage edit is judged against', (
   });
 });
 
-describe('the stages that the checks of an edge type’s allowed connections judge inside a stage edit', () => {
-  const PLACE = testTypeId('place');
-  const codebook: Codebook = {
-    node: {},
-    edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
-  };
-  const placesOnly: SectionDoc = {
-    endpointRules: [{ sourceType: PLACE, targetType: PLACE }],
-  };
-  const name = ({ label }: { label: unknown }) => JSON.stringify(label);
-  const unnamed = (document: SectionDoc) => ({
-    ...document,
-    label: { 'en-US': '' },
-  });
+const PLACE = testTypeId('place');
+const GROUP = testTypeId('group');
+const nodeType = (name: string): NonNullable<Codebook['node']>[string] => ({
+  name,
+  color: 'node-color-seq-1',
+  icon: 'add-a-person',
+  shape: { default: 'circle' },
+});
+const codebook: Codebook = {
+  node: {
+    [PERSON]: nodeType('Person'),
+    [PLACE]: nodeType('Place'),
+    [GROUP]: nodeType('Group'),
+  },
+  edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
+};
 
-  it('judges the prompts of a census draft that is not a valid stage yet, named as the protocol stores it', () => {
-    const draft = unnamed(census(UNDER_EDIT));
-    // The protocol stores the stage with a prompt on another edge type.
-    const stored = asStage(
-      census(UNDER_EDIT, { createEdge: testTypeId('another') }),
-    );
-    expect(stageSchema.safeParse(draft).success).toBe(false);
+describe('the stages that an edge type change leaves without work', () => {
+  const dyadCensus = (id: string, nodeTypes: string[]) =>
+    asStage({
+      id,
+      type: 'DyadCensus',
+      label: { 'en-US': id },
+      prompts: [
+        {
+          id: testId(`${id}/prompt`),
+          text: { 'en-US': 'Do these people know each other?' },
+          createEdge: EDGE,
+          nodeTypes,
+        },
+      ],
+    });
 
+  it('judges each census prompt by its own node types', () => {
+    const people = dyadCensus(UNDER_EDIT, [PERSON]);
+    const places = dyadCensus(OTHER, [PLACE]);
     expect(
       stagesLeftWithoutWork(
-        stageWorkWithDraft([stored], UNDER_EDIT, draft),
+        [people, places],
         codebook,
         EDGE,
-        { stored: {}, document: placesOnly },
-        name,
-      ),
-    ).toEqual([JSON.stringify({ 'en-US': UNDER_EDIT })]);
-  });
-
-  it('judges a new census stage before its draft is valid', () => {
-    const draft = unnamed(
-      census(UNDER_EDIT, {
-        focalTypes: [PERSON, PLACE],
-        listedTypes: [PERSON, PLACE],
-      }),
-    );
-    const leftUnworkable = stagesLeftWithUnworkableOneToManyTypes(
-      stageWorkWithDraft([OTHER_STAGE], UNDER_EDIT, {
-        ...draft,
-        subject: { entity: 'node', types: [PERSON, PLACE] },
-      }),
-      codebook,
-      EDGE,
-      {
-        stored: {},
-        document: {
-          endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+        {
+          stored: {},
+          document: {
+            endpointRules: [{ sourceType: PLACE, targetType: PLACE }],
+          },
         },
-      },
-      name,
-    );
-    expect(leftUnworkable).toEqual([JSON.stringify({ 'en-US': '' })]);
-  });
-
-  it('keeps the stored copy of a draft that is not a census', () => {
-    const draft = { id: UNDER_EDIT, type: 'Sociogram', prompts: 'unreadable' };
-    expect(stageWorkWithDraft(SAVED, UNDER_EDIT, draft)).toEqual(SAVED);
+        ({ id }) => id,
+      ),
+    ).toEqual([UNDER_EDIT]);
   });
 });
 
@@ -163,96 +149,72 @@ describe('what a stage draft of any shape binds an edge type to', () => {
 });
 
 describe('the stages that an edge type change leaves with an unworkable focal or listed node type', () => {
-  const PLACE = testTypeId('place');
+  // Groups know nobody, so the first prompt is already broken: its groups
+  // have no listed node type. The second prompt works while people may know
+  // places.
   const stage = asStage({
     ...census(UNDER_EDIT),
-    subject: { entity: 'node', types: [PERSON, PLACE] },
     prompts: [
       {
-        id: testId('places-prompt'),
-        text: { 'en-US': 'Who visits this place?' },
+        id: testId('groups-prompt'),
+        text: { 'en-US': 'Who does this group or person know?' },
         createEdge: EDGE,
-        focalTypes: [PLACE],
+        focalTypes: [GROUP, PERSON],
         listedTypes: [PERSON],
       },
       {
-        id: testId('people-prompt'),
-        text: { 'en-US': 'Who does this person know?' },
+        id: testId('people-and-places-prompt'),
+        text: { 'en-US': 'Who and where does this person know?' },
         createEdge: EDGE,
         focalTypes: [PERSON],
-        listedTypes: [PERSON],
+        listedTypes: [PERSON, PLACE],
       },
     ],
   });
-  const rules = (sourceType: string, targetType: string): SectionDoc => ({
-    endpointRules: [{ sourceType, targetType }],
-  });
+  const peopleKnowPeople = { sourceType: PERSON, targetType: PERSON };
+  const peopleKnowPlaces = { sourceType: PERSON, targetType: PLACE };
   const leftUnworkable = (stored: SectionDoc, document: SectionDoc) =>
     stagesLeftWithUnworkableOneToManyTypes(
       [stage],
-      {
-        node: {},
-        edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
-      },
+      codebook,
       EDGE,
       { stored, document },
       ({ id }) => id,
     );
 
   it('names a stage when the change breaks a prompt, though another prompt of the stage was already broken', () => {
-    // Only people may know each other, so the places prompt is already
-    // broken. Letting only places connect breaks the people prompt as well.
-    expect(leftUnworkable(rules(PERSON, PERSON), rules(PLACE, PLACE))).toEqual([
-      UNDER_EDIT,
-    ]);
-  });
-
-  it('names a stage when the change leaves a listed node type with no focal node type', () => {
-    const peopleAndPlaces = asStage({
-      ...census(OTHER),
-      subject: { entity: 'node', types: [PERSON, PLACE] },
-      prompts: [
-        {
-          id: testId('people-and-places-prompt'),
-          text: { 'en-US': 'Who and where does this person know?' },
-          createEdge: EDGE,
-          focalTypes: [PERSON],
-          listedTypes: [PERSON, PLACE],
-        },
-      ],
-    });
-    const peopleKnowPeople = { sourceType: PERSON, targetType: PERSON };
-    // Each person still lists people, but places are never listed.
+    // Places are never listed once people may know only people.
     expect(
-      stagesLeftWithUnworkableOneToManyTypes(
-        [peopleAndPlaces],
-        {
-          node: {},
-          edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
-        },
-        EDGE,
-        {
-          stored: {
-            endpointRules: [
-              peopleKnowPeople,
-              { sourceType: PERSON, targetType: PLACE },
-            ],
-          },
-          document: { endpointRules: [peopleKnowPeople] },
-        },
-        ({ id }) => id,
+      leftUnworkable(
+        { endpointRules: [peopleKnowPeople, peopleKnowPlaces] },
+        { endpointRules: [peopleKnowPeople] },
       ),
-    ).toEqual([OTHER]);
+    ).toEqual([UNDER_EDIT]);
   });
 
   it('does not name a stage whose broken prompt stays as broken as it was', () => {
     expect(
-      leftUnworkable(rules(PERSON, PERSON), {
-        endpointRules: [
-          { sourceType: PERSON, targetType: PERSON },
-          { sourceType: PERSON, targetType: PERSON },
-        ],
-      }),
+      leftUnworkable(
+        { endpointRules: [peopleKnowPeople, peopleKnowPlaces] },
+        { endpointRules: [peopleKnowPlaces, peopleKnowPeople] },
+      ),
     ).toEqual([]);
+  });
+
+  it('leaves a prompt with no pair at all to the stages without work', () => {
+    const document = {
+      endpointRules: [{ sourceType: GROUP, targetType: GROUP }],
+    };
+    const stored = { endpointRules: [peopleKnowPeople, peopleKnowPlaces] };
+    expect(leftUnworkable(stored, document)).toEqual([]);
+    expect(
+      stagesLeftWithoutWork(
+        [stage],
+        codebook,
+        EDGE,
+        { stored, document },
+        ({ id }) => id,
+      ),
+    ).toEqual([UNDER_EDIT]);
   });
 });

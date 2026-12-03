@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import type { NcNode } from '@codaco/shared-consts';
 
 import { usePrompts } from '../components/Prompts/usePrompts';
-import { getCensusSteps } from '../selectors/dyad-census';
+import type { countCensusSteps } from '../selectors/dyad-census';
 import { getCodebook } from '../store/modules/protocol';
 import type { BeforeNextResult, Direction } from '../types';
 
@@ -23,35 +23,26 @@ const nearestPromptWithSteps = (
   return undefined;
 };
 
-type CensusCodebook = Parameters<typeof getCensusSteps>[0];
-
-const countPairSteps = (
-  codebook: CensusCodebook,
-  prompt: { createEdge: string },
-  nodes: readonly NcNode[],
-) => getCensusSteps(codebook, prompt, nodes).length;
+type CensusCodebook = Parameters<typeof countCensusSteps>[0];
 
 /**
  * Moves a census between its prompts. Each prompt asks only the steps its
- * edge type allows among `nodes`, so a prompt can have none while another
- * has some. Such a prompt is never shown: navigation passes it in either
- * direction, and a stage that opens on one moves to the nearest prompt that
- * has a step.
+ * edge type allows among the nodes of its own node types in `nodes`, so a
+ * prompt can have none while another has some. Such a prompt is never
+ * shown: navigation passes it in either direction, and a stage that opens on
+ * one moves to the nearest prompt that has a step.
  *
- * `countSteps` counts a prompt's steps; by default, the pairs that
- * `getCensusSteps` asks about. Pass a function that keeps its identity
- * between renders.
+ * `countSteps` counts a prompt's steps, such as `countCensusSteps`. Pass a
+ * function that keeps its identity between renders.
  */
-export default function useCensusPromptNavigation<
-  P extends { createEdge: string },
->(
+export default function useCensusPromptNavigation<P>(
   prompts: readonly P[],
   nodes: readonly NcNode[],
   countSteps: (
     codebook: CensusCodebook,
     prompt: P,
     nodes: readonly NcNode[],
-  ) => number = countPairSteps,
+  ) => number,
 ) {
   const codebook = useSelector(getCodebook);
   const { promptIndex, setPrompt } = usePrompts();

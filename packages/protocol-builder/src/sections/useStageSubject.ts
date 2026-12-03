@@ -43,6 +43,41 @@ export function draftComposerNodeTypes(
   return types.length === 0 ? undefined : types;
 }
 
+const CENSUS_TYPES: ReadonlySet<string> = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
+const CENSUS_PROMPT_TYPE_KEYS = ['nodeTypes', 'focalTypes', 'listedTypes'];
+
+/**
+ * The node types that the prompts of a draft census stage ask about, each
+ * once in prompt order, or `undefined` on any other stage or while its
+ * prompts name none. A census has no subject: each prompt names its own.
+ */
+export function draftCensusNodeTypes(
+  stageType: string,
+  prompts: unknown,
+): readonly string[] | undefined {
+  if (!CENSUS_TYPES.has(stageType) || !Array.isArray(prompts)) {
+    return undefined;
+  }
+  const types = new Set(
+    prompts.flatMap((prompt: unknown) =>
+      CENSUS_PROMPT_TYPE_KEYS.flatMap((key) => {
+        const listed = fieldOf(prompt, key);
+        return Array.isArray(listed)
+          ? listed.filter(
+              (type): type is string => typeof type === 'string' && type !== '',
+            )
+          : [];
+      }),
+    ),
+  );
+  return types.size === 0 ? undefined : [...types];
+}
+
 const NO_NODE_TYPES: readonly string[] = [];
 
 /**

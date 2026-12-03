@@ -12,7 +12,8 @@ export type OneToManySide = 'focal' | 'listed';
 export type OneToManyConnection = Readonly<{
   codebook: EdgeRulesCodebook;
   edgeType: string;
-  stageNodeTypes: readonly string[];
+  /** The node types that can be at either end: the codebook's. */
+  nodeTypes: readonly string[];
   focalRole: FocalRole;
 }>;
 
@@ -45,22 +46,17 @@ const hasPartner = (
   );
 
 /**
- * The stage's node types that can be at each end of the connection, when
- * the other end may be any of the stage's node types. In stage order.
+ * The node types that can be at each end of the connection, when the other
+ * end may be any of the connection's node types. In codebook order.
  */
 export const oneToManyCandidates = (
   connection: OneToManyConnection,
 ): OneToManySelection => {
-  const { codebook, edgeType, stageNodeTypes, focalRole } = connection;
-  const focal = getFocalNodeTypes(
-    codebook,
-    edgeType,
-    stageNodeTypes,
-    focalRole,
-  );
+  const { codebook, edgeType, nodeTypes, focalRole } = connection;
+  const focal = getFocalNodeTypes(codebook, edgeType, nodeTypes, focalRole);
   return {
     focal,
-    listed: stageNodeTypes.filter((type) =>
+    listed: nodeTypes.filter((type) =>
       hasPartner(connection, 'listed', type, focal),
     ),
   };
@@ -68,7 +64,7 @@ export const oneToManyCandidates = (
 
 /**
  * Why `type` cannot be ticked at `side`: `'end'` when the edge type does not
- * allow it at that end with any of the stage's node types at the other end,
+ * allow it at that end with any of the connection's node types at the other end,
  * and `'partner'` when it allows none of the types ticked at the other end.
  * Undefined when it can be ticked. With nothing ticked at the other end, only
  * the end is judged.
@@ -90,9 +86,10 @@ const unique = (types: readonly string[]) => [...new Set(types)];
 
 /**
  * A selection fitted to the connection after its edge type or role changed:
- * the types that still work are kept, and a side left with none gets every
- * type that works there. Each type kept on one side can then be connected to
- * a type on the other.
+ * the types that still work are kept, and no type is added. While both sides
+ * have types, each type kept on one side can be connected to a type on the
+ * other. A side left with none drops nothing on the other side, so that
+ * ticking a type there finds the other side as it was.
  */
 export const fitOneToManySelection = (
   connection: OneToManyConnection,
@@ -102,22 +99,22 @@ export const fitOneToManySelection = (
   const keptFocal = unique(selection.focal).filter((type) =>
     candidates.focal.includes(type),
   );
-  const focal = keptFocal.length > 0 ? keptFocal : candidates.focal;
-  const listedWithPartner = (types: readonly string[]) =>
-    unique(types).filter(
-      (type) =>
-        candidates.listed.includes(type) &&
-        hasPartner(connection, 'listed', type, focal),
-    );
-  const keptListed = listedWithPartner(selection.listed);
+  const keptListed = unique(selection.listed).filter((type) =>
+    candidates.listed.includes(type),
+  );
   const listed =
-    keptListed.length > 0 ? keptListed : listedWithPartner(candidates.listed);
-  return {
-    focal: focal.filter((type) =>
-      hasPartner(connection, 'focal', type, listed),
-    ),
-    listed,
-  };
+    keptFocal.length === 0
+      ? keptListed
+      : keptListed.filter((type) =>
+          hasPartner(connection, 'listed', type, keptFocal),
+        );
+  const focal =
+    listed.length === 0
+      ? keptFocal
+      : keptFocal.filter((type) =>
+          hasPartner(connection, 'focal', type, listed),
+        );
+  return { focal, listed };
 };
 
 /**

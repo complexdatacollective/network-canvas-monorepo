@@ -23,12 +23,18 @@ const node = (id: string, type: string): NcNode => ({
 const a = node('a', 'person');
 const b = node('b', 'person');
 const c = node('c', 'person');
+const PEOPLE = ['person'];
+const PEOPLE_AND_ORGS = ['person', 'org'];
 
 describe('getCensusSteps', () => {
   it('asks each pair once, in node order, for an undirected type', () => {
     const codebook: Codebook = { edge: { knows: {} } };
     expect(
-      getCensusSteps(codebook, { createEdge: 'knows' }, [a, b, c]),
+      getCensusSteps(codebook, { createEdge: 'knows', nodeTypes: PEOPLE }, [
+        a,
+        b,
+        c,
+      ]),
     ).toEqual([
       ['a', 'b'],
       ['a', 'c'],
@@ -39,7 +45,11 @@ describe('getCensusSteps', () => {
   it('asks both directions of a pair back to back for a directed type', () => {
     const codebook: Codebook = { edge: { admires: { directed: true } } };
     expect(
-      getCensusSteps(codebook, { createEdge: 'admires' }, [a, b, c]),
+      getCensusSteps(codebook, { createEdge: 'admires', nodeTypes: PEOPLE }, [
+        a,
+        b,
+        c,
+      ]),
     ).toEqual([
       ['a', 'b'],
       ['b', 'a'],
@@ -62,13 +72,29 @@ describe('getCensusSteps', () => {
     const cafe = node('cafe', 'place');
     const park = node('park', 'place');
     expect(
-      getCensusSteps(codebook, { createEdge: 'visits' }, [cafe, a, park, b]),
+      getCensusSteps(
+        codebook,
+        { createEdge: 'visits', nodeTypes: ['person', 'place'] },
+        [cafe, a, park, b],
+      ),
     ).toEqual([
       ['a', 'cafe'],
       ['b', 'cafe'],
       ['a', 'park'],
       ['b', 'park'],
     ]);
+  });
+
+  it("asks only about nodes of the prompt's node types", () => {
+    const codebook: Codebook = { edge: { knows: {} } };
+    const cafe = node('cafe', 'place');
+    expect(
+      getCensusSteps(codebook, { createEdge: 'knows', nodeTypes: PEOPLE }, [
+        a,
+        cafe,
+        b,
+      ]),
+    ).toEqual([['a', 'b']]);
   });
 });
 
@@ -99,10 +125,25 @@ describe('getCensusSteps agrees with the description in Architect', () => {
     node('o2', 'org'),
   ];
 
-  it.each(['knows', 'worksAt', 'follows', 'advice'])(
-    'asks each pair of nodes what %s says about their types',
-    (edgeType) => {
-      const steps = getCensusSteps(codebook, { createEdge: edgeType }, nodes);
+  // Directed or undirected, with or without endpoint rules, over one node
+  // type or several.
+  it.each([
+    ['knows', PEOPLE],
+    ['knows', PEOPLE_AND_ORGS],
+    ['worksAt', PEOPLE],
+    ['worksAt', PEOPLE_AND_ORGS],
+    ['follows', PEOPLE],
+    ['follows', PEOPLE_AND_ORGS],
+    ['advice', PEOPLE],
+    ['advice', PEOPLE_AND_ORGS],
+  ])(
+    'asks each pair of nodes what %s says about their types, over %j',
+    (edgeType, nodeTypes) => {
+      const steps = getCensusSteps(
+        codebook,
+        { createEdge: edgeType, nodeTypes },
+        nodes,
+      );
       nodes.forEach((first, index) => {
         for (const second of nodes.slice(index + 1)) {
           const ids = [
@@ -112,6 +153,13 @@ describe('getCensusSteps agrees with the description in Architect', () => {
           const asked = steps.filter(
             ([from, to]) => ids.includes(from) && ids.includes(to),
           );
+          if (
+            !nodeTypes.includes(first.type) ||
+            !nodeTypes.includes(second.type)
+          ) {
+            expect(asked).toEqual([]);
+            continue;
+          }
           const questions = getCensusPairQuestions(
             codebook,
             edgeType,
@@ -132,7 +180,6 @@ describe('getCensusSteps agrees with the description in Architect', () => {
 describe('getOneToManyTurns', () => {
   const cafe = node('cafe', 'place');
   const park = node('park', 'place');
-  const PEOPLE = ['person'];
   const PEOPLE_AND_PLACES = ['person', 'place'];
   const ids = (nodes: readonly NcNode[]) =>
     nodes.map((focal) => focal[entityPrimaryKeyProperty]);

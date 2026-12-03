@@ -1,7 +1,4 @@
-import { z } from 'zod';
-
 import {
-  type CensusStageWork,
   type Codebook,
   collectEntityTypeReferences,
   findStagesWithoutEligibleWork,
@@ -26,15 +23,6 @@ export type StageUsingEdgeType = Readonly<{
 }>;
 
 type NameStage = (stage: Readonly<{ id: string; label: unknown }>) => string;
-
-/**
- * A stage that an edge type's change is judged against: a stage as the
- * protocol stores it, or the census stage under edit read from a draft that
- * is not a valid stage yet (see `stageWorkWithDraft`).
- */
-type JudgedStage =
-  | Readonly<Stage>
-  | (CensusStageWork & Readonly<{ label: unknown }>);
 
 /**
  * Filter and skip logic rules, and the rules of a stage's text conditions,
@@ -93,7 +81,7 @@ export const pedigreeUsesEdgeType = (
  * change's doing, and protocol validation reports it.
  */
 export const stagesLeftWithoutWork = (
-  stages: readonly JudgedStage[],
+  stages: readonly Readonly<Stage>[],
   codebook: Readonly<Codebook>,
   edgeTypeId: string,
   edits: Readonly<{ stored: SectionDoc; document: SectionDoc }>,
@@ -123,7 +111,7 @@ export const stagesLeftWithoutWork = (
  * problem is protocol validation's to report.
  */
 export const stagesLeftWithUnworkableOneToManyTypes = (
-  stages: readonly JudgedStage[],
+  stages: readonly Readonly<Stage>[],
   codebook: Readonly<Codebook>,
   edgeTypeId: string,
   edits: Readonly<{ stored: SectionDoc; document: SectionDoc }>,
@@ -169,8 +157,7 @@ const withStage = <S extends { id: string }>(
  * copy the protocol holds. A draft that is not a valid stage yet, which is the
  * usual state of a stage mid-edit, cannot be judged as one, so the stored copy
  * stays in its place; a new stage is added only once its draft is valid.
- * `heldByDraft` reads what the locks need from a draft of any shape, and
- * `stageWorkWithDraft` what the checks of the allowed connections need.
+ * `heldByDraft` reads what the locks need from a draft of any shape.
  */
 export const stagesWithDraft = (
   stages: readonly Readonly<Stage>[],
@@ -179,68 +166,6 @@ export const stagesWithDraft = (
 ): Readonly<Stage>[] => {
   const parsed = stageSchema.safeParse(draft);
   return withStage(stages, stageId, parsed.success ? parsed.data : undefined);
-};
-
-const censusPromptWorkSchema = z.object({
-  id: z.string(),
-  createEdge: z.string().min(1),
-  focalTypes: z.array(z.string()).optional(),
-  listedTypes: z.array(z.string()).optional(),
-  focalRole: z.literal('target').optional(),
-});
-
-/**
- * What the checks of an edge type's allowed connections read from a census
- * stage: its node types, and the edge type and node types of each prompt.
- * Each prompt is read on its own, so a prompt that does not have these yet
- * leaves the others to be judged.
- */
-const censusWorkFor = <Type extends CensusStageWork['type']>(type: Type) =>
-  z.object({
-    type: z.literal(type),
-    subject: z.object({
-      entity: z.literal('node'),
-      types: z.array(z.string()),
-    }),
-    prompts: z.array(z.unknown()).transform((prompts) =>
-      prompts.flatMap((prompt) => {
-        const parsed = censusPromptWorkSchema.safeParse(prompt);
-        return parsed.success ? [parsed.data] : [];
-      }),
-    ),
-  });
-
-const censusWorkSchema = z.discriminatedUnion('type', [
-  censusWorkFor('DyadCensus'),
-  censusWorkFor('TieStrengthCensus'),
-  censusWorkFor('OneToManyDyadCensus'),
-]);
-
-/**
- * The stages that the checks of an edge type's allowed connections judge
- * inside a stage edit. As `stagesWithDraft`, except that a census draft that
- * is not a valid stage yet is still judged by its node types and its prompts,
- * so that a prompt that exists only in the draft cannot be left with an edge
- * type that connects nothing. Such a draft is named by the stored stage's
- * label while it has one, because the draft's own label may be the part that
- * is not valid yet.
- */
-export const stageWorkWithDraft = (
-  stages: readonly Readonly<Stage>[],
-  stageId: string,
-  draft: SectionDoc,
-): JudgedStage[] => {
-  const parsed = stageSchema.safeParse(draft);
-  if (parsed.success) return withStage(stages, stageId, parsed.data);
-  const work = censusWorkSchema.safeParse(draft);
-  const stored = stages.find((stage) => stage.id === stageId);
-  return withStage<JudgedStage>(
-    stages,
-    stageId,
-    work.success
-      ? { ...work.data, id: stageId, label: stored?.label ?? draft.label }
-      : undefined,
-  );
 };
 
 /**

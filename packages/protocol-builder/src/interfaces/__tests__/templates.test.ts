@@ -129,7 +129,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   AlterForm: ['form', 'subject'],
   Anonymisation: ['explanationText'],
   CategoricalBin: ['prompts', 'subject'],
-  DyadCensus: ['prompts', 'subject'],
+  DyadCensus: ['prompts'],
   EgoForm: ['form', 'introductionPanel'],
   FamilyPedigree: [
     'edgeConfiguration',
@@ -151,10 +151,10 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   Narrative: ['presets', 'subject'],
   NarrativePedigree: ['diseases'],
   NetworkComposer: ['layout', 'nodes'],
-  OneToManyDyadCensus: ['prompts', 'subject'],
+  OneToManyDyadCensus: ['prompts'],
   OrdinalBin: ['prompts', 'subject'],
   Sociogram: ['layout', 'prompts', 'subject'],
-  TieStrengthCensus: ['prompts', 'subject'],
+  TieStrengthCensus: ['prompts'],
 };
 
 /** An English protocol, which every supplied wording is written in. */

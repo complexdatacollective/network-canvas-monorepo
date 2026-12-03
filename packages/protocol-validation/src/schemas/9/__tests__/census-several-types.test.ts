@@ -32,10 +32,11 @@ const PROMPT_FIELDS: Record<CensusType, Fields> = {
   OneToManyDyadCensus: {},
 };
 
-// The base protocol's name generator followed by a census of `stageType`
-// about `types`, asking `prompts` about the `knows` edge type with the given
-// settings, and with the given stage `conditions`. A One-to-Many prompt makes
-// every type of the stage focal and listed unless its settings say otherwise.
+// The base protocol's name generator followed by a census of `stageType`,
+// asking `prompts` about the `knows` edge type with the given settings, and
+// with the given stage `conditions`. Each prompt asks about `types` unless
+// its settings say otherwise: a Dyad Census or Tie Strength Census prompt as
+// its node types, and a One-to-Many prompt as its focal and listed types.
 const NICKNAME = testVariableId('nickname');
 
 const censusProtocol = ({
@@ -78,17 +79,15 @@ const censusProtocol = ({
         id: testId('census'),
         type: stageType,
         label: localized('Census'),
-        subject: { entity: 'node', types },
         ...CENSUS_FIELDS[stageType],
         ...(conditions !== undefined && { conditions }),
         prompts: prompts.map((fields, index) => ({
           id: testId(`census prompt ${index}`),
           text: localized(`Prompt ${index}`),
           createEdge: 'knows',
-          ...(stageType === 'OneToManyDyadCensus' && {
-            focalTypes: types,
-            listedTypes: types,
-          }),
+          ...(stageType === 'OneToManyDyadCensus'
+            ? { focalTypes: types, listedTypes: types }
+            : { nodeTypes: types }),
           ...PROMPT_FIELDS[stageType],
           ...fields,
         })),
@@ -124,7 +123,7 @@ const textWithCondition = localized(
   `{${conditionName}, select, true {Yes} other {No}}`,
 );
 
-describe('a census showing several node types', () => {
+describe('a census prompt about several node types', () => {
   it.each<CensusType>([
     'DyadCensus',
     'TieStrengthCensus',
@@ -153,7 +152,7 @@ describe('a census showing several node types', () => {
     path: 'stages.1.prompts.0.createEdge',
     code: 'custom',
     message:
-      'Edge type "Knows" cannot connect any two of the node types shown on this stage. Choose another edge type, or change the allowed connections of edge type "Knows".',
+      'Edge type "Knows" cannot connect any two of the node types of this prompt. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "Knows".',
   };
 
   it('rejects a dyad prompt whose edge type allows no pair', () => {
@@ -174,24 +173,91 @@ describe('a census showing several node types', () => {
     expect(
       issuesOf({ stageType: 'TieStrengthCensus', knows: PERSON_TO_VENUE }),
     ).toContainEqual(noPairIssue);
-  });
-
-  it('rejects a One-to-Many prompt whose edge type allows no pair', () => {
-    expect(
-      issuesOf({ stageType: 'OneToManyDyadCensus', knows: PERSON_TO_VENUE }),
-    ).toContainEqual(noPairIssue);
-    // On a stage with one node type, the message names that type.
+    // On a prompt about one node type, the message names that type.
     expect(
       issuesOf({
-        stageType: 'OneToManyDyadCensus',
+        stageType: 'TieStrengthCensus',
         types: ['person'],
         knows: PERSON_TO_VENUE,
       }),
     ).toContainEqual({
       ...noPairIssue,
       message:
-        'Edge type "Knows" cannot connect two nodes of type "Person". Choose another edge type, or change the allowed connections of edge type "Knows".',
+        'Edge type "Knows" cannot connect two nodes of type "Person". Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "Knows".',
     });
+  });
+
+  it('judges each prompt by its own node types', () => {
+    // Edges go from a person to a colleague only: a prompt about people and
+    // colleagues has pairs to ask about, and a prompt about people alone has
+    // none.
+    const issues = issuesOf({
+      stageType: 'DyadCensus',
+      prompts: [{}, { nodeTypes: ['person'] }],
+      knows: {
+        directed: true,
+        endpointRules: [{ sourceType: 'person', targetType: 'colleague' }],
+      },
+    });
+    expect(issues).toEqual([
+      {
+        ...noPairIssue,
+        path: 'stages.1.prompts.1.createEdge',
+        message:
+          'Edge type "Knows" cannot connect two nodes of type "Person". Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "Knows".',
+      },
+    ]);
+  });
+
+  it('rejects a node type that the codebook does not define, or that a prompt names twice', () => {
+    expect(
+      issuesOf({
+        stageType: 'DyadCensus',
+        prompts: [{ nodeTypes: ['person', 'no-such-type', 'person'] }],
+      }),
+    ).toEqual([
+      {
+        path: 'stages.1.prompts.0.nodeTypes.1',
+        code: 'custom',
+        message:
+          'Node type "no-such-type" is not defined in the codebook. Remove it from the node types of this prompt.',
+      },
+      {
+        path: 'stages.1.prompts.0.nodeTypes.2',
+        code: 'custom',
+        message: 'Node type "Person" is listed more than once.',
+      },
+    ]);
+  });
+
+  it('requires a Dyad Census and Tie Strength Census prompt to name a node type', () => {
+    for (const stageType of ['DyadCensus', 'TieStrengthCensus'] as const) {
+      for (const nodeTypes of [undefined, []]) {
+        expect(
+          issuesOf({ stageType, prompts: [{ nodeTypes }] }).map(
+            ({ path }) => path,
+          ),
+        ).toContain('stages.1.prompts.0.nodeTypes');
+      }
+    }
+  });
+
+  it('rejects a One-to-Many prompt whose edge type allows no pair', () => {
+    const oneToManyNoPair = {
+      ...noPairIssue,
+      message:
+        'Edge type "Knows" cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "Knows".',
+    };
+    expect(
+      issuesOf({ stageType: 'OneToManyDyadCensus', knows: PERSON_TO_VENUE }),
+    ).toContainEqual(oneToManyNoPair);
+    expect(
+      issuesOf({
+        stageType: 'OneToManyDyadCensus',
+        types: ['person'],
+        knows: PERSON_TO_VENUE,
+      }),
+    ).toContainEqual(oneToManyNoPair);
     // A type paired with itself counts, since the stage has two nodes of it.
     expect(
       issuesOf({
@@ -243,7 +309,7 @@ describe('a census showing several node types', () => {
     ).toEqual([]);
   });
 
-  it('rejects a One-to-Many sort rule that does not follow the stage types', () => {
+  it('rejects a One-to-Many sort rule that does not follow the prompt types', () => {
     const issues = issuesOf({
       stageType: 'OneToManyDyadCensus',
       types: ['person'],
@@ -294,8 +360,8 @@ describe('a census showing several node types', () => {
   // A sort rule's attribute is not checked for existence (a node may not
   // have it yet, and `*` sorts by nomination order), so what a two-type stage
   // must not lose is the row's own type: each rule's attribute is judged
-  // against the type its row names, and a row about a type the stage does not
-  // show is refused.
+  // against the type its row names, and a row about a type that the prompt
+  // does not ask about is refused.
   it('rejects an unknown variable on every per-type row of a two-type One-to-Many', () => {
     const protocol = censusProtocol({
       stageType: 'OneToManyDyadCensus',
@@ -361,8 +427,15 @@ describe('a census showing several node types', () => {
       path: 'stages.1.prompts.0.text.en',
       code: 'custom',
       message:
-        'This text cannot use an attribute of the first node of the pair, because this stage shows several node types, so only the label of the first node of the pair can be shown.',
+        'This text cannot use an attribute of the first node of the pair, because this prompt asks about several node types, so only the label of the first node of the pair can be shown.',
     });
+    // Each prompt is judged by its own node types.
+    expect(
+      issuesOf({
+        stageType: 'DyadCensus',
+        prompts: [{}, { ...prompts[0], nodeTypes: ['person'] }],
+      }).map(({ message }) => message),
+    ).not.toContainEqual(expect.stringContaining('several node types'));
     expect(
       issuesOf({ stageType: 'DyadCensus', types: ['person'], prompts }).map(
         ({ message }) => message,
@@ -508,27 +581,39 @@ describe('the focal and listed node types of a One-to-Many prompt', () => {
     ).toEqual([]);
   });
 
-  it('rejects a focal or listed node type that the stage does not show', () => {
-    const issues = oneToMany(
-      { focalTypes: ['person', 'colleague'], listedTypes: ['colleague'] },
-      {},
-      ['person'],
-    );
+  it('rejects a focal or listed node type that the codebook does not define', () => {
+    const issues = oneToMany({
+      focalTypes: ['person', 'no-such-type'],
+      listedTypes: ['no-such-type'],
+    });
     expect(issues).toContainEqual({
       path: 'stages.1.prompts.0.focalTypes.1',
       code: 'custom',
       message:
-        'Focal node type "Colleague" is not one of the node types shown on this stage. Remove it from the focal node types, or add it to the stage.',
+        'Focal node type "no-such-type" is not defined in the codebook. Remove it from the focal node types.',
     });
     expect(issues).toContainEqual({
       path: 'stages.1.prompts.0.listedTypes.0',
       code: 'custom',
       message:
-        'Listed node type "Colleague" is not one of the node types shown on this stage. Remove it from the listed node types, or add it to the stage.',
+        'Listed node type "no-such-type" is not defined in the codebook. Remove it from the listed node types.',
     });
-    // With no listed type on the stage, the person has nothing to be
+    // With no listed type in the codebook, the person has nothing to be
     // connected to, which the issue above already explains.
     expect(issues).toHaveLength(2);
+  });
+
+  it('accepts focal and listed node types that no other prompt of the stage names', () => {
+    expect(
+      issuesOf({
+        stageType: 'OneToManyDyadCensus',
+        types: ['person'],
+        prompts: [
+          {},
+          { focalTypes: ['colleague'], listedTypes: ['colleague'] },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('rejects a focal or listed node type named twice', () => {
@@ -626,16 +711,10 @@ describe('the focal and listed node types of a One-to-Many prompt', () => {
       ),
     ).toEqual([
       {
-        path: 'stages.1.prompts.0.focalTypes.0',
+        path: 'stages.1.prompts.0.createEdge',
         code: 'custom',
         message:
-          'Edge type "Knows" does not allow an edge to a node of type "Person" from a node of any of the listed node types, so nodes of type "Person" would have no nodes to be asked about. Remove "Person" from the focal node types, add to the listed node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
-      },
-      {
-        path: 'stages.1.prompts.0.listedTypes.0',
-        code: 'custom',
-        message:
-          'Edge type "Knows" does not allow an edge from a node of type "Colleague" to a node of any of the focal node types, so nodes of type "Colleague" would never be listed. Remove "Colleague" from the listed node types, add to the focal node types a node type that it can be connected to, or change the allowed connections of edge type "Knows".',
+          'Edge type "Knows" cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "Knows".',
       },
     ]);
   });

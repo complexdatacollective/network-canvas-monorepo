@@ -95,6 +95,37 @@ const sociogramPromptHighlights = (stage: unknown) => {
   }
 };
 
+// A schema 8 census stage named its one node type as its subject, and its
+// prompts named no node types.
+const censusSubject = (stage: unknown) => {
+  if (
+    !isRecord(stage) ||
+    (stage.type !== 'DyadCensus' &&
+      stage.type !== 'TieStrengthCensus' &&
+      stage.type !== 'OneToManyDyadCensus') ||
+    !Array.isArray(stage.prompts)
+  ) {
+    return;
+  }
+  const types = new Set(
+    stage.prompts.flatMap((prompt: unknown) =>
+      isRecord(prompt)
+        ? [prompt.nodeTypes, prompt.focalTypes, prompt.listedTypes].flatMap(
+            (list) => (Array.isArray(list) ? list : []),
+          )
+        : [],
+    ),
+  );
+  if (types.size !== 1) {
+    throw new Error('A schema 8 census stage has exactly one node type');
+  }
+  const [type] = types;
+  stage.subject = { entity: 'node', type };
+  for (const prompt of stage.prompts) {
+    if (isRecord(prompt)) delete prompt.nodeTypes;
+  }
+};
+
 // A schema 8 One-to-Many Dyad Census named no focal or listed node types,
 // sorted its one node type, and decided for the whole stage whether a node
 // that took its turn left the list.
@@ -251,8 +282,8 @@ const informationItems = (
  * which schema 8 never held, stays localized), Narrative highlights (each
  * the attribute of its entry's one row) and legend edges are ids, Network
  * Composer edges have no label and its one node entry is its stage subject,
- * quick-add attribute and node form, a node stage
- * names its one node type as `subject.type`, each layout is a node attribute
+ * quick-add attribute and node form, a node stage (a census stage among
+ * them) names its one node type as `subject.type`, each layout is a node attribute
 of type `layout` named by the stages that use it (a Sociogram that used
 several layouts stays split), an Anonymisation
  * explanation's heading is a title of its own, a Sociogram prompt's
@@ -313,6 +344,7 @@ export const asSchema8Protocol = (
   for (const stage of document.stages) {
     composerNodeEntry(stage);
     sociogramPromptHighlights(stage);
+    censusSubject(stage);
     oneToManySortRules(stage);
     layoutVariables(stage, document.codebook);
     legendIds(stage);

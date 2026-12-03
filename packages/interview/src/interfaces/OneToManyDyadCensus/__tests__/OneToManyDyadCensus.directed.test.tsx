@@ -119,7 +119,6 @@ const stageWith = ({
   id: testId('otm1'),
   type: 'OneToManyDyadCensus',
   label: { en: 'One to Many' },
-  subject: { entity: 'node', types },
   prompts: [
     {
       id: testId('p1'),

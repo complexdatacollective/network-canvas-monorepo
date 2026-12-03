@@ -403,12 +403,12 @@ describe('Forms & prompts schema conformance', () => {
       id: 'tsc1',
       type: 'TieStrengthCensus',
       label: localized('Tie Strength'),
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
           text: localized('How close?'),
           createEdge: 'knows',
+          nodeTypes: ['person'],
           edgeVariable: 'closeness',
           negativeLabel: localized(negativeLabel),
         },

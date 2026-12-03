@@ -422,9 +422,10 @@ const CENSUS_NODE_ROLES: readonly DynamicValueRole[] = [
 ];
 
 /**
- * The roles at a site whose node can be of any of the stage's node types, so
- * text there names only its label: the nodes a census prompt is about, when
- * the stage shows several node types (`nodeTypeCount`).
+ * The roles at a site whose node can be of several node types, so text there
+ * names only its label: the nodes a census prompt is about, when the prompt
+ * asks about several node types (`nodeTypeCount`). For a One-to-Many Dyad
+ * Census prompt, these are its focal types.
  */
 export const dynamicValueLabelOnlyRolesAt = (
   stage: DynamicValueStage,
@@ -878,7 +879,7 @@ export const dynamicValueStatus = (
   if (context.labelOnlyRoles?.has(parsed.role) === true) {
     return {
       status: 'unavailable',
-      problem: `cannot use ${description}, because this stage shows several node types, so only the label of ${roleName(parsed.role, context)} can be shown`,
+      problem: `cannot use ${description}, because this prompt asks about several node types, so only the label of ${roleName(parsed.role, context)} can be shown`,
     };
   }
   const variable = variableOf(context, parsed.role, parsed.variableId);

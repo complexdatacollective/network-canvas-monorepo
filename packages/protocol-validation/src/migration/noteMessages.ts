@@ -597,6 +597,13 @@ export const migrationNoteMessages = defineMessages({
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "One-to-Many Dyad Census" is the name Architect gives the interface; use the same name Architect uses for it. On this stage, nodes take turns as the focal node, which is the node that the participant is asked about, and the other nodes are shown in a list below it. A prompt is one question that the stage asks.',
   },
+  schema9CensusPromptNodeTypes: {
+    id: 'protocolValidation.migrationNotes.schema9.censusPromptNodeTypes',
+    defaultMessage:
+      'A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Dyad Census", "Tie-Strength Census" and "One-to-Many Dyad Census" are the names Architect gives the interfaces; use the same names Architect uses for them. A node type is a kind of node defined in the codebook, such as Person or Place. A prompt is one question that the stage asks.',
+  },
   schema9SingleLineText: {
     id: 'protocolValidation.migrationNotes.schema9.singleLineText',
     defaultMessage:
@@ -747,6 +754,7 @@ const migrationNoteSets: Record<
       migrationNoteMessages.schema9SociogramTasks,
       migrationNoteMessages.schema9NarrativeBooleanHighlights,
       migrationNoteMessages.schema9OneToManyRemoval,
+      migrationNoteMessages.schema9CensusPromptNodeTypes,
       migrationNoteMessages.schema9SingleLineText,
     ],
   },

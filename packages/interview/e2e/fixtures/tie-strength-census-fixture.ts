@@ -5,10 +5,10 @@ import { parsePairLabel } from './pair-label.js';
 /**
  * Fixture for TieStrengthCensus stages.
  *
- * Iterates every unique unordered pair of subject-type nodes, once per prompt,
- * offering an ordinal "tie strength" choice plus a decline option. Changed
- * answers retain a 350ms selection animation in normal sessions and advance
- * immediately when motion is disabled.
+ * Iterates every unique unordered pair of nodes of each prompt's node types,
+ * once per prompt, offering an ordinal "tie strength" choice plus a decline
+ * option. Changed answers retain a 350ms selection animation in normal
+ * sessions and advance immediately when motion is disabled.
  *
  * Scenarios instantiate this directly (the shared StageFixture only carries a
  * placeholder), so the class is self-contained around a Page.

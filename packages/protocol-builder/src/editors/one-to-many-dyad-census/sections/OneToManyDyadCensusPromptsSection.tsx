@@ -39,9 +39,12 @@ import type {
 import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
 import { fitSortRulesToNodeTypes } from '../../../sections/subject-picker/subjectReset.ts';
-import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
+import {
+  useCodebookNodeTypes,
+  useNewPromptNodeTypes,
+} from '../../dyad-census/sections/censusNodeTypes.ts';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   missingEdgeTypeIssue,
@@ -130,28 +133,28 @@ const messages = defineMessages({
     defaultMessage:
       '{count, plural, one {Focal node type} other {Focal node types}}',
     description:
-      'Label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. On a stage with several node types it labels a list of node types that the researcher ticks. count is the number of node types on the stage.',
+      'Label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. When the codebook has several node types, it labels a list of node types that the researcher ticks. count is the number of node types in the codebook.',
   },
   focalTypesHint: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesHint',
     defaultMessage:
       '{count, plural, one {Nodes of this type are shown one at a time.} other {Nodes of these types are shown one at a time.}}',
     description:
-      'Guidance under the label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types on the stage.',
+      'Guidance under the label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types in the codebook.',
   },
   listedTypesLabel: {
     id: 'protocolBuilder.censusPrompts.oneToManyListedTypesLabel',
     defaultMessage:
       '{count, plural, one {Listed node type} other {Listed node types}}',
     description:
-      'Label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. On a stage with several node types it labels a list of node types that the researcher ticks. count is the number of node types on the stage.',
+      'Label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. When the codebook has several node types, it labels a list of node types that the researcher ticks. count is the number of node types in the codebook.',
   },
   listedTypesHint: {
     id: 'protocolBuilder.censusPrompts.oneToManyListedTypesHint',
     defaultMessage:
       '{count, plural, one {The participant selects nodes of this type from a list.} other {The participant selects nodes of these types from a list.}}',
     description:
-      'Guidance under the label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types on the stage.',
+      'Guidance under the label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types in the codebook.',
   },
   focalTypesRequired: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesRequired',
@@ -168,21 +171,21 @@ const messages = defineMessages({
   cannotGoFrom: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotGoFrom',
     defaultMessage:
-      'An edge of type {edgeType} cannot go from this node type to any node type on this stage.',
+      'An edge of type {edgeType} cannot go from this node type to any node type.',
     description:
       'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never start at it. edgeType is the name of the edge type.',
   },
   cannotGoTo: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotGoTo',
     defaultMessage:
-      'An edge of type {edgeType} cannot go to this node type from any node type on this stage.',
+      'An edge of type {edgeType} cannot go to this node type from any node type.',
     description:
       'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never end at it. edgeType is the name of the edge type.',
   },
   cannotConnect: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotConnect',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to any node type on this stage.',
+      'An edge of type {edgeType} cannot connect this node type to any node type.',
     description:
       'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the undirected edge type never include it. edgeType is the name of the edge type.',
   },
@@ -245,9 +248,16 @@ const messages = defineMessages({
   edgeTypeUnusable: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgeTypeUnusable',
     defaultMessage:
-      'The edge type {edgeType} cannot connect any two of the node types on this stage. Choose another edge type, or change the allowed connections of {edgeType}.',
+      'The edge type {edgeType} cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of {edgeType}.',
     description:
-      'Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the allowed connections of the chosen edge type were changed so that it connects no pair of the stage’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
+      'Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the chosen edge type cannot connect any of the ticked focal node types to any of the ticked listed node types, so the participant would select nothing. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
+  },
+  edgeTypeConnectsNoTypes: {
+    id: 'protocolBuilder.censusPrompts.oneToManyEdgeTypeConnectsNoTypes',
+    defaultMessage:
+      'The edge type {edgeType} cannot connect any two node types in the codebook. Choose another edge type, or change the allowed connections of {edgeType}.',
+    description:
+      'Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the allowed connections of the chosen edge type include no pair of the node types in the codebook. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
   },
   focalTypesWithoutPartner: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesWithoutPartner',
@@ -389,16 +399,16 @@ const effectiveRole = (
     : 'source';
 
 /**
- * The prompt's focal and listed node types. A stage with one node type has
- * no choice to make, so both are that type.
+ * The prompt's focal and listed node types. A codebook with one node type
+ * leaves no choice to make, so both are that type.
  */
 const selectionOf = (
-  stageNodeTypes: readonly string[],
+  codebookTypes: readonly string[],
   focal: unknown,
   listed: unknown,
 ): OneToManySelection =>
-  stageNodeTypes.length === 1
-    ? { focal: stageNodeTypes, listed: stageNodeTypes }
+  codebookTypes.length === 1
+    ? { focal: codebookTypes, listed: codebookTypes }
     : { focal: stringsOf(focal) ?? [], listed: stringsOf(listed) ?? [] };
 
 const DIAGRAM_MESSAGES: Record<ConnectionDirection, MessageDescriptor> = {
@@ -447,7 +457,7 @@ function useUnavailableReason(
   );
 }
 
-/** One end of the diagram on a stage with one node type, which cannot change. */
+/** One end of the diagram when the codebook has one node type, which cannot change. */
 function StaticEnd({
   label,
   hint,
@@ -467,9 +477,9 @@ const LISTED_REQUIRED = createMessageError(messages.listedTypesRequired);
 
 /**
  * The node types at the two ends of the prompt's edges, drawn as the edge
- * itself. On a stage with several node types, each end is a list of the
- * stage's node types, and a type that the edge type cannot connect there is
- * shown but cannot be ticked, with the reason under it.
+ * itself. When the codebook has several node types, each end is a list of
+ * them, and a type that the edge type cannot connect there is shown but
+ * cannot be ticked, with the reason under it.
  */
 function OneToManyEnds({
   connection,
@@ -483,11 +493,16 @@ function OneToManyEnds({
   names: EntityTypeNames;
 }>) {
   const intl = useAppIntl();
-  const { codebook, edgeType, stageNodeTypes, focalRole } = connection;
+  const {
+    codebook,
+    edgeType,
+    nodeTypes: codebookTypes,
+    focalRole,
+  } = connection;
   const directed = isDirectedEdgeType(codebook, edgeType);
   const direction = connectionDirection(directed, focalRole);
   const edgeTypeName = names.edgeType(edgeType);
-  const count = stageNodeTypes.length;
+  const count = codebookTypes.length;
   const focalReason = useUnavailableReason(
     connection,
     'focal',
@@ -502,10 +517,6 @@ function OneToManyEnds({
     edgeTypeName,
     directed,
   );
-  const offerStageType = useCallback(
-    (type: string) => stageNodeTypes.includes(type),
-    [stageNodeTypes],
-  );
   const description = intl.formatMessage(DIAGRAM_MESSAGES[direction], {
     edgeType: edgeTypeName,
     focalTypes: intl.formatList(selection.focal.map(names.nodeType)),
@@ -517,17 +528,18 @@ function OneToManyEnds({
   const listedHint = intl.formatMessage(messages.listedTypesHint, { count });
 
   // The fields are given the fitted selection when they appear, so that a
-  // new prompt starts with every type that works at each end.
+  // new prompt that starts with the previous prompt's types keeps only those
+  // that work with its edge type.
   const initial = fitOneToManySelection(
     connection,
     selectionOf(
-      stageNodeTypes,
+      codebookTypes,
       item[FOCAL_TYPES_FIELD],
       item[LISTED_TYPES_FIELD],
     ),
   );
 
-  const [onlyType] = stageNodeTypes;
+  const [onlyType] = codebookTypes;
   if (count === 1 && onlyType !== undefined) {
     return (
       <OneToManyDiagram
@@ -556,7 +568,6 @@ function OneToManyEnds({
           label={focalLabel}
           hint={focalHint}
           component={NodeTypeListPickerField}
-          offerType={offerStageType}
           unavailableReason={focalReason}
           initialValue={[...initial.focal]}
           required={FOCAL_REQUIRED}
@@ -568,7 +579,6 @@ function OneToManyEnds({
           label={listedLabel}
           hint={listedHint}
           component={NodeTypeListPickerField}
-          offerType={offerStageType}
           unavailableReason={listedReason}
           initialValue={[...initial.listed]}
           required={LISTED_REQUIRED}
@@ -584,8 +594,8 @@ const typesOfKey = (key: string) => (key === '' ? [] : key.split('\n'));
 
 /**
  * Keeps the focal and listed node types working together as the researcher
- * edits. A new edge type or role keeps the types that still work and fills an
- * end that is left with none. Unticking a type drops each type at the other
+ * edits. A new edge type or role keeps the types that still work, and adds
+ * none. Unticking a type drops each type at the other
  * end that has nothing left to connect to. The sort rules about a type that
  * leaves an end go with it, but opening a prompt changes none of its rules:
  * saving it fits them to its types (see `collapseRow`).
@@ -606,7 +616,7 @@ function useKeepSelectionWorking(
 
   useEffect(() => {
     if (storeApi === undefined || connection === undefined) return;
-    if (connection.stageNodeTypes.length < 2) return;
+    if (connection.nodeTypes.length < 2) return;
     const state = storeApi.getState();
     if (state.getFieldState(FOCAL_TYPES_FIELD) === undefined) return;
     if (state.getFieldState(LISTED_TYPES_FIELD) === undefined) return;
@@ -662,7 +672,7 @@ function useKeepSelectionWorking(
 function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
+  const codebookTypes = useCodebookNodeTypes();
   const names = useEntityTypeNames();
   const values = useFormValue([
     CREATE_EDGE_FIELD,
@@ -685,13 +695,15 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
         );
   const usable =
     edgeType !== undefined &&
-    stageNodeTypes.length > 0 &&
-    edgeTypeAllowsAnyPair(codebook, edgeType, stageNodeTypes);
+    codebookTypes.length > 0 &&
+    edgeTypeAllowsAnyPair(codebook, edgeType, codebookTypes);
 
   const connection = useMemo(
     () =>
-      usable ? { codebook, edgeType, stageNodeTypes, focalRole } : undefined,
-    [codebook, edgeType, focalRole, stageNodeTypes, usable],
+      usable
+        ? { codebook, edgeType, nodeTypes: codebookTypes, focalRole }
+        : undefined,
+    [codebook, edgeType, focalRole, codebookTypes, usable],
   );
   // Keyed by content, so that the effect that keeps the selection working
   // runs only when a type changes.
@@ -699,8 +711,8 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
   const listedKey = typesKey(values.listedTypes ?? item[LISTED_TYPES_FIELD]);
   const selection = useMemo(
     () =>
-      selectionOf(stageNodeTypes, typesOfKey(focalKey), typesOfKey(listedKey)),
-    [focalKey, listedKey, stageNodeTypes],
+      selectionOf(codebookTypes, typesOfKey(focalKey), typesOfKey(listedKey)),
+    [focalKey, listedKey, codebookTypes],
   );
   useKeepSelectionWorking(connection, selection);
 
@@ -783,7 +795,7 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
   ) : undefined;
 
   const sortTypes = (types: readonly string[]) =>
-    types.length > 0 ? types : stageNodeTypes;
+    types.length > 0 ? types : codebookTypes;
 
   return (
     <>
@@ -881,11 +893,11 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
 function OneToManyDyadCensusPromptPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
+  const codebookTypes = useCodebookNodeTypes();
   const names = useEntityTypeNames();
   const edgeType = edgeTypeOf(item[CREATE_EDGE_FIELD]);
   const selection = selectionOf(
-    stageNodeTypes,
+    codebookTypes,
     item[FOCAL_TYPES_FIELD],
     item[LISTED_TYPES_FIELD],
   );
@@ -915,8 +927,7 @@ function OneToManyDyadCensusPromptPreview({ item }: RowPreviewProps) {
   );
 }
 
-/** A new prompt asks about each pair once, wherever a pair comes up twice. */
-const newPromptAsksOnce = () => ({ [REMOVAL_FIELD]: true });
+const PROMPT_NODE_TYPE_KEYS = [FOCAL_TYPES_FIELD, LISTED_TYPES_FIELD];
 
 /**
  * The questions a One-to-Many Dyad Census asks: each node of the focal node
@@ -925,12 +936,17 @@ const newPromptAsksOnce = () => ({ [REMOVAL_FIELD]: true });
  */
 export default function OneToManyDyadCensusPromptsSection() {
   const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
+  const codebookTypes = useCodebookNodeTypes();
   const names = useEntityTypeNames();
+  const newPromptTypes = useNewPromptNodeTypes(PROMPT_NODE_TYPE_KEYS);
+  const newPrompt = useCallback(
+    () => ({ ...newPromptTypes(), [REMOVAL_FIELD]: true }),
+    [newPromptTypes],
+  );
 
   /**
    * The saved shape of a prompt: its focal and listed node types (the
-   * stage's one type on a stage with one), a focal role only when it is the
+   * codebook's one node type when it has one), a focal role only when it is the
    * target of a directed edge type, the order of the focal nodes fitted to
    * the focal types and the order of the list fitted to the listed types,
    * and the removal setting only when it is on. An absent setting keeps nodes
@@ -953,7 +969,7 @@ export default function OneToManyDyadCensusPromptsSection() {
         ...rest
       } = row;
       const { focal, listed } = selectionOf(
-        stageNodeTypes,
+        codebookTypes,
         focalTypes,
         listedTypes,
       );
@@ -969,13 +985,15 @@ export default function OneToManyDyadCensusPromptsSection() {
         ...(removal === true ? { [REMOVAL_FIELD]: true } : {}),
       };
     },
-    [codebook, stageNodeTypes],
+    [codebook, codebookTypes],
   );
 
   /**
-   * Refuses a prompt that the dialog could not keep working: one whose edge
-   * type, or the allowed connections of its edge type, changed in the
-   * codebook while the dialog was open.
+   * Refuses a prompt that would ask the participant nothing, or that names a
+   * node type with nothing to connect to at the other end. The dialog keeps
+   * its types working as the researcher edits, so this catches an edge type,
+   * or the allowed connections of an edge type, that changed in the codebook
+   * while the dialog was open.
    */
   const beforeSave = useCallback(
     (row: RowValues): RowSaveOutcome => {
@@ -987,27 +1005,37 @@ export default function OneToManyDyadCensusPromptsSection() {
       const edgeType = edgeTypeOf(row[CREATE_EDGE_FIELD]);
       if (missing !== undefined) {
         fieldErrors[CREATE_EDGE_FIELD] = [missing];
-      } else if (edgeType !== undefined && stageNodeTypes.length > 0) {
+      } else if (edgeType !== undefined) {
         const edgeTypeName = names.edgeType(edgeType);
-        if (!edgeTypeAllowsAnyPair(codebook, edgeType, stageNodeTypes)) {
+        const chosen = selectionOf(
+          codebookTypes,
+          row[FOCAL_TYPES_FIELD],
+          row[LISTED_TYPES_FIELD],
+        );
+        const connection = {
+          codebook,
+          edgeType,
+          nodeTypes: codebookTypes,
+          focalRole: effectiveRole(codebook, edgeType, row[FOCAL_ROLE_FIELD]),
+        };
+        const stranded = oneToManyTypesWithoutPartner(connection, chosen);
+        if (!edgeTypeAllowsAnyPair(codebook, edgeType, codebookTypes)) {
+          fieldErrors[CREATE_EDGE_FIELD] = [
+            createMessageError(messages.edgeTypeConnectsNoTypes, {
+              edgeType: edgeTypeName,
+            }),
+          ];
+        } else if (
+          chosen.focal.length > 0 &&
+          chosen.listed.length > 0 &&
+          stranded.focal.length === chosen.focal.length
+        ) {
           fieldErrors[CREATE_EDGE_FIELD] = [
             createMessageError(messages.edgeTypeUnusable, {
               edgeType: edgeTypeName,
             }),
           ];
-        } else if (stageNodeTypes.length > 1) {
-          const connection = {
-            codebook,
-            edgeType,
-            stageNodeTypes,
-            focalRole: effectiveRole(codebook, edgeType, row[FOCAL_ROLE_FIELD]),
-          };
-          const chosen = selectionOf(
-            stageNodeTypes,
-            row[FOCAL_TYPES_FIELD],
-            row[LISTED_TYPES_FIELD],
-          );
-          const stranded = oneToManyTypesWithoutPartner(connection, chosen);
+        } else {
           const strandedError = (
             message: MessageDescriptor,
             types: readonly string[],
@@ -1036,7 +1064,7 @@ export default function OneToManyDyadCensusPromptsSection() {
         ? { row }
         : { refused: { fieldErrors } };
     },
-    [codebook, names, stageNodeTypes],
+    [codebook, names, codebookTypes],
   );
 
   return (
@@ -1045,7 +1073,8 @@ export default function OneToManyDyadCensusPromptsSection() {
       PromptPreview={OneToManyDyadCensusPromptPreview}
       beforeSave={beforeSave}
       collapseRow={collapseRow}
-      itemTemplate={newPromptAsksOnce}
+      itemTemplate={newPrompt}
+      requiresSubject={false}
     />
   );
 }

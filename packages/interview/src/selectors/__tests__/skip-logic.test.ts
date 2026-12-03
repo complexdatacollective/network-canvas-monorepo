@@ -57,13 +57,14 @@ const availabilityOf = (
 const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
   getLastAvailableAuthoredStageIndex({ stages, codebook: {} }, on);
 
-// A census asks its prompts about this edge type.
-// A One-to-Many census reads the focal and listed node types too, which the
-// other censuses ignore.
+// A census asks its prompts about this edge type. A Dyad or Tie Strength
+// census reads the prompt's node types, and a One-to-Many census reads its
+// focal and listed node types.
 const censusPromptsFor = (types: readonly string[]) => [
   {
     id: 'census-prompt',
     createEdge: FRIEND,
+    nodeTypes: types,
     focalTypes: types,
     listedTypes: types,
   },
@@ -504,12 +505,14 @@ describe('buildStageAvailabilityMap', () => {
           const empty = {
             id: 'owns-prompt',
             createEdge: OWNS,
+            nodeTypes: types,
             focalTypes: types,
             listedTypes: types,
           };
           const withPairs = {
             id: 'friend-prompt',
             createEdge: FRIEND,
+            nodeTypes: types,
             focalTypes: types,
             listedTypes: types,
           };
@@ -530,6 +533,36 @@ describe('buildStageAvailabilityMap', () => {
           expect(
             kinds(stages, withEntities([node('alex'), node('sam')]), rules),
           ).toEqual(['available', 'available', 'available', 'available']);
+        },
+      );
+
+      it.each(['DyadCensus', 'TieStrengthCensus'] as const)(
+        "asks each %s prompt only about the nodes of the prompt's own node types",
+        (type) => {
+          const prompt = (id: string, nodeTypes: string[]) => ({
+            id,
+            createEdge: FRIEND,
+            nodeTypes,
+          });
+          const stages = [
+            {
+              id: 'census',
+              type,
+              prompts: [prompt('people', [PERSON]), prompt('pets', [PET])],
+            },
+            finishStage(),
+          ];
+
+          // One person and one pet: neither prompt has a pair.
+          expect(
+            kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+          ).toEqual(['empty', 'available']);
+          expect(
+            kinds(
+              stages,
+              withEntities([node('alex'), node('rex', PET), node('tom', PET)]),
+            ),
+          ).toEqual(['available', 'available']);
         },
       );
     });

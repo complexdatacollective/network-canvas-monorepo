@@ -1,6 +1,6 @@
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
+import { networkFilter } from '../../sections/network-filter/networkFilter.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
-import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
 import { dyadCensusPrompts } from './sections/dyadCensusPrompts.tsx';
 
@@ -12,7 +12,7 @@ import { dyadCensusPrompts } from './sections/dyadCensusPrompts.tsx';
  * before this one rather than a part of it.
  */
 export const dyadCensusStageEditor = defineStageEditor('DyadCensus', [
-  subjectPicker({ entity: 'node', filter: true }),
+  networkFilter(),
   dyadCensusPrompts(),
   skipLogic(),
   interviewerGuidance(),

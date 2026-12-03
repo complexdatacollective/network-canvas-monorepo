@@ -254,7 +254,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'subject-type-restriction',
-      covers: ['subject.types'],
+      covers: ['prompts[].nodeTypes'],
       // Multiple sequential auto-advances under parallel matrix load; triple
       // the timeout for headroom.
       slow: true,
@@ -268,8 +268,12 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('DyadCensus', {
           subject: { entity: 'node', types: [person.id] },
         });
-        stage.addPrompt({ text: 'Do they know each other?' });
-        // Both node types coexist in the shared graph; only Person is the subject.
+        stage.addPrompt({
+          text: 'Do they know each other?',
+          nodeTypes: [person.id],
+        });
+        // Both node types coexist in the shared graph; the prompt asks only
+        // about Person nodes.
         synth.addManualNode(stage.id, person.id, 'person-alpha', {
           [personName.id]: 'Alpha',
         });

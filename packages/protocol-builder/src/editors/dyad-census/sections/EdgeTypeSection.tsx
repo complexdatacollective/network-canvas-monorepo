@@ -14,8 +14,8 @@ import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { codebookLabel } from '../../../rules/ruleCodebook.ts';
-import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import type { EntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
 import { censusMessages } from './censusMessages.ts';
 
 /**
@@ -59,38 +59,6 @@ const messages = defineMessages({
     description:
       'One pair of node types that an undirected edge type allows, in the list under the edge type in a census prompt dialog: an edge can connect a node of type first and a node of type second.',
   },
-  unusableTitle: {
-    id: 'protocolBuilder.censusPrompts.edgeTypeUnusableTitle',
-    defaultMessage: 'Cannot be used on this stage',
-    description:
-      'Heading over the edge types that a census prompt cannot use, because their allowed connections do not permit any pair of the node types that the stage shows. They are shown under the edge types that can be chosen, and cannot be chosen themselves.',
-  },
-  unusableOneType: {
-    id: 'protocolBuilder.censusPrompts.edgeTypeUnusableOneType',
-    defaultMessage:
-      'Its allowed connections do not include an edge between two nodes of type {nodeType}.',
-    description:
-      'Why an edge type cannot be used on a census stage that shows one node type. nodeType is the name of that node type. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
-  },
-  unusableSeveralTypes: {
-    id: 'protocolBuilder.censusPrompts.edgeTypeUnusableSeveralTypes',
-    defaultMessage:
-      'Its allowed connections do not include an edge between any two of the node types on this stage, which are {nodeTypes}.',
-    description:
-      'Why an edge type cannot be used on a census stage that shows several node types. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
-  },
-  editConnections: {
-    id: 'protocolBuilder.censusPrompts.edgeTypeEditConnections',
-    defaultMessage: 'Edit allowed connections',
-    description:
-      'Button beside an edge type that a census stage cannot use. It opens the edge type editor, where the researcher can change the allowed connections. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
-  },
-  editConnectionsName: {
-    id: 'protocolBuilder.censusPrompts.edgeTypeEditConnectionsName',
-    defaultMessage: 'Edit allowed connections of {edgeType}',
-    description:
-      'Accessible name of the button beside an edge type that a census stage cannot use, read by screen readers. edgeType is the name of the edge type. It must begin with the same words as the visible button, “Edit allowed connections”.',
-  },
 });
 
 export const CREATE_EDGE_FIELD = 'createEdge';
@@ -131,31 +99,40 @@ export const missingEdgeTypeIssue = (
     : undefined;
 
 /**
- * The save-time refusal for a census prompt whose edge type cannot connect any
- * pair of the stage's node types, so that the participant would not be asked
- * about any pair of nodes. The picker does not offer such a type, but a prompt
- * can still name one: a type created from the picker is selected whatever its
- * allowed connections, a stored prompt may already name one, and the allowed
- * connections can change while the dialog is open.
+ * The save-time refusal for a Dyad Census or Tie-Strength Census prompt whose
+ * edge type cannot connect any two of the prompt's node types, so that the
+ * participant would not be asked about any pair of nodes. The node type
+ * checkboxes do not let the researcher tick only such types, but a prompt can
+ * still name them: the edge type can be changed after the node types are
+ * ticked, a stored prompt may already name them, and the allowed connections
+ * can change while the dialog is open.
  *
- * `undefined` for a prompt naming no edge type, or one that the codebook does
- * not have: those are the required rule's and `missingEdgeTypeIssue`'s.
+ * `undefined` for a prompt naming no edge type or no node types, or an edge
+ * type that the codebook does not have: those are the required rules' and
+ * `missingEdgeTypeIssue`'s.
  */
 export const unusableEdgeTypeIssue = (
   codebook: EdgeRulesCodebook,
   typeId: unknown,
-  stageNodeTypes: readonly string[],
-  edgeTypeName: (typeId: string) => string,
-): string | undefined =>
-  typeof typeId === 'string' &&
-  codebook.edge !== undefined &&
-  Object.hasOwn(codebook.edge, typeId) &&
-  stageNodeTypes.length > 0 &&
-  !edgeTypeAllowsAnyPair(codebook, typeId, stageNodeTypes)
-    ? createMessageError(censusMessages.edgeTypeUnusable, {
-        edgeType: edgeTypeName(typeId),
-      })
-    : undefined;
+  nodeTypes: readonly string[],
+  names: EntityTypeNames,
+): string | undefined => {
+  if (
+    typeof typeId !== 'string' ||
+    codebook.edge === undefined ||
+    !Object.hasOwn(codebook.edge, typeId) ||
+    nodeTypes.length === 0 ||
+    edgeTypeAllowsAnyPair(codebook, typeId, nodeTypes)
+  ) {
+    return undefined;
+  }
+  const [onlyType] = nodeTypes;
+  return createMessageError(censusMessages.edgeTypeUnusable, {
+    count: nodeTypes.length,
+    edgeType: names.edgeType(typeId),
+    nodeType: onlyType === undefined ? '' : names.nodeType(onlyType),
+  });
+};
 
 export type EdgeTypeSectionProps = Readonly<{
   /**
@@ -175,9 +152,7 @@ export type EdgeTypeSectionProps = Readonly<{
   requiredMessage: string;
   /**
    * Says under each edge type whether it is directed and which node types
-   * its allowed connections permit, and lists the types that cannot be used
-   * on the stage under the others, with the reason and a way to edit them.
-   * Without it, a type that cannot be used is not shown.
+   * its allowed connections permit.
    */
   describeConnections?: boolean;
 }>;
@@ -190,8 +165,8 @@ export type EdgeTypeSectionProps = Readonly<{
  * researcher whose protocol has no connection type yet makes one from inside
  * the picker, which is where they went looking for it.
  *
- * A type whose endpoint rules allow no pair of the stage's node types could
- * never be asked about here, so it is not offered.
+ * Every edge type is offered. The pairs that a type can connect are judged
+ * against the node types of the prompt, which the researcher can still change.
  */
 export default function EdgeTypeSection({
   title,
@@ -203,17 +178,7 @@ export default function EdgeTypeSection({
 }: EdgeTypeSectionProps) {
   const intl = useAppIntl();
   const { codebook: protocolCodebook } = useProtocolContext();
-  const nodeTypes = useStageNodeTypes();
-  const offerType = useMemo(
-    () =>
-      nodeTypes.length === 0
-        ? undefined
-        : (edgeType: string, codebook: EdgeRulesCodebook) =>
-            edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
-    [nodeTypes],
-  );
-
-  const connectionWords = useMemo(() => {
+  const describeType = useMemo(() => {
     if (!describeConnections) return undefined;
     const nodeTypeName = (type: string) =>
       codebookLabel(
@@ -223,7 +188,7 @@ export default function EdgeTypeSection({
           : undefined,
         type,
       );
-    const describeType = (edgeType: string, codebook: EdgeRulesCodebook) => {
+    return (edgeType: string, codebook: EdgeRulesCodebook) => {
       const directed = isDirectedEdgeType(codebook, edgeType);
       const rules = getEndpointRules(codebook, edgeType);
       if (rules === undefined) {
@@ -250,26 +215,7 @@ export default function EdgeTypeSection({
         { pairs },
       );
     };
-    return {
-      describeType,
-      unofferedTypes: {
-        title: intl.formatMessage(messages.unusableTitle),
-        reason: () =>
-          nodeTypes.length === 1
-            ? intl.formatMessage(messages.unusableOneType, {
-                nodeType: nodeTypeName(nodeTypes[0] ?? ''),
-              })
-            : intl.formatMessage(messages.unusableSeveralTypes, {
-                nodeTypes: intl.formatList(nodeTypes.map(nodeTypeName)),
-              }),
-        editLabel: intl.formatMessage(messages.editConnections),
-        editName: (typeLabel: string) =>
-          intl.formatMessage(messages.editConnectionsName, {
-            edgeType: typeLabel,
-          }),
-      },
-    };
-  }, [describeConnections, intl, nodeTypes, protocolCodebook]);
+  }, [describeConnections, intl, protocolCodebook]);
 
   const control = (
     <Field<typeof EntityTypePickerField>
@@ -278,13 +224,7 @@ export default function EdgeTypeSection({
       entityType="edge"
       label={label}
       {...(hint === undefined ? {} : { hint })}
-      {...(offerType === undefined ? {} : { offerType })}
-      {...(connectionWords === undefined
-        ? {}
-        : {
-            describeType: connectionWords.describeType,
-            unofferedTypes: connectionWords.unofferedTypes,
-          })}
+      {...(describeType === undefined ? {} : { describeType })}
       required={requiredMessage}
     />
   );

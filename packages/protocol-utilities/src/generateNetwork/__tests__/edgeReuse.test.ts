@@ -72,9 +72,13 @@ function dyadCensus(id: string): Stage {
     id,
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 }

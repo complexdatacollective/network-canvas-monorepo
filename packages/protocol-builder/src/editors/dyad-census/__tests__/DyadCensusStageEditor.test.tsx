@@ -178,13 +178,12 @@ describe('creating a dyad census stage', () => {
   /**
    * The other half of the same journey: the researcher writes what the template
    * does not carry, and the new stage saves. The name is the one the editor
-   * PROPOSED, never typed, and it follows the type they pick on the way.
+   * PROPOSED, never typed.
    */
   it('saves the new stage once its prompt is written', async () => {
     const harness = renderStageEditor(createFixture());
 
     await waitFor(() => expect(stageNameInput()).toHaveValue('Dyad Census #2'));
-    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
@@ -194,6 +193,7 @@ describe('creating a dyad census stage', () => {
       'Do they know?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await harness.user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -202,14 +202,14 @@ describe('creating a dyad census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'DyadCensus',
-      label: { 'en-US': 'Person Dyad Census' },
-      subject: { entity: 'node', types: [PERSON] },
+      label: { 'en-US': 'Dyad Census #2' },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {
         id: expect.any(String) as unknown as string,
         text: { 'en-US': 'Do they know?' },
         createEdge: KNOWS,
+        nodeTypes: [PERSON],
       },
     ]);
   });

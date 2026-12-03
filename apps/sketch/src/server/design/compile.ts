@@ -1356,6 +1356,8 @@ export const compile = (
             out.focalTypes = [nodeKey.get(s.nodeTypeId)];
             out.listedTypes = [nodeKey.get(s.nodeTypeId)];
             out.removeAfterConsideration = true;
+          } else {
+            out.nodeTypes = [nodeKey.get(s.nodeTypeId)];
           }
           if (type === 'TieStrengthCensus')
             Object.assign(out, {
@@ -1375,7 +1377,6 @@ export const compile = (
         });
         const st = withFilter({
           ...base(s.id, type, label(s.id, humanise(s.id))),
-          subject: nodeSubject(s.nodeTypeId),
           prompts,
         });
         push(st, src);

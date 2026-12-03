@@ -37,7 +37,10 @@ import Pair from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { markdownSource } from '../../dynamicValues/resolveDynamicText';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
@@ -45,7 +48,7 @@ import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import { getCensusSteps } from '../../selectors/dyad-census';
+import { countCensusSteps, getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
@@ -168,14 +171,8 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const [isForwards, setIsForwards] = useState(true);
   const [pairIndex, setPairIndex] = useState(0);
 
-  const {
-    promptIndex,
-    prompt: { createEdge, edgeVariable, negativeLabel },
-  } = usePrompts<{
-    createEdge: string;
-    edgeVariable?: string;
-    negativeLabel: LocalizedString;
-  }>();
+  const { promptIndex, prompt } = usePrompts<(typeof stage.prompts)[number]>();
+  const { createEdge, edgeVariable, negativeLabel } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
@@ -184,14 +181,16 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const codebook = useSelector(getCodebook);
   const directed = isDirectedEdgeType(codebook, createEdge);
   const pairs = useMemo(
-    () => getCensusSteps(codebook, { createEdge }, nodes),
-    [codebook, createEdge, nodes],
+    () => getCensusSteps(codebook, prompt, nodes),
+    [codebook, prompt, nodes],
   );
   const hasPairs = pairs.length > 0;
   const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
     stage.prompts,
     nodes,
+    countCensusSteps,
   );
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const edgeVariableDefinition = edgeVariable
     ? codebook.edge?.[createEdge]?.variables?.[edgeVariable]
@@ -432,6 +431,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
   const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
+    ...promptValues,
     attributes: {
       dyadSource: fromNode?.[entityAttributesProperty],
       dyadTarget: toNode?.[entityAttributesProperty],

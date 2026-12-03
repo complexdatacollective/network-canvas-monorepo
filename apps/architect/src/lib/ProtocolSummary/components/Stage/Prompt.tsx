@@ -569,7 +569,6 @@ const DyadCensusPair = ({
 const dyadCensusRows = (
   stageType: string | undefined,
   prompt: Record<string, unknown>,
-  stageNodeTypes: readonly string[],
   codebook: CurrentProtocol['codebook'],
   intl: IntlShape,
 ): ReactNode[][] => {
@@ -580,9 +579,11 @@ const dyadCensusRows = (
   ) {
     return [];
   }
-  const asked = getCensusTypePairs(codebook, edgeType, stageNodeTypes).filter(
-    ({ questions }) => questions !== 'none',
-  );
+  const asked = getCensusTypePairs(
+    codebook,
+    edgeType,
+    stringsOf(prompt.nodeTypes),
+  ).filter(({ questions }) => questions !== 'none');
   if (asked.length === 0) return [];
   return [
     [
@@ -655,8 +656,6 @@ type PromptProps = {
   text: LocalizedString;
   /** The type of the stage the prompt belongs to. */
   stageType?: string;
-  /** The node types of the stage that the prompt belongs to. */
-  stageNodeTypes?: readonly string[];
   additionalAttributes?: Array<{
     variable: string;
     value: unknown;
@@ -673,7 +672,6 @@ type PromptProps = {
 const Prompt = ({
   text,
   stageType,
-  stageNodeTypes = [],
   additionalAttributes = [],
   ...prompt
 }: PromptProps) => {
@@ -688,7 +686,7 @@ const Prompt = ({
     ],
     ...taskRows(stageType, prompt, intl),
     ...attributes.reduce(reduceAttribute(prompt, intl), [] as ReactNode[][]),
-    ...dyadCensusRows(stageType, prompt, stageNodeTypes, codebook, intl),
+    ...dyadCensusRows(stageType, prompt, codebook, intl),
     ...oneToManyRows(stageType, prompt, codebook, intl),
     ...highlightRows(prompt.highlight, intl),
   ];

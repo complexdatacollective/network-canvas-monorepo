@@ -449,12 +449,12 @@ const protocolDocument = () => ({
       id: 'dyadCensus',
       type: 'DyadCensus',
       label: localized('Pairs'),
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
           text: localized('Do they know each other?'),
           createEdge: 'knows',
+          nodeTypes: ['person'],
         },
       ],
     },
@@ -462,12 +462,12 @@ const protocolDocument = () => ({
       id: 'tieStrength',
       type: 'TieStrengthCensus',
       label: localized('Tie strength'),
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
           text: localized('How well?'),
           createEdge: 'knows',
+          nodeTypes: ['person'],
           edgeVariable: 'tieStrength',
           negativeLabel: localized('Not at all'),
         },
@@ -543,7 +543,6 @@ const protocolDocument = () => ({
       id: 'oneToMany',
       type: 'OneToManyDyadCensus',
       label: localized('One to many'),
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',

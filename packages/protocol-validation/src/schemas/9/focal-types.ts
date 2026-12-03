@@ -13,34 +13,35 @@ type NamedEdgeRulesCodebook = EdgeRulesCodebook & {
 
 type OneToManyTypeIssue = { path: (string | number)[]; message: string };
 
+const isCodebookNodeType = (codebook: EdgeRulesCodebook, type: string) =>
+  codebook.node !== undefined && Object.hasOwn(codebook.node, type);
+
 /**
  * The focal and the listed node types of a One-to-Many Dyad Census prompt
  * creating `edgeType` that have nothing at the other end: each focal type
  * that the edge type connects to none of `listedTypes`, and each listed type
  * that it connects to none of `focalTypes`, with every focal node at the
- * `focalRole` end. A type that is not one of the stage's `nodeTypes` is left
- * out on both sides, and each type is named once, in the order of its list.
+ * `focalRole` end. A type that the codebook does not define is left out on
+ * both sides, and each type is named once, in the order of its list.
  */
 export const findOneToManyTypesWithoutPartner = ({
   codebook,
   edgeType,
-  nodeTypes,
   focalTypes,
   listedTypes,
   focalRole,
 }: {
   codebook: EdgeRulesCodebook;
   edgeType: string;
-  nodeTypes: readonly string[];
   focalTypes: readonly string[];
   listedTypes: readonly string[];
   focalRole: FocalRole;
 }): { focal: string[]; listed: string[] } => {
-  const onStage = (types: readonly string[]) => [
-    ...new Set(types.filter((type) => nodeTypes.includes(type))),
+  const defined = (types: readonly string[]) => [
+    ...new Set(types.filter((type) => isCodebookNodeType(codebook, type))),
   ];
-  const focal = onStage(focalTypes);
-  const listed = onStage(listedTypes);
+  const focal = defined(focalTypes);
+  const listed = defined(listedTypes);
   return {
     focal: focal.filter(
       (focalType) =>
@@ -62,6 +63,30 @@ export const findOneToManyTypesWithoutPartner = ({
   };
 };
 
+/**
+ * Whether an edge of `edgeType` can join some focal node of a One-to-Many
+ * Dyad Census prompt to some node listed for it, with every focal node at
+ * the `focalRole` end.
+ */
+export const oneToManyPromptHasPair = ({
+  codebook,
+  edgeType,
+  focalTypes,
+  listedTypes,
+  focalRole,
+}: {
+  codebook: EdgeRulesCodebook;
+  edgeType: string;
+  focalTypes: readonly string[];
+  listedTypes: readonly string[];
+  focalRole: FocalRole;
+}): boolean =>
+  focalTypes.some(
+    (focalType) =>
+      getListedNodeTypes(codebook, edgeType, focalType, listedTypes, focalRole)
+        .length > 0,
+  );
+
 const SIDES = [
   { side: 'focal', key: 'focalTypes', label: 'Focal', list: 'focal' },
   { side: 'listed', key: 'listedTypes', label: 'Listed', list: 'listed' },
@@ -69,16 +94,15 @@ const SIDES = [
 
 /**
  * The problems with the node types of a One-to-Many Dyad Census prompt: each
- * focal and each listed type must be one of the stage's node types and
- * appear once in its list. When `judgeConnections` is set, each focal type
- * must also have a listed type that the edge type connects it to, and each
- * listed type a focal type, with every focal node at the `focalRole` end.
+ * focal and each listed type must be defined in the codebook and appear once
+ * in its list. When `judgeConnections` is set, each focal type must also
+ * have a listed type that the edge type connects it to, and each listed type
+ * a focal type, with every focal node at the `focalRole` end.
  */
 export const findOneToManyTypeProblems = ({
   codebook,
   edgeType,
   edgeTypeName,
-  nodeTypes,
   focalTypes,
   listedTypes,
   focalRole,
@@ -88,7 +112,6 @@ export const findOneToManyTypeProblems = ({
   codebook: NamedEdgeRulesCodebook;
   edgeType: string;
   edgeTypeName: string;
-  nodeTypes: readonly string[];
   focalTypes: readonly string[];
   listedTypes: readonly string[];
   focalRole: FocalRole;
@@ -109,11 +132,11 @@ export const findOneToManyTypeProblems = ({
       seen.add(type);
       const path = [...promptPath, key, index];
       const name = nameOf(type);
-      if (!nodeTypes.includes(type)) {
+      if (!isCodebookNodeType(codebook, type)) {
         return [
           {
             path,
-            message: `${label} node type "${name}" is not one of the node types shown on this stage. Remove it from the ${list} node types, or add it to the stage.`,
+            message: `${label} node type "${name}" is not defined in the codebook. Remove it from the ${list} node types.`,
           },
         ];
       }
@@ -128,13 +151,13 @@ export const findOneToManyTypeProblems = ({
     });
   });
 
-  const onStage = (type: string) => nodeTypes.includes(type);
-  // With no type of the stage on one side, the issues above already explain
-  // why the other side has nothing to be connected to.
+  const defined = (type: string) => isCodebookNodeType(codebook, type);
+  // With no defined type on one side, the issues above already explain why
+  // the other side has nothing to be connected to.
   if (
     !judgeConnections ||
-    !focalTypes.some(onStage) ||
-    !listedTypes.some(onStage)
+    !focalTypes.some(defined) ||
+    !listedTypes.some(defined)
   ) {
     return listIssues;
   }
@@ -143,7 +166,6 @@ export const findOneToManyTypeProblems = ({
   const withoutPartner = findOneToManyTypesWithoutPartner({
     codebook,
     edgeType,
-    nodeTypes,
     focalTypes,
     listedTypes,
     focalRole,
