@@ -126,6 +126,8 @@ export type RedcapPlan = {
   }[];
   /** Data that cannot be represented exactly in REDCap fields. */
   readonly lossy: readonly string[];
+  /** The field name of every field the plan uses, by slot (`StableNames.fields`). */
+  readonly fieldNames: Readonly<Record<string, string>>;
 };
 
 // ------------------------------------------------------------------- naming
@@ -394,7 +396,23 @@ export function buildPlan(
   const locale = protocol.localization?.defaultLocale ?? 'en';
   const forms = new NameAllocator(MAX_FORM, [opts.hostInstrument]);
   const reservedFields = [...RESERVED, ...Object.values(HOST_FIELDS)];
-  const fields = new NameAllocator(MAX_FIELD, reservedFields);
+  // Field names stored when a field was first created (Architect keeps them,
+  // StableNames.fields), by slot. A stored name is kept, and is never given
+  // to another slot, even after its own slot has gone: otherwise a field
+  // that lost a clash (`_2`) would take the name of a deleted field, and its
+  // data, when the field that won the clash is deleted.
+  const storedFields = opts.names?.fields ?? {};
+  const fields = new NameAllocator(MAX_FIELD, [
+    ...reservedFields,
+    ...Object.values(storedFields),
+  ]);
+  const fieldNames: Record<string, string> = {};
+  /** The field for a slot: its stored name, or a new one. */
+  const field = (slot: string, candidate: string): string => {
+    const name = storedFields[slot] ?? fields.take(candidate);
+    fieldNames[slot] = name;
+    return name;
+  };
   const lossy: string[] = [];
   const entities: EntityPlan[] = [];
   const composerFields = composerControls(protocol.stages ?? []);
@@ -408,19 +426,20 @@ export function buildPlan(
   ): VariablePlan[] =>
     Object.entries(defs ?? {}).map(([variableId, v]) => {
       const base = `${prefix}_${stableVar(variableId) ?? slug(v.name, 60)}`;
+      const slot = `${entityKey}:var:${variableId}`;
       const common = { variableId, variableName: v.name, ncType: v.type };
       switch (v.type) {
         case 'boolean':
-          return { ...common, field: fields.take(base), redcapType: 'yesno' };
+          return { ...common, field: field(slot, base), redcapType: 'yesno' };
         case 'number':
-          return { ...common, field: fields.take(base), redcapType: 'number' };
+          return { ...common, field: field(slot, base), redcapType: 'number' };
         case 'scalar':
           lossy.push(
             `${where}.${v.name} (scalar): stored ×100 rounded to an integer on a 0–100 slider`,
           );
           return {
             ...common,
-            field: fields.take(base),
+            field: field(slot, base),
             redcapType: 'slider',
             scale: 100,
           };
@@ -438,7 +457,7 @@ export function buildPlan(
             );
           return {
             ...common,
-            field: fields.take(base),
+            field: field(slot, base),
             redcapType: v.type === 'ordinal' ? 'radio' : 'checkbox',
             choices,
           };
@@ -474,28 +493,28 @@ export function buildPlan(
             );
           return {
             ...common,
-            field: fields.take(base),
+            field: field(slot, base),
             redcapType: 'date',
             dateResolution: resolution,
             dateResolutions: resolutions,
           };
         }
         case 'layout': {
-          const x = fields.take(`${base}_x`);
-          const y = fields.take(`${base}_y`);
+          const x = field(slot, `${base}_x`);
+          const y = field(`${slot}:y`, `${base}_y`);
           return { ...common, field: x, fieldY: y, redcapType: 'layout' };
         }
         case 'location':
           return {
             ...common,
-            field: fields.take(base),
+            field: field(slot, base),
             redcapType: 'location',
           };
         case 'text':
         default:
           return {
             ...common,
-            field: fields.take(base),
+            field: field(slot, base),
             redcapType: v.component === 'TextArea' ? 'notes' : 'text',
           };
       }
@@ -509,7 +528,7 @@ export function buildPlan(
     typeName: 'Ego',
     instrument: egoInstrument,
     repeating: false,
-    uidField: fields.take('ego_uid'),
+    uidField: field('ego:uid', 'ego_uid'),
     variables: planVariables(
       'ego',
       protocol.codebook.ego?.variables,
@@ -528,18 +547,19 @@ export function buildPlan(
     const instrument = nodeInstruments.get(typeId)!;
     fields.reserve(`${instrument}_complete`);
     const prefix = slug(stableType(typeId) ?? def.name ?? typeId, 24);
+    const entityKey = `node:${typeId}`;
     entities.push({
       entity: 'node',
       typeId,
       typeName: def.name ?? typeId,
       instrument,
       repeating: true,
-      uidField: fields.take(`${prefix}_uid`),
+      uidField: field(`${entityKey}:uid`, `${prefix}_uid`),
       variables: planVariables(
         prefix,
         def.variables,
         `node:${def.name}`,
-        `node:${typeId}`,
+        entityKey,
       ),
     });
   }
@@ -549,26 +569,27 @@ export function buildPlan(
     const instrument = forms.take(`nc_edge_${typeSlug}`);
     fields.reserve(`${instrument}_complete`);
     const prefix = slug(stableType(typeId) ?? def.name ?? typeId, 24);
+    const entityKey = `edge:${typeId}`;
     entities.push({
       entity: 'edge',
       typeId,
       typeName: def.name ?? typeId,
       instrument,
       repeating: true,
-      uidField: fields.take(`${prefix}_uid`),
+      uidField: field(`${entityKey}:uid`, `${prefix}_uid`),
       endpoints: {
-        from: fields.take(`${prefix}_from`),
-        to: fields.take(`${prefix}_to`),
-        fromType: fields.take(`${prefix}_from_type`),
-        toType: fields.take(`${prefix}_to_type`),
-        fromUid: fields.take(`${prefix}_from_uid`),
-        toUid: fields.take(`${prefix}_to_uid`),
+        from: field(`${entityKey}:from`, `${prefix}_from`),
+        to: field(`${entityKey}:to`, `${prefix}_to`),
+        fromType: field(`${entityKey}:from_type`, `${prefix}_from_type`),
+        toType: field(`${entityKey}:to_type`, `${prefix}_to_type`),
+        fromUid: field(`${entityKey}:from_uid`, `${prefix}_from_uid`),
+        toUid: field(`${entityKey}:to_uid`, `${prefix}_to_uid`),
       },
       variables: planVariables(
         prefix,
         def.variables,
         `edge:${def.name}`,
-        `edge:${typeId}`,
+        entityKey,
       ),
     });
   }
@@ -606,7 +627,8 @@ export function buildPlan(
       .filter((e) => e.entity === 'node')
       .map((e) => ({
         typeId: e.typeId!,
-        field: fields.take(
+        field: field(
+          `node:${e.typeId!}:count`,
           `nc_count_${slug(stableType(e.typeId!) ?? e.typeName, 40)}`,
         ),
         label: `Number of ${e.typeName} nodes`,
@@ -615,7 +637,8 @@ export function buildPlan(
       .filter((e) => e.entity === 'edge')
       .map((e) => ({
         typeId: e.typeId!,
-        field: fields.take(
+        field: field(
+          `edge:${e.typeId!}:count`,
           `nc_count_${slug(stableType(e.typeId!) ?? e.typeName, 40)}`,
         ),
         label: `Number of ${e.typeName} edges`,
@@ -631,7 +654,8 @@ export function buildPlan(
         return {
           edgeTypeId: e.typeId!,
           nodeTypeId,
-          field: fields.take(
+          field: field(
+            `edge:${e.typeId!}:density`,
             `nc_density_${slug(stableType(e.typeId!) ?? e.typeName, 40)}`,
           ),
           label: `Density of ${e.typeName} edges among ${nodeName} nodes (0–1)`,
@@ -670,6 +694,7 @@ export function buildPlan(
       'Encrypted attributes (stageRequiresEncryption) are not decrypted: written blank, kept in the network file.',
       'Categorical answers whose value is not a codebook option (none expected) are dropped from the checkbox and kept in the network file.',
     ],
+    fieldNames,
   };
 }
 
@@ -1074,6 +1099,7 @@ export const perTypeInstruments: StorageDesign = {
       rows: planToDictionary(plan),
       repeatingForms: plan.repeatingForms,
       lossy: plan.lossy,
+      fieldNames: plan.fieldNames,
       instrumentLabels: Object.fromEntries(
         plan.entities.map((e) => [
           e.instrument,

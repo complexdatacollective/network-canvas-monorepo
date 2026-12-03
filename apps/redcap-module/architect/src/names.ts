@@ -10,7 +10,9 @@
  *   never inherits the old variable's data;
  * - adding, removing or reordering options never changes the meaning of a
  *   stored code;
- * - a new name never clashes with one of the project's own fields.
+ * - a new name never clashes with one of the project's own fields;
+ * - a REDCap field keeps the name that it was created with (`fields`), so
+ *   deleting another variable or type never renames it.
  */
 import {
   choiceKey,
@@ -26,6 +28,8 @@ export type Names = {
   scopes?: Record<string, string>;
   /** By variable id, then by option value as JSON. */
   codes?: Record<string, Record<string, string>>;
+  /** REDCap field names by slot (StableNames.fields). */
+  fields?: Record<string, string>;
 };
 
 type Option = { value: string | number | boolean };
@@ -61,6 +65,7 @@ export function normaliseNames(
     variables: stringMap(names?.variables),
     types: stringMap(names?.types),
     scopes: stringMap(names?.scopes),
+    fields: stringMap(names?.fields),
   };
   if (names && 'codes' in names && names.codes !== undefined) {
     const codes: object = isMap(names.codes) ? names.codes : {};
@@ -214,4 +219,23 @@ function fixCodes(
       }
     }
   }
+}
+
+/**
+ * Stores the field name of every slot that has none yet: the names that the
+ * data dictionary generated with `names` gives REDCap's fields. A stored name
+ * is never replaced. Returns whether anything was added.
+ */
+export function recordFieldNames(
+  names: Names,
+  fieldNames: Readonly<Record<string, string>> | undefined,
+): boolean {
+  const stored = (names.fields ??= {});
+  let added = false;
+  for (const [slot, field] of Object.entries(fieldNames ?? {})) {
+    if (stored[slot] !== undefined) continue;
+    stored[slot] = field;
+    added = true;
+  }
+  return added;
 }

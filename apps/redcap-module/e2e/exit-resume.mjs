@@ -1,5 +1,10 @@
 // Co-produced exit and resume: leave mid-interview through the interview's
-// own Exit action, then resume from the data entry form.
+// own exit button, then resume from the data entry form. Project:
+// setup_demo.py.
+// Use a protocol in the current schema (for example, the gallery's SNAAPS
+// migrated once to schema 9): an interview with a protocol in an earlier
+// schema cannot resume (README, "Known limitations").
+//   node e2e/exit-resume.mjs <state> <shots>
 import fs from 'node:fs';
 
 import { chromium } from 'playwright';
@@ -33,26 +38,18 @@ let frame = await (await page.waitForSelector('#nc-frame')).contentFrame();
 out.part1 = await driveSnaaps(frame, page, {
   stopWhen: (t) => t.includes(STOP),
 });
-await frame.getByRole('button', { name: 'Settings' }).click();
-const exit = frame
-  .getByRole('menuitem', { name: /exit/i })
-  .or(frame.getByRole('button', { name: /exit/i }))
-  .first();
-out.exitLabel = await exit.innerText();
+const exit = frame.getByTestId('exit-button');
+out.exitLabel = await exit.getAttribute('aria-label');
 await exit.click();
-await page.waitForTimeout(1000);
+const dialog = frame.getByRole('dialog', { name: 'Exit interview' });
+await dialog.waitFor();
 await page.screenshot({ path: `${shots}/coproduced-exit-dialog.png` });
-out.dialogButtons = await frame
-  .getByRole('dialog')
-  .getByRole('button')
-  .allInnerTexts()
-  .catch(() => []);
+out.dialogButtons = await dialog.getByRole('button').allInnerTexts();
 console.log(out);
-const confirm = frame
-  .getByRole('dialog')
-  .getByRole('button', { name: /exit|leave/i })
-  .last();
-await Promise.all([page.waitForEvent('load'), confirm.click()]);
+await Promise.all([
+  page.waitForEvent('load'),
+  dialog.getByRole('button', { name: 'Exit interview' }).click(),
+]);
 await page.waitForSelector('#nc-launch-btn');
 out.buttonAfterExit = await page.textContent('#nc-launch-btn');
 out.statusAfterExit = await page.evaluate(

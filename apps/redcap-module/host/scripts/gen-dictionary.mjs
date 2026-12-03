@@ -8,6 +8,13 @@
 // export, JSON). The output is then that dictionary with only the module's
 // parts replaced, exactly as the module's Data dictionary page builds it.
 //
+// A .netcanvas file that Architect in REDCap published contains
+// redcap-names.json: the field names, name parts and choice codes fixed when
+// each field and option was first created. They are used here as the
+// interview uses them (host/src/prepareProtocol.ts), so the dictionary has the
+// fields and codes that the interview writes, after renames and reordered
+// options.
+//
 // Loaded by Node's own type stripping: protocol-validation is
 // extension-explicit for this reason.
 import fs from 'node:fs';
@@ -30,9 +37,14 @@ const opt = (name, fallback) => {
 };
 
 const name = path.basename(file).replace(/\.netcanvas$/i, '');
-const ex = await PV.extractProtocolFromZip(
-  await PV.loadNetcanvasArchive(new Uint8Array(fs.readFileSync(file))),
+const archive = await PV.loadNetcanvasArchive(
+  new Uint8Array(fs.readFileSync(file)),
 );
+const namesEntry = archive.file('redcap-names.json');
+const names = namesEntry
+  ? JSON.parse(await namesEntry.async('string'))
+  : undefined;
+const ex = await PV.extractProtocolFromZip(archive);
 let doc = ex.protocol;
 if (PV.detectSchemaVersion(doc) !== PV.CURRENT_SCHEMA_VERSION) {
   doc = PV.migrateProtocol(doc, PV.CURRENT_SCHEMA_VERSION, { name });
@@ -45,6 +57,7 @@ const design = moduleDictionary(
   storageDesign,
   { ...v.data, name },
   hostInstrument,
+  names,
 );
 const current = opt('current')
   ? JSON.parse(fs.readFileSync(opt('current'), 'utf8'))
@@ -68,6 +81,7 @@ console.log(
     design: storageDesign.id,
     fields: rows.length,
     merged: Boolean(current),
+    names: Boolean(names),
     instruments: [...new Set(rows.map((r) => r.form_name))],
     longestField: Math.max(...rows.map((r) => r.field_name.length)),
     lossy: design.lossy.length,

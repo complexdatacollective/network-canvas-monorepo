@@ -92,6 +92,15 @@ export type StableNames = {
    */
   readonly codes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
+   * The REDCap field name of each field, by slot (`ego:uid`,
+   * `node:<typeId>:uid`, `node:<typeId>:var:<variableId>`, …), stored the
+   * first time the field is created. A design uses a stored name as it is and
+   * never gives it to another slot, even after its own slot has gone, so a
+   * field keeps its name (and its data) whatever else is added or deleted.
+   * A slot without an entry gets a new name that is not in use.
+   */
+  readonly fields?: Readonly<Record<string, string>>;
+  /**
    * Where each name part was used (`ego`, `node:<typeId>`, `edge:<typeId>`,
    * or `node`/`edge` for types). Architect uses it to retire the names of
    * deleted variables; designs do not read it.
@@ -114,6 +123,8 @@ export type DesignDictionary = {
    * (a data dictionary cannot set it: REDCap derives "Nc Ego" from "nc_ego").
    */
   readonly instrumentLabels?: Readonly<Record<string, string>>;
+  /** The field name of each slot, to be stored (`StableNames.fields`). */
+  readonly fieldNames?: Readonly<Record<string, string>>;
 };
 
 export type StorageDesign = {

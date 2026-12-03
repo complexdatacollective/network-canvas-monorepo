@@ -1,7 +1,11 @@
-// The interview's "Exit interview" hands over to Save & Return Later when the
+// The interview's exit button, which a survey with Save & Return Later labels
+// "Save and return later", hands over to REDCap's Save & Return Later when the
 // survey also allows returning without a return code: REDCap's page, then the
 // ASI link opens the interview again. Project: setup_demo.py --save-return
 // --return-without-code --asi.
+// Use a protocol in the current schema (for example, the gallery's SNAAPS
+// migrated once to schema 9): an interview with a protocol in an earlier
+// schema cannot resume (README, "Known limitations").
 //   node e2e/exit-without-code.mjs <state> <shots> <NN>
 import { chromium } from 'playwright';
 
@@ -41,13 +45,12 @@ const responseRow = (rec) =>
   out.record = await page.evaluate(() => window.NC_REDCAP_HOST.record);
   await quickAdd(frame, 'Ben');
   await saveNow(page);
-  await frame.getByRole('button', { name: 'Settings' }).click();
   await frame.getByTestId('exit-button').click();
-  const dialog = frame.getByRole('dialog', { name: 'Exit interview' });
+  const dialog = frame.getByRole('dialog', { name: 'Save and return later' });
   await dialog.waitFor();
   await Promise.all([
     page.waitForNavigation({ timeout: 30000 }),
-    dialog.getByRole('button', { name: /exit/i }).last().click(),
+    dialog.getByRole('button', { name: 'Save and return later' }).click(),
   ]);
   await page.waitForLoadState('load');
   await page.waitForTimeout(500);

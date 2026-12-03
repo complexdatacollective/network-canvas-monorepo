@@ -1,7 +1,7 @@
 // Interview and storage fixes: "Save and return later"
 // inside a REDCap survey with Save & Return Later. Starts an interview from
-// the public link, answers the first screen, leaves through the settings
-// menu, and records REDCap's page and the record's module fields.
+// the public link, answers the first screen, leaves through the interview's
+// exit button, and records REDCap's page and the record's module fields.
 //
 //   node e2e/fixes-exit.mjs <state-dir> <screenshots-dir> <shot-number>
 import fs from 'node:fs';
@@ -39,12 +39,8 @@ try {
     null,
     { timeout: 15000 },
   );
-  await frame.getByRole('button', { name: 'Settings' }).click();
   await frame.getByTestId('exit-button').click();
-  const dialog = frame
-    .getByRole('alertdialog')
-    .or(frame.getByRole('dialog', { name: /save and return|exit/i }))
-    .first();
+  const dialog = frame.getByRole('dialog', { name: 'Save and return later' });
   await dialog.waitFor();
   out.exitDialog = (await dialog.innerText()).replace(/\s+/g, ' ');
   await Promise.all([

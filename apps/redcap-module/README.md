@@ -99,9 +99,13 @@ been done, so it runs only once.
 The build applies two changes at build time, so no file elsewhere in the
 monorepo changes:
 
-- `nc-roster-ids` (`host/vite.config.ts`) keeps the `_uid` of a roster row
-  that supplies one, so that a person brought forward from an earlier wave
-  keeps the same ID. The build fails if the patched line has changed.
+- `nc-roster-ids` (`host/rosterIds.ts`) keeps the `_uid` of a row of the
+  previous-wave roster, so that a person brought forward from an earlier wave
+  keeps the same ID. Only rows that the module marks with their node type
+  keep their `_uid`, and only when the roster is read for that node type.
+  Every other roster row gets the ID that the interview normally gives it. The
+  build fails if the patched line has changed. `host/scripts/roster-ids.test.ts`
+  tests the patch (`node --test host/scripts/roster-ids.test.ts`).
 - `noEvalWords` (`architect/vite.config.ts`) writes the "e" of words such as
   "evalúan" in Architect's translations as a JavaScript escape. REDCap's
   External Module security scan reports any word that starts with "eval" as a
@@ -175,6 +179,15 @@ the built folder into `src/redcap/modules/`, where REDCap uses it at once.
 `pnpm --filter @codaco/redcap-module dev` starts the interview outside REDCap
 at http://localhost:4310/?protocol=./SNAAPS_v1.0.netcanvas, with any protocol
 in `apps/networkcanvas.com/public/protocols/protocol-gallery/`.
+
+## Running the unit tests
+
+```bash
+pnpm --filter @codaco/redcap-module test:unit
+```
+
+These tests (`host/scripts/*.test.ts`) run in Node and need no REDCap. They
+are run by hand and are not part of the repository's test suite.
 
 ## Running the e2e scripts
 

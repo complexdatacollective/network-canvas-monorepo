@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "deploy:local": "node scripts/deploy-local.mjs",
     "dev": "vite --config host/vite.config.ts",
+    "test:unit": "node --test host/scripts/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p architect/tsconfig.json --noEmit"
   },
   "dependencies": {

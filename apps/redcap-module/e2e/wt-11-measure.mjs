@@ -9,9 +9,11 @@ const { browser, page, errors } = await W.launch();
 const reqs = [];
 page.on('requestfinished', async (req) => {
   if (req.method() !== 'POST' || !req.url().includes('ExternalModules')) return;
+  // Sizes only: the bodies carry the participant's answers and REDCap's
+  // tokens, so they are never logged.
   const size = (await req.sizes().catch(() => null)) ?? {};
   reqs.push({
-    post: (req.postData() ?? '').slice(0, 0).length,
+    post: size.requestBodySize ?? req.postDataBuffer()?.length ?? 0,
     resBody: size.responseBodySize,
     ms: Math.round(req.timing().responseEnd),
   });

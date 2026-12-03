@@ -480,7 +480,7 @@ export default function App() {
         onFinish={onFinish}
         onRequestAsset={onRequestAsset}
         completedActions={completedActions}
-        // The interview's own "Exit interview" (settings menu) saves and leaves.
+        // The interview's own exit button saves and leaves.
         // The Shell writes every pending change before calling it. Co-produced:
         // back to the form. Survey with Save & Return Later: REDCap's own
         // save-and-return submit, which shows the return code.

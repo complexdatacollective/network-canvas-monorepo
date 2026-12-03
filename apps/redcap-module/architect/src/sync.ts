@@ -31,7 +31,13 @@ import {
   uploadResources,
 } from './assets';
 import { call, parentHost } from './host';
-import { fixNames, type Names, needsNames, normaliseNames } from './names';
+import {
+  fixNames,
+  type Names,
+  needsNames,
+  normaliseNames,
+  recordFieldNames,
+} from './names';
 
 type FieldChange = { field: string; columns: string[] };
 export type SyncInfo = {
@@ -284,10 +290,11 @@ export function startSync({
     },
   });
   if (isNew) queue(initial);
-  // Names saved before choice codes were: each existing choice field's codes
-  // are stored as they are now. REDCap's fields keep those codes, so this is
-  // not a change to the protocol: no revision, no sync and no publication.
-  else if (local.legacyCodes) void storeLegacyCodes(initial);
+  // Names saved before choice codes or field names were: each existing
+  // field's codes and name are stored as they are now. REDCap's fields keep
+  // them, so this is not a change to the protocol: no revision, no sync and
+  // no publication.
+  else void storeExistingNames(initial);
   // Architect's resource store publishes every write of a resource's bytes.
   // (Seeding the store at start-up does not publish.)
   subscribeToAssetStore(() => {
@@ -344,6 +351,8 @@ async function flush() {
       local.host,
       local.names,
     );
+    // The name of each new field is kept from now on (StableNames.fields).
+    recordFieldNames(local.names, generated.fieldNames);
     // Architect's own check of whether a protocol may be handed to a host
     // (the server publishes only a revision that passes it).
     const refusal = findDownloadRefusal(protocol);
@@ -503,9 +512,20 @@ export async function replaceWorkingCopy(
   window.location.replace(new URL('index.html', local.base).href);
 }
 
-async function storeLegacyCodes(saved: CurrentProtocol) {
+async function storeExistingNames(saved: CurrentProtocol) {
   const before = JSON.stringify(local.names);
-  fixNames(saved.codebook, local.names, local.projectFields, true);
+  if (local.legacyCodes)
+    fixNames(saved.codebook, local.names, local.projectFields, true);
+  // The names that the saved protocol gives REDCap's fields now.
+  recordFieldNames(
+    local.names,
+    moduleDictionary(
+      storageDesign,
+      { ...saved, name: saved.name },
+      local.host,
+      local.names,
+    ).fieldNames,
+  );
   if (JSON.stringify(local.names) === before) return;
   try {
     await call('architect-names', {
@@ -513,6 +533,7 @@ async function storeLegacyCodes(saved: CurrentProtocol) {
       names: JSON.stringify({
         scopes: local.names.scopes,
         codes: local.names.codes,
+        fields: local.names.fields,
       }),
     });
   } catch {

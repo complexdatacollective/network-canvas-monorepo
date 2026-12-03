@@ -13,8 +13,9 @@ import type { RedcapPlan } from './perTypeInstruments';
  *
  * - Each node keeps its `_uid`, so a person who is added again in this wave
  *   has the same Network Canvas ID in both waves. (The runtime gives roster
- *   rows a hashed ID; the prototype's build patches it to keep an ID that the
- *   roster supplies: vite.config.ts, `ncRosterIds`.)
+ *   rows a hashed ID; the prototype's build patches it to keep the ID of a
+ *   row that names its node type in PREVIOUS_WAVE_ROW, when the roster is
+ *   read for that type: host/rosterIds.ts.)
  * - Text variables (names) are carried into the same variables, so the
  *   person keeps their name.
  * - Every other variable is offered as a roster column, `previous_<name>`,
@@ -25,6 +26,13 @@ import type { RedcapPlan } from './perTypeInstruments';
 import type { RebuiltNetwork } from './rowsToNetwork';
 
 const PREVIOUS_WAVE_PREFIX = 'nc-previous-wave';
+
+/**
+ * The property of a previous-wave roster row that names the row's node type.
+ * Only such a row keeps its `_uid` (host/rosterIds.ts); the runtime does not
+ * copy the property into the node.
+ */
+export const PREVIOUS_WAVE_ROW = '_ncPreviousWaveType';
 
 type AssetLike = { assetId: string; type: string; source?: string };
 
@@ -86,7 +94,13 @@ export function previousWaveRoster(
   plan: RedcapPlan,
   network: RebuiltNetwork | null,
   typeId: string,
-): { nodes: { _uid: string; attributes: Record<string, unknown> }[] } {
+): {
+  nodes: {
+    _uid: string;
+    [PREVIOUS_WAVE_ROW]: string;
+    attributes: Record<string, unknown>;
+  }[];
+} {
   if (!network) return { nodes: [] };
   const entity = plan.entities.find(
     (e) => e.entity === 'node' && e.typeId === typeId,
@@ -115,7 +129,7 @@ export function previousWaveRoster(
               value,
             );
         }
-        return { _uid: n._uid, attributes };
+        return { _uid: n._uid, [PREVIOUS_WAVE_ROW]: typeId, attributes };
       }),
   };
 }

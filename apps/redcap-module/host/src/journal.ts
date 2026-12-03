@@ -42,7 +42,17 @@ const isEntry = (v: unknown): v is JournalEntry =>
   typeof v.seq === 'number' &&
   isRecord(v.progress);
 
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+/**
+ * Base64 of the bytes. The binary string is built in pieces: spreading a
+ * large array into one `String.fromCharCode` call exceeds the engine's limit
+ * on the number of arguments. The result is the same as in one call.
+ */
+const b64 = (bytes: Uint8Array) => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export type Journal = {

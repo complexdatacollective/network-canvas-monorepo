@@ -22,7 +22,7 @@ namespace NetworkCanvas\NetworkCanvasModule;
  *   architect-sync          what happened to REDCap's fields last time
  *   architect-published     the version interviews use (versionDoc, see
  *                           protocol-current in ResourceTrait.php)
- *   architect-names         REDCap name parts and choice codes (see
+ *   architect-names         REDCap name parts, choice codes and field names (see
  *                           StableNames in storageDesign.ts); entries are
  *                           only ever added, never replaced or removed
  *   architect-labels        instrument names shown in REDCap, by instrument
@@ -78,7 +78,7 @@ trait ArchitectTrait
                     return $this->archLocked($pid, function () use ($pid, $payload) {
                         if ((int)($payload['revision'] ?? -1) !== (int)$this->archGet($pid, 'architect-revision')) return ['skipped' => true];
                         $sent = json_decode((string)($payload['names'] ?? '{}'), true) ?: [];
-                        $this->archMergeNames($pid, ['scopes' => $sent['scopes'] ?? [], 'codes' => $sent['codes'] ?? []]);
+                        $this->archMergeNames($pid, ['scopes' => $sent['scopes'] ?? [], 'codes' => $sent['codes'] ?? [], 'fields' => $sent['fields'] ?? []]);
                         return ['ok' => true];
                     });
             }
@@ -655,6 +655,14 @@ trait ArchitectTrait
                 foreach ($codes as $key => $code) {
                     if (!isset($names['codes'][$id][$key]) && is_string($code) && preg_match('/^[A-Za-z0-9._-]{1,100}$/', $code)) $names['codes'][$id][$key] = $code;
                 }
+            }
+        }
+        // REDCap field names by slot: a field keeps the name that it was
+        // created with, so deleting another variable or type never renames it.
+        if (isset($sent['fields']) && is_array($sent['fields'])) {
+            $names['fields'] = $names['fields'] ?? [];
+            foreach ($sent['fields'] as $slot => $field) {
+                if (!isset($names['fields'][$slot]) && is_string($slot) && preg_match('/^(ego|node|edge)(:[^\s]{1,400})?$/', $slot) && is_string($field) && preg_match('/^[a-z][a-z0-9_]{0,99}$/', $field)) $names['fields'][$slot] = $field;
             }
         }
         $this->archSet($pid, 'architect-names', json_encode($names, JSON_FORCE_OBJECT));

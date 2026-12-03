@@ -8,6 +8,8 @@ import { defineConfig } from 'vite';
 
 import { appI18n } from '@codaco/app-i18n/vite';
 
+import { ncRosterIds } from './rosterIds.ts';
+
 const here = dirname(fileURLToPath(import.meta.url));
 
 // The version of the @codaco/interview workspace package that this build
@@ -40,47 +42,14 @@ const gallery = resolve(
 // module folder, whose name changes with each version. Workspace packages are
 // consumed from source, as in packages/interview/e2e/host.
 export default defineConfig(({ command }) => {
-  let rosterIdsPatched = false;
   return {
     root: here,
     base: './',
     publicDir: command === 'serve' ? gallery : false,
     plugins: [
-      {
-        // Longitudinal prototype: a roster row that supplies its own `_uid`
-        // keeps it, so a person brought forward from the previous wave has the
-        // same Network Canvas ID in both waves. The runtime otherwise gives
-        // every roster row a hash of its contents and position. One line of
-        // packages/interview/src/utils/loadExternalData.ts, patched at build
-        // time so no tracked file changes.
-        name: 'nc-roster-ids',
-        enforce: 'pre',
-        transform(code, id) {
-          if (
-            !id
-              .replaceAll('\\', '/')
-              .endsWith('/packages/interview/src/utils/loadExternalData.ts')
-          )
-            return null;
-          const from =
-            'const uuid = `${subjectType}_${hash({ node, index })}`;';
-          if (!code.includes(from))
-            throw new Error(
-              'nc-roster-ids: loadExternalData.ts changed; update the patch',
-            );
-          rosterIdsPatched = true;
-          return code.replace(
-            from,
-            'const supplied = node[entityPrimaryKeyProperty];\n    const uuid = typeof supplied === "string" && supplied !== "" ? supplied : `${subjectType}_${hash({ node, index })}`;',
-          );
-        },
-        generateBundle() {
-          // The bundle must contain the patched file: a move or rename of
-          // loadExternalData.ts would otherwise drop the patch without a word.
-          if (!rosterIdsPatched)
-            this.error('nc-roster-ids: loadExternalData.ts was not bundled');
-        },
-      },
+      // A person brought forward from the previous wave keeps their ID
+      // (rosterIds.ts).
+      ncRosterIds(),
       appI18n(),
       react({ compiler: true }),
       tailwindcss(),

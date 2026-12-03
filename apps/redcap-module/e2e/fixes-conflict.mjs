@@ -50,12 +50,8 @@ try {
   const a = await open();
   const b = await open();
   // Co-produced exit wording (window A).
-  await a.frame.getByRole('button', { name: 'Settings' }).click();
   await a.frame.getByTestId('exit-button').click();
-  const dialog = a.frame
-    .getByRole('alertdialog')
-    .or(a.frame.getByRole('dialog', { name: /exit/i }))
-    .first();
+  const dialog = a.frame.getByRole('dialog', { name: 'Exit interview' });
   await dialog.waitFor();
   await a.page.waitForTimeout(600);
   out.coproducedExitDialog = (await dialog.innerText()).replace(/\s+/g, ' ');
